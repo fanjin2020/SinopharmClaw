@@ -11,6 +11,7 @@ import {
 import {
   memo,
   useCallback,
+  useContext,
   useId,
   useMemo,
   useState,
@@ -69,6 +70,7 @@ import { ReferenceAttachmentSummary } from "../sidecar/reference-attachments";
 import { SlashSkillChip } from "../slash-skill-chip";
 import { Tooltip } from "../tooltip";
 
+import { ThreadContext } from "./context";
 import { KnowledgeScopeSummary } from "./knowledge-scope-summary";
 import { MarkdownContent } from "./markdown-content";
 import {
@@ -394,8 +396,12 @@ function HumanMessageText({ content }: { content: string }) {
 }
 
 function HumanSlashSkillText({ content }: { content: string }) {
-  const { skills } = useSkills();
-  const slashSkill = resolveSlashSkillDisplay(content, skills);
+  const assignedSkills = useContext(ThreadContext)?.assignedSkills;
+  const { skills } = useSkills(assignedSkills === undefined);
+  const slashSkill = resolveSlashSkillDisplay(
+    content,
+    assignedSkills ?? skills,
+  );
 
   if (!slashSkill) {
     return <div className="break-words whitespace-pre-wrap">{content}</div>;

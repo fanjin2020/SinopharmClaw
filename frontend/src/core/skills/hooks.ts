@@ -4,13 +4,20 @@ import { enableSkill, SkillRequestError, uploadSkillArchive } from "./api";
 
 import { loadSkills } from ".";
 
-export function useSkills() {
+export function useSkills(enabled = true) {
   const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ["skills"],
     queryFn: () => loadSkills(),
+    enabled,
     retry: (count, err) => !(err instanceof SkillRequestError) && count < 3,
   });
-  return { skills: data ?? [], isLoading, isFetching, error, refetch };
+  return {
+    skills: data ?? [],
+    isLoading,
+    isFetching: enabled && isFetching,
+    error: enabled ? error : null,
+    refetch,
+  };
 }
 
 export function useEnableSkill() {

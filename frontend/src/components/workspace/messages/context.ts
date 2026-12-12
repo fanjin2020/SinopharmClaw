@@ -1,11 +1,13 @@
 import type { BaseStream } from "@langchain/langgraph-sdk/react";
 import { createContext, useContext } from "react";
 
+import type { Skill } from "@/core/skills/type";
 import type { AgentThreadState } from "@/core/threads";
 
 export interface ThreadContextType {
   thread: BaseStream<AgentThreadState>;
   isMock?: boolean;
+  assignedSkills?: Skill[];
 }
 
 export const ThreadContext = createContext<ThreadContextType | undefined>(

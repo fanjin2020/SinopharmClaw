@@ -113,6 +113,50 @@ async def test_assign_use_and_revoke_agent(tmp_path: Path, monkeypatch):
             await _load_scope_agent_config(assistant_id=reference, user_id=outsider_id)
         assert unavailable.value.status_code == 404
 
+        # 已分配后再绑定，接收者无需重装。只有当前智能体能看到创建者的只读摘要。
+        from deerflow.config.app_config import AppConfig
+        from deerflow.config.paths import get_paths
+        from deerflow.skills.storage import get_or_new_user_skill_storage
+
+        cfg = AppConfig.model_construct()
+        monkeypatch.setattr(agents, "get_app_config", lambda: cfg)
+        for account, description in ((owner_id, "管理员版本"), (reader_id, "同名个人版本")):
+            for name in ("monthly", "private", "stopped"):
+                folder = get_paths().user_custom_skills_dir(account) / name
+                folder.mkdir(parents=True)
+                (folder / "SKILL.md").write_text(f"---\nname: {name}\ndescription: {description}\n---\n内部规则", encoding="utf-8")
+        owner_storage = get_or_new_user_skill_storage(owner_id, app_config=cfg)
+        owner_storage.set_skill_enabled_state("stopped", False)
+        change = await client.put("/api/agents/hr", headers=owner, json={"skills": ["monthly", "stopped", "missing"]})
+        assert change.json()["skills"] == ["monthly", "stopped", "missing"]
+        assert "assigned_skills" not in change.json()
+        detail = (await client.get(shared_url, headers=reader)).json()
+        item = next(a for a in (await client.get("/api/agents", headers=reader)).json()["agents"] if a["name"] == reference)
+        for result in (detail, item):
+            assert result["skills"] == ["monthly"]
+            assert len(result["assigned_skills"]) == 1
+            entry = result["assigned_skills"][0]
+            assert entry["name"] == "monthly" and entry["description"] == "管理员版本"
+            assert entry["enabled"] and not entry["editable"]
+            assert all(value not in str(result) for value in (owner_id, "同名个人版本", "内部规则", "private", "SKILL.md"))
+        assert "assigned_skills" not in (await client.get("/api/agents/hr", headers=reader)).json()
+        assert (await client.get(shared_url, headers=outsider)).status_code == 404
+        with monkeypatch.context() as denied:
+            denied.setattr(agents, "skill_activation_allowed", lambda authorization, name: False)
+            assert (await client.get(shared_url, headers=reader)).json()["assigned_skills"] == []
+        with monkeypatch.context() as hidden:
+            hidden.setattr(agents, "filter_available_skills_by_authorization", lambda *args, **kwargs: set())
+            assert (await client.get(shared_url, headers=reader)).json()["assigned_skills"] == []
+        assert (await client.put("/api/agents/hr", headers=owner, json={"database_capabilities": {"skill_guidance": False}})).status_code == 200
+        assert (await client.get(shared_url, headers=reader)).json()["assigned_skills"] == []
+        assert (await client.put("/api/agents/hr", headers=owner, json={"database_capabilities": {"skill_guidance": True}})).status_code == 200
+        owner_storage.set_skill_enabled_state("monthly", False)
+        assert (await client.get(shared_url, headers=reader)).json()["assigned_skills"] == []
+        owner_storage.set_skill_enabled_state("monthly", True)
+        assert (await client.put("/api/agents/hr", headers=owner, json={"skills": []})).status_code == 200
+        assert (await client.get(shared_url, headers=reader)).json()["assigned_skills"] == []
+        assert (await client.put("/api/agents/hr", headers=owner, json={"skills": ["monthly"]})).status_code == 200
+
         store.update("hr", None, "更新后的指令", user_id=owner_id)
         assert load_runnable_agent_soul(reference, user_id=reader_id) == "更新后的指令"
         assert (await client.put(grants_url, headers=owner, json={"user_ids": []})).status_code == 200

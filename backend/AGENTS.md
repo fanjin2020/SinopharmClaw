@@ -1,5 +1,7 @@
 # AGENTS.md
 
+**智能体技能继承**  授权查询只通过私有属性传递创建者标识。创建者的技能只能按明确绑定、启用状态和接收者权限读取。接收者同名技能不得覆盖共享正文，不得把创建者身份传入数据库、工具、沙箱或委派任务。回归覆盖账号分配、技能激活和数据库调度。
+
 ## Project Overview
 
 The LangGraph backend provides sandbox execution, persistent memory, subagent delegation, and extensible tools, isolated per thread.

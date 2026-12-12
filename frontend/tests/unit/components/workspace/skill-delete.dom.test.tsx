@@ -125,11 +125,30 @@ test("能力中心仅在自定义技能卡片和详情提供删除入口", async
     ],
   );
   client.setQueryData(["skill-diagnostics", "admin"], []);
+  client.setQueryData(
+    ["agents"],
+    [
+      {
+        name: "assigned-agent-abc",
+        display_name: "授权顾问",
+        is_assigned: true,
+        assigned_skills: [
+          { ...sample, name: "shared-hr", category: "custom", editable: false },
+        ],
+      },
+    ],
+  );
   render(
     <QueryClientProvider client={client}>
       <SkillGallery />
     </QueryClientProvider>,
   );
+  const link = screen.getByRole("link", { name: /授权顾问/ });
+  expect(link.getAttribute("href")).toBe(
+    "/workspace/agents/assigned-agent-abc/chats/new",
+  );
+  expect(screen.getByText("shared-hr")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "删除 shared-hr" })).toBeNull();
   const actions = screen.getByTestId("skill-actions").textContent;
   expect(actions).toContain("Skill 上下文");
   expect(actions).toContain(zhCN.settings.skills.diagnosticsRefresh);

@@ -37,6 +37,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RuntimePreferencesDialog } from "@/components/workspace/settings/runtime-preferences";
+import { useAgents } from "@/core/agents/hooks";
 import { useAuth } from "@/core/auth/AuthProvider";
 import { useI18n } from "@/core/i18n/hooks";
 import {
@@ -60,6 +61,58 @@ import { presentSkill } from "./skill-presentation";
 const SkillExportDialog = dynamic(() => import("./skill-export-dialog"), {
   ssr: false,
 });
+
+function AssignedSkillGroups({ query }: { query: string }) {
+  const { agents, error } = useAgents();
+  const { locale } = useI18n();
+  const search = query.trim().toLowerCase();
+  const groups = agents
+    .filter((agent) => agent.is_assigned)
+    .map((agent) => ({
+      agent,
+      skills: (agent.assigned_skills ?? []).filter((skill) =>
+        [agent.display_name, skill.name, skill.description]
+          .join(" ")
+          .toLowerCase()
+          .includes(search),
+      ),
+    }))
+    .filter(({ skills }) => skills.length > 0);
+  if (error || !groups.length) return null;
+  return (
+    <section className="bg-muted/25 space-y-3 rounded-xl border p-4">
+      <h3 className="text-sm font-semibold">
+        {locale === "en-US" ? "Skills shared through agents" : "智能体共享技能"}
+      </h3>
+      <p className="text-muted-foreground text-xs">
+        {locale === "en-US"
+          ? "Open an agent to use its read-only skills. Your own data permissions apply."
+          : "点击智能体名称即可使用。技能由创建者维护，查询仍按你的数据权限执行。"}
+      </p>
+      {groups.map(({ agent, skills }) => (
+        <div key={agent.name} className="space-y-2">
+          <a
+            href={`/workspace/agents/${encodeURIComponent(agent.name)}/chats/new`}
+            className="text-primary text-sm font-medium underline underline-offset-4"
+          >
+            {agent.display_name ?? agent.name}
+          </a>
+          <div className="flex flex-wrap gap-1.5">
+            {skills.map((skill) => (
+              <span
+                key={skill.name}
+                title={skill.description}
+                className="bg-background rounded-md border px-2 py-1 text-xs break-all"
+              >
+                {skill.name}
+              </span>
+            ))}
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
 
 export function SkillGallery({ query = "" }: { query?: string } = {}) {
   const { t } = useI18n();
@@ -298,6 +351,9 @@ function SkillList({ skills, query }: { skills: Skill[]; query: string }) {
         />
       ) : (
         toolbar(null)
+      )}
+      {user && env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY !== "true" && (
+        <AssignedSkillGroups query={query} />
       )}
       {query.trim() &&
       (filter === "community" || filteredSkills.length === 0) ? (

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 from contextlib import nullcontext
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import ANY, AsyncMock, MagicMock, create_autospec
 
@@ -1525,6 +1526,53 @@ def test_assigned_database_agent_reads_selected_owner_skill_only(model_control_a
     no_skill_view = next(item for item in without_skill["middleware"] if isinstance(item, lead_agent_module.HRDatabaseHistoryMiddleware))
     assert "按最高学历和性别交叉统计" not in no_skill_view._current_data_view(request).messages[0].content
     owner_storage.assert_not_called()
+
+
+def test_assigned_agent_uses_owner_guidance_without_mounting_owner_files(model_control_assembly, monkeypatch, tmp_path):
+    from langchain.agents.middleware.types import ModelRequest
+
+    from deerflow.agents.lead_agent import prompt
+    from deerflow.agents.middlewares.skill_activation_middleware import SkillActivationMiddleware
+    from deerflow.skills.mutations import guard
+
+    app_config, _, _, _ = model_control_assembly
+    cfg = _make_agent_config(skills=["monthly", "disabled", "public-one"])
+    cfg._assigned_owner_id = "owner"
+    monkeypatch.setattr(lead_agent_module, "load_agent_config", lambda *args, **kwargs: cfg)
+    monkeypatch.setattr(guard, "managed_read", lambda _: nullcontext())
+    source = tmp_path / "SKILL.md"
+    source.write_text("按月汇总人员变动", encoding="utf-8")
+    owner = MagicMock()
+    owner.load_skills.return_value = [
+        Skill(name, name, None, tmp_path, source, Path(name), category, enabled=True) for name, category in (("monthly", SkillCategory.CUSTOM), ("private", SkillCategory.CUSTOM), ("public-one", SkillCategory.PUBLIC))
+    ]
+    owner.validate_skill_file_path.side_effect = lambda path: path
+    factory = MagicMock(return_value=owner)
+    monkeypatch.setattr(prompt, "get_or_new_user_skill_storage", factory)
+    captured = {}
+    monkeypatch.setattr(lead_agent_module, "build_middlewares", lambda *args, **kwargs: captured.update(kwargs) or [])
+    run = {"context": {"agent_name": "researcher", "user_id": "reader"}}
+    graph = lead_agent_module._make_lead_agent(run, app_config=app_config)
+    assert run["metadata"]["available_skills"] == ["public-one"]
+    factory.assert_called_once_with("owner", app_config=app_config)
+    assert captured["user_id"] == "reader" and captured["available_skills"] == {"public-one"}
+    assert captured["assigned_skills"] == {"monthly": "按月汇总人员变动"}
+    assert "按月汇总人员变动" not in graph["system_prompt"]
+    middleware = SkillActivationMiddleware(user_id="reader", slash_source_owner_token="test", available_skills={"public-one"}, assigned_skills=captured["assigned_skills"])
+    personal = MagicMock()
+    personal.load_skills.return_value = [owner.load_skills.return_value[0]]
+    monkeypatch.setattr(middleware, "_storage", lambda: personal)
+    for question in (HumanMessage("/monthly 出报告"), HumanMessage("出报告", additional_kwargs={"skill_references": ["monthly"]}), HumanMessage("汇总最近一个月")):
+        request = ModelRequest(model=object(), messages=[question])
+        prepared, activated = middleware._handle_model_request(request, hook="wrap_model_call")
+        assert "按月汇总人员变动" in prepared.messages[0].content
+        assert str(tmp_path) not in prepared.messages[0].content
+        assert request.messages == [question]
+        if activated:
+            assert not activated.editable and not activated.required_secrets
+    personal.load_skills.assert_not_called()
+    assert middleware._resolve_activation("/private").failure_message
+    assert middleware._resolve_activation("/disabled").failure_message
 
 
 def test_make_lead_agent_applies_agent_model_settings(monkeypatch):

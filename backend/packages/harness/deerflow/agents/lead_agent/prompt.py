@@ -271,38 +271,49 @@ def get_cached_enabled_skills() -> list[Skill]:
     return []
 
 
-def load_hr_skill_guidance(names: set[str], *, app_config: AppConfig, user_id: str | None, max_context_bytes: int | None = None) -> tuple[list[Skill], str]:
-    """读取人力智能体已批准的技能正文，沿用技能库的路径和版本校验。"""
+def load_bound_skill_guidance(names: set[str], *, app_config: AppConfig, user_id: str | None, max_context_bytes: int | None = None, custom_only: bool = False) -> tuple[list[Skill], dict[str, str], list[str]]:
+    """在同一读锁下校验路径并读取绑定的技能。普通智能体的公共技能仍通过原有沙箱使用。"""
     if not names:
-        return [], ""
+        return [], {}, []
 
     from deerflow.skills.mutations.guard import managed_read
     from deerflow.skills.mutations.validation import MAX_MAIN_BYTES
 
     storage = get_or_new_user_skill_storage(user_id, app_config=app_config) if user_id else get_or_new_skill_storage(app_config=app_config)
     selected: list[Skill] = []
-    sections: list[str] = []
+    documents: dict[str, str] = {}
+    oversized: list[str] = []
     remaining = MAX_MAIN_BYTES if max_context_bytes is None else min(max_context_bytes, MAX_SKILL_CONTEXT_KIB * 1024)
     with managed_read(storage):
-        for skill in storage.load_skills(enabled_only=True):
-            if skill.name not in names:
+        # 自定义业务口径优先，避免先读入通用模板耗尽本轮上下文。
+        skills = (skill for skill in storage.load_skills(enabled_only=True) if skill.name in names)
+        for skill in sorted(skills, key=lambda item: item.category != SkillCategory.CUSTOM):
+            if custom_only and skill.category != SkillCategory.CUSTOM:
+                selected.append(skill)
                 continue
             try:
                 path = storage.validate_skill_file_path(skill.skill_file)
                 with path.open("rb") as document:
                     content = document.read(remaining + 1)
                 if len(content) > remaining:
-                    logger.info("人力技能 %s 的正文超过当前 Skill 上下文上限", skill.name)
-                    sections.append(f"技能 {skill.name} 超过本轮正文加载上限。若本题需要该技能，提示用户在「能力中心 → 技能」调高 Skill 上下文。")
+                    oversized.append(skill.name)
                     continue
                 guidance = content.decode("utf-8-sig").strip()
             except (OSError, ValueError):
-                logger.warning("无法加载人力技能 %s 的正文", skill.name, exc_info=True)
+                logger.warning("无法加载已绑定技能 %s 的正文", skill.name, exc_info=True)
                 continue
             if guidance:
                 remaining -= len(content)
                 selected.append(skill)
-                sections.append(f"### {skill.name}\n{guidance}")
+                documents[skill.name] = guidance
+    return selected, documents, oversized
+
+
+def load_hr_skill_guidance(names: set[str], *, app_config: AppConfig, user_id: str | None, max_context_bytes: int | None = None) -> tuple[list[Skill], str]:
+    """数据库智能体只接收业务资料，不开放技能目录或执行权限。"""
+    selected, documents, oversized = load_bound_skill_guidance(names, app_config=app_config, user_id=user_id, max_context_bytes=max_context_bytes)
+    sections = [f"### {name}\n{text}" for name, text in documents.items()]
+    sections.extend(f"技能 {name} 超过本轮正文加载上限。若本题需要该技能，提示用户在「能力中心 → 技能」调高 Skill 上下文。" for name in oversized)
     return selected, "\n\n".join(sections)
 
 

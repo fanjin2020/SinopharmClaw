@@ -1,5 +1,7 @@
 # AGENTS.md
 
+**智能体共享技能**  聊天输入和消息展示共用当前智能体的 assigned_skills。空数组表示无权使用任何技能，不能回退到个人技能。能力中心分开展示来源，不为共享技能提供编辑、删除、导出或开关操作。
+
 报告预览复用单条回答的 PDF 下载接口。展示条件不代替网关鉴权，关闭或切换回答时释放临时地址。改动后运行 `answer-export-actions.dom.test.tsx`。
 
 DeerFlow frontend guidance source of truth; `CLAUDE.md` imports `@AGENTS.md`.

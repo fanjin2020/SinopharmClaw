@@ -28,10 +28,13 @@ class AgentGrantStore:
     @staticmethod
     def _assigned_config(row) -> AgentConfig:
         config = parse_agent_config(row.config or {}, row.name)
-        return config.model_copy(update={"name": ASSIGNED_AGENT_PREFIX + row.id, "display_name": config.display_name or row.name[:80]})
+        assigned = config.model_copy(update={"name": ASSIGNED_AGENT_PREFIX + row.id, "display_name": config.display_name or row.name[:80]})
+        # 列表和详情用同一个授权来源，创建者标识只留在服务端的私有属性中。
+        assigned._assigned_owner_id = row.user_id
+        return assigned
 
     def list_assigned(self, user_id: str) -> list[AgentConfig]:
-        statement = self._for_recipient(select(AgentRow.id, AgentRow.name, AgentRow.config), user_id).order_by(AgentRow.name, AgentRow.id)
+        statement = self._for_recipient(select(AgentRow.id, AgentRow.name, AgentRow.config, AgentRow.user_id), user_id).order_by(AgentRow.name, AgentRow.id)
         with self._sessions() as session:
             return [self._assigned_config(row) for row in session.execute(statement)]
 
@@ -41,9 +44,7 @@ class AgentGrantStore:
             row = session.execute(statement).one_or_none()
         if row is None:
             return None
-        config = self._assigned_config(row)
-        config._assigned_owner_id = row.user_id
-        return config, row.soul or None
+        return self._assigned_config(row), row.soul or None
 
     @staticmethod
     def _owned_agent(session: Session, owner_id: str, name: str, *, lock: bool = False) -> str:

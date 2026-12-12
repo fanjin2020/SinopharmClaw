@@ -455,7 +455,7 @@ export function InputBox({
   const [modelDialogOpen, setModelDialogOpen] = useState(false);
   const { models } = useModels();
   const { user } = useAuth();
-  const { thread, isMock } = useThread();
+  const { thread, isMock, assignedSkills } = useThread();
   const { attachments, textInput } = usePromptInputController();
   const setTextInput = textInput.setInput;
   const sidecar = useMaybeSidecar();
@@ -490,7 +490,7 @@ export function InputBox({
     isFetching: skillsFetching,
     error: skillsError,
     refetch: refetchSkills,
-  } = useSkills();
+  } = useSkills(assignedSkills === undefined);
   const { data: uploadLimits } = useUploadLimits(threadId);
   const promptRootRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -891,8 +891,10 @@ export function InputBox({
   );
   const agentScopedSkills = useMemo(
     () =>
-      agentSkillsLoading ? [] : filterSkillsForAgent(skills, agentSkillNames),
-    [agentSkillNames, agentSkillsLoading, skills],
+      agentSkillsLoading
+        ? []
+        : filterSkillsForAgent(skills, agentSkillNames, assignedSkills),
+    [agentSkillNames, agentSkillsLoading, skills, assignedSkills],
   );
   const mentionSkills = useMemo(
     () =>

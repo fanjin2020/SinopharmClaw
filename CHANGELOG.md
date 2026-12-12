@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- 修复智能体分配后自定义技能不能随智能体使用的问题。能力中心展示共享来源，聊天按当次授权读取技能，并沿用使用者的数据权限。
+
 - 增加人力资源报告预览、Word 内嵌图表和 Excel 可编辑图表，优化 PDF 专题页与原文附录。
 
 ## [2.2.0] — 2026-10-29

@@ -161,13 +161,16 @@ export function getLeadingSlashCommandQuery(value: string): string | null {
 export function filterSkillsForAgent(
   skills: Skill[],
   agentSkillNames?: string[] | null,
+  assignedSkills?: Skill[],
 ): Skill[] {
+  // 未指定时沿用个人目录，空数组表示这次授权没有可用技能。
+  const catalog = assignedSkills ?? skills;
   if (!agentSkillNames) {
-    return skills;
+    return catalog;
   }
 
   const allowedNames = new Set(agentSkillNames);
-  return skills.filter((skill) => allowedNames.has(skill.name));
+  return catalog.filter((skill) => allowedNames.has(skill.name));
 }
 
 export function getMatchingSlashCommands(

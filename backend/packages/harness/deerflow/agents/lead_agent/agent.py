@@ -492,6 +492,7 @@ def build_middlewares(
     custom_middlewares: list[AgentMiddleware] | None = None,
     *,
     available_skills: set[str] | None = None,
+    assigned_skills: dict[str, str] | None = None,
     memory_enabled: bool = True,
     owns_agent_skill_projection: bool = True,
     app_config: AppConfig | None = None,
@@ -595,6 +596,7 @@ def build_middlewares(
     middlewares.append(
         SkillActivationMiddleware(
             available_skills=available_skills,
+            assigned_skills=assigned_skills,
             app_config=resolved_app_config,
             user_id=user_id,
             slash_source_owner_token=slash_source_owner_token,
@@ -1120,7 +1122,26 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
         max_total_subagents,
     )
 
-    # 注入跑元数据用于 LangSmith 微量标记
+    assigned_skills = {}
+    owner_id = getattr(agent_config, "_assigned_owner_id", None)
+    if not is_database_agent and owner_id and agent_config.skills is not None and available_skills:
+        from deerflow.agents.lead_agent.prompt import load_bound_skill_guidance
+
+        # 只以创建者身份定位明确绑定的正文。工具、文件视图和授权主体始终属于接收者。
+        preferences = browser_run_preferences(runtime_context)
+        bound, assigned_skills, oversized = load_bound_skill_guidance(
+            {name for name in available_skills if skill_activation_allowed(skill_authorization, name)},
+            app_config=resolved_app_config,
+            user_id=owner_id,
+            max_context_bytes=preferences.skill_context_bytes if preferences is not None else None,
+            custom_only=True,
+        )
+        if oversized:
+            logger.info("已分配技能超过本轮上下文上限，跳过 %d 项", len(oversized))
+        # 从本地文件白名单排除共享正文，避免个人同名技能、脚本或密钥替换创建者的版本。
+        available_skills = {skill.name for skill in bound} - assigned_skills.keys()
+
+    # 委派任务只能接收当前账号仍可使用的本地技能名。
     if "metadata" not in config:
         config["metadata"] = {}
 
@@ -1174,12 +1195,13 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
             if hr_database_reader(runtime_context) is not None and (db_options is None or db_options.data_query):
                 scoped_tools, authorization_provider = apply_tool_authorization([query_hr_database], context=cfg, app_config=resolved_app_config)
             soul = load_runnable_agent_soul(agent_name, user_id=resolved_user_id) or ""
-            guidance = ""
+            documents = {}
+            oversized = []
             if scoped_tools and available_skills and (db_options is None or db_options.skill_guidance):
-                from deerflow.agents.lead_agent.prompt import load_hr_skill_guidance
+                from deerflow.agents.lead_agent.prompt import load_bound_skill_guidance
 
                 allowed_skills = {name for name in available_skills if skill_activation_allowed(skill_authorization, name)}
-                enabled_skills, guidance = load_hr_skill_guidance(
+                enabled_skills, documents, oversized = load_bound_skill_guidance(
                     allowed_skills,
                     app_config=resolved_app_config,
                     user_id=agent_config._assigned_owner_id or resolved_user_id,
@@ -1188,7 +1210,9 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
             system_prompt = HR_DATABASE_PROMPT
             middlewares.append(
                 HRDatabaseHistoryMiddleware(
-                    guidance="\n\n".join(part for part in (soul, guidance) if part),
+                    guidance=soul,
+                    skill_documents=documents,
+                    oversized_skills=oversized,
                     capabilities=db_options,
                     thread_id=(runtime_context or {}).get("thread_id", ""),
                     follow_up_context=agent_config.database_follow_up_context,
@@ -1462,6 +1486,7 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
         model_name=model_name,
         agent_name=agent_name,
         available_skills=available_skills,
+        assigned_skills=assigned_skills,
         memory_enabled=memory_enabled,
         app_config=resolved_app_config,
         deferred_setup=setup,

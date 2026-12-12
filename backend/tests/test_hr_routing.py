@@ -80,6 +80,30 @@ def test_answer_reuse_and_data_isolation():
     assert not ask("查人数", tools=False)[1].called
 
 
+def test_database_skill_selection_checks_current_grant_without_forcing_a_query():
+    mid = HRDatabaseHistoryMiddleware(guidance="系统口径", skill_documents={"monthly": "月度规则", "yearly": "年度规则"})
+
+    def run(text, refs=None):
+        question = HumanMessage(text, additional_kwargs={"skill_references": refs} if refs else {})
+        request = ModelRequest(model=object(), messages=[question], tools=[query_hr_database])
+        handler = Mock(return_value=ModelResponse(result=[AIMessage("完成")]))
+        answer = mid.wrap_model_call(request, handler).result[0].text
+        assert request.messages == [question]
+        return answer, handler
+
+    for text, refs in (("/monthly 查公司人数", None), ("查公司人数", ["monthly"])):
+        _, handler = run(text, refs)
+        view = handler.call_args.args[0]
+        assert view.tools and "月度规则" in view.messages[0].text and "年度规则" not in view.messages[0].text
+        assert "系统口径" in view.messages[0].text
+    _, handler = run("说明格式，不查数据", ["monthly"])
+    view = handler.call_args.args[0]
+    assert not view.tools and "月度规则" in view.messages[0].text and "年度规则" not in view.messages[0].text
+    for text, refs in (("/revoked 查公司人数", None), ("查公司人数", ["monthly", "removed"])):
+        answer, handler = run(text, refs)
+        assert "技能" in answer and not handler.called
+
+
 def test_export_targets_previous_visible_answer_without_model():
     res, handler = ask("把刚才的报告转成PDF和Word")
     assert not handler.called

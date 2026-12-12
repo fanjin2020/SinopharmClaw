@@ -62,7 +62,7 @@ export function useAgents() {
     queryKey: ["agents"],
     queryFn: () => listAgents(),
   });
-  return { agents: data ?? [], isLoading, error };
+  return { agents: error ? [] : (data ?? []), isLoading, error };
 }
 
 export function useAgentToolGroups() {
@@ -79,7 +79,7 @@ export function useAgent(name: string | null | undefined) {
     queryFn: () => getAgent(name!),
     enabled: !!name,
   });
-  return { agent: data ?? null, isLoading, error };
+  return { agent: error ? null : (data ?? null), isLoading, error };
 }
 
 export function useCreateAgent() {

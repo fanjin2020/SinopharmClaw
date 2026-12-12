@@ -100,6 +100,8 @@ export default function AgentChatPage() {
   }>();
 
   const { agent, isLoading: agentSkillsLoading } = useAgent(agent_name);
+  // 授权读取失败时不展示旧数据，也不回退到个人技能库。
+  const assignedSkills = agent ? agent.assigned_skills : [];
 
   const { threadId, setThreadId, isNewThread, setIsNewThread, isMock } =
     useThreadChat();
@@ -472,7 +474,7 @@ export default function AgentChatPage() {
     !hasOpenHumanInputCard;
 
   return (
-    <ThreadContext.Provider value={{ thread, isMock }}>
+    <ThreadContext.Provider value={{ thread, isMock, assignedSkills }}>
       <SidecarProvider
         parentThreadId={threadId}
         context={{ ...settings.context, agent_name }}

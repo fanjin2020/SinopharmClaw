@@ -123,6 +123,7 @@ class SkillActivationMiddleware(AgentMiddleware):
         self,
         *,
         available_skills: set[str] | None = None,
+        assigned_skills: dict[str, str] | None = None,
         app_config: AppConfig | None = None,
         user_id: str | None = None,
         slash_source_owner_token: str,
@@ -133,6 +134,7 @@ class SkillActivationMiddleware(AgentMiddleware):
             raise ValueError("slash_source_owner_token must be a non-empty string")
         self._available_skills = set(available_skills) if available_skills is not None else None
         self._app_config = app_config
+        self._assigned_skills = dict(assigned_skills or {})
         self._user_id = user_id
         self._slash_source_owner_token = slash_source_owner_token
         self._skill_authorization = skill_authorization
@@ -269,6 +271,7 @@ class SkillActivationMiddleware(AgentMiddleware):
             # None 指"任何被启用，被运行时间分配的技能都可以被激活"; 1.
             # 一份具体清单将它缩小为固定的一组。
             "available_skills": sorted(self._available_skills) if self._available_skills is not None else None,
+            **({"assigned_skills": {name: hashlib.sha256(body.encode()).hexdigest() for name, body in self._assigned_skills.items()}} if self._assigned_skills else {}),
             "max_explicit_skill_references": 16,
         }
 
@@ -319,6 +322,23 @@ class SkillActivationMiddleware(AgentMiddleware):
         reference = parse_slash_skill_reference(text)
         if reference is None:
             return None
+
+        # 共享正文优先于本地同名文件，虚拟标识不能映射到沙箱文件或请求密钥。
+        if reference.name in self._assigned_skills:
+            if not self._activation_allowed(reference.name, activation_decisions=activation_decisions):
+                return _ActivationResolution(failure_message="当前账号无法使用该技能。")
+            body = self._assigned_skills[reference.name]
+            return _ActivationResolution(
+                activation=_Activation(
+                    skill_name=reference.name,
+                    category="assigned",
+                    container_file_path=f"assigned://{reference.name}",
+                    skill_content=body,
+                    content_hash=hashlib.sha256(body.encode()).hexdigest(),
+                    remaining_text=reference.remaining_text,
+                    editable=False,
+                )
+            )
 
         storage = self._storage()
         skills = storage.load_skills(enabled_only=False)
@@ -377,10 +397,11 @@ class SkillActivationMiddleware(AgentMiddleware):
         escaped_path = html.escape(activation.container_file_path, quote=True)
         escaped_content_hash = html.escape(activation.content_hash, quote=True)
         editable_str = "true" if activation.editable else "false"
+        resources = "该技能仅提供只读正文，不访问创建者目录。" if activation.category == "assigned" else "Load supporting resources from the same skill directory only when needed."
         return f"""<slash_skill_activation>
 The user explicitly activated the `{escaped_skill_name}` skill for this turn.
 {request_block}
-Follow this skill before choosing a general workflow. Load supporting resources from the same skill directory only when needed.
+Follow this skill before choosing a general workflow. {resources}
 
 <skill name="{escaped_skill_name}" category="{escaped_category}" path="{escaped_path}" sha256="{escaped_content_hash}" editable="{editable_str}">
 <skill_content encoding="xml-escaped">
@@ -547,11 +568,29 @@ Follow this skill before choosing a general workflow. Load supporting resources 
         except Exception:
             logger.warning("Failed to record slash skill activation audit event", exc_info=True)
 
+    def _assigned_view(self, request: ModelRequest, decisions: ActivationDecisions | None) -> ModelRequest | None:
+        """仅在自然提问时附带创建者提供的只读资料，不修改历史或系统提示。"""
+        if not self._assigned_skills:
+            return None
+        messages = list(request.messages)
+        target = next((i for i in reversed(range(len(messages))) if _is_user_activation_target(messages[i])), None)
+        if target is None:
+            return None
+        question = messages[target]
+        text = get_original_user_content_text(question.content, question.additional_kwargs)
+        if question.additional_kwargs.get("skill_references") or parse_slash_skill_reference(text) or self._has_existing_activation_for_target(messages, target, question):
+            return None
+        sections = [f"### {name}\n{body}" for name, body in self._assigned_skills.items() if self._activation_allowed(name, activation_decisions=decisions)]
+        if not sections:
+            return None
+        messages.insert(target, self._make_activation_message(question, "智能体共享技能，仅在问题相关时参考。\n" + "\n\n".join(sections)))
+        return request.override(messages=messages)
+
     def _prepare_model_request(self, request: ModelRequest, *, hook: str, activation_decisions: ActivationDecisions | None = None) -> tuple[ModelRequest | AIMessage | None, _Activation | None]:
         run_context = self._run_context(request)
         target_and_resolution = self._find_activation_target(list(request.messages), run_context=run_context, activation_decisions=activation_decisions)
         if target_and_resolution is None:
-            return None, None
+            return self._assigned_view(request, activation_decisions), None
 
         target_index, target, resolution, run_key = target_and_resolution
         if resolution.failure_message:
@@ -1011,7 +1050,7 @@ Follow this skill before choosing a general workflow. Load supporting resources 
         if self._skill_authorization is not None:
             slash_names, entry_paths = self._candidate_activation_targets(request)
             canonical_names, entry_registry = await asyncio.to_thread(self._canonical_names_for_paths, entry_paths)
-            activation_decisions = await self._collect_activation_decisions([*slash_names, *canonical_names])
+            activation_decisions = await self._collect_activation_decisions([*slash_names, *canonical_names, *self._assigned_skills])
             self._publish_entry_decisions(request, entry_paths, entry_registry, activation_decisions)
         else:
             activation_decisions = None

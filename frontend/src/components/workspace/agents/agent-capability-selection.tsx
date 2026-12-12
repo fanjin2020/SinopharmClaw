@@ -25,7 +25,9 @@ function Selection({
   const options = new Map(
     items.map((item) => [
       adapter === "skills" ? item.reference : item.id,
-      item.name,
+      adapter === "skills" && item.enabled === false
+        ? item.name + " (" + copy.disabledSkill + ")"
+        : item.name,
     ]),
   );
   const selected = value ?? [];

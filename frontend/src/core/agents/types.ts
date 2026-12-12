@@ -1,4 +1,5 @@
 import type { KnowledgeScopeSnapshot } from "@/core/knowledge";
+import type { Skill } from "@/core/skills/type";
 
 export interface AgentModelSettings {
   temperature?: number | null;
@@ -22,6 +23,7 @@ export interface Agent {
   reasoning_effort?: ReasoningEffort | null;
   soul?: string | null;
   is_assigned?: boolean;
+  assigned_skills?: Skill[];
   can_assign?: boolean;
   database_source_ids?: string[];
   database_follow_up_context?: boolean;

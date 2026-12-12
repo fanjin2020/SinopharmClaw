@@ -11,11 +11,12 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.gateway.auth_disabled import AUTH_SOURCE_SESSION
-from app.gateway.authz import require_permission
+from app.gateway.authz import _is_internal_caller, _route_authz_context, require_permission
 from app.gateway.deps import get_config, is_admin_user, require_admin_user
 from app.gateway.persistent_writes import run_drained_write
 from app.gateway.routers.auth import require_session_source
 from deerflow.agents.memory.manager import get_memory_manager
+from deerflow.authz.skill_filter import filter_available_skills_by_authorization, resolve_skill_authorization, skill_activation_allowed
 from deerflow.config.agents_api_config import get_agents_api_config
 from deerflow.config.agents_config import (
     AgentConfig,
@@ -36,6 +37,8 @@ from deerflow.persistence.agents import AgentDeleteOutcome, AgentExistsError, ge
 from deerflow.persistence.agents.file import FileAgentStore
 from deerflow.persistence.agents.grants import AgentGrantStore, InvalidGrantAccounts
 from deerflow.runtime.user_context import get_effective_user_id
+from deerflow.skills.storage import get_or_new_user_skill_storage
+from deerflow.skills.types import Skill
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["agents"])
@@ -49,6 +52,17 @@ ReasoningEffort = Literal["low", "medium", "high"]
 # ,由创建/更新请求机构及响应共享，因此三个被锁
 # 入了 ``model`` 取出剖面。上方取出休息层。
 _MODEL_BEHAVIOR_FIELDS = ("model", "model_settings", "thinking_enabled", "reasoning_effort")
+
+
+class AssignedSkill(BaseModel):
+    """接收者只获得当前智能体可用的技能摘要。"""
+
+    name: str
+    description: str
+    category: str
+    enabled: Literal[True] = True
+    editable: Literal[False] = False
+    license: str = ""
 
 
 class AgentResponse(BaseModel):
@@ -68,6 +82,7 @@ class AgentResponse(BaseModel):
     reasoning_effort: ReasoningEffort | None = Field(default=None, description="Per-agent reasoning-effort default (None = runtime default)")
     soul: str | None = Field(default=None, description="SOUL.md content")
     is_assigned: bool = False
+    assigned_skills: list[AssignedSkill] | None = Field(default=None, exclude_if=lambda value: value is None)
     can_assign: bool = False
     database_source_ids: list[str] = Field(default_factory=list)
     database_capabilities: DatabaseCapabilities | None = Field(default=None, exclude_if=lambda value: value is None)
@@ -285,6 +300,38 @@ def _agent_config_to_response(agent_cfg: AgentConfig, include_soul: bool = False
     )
 
 
+def _assigned_response(agent: AgentConfig, request: Request, catalogs: dict[str, dict[str, Skill]]) -> AgentResponse:
+    """在工作线程中读取已授权配置。目录缓存只在同一个列表请求内复用。"""
+    result = _agent_config_to_response(agent, is_assigned=True)
+    if agent.skills is None and not agent.database_source_ids:
+        # 普通智能体的默认模式沿用使用者的个人技能，不共享创建者的整个技能库。
+        return result
+
+    result.skills = []
+    result.assigned_skills = []
+    owner = agent._assigned_owner_id
+    user = getattr(request.state, "user", None)
+    options = agent.database_capabilities
+    if not owner or not user or not agent.skills or (agent.database_source_ids and not (options.skill_guidance and options.data_query)):
+        return result
+
+    config = get_app_config()
+    context = _route_authz_context(user, is_internal=_is_internal_caller(request, user))
+    authorization = resolve_skill_authorization(context, config)
+    allowed = filter_available_skills_by_authorization(set(agent.skills), context=context, app_config=config, authorization=authorization)
+    if not allowed:
+        return result
+    if owner not in catalogs:
+        storage = get_or_new_user_skill_storage(owner, app_config=config)
+        catalogs[owner] = {skill.name: skill for skill in storage.load_skills(enabled_only=True)}
+    for name in dict.fromkeys(agent.skills):
+        skill = catalogs[owner].get(name)
+        if skill and name in allowed and skill_activation_allowed(authorization, name):
+            result.skills.append(name)
+            result.assigned_skills.append(AssignedSkill(name=name, description=skill.description, category=skill.category))
+    return result
+
+
 def _build_agent_config(body: AgentCreateRequest, normalized_name: str, *, memory_enabled: bool = True) -> dict:
     """Build the persisted config shared by ordinary creation and import."""
     config_data: dict = {"name": normalized_name}
@@ -352,7 +399,8 @@ async def list_agents(request: Request) -> AgentsListResponse:
         grants = get_agent_grant_store()
         responses = [_agent_config_to_response(agent, include_soul=True, user_id=user_id, can_assign=can_manage and grants is not None) for agent in agents]
         if grants is not None:
-            responses.extend(_agent_config_to_response(agent, is_assigned=True) for agent in grants.list_assigned(user_id))
+            catalogs: dict[str, dict[str, Skill]] = {}
+            responses.extend(_assigned_response(agent, request, catalogs) for agent in grants.list_assigned(user_id))
         return AgentsListResponse(agents=responses)
 
     try:
@@ -573,7 +621,7 @@ async def get_agent(name: str, request: Request) -> AgentResponse:
         # 工人线程:配置读取+ SOUL 读取必须远离事件循环。
         if assigned_agent_id(name):
             agent_cfg = load_runnable_agent_config(name, user_id=user_id)
-            return _agent_config_to_response(agent_cfg, is_assigned=True)
+            return _assigned_response(agent_cfg, request, {})
         agent_cfg = load_agent_config(name, user_id=user_id)
         can_assign = can_manage and get_agent_grant_store() is not None
         return _agent_config_to_response(agent_cfg, include_soul=True, user_id=user_id, can_assign=can_assign)

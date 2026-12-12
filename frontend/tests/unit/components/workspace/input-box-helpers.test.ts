@@ -315,6 +315,21 @@ describe("filterSkillsForAgent", () => {
     ]);
   });
 
+  it("只使用智能体授权的版本，移除授权后不回退到个人同名技能", () => {
+    const personal = [makeSkill("monthly"), makeSkill("private")];
+    const shared = {
+      ...makeSkill("monthly"),
+      description: "管理员版本",
+      editable: false,
+    };
+    expect(filterSkillsForAgent(personal, ["monthly"], [shared])).toEqual([
+      shared,
+    ]);
+    expect(filterSkillsForAgent([], ["monthly"], [shared])).toEqual([shared]);
+    expect(filterSkillsForAgent(personal, ["monthly"], [])).toEqual([]);
+    expect(filterSkillsForAgent(personal, [], [shared])).toEqual([]);
+  });
+
   it("treats an empty allowlist as no skills available", () => {
     expect(filterSkillsForAgent([makeSkill("research")], [])).toEqual([]);
   });
