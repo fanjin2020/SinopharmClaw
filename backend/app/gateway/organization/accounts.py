@@ -1,6 +1,7 @@
 """在同一事务内保存登录账号、任职记录、业务角色和所属公司的数据授权。"""
 
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -18,6 +19,7 @@ from deerflow.persistence.user.model import UserRow
 
 class EmployeeAssignment(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    system_role: Literal["user", "admin", "regional_admin"] | None = None
     company_id: UUID
     record_id: int = Field(gt=0)
     include_descendants: bool = False

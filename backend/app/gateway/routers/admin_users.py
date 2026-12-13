@@ -27,10 +27,12 @@ from app.gateway.auth.models import User, UserResponse
 from app.gateway.auth.password import hash_password_async
 from app.gateway.auth.repositories.base import LastActiveAdminError, LastAdminRemainsError, UserNotFoundError
 from app.gateway.authz import assignable_role_names
-from app.gateway.deps import get_user_repository, require_admin_user
+from app.gateway.deps import get_user_repository
 from app.gateway.organization.accounts import EmployeeAssignment, bind_employee, remove_account
+from app.gateway.organization.management import check_account, check_assignment, managed_users, regional, require_manager
 from app.gateway.routers.auth import NewLocalAccount, require_session_source
 from app.gateway.sensitive_input import SensitiveInputRoute
+from deerflow.persistence.user.model import UserRow
 
 if TYPE_CHECKING:
     from app.gateway.auth.repositories.sqlite import SQLiteUserRepository
@@ -72,14 +74,15 @@ def _to_response(user) -> UserResponse:
 
 async def create_user_account(request: Request, body: CreateUserAccount, repository: SQLiteUserRepository = Depends(get_user_repository)) -> UserResponse:
     """使用管理员会话创建普通本地账号。"""
-    await require_admin_user(request, detail="account creation requires an admin credential")
+    await require_manager(request, detail="account creation requires an admin credential")
     require_session_source(request)
     if not body.assignment:
         raise HTTPException(422, "请选择公司、员工和业务角色")
-    user = User(email=body.email, password_hash=await hash_password_async(body.password), system_role="user", needs_setup=False)
+    user = User(email=body.email, password_hash=await hash_password_async(body.password), system_role=body.assignment.system_role or "user", needs_setup=False)
     try:
         async with repository._sf.begin() as session:
             await repository._serialize_account_role_mutation(session)
+            await check_assignment(session, regional(request), body.assignment)
             await repository._insert_user(session, user)
             try:
                 await bind_employee(session, str(user.id), body.assignment)
@@ -101,7 +104,13 @@ router.add_api_route("", create_user_account, methods=["POST"], status_code=stat
 @router.get("")
 async def list_users(request: Request, repository: SQLiteUserRepository = Depends(get_user_repository)) -> list[UserResponse]:
     """List all users with their system role (admin-only)."""
-    await require_admin_user(request, detail="admin user listing requires an admin credential")
+    await require_manager(request, detail="admin user listing requires an admin credential")
+    if uid := regional(request):
+        from sqlalchemy import select
+
+        async with repository._sf() as session:
+            rows = await session.scalars(select(UserRow).where(UserRow.id.in_(managed_users(uid))).order_by(UserRow.email))
+            return [_to_response(row) for row in rows]
     users = await repository.list_users()
     return [_to_response(user) for user in users]
 
@@ -122,11 +131,24 @@ async def update_user_account(
     admin, and disabling the last remaining ACTIVE admin, are both rejected
     so a deployment cannot lock itself out of management.
     """
-    await require_admin_user(request, detail="account updates require an admin credential")
+    await require_manager(request, detail="account updates require an admin credential")
 
     if update.system_role is None and update.disabled is None:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="nothing to update: provide system_role and/or disabled")
 
+    if uid := regional(request):
+        if update.system_role is not None:
+            raise HTTPException(403, "分级管理员不能变更系统身份")
+        async with repository._sf.begin() as session:
+            await repository._serialize_account_role_mutation(session)
+            await check_account(session, uid, str(user_id))
+            row = await session.get(UserRow, str(user_id), with_for_update=True)
+            if not row or row.system_role != "user":
+                raise HTTPException(404, "找不到普通账号")
+            if row.disabled != update.disabled:
+                row.disabled = update.disabled
+                row.token_version += 1
+            return _to_response(row)
     if update.system_role is not None:
         assignable = assignable_role_names()
         if update.system_role not in assignable:
@@ -149,13 +171,14 @@ async def update_user_account(
 
 @router.delete("/{user_id}")
 async def delete_user_account(request: Request, user_id: UUID, repository: SQLiteUserRepository = Depends(get_user_repository)):
-    await require_admin_user(request, detail="删除账号需要管理员权限")
+    await require_manager(request, detail="删除账号需要管理员权限")
     require_session_source(request)
     if str(request.state.user.id) == str(user_id):
         raise HTTPException(409, "无法删除自己的账号")
     try:
         async with repository._sf.begin() as session:
             await repository._serialize_account_role_mutation(session)
+            await check_account(session, regional(request), str(user_id))
             await remove_account(session, str(user_id))
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from None

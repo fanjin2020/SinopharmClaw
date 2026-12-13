@@ -6,6 +6,9 @@ import {
   UsersRound,
   Workflow,
   ShieldCheck,
+  Bot,
+  ChartColumn,
+  MessagesSquare,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -47,7 +50,16 @@ export function AdministrationLayout({
     },
     { href: ADMIN_PAGES.users, label: text.users.title, icon: UsersRound },
     { href: ADMIN_PAGES.roles, label: "角色管理", icon: ShieldCheck },
-  ];
+    { href: ADMIN_PAGES.agents, label: "智能体管理", icon: Bot },
+    { href: ADMIN_PAGES.tokens, label: "Token 管理", icon: ChartColumn },
+    { href: ADMIN_PAGES.context, label: "聊天上下文", icon: MessagesSquare },
+  ].filter(
+    (item) =>
+      user?.system_role === "admin" ||
+      item.href === ADMIN_PAGES.users ||
+      item.href === ADMIN_PAGES.agents ||
+      item.href === ADMIN_PAGES.tokens,
+  );
   return (
     <WorkspaceSectionFrame title={text.title}>
       {canManageWorkspace(user) ? (
@@ -78,7 +90,16 @@ export function AdministrationLayout({
           </nav>
           <div className="min-h-0 min-w-0 flex-1 overflow-auto">
             <div className="mx-auto w-full max-w-6xl space-y-6 p-4 sm:p-6 lg:p-8">
-              {children}
+              {sections.some((item) => item.href === pathname) ? (
+                children
+              ) : (
+                <Link
+                  className="text-primary underline"
+                  href={ADMIN_PAGES.users}
+                >
+                  进入授权范围内的用户管理
+                </Link>
+              )}
             </div>
           </div>
         </div>

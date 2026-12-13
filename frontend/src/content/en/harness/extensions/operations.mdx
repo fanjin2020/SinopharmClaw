@@ -130,12 +130,12 @@ Set `required: true` only when the deployment is incorrect without the extension
 | Source                                                        | Example                                                                 | Accepted |
 | ------------------------------------------------------------- | ----------------------------------------------------------------------- | -------- |
 | Package requirement from an index                             | `deerflow-extension-acme==1.2.3`                                         | Yes      |
-| Public Git over HTTPS, pinned to a commit                     | `git+https://github.com/acme/deerflow-extension-acme.git@<commit>`       | Yes      |
+| Public Git over HTTPS, pinned to a commit                     | `git+https://git.example.org/acme/deerflow-extension-acme.git@<commit>`       | Yes      |
 | HTTPS direct reference                                        | `https://example.com/deerflow_extension_acme-1.2.3-py3-none-any.whl`     | Yes      |
 | Local directory (absolute path)                               | `$HOME/src/deerflow-extension-hello`                                     | Yes, as a snapshot |
 | HTTP to `localhost`, `127.0.0.1`, or `::1`                    | `http://127.0.0.1:8080/pkg.whl`                                          | Yes, with a warning if it ends up in `uv.lock` |
-| Git SSH shorthand                                             | `git@github.com:acme/x.git`                                              | No       |
-| SSH URL                                                       | `git+ssh://git@github.com/acme/x.git`                                    | No       |
+| Git SSH shorthand                                             | `git@git.example.org:acme/x.git`                                              | No       |
+| SSH URL                                                       | `git+ssh://git@git.example.org/acme/x.git`                                    | No       |
 | Plain HTTP to any other host                                  | `http://example.com/x.whl`                                               | No       |
 | URL with embedded credentials                                 | `https://user:pw@example.com/x.whl`                                      | No       |
 | URL with a credential-like query or fragment key              | `...?token=abc`, `...#api_key=...`                                       | No       |
@@ -158,7 +158,7 @@ Because the snapshot is a copy, edits to your working directory reach SinopharmC
 
 ### Plugins with browser assets
 
-A plugin that declares `BrowserAssets` ships a `ui_manifest.json` and the static files it lists inside its Python package. The [bookmarks example](https://github.com/bytedance/deer-flow/tree/main/examples/deerflow-extension-bookmarks) keeps them under `deerflow_extension_bookmarks/static/dist/`. For operators this means:
+A plugin that declares `BrowserAssets` ships a `ui_manifest.json` and the static files it lists inside its Python package. The bookmarks example keeps them under `deerflow_extension_bookmarks/static/dist/`. For operators this means:
 
 - **The files must be in what gets installed.** A local directory is snapshotted as-is, so build any JavaScript bundle before `install` or `upgrade`: the manager runs the Python build backend, not a JavaScript build. For an index or Git source, the files must be inside the built wheel.
 - **The snapshot rules still apply.** A local directory containing symlinks or secret-looking files is rejected by the manager before the Gateway ever reads the manifest.

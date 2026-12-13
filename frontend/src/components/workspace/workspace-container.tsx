@@ -15,8 +15,6 @@ import {
 import { useI18n } from "@/core/i18n/hooks";
 import { cn } from "@/lib/utils";
 
-import { GithubIcon } from "./github-icon";
-import { Tooltip } from "./tooltip";
 import { WorkspaceSidebarTrigger } from "./workspace-sidebar-trigger";
 // 工作空间部分具有索引路径 /workspace/ <
 // section> /page.tsx,因此可以从面包屑上连接。
@@ -98,18 +96,6 @@ export function WorkspaceHeader({
             )}
           </BreadcrumbList>
         </Breadcrumb>
-      </div>
-      <div className="pr-4">
-        <Tooltip content={t.workspace.githubTooltip}>
-          <a
-            href="https://github.com/fanjin2020/SinopharmClaw"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="opacity-75 transition hover:opacity-100"
-          >
-            <GithubIcon className="size-6" />
-          </a>
-        </Tooltip>
       </div>
     </header>
   );

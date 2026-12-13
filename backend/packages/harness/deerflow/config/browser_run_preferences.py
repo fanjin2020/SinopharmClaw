@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 BROWSER_RUN_PREFERENCES_KEY = "__browser_run_preferences"
 MAX_RUN_TIMEOUT_SECONDS = 4 * 60 * 60
 MAX_SKILL_CONTEXT_KIB = 2 * 1024
-MAX_CHAT_HISTORY_TURNS = 50
+MAX_CHAT_HISTORY_TURNS = 500
 
 
 class BrowserRunPreferences(BaseModel):

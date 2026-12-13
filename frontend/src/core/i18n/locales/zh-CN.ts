@@ -348,7 +348,7 @@ export const zhCN: Translations = {
   welcome: {
     greeting: "你好，欢迎回来！",
     description:
-      "欢迎使用 SinopharmClaw，一个完全开源的超级智能体。通过内置和自定义的 Skills，\nSinopharmClaw 可以帮你搜索网络、分析数据，还能为你生成幻灯片、\n图片、视频、播客及网页等，几乎可以做任何事情。",
+      "欢迎使用国药云智。我可以帮你搜索网络、分析数据，还能为你生成智能报告、酷炫报表、幻灯片等，几乎可以做任何事情。",
 
     createYourOwnSkill: "创建你自己的 Agent SKill",
     createYourOwnSkillDescription:
@@ -1461,7 +1461,7 @@ export const zhCN: Translations = {
     settingsDatabaseContext: "对话上下文",
     settingsDatabaseFollowUpContext: "连续对话与追问",
     settingsDatabaseContextHint:
-      "开启后，默认最多参考本会话最近 6 轮。追问沿用相关条件，统计数据按当前权限重新查询。关闭后只使用本轮问题及主动引用。",
+      "开启后，按后台聊天上下文策略参考本会话相关历史。追问沿用相关条件，统计数据按当前权限重新查询。关闭后只使用本轮问题及主动引用。",
     settingsDisplayName: "显示名称",
     settingsDisplayNameTooLong: "显示名称不能超过 100 个 Unicode 码点。",
     settingsDisplayNameHint: "支持中文等 Unicode 字符，留空时使用智能体标识",
@@ -2014,10 +2014,10 @@ export const zhCN: Translations = {
     chat: {
       title: "聊天上下文",
       description:
-        "设置本账号的聊天每轮带入多少轮历史。人力对话带入历史提问，并按本轮权限重新查数。",
+        "设置所有网页账号每轮带入的历史轮数。人力对话带入历史提问，并按本轮权限重新查数。",
     },
     defaultValue: "系统默认",
-    resetHint: "清空后保存可恢复默认。配置随账号保存。",
+    resetHint: "清空后保存可恢复默认。",
     signIn: "登录后可保存运行和上下文配置。",
     loading: "正在读取配置…",
     loadFailed: "读取配置失败。",

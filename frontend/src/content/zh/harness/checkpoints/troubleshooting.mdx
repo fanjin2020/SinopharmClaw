@@ -131,7 +131,7 @@ Failed to list checkpoints for regenerate thread %s
 
 ### 重新生成后旧回答复活
 
-**症状**：在分叉线程里重新生成后，刷新页面时被替换掉的助手消息和新回答并列存在，且当种子行共用一个 run id 时分支历史可能损坏（[#4458](https://github.com/bytedance/deer-flow/issues/4458)）。
+**症状**：在分叉线程里重新生成后，刷新页面时被替换掉的助手消息和新回答并列存在，且当种子行共用一个 run id 时分支历史可能损坏（#4458）。
 
 **原因**：delta 无法正确分叉 —— 分叉本身会被接受，坏的是读取。从较旧的检查点恢复会分叉谱系，而 delta 历史回走会收集每条在路径上的祖先的**全部** `pending_writes` —— 但共享父级还带着被放弃的兄弟孩子的写入，于是这些写入被回放进分叉，run 从一份仍包含「本应被替换掉的回答」的消息列表开始。已在 Postgres、SQLite 与内存 saver 上复现；full 模式不受影响，因为它的检查点携带完整通道值。
 
@@ -141,13 +141,13 @@ Failed to list checkpoints for regenerate thread %s
 Run {run_id} could not materialize resume checkpoint {checkpoint_id}
 ```
 
-上游修复是 PR [#8548](https://github.com/langchain-ai/langgraph/pull/8548)（修复上游 [#8443](https://github.com/langchain-ai/langgraph/issues/8443)；镜像 #8551），仍未合并，这正是本地线性化被保留的原因。见[恢复与回滚](/docs/harness/checkpoints/resume-and-rollback)。
+上游修复是 PR #8548（修复上游 #8443；镜像 #8551），仍未合并，这正是本地线性化被保留的原因。见[恢复与回滚](/docs/harness/checkpoints/resume-and-rollback)。
 
 ### 历史顺序与实时运行不一致
 
 **症状**：在并行扇出向同一 delta 通道写入的同一个 super-step 中，实时 run 按路径顺序返回写入，但 `get_state` / 恢复以不同顺序回放。
 
-**原因**：已固定的上游缺陷（[langgraph #8382](https://github.com/langchain-ai/langgraph/issues/8382)），open，修复 PR [#8544](https://github.com/langchain-ai/langgraph/pull/8544) 未合并，无已发布版本。delta 回放按哈希后的 `(task_id, idx)` 排序写入，而不是实时 `apply_writes` 使用的路径顺序，于是同一 super-step 的写入被重排。存在于 `langgraph-checkpoint 4.2.0`；已在 memory、SQLite 与 Postgres 上复现。
+**原因**：已固定的上游缺陷（langgraph #8382），open，修复 PR #8544 未合并，无已发布版本。delta 回放按哈希后的 `(task_id, idx)` 排序写入，而不是实时 `apply_writes` 使用的路径顺序，于是同一 super-step 的写入被重排。存在于 `langgraph-checkpoint 4.2.0`；已在 memory、SQLite 与 Postgres 上复现。
 
 **处理**：本地无解。SinopharmClaw 的测试断言正确契约，并在缺陷存在时触发 skip，同时点名该 issue：
 
@@ -161,7 +161,7 @@ upstream langgraph#8382 unfixed in langgraph-checkpoint 4.2.0: delta replay orde
 
 **症状**：在 Postgres 上，较旧的 delta 检查点物化为空，较新的却正常。
 
-**原因**：已固定的上游缺陷（[langgraph #8448](https://github.com/langchain-ai/langgraph/issues/8448)），open，修复 PR #8556 未合并。当目标检查点不在第一页分页结果里时，`PostgresSaver.get_delta_channel_history` 会永久污染其回走游标：未修补的游标取自一个尚未加载的父级，永久停在 `None`，于是旧检查点物化为空。只有 Postgres 对其 stage-1 扫描分页。存在于 `langgraph-checkpoint-postgres 3.1.2`。
+**原因**：已固定的上游缺陷（langgraph #8448），open，修复 PR #8556 未合并。当目标检查点不在第一页分页结果里时，`PostgresSaver.get_delta_channel_history` 会永久污染其回走游标：未修补的游标取自一个尚未加载的父级，永久停在 `None`，于是旧检查点物化为空。只有 Postgres 对其 stage-1 扫描分页。存在于 `langgraph-checkpoint-postgres 3.1.2`。
 
 **处理**：本地无解；Postgres 用例触发 skip，并点名该 issue：
 

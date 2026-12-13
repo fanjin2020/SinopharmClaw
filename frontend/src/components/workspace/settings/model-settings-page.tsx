@@ -24,7 +24,7 @@ import {
 import { GatewayApiError } from "@/core/api/errors";
 import { useAuth } from "@/core/auth/AuthProvider";
 import { useI18n } from "@/core/i18n/hooks";
-import { MODELS_QUERY_KEY } from "@/core/models/hooks";
+import { MODELS_QUERY_KEY, useModels } from "@/core/models/hooks";
 import {
   loadManagedModels,
   loadManagedModelProviders,
@@ -34,6 +34,7 @@ import {
   type ManagedModel,
   type ManagedModelProvider,
 } from "@/core/models/management";
+import { useLocalSettings } from "@/core/settings";
 import { isStaticWebsiteOnly } from "@/core/static-mode";
 
 import { SettingsSection } from "./settings-section";
@@ -55,6 +56,36 @@ function modelManagementError(
     return text.failed;
   }
   return error instanceof Error ? error.message : text.failed;
+}
+
+function PersonalModel() {
+  const { models } = useModels();
+  const [settings, set] = useLocalSettings();
+  return (
+    <label className="block space-y-2 text-sm">
+      我的默认模型
+      <select
+        className="bg-background mt-2 block w-full rounded-md border p-2"
+        value={settings.context.model_name ?? ""}
+        onChange={(e) =>
+          set("context", {
+            ...settings.context,
+            model_name: e.target.value || undefined,
+          })
+        }
+      >
+        <option value="">系统默认</option>
+        {models.map((model) => (
+          <option key={model.name} value={model.name}>
+            {model.display_name ?? model.name}
+          </option>
+        ))}
+      </select>
+      <span className="text-muted-foreground mt-2 block text-xs">
+        仅用于本账号的新对话。全局模型与密钥由系统管理员维护。
+      </span>
+    </label>
+  );
 }
 
 export function ModelSettingsPage() {
@@ -99,7 +130,9 @@ export function ModelSettingsPage() {
   }
   return (
     <SettingsSection title={text.title} description={text.description}>
-      {!canManage ? (
+      {user?.system_role === "regional_admin" ? (
+        <PersonalModel />
+      ) : !canManage ? (
         <p>{text.adminOnly}</p>
       ) : (
         <div className="space-y-4">

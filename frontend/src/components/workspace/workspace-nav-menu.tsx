@@ -12,6 +12,7 @@ import {
 import { useAuth } from "@/core/auth/AuthProvider";
 import {
   WORKSPACE_ACCOUNT,
+  ADMIN_PAGES,
   WORKSPACE_ADMIN,
   canManageWorkspace,
 } from "@/core/auth/workspace-administration";
@@ -43,7 +44,14 @@ export function WorkspaceNavMenu() {
             }
             className={cn("text-muted-foreground", alignment)}
           >
-            <Link href={WORKSPACE_ADMIN} aria-label={t.administration.title}>
+            <Link
+              href={
+                user?.system_role === "regional_admin"
+                  ? ADMIN_PAGES.users
+                  : WORKSPACE_ADMIN
+              }
+              aria-label={t.administration.title}
+            >
               <ShieldCheck className="size-4" />
               {isSidebarOpen && <span>{t.administration.title}</span>}
             </Link>

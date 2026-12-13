@@ -24,7 +24,6 @@ import {
 } from "@/components/workspace/messages";
 import { ThreadContext } from "@/components/workspace/messages/context";
 import { HumanInputCard } from "@/components/workspace/messages/human-input-card";
-import { RuntimePreferencesDialog } from "@/components/workspace/settings/runtime-preferences";
 import {
   SidecarProvider,
   SidecarTrigger,
@@ -128,9 +127,12 @@ export default function ChatPage() {
   const [localSettings, setLocalSettings] = useLocalSettings();
   const { enabled: browserControlEnabled } = useBrowserControlEnabled();
   const { tokenUsageEnabled } = useModels();
+  // 暂停用户侧用量展示，保留原组件与偏好设置。重新启用时改回下行开关，后台计量独立运行。
+  // const showTokenUsage = true;
+  const showTokenUsage = false;
   const threadTokenUsage = useThreadTokenUsage(
     isNewThread || isMock ? undefined : threadId,
-    { enabled: !isMock },
+    { enabled: showTokenUsage && !isMock },
   );
   const threadMetadata = useThreadMetadata(threadId, {
     enabled: !isNewThread && !isMock,
@@ -542,9 +544,10 @@ export default function ChatPage() {
     [branchThread, isMock, isNewThread, router, t, threadId],
   );
 
-  const tokenUsageInlineMode = tokenUsageEnabled
-    ? localSettings.tokenUsage.inlineMode
-    : "off";
+  const tokenUsageInlineMode =
+    showTokenUsage && tokenUsageEnabled
+      ? localSettings.tokenUsage.inlineMode
+      : "off";
   const hasTodos = (thread.values.todos?.length ?? 0) > 0;
   const browserEnabled = !isNewThread && !isMock && browserControlEnabled;
   const { activeGoal, hasGoal, goalOutcome, setLocalGoal } = useActiveGoal(
@@ -629,23 +632,23 @@ export default function ChatPage() {
                 {!isNewThread && !isMock && (
                   <ThreadScheduledTasksButton threadId={threadId} />
                 )}
-                {!isMock && <RuntimePreferencesDialog section="chat" />}
-                {tokenUsageEnabled ? (
-                  <TokenUsageIndicator
-                    threadId={isNewThread ? undefined : threadId}
-                    backendUsage={backendTokenUsage}
-                    contextUsage={contextUsage}
-                    enabled={tokenUsageEnabled}
-                    messages={thread.messages}
-                    pendingMessages={pendingUsageMessages}
-                    preferences={localSettings.tokenUsage}
-                    onPreferencesChange={(preferences) =>
-                      setLocalSettings("tokenUsage", preferences)
-                    }
-                  />
-                ) : (
-                  <ContextUsageBadge contextUsage={contextUsage} />
-                )}
+                {showTokenUsage &&
+                  (tokenUsageEnabled ? (
+                    <TokenUsageIndicator
+                      threadId={isNewThread ? undefined : threadId}
+                      backendUsage={backendTokenUsage}
+                      contextUsage={contextUsage}
+                      enabled={tokenUsageEnabled}
+                      messages={thread.messages}
+                      pendingMessages={pendingUsageMessages}
+                      preferences={localSettings.tokenUsage}
+                      onPreferencesChange={(preferences) =>
+                        setLocalSettings("tokenUsage", preferences)
+                      }
+                    />
+                  ) : (
+                    <ContextUsageBadge contextUsage={contextUsage} />
+                  ))}
                 <SidecarTrigger />
                 {browserEnabled && <BrowserTrigger />}
                 <ExportTrigger threadId={threadId} />

@@ -57,12 +57,12 @@ async def api(preference_repo, monkeypatch):
 
     app = FastAPI()
     app.include_router(user_preferences.router)
-    identity = SimpleNamespace(id="alice", source="session")
+    identity = SimpleNamespace(id="alice", source="session", system_role="admin")
 
     @app.middleware("http")
     async def authenticated_session(request, call_next):
         if identity.id:
-            request.state.user = SimpleNamespace(id=identity.id)
+            request.state.user = SimpleNamespace(id=identity.id, system_role=identity.system_role)
             request.state.auth_source = identity.source
         return await call_next(request)
 
@@ -174,7 +174,16 @@ async def test_browser_run_preferences_round_trip_and_owner_isolation(api, monke
     identity.id = "bob"
     assert (await client.get(path)).status_code == 409
     client.headers["X-Expected-User-Id"] = "bob"
-    assert all(value is None for value in (await client.get(path)).json()["settings"].values())
+    identity.system_role = "user"
+    other = (await client.get(path)).json()["settings"]
+    assert other["skill_context_kib"] is None and other["run_max_steps"] == 1350
+    assert (await client.patch(path, json={"chat_history_turns": 2})).status_code == 403
+    assert (await client.patch(path, json={"run_max_steps": 30})).status_code == 403
+    identity.system_role = "regional_admin"
+    assert (await client.patch(path, json={"chat_history_turns": 2})).status_code == 403
+    assert (await client.patch(path, json={"run_max_steps": 1500})).status_code == 422
+    assert (await client.patch(path, json={"run_max_steps": 1300})).status_code == 204
+    assert (await client.get(path)).json()["settings"]["run_max_steps"] == 1300
     identity.source = "pat"
     assert (await client.patch(path, json={"run_timeout_seconds": 15})).status_code == 403
 

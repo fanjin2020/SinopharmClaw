@@ -1390,6 +1390,8 @@ async def get_current_user_from_request(request: Request):
             detail=AuthErrorResponse(code=error, message="Account disabled" if error is AuthErrorCode.ACCOUNT_DISABLED else "Token revoked (password changed)").model_dump(),
         )
 
+    # 仅在签名、账号状态及会话版本都校验通过后记录来源，旧会话不补造登录地址。
+    request.state.login_origin = (str(user.id), getattr(payload, "login_ip", None), getattr(payload, "iat", None))
     return user
 
 

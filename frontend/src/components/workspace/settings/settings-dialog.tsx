@@ -20,6 +20,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useAuth } from "@/core/auth/AuthProvider";
 import { useI18n } from "@/core/i18n/hooks";
 import { cn } from "@/lib/utils";
 
@@ -95,7 +96,14 @@ type SettingsDialogProps = React.ComponentProps<typeof Dialog> & {
 };
 
 export function SettingsDialog(props: SettingsDialogProps) {
-  const { defaultSection = "appearance", ...dialogProps } = props;
+  const { defaultSection: requested = "appearance", ...dialogProps } = props;
+  const { user } = useAuth();
+  const privileged =
+    user?.system_role === "admin" || user?.system_role === "regional_admin";
+  const defaultSection =
+    !privileged && (requested === "models" || requested === "runtime")
+      ? "appearance"
+      : requested;
   const { t } = useI18n();
   const [activeSection, setActiveSection] =
     useState<SettingsSection>(defaultSection);
@@ -160,35 +168,47 @@ export function SettingsDialog(props: SettingsDialogProps) {
         <div className="grid min-h-0 flex-1 gap-4 md:grid-cols-[220px_minmax(0,1fr)]">
           <nav className="bg-sidebar min-h-0 overflow-y-auto rounded-lg border p-2">
             <ul className="space-y-1 pr-1">
-              {sections.map(({ id, label, icon: Icon }) => {
-                const active = activeSection === id;
-                return (
-                  <li key={id}>
-                    <button
-                      type="button"
-                      onClick={() => setActiveSection(id)}
-                      className={cn(
-                        "flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-                        active
-                          ? "bg-primary text-primary-foreground shadow-sm"
-                          : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                      )}
-                    >
-                      <Icon className="size-4" />
-                      <span>{label}</span>
-                    </button>
-                  </li>
-                );
-              })}
+              {sections
+                .filter(
+                  (item) =>
+                    privileged ||
+                    (item.id !== "models" && item.id !== "runtime"),
+                )
+                .map(({ id, label, icon: Icon }) => {
+                  const active = activeSection === id;
+                  return (
+                    <li key={id}>
+                      <button
+                        type="button"
+                        onClick={() => setActiveSection(id)}
+                        className={cn(
+                          "flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                          active
+                            ? "bg-primary text-primary-foreground shadow-sm"
+                            : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                        )}
+                      >
+                        <Icon className="size-4" />
+                        <span>{label}</span>
+                      </button>
+                    </li>
+                  );
+                })}
             </ul>
           </nav>
           <ScrollArea className="h-full min-h-0 rounded-lg border">
             <div className="space-y-8 p-6">
-              {activeSection === "models" && <ModelSettingsPage />}
-              {activeSection === "runtime" && (
+              {privileged && activeSection === "models" && (
+                <ModelSettingsPage />
+              )}
+              {privileged && activeSection === "runtime" && (
                 <SettingsPageSection
                   title={t.runtimePreferences.run.title}
-                  description={t.runtimePreferences.run.description}
+                  description={
+                    user?.system_role === "admin"
+                      ? "全局运行上限对所有网页账号生效。分级管理员可为自己设置更低的上限。"
+                      : "仅调整本账号的单轮运行限制，不能超过系统管理员设定的上限。"
+                  }
                 >
                   <RuntimePreferencesForm section="run" />
                 </SettingsPageSection>

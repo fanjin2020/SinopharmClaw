@@ -130,12 +130,12 @@ extension table_prefix 'runs' would hide host-owned table(s) ['runs'] from alemb
 | 来源                                                      | 示例                                                                    | 是否接受 |
 | --------------------------------------------------------- | ----------------------------------------------------------------------- | -------- |
 | 来自索引的包依赖声明                                      | `deerflow-extension-acme==1.2.3`                                         | 是       |
-| 通过 HTTPS 访问的公开 Git，固定到某个提交                  | `git+https://github.com/acme/deerflow-extension-acme.git@<commit>`       | 是       |
+| 通过 HTTPS 访问的公开 Git，固定到某个提交                  | `git+https://git.example.org/acme/deerflow-extension-acme.git@<commit>`       | 是       |
 | HTTPS 直接引用                                            | `https://example.com/deerflow_extension_acme-1.2.3-py3-none-any.whl`     | 是       |
 | 本地目录（绝对路径）                                      | `$HOME/src/deerflow-extension-hello`                                     | 是，作为快照 |
 | 指向 `localhost`、`127.0.0.1` 或 `::1` 的 HTTP             | `http://127.0.0.1:8080/pkg.whl`                                          | 是；如果写进 `uv.lock` 会有警告 |
-| Git SSH 简写                                              | `git@github.com:acme/x.git`                                              | 否       |
-| SSH URL                                                   | `git+ssh://git@github.com/acme/x.git`                                    | 否       |
+| Git SSH 简写                                              | `git@git.example.org:acme/x.git`                                              | 否       |
+| SSH URL                                                   | `git+ssh://git@git.example.org/acme/x.git`                                    | 否       |
 | 指向其他主机的普通 HTTP                                   | `http://example.com/x.whl`                                               | 否       |
 | 内嵌凭据的 URL                                            | `https://user:pw@example.com/x.whl`                                      | 否       |
 | 查询串或片段中含类似凭据键的 URL                          | `...?token=abc`、`...#api_key=...`                                       | 否       |
@@ -158,7 +158,7 @@ extension table_prefix 'runs' would hide host-owned table(s) ['runs'] from alemb
 
 ### 带浏览器资源的插件
 
-声明了 `BrowserAssets` 的插件，会在其 Python 包内附带一个 `ui_manifest.json` 以及它列出的静态文件。[书签示例](https://github.com/bytedance/deer-flow/tree/main/examples/deerflow-extension-bookmarks)把它们放在 `deerflow_extension_bookmarks/static/dist/` 下。对运维人员来说，这意味着：
+声明了 `BrowserAssets` 的插件，会在其 Python 包内附带一个 `ui_manifest.json` 以及它列出的静态文件。书签示例把它们放在 `deerflow_extension_bookmarks/static/dist/` 下。对运维人员来说，这意味着：
 
 - **文件必须包含在安装内容里。** 本地目录按原样做快照，所以请在 `install` 或 `upgrade` 之前构建好 JavaScript 产物：管理器运行的是 Python 构建后端，不会执行 JavaScript 构建。对于从索引或 Git 安装的来源，这些文件必须在构建出的 wheel 里。
 - **快照规则同样适用。** 包含符号链接或疑似机密文件的本地目录会先被管理器拒绝，Gateway 根本读不到清单。

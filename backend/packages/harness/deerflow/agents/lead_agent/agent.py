@@ -24,6 +24,7 @@ from langchain_core.runnables import RunnableConfig
 from deerflow.agents.interaction_policy import resolve_run_interaction_policy
 from deerflow.agents.lead_agent.draft_prompt import AGENT_DRAFT_PROMPT
 from deerflow.agents.lead_agent.prompt import apply_lead_prompt_overlay, apply_prompt_template, has_bash_tool
+from deerflow.agents.middlewares.account_identity import AccountIdentityMiddleware
 from deerflow.agents.middlewares.clarification_middleware import ClarificationMiddleware
 from deerflow.agents.middlewares.configured_extensions import load_configured_extension_middlewares
 from deerflow.agents.middlewares.loop_detection_middleware import LoopDetectionMiddleware
@@ -570,6 +571,8 @@ def build_middlewares(
         runtime_middleware_kwargs["deferred_setup"] = deferred_setup
     middlewares = build_lead_runtime_middlewares(**runtime_middleware_kwargs)
     preferences = browser_run_preferences(config.get("context"))
+    if preferences is not None and user_id:
+        middlewares.insert(0, AccountIdentityMiddleware(user_id))
     if preferences is not None and preferences.chat_history_turns is not None:
         from deerflow.agents.middlewares.chat_history_window_middleware import ChatHistoryWindowMiddleware
 
@@ -1191,6 +1194,8 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
         system_prompt = AGENT_DRAFT_PROMPT
         if is_database_agent:
             preferences = browser_run_preferences(runtime_context)
+            if preferences is not None and resolved_user_id:
+                middlewares.append(AccountIdentityMiddleware(resolved_user_id))
             db_options = getattr(agent_config, "database_capabilities", None)
             if hr_database_reader(runtime_context) is not None and (db_options is None or db_options.data_query):
                 scoped_tools, authorization_provider = apply_tool_authorization([query_hr_database], context=cfg, app_config=resolved_app_config)

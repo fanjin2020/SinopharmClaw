@@ -224,8 +224,12 @@ class AuthMiddleware(BaseHTTPMiddleware):
             # 它们是从上面的自有用户处被解析出新鲜的。
             permissions = [permission for permission in permissions if permission in pat_scopes]
         request.state.auth = AuthContext(user=user, permissions=permissions)
+        from deerflow.persistence.organization.administration import login_origin
+
+        origin_token = login_origin.set(getattr(request.state, "login_origin", None) if auth_source == AUTH_SOURCE_SESSION else None)
         token = set_current_user(user)
         try:
             return await call_next(request)
         finally:
+            login_origin.reset(origin_token)
             reset_current_user(token)

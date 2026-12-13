@@ -1,10 +1,8 @@
 import { APP_VERSION } from "@/version";
 
-export const aboutMarkdown = `# SinopharmClaw ${APP_VERSION}
+export const aboutMarkdown = `# 国药云智 ${APP_VERSION}
 
-SinopharmClaw 提供可配置的智能体、技能和数据源，以及按组织授权的人力问答和统计。
+国药云智支持智能问答、组织授权、数据分析与可视化报告。管理员可以在管理后台维护账号、智能体与运行策略。
 
-[SinopharmClaw 代码仓库](https://github.com/fanjin2020/SinopharmClaw)
-
-本项目基于 [DeerFlow](https://github.com/bytedance/deer-flow) 的开源代码和 MIT 许可证。感谢原项目作者和社区贡献者。
+[查看使用文档](/zh/docs)
 `;

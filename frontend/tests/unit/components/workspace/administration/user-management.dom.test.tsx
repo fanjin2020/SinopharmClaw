@@ -141,19 +141,19 @@ test("lists email, read-only role, and disabled state per account", async () => 
   const activeRow = rowFor("admin@example.com");
   expect(
     within(activeRow).getByText(
-      `Role: admin · ${enUS.administration.users.active}`,
+      `Role · 系统管理员 · ${enUS.administration.users.active}`,
     ),
   ).toBeTruthy();
   const disabledRow = rowFor("user@example.com");
   expect(
     within(disabledRow).getByText(
-      `Role: user · ${enUS.administration.users.disabled}`,
+      `Role · 普通用户 · ${enUS.administration.users.disabled}`,
     ),
   ).toBeTruthy();
   const legacy = rowFor("legacy@example.com");
   expect(
     within(legacy).getByText(
-      `Role: user · ${enUS.administration.users.active}`,
+      `Role · 普通用户 · ${enUS.administration.users.active}`,
     ),
   ).toBeTruthy();
 });
@@ -193,6 +193,7 @@ test("the admin creates a local account and the directory refreshes", async () =
     email: created.email,
     password,
     assignment: {
+      system_role: "user",
       company_id: "c1",
       record_id: 8,
       include_descendants: false,

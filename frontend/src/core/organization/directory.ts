@@ -30,12 +30,14 @@ export type Employee = {
   postname?: string | null;
 };
 export type Assignment = {
+  system_role?: string;
   company_id: string;
   record_id: number;
   include_descendants: boolean;
   role_ids: string[];
 };
 export type Directory = {
+  grantable_roles?: string[];
   units: Unit[];
   roles: Role[];
   accounts: Record<

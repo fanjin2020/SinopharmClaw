@@ -52,7 +52,7 @@ import { Callout } from "nextra/components";
 | `registry.routers(routers)`                 | 在所有宿主路由之后挂载、受 Gateway 认证保护的 FastAPI 路由。见[服务与路由](/docs/harness/extensions/services-and-routes) |
 | `registry.plugin(contribution)`             | 实验性。浏览器模块、带认证的后端动作和模型工具。宿主不支持插件时返回 `False`。见[全栈插件](/docs/harness/extensions/plugins) |
 
-一个扩展可以注册任意组合。[内置示例](https://github.com/bytedance/deer-flow/tree/main/examples/deerflow-extension-example)注册了一个中间件、一个任务生命周期贡献者、一个系统模型观察者、一个服务和一个路由。
+一个扩展可以注册任意组合。内置示例注册了一个中间件、一个任务生命周期贡献者、一个系统模型观察者、一个服务和一个路由。
 
 ## 安装与加载
 

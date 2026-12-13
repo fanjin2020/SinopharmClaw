@@ -67,8 +67,7 @@ test("team catalog metadata stays localized and merges only its runtime registra
     expect(catalogOnly).toMatchObject({
       id: team.namespace,
       title,
-      guide:
-        "https://github.com/bytedance/deer-flow/tree/main/examples/deerflow-extension-agent-teams#readme",
+      guide: "/zh/docs/harness/extensions/operations",
     });
     expect(catalogOnly?.description).toBeTruthy();
     expect(catalogOnly?.loaded).toBeUndefined();
@@ -132,8 +131,7 @@ test("workflow metadata is localized, explains Phase 2 limits and merges its reg
     expect(catalogOnly).toMatchObject({
       id: workflow.namespace,
       title,
-      guide:
-        "https://github.com/bytedance/deer-flow/tree/main/examples/deerflow-extension-workflows#readme",
+      guide: "/zh/docs/harness/extensions/operations",
     });
     expect(catalogOnly?.description).toContain(limitations);
     expect(catalogOnly?.loaded).toBeUndefined();
@@ -157,8 +155,7 @@ test("WeKnora discovery is localized without implying runtime activation", () =>
     expect(entry).toMatchObject({
       id: "catalog/weknora",
       title,
-      guide:
-        "https://github.com/bytedance/deer-flow/tree/main/examples/deerflow-extension-weknora#readme",
+      guide: "/zh/docs/harness/extensions/operations",
     });
     expect(entry?.description).toBeTruthy();
     expect(entry?.loaded).toBeUndefined();
@@ -207,9 +204,7 @@ test("knowledge platform discovery is localized and does not imply a management 
     expect(entry?.id).toBe("knowledge-platform");
     expect(entry?.title).toBe(title);
     expect(entry?.description).toBe(copy.knowledgePlatform.description);
-    expect(entry?.guide).toBe(
-      "https://github.com/bytedance/deer-flow/tree/main/examples/deerflow-extension-knowledge-platform#readme",
-    );
+    expect(entry?.guide).toBe("/zh/docs/harness/extensions/operations");
     expect(entry?.loaded).toBeUndefined();
   }
 });

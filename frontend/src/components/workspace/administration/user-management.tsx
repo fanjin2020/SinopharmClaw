@@ -162,8 +162,15 @@ function UserAccountList({ viewerId }: { viewerId: string }) {
                   <div>
                     <p className="font-medium">{row.email}</p>
                     <p className="text-muted-foreground text-sm">
-                      {text.role}: {row.system_role} ·{" "}
-                      {row.disabled ? text.disabled : text.active}
+                      {text.role} ·{" "}
+                      {row.system_role === "admin"
+                        ? "系统管理员"
+                        : row.system_role === "regional_admin"
+                          ? "分级管理员"
+                          : row.system_role === "user"
+                            ? "普通用户"
+                            : row.system_role}{" "}
+                      · {row.disabled ? text.disabled : text.active}
                     </p>
                     {account ? (
                       <div className="mt-2 text-sm">

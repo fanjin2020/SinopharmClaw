@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { GatewayApiError } from "@/core/api/errors";
 import { createUserAccount } from "@/core/auth/admin-users";
 import type { AdminUser } from "@/core/auth/admin-users";
+import { useAuth } from "@/core/auth/AuthProvider";
 import { useI18n } from "@/core/i18n/hooks";
 import { directoryApi, type Directory } from "@/core/organization/directory";
 
@@ -35,6 +36,7 @@ export function CreateUserDialog({
 }) {
   const { t } = useI18n();
   const text = t.administration.users;
+  const { user } = useAuth();
   const emailId = useId();
   const passwordId = useId();
   const [pending, setPending] = useState(false);
@@ -54,7 +56,9 @@ export function CreateUserDialog({
     setPending(true);
     try {
       const company = form.get("company_id");
+      const role = form.get("system_role");
       const assignment = {
+        ...(typeof role === "string" ? { system_role: role } : {}),
         company_id: typeof company === "string" ? company : "",
         record_id: Number(form.get("record_id")),
         include_descendants: form.has("include_descendants"),
@@ -148,6 +152,31 @@ export function CreateUserDialog({
                   {text.passwordHint}
                 </p>
               </div>
+            )}
+            {user?.system_role === "admin" && (
+              <label className="block text-sm font-medium">
+                管理权限
+                <select
+                  name="system_role"
+                  defaultValue={target?.system_role ?? "user"}
+                  className="bg-background mt-1 w-full rounded-md border p-2"
+                >
+                  <option value="user">普通用户</option>
+                  <option value="regional_admin">分级管理员</option>
+                  <option value="admin">系统管理员</option>
+                  {target &&
+                    !["user", "regional_admin", "admin"].includes(
+                      target.system_role,
+                    ) && (
+                      <option value={target.system_role}>
+                        {target.system_role}
+                      </option>
+                    )}
+                </select>
+                <span className="text-muted-foreground mt-2 block text-xs font-normal">
+                  分级管理员按所选公司及“包含下级”管理普通账号。薪资数据仍由业务角色授权。
+                </span>
+              </label>
             )}
             <EmployeePicker
               directory={directory}

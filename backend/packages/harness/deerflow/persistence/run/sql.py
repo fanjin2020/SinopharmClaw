@@ -16,6 +16,7 @@ from sqlalchemy import and_, case, delete, func, literal, or_, select, text, upd
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from deerflow.persistence.organization.administration import insert_snapshot, record_usage
 from deerflow.persistence.run.model import CompletedRunSnapshotRow, RunChangeClockRow, RunRow
 from deerflow.runtime.run_origin import origin_kind_of
 from deerflow.runtime.runs.store.base import (
@@ -194,6 +195,7 @@ class RunRepository(RunStore):
             row = await session.get(RunRow, run_id)
             if row is None:
                 session.add(RunRow(run_id=run_id, created_at=created, evidence_seal_state="pending", **values))
+                await insert_snapshot(session, run_id, resolved_user_id, created, values)
             else:
                 for key, value in values.items():
                     setattr(row, key, value)
@@ -433,6 +435,8 @@ class RunRepository(RunStore):
                 if status == "success":
                     conditions.append(RunRow.cancel_action.is_(None))
             result = await session.execute(update(RunRow).where(*conditions).values(**values))
+            if result.rowcount:
+                await record_usage(session, run_id, values)
             await session.commit()
             return result.rowcount != 0
 
@@ -448,13 +452,15 @@ class RunRepository(RunStore):
                 )
                 .values(status="running", updated_at=datetime.now(UTC), change_seq=change_seq)
             )
+            if result.rowcount:
+                await record_usage(session, run_id, {"status": "running"})
             await session.commit()
             return result.rowcount != 0
 
     async def update_model_name(self, run_id, model_name):
         async with self._sf() as session:
             change_seq = await self._next_change_seq(session)
-            await session.execute(
+            result = await session.execute(
                 update(RunRow)
                 .where(RunRow.run_id == run_id)
                 .values(
@@ -463,6 +469,8 @@ class RunRepository(RunStore):
                     change_seq=change_seq,
                 )
             )
+            if result.rowcount:
+                await record_usage(session, run_id, {"model_name": self._normalize_model_name(model_name)})
             await session.commit()
 
     async def delete(
@@ -634,6 +642,8 @@ class RunRepository(RunStore):
                 )
                 .values(**values)
             )
+            if result.rowcount:
+                await record_usage(session, run_id, values)
             await session.commit()
             return result.rowcount != 0
 
@@ -675,7 +685,9 @@ class RunRepository(RunStore):
         if first_human_message is not None:
             values["first_human_message"] = first_human_message[:2000]
         async with self._sf() as session:
-            await session.execute(update(RunRow).where(RunRow.run_id == run_id, RunRow.status == "running").values(**values))
+            result = await session.execute(update(RunRow).where(RunRow.run_id == run_id, RunRow.status == "running").values(**values))
+            if result.rowcount:
+                await record_usage(session, run_id, values)
             await session.commit()
 
     async def aggregate_tokens_by_thread(
@@ -1138,6 +1150,11 @@ class RunRepository(RunStore):
             values["change_seq"] = change_seq
             session.add(RunRow(run_id=run_id, **values))
             try:
+                # 并发准入和幂等重试共用运行事务，检查点维护任务不计入用量。
+                await session.flush()
+                await insert_snapshot(session, run_id, resolved_user_id, created, values)
+                for interrupted in claimed:
+                    await record_usage(session, interrupted["run_id"], {"status": "interrupted"})
                 await session.commit()
             except IntegrityError as exc:
                 await session.rollback()

@@ -53,7 +53,6 @@ export default async function DocLayout({ children, params }) {
         pageMap={pageMap}
         // 桌面与移动菜单共用页头搜索，避免主题重复注册快捷键。
         search={null}
-        docsRepositoryBase="https://github.com/fanjin2020/SinopharmClaw/tree/sinopharm/frontend"
         editLink={null}
         feedback={{ content: null }}
         copyPageButton={lang !== "zh"}

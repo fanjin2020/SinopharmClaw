@@ -15,9 +15,9 @@ export function SandboxSection({ className }: { className?: string }) {
       title="Agent Runtime Environment"
       subtitle={
         <p>
-          We give SinopharmClaw a &quot;computer&quot;, which can execute commands,
-          manage files, and run long tasks — all in a secure Docker-based
-          sandbox
+          We give SinopharmClaw a &quot;computer&quot;, which can execute
+          commands, manage files, and run long tasks — all in a secure
+          Docker-based sandbox
         </p>
       }
     >
@@ -75,11 +75,7 @@ export function SandboxSection({ className }: { className?: string }) {
               Open-source
             </p>
             <h2 className="text-4xl font-bold tracking-tight lg:text-5xl">
-              <a
-                href="https://github.com/agent-infra/sandbox"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
+              <a href="/zh/docs" target="_blank" rel="noopener noreferrer">
                 AIO Sandbox
               </a>
             </h2>
@@ -89,7 +85,7 @@ export function SandboxSection({ className }: { className?: string }) {
             <p>
               We recommend using{" "}
               <a
-                href="https://github.com/agent-infra/sandbox"
+                href="/zh/docs"
                 className="underline"
                 target="_blank"
                 rel="noopener noreferrer"

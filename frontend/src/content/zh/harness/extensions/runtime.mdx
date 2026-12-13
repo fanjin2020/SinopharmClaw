@@ -123,7 +123,7 @@ class ExtensionData:
 - **以类型为键。** `set(value)` 严格按 `type(value)` 存储，子类是不同的键。为你要保存的每个值定义一个小类。除非两个扩展共用同一个类，否则不会冲突。
 - **线程安全。** 每个方法都持有一把可重入锁，所以同一个存储可以在不同线程上被中间件、生命周期钩子和观察者使用。
 - **`init` 在锁内执行。** `get_or_init` 在持锁状态下调用 `init()`，所以两个并发调用方不会创建出两个值。保持 `init` 轻量：构造一个空容器，把重的惰性工作放进容器内部。
-- **值的同步由你负责。** 存储保护的是它自己的映射，而不是里面的对象。被并发工具调用更新的计数器需要自己的锁，[内置示例](https://github.com/bytedance/deer-flow/tree/main/examples/deerflow-extension-example)就是这么做的。
+- **值的同步由你负责。** 存储保护的是它自己的映射，而不是里面的对象。被并发工具调用更新的计数器需要自己的锁，内置示例就是这么做的。
 
 ```python
 from dataclasses import dataclass, field

@@ -11,10 +11,15 @@ export const ADMIN_PAGES = {
   departments: "/workspace/admin/departments",
   users: "/workspace/admin/users",
   roles: "/workspace/admin/roles",
+  agents: "/workspace/admin/agents",
+  tokens: "/workspace/admin/tokens",
+  context: "/workspace/admin/context",
 } as const;
 
 export function canManageWorkspace(user: User | null | undefined) {
   return (
-    user?.system_role === "admin" && !user.disabled && !isStaticWebsiteOnly()
+    (user?.system_role === "admin" || user?.system_role === "regional_admin") &&
+    !user.disabled &&
+    !isStaticWebsiteOnly()
   );
 }

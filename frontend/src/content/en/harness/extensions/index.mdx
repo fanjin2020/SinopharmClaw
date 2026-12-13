@@ -53,7 +53,7 @@ The two middleware paths are easy to confuse. `extensions.middlewares` inserts a
 | `registry.routers(routers)`             | FastAPI routers mounted after every host route, behind Gateway authentication. See [Services and Routes](/docs/harness/extensions/services-and-routes) |
 | `registry.plugin(contribution)`         | Experimental. Browser modules, authenticated backend actions, and model tools. Returns `False` on a host without plugin support. See [Full-Stack Plugins](/docs/harness/extensions/plugins) |
 
-A single extension may register any combination. The [bundled example](https://github.com/bytedance/deer-flow/tree/main/examples/deerflow-extension-example) registers a middleware, a task-lifecycle contributor, a system-model observer, a service, and a router.
+A single extension may register any combination. The bundled example registers a middleware, a task-lifecycle contributor, a system-model observer, a service, and a router.
 
 ## Installing and loading
 

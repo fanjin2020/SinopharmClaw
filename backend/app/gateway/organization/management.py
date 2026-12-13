@@ -1,0 +1,89 @@
+"""系统管理员管理全局，分级管理员只能管理授权公司中的普通账号。"""
+
+from fastapi import HTTPException, Request
+from sqlalchemy import and_, select
+
+from app.gateway.deps import require_admin_user
+from app.gateway.routers.auth import require_session_source
+from deerflow.persistence.organization.access import organization_user_grants as grants
+from deerflow.persistence.organization.business import employee_accounts as bindings
+from deerflow.persistence.organization.business import user_business_roles as links
+from deerflow.persistence.organization.model import OrganizationUnitRow
+from deerflow.persistence.organization.personnel import personnel_records as people
+from deerflow.persistence.user.model import UserRow
+
+REGIONAL = "regional_admin"
+
+
+def regional(request: Request):
+    user = getattr(request.state, "user", None)
+    return str(user.id) if user and user.system_role == REGIONAL and not user.disabled else None
+
+
+async def require_manager(request: Request, *, detail: str):
+    if regional(request):
+        require_session_source(request)
+    else:
+        await require_admin_user(request, detail=detail)
+
+
+def managed_companies(uid: str):
+    # 分级管理根节点只取本人绑定公司的授权，其他业务查询授权不能扩张管理范围。
+    u = OrganizationUnitRow.__table__
+    roots = (
+        select(u.c.id, grants.c.include_descendants)
+        .select_from(
+            u.join(grants, grants.c.company_unit_id == u.c.id)
+            .join(bindings, bindings.c.user_id == grants.c.user_id)
+            .join(people, and_(people.c.record_id == bindings.c.record_id, people.c.psncode == bindings.c.psncode, people.c.company_unit_id == u.c.id))
+            .join(UserRow, UserRow.id == bindings.c.user_id)
+        )
+        .where(UserRow.id == uid, UserRow.disabled.is_(False), UserRow.system_role == REGIONAL, u.c.active.is_(True), u.c.kind == "company", people.c.effstatus == "有效", people.c.ismainjob == "主职")
+    )
+    tree = roots.cte("managed_company", recursive=True)
+    child = u.alias("managed_child")
+    tree = tree.union(select(child.c.id, tree.c.include_descendants).join(tree, child.c.parent_id == tree.c.id).where(tree.c.include_descendants.is_(True), child.c.kind == "company", child.c.active.is_(True)))
+    return tree
+
+
+def managed_users(uid: str):
+    tree = managed_companies(uid)
+    return (
+        select(UserRow.id)
+        .join(bindings, UserRow.id == bindings.c.user_id)
+        .join(people, and_(people.c.record_id == bindings.c.record_id, people.c.psncode == bindings.c.psncode))
+        .where(UserRow.system_role == "user", UserRow.id != uid, people.c.company_unit_id.in_(select(tree.c.id)))
+    )
+
+
+async def check_account(session, uid: str | None, target: str):
+    if uid and not await session.scalar(managed_users(uid).where(UserRow.id == target)):
+        raise HTTPException(404, "账号不存在或不在管理范围")
+
+
+async def check_assignment(session, uid, assignment, target=None):
+    if not uid:
+        return
+    tree = managed_companies(uid)
+    row = (await session.execute(select(tree).where(tree.c.id == str(assignment.company_id)))).first()
+    if row is None or (assignment.include_descendants and not row.include_descendants):
+        raise HTTPException(403, "不能超出本人的公司或下级授权")
+    if assignment.system_role not in (None, "user"):
+        raise HTTPException(403, "只有系统管理员可以设置管理员身份")
+    # 只能转授自己已有的业务角色，编辑时允许原样保留目标账号已有的其他角色。
+    allowed = set(await session.scalars(select(links.c.role_id).where(links.c.user_id == uid)))
+    if target:
+        allowed.update(await session.scalars(select(links.c.role_id).where(links.c.user_id == target)))
+    if not set(assignment.role_ids) <= allowed:
+        raise HTTPException(403, "不能分配超出本人权限的业务角色")
+
+
+async def set_account_role(session, row, role):
+    if not role or role == row.system_role:
+        return
+    if row.system_role == "admin" and not row.disabled:
+        other = select(UserRow.id).where(UserRow.system_role == "admin", UserRow.id != row.id, UserRow.disabled.is_(False))
+        if not await session.scalar(other):
+            raise HTTPException(409, "请保留至少一名启用中的系统管理员")
+    row.system_role = role
+    row.token_version += 1

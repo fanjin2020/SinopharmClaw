@@ -1270,14 +1270,13 @@ async def _load_browser_run_preferences(request: Request, user) -> BrowserRunPre
     if user is None or getattr(request.state, "auth_source", None) != AUTH_SOURCE_SESSION:
         return None
 
+    from app.gateway.organization.runtime_policy import effective_preferences
     from deerflow.persistence.engine import get_session_factory
-    from deerflow.persistence.user.preferences import UserPreferencesRepository
 
     sessions = get_session_factory()
     if sessions is None:
         return None
-    stored = await UserPreferencesRepository(sessions).get(str(user.id))
-    return BrowserRunPreferences.from_stored(stored)
+    return await effective_preferences(sessions, user)
 
 
 def _resolve_scheduler_recursion_limit() -> int:

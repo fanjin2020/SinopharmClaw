@@ -455,7 +455,7 @@ async def login_local(
         )
 
     await _record_login_success(client_ip)
-    token = create_access_token(str(user.id), token_version=user.token_version)
+    token = create_access_token(str(user.id), token_version=user.token_version, login_ip=client_ip)
     _set_session_cookie(response, token, request, remember_me=remember_me)
 
     return LoginResponse(
@@ -514,7 +514,7 @@ async def register(request: Request, response: Response, body: RegisterRequest):
             detail=AuthErrorResponse(code=AuthErrorCode.EMAIL_ALREADY_EXISTS, message="Email already registered").model_dump(),
         )
 
-    token = create_access_token(str(user.id), token_version=user.token_version)
+    token = create_access_token(str(user.id), token_version=user.token_version, login_ip=await _get_client_ip(request))
     _set_session_cookie(response, token, request, remember_me=body.remember_me)
 
     return UserResponse(id=str(user.id), email=user.email, system_role=user.system_role, oauth_provider=user.oauth_provider)
@@ -588,7 +588,7 @@ async def change_password(request: Request, response: Response, body: ChangePass
     await provider.update_user(user)
 
     # 以新 token_version 再发行饼干
-    token = create_access_token(str(user.id), token_version=user.token_version)
+    token = create_access_token(str(user.id), token_version=user.token_version, login_ip=await _get_client_ip(request))
     _set_session_cookie(response, token, request, remember_me=body.remember_me)
     _set_csrf_cookie(response, request)
 
@@ -857,7 +857,7 @@ async def initialize_admin(request: Request, response: Response, body: Initializ
     if user is None:
         raise already_initialized
 
-    token = create_access_token(str(user.id), token_version=user.token_version)
+    token = create_access_token(str(user.id), token_version=user.token_version, login_ip=await _get_client_ip(request))
     _set_session_cookie(response, token, request, remember_me=body.remember_me)
 
     return UserResponse(id=str(user.id), email=user.email, system_role=user.system_role, oauth_provider=user.oauth_provider)
@@ -1129,7 +1129,7 @@ async def oauth_callback(
     user = result["user"]
 
     # QQ 问题 DeerFlow 会) QQ
-    token = create_access_token(str(user.id), token_version=user.token_version)
+    token = create_access_token(str(user.id), token_version=user.token_version, login_ip=await _get_client_ip(request))
 
     # 如果未来的州作家将这个目标充斥在内
     redirect_target = validate_next_param(state_payload.next_path) or "/workspace"

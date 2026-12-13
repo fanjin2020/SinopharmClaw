@@ -68,6 +68,16 @@ def ask(question, *, tools=True, **options):
     return res.result[-1].text, handler
 
 
+def test_previous_question_does_not_run_previous_query():
+    for query in ("我刚才问了什么？", "上一个问题是什么", "你还记得我上个问题是什么吗", "上一轮我问的是什么？"):
+        result, handler = ask(query)
+        assert "上轮查部门" in result and "内部工具原始数据" not in result and "70 人" not in result
+        handler.assert_not_called()
+    assert "上轮查部门" not in ask("我刚才问了什么", history_turns=0)[0]
+    assert "上轮查部门" not in ask("我刚才问了什么", follow_up_context=False)[0]
+    assert ask("将我刚才问过的部门按人数拆分")[1].called
+
+
 def test_answer_reuse_and_data_isolation():
     for q in ("你好", "离职率怎么算", "归纳上面的报告"):
         result, handler = ask(q)

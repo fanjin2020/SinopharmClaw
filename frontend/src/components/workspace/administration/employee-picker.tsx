@@ -115,17 +115,24 @@ export function EmployeePicker({
       </p>
       <fieldset className="flex flex-wrap gap-3">
         <legend className="mb-1">业务角色（必选，可多选）</legend>
-        {directory.roles.map((r) => (
-          <label key={r.id} className="flex items-center gap-1">
-            <input
-              type="checkbox"
-              name="role_ids"
-              value={r.id}
-              defaultChecked={initial?.role_ids.includes(r.id) ?? false}
-            />
-            {r.name}
-          </label>
-        ))}
+        {directory.roles
+          .filter(
+            (role) =>
+              !directory.grantable_roles ||
+              directory.grantable_roles.includes(role.id) ||
+              initial?.role_ids.includes(role.id),
+          )
+          .map((r) => (
+            <label key={r.id} className="flex items-center gap-1">
+              <input
+                type="checkbox"
+                name="role_ids"
+                value={r.id}
+                defaultChecked={initial?.role_ids.includes(r.id) ?? false}
+              />
+              {r.name}
+            </label>
+          ))}
       </fieldset>
     </div>
   );

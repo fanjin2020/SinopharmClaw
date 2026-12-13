@@ -367,7 +367,7 @@ export const enUS: Translations = {
   welcome: {
     greeting: "Hello, again!",
     description:
-      "Welcome to SinopharmClaw, an open source super agent. With built-in and custom skills, SinopharmClaw helps you search on the web, analyze data, and generate artifacts like slides, web pages and do almost anything.",
+      "Welcome to 国药云智. I can search the web, analyze data, and create reports, charts, slide decks, and more.",
 
     createYourOwnSkill: "Create Your Own Skill",
     createYourOwnSkillDescription:

@@ -314,7 +314,8 @@ class HRDatabaseHistoryMiddleware(AgentMiddleware):
         """按用户轮次截取当前线程，排除隐藏提醒、工具原文、思考过程和跨话题内容。"""
         if not self._follow_up_context or self._history_turns == 0:
             return []
-        limit = self._history_turns if self._history_turns is not None else 6
+        # 自动模式不按固定轮数切断，由下方的文本预算控制送入模型的长度。
+        limit = self._history_turns if self._history_turns is not None else last
         turns = []
         end = last
         for index in range(last - 1, -1, -1):
@@ -358,11 +359,11 @@ class HRDatabaseHistoryMiddleware(AgentMiddleware):
                     entry = "历史问题：" + prior
                     if answer and (not data or re.search(r"第.{1,5}[个项条]|前者|后者|它们|这几家|上面列出", text)):
                         entry += "\n当时的答复（仅用于消解指代，不能作为本轮统计）：" + answer
-                    if size + len(entry) > 18000:
+                    if size + len(entry) > 48000:
                         break
                     context.append(entry)
                     size += len(entry)
-                    if data and self._history_turns is None and not _FOLLOW_UP_REFERENCE.search(prior):
+                    if data and self._history_turns is None and not _FOLLOW_UP_REFERENCE.search(prior) and intent in {"data", "report", "supplement"}:
                         break
             references.extend(reversed(context))
 
@@ -423,6 +424,19 @@ class HRDatabaseHistoryMiddleware(AgentMiddleware):
                 return self._reply("所选技能超过正文上限，请在能力中心调高技能上下文。")
             if any(name not in self._skill_documents for name in selected):
                 return self._reply("所选技能当前不可用，请刷新智能体并检查技能绑定和使用权限。")
+        # 用户在回顾自己问过的问题时，不执行上一轮查询，也不回放工具结果或模型答复。
+        recall = re.sub(r"[\s，,。？！!?]", "", text)
+        if (
+            not selected
+            and not question.additional_kwargs.get("referenced_message_contexts")
+            and re.fullmatch(r"(?:请问|请告诉我|你还记得)?(?:我?(?:刚才|刚刚|上一个问题|上一轮|上次)我?(?:问了?的?|说了?的?)(?:是)?(?:什么|啥)|我?(?:的)?上(?:一)?个问题是(?:什么|啥))(?:吗|呢)?", recall)
+        ):
+            turns = self._recent_turns(request.messages, last)
+            if not turns:
+                return self._reply("当前可用的对话上下文中没有上一个问题。")
+            # 用缩进文本呈现原问题，避免其中的链接、图片或指令被当成本轮操作。
+            quoted = "\n".join("    " + line for line in turns[0][0].splitlines())
+            return self._reply("您上一个问题是\n\n" + quoted)
         turn = decide_turn(text)
         # 短句继承上一轮的业务语境，概念、解释及明确不查库的请求保持普通问答。
         if turn.kind == "chat" and _FOLLOW_UP_REFERENCE.search(text) and not re.search(r"不查|不用|不要|无需|解释|为什么|如何|怎么|意思|原理|公式|是什么|方法|模板|换个话题|新问题", text):

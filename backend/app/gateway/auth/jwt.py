@@ -15,10 +15,11 @@ class TokenPayload(BaseModel):
     sub: str  # user_id
     exp: datetime
     iat: datetime | None = None
+    login_ip: str | None = None
     ver: int = 0  # token_version ——必须相配 User.token_version.
 
 
-def create_access_token(user_id: str, expires_delta: timedelta | None = None, token_version: int = 0) -> str:
+def create_access_token(user_id: str, expires_delta: timedelta | None = None, token_version: int = 0, *, login_ip: str | None = None) -> str:
     """Create a JWT access token.
 
     Args:
@@ -34,6 +35,13 @@ def create_access_token(user_id: str, expires_delta: timedelta | None = None, to
 
     now = datetime.now(UTC)
     payload = {"sub": user_id, "exp": now + expiry, "iat": now, "ver": token_version}
+    if login_ip:
+        from ipaddress import ip_address
+
+        try:
+            payload["login_ip"] = str(ip_address(login_ip))
+        except ValueError:
+            pass
     return jwt.encode(payload, config.jwt_secret, algorithm="HS256")
 
 
