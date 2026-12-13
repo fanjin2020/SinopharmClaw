@@ -19,7 +19,8 @@ class PluginManifest(BaseModel):
     category: Literal["office", "knowledge", "research", "business", "development", "custom"]
     kind: Literal["mcp", "cli", "native"]
     adapter: str = Field(pattern=r"^[a-z][a-z0-9_-]*$")
-    source: str
+    # 来源链接只用于展示，内置目录可以省略，不影响安装与授权。
+    source: str | None = None
     icon: str | None = None
     aliases: list[str] = Field(default_factory=list)
     auth_methods: list[Literal["none", "api_key", "oauth"]] = Field(default_factory=list)
@@ -28,8 +29,8 @@ class PluginManifest(BaseModel):
 
     @field_validator("source")
     @classmethod
-    def safe_source(cls, value: str) -> str:
-        if not value.startswith("https://"):
+    def safe_source(cls, value: str | None) -> str | None:
+        if value is not None and not value.startswith("https://"):
             raise ValueError("Plugin source must use HTTPS")
         return value
 

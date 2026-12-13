@@ -371,15 +371,17 @@ export function PluginGallery({ query }: { query: string }) {
                 <span>
                   {labels.version}: {selected.version}
                 </span>
-                <a
-                  href={selected.source}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 underline"
-                >
-                  {copy.source}
-                  <ArrowUpRightIcon className="size-3" />
-                </a>
+                {selected.source && (
+                  <a
+                    href={selected.source}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 underline"
+                  >
+                    {copy.source}
+                    <ArrowUpRightIcon className="size-3" />
+                  </a>
+                )}
               </div>
             </>
           )}

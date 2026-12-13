@@ -16,7 +16,7 @@ export interface PluginManifest {
   category: PluginCategory;
   kind: "mcp" | "cli" | "native";
   adapter: string;
-  source: string;
+  source?: string | null;
   icon: string | null;
   aliases: string[];
   auth_methods: string[];

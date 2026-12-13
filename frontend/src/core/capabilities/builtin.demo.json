@@ -12,7 +12,6 @@
       "zh-CN": "安装集成并连接自己的账号。"
     },
     "kind": "cli",
-    "source": "https://github.com/larksuite/cli",
     "aliases": ["lark", "feishu", "飞书"],
     "schema_version": 1,
     "version": "1",
@@ -150,7 +149,6 @@
       "en-US": "Follow the provider's setup guide, prepare the required account or API credentials, then add its MCP server using Add MCP plugin. Adding a configuration does not verify the connection.",
       "zh-CN": "按提供方文档准备账号或 API 凭据，再通过「添加 MCP 插件」录入服务配置。保存配置后仍需验证连接和权限。"
     },
-    "source": "https://github.com/makenotion/notion-mcp-server",
     "aliases": ["notion"],
     "schema_version": 1,
     "version": "1",
@@ -186,7 +184,6 @@
       "en-US": "Follow the provider's setup guide, prepare the required account or API credentials, then add its MCP server using Add MCP plugin. Adding a configuration does not verify the connection.",
       "zh-CN": "按提供方文档准备账号或 API 凭据，再通过「添加 MCP 插件」录入服务配置。保存配置后仍需验证连接和权限。"
     },
-    "source": "https://github.com/volcengine/OpenViking",
     "aliases": ["openviking", "openviking context"],
     "schema_version": 1,
     "version": "1",
@@ -219,10 +216,9 @@
     },
     "kind": "native",
     "setup": {
-      "en-US": "This capability is supported by SinopharmClaw. Ask your administrator to select a provider and configure its credentials in config.yaml. Availability depends on this deployment; this directory does not check its runtime status.",
-      "zh-CN": "SinopharmClaw 已支持此能力。请由管理员在 config.yaml 中选择服务并配置所需凭据；能否使用取决于当前部署，本目录尚未检测运行状态。"
+      "en-US": "This capability is supported by DeerFlow. Ask your administrator to select a provider and configure its credentials in config.yaml. Availability depends on this deployment; this directory does not check its runtime status.",
+      "zh-CN": "DeerFlow 已支持此能力。请由管理员在 config.yaml 中选择服务并配置所需凭据；能否使用取决于当前部署，本目录尚未检测运行状态。"
     },
-    "source": "https://github.com/bytedance/deer-flow/blob/main/config.example.yaml",
     "aliases": [
       "web-search",
       "duckduckgo",
@@ -253,10 +249,9 @@
     },
     "kind": "native",
     "setup": {
-      "en-US": "This capability is supported by SinopharmClaw. Ask your administrator to select a provider and configure its credentials in config.yaml. Availability depends on this deployment; this directory does not check its runtime status.",
-      "zh-CN": "SinopharmClaw 已支持此能力。请由管理员在 config.yaml 中选择服务并配置所需凭据；能否使用取决于当前部署，本目录尚未检测运行状态。"
+      "en-US": "This capability is supported by DeerFlow. Ask your administrator to select a provider and configure its credentials in config.yaml. Availability depends on this deployment; this directory does not check its runtime status.",
+      "zh-CN": "DeerFlow 已支持此能力。请由管理员在 config.yaml 中选择服务并配置所需凭据；能否使用取决于当前部署，本目录尚未检测运行状态。"
     },
-    "source": "https://github.com/bytedance/deer-flow/tree/main/backend/packages/harness/deerflow/community/jina_ai",
     "aliases": ["web-fetch", "jina"],
     "schema_version": 1,
     "version": "1",
@@ -280,10 +275,9 @@
     },
     "kind": "native",
     "setup": {
-      "en-US": "This capability is supported by SinopharmClaw. Ask your administrator to select a provider and configure its credentials in config.yaml. Availability depends on this deployment; this directory does not check its runtime status.",
-      "zh-CN": "SinopharmClaw 已支持此能力。请由管理员在 config.yaml 中选择服务并配置所需凭据；能否使用取决于当前部署，本目录尚未检测运行状态。"
+      "en-US": "This capability is supported by DeerFlow. Ask your administrator to select a provider and configure its credentials in config.yaml. Availability depends on this deployment; this directory does not check its runtime status.",
+      "zh-CN": "DeerFlow 已支持此能力。请由管理员在 config.yaml 中选择服务并配置所需凭据；能否使用取决于当前部署，本目录尚未检测运行状态。"
     },
-    "source": "https://github.com/bytedance/deer-flow/tree/main/backend/packages/harness/deerflow/community/exa",
     "aliases": ["exa"],
     "schema_version": 1,
     "version": "1",
@@ -307,10 +301,9 @@
     },
     "kind": "native",
     "setup": {
-      "en-US": "This capability is supported by SinopharmClaw. Ask your administrator to select a provider and configure its credentials in config.yaml. Availability depends on this deployment; this directory does not check its runtime status.",
-      "zh-CN": "SinopharmClaw 已支持此能力。请由管理员在 config.yaml 中选择服务并配置所需凭据；能否使用取决于当前部署，本目录尚未检测运行状态。"
+      "en-US": "This capability is supported by DeerFlow. Ask your administrator to select a provider and configure its credentials in config.yaml. Availability depends on this deployment; this directory does not check its runtime status.",
+      "zh-CN": "DeerFlow 已支持此能力。请由管理员在 config.yaml 中选择服务并配置所需凭据；能否使用取决于当前部署，本目录尚未检测运行状态。"
     },
-    "source": "https://github.com/bytedance/deer-flow/tree/main/backend/packages/harness/deerflow/community/firecrawl",
     "aliases": ["firecrawl"],
     "schema_version": 1,
     "version": "1",
@@ -337,7 +330,6 @@
       "en-US": "Follow the provider's setup guide, prepare the required account or API credentials, then add its MCP server using Add MCP plugin. Adding a configuration does not verify the connection.",
       "zh-CN": "按提供方文档准备账号或 API 凭据，再通过「添加 MCP 插件」录入服务配置。保存配置后仍需验证连接和权限。"
     },
-    "source": "https://github.com/googleapis/genai-toolbox",
     "aliases": ["postgres", "postgresql", "mysql", "database", "mcp-toolbox"],
     "schema_version": 1,
     "version": "1",
@@ -408,7 +400,6 @@
       "en-US": "Follow the provider's setup guide, prepare the required account or API credentials, then add its MCP server using Add MCP plugin. Adding a configuration does not verify the connection.",
       "zh-CN": "按提供方文档准备账号或 API 凭据，再通过「添加 MCP 插件」录入服务配置。保存配置后仍需验证连接和权限。"
     },
-    "source": "https://github.com/github/github-mcp-server",
     "aliases": ["github"],
     "schema_version": 1,
     "version": "1",
@@ -444,7 +435,6 @@
       "en-US": "Follow the provider's setup guide, prepare the required account or API credentials, then add its MCP server using Add MCP plugin. Adding a configuration does not verify the connection.",
       "zh-CN": "按提供方文档准备账号或 API 凭据，再通过「添加 MCP 插件」录入服务配置。保存配置后仍需验证连接和权限。"
     },
-    "source": "https://github.com/sooperset/mcp-atlassian",
     "aliases": ["atlassian", "jira", "confluence", "mcp-atlassian"],
     "schema_version": 1,
     "version": "1",
@@ -477,10 +467,9 @@
     },
     "kind": "native",
     "setup": {
-      "en-US": "This capability is supported by SinopharmClaw. Ask your administrator to select a provider and configure its credentials in config.yaml. Availability depends on this deployment; this directory does not check its runtime status.",
-      "zh-CN": "SinopharmClaw 已支持此能力。请由管理员在 config.yaml 中选择服务并配置所需凭据；能否使用取决于当前部署，本目录尚未检测运行状态。"
+      "en-US": "This capability is supported by DeerFlow. Ask your administrator to select a provider and configure its credentials in config.yaml. Availability depends on this deployment; this directory does not check its runtime status.",
+      "zh-CN": "DeerFlow 已支持此能力。请由管理员在 config.yaml 中选择服务并配置所需凭据；能否使用取决于当前部署，本目录尚未检测运行状态。"
     },
-    "source": "https://github.com/bytedance/deer-flow/tree/main/backend/packages/harness/deerflow/community/browser_automation",
     "aliases": ["browser", "playwright"],
     "schema_version": 1,
     "version": "1",

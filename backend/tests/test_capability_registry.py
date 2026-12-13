@@ -13,6 +13,10 @@ def test_catalog_has_separate_transport_auth_and_contributions():
     catalog = load_catalog()
     assert len({entry.id for entry in catalog}) == len(catalog)
     github = next(entry for entry in catalog if entry.id == "github")
+    assert github.source is None
+    assert all("github.com" not in (entry.source or "") for entry in catalog)
+    with pytest.raises(ValueError, match="HTTPS"):
+        type(github).model_validate({**github.model_dump(), "source": "http://example.org"})
     assert github.adapter == "mcp"
     assert "api_key" in github.auth_methods
     assert github.version
