@@ -222,7 +222,7 @@ async def test_runs_cross_user_delete_denied(tmp_path):
         await cleanup()
 
 
-# ── TC-API-19 — run_events 隔离( 4- 5)CRITICAL:内容泄露) QQ:
+# ── TC-API-19 — run_events 隔离( 4- 5)CRITICAL:内容泄露)  :
 
 
 @pytest.mark.anyio
@@ -328,7 +328,7 @@ async def test_run_events_cross_user_delete_denied(tmp_path):
         await cleanup()
 
 
-# ── TC-API- 20——反馈隔离 QQ
+# ── TC-API- 20——反馈隔离
 
 
 @pytest.mark.anyio
@@ -411,7 +411,7 @@ async def test_feedback_cross_user_delete_denied(tmp_path):
         await cleanup()
 
 
-# 退后: AUTO 哨兵没有背景的必须提高 QQ
+# 退后: AUTO 哨兵没有背景的必须提高
 
 
 @pytest.mark.anyio
@@ -431,7 +431,7 @@ async def test_repository_without_context_raises(tmp_path):
         await cleanup()
 
 
-# 逃生舱口:明确 user_id=None 绕过过滤器(用于迁移) QQ
+# 逃生舱口:明确 user_id=None 绕过过滤器(用于迁移)
 
 
 @pytest.mark.anyio

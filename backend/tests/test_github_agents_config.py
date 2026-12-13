@@ -69,8 +69,7 @@ def test_github_block_minimal_uses_defaults() -> None:
     assert cfg.github is not None
     assert cfg.github.installation_id is None
     assert cfg.github.bindings == []
-    # recursion_limit 默认为 None ——频道默认为 (250)在后期被
-    # ChannelManager 所应用。 _resolve_run_params, 不在此。
+    # recursion_limit 默认为 None ——通道默认为 (250)在后期被 ChannelManager 所应用。 _resolve_run_params, 不在此。
     assert cfg.github.recursion_limit is None
 
 

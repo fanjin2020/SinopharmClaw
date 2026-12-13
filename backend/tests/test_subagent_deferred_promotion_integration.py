@@ -155,10 +155,8 @@ def test_subagent_builder_emits_working_deferred_filter():
     turn2 = AIMessage(content="done")
     model = RecordingModel(messages=iter([turn1, turn2]))
 
-    # 只运行构建器生产的过滤器( 测试中的组件)。 其它运行时中件需要
-    # 沙盒/ 线程到 * 执行 *, 因此在此运行整个堆栈会是片状的。
-    # 在安全性被锁定在测试/ test_tool_error_handling_middleware.py
-    # 之前， 它们的附件+ 命令。
+    # 只运行构建器生产的过滤器( 测试中的组件)。 其它运行时中件需要沙箱/ 线程到 * 执行 *, 因此在此运行整个堆栈会是片状的。 在安全性被锁定在测试/
+    # test_tool_error_handling_middleware.py 之前， 它们的附件+ 命令。
     graph = create_agent(
         model=model,
         tools=final_tools,

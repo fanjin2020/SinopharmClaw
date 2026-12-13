@@ -141,9 +141,8 @@ class HonchoConfig:
         base_url = str(cfg.get("base_url", "http://localhost:8000")).rstrip("/")
         api_key = cfg.get("api_key") or None
         allow_insecure = _bool(cfg, "allow_insecure_http", False)
-        # 解析出的方案，不是从("http: // "):一个呼叫者可以写出" HTTP:
-        # //internal:: 8000)",而urlsplit/httpx都
-        # 把这当作平平话 HTTP,所以一个对大小写敏感的前缀测试会泄露未加密的密钥。
+        # 解析出的方案，不是从("http: // "):一个调用方可以写出" HTTP: //internal:: 8000)",而urlsplit/httpx都把这当作平平话
+        # HTTP,所以一个对大小写敏感的前缀测试会泄露未加密的密钥。
         if api_key and urlsplit(base_url).scheme == "http" and not allow_insecure:
             raise ValueError("Honcho backend: api_key over plain http requires backend_config.allow_insecure_http: true (the key would be sent unencrypted). Use https, or set the opt-in for local development.")
         return cls(

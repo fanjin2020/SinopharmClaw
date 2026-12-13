@@ -36,7 +36,7 @@ const UNSUPPORTED: ModelReasoningCapabilities = {
 /**
  * 将模型的推理能力正常化。 偏好网关所
  * 预测的合同， 并回到旧后端的后置布
- * 林， 所以每个呼叫者都读取一个形状。
+ * 林， 所以每个调用方都读取一个形状。
  */
 export function getReasoningCapabilities(
   model: Model | null | undefined,

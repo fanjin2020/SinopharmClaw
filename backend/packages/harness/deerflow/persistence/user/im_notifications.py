@@ -105,7 +105,7 @@ class ImNotificationPreferencesRepository:
             disabled_providers = [key for key, value in values.items() if key in IM_NOTIFICATION_PROVIDERS and value is False]
             if disabled_providers:
                 # 不可只拖延:重新开放绝不能发布旧的通知。
-                # 清除符号， 以便已故工人不能覆盖选择退出。
+                # 清除符号， 以便已故后台任务不能覆盖选择退出。
                 await session.execute(
                     update(NotificationDeliveryRow)
                     .where(

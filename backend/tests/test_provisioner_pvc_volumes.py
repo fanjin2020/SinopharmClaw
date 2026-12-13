@@ -139,7 +139,7 @@ def test_hostpath_pod_keeps_broker_credential_volumes(provisioner_module):
 class TestBuildVolumes:
     """Tests for _build_volumes: hostPath three-way vs PVC fallback."""
 
-    # QQ hostPath 模式( 默认) QQ
+    # hostPath 模式( 默认)
 
     def test_hostpath_uses_three_projection_volumes(self, provisioner_module):
         """hostPath mode always mounts stable public/custom/legacy views."""
@@ -652,7 +652,7 @@ class TestBuildVolumeMounts:
         assert exc_info.value.status_code == 400
 
 
-# QQ_build_pod 整合 QX
+# _build_pod 整合 QX
 
 
 class TestBuildPodVolumes:
@@ -907,7 +907,7 @@ class TestLarkCliBrokerSidecar:
             provision_lark_cli_broker=True,
         )
 
-        # 经纪人形象上的Shim init容器。
+        # 代理服务形象上的Shim init容器。
         assert pod.spec.init_containers is not None
         assert len(pod.spec.init_containers) == 1
         init = pod.spec.init_containers[0]
@@ -932,7 +932,7 @@ class TestLarkCliBrokerSidecar:
         assert sidecar_mounts[provisioner_module.LARK_BROKER_SIDECAR_LOCKS_PATH].read_only is False
         assert sidecar_mount_order.index(provisioner_module.LARK_BROKER_SIDECAR_CONFIG_PATH) < sidecar_mount_order.index(provisioner_module.LARK_BROKER_SIDECAR_LOCKS_PATH)
 
-        # 沙箱容器 : 运行时 shim 挂载 + 经纪人 URL 内线 NO 配置/数据。
+        # 沙箱容器 : 运行时 shim 挂载 + 代理服务 URL 内线 NO 配置/数据。
         sandbox = pod.spec.containers[0]
         sandbox_paths = {m.mount_path for m in sandbox.volume_mounts}
         assert provisioner_module.LARK_CLI_RUNTIME_CONTAINER_PATH in sandbox_paths

@@ -582,9 +582,7 @@ function DocumentPreviewDialog({
               {t.common.loading}
             </div>
           ) : preview.kind === "binary" ? (
-            // 浏览器-可查看二进制 (图像
-            // /audio/video):被沙盒式的iframe
-            // 自载内容 URL,字节从不被文本解码。
+            // 浏览器-可查看二进制 (图像 /audio/video):被沙箱式的iframe 自载内容 URL,字节从不被文本解码。
             <iframe
               className="size-full border-0"
               sandbox=""

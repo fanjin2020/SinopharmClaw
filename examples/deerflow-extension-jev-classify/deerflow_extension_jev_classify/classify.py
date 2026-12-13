@@ -192,7 +192,7 @@ class JevBackend:
         return self.overhead + _wire_size({"id": MAX_ITEMS, "text": text}) + 2
 
     async def classify(self, client: httpx.AsyncClient, texts: list[str]) -> tuple[list[str | None], str | None]:
-        # 线性身份标识是位置。 呼叫者身份标识是不可信的，从不成为状态身份标识或问号。
+        # 按输入位置生成内部标识，不把外部提供的编号当作状态键或问题标识。
         state = [{"id": index, "text": text} for index, text in enumerate(texts, 1)]
         questions = {f"item_{index}": self.question(index) for index in range(1, len(texts) + 1)}
         payload = await _post(client, self.url, {"model": self.model, "state": state, "questions": questions}, self.headers)

@@ -365,9 +365,7 @@ class SafetyFinishReasonMiddleware(AgentMiddleware[AgentState]):
         if not isinstance(last, AIMessage):
             return None
 
-        # 两种供应商-安全故障模式值得重写。生成
-        # 了可见文本而无工具调用的安全终止则未
-        # 受影响，因此部分答案仍然自然到达用户。
+        # 两种提供方-安全故障模式值得重写。生成了可见文本而无工具调用的安全终止则未受影响，因此部分答案仍然自然到达用户。
         #   1. 现时 tool_calls:它们可能
         #      被截断/不安全#3028,所以压制。
         #   2. 内容为空且无 tool_calls
@@ -390,8 +388,7 @@ class SafetyFinishReasonMiddleware(AgentMiddleware[AgentState]):
 
         backfilled_empty = content_is_blank and not tool_calls
 
-        # 印花 stop_reason,使工人可以将这个被封顶的完成与
-        # loop_capped / token_capped #4176并立。
+        # 印花 stop_reason,使后台任务可以将这个被封顶的完成与 loop_capped / token_capped #4176并立。
         ctx = getattr(runtime, "context", None)
         if isinstance(ctx, dict):
             ctx["stop_reason"] = "safety_capped"

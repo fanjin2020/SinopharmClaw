@@ -78,11 +78,8 @@ _ARBITRARY_EXEC_ARGS = frozenset(
 )
 
 
-# 包发射器仅在包名之前分析自己的选项。以后的每个令牌被
-# 交给了产卵服务器自己的 CLI,其中 `-c` 通常"
-# 配置"和 `-e` "env". 筛选那些拒绝的普通
-# 第三方服务器而不覆盖任何东西，所以屏幕被放入选项区域。
-#
+# 包发射器仅在包名之前分析自己的选项。以后的每个令牌被交给了创建服务器自己的 CLI,其中 `-c` 通常" 配置"和 `-e` "env". 筛选那些拒绝的普通第三方服务器而不覆盖任何东西，
+# 所以屏幕被放入选项区域。
 # 发现这个区域需要每个发射器的选项 * arity *, 因为一个值不是一个
 # 位置: `npx -p <pkg> -c '<command>'` 运行命令
 # -- `-p` 是执行的 `--package`, 所以 `<pkg>`
@@ -847,9 +844,7 @@ def _mask_server_config(server: McpServerConfigResponse) -> McpServerConfigRespo
     masked_headers = {k: _MASKED_VALUE for k in server.headers}
     masked_oauth = None
     if server.oauth is not None:
-        # 这些值是任意的形态字段， 直接发送到符号
-        # 端点。 将整个地图视为具有证书， 而不
-        # 是试图识别一个开放式的关键词汇中的秘密。
+        # 这些值是任意的形态字段， 直接发送到符号端点。 将整个地图视为具有证书， 而不是试图识别一个开放式的关键词汇中的密钥。
         masked_extra_token_params = {key: _MASKED_VALUE for key in server.oauth.extra_token_params}
         masked_oauth_extra = {key: _MASKED_VALUE if _is_sensitive_extra_key(key) else _mask_sensitive_extra_value(value) for key, value in (server.oauth.model_extra or {}).items()}
         masked_oauth = server.oauth.model_copy(
@@ -1256,9 +1251,7 @@ def _commit_mcp_config_write(
         reload_extensions_config()
         return prepare_mcp_reconciliation(candidate, config_path=config_path)
     except Exception as exc:
-        # 文件已经执行。 在此缓存条件下解析
-        # 本地状态。 工人的外排包装器在此
-        # 关键部分释放了配置锁后关闭了池中。
+        # 文件已经执行。 在此缓存条件下解析本地状态。 后台任务的外排包装器在此关键部分释放了配置锁后关闭了池中。
         raise _McpCommittedReconciliationError(fail_mcp_reconciliation(exc)) from exc
 
 
@@ -1627,11 +1620,8 @@ async def update_mcp_configuration(request: Request, body: McpConfigUpdateReques
         await require_admin_user(request, detail=_ADMIN_REQUIRED_DETAIL)
         _validate_mcp_update_request(body)
 
-        # 卸载被屏蔽的已修改的文字 extensions_config.json
-        # (路径解析、存在探测、原始读取、合并写取、
-        # 再装入)。 extensions_config_write_lock
-        # 整个 RMW,因此它会保留原子并针对技能路由
-        # 器(此文件的另一作者)进行序列化，即使这个请求被取消中写。
+        # 卸载被屏蔽的已修改的文字 extensions_config.json (路径解析、存在探测、原始读取、合并写取、 再装入)。 extensions_config_write_lock
+        # 整个 RMW,因此它会保留原子并针对技能路由(此文件的另一作者)进行序列化，即使这个请求被取消中写。
         reloaded_servers = await _run_drained_mcp_apply("MCP configuration update", _apply_mcp_config_update, body)
 
         servers = {name: _mask_server_config(McpServerConfigResponse(**server.model_dump())) for name, server in reloaded_servers.items()}

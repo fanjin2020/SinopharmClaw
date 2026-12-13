@@ -301,7 +301,7 @@ def test_collision_retries_keep_one_capture(upload_case, monkeypatch, tmp_path, 
         if destination.suffix == ".pdf":
             attempts.append(destination.name)
             if len(attempts) == 1:
-                # 另一位打电话者在发布此电话时赢得了两个名字。
+                # 另一位调用者在发布此调用时赢得了两个名字。
                 (uploads / "report.pdf").write_bytes(b"FIRST OWNER")
                 (uploads / "report_1.pdf").write_bytes(b"SECOND OWNER")
                 if change == "edit":

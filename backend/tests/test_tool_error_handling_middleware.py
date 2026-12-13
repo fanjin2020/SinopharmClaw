@@ -964,16 +964,13 @@ def test_subagent_runtime_middlewares_attach_durable_context_before_summarizatio
 
     middlewares = build_subagent_runtime_middlewares(app_config=app_config, model_name="test-model")
 
-    # 共享工厂得到的同样 app_config 是建
-    # 造者(没有铅包装，没有两条链子之间的相容漂移).
+    # 共享工厂得到的同样 app_config 是建造者(没有主包装，没有两条链子之间的相容漂移).
     assert captured["app_config"] is app_config
     # skip_memory_flush = True 因此子剂-内部
     # 转动不冲入 PARENT 会话耐用记忆#3875 第3阶段审查。
     assert captured["skip_memory_flush"] is True
     assert captured["archive_task_history"] is False
-    # 模型所有权:子智能体自己解决的模型被接入工厂，因此一
-    # 个独特的模型子智能体与其模型，而不是父母的模型——子
-    # 智能体上下文/可配置的永远不携带孩子模型，加以总结。
+    # 模型所有权:子智能体自己解决的模型被接入工厂，因此一个独特的模型子智能体与其模型，而不是父会话的模型——子智能体上下文/可配置的永远不携带子会话模型，加以总结。
     assert captured["run_model_name"] == "test-model"
     assert captured["extensions"] is not None
     durable = [middleware for middleware in middlewares if isinstance(middleware, DurableContextMiddleware)]
@@ -1133,8 +1130,7 @@ def test_subagent_chain_coalesces_durable_authority_system_message(monkeypatch):
 
     agent = create_agent(model=_StrictModel(), tools=[], middleware=chain, state_schema=ThreadState)
 
-    # 领先系统提示加一个工具呼叫尾巴， 其摘要已经处于状态如
-    # 此持久的背景注入了它的威力 SystemMessage.
+    # 领先系统提示加一个工具调用尾巴， 其摘要已经处于状态如此持久的背景注入了它的威力 SystemMessage.
     seed = [
         SystemMessage(content="subagent instructions", id="system"),
         AIMessage(content="searching", tool_calls=[{"name": "web_search", "args": {"query": "x"}, "id": "call_0", "type": "tool_call"}], id="assistant"),

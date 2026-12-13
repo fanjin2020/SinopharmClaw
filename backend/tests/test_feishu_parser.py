@@ -145,7 +145,7 @@ def test_feishu_on_message_plain_text():
     content_dict = {"text": "Hello world"}
     event.event.message.content = json.dumps(content_dict)
 
-    # 电话_on_message
+    # 调用_on_message
     channel._on_message(event)
 
     # 由于 main_loop 在本次同步测试中并不运行，所以我们无法轻易地
@@ -173,10 +173,7 @@ def test_feishu_stop_joins_ws_thread_off_the_event_loop():
     async def go():
         channel = FeishuChannel(MessageBus(), {"app_id": "test", "app_secret": "test"})
         release = threading.Event()
-        # lark的 ws客户端从头到尾都永远不会
-        # 返回，所以站()中的加盟会等待其超时。
-        # 这个会话挡住同样的方式，因此事件回路上的
-        # 加盟运行会失败下面的断言而不是挂起测试。
+        # lark的 ws客户端从头到尾都永远不会返回，所以站()中的加盟会等待其超时。 这个会话挡住同样的方式，因此事件循环上的加盟运行会失败下面的断言而不是挂起测试。
         ws_thread = threading.Thread(target=release.wait, args=(2,), daemon=True)
         ws_thread.start()
         channel._thread = ws_thread

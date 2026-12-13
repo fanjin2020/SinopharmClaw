@@ -292,8 +292,7 @@ class TestMessageBus:
 
 
 # ---------------------------------------------------------------------------
-# 频道基级测试
-# ---------------------------------------------------------------------------
+# 通道基级测试 ---------------------------------------------------------------------------
 
 
 class DummyChannel(Channel):
@@ -1409,7 +1408,7 @@ class TestChannelManager:
             bus.subscribe_outbound(capture_outbound)
             await manager.start()
 
-            # 频道的发车道模拟实际驱动。
+            # 通道的发车道模拟实际驱动。
             run_call = manager._client.runs.stream if streaming else manager._client.runs.wait
 
             def _inbound(message_id: str) -> InboundMessage:
@@ -1705,7 +1704,7 @@ class TestChannelManager:
                 metadata={"message_id": f"{delivery}:{owner_user_id}:{agent}", "agent_name": agent},
             )
 
-        # 解尘键与其他频道的4个通点形状相匹配。
+        # 解尘键与其他通道的4个通点形状相匹配。
         assert ChannelManager._inbound_dedupe_key(_gh("d1")) == ("github", "zhfeng/llm-gateway", "zhfeng/llm-gateway", "d1:alice:reviewer")
 
         # 第一次交付起火。同样交付的 GUID 起火被放弃。
@@ -3931,7 +3930,7 @@ class TestChannelManager:
             reply = await manager._handle_model_command(msg, "")
             assert reply == "Current model: channel-ctx (from session configuration)."
 
-            # 用户级可配置条目不能阴影频道级上下文条目。
+            # 用户级可配置条目不能阴影通道级上下文条目。
             manager._channel_sessions["test"].setdefault("users", {}).setdefault("platform-user", {})["config"] = {"configurable": {"model_name": "user-cfg"}}
             reply = await manager._handle_model_command(msg, "")
             assert reply == "Current model: channel-ctx (from session configuration)."
@@ -5345,7 +5344,7 @@ class TestResolveRunParamsUserId:
         """
         manager = self._manager()
 
-        # 比频道默认值高——智能体得到更大的上限。
+        # 比通道默认值高——智能体得到更大的上限。
         gh_msg = InboundMessage(
             channel_name="github",
             chat_id="zhfeng/llm-gateway",
@@ -5356,7 +5355,7 @@ class TestResolveRunParamsUserId:
         _, gh_config, _ = manager._resolve_run_params(gh_msg, "thread-1")
         assert gh_config["recursion_limit"] == 500
 
-        # 频道默认下方——智能体获得下限的上限。
+        # 通道默认下方——智能体获得下限的上限。
         gh_msg_low = InboundMessage(
             channel_name="github",
             chat_id="zhfeng/llm-gateway",
@@ -5378,9 +5377,7 @@ class TestResolveRunParamsUserId:
         """
         manager = self._manager()
 
-        # 50: 远远低于旧最大值() 将应用的100
-        # 层， 低于250 频道默认值 AND。 这两个
-        # 夹子都会默默地丢失此设置。 每代理值必须获胜。
+        # 50: 远远低于旧最大值() 将应用的100 层， 低于250 通道默认值 AND。 这两个夹子都会默默地丢失此设置。 每代理值必须获胜。
         gh_msg = InboundMessage(
             channel_name="github",
             chat_id="zhfeng/llm-gateway",
@@ -5391,8 +5388,7 @@ class TestResolveRunParamsUserId:
         _, gh_config, _ = manager._resolve_run_params(gh_msg, "thread-1")
         assert gh_config["recursion_limit"] == 50
 
-        # 边界仅仅是低于默认来给合同打上针:
-        # 无论大小大小，超标总是胜过频道默认。
+        # 边界仅仅是低于默认来给合同打上针: 无论大小大小，超标总是胜过通道默认。
         for value in (1, 25, 99, 100, 249, 250, 251, 1024):
             gh_msg = InboundMessage(
                 channel_name="github",
@@ -5652,10 +5648,7 @@ class TestGithubFireAndForget:
                         text="please add a test for the empty case",
                     )
                 )
-                # 让巴士有机会冲出任何可能已经出版的东
-                # 西。 没有什么东西应该到达 — —
-                # 但如果未来回归再次开始发表，我们希望这
-                # 个测试能够看到它，而不是与之相对抗。
+                # 让巴士有机会写回任何可能已经出版的东西。 没有什么东西应该到达 — — 但如果未来回归再次开始发表，我们希望这个测试能够看到它，而不是与之相对抗。
                 await asyncio.sleep(0.05)
             finally:
                 await manager.stop()
@@ -5957,8 +5950,7 @@ class TestDedupeKeySurvivesAdmittedRun:
         await manager_a.start()
         await bus_a.publish_inbound(self._message(channel))
         await asyncio.wait_for(blocked.wait(), timeout=5)
-        # 格蕾丝时期0:停() 取消操作员中间的工
-        # 人，确切的说就是领导者交接或关闭的作为。
+        # 格蕾丝时期0:停() 取消操作员中间的后台任务，确切的说就是领导者交接或关闭的作为。
         await manager_a.stop()
 
         key = ChannelManager._inbound_dedupe_key(self._message(channel))
@@ -6027,7 +6019,7 @@ class TestDedupeKeySurvivesAdmittedRun:
             client.runs.wait = AsyncMock(side_effect=error)
             manager._client = client
             msg = self._message("slack")
-            assert await manager._is_duplicate_inbound(msg) is False  # 与工人一样，在收货时记录
+            assert await manager._is_duplicate_inbound(msg) is False  # 与后台任务一样，在收货时记录
 
             await manager._handle_message(msg)
 
@@ -6474,8 +6466,7 @@ class TestGithubFollowupBuffer:
 
             await manager._drain_followups_for_thread(mock_client, thread_id, carrier_msg)
 
-            # 回收从未咨询商店:接通了接通电话的
-            # 针会话，批次被重新排出，耐用重置跑。
+            # 回收从未咨询商店:接通了接通调用的针会话，批次被重新排出，耐用重置跑。
             assert manager._thread_model_names[thread_id] is None
             assert len(manager._followup_buffers[thread_id]) == 1
             mock_client.threads.update.assert_awaited_once()
@@ -7556,8 +7547,7 @@ class TestHandleChatWithArtifacts:
 
         paths = Paths(tmp_path)
         monkeypatch.setattr("deerflow.config.paths.get_paths", lambda: paths)
-        # 附件解析通过共享输出-配置辅助器，该辅助器与其他消
-        # 费者一样，在进口时绑定 ``get_paths``.
+        # 附件解析通过共享输出-配置辅助器，该辅助器与其他消费者一样，在导入时绑定 ``get_paths``.
         monkeypatch.setattr("app.gateway.path_utils.get_paths", lambda: paths)
         outputs_dir = paths.sandbox_outputs_dir("test-thread-123", user_id="owner-1")
         outputs_dir.mkdir(parents=True)
@@ -7806,8 +7796,7 @@ class TestHandleChatWithArtifacts:
             bus.subscribe_outbound(record_outbound)
             await manager.start()
             try:
-                # 模型完成后，一个会话打开。同时工人的答
-                # 复可在未加工的产物准备后按任一顺序发出。
+                # 模型完成后，一个会话打开。同时后台任务的答复可在未加工的产物准备后按任一顺序发出。
                 for text in ["make report", "add chart"]:
                     msg = InboundMessage(
                         channel_name="test",
@@ -9616,8 +9605,7 @@ class TestChannelService:
             # 只有完成的站点才能取消订阅。
             assert any(getattr(listener, "__self__", None) is stale for listener in service.bus._outbound_listeners)
 
-            # 关闭报告保留频道的故障停止 ExceptionGroup,
-            # 而不是默默地将它孤儿化——这里预计是建造。
+            # 关闭报告保留通道的故障停止 ExceptionGroup, 而不是默默地将它孤儿化——这里预计是建造。
             with pytest.raises(Exception):
                 await service.stop()
 
@@ -10502,7 +10490,7 @@ class TestChannelService:
 
         _run(go())
 
-        assert stopped  # 旧频道已停止
+        assert stopped  # 旧通道已停止
         assert not started  # _start_channel被调用 NOT
 
     def test_concurrent_restart_channel_serializes(self):
@@ -10637,8 +10625,7 @@ class TestChannelService:
             return results
 
         results = _run(go())
-        # remove_channel 成功。 ensure_channel_ready
-        # 回回后被连载 False,因为频道被移除了而被废弃了被扭曲的预等待配置快照。
+        # remove_channel 成功。 ensure_channel_ready 回回后被连载 False,因为通道被移除了而被废弃了被扭曲的预等待配置快照。
         assert results == [True, False]
         assert starts == 0
         assert "telegram" not in service._channels
@@ -11928,8 +11915,7 @@ class TestTelegramInboundMessages:
                 with pytest.raises(asyncio.CancelledError):
                     await stop_task
 
-                # 取消只到达呼叫者:循环和它拥有的清
-                # 理留在频道，这样重试就可以完成它们。
+                # 取消只到达调用方:循环和它拥有的清理留在通道，这样重试就可以完成它们。
                 assert not cleanup_finished.is_set()
                 assert telegram_loop.is_running()
                 assert loop_thread.is_alive()
@@ -12075,8 +12061,7 @@ class TestTelegramInboundMessages:
                 release_cleanup.set()
                 assert await asyncio.to_thread(cleanup_finished.wait, 2)
 
-                # 重复一遍的停止加入同样的
-                # 清理，然后就把频道撕了。
+                # 重复一遍的停止加入同样的清理，然后就把通道撕了。
                 monkeypatch.setattr(telegram_module, "TELEGRAM_SHUTDOWN_TIMEOUT_SECONDS", 5.0)
                 await ch.stop()
 
@@ -12853,9 +12838,8 @@ class TestSlackMarkdownConversion:
 # ---------------------------------------------------------------------------
 # 逃出测试的文本缺失( Slack's &/ </ > HTML - 实体要求)
 #
-# Slack要求呼叫者在发送消息文本前用其 HTML 实体等同物来替换
-# &, < and >,因为一个未逃脱的 `<...>` 触发了
-# Slack自己的提及/link语法 e.g. `<@USERID>`,
+# Slack要求调用方在发送消息文本前用其 HTML 实体等同物来替换 &, < and >,因为一个未逃脱的 `<...>` 触发了 Slack自己的提及/link语法 e.g.
+# `<@USERID>`,
 # `<http://url|label>`). See:
 # https://api.slack.com/reference/surfaces/formatting#escaping
 # ---------------------------------------------------------------------------
@@ -13928,8 +13912,8 @@ class TestHandleGoalCommand:
 # _merge_stream_text 回归测试覆盖
 # 中日韩文字叠词、重复 token 及尾部匹配。真实
 # 增量即使碰巧和已累积内容或其后缀相同，也必须保留。
-# 进口被推迟是因为 app.channels.manager 拉入了快取。
-# ---------------------------------------------------------------------------
+# 导入被推迟是因为 app.channels.manager 拉入了快取。 ---------------------------------------------------
+# ------------------------
 
 
 def _get_merge_stream_text():
@@ -13989,11 +13973,8 @@ def test_merge_stream_text_normal_append():
 # ``type`` 包含"工具"。 DeerFlow 插入隐藏上下文 -- 记忆事实(
 # DynamicContextMiddleware和持久的环境(第2条)DurableContextMiddleware)
 # -- 如所隐藏 HumanMessages 谁的 ``type`` 实值
-# "人",和 DynamicContextMiddleware 也将用户
-# 自己的转会重写为新鲜 HumanMessage. 所有这些都写给消息频
-# 道，所以 LangGraph 在 ``messages-tuple``
-# 流上被粉丝出道，而旧的否定列表将其累积并发表在 IM 频道上，作为助手
-# 的回信。 Proved live on a Baz中继:已发布的连接器
+# "人",和 DynamicContextMiddleware 也将用户自己的转会重写为新鲜 HumanMessage. 所有这些都写给消息通道，所以 LangGraph 在
+# ``messages-tuple`` 流上被粉丝出道，而旧的否定列表将其累积并发表在 IM 通道上，作为助手的回信。 Proved live on a Baz中继:已发布的连接器
 # " 记忆\ nFacts:\n-[通文:\ 0.70].\n <
 # /memory > \",在另一跑中，逐字回放用户自己的入站信息。
 #

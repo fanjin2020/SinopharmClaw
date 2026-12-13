@@ -42,11 +42,8 @@ from deerflow.utils.file_io import await_drained
 
 logger = logging.getLogger(__name__)
 
-# 关闭期间，在 AsyncExitStack 泪下检查点存储器 (及其
-# 连接池)。 选择本地来避免应用程序 - > deps - > 应用程序
-# 导入周期。 这是从“ 分离” 预算。
-# ``app.gateway.app._SHUTDOWN_HOOK_TIMEOUT_SECONDS``
-# (目前也是5.0s,它约束了频道服务站): 两者管理独立的拆分步骤
+# 关闭期间，在 AsyncExitStack 泪下检查点存储器 (及其连接池)。 选择本地来避免应用程序 - > deps - > 应用程序导入周期。 这是从“ 分离” 预算。 ``app.
+# gateway.app._SHUTDOWN_HOOK_TIMEOUT_SECONDS`` (目前也是5.0s,它约束了通道服务站): 两者管理独立的拆分步骤
 # 并且可能存在分歧，但两者都算在寿命关闭窗口上——如果它们
 # 的数量必须留在服务器的优雅-被关闭范围内，就一起重新审视。
 # timeout.
@@ -61,11 +58,9 @@ def _browser_tools_enabled_in_config(config: AppConfig) -> bool:
     return any(getattr(tool, "name", None) == "browser_navigate" for tool in (getattr(config, "tools", None) or []))
 
 
-# ``GATEWAY_WORKERS`` 是本项目文件的取号，
-# ``docker/docker-compose.yaml`` 是前方的取号，作为 ``--workers``
-# ``backend/Dockerfile`` 和 ``scripts/serve.sh``
-# 发射乌维克，完全没有工人计数，乌维克克克随后从
-# ``WEB_CONCURRENCY`` 中取出计数。 两者必须读取，否则从安全门惰性开始多流程部署。
+# ``GATEWAY_WORKERS`` 是本项目文件的取号， ``docker/docker-compose.yaml`` 是前方的取号，作为 ``--workers``
+# ``backend/Dockerfile`` 和 ``scripts/serve.sh`` 发射乌维克，完全没有工作进程计数，乌维克克克随后从 ``WEB_CONCURRENCY``
+# 中取出计数。 两者必须读取，否则从安全门惰性开始多流程部署。
 # 一个空白值表示"unset",如同 Compose 命令 ``${GATEWAY_WORKERS:-1}`` 处理它一样。
 _WORKER_COUNT_ENV_VARS = ("GATEWAY_WORKERS", "WEB_CONCURRENCY")
 
@@ -778,15 +773,14 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
     from deerflow.runtime.events.store import make_run_event_store
 
     # ------------------------------------------------------------------
-    # 多工人安全门:拒绝 SQLite,当 GATEWAY_WORKERS > 1.
+    # 多进程安全门:拒绝 SQLite,当 GATEWAY_WORKERS > 1.
     # SQLite 写- 锁不能支持同时进行的多进程访问。
     # ------------------------------------------------------------------
     _enforce_postgres_for_multi_worker(startup_config)
     # 拒绝一个错误的 DEER_FLOW_CREDENTIALS_KEY,
     # 或者一个已声明的事件存储凭据但无法共享生成文件的缺失。
     _enforce_credentials_key(startup_config)
-    # 拒绝 agent_storage. behend='db'在一个不可持久
-    # 数据库上，并在多工人 Postgres 下对节点-潜水器文件存储发出警告。
+    # 拒绝 agent_storage. behend='db'在一个不可持久数据库上，并在多进程 Postgres 下对节点-潜水器文件存储发出警告。
     _validate_agent_storage(startup_config)
     # 登录关闭时警告在几个网关进程下保持每个进程。
     _validate_login_throttle_storage(startup_config)
@@ -928,8 +922,7 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
 
         host_capabilities = HostCapabilities(config, app.state.run_store, app.state.run_event_store)
         app.state.skill_mutation_host = host_capabilities
-        # 在获取任何锁或工人资源之前， 拥有部分启动和
-        # 取消。 LIFO 在主机恢复前， 关闭插件。
+        # 在获取任何锁或后台任务资源之前， 拥有部分启动和取消。 LIFO 在主机恢复前， 关闭插件。
         stack.push_async_callback(host_capabilities.close)
         await host_capabilities.start()
         attempted_services: list[tuple[str, Any]] = []
@@ -1053,7 +1046,7 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
         app.state.agent_runs_host = GatewayAgentRunsHost(app, load_user=SQLiteUserRepository(sf).get_user_by_id if sf is not None else None)
         stack.callback(app.state.agent_runs_host.close)
 
-        # 如果启用， 启动租赁心跳( 多工人部署)。
+        # 如果启用， 启动租赁心跳( 多进程部署)。
         await app.state.run_manager.start_heartbeat()
 
         try:
@@ -1379,10 +1372,7 @@ async def get_current_user_from_request(request: Request):
             detail=AuthErrorResponse(code=AuthErrorCode.USER_NOT_FOUND, message="User not found").model_dump(),
         )
 
-    # 操作器-残疾账户#3462漏洞3和已
-    # 失效的代号版本都是共享的后查证器的判
-    # 定:密码和 PAT 路径在自己的表面拒
-    # 绝。 OAuth 在解析时提供拒绝。
+    # 操作器-禁用账户#3462漏洞3和已失效的代号版本都是共享的后查证器的判定:密码和 PAT 路径在自己的表面拒绝。 OAuth 在解析时提供拒绝。
     error = validate_resolved_session_user(user, payload)
     if error is not None:
         raise HTTPException(

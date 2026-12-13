@@ -415,3 +415,7 @@ and attachment buttons share the picker.
 ### Web model provider presets
 
 Settings → Models obtains provider form metadata from the admin-only backend `/api/managed-models/providers`; do not copy endpoints, protocols or adapter maps into the UI. New models need only provider, API key and arbitrary model ID, with server-generated stable names. Custom endpoint fields and legacy edits stay supported. Provider/endpoint changes clear test results and saved-key reuse; omitted keys retain only the same connection. Capability overrides belong in Advanced settings. Successful saves/toggles invalidate both managed-model queries and MODELS_QUERY_KEY so existing chat/Agent selectors refresh. Keep locale text and administrator/static-mode restrictions aligned.
+
+## 智能调度中心
+
+页面入口为 `/workspace/admin/routing`，组件位于 `src/components/workspace/administration/routing`。沿用目录管理接口封装与系统管理员导航。变更样本标签时须同时检查应用、智能体和技能的对应关系。回归用例见 `tests/unit/components/workspace/administration/dispatch.dom.test.tsx`。

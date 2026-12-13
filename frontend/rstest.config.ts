@@ -13,8 +13,7 @@ const shared = {
     },
   },
   output: {
-    // 将进口 KaTeX CSS 作为副作用。这些包包的装入使
-    // Rsbuild 处理程序 CSS 能够导入而不是节点试图加载它。
+    // 将导入 KaTeX CSS 作为副作用。这些包包的装入使 Rsbuild 处理程序 CSS 能够导入而不是节点试图加载它。
     // Nextra的客户端图标也使用需要捆绑的无扩展导入。
     bundleDependencies: ["streamdown", "katex", "nextra"],
   },

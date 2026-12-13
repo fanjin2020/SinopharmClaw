@@ -123,8 +123,7 @@ async def test_inline_factory_resolution_trips_the_blocking_io_gate(monkeypatch,
 async def test_slow_factory_resolution_leaves_default_executor_available(_stub_app_config) -> None:
     """A cold import cannot occupy the default pool used by unrelated requests."""
     loop = asyncio.get_running_loop()
-    # 测试的操作程序是自动的。 一个工人做了默认执行者饥饿的判定。
-    # 测试的操作循环拥有这个执行器，并在测试夹具拆解期间关闭了它。
+    # 测试的操作程序是自动的。 一个后台任务做了默认执行者饥饿的判定。 测试的操作循环拥有这个执行器，并在测试夹具拆解期间关闭了它。
     loop.set_default_executor(ThreadPoolExecutor(max_workers=1))
     resolver_started = asyncio.Event()
     release_resolver = threading.Event()

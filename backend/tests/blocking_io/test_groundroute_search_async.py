@@ -114,8 +114,7 @@ async def test_groundroute_config_lookup_does_not_block_loop(monkeypatch) -> Non
     loop_thread = threading.get_ident()
 
     def load_config():
-        # 在查找中保留一个真实文件， 因此如果工具解决了事件
-        # 回路上的配置， 严格的屏蔽- I/ O 门会失败。
+        # 在查找中保留一个真实文件， 因此如果工具解决了事件循环上的配置， 严格的屏蔽- I/ O 门会失败。
         Path(__file__).read_text(encoding="utf-8")
         config_threads.append(threading.get_ident())
         return SimpleNamespace(get_tool_config=lambda _name: SimpleNamespace(model_extra={"api_key": "synthetic-key"}))

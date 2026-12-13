@@ -97,8 +97,7 @@ def test_detect_window_is_last_six():
 
 
 # ---------------------------------------------------------------------------
-# DeerMem._prepare_update (3-tuple,信号检测有外出模式) 互联网档案馆的存檔，存档日期2013-12-21.
-# ---------------------------------------------------------------------------
+# DeerMem._prepare_update (3-tuple,信号检测有外出模式)
 
 
 def _make_deermem(tmp_path) -> DeerMem:

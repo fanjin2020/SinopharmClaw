@@ -126,9 +126,7 @@ def test_deploy_failure_prints_gateway_diagnostics_and_never_claims_success(tmp_
     assert " logs --no-color --tail 100 gateway" in calls
 
 
-# 仅手只读给真正的客户打电话: `up`, `down` 和
-# `logs` 成为同全球旗上 `config --quiet` 的电
-# 话，因此 Compose 准确地描述了入口不会触碰跑起堆的项目。
+# 仅手只读给真正的客户调用: `up`, `down` 和 `logs` 成为同全球旗上 `config --quiet` 的调用，因此 Compose 准确地描述了入口不会触碰跑起堆的项目。
 # 其它的都响亮地失败了，而不是到达真正的守护进程。
 _READ_ONLY_COMPOSE = """#!/usr/bin/env bash
 args=()

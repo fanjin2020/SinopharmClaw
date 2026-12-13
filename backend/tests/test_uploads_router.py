@@ -1599,8 +1599,7 @@ def test_upload_files_closes_conversion_descriptor_when_ingestion_is_cancelled(t
     real_dup, real_close = os.dup, os.close
 
     def slow_dup(fd: int) -> int:
-        # 先分配，然后是停顿:在呼叫者被取消
-        # 时，描述符存在，这正是不能放弃的。
+        # 先分配，然后是停顿:在调用方被取消时，描述符存在，这正是不能放弃的。
         new_fd = real_dup(fd)
         duplicated.append(new_fd)
         started.set()
@@ -1623,7 +1622,7 @@ def test_upload_files_closes_conversion_descriptor_when_ingestion_is_cancelled(t
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
-        # 工人不能中断。取消后结束。
+        # 后台任务不能中断。取消后结束。
         release.set()
         for _ in range(100):
             if duplicated and duplicated[0] in closed:
@@ -1739,7 +1738,7 @@ def test_upload_files_closes_conversion_descriptor_when_cancelled_while_copy_is_
         # 池子繁忙:工作被排队，而不是运行。
         state["queued"].set()
         await state["release"].wait()
-        # 只有一份从未被取消的工作才能到达工人手中。
+        # 只有一份从未被取消的工作才能到达后台任务手中。
         return func(*args, **kwargs)
 
     async def scenario() -> None:

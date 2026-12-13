@@ -63,16 +63,11 @@ class Sandbox(ABC):
     #: ``False``).
     persistent_shell_sessions: bool | None = None
 
-    #: 是否沙箱 ``lark-cli`` 通过持有证书的经纪人:侧车服务(
-    #Pattern B, issue #4338): ``True`` 一旦提供方有:
-    #证明的经纪人模式， 这一点沙箱， ``False`` 的平话: config/data
-    #overlay. Trimate, failation: ``None``
-    #表示: 模式未经验证， ``lark-cli`` 执行必须拒绝运行直到
-    #: 模式已被验证。 默认是 ``False`` 而不是
-    #``None`` : 因为大多数提供方没有经纪人侧车服
-    #务，没有证书挂载， 并且没有提供文件证明模式 —— 非
-    #经纪人的上覆是: 仅为它们存在的模式。 AIO 沙箱覆盖
-    #: 默认 ``None``: 其模式由 Pod 验证
+    # : 是否沙箱 ``lark-cli`` 通过持有证书的代理服务:侧车服务( Pattern B, issue #4338): ``True`` 一旦提供方有: 证明的代理服务模式，
+    # 这一点沙箱， ``False`` 的平话: config/data overlay. Trimate, failation: ``None`` 表示: 模式未经验证，
+    # ``lark-cli`` 执行必须拒绝运行直到
+    # : 模式已被验证。 默认是 ``False`` 而不是 ``None`` : 因为大多数提供方没有代理服务侧车服务，没有证书挂载， 并且没有提供文件证明模式 —— 非代理服务的上覆是:
+    # 仅为它们存在的模式。 AIO 沙箱覆盖 : 默认 ``None``: 其模式由 Pod 验证
     #:提供者，和未经检验的波德必须失
     #败时拒绝访问而不是:静地起凭据。
     lark_cli_broker: bool | None = False

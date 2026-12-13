@@ -263,7 +263,7 @@ async def test_postgres_once_recovery_uses_occurrence_order_despite_clock_skew(p
         last_error=None,
         increment_run_count=False,
     )
-    # 年长的工人的钟和下行 UUID 都命令他们赞成它的成功。
+    # 年长的后台任务的钟和下行 UUID 都命令他们赞成它的成功。
     with patch("deerflow.persistence.scheduled_task_runs.sql.datetime") as clock:
         clock.now.return_value = now + timedelta(seconds=older_clock_ahead_seconds)
         older = await task_run_repo.create(

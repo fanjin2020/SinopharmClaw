@@ -181,9 +181,7 @@ class JinaClient:
                 admission = get_admission(request_admission)
                 reason = "request_failure"
 
-                # 网络阶段 HTTPX 的超时。如果没有录取，外
-                # 部期限将涵盖申请、等待和清理。 随着录取，清
-                # 理可能会超过重新审核的预算。取消在关闭后推广。
+                # 网络阶段 HTTPX 的超时。如果没有受理，外部期限将涵盖申请、等待和清理。 随着受理，清理可能会超过重新审核的预算。取消在关闭后推广。
                 deadline = asyncio.get_running_loop().time() + retry_budget_seconds if max_retries else None
                 async with _retry_budget_timeout_at(None if admission else deadline):
                     client_kwargs: dict[str, object] = {"trust_env": trust_env, "follow_redirects": True}

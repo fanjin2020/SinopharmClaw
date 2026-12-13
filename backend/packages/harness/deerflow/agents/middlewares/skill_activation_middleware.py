@@ -59,13 +59,9 @@ _SLASH_SKILL_ACTIVATION_TARGET_ID_KEY = "slash_skill_activation_target_id"
 # 的登记载重标记相同。
 _REGISTRY_LOAD_FAILED = object()
 
-# _SECRETS_BINDING_AUDIT_KEY:最后的被审计约束
-# (只有技能与秘密名称，从不值),所以不变的约束不会被每次调用重新记录。
-# 共享斜线源上下文合同拥有最新的斜线活化， ONLY
-# 激活技能的克恩克容器路径(从未公开过秘密——这些秘
-# 密从每次呼叫的现场登记簿上读取， #3938)注射
-# 集每一次模式调用都重算出，但一刀活出的技能必须被束缚
-# 到跑道的其余部分——模式的工具循环发行了许多模式。
+# _SECRETS_BINDING_AUDIT_KEY:最后的被审计约束 (只有技能与密钥名称，从不值),所以不变的约束不会被每次调用重新记录。
+# 共享斜线源上下文合同拥有最新的斜线活化， ONLY 激活技能的克恩克容器路径(从未公开过秘密——这些秘密从每次呼叫的现场注册表上读取， #3938)注射集每一次模式调用都重算出，
+# 但一刀活出的技能必须被束缚到跑道的其余部分——模式的工具循环发行了许多模式。
 # 单次激活呼叫#3861后呼叫(语义).
 # _SLASH_SKILL_ACTIVATION_RUN_KEY:此运行中
 # 已经激活并被激活的斜拉消息_RecordedActivation,因此技
@@ -162,9 +158,7 @@ class SkillActivationMiddleware(AgentMiddleware):
         check below — the correct API there.
         """
         if activation_decisions is not None:
-            # 建筑-强制:一个Aync批次内的一个漏
-            # 子用响亮的日志解决了提供者-错误政策
-            # ——它永远不会回到工人的同步授权线程。
+            # 建筑-强制:一个Aync批次内的一个漏子用响亮的日志解决了提供者-错误政策 ——它永远不会回到工作线程的同步授权线程。
             return activation_decisions.decision_for(skill_name)
         from deerflow.authz.skill_filter import skill_activation_allowed
 
@@ -711,10 +705,7 @@ Follow this skill before choosing a general workflow. {resources}
         if not isinstance(context, dict):
             return
 
-        # 斜线源记录了犬形容器路径外加一个中相-链
-        # -本地所有者标志 — — 从未宣布过秘
-        # 密。 两位消费者都通过路径认证源并解决活
-        # 登记技能，因此可调用上下文无法构建活化。
+        # 斜线源记录了犬形容器路径外加一个中相-链 -本地所有者标志 — — 从未宣布过密钥。 两位消费者都通过路径认证源并解决活登记技能，因此可调用上下文无法构建活化。
         if activation is not None:
             write_slash_skill_source_paths(
                 context,
@@ -730,11 +721,7 @@ Follow this skill before choosing a general workflow. {resources}
             #
             # 斜线源——总是一个新的激活后登记册，其
             # 约束必须与刚读取的激活技术内容相匹配;
-            # 将预取的快照取出 BEFORE
-            # 授权的等待，因此当技能被宣布
-            # 的秘密在窗口中改变时，解决其斜
-            # 线源将激活 NEW_KEY 内
-            # 容，同时约束 OLD_KEY。
+            # 将预取的快照取出 BEFORE 授权的等待，因此当技能被宣布的密钥在窗口中改变时，解决其斜线源将激活 NEW_KEY 内容，同时约束 OLD_KEY。
             # 查阅决定地图，所以快照一致性不会买任何东西
             # here.
             slash_registry = self._load_skill_registry_by_path()
@@ -763,11 +750,8 @@ Follow this skill before choosing a general workflow. {resources}
                     slash_skill = self._resolve_registry_skill(slash_registry, slash_path, require_autonomous=False)
                     if slash_skill is not None:
                         sources.append((slash_skill.name, tuple(slash_skill.required_secrets)))
-            # 输入源独立解决。相同技能的排除基于
-            # AUTHENTICATED 斜线活化身份—
-            # —而不是约束成功，而不只是宣布名称:当前
-            # 版本宣布无秘密的斜线活化技能本身不会约
-            # 束任何东西，但仍必须抑制其被扭曲的输入。
+            # 输入源独立解决。相同技能的排除基于 AUTHENTICATED 斜线活化身份— —而不是约束成功，而不只是宣布名称:当前版本宣布无密钥的斜线活化技能本身不会约束任何东西，
+            # 但仍必须抑制其被扭曲的输入。
             # 视图，而中运行的重命名(同路径，新宣布的名
             # 称)则会省略一个名称-未知的排除。 PATH
             # 是激活时共享的稳定身份，并且每一个较早
@@ -1034,14 +1018,9 @@ Follow this skill before choosing a general workflow. {resources}
         request: ModelRequest,
         handler: Callable[[ModelRequest], Awaitable[ModelResponse]],
     ) -> ModelResponse | AIMessage:
-        # 解决技能: 激活关于事件循环的决定提供方自动同步
-        # API然后把它们交给工人， 线程: 屏蔽处理
-        # 器( 技能- 树木读取) 保留其 to_thread
-        # 循环时卸载提供方仍然收到授权( ) ——
-        # 来自同步授权( ) 线程错误 API 输入路径
-        # 由工人线程通过登记处进行分类，所以决定地图按
-        # 键是已申报的 Skill.name (线接
-        # 者登记查询产生的相同名称),而不是目录名称。
+        # 解决技能: 激活关于事件循环的决定提供方自动同步 API然后把它们交给工作线程， 线程: 屏蔽处理器( 技能- 树木读取) 保留其 to_thread 循环时卸载提供方仍然收到授权( )
+        # —— 来自同步授权( ) 线程错误 API 输入路径
+        # 由工作线程通过登记处进行分类，所以决定地图按键是已申报的 Skill.name (线接者登记查询产生的相同名称),而不是目录名称。
         # 短片这些名字来自随行决定:密制决议将
         # 其再用于入门源，因此无法通过构建来
         # 显示地图误入(而失败的负载意味着条目

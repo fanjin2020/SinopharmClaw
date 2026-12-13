@@ -30,12 +30,8 @@ _SECRET_NAME_PATTERNS: tuple[str, ...] = (
     # ``MYSQL_PASS``,. 其平话值为密码本身，它也涵盖
     # ``PGPASSFILE`` (libpq's ``.pgpass`` 定位符).
     #
-    # 其还刻意地抓住了 ``*_ASKPASS`` 证书助推器
-    # ``GIT_ASKPASS``, ``SSH_ASKPASS``,
-    # ``SUDO_ASKPASS``. 这些名词是*程序*
-    # 而不是秘密，但该程序的存在是为了给呼叫者一个证书——继承指针
-    # 是这个模块关闭的同一类漏出类，所以擦擦是有意的，不是偶然的。
-    #
+    # 其还刻意地抓住了 ``*_ASKPASS`` 证书助推器 ``GIT_ASKPASS``, ``SSH_ASKPASS``, ``SUDO_ASKPASS``. 这些名词是*程序*
+    # 而不是密钥，但该程序的存在是为了给调用方一个证书——继承指针是这个模块关闭的同一类漏出类，所以擦擦是有意的，不是偶然的。
     # 仅包含 ``PASS`` (98730) ``COMPASS_*``
     # ``BYPASS_*`` 的偶然名称也被擦去。 这是本模块的
     # 故障安全方向: 真正需要任何擦去名称的技巧通过需要的机密来宣布它。
@@ -49,9 +45,7 @@ _SECRET_NAME_PATTERNS: tuple[str, ...] = (
 # / TOKEN / DSN 子字符串， 但通常会嵌入密码 e.g.
 # ``postgresql://user:pw@host/db``一条被子
 # ``*URL*`` 故意避免设置块，这样可以剥去一种技能可以合法读取的良性服务URL。
-# 真正需要其中一种技能的技巧必须通过要求的机密加以宣布(呼叫者
-# 然后通过 context.secrets 提供，注射获胜)。
-#
+# 真正需要其中一种技能的技巧必须通过要求的机密加以宣布(调用方然后通过 context.secrets 提供，注射获胜)。
 # 同样的理由包括客户直接阅读的证书来源。
 # ``MYSQL_PWD`` 和 ``REDISCLI_AUTH`` 是记录的无旗证书来
 # 源，用于 ``mysql`` 和 ``redis-cli``. ``REDIS_AUTH``

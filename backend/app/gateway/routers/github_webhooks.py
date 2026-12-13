@@ -274,9 +274,7 @@ async def receive_github_webhook(
             _summarise_event(x_github_event, payload),
         )
         handled = True
-        # 在频道总线上发布入境信息， 因此
-        # ChannelManager 将信件接上并引导它们到正确
-        # 的习惯智能体。 这里没有直接代理运行的电话。
+        # 在通道总线上发布入境信息， 因此 ChannelManager 将信件接上并引导它们到正确的习惯智能体。 这里没有直接代理运行的调用。
         from app.channels.service import get_channel_service
 
         service = get_channel_service()

@@ -59,8 +59,7 @@ def _seed_pre_0004_with_duplicates(db_path: Path) -> None:
             # 迁移重建的不常有的，而它缺失是
             # 允许重复活行存在最早的原因。
             conn.execute(sa.text("DROP INDEX IF EXISTS uq_runs_thread_active"))
-            # 印章在0003 所以靴子拉带取出版本分支并运行
-            # ``alembic upgrade head`` (这是执行0004.upplate ()).
+            # 印章在0003 所以初始化拉带取出版本分支并运行 ``alembic upgrade head`` (这是执行0004.upplate ()).
             conn.execute(sa.text("CREATE TABLE IF NOT EXISTS alembic_version (version_num VARCHAR(32) NOT NULL)"))
             conn.execute(sa.text("DELETE FROM alembic_version"))
             conn.execute(sa.text("INSERT INTO alembic_version (version_num) VALUES ('0003_scheduled_tasks')"))
@@ -157,7 +156,7 @@ async def test_migration_dedupes_duplicate_active_rows_before_unique_index(tmp_p
 
         with sqlite3.connect(db_path) as raw:
             version_row = raw.execute("SELECT version_num FROM alembic_version").fetchone()
-        # 后期修订后"靴子"升级。
+        # 后期修订后"初始化"升级。
         assert version_row[0] == _get_head_revision()
 
         # 圣:指数执行的无变体是现在 true

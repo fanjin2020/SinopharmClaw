@@ -184,11 +184,8 @@ class MemoryManager(BaseModel):
         """Accept None (zero-config) as an empty dict; leave dicts untouched."""
         return value or {}
 
-    # 搜索能力旗 (E)ClassVar,不是字段):设置 True 如
-    # 果后端覆盖搜索( )。 变化中的验证符检查了旗帜 MATCHES
-    # 搜索是否被覆盖( 类型( 本身) )。 搜索不是 MemoryManager,
-    # 因此两者不能漂移——模式="工具"(the 智能体电话
-    # memory_search 在工具模式中，所以不搜索后端是配置错误
+    # 搜索能力旗 (E)ClassVar,不是字段):设置 True 如果后端覆盖搜索( )。 变化中的验证符检查了旗帜 MATCHES 搜索是否被覆盖( 类型( 本身) )。 搜索不是
+    # MemoryManager, 因此两者不能漂移——模式="工具"(the 智能体调用 memory_search 在工具模式中，所以不搜索后端是配置错误
     # 默认 False:新的后
     # 端必须明确选择工具模式。
     supports_search: ClassVar[bool] = False
@@ -256,11 +253,8 @@ class MemoryManager(BaseModel):
             )
         return self
 
-    # QQ 第1级: @abstractmethod:
-    # @每个后端 MUST 执行这些(写出+读入是
-    # 后端的基本职责): 缺少一个是严重的错误记忆
-    # -- -- @abstractmethod在即时
-    # 捕获。 noop执行它们时是无-op / ")。
+    # 第1级: @abstractmethod: @每个后端 MUST 执行这些(写出+读入是后端的基本职责): 缺少一个是严重的错误记忆 -- -- @abstractmethod在即时捕获。
+    # noop执行它们时是无-op / ")。
     @abstractmethod
     def add(
         self,
@@ -310,14 +304,9 @@ class MemoryManager(BaseModel):
         policy before a backend call returns.
         """
 
-    # QQ 第二级管理操作: 默认操作:QQ 一个不支持操作的后端继承默认操
-    # 作( ceament ``NotImplementedError`` )
-    # , 而不是不得不写入加价: ``add_nowait`` 默认授权给
-    # ``add`` (一个没有防抖队列的后端没有"立即"对"被排出"区分)
-    # ; ``shutdown_flush`` 默认为 True (a).
-    # 无缓冲器后端无所可排),因此主机可以无条件称其为。
-    # ``delete_memory`` / ``export_memory``
-    # 是死合同(零呼叫者。 /memory/export 通过
+    # 第二级管理操作: 默认操作:  一个不支持操作的后端继承默认操作( ceament ``NotImplementedError`` ) , 而不是不得不写入加价:
+    # ``add_nowait`` 默认授权给 ``add`` (一个没有防抖队列的后端没有"立即"对"被排出"区分) ; ``shutdown_flush`` 默认为 True (a).
+    # 无缓冲器后端无所可排),因此主机可以无条件称其为。 ``delete_memory`` / ``export_memory`` 是死合同(零调用方。 /memory/export 通过
     # get_memory 的线路-默认加价使其保持可用而无需强迫后端执行。
     def add_nowait(
         self,
@@ -469,10 +458,8 @@ class MemoryManager(BaseModel):
         """
         return True
 
-    # QQ 第三级:可选钩子 QQA级:代理方有真正的呼叫者(
-    # 启动热身，人工重载，事实 CRUD ). 先前通过
-    # ``hasattr`` 检测达到。现在与默认的呼叫者直接援引
-    # 并捕获 ``NotImplementedError``.
+    # 第三级:可选钩子  A级:代理方有真正的调用方( 启动热身，人工重载，事实 CRUD ). 先前通过 ``hasattr`` 检测达到。现在与默认的调用方直接援引并捕获
+    # ``NotImplementedError``.
     # ``warm`` 默认为 None (无取暖。其余默认为起息。
     def warm(self) -> bool | None:
         """Pre-warm backend resources at startup (e.g. the tiktoken encoding
@@ -538,10 +525,8 @@ class MemoryManager(BaseModel):
         raise NotImplementedError(f"update_fact not supported by {type(self).__name__}")
 
     # B级:还没有代理-侧呼叫器 -- 仅签名，用于未来的情况。
-    # 默认的不- op 所以呼叫者可以无条件引用而不使用 gating.
-    # (自用的钩子 on_delegation /
-    # on_session_end / on_memory_write 是故意的
-    # NOT 订约:没有呼叫者，没有事件源，或者被回调域所包含。 )
+    # 默认的不- op 所以调用方可以无条件引用而不使用 gating. (自用的钩子 on_delegation / on_session_end / on_memory_write 是故意的
+    # NOT 订约:没有调用方，没有事件源，或者被回调域所包含。 )
     def on_pre_compress(self, messages: list[Any]) -> str:
         """Memory -> compressor feedback (future memory-driven summary
         enrichment). Returns text to inject into the compression prompt
@@ -562,11 +547,8 @@ class MemoryManager(BaseModel):
         """
         return None
 
-    # QQ Async ( spectulate) 界面占
-    # 位符 QQ 界面占位符， 这样未来的 async
-    # LLM 客户端就可以在不更改合同的情况下覆盖。 默认代表
-    # 同步方法( 号码并发 ) 的好处 -- -- 真实的
-    # LLM 调用保持同步。 今天的调用者使用同步路径。
+    # Async ( spectulate) 界面占位符   界面占位符， 这样未来的 async LLM 客户端就可以在不更改合同的情况下覆盖。 默认代表同步方法( 号码并发 ) 的好处 --
+    # -- 真实的 LLM 调用保持同步。 今天的调用者使用同步路径。
     async def aadd(
         self,
         thread_id: str,
@@ -631,7 +613,7 @@ class MemoryManager(BaseModel):
         return None
 
 
-# 后端发现( 滴入) QQ
+# 后端发现( 滴入)
 def _scan_backends() -> dict[str, type[MemoryManager]]:
     """Discover pluggable backends under ``backends/<name>/``.
 
@@ -750,9 +732,7 @@ def backend_requires_passive_writes_in_tool_mode(manager_class: str) -> bool:
 # 明确值在 ``backend_config`` (设置程序
 # 上)优先，未调整 from_config 合并跳过当前密钥。
 #
-# 进口很懒惰(匹配 ``runtime_home`` 先
-# 例),因此这个模块保持了廉价的进口，因此另一个智能体销
-# 售合同的供应商只需要编辑这些帮助者，而不是顶级的进口。
+# 导入很懒惰(匹配 ``runtime_home`` 先例),因此这个模块保持了廉价的导入，因此另一个智能体销售合同的供应商只需要编辑这些帮助者，而不是顶级的导入。
 class LangfuseMemoryCallbacks(MemoryCallbacks):
     """Host default callbacks: emit langfuse spans at the memory-LLM boundary.
 
@@ -1079,7 +1059,7 @@ def _refresh_judge_for_reloaded_config(manager: MemoryManager) -> None:
     try:
         judge = _host_default_judge()
     except Exception:
-        # 判断一个瞬间断裂的配置，不能每次记忆电话都失败。
+        # 判断一个瞬间断裂的配置，不能每次记忆调用都失败。
         # 保留上一位好评，记录签名，这样重建在重
         # 新编辑配置之前不会被重审，并大声地表面。
         logger.error("Failed to rebuild the memory judge from the reloaded config; keeping the previous judge", exc_info=True)
@@ -1158,9 +1138,7 @@ def get_memory_manager() -> MemoryManager:
         backend_config["storage_path"] = resolve_deermem_storage_path(backend_config)
         # storage_path -is-a-file guard s活在 DeerMemConfig.
         # model_validator 现在 DeerMem -私人语义。纵使工厂绕道时，也发生火灾。
-        # 主机钩提供方:工厂作为克瓦格提供这些。每个后端的
-        # from_config 决定消费哪个(工厂保
-        # 持后端-可知性——它不再知道后端需要哪个接线).
+        # 主机钩提供方:工厂作为关键字参数提供这些。每个后端的 from_config 决定消费哪个(工厂保持后端-可知性——它不再知道后端需要哪个接线).
         # 在 backend_config 中一个明确的值仍然会
         # 取胜 from_config 的合并跳过已经存在的密钥。
         host_hooks = _collect_host_hooks()

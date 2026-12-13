@@ -18,10 +18,8 @@ export function getDevBundler(_platform = process.platform, env = process.env) {
     }
     return override;
   }
-  // 保留 Webpack 作为跨平台默认值，而#5132的
-  // Turbopack PostCSS工人的出行漏出仍被固定
-  // Next.js 放行中未被固定。 保留平台参数，这样在上游固
-  // 定值稳定并验证 macOS /Linux上保持了小的改变。
+  // 保留 Webpack 作为跨平台默认值，而#5132的 Turbopack PostCSS后台任务的出行漏出仍被固定 Next.js 放行中未被固定。 保留平台参数，
+  // 这样在上游固定值稳定并验证 macOS /Linux上保持了小的改变。
   return "webpack";
 }
 

@@ -258,17 +258,10 @@ _BASELINE_INDEX_NAMES: frozenset[str] = frozenset(
 )
 
 
-# 平板引擎 SQLite 的靴子锁。平板引擎(不是模块-全球),所
-# 以每个引擎实例对装有锁，绑在使用该引擎的事件回路上，这是必要的
-# — 因为 ``asyncio.Lock`` 绑在它所看到的第一
-# 回路上，而pytest使每个Aync测试自己的回路。生产每个过
-# 程都使用一个引擎，这样这个 dict 崩溃到实际上只有一个条目。
-#
-# 由发动机对象自己通过 ``WeakKeyDictionary`` 而
-# 不是 ``id(engine)`` 键入:CPython回收地址在
-# GC 后，所以从死发动机上取出的一个 stale ``id`` -
-# ``Lock`` 入入同位地址上碰巧着陆的新发动机可以还原。 返回的锁
-# 会被绑入死发动机的事件回路和 ``async with`` 会提高。
+# 平板引擎 SQLite 的初始化锁。平板引擎(不是模块-全球),所以每个引擎实例对装有锁，绑在使用该引擎的事件循环上，这是必要的 — 因为 ``asyncio.Lock``
+# 绑在它所看到的第一回路上，而pytest使每个Aync测试自己的回路。生产每个过程都使用一个引擎，这样这个 dict 崩溃到实际上只有一个条目。
+# 由发动机对象自己通过 ``WeakKeyDictionary`` 而不是 ``id(engine)`` 键入:CPython回收地址在 GC 后，所以从死发动机上取出的一个 stale
+# ``id`` - ``Lock`` 入入同位地址上碰巧着陆的新发动机可以还原。 返回的锁会被绑入死发动机的事件循环和 ``async with`` 会提高。
 # ``RuntimeError:... bound to a different event loop``.
 # Hashing引擎本身在被收集
 # 引擎时也会自动地降入条目，因此这个dict永远不会从活引擎计数中成长。

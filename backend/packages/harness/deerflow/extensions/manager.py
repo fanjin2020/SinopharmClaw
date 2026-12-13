@@ -111,7 +111,7 @@ def _write_bytes_atomically(path: Path, content: bytes, mode: int | None) -> Non
     temporary = Path(temporary_name)
     try:
         handle = os.fdopen(fd, "wb")
-        fd = None  # 文件对象现在拥有描述符。
+        fd = None  # 文件描述符已交给文件对象，关闭文件时由它一并释放。
         with handle:
             handle.write(content)
             handle.flush()

@@ -240,11 +240,8 @@ class TelegramChannel(Channel):
         worker_thread = self._thread
         telegram_loop_running = telegram_loop is not None and telegram_loop.is_running()
 
-        # Bridge任务和下载 Bot HTTPX 的客户
-        # 端可能只能在Telegram回路上发布，这样循环必
-        # 须超过清理时间。每个频道都排一个完全的清理生成:一
-        # 个有界限或取消的呼叫器会让它运行，一个经过重试的站
-        # ()会加入同样的工作，而不是在旁边安排第二次关闭。
+        # Bridge任务和下载 Bot HTTPX 的客户端可能只能在Telegram回路上发布，这样循环必须超过清理时间。每个通道都排一个完全的清理生成:一个有界限或取消的呼叫器会让它运行，
+        # 一个经过重试的站 ()会加入同样的工作，而不是在旁边安排第二次关闭。
         cleanup_future = self._shutdown_resources_future
         if cleanup_future is None and telegram_loop_running:
             cleanup_future = self._request_telegram_cleanup(telegram_loop)
@@ -891,8 +888,7 @@ class TelegramChannel(Channel):
             mime_type = getattr(document, "mime_type", None)
             if not isinstance(mime_type, str) or not mime_type:
                 mime_type = "application/octet-stream"
-            # 避免在Telegram事件回路上搜索懒惰系统 MIME
-            # 的数据库。 首选的是原名。 不透明扩展是安全的。
+            # 避免在Telegram事件循环上搜索懒惰系统 MIME 的数据库。 首选的是原名。 不透明扩展是安全的。
             fallback = f"telegram-document-{message_id}.bin"
             files.append(
                 {

@@ -601,7 +601,7 @@ class TestCardClickEndToEndRouting:
                 external_account_id="ou_originator",
                 workspace_id="chat-1",
             )
-            # 提供按钮卡时，频道内容是:
+            # 提供按钮卡时，通道内容是:
             # 这张卡片的主题地图到澄清会话。
             await repo.set_thread_id(
                 connection_id=conn["id"],
@@ -721,8 +721,7 @@ class TestCardClickEndToEndRouting:
             mock_client.runs.stream = MagicMock(side_effect=lambda *args, **kwargs: _stream(*args, **kwargs))
             manager._client = mock_client
 
-            # 通过频道真正的点击分辨率路径来构建输
-            # 入，然后交给管理器——这是制作接合。
+            # 通过通道真正的点击分辨率路径来构建输入，然后交给管理器——这是制作接合。
             from app.channels.feishu import FeishuChannel
 
             channel = FeishuChannel(MessageBus(), {"app_id": "t", "app_secret": "t", "card_interaction_enabled": True})
@@ -888,7 +887,7 @@ class TestThreadReplacementRetiresCards:
                 msg_type=InboundMessageType.COMMAND,
             )
 
-            # 补丁 get_channel_service 以返回频道实例
+            # 补丁 get_channel_service 以返回通道实例
             mock_service = MagicMock()
             mock_service.get_channel.return_value = channel
 

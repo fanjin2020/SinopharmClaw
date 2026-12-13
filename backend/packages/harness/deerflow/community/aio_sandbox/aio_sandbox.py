@@ -124,8 +124,7 @@ class AioSandbox(Sandbox):
         self._recovery_session_id: str | None = None
         self._default_shell_corrupted = False
         self._closed = False
-        # 设定为 bash.exec 后 True 答404(图像前作 /v1/bash/ *)
-        # ),因此后期的内含通电话会以快快而快而快而快地失败而不再重接 HTTP #3921.
+        # 设定为 bash.exec 后 True 答404(图像前作 /v1/bash/ *) ),因此后期的内含通调用会以快快而快而快而快地失败而不再重接 HTTP #3921.
         self._bash_exec_unsupported = False
         self._session_creation_state_lock = threading.Lock()
         self._shell_session_creation_state = _SessionCreationState()
@@ -420,7 +419,7 @@ class AioSandbox(Sandbox):
     ) -> tuple[str, int | None, str | None]:
         kwargs = {
             # /v1/shell is a persistent PTY. Keep its command and terminal stdin
-            # 完好无损。 经纪人shim 已经将 a TTY 视为非负载输入。
+            # 完好无损。 代理服务shim 已经将 a TTY 视为非负载输入。
             "command": command,
             "no_change_timeout": self._effective_no_change_timeout(timeout),
             "hard_timeout": timeout,
@@ -514,11 +513,7 @@ class AioSandbox(Sandbox):
                     _ScopedShellSession(),
                 )
             with scoped.lock:
-                # 注册和命令执行通过扫描等待来分隔。
-                # 等待之后重现身份， 因此释
-                # 放/关闭可以消除这个精确范围是硬
-                # 寿命周期的栅栏: 排队的呼叫者
-                # 无法在孤寡的注册条目上重现会话。
+                # 注册和命令执行通过扫描等待来分隔。 等待之后重现身份， 因此释放/关闭可以消除这个精确范围是硬寿命周期的栅栏: 排队的调用方无法在孤寡的注册条目上重现会话。
                 with self._scope_registry_lock:
                     if self._closed or self._scoped_shell_sessions.get(scope_id) is not scoped:
                         raise RuntimeError("sandbox command scope is no longer active")

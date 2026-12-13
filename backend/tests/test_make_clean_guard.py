@@ -112,7 +112,7 @@ def test_clean_deletes_runtime_data_when_no_gateway_container_runs(tmp_path: Pat
     assert "Deleting local runtime data in backend/.deer-flow" in result.stdout
     assert not (root / "backend" / ".deer-flow").exists()
     assert not (root / "logs" / "gateway.log").exists()
-    # 停止(并随之而来是沙盒-容器清理)在删除前运行。
+    # 停止(并随之而来是沙箱-容器清理)在删除前运行。
     assert (root / "stop-calls").read_text(encoding="utf-8").split() == ["--stop", "data-present"]
 
 

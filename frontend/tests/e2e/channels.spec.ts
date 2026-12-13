@@ -907,7 +907,7 @@ test.describe("scheduled task updates per app", () => {
         await expect(feishuCard).not.toContainText("Feishu");
       }
 
-      // 侧栏频道列表亦有说法。
+      // 侧栏通道列表亦有说法。
       await page.keyboard.press("Escape");
       const sidebar = page.locator("[data-sidebar='sidebar']");
       const lines = sidebar.getByTestId("channel-scheduled-updates");

@@ -126,7 +126,7 @@ class TestBashToolChannelIdentityPrefix:
     def test_no_channel_user_id_omits_identity_prefix(self, monkeypatch):
         sandbox = _run_bash(monkeypatch, _aio_runtime({"thread_id": "t1"}))
 
-        # 用户代号总是存在的，所以只有频道半被跳过。
+        # 用户代号总是存在的，所以只有通道半被跳过。
         assert sandbox.calls[0]["command"] == f"{_USER_PREFIX}cd /mnt/user-data/workspace; echo hi"
         assert CHANNEL_USER_ID_ENV not in sandbox.calls[0]["command"]
         assert sandbox.calls[0]["env"] is None

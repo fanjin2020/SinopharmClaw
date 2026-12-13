@@ -26,9 +26,7 @@ class InputPolishResponse(BaseModel):
 
 
 def _clean_rewritten_text(text: str) -> str:
-    # 被磨过的草案可以合法地包含一个字面的"<思想>"下弦(e.g
-    # 一份询问标签的草稿，同样 NOT 此处切换到一个正在折叠的开口
-    # 标记—— 它将默默地丢弃其它有效的重写， 并可以产生一个假的
+    # 被磨过的草案可以合法地包含一个字面的"<思想>"下字符串(e.g 一份询问标签的草稿，同样 NOT 此处切换到一个正在折叠的开口标记—— 它将默默地丢弃其它有效的重写， 并可以产生一个假的
     # 503. 完整 < 思量 >... </think> 块仍然
     # removed.
     candidate = llm_text.strip_think_blocks(text, truncate_unclosed=False)

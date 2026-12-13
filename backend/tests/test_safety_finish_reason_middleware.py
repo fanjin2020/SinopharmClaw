@@ -214,7 +214,7 @@ class TestTriggerCriteria:
         assert mw._apply(state, _runtime()) is None
 
     def test_normal_stop_with_tool_calls_pass_through(self):
-        # 某些提供方报告 finish_reason ="停止"用于工具呼叫信息。
+        # 某些提供方报告 finish_reason ="停止"用于工具调用信息。
         mw = SafetyFinishReasonMiddleware()
         state = {
             "messages": [
@@ -612,7 +612,7 @@ class TestAuditEvent:
 
         journal.record_middleware.assert_called_once()
         call = journal.record_middleware.call_args
-        # 标记是位置或克瓦格，取决于调用样式。我们使用克瓦格。
+        # 标记是位置或关键字参数，取决于调用样式。我们使用关键字参数。
         assert call.kwargs["tag"] == "safety_termination"
         assert call.kwargs["name"] == "SafetyFinishReasonMiddleware"
         assert call.kwargs["hook"] == "after_model"

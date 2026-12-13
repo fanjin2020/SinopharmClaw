@@ -73,9 +73,7 @@ async def test_cancelled_conversion_cleanup_failure_preserves_cancellation(
 
     async def gated_run_file_io(fn, *args, **kwargs):
         if getattr(fn, "__name__", "") == "write_text":
-            # 将回写工人开始，直到测试取
-            # 消任务，所以取消在写作时
-            # 到达(决定命令，不入眠).
+            # 将回写后台任务开始，直到测试取消任务，所以取消在写作时到达(决定命令，不入眠).
             started.set()
             await asyncio.to_thread(finish.wait, 5)
         return await real_run_file_io(fn, *args, **kwargs)

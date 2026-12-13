@@ -2964,10 +2964,7 @@ async def test_single_flight_claim_releases_owner_before_stuck_release(phase, mo
         await repo.release_started.wait()
         await asyncio.sleep(0.02)
 
-        # 索赔的持久结果现在已经知道，因此，即使释
-        # 放仍然被封锁，阶段所有人还是被释放。 新
-        # 的索赔可以继续。卡住的释放在背景中继续(如
-        # 果解决得晚，则每件象征性的围栏就拒绝).
+        # 索赔的持久结果现在已经知道，因此，即使释放仍然被封锁，阶段所有人还是被释放。 新的索赔可以继续。卡住的释放在背景中继续(如果解决得晚，则每件令牌的围栏就拒绝).
         assert list(service._claim_owners) == []
         assert service._compensation_tasks, "a stuck release must not be abandoned once the phase owner is released"
         claimed = await claim_once()

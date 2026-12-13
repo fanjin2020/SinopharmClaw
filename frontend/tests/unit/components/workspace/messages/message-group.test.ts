@@ -817,7 +817,7 @@ describe("MessageGroup tool links", () => {
     expect(unsafeMarkerCount(fetchHtml + imageHtml)).toBe(0);
   });
 
-  // 模型偶尔会发出非弦的正弦，步骤使中流;
+  // 模型偶尔会发出非字符串的正字符串，步骤使中流;
   // 到达 JSX 将删除信件列表。
   it("renders a web_fetch step whose url arg is not a string", () => {
     const html = renderToolCall("web_fetch", {

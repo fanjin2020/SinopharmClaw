@@ -334,11 +334,7 @@ class DeerFlowClient:
         if context is not None:
             cfg.update(context)
 
-        # 快速和中间软件组装绑定用户扫描 SOUL,
-        # 技能和存储， 即使授权执行被禁用。
-        # 将存储身份保存在图缓存密钥中，
-        # 独立于授权主机， 这样一个信任的嵌入客
-        # 户端就可以安全服务于一个以上的呼叫者。
+        # 快速和中间软件组装绑定用户扫描 SOUL, 技能和存储， 即使授权执行被禁用。 将存储身份保存在图缓存密钥中， 独立于授权主机， 这样一个信任的嵌入客户端就可以安全服务于一个以上的调用方。
         effective_user_id = cfg.get("user_id") or get_effective_user_id()
         agent_config = None
         if self._agent_name is not None:
@@ -408,10 +404,8 @@ class DeerFlowClient:
         if model_name is None and self._app_config.models:
             model_name = self._app_config.models[0].name
         model_name = _authorize_model_name(model_name, context=cfg, app_config=self._app_config)
-        # 阶段3:在嵌入道上也执行技能授权(Layer 1),镜像 ``_make_lead_agent``
-        # (agent.py:675),没有这个，一个来电者建造了这所建筑。 智能体途经
-        # ``DeerFlowClient(available_skills=...)`` 绕过角色
-        # 的 ``skills`` 政策: ``SkillActivationMiddleware``
+        # 阶段3:在嵌入道上也执行技能授权(Layer 1),镜像 ``_make_lead_agent`` (agent.py:675),没有这个，一个调用方建造了这所建筑。 智能体途经
+        # ``DeerFlowClient(available_skills=...)`` 绕过角色的 ``skills`` 政策: ``SkillActivationMiddleware``
         # 并且目录/瞬间会看到未过滤的集。 ``self._available_skills``
         # 未被移动(它输入了第282行的
         # 缓存密钥);过滤结果仅用于组装。
@@ -870,14 +864,12 @@ class DeerFlowClient:
         A caller that opened its own scope with ``request_trace_context`` keeps
         that id; otherwise the turn gets a fresh one.
         """
-        # 解出一回id,而不会改变呼叫者的背景。
+        # 解出一回id,而不会改变调用方的背景。
         trace_id = get_current_trace_id() or generate_trace_id()
 
-        # 仅将微量id绕入每个 ``next()`` 步，从未跨越 ``yield``.
-        # ``stream()`` 是同步生成器，它与呼叫者上下文相同——a
-        # ``with ensure_trace_context(): yield from...`` 会(1)
-        # 将ID泄露入呼叫者上下文中，在产量和(2)风险之间
-        # ``ValueError: Token was created in a different Context``.
+        # 仅将微量id绕入每个 ``next()`` 步，从未跨越 ``yield``. ``stream()`` 是同步生成器，它与调用方上下文相同——a ``with
+        # ensure_trace_context(): yield from...`` 会(1) 将ID泄露入调用方上下文中，在产量和(2)风险之间 ``ValueError: Token was
+        # created in a different Context``.
         # 当 GC 在不同的上下文中最终确定一个被废弃的生成器。
         # 由相接的相接器/相接器保留 LangGraph
         # 节点执行及其记录在装订内，同时将控制器
@@ -1021,11 +1013,8 @@ class DeerFlowClient:
                 self._checkpoint_channel_mode,
             )
 
-        # 插入回寻和图引用根的Langfuse微量元数据，使嵌入的客
-        # 户端匹配网关工人的行为:一个单 ``stream()``
-        # 产生出一个有所有节点/ LLM /工具调用被嵌入其下，而
-        # 微量带有被保留 ``langfuse_session_id``
-        # / ``langfuse_user_id`` 的键。
+        # 插入回寻和图引用根的Langfuse微量元数据，使嵌入的客户端匹配网关工作进程的行为:一个单 ``stream()`` 产生出一个有所有节点/ LLM /工具调用被嵌入其下，
+        # 而微量带有被保留 ``langfuse_session_id`` / ``langfuse_user_id`` 的键。
         # CallbackHandler 升起到根痕上 ``sessionId`` / ``userId``.
         tracing_callbacks = build_tracing_callbacks()
         if tracing_callbacks:
@@ -1049,9 +1038,7 @@ class DeerFlowClient:
         deerflow_trace_id = ensure_trace_id()
         effective_user_id = context.get("user_id") or get_effective_user_id()
         # 在运行时上下文中，在每个认证模式中将存储所有者进行物质化。
-        # ContextVars 通常传播，但这个
-        # 显式通道也活过工人/同位化-放行的边界
-        # 并符合即时组装和智能体缓存所使用的身份。
+        # ContextVars 通常传播，但这个显式通道也活过后台任务/同位化-放行的边界并符合即时组装和智能体缓存所使用的身份。
         context["user_id"] = effective_user_id
         self._ensure_agent(config, context=context)
         configurable = config.get("configurable") or {}
@@ -1811,8 +1798,7 @@ class DeerFlowClient:
             else:
                 import concurrent.futures
 
-                # 重用一个工人当已经存在于事件循环中，以避免每个转换的
-                # 文件产生新的 ThreadPoolExecutor.
+                # 重用一个工作线程当已经存在于事件循环中，以避免每个转换的文件产生新的 ThreadPoolExecutor.
                 conversion_pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
 
         def _convert_in_thread(path: Path, output_path: Path | None = None):

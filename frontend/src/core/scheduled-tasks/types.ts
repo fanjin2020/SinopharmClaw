@@ -101,7 +101,7 @@ export type ScheduledTaskRun = {
   /** 发射的预定运行次数，计为安全盖。 null 用于试验和从未发射的行。 */
   run_number?: number | null;
   total_tokens?: number | null;
-  /** 智能体最后回覆的一行。以克号结尾的一行铅入行会随后附列表。 */
+  /** 智能体最后回覆的一行。以克号结尾的一行主入行会随后附列表。 */
   summary?: string | null;
 };
 

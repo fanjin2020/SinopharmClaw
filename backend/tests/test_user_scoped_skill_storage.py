@@ -519,9 +519,7 @@ class TestSkillToggleIsolation:
         with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
             with patch("deerflow.config.paths._paths", None):
                 with patch("deerflow.config.get_app_config", return_value=rich_config):
-                    # 使用工厂从而存储进入缓存——既
-                    # _is_disabled_skill_path又
-                    # get_skills_prompt_section 都给工厂内部打电话。
+                    # 使用工厂从而存储进入缓存——既 _is_disabled_skill_path又 get_skills_prompt_section 都给工厂内部调用。
                     storage_alice = get_or_new_user_skill_storage("alice", app_config=rich_config)
                     storage_bob = get_or_new_user_skill_storage("bob", app_config=rich_config)
 
@@ -666,13 +664,12 @@ class TestSkillLoadingRespectsGlobalDisable:
                     ),
                 )
                 with patch("deerflow.config.get_app_config", return_value=cfg):
-                    # 全球 extensions_config 报告共有技能为残疾。
+                    # 全球 extensions_config 报告共有技能为禁用。
                     ext_cfg = SimpleNamespace(
                         skills={"shared-skill": SimpleNamespace(enabled=False)},
                         is_skill_enabled=lambda name, _cat: not (name == "shared-skill"),
                     )
-                    # 用户扫描后加载磁盘状态会重新读取，所以另一个工
-                    # 人的全球禁用功能不会被 stale 缓存所隐藏。
+                    # 用户扫描后加载磁盘状态会重新读取，所以另一个后台任务的全球禁用功能不会被 stale 缓存所隐藏。
                     with patch("deerflow.config.extensions_config.ExtensionsConfig.from_file", return_value=ext_cfg):
                         storage = get_or_new_user_skill_storage("alice", app_config=cfg)
                         loaded = storage.load_skills(enabled_only=False)

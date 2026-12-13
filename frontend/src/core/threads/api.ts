@@ -57,7 +57,7 @@ async function readThreadAPIError(
       return body.detail;
     }
   } catch {
-    // 呼叫者提供的信息。
+    // 调用方提供的信息。
   }
   return fallback;
 }

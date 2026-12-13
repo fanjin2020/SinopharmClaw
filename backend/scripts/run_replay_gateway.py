@@ -45,7 +45,7 @@ def main() -> int:
     os.environ["DEERFLOW_REPLAY_FIXTURE"] = args.fixture
     os.environ.setdefault("AUTH_JWT_SECRET", "ci-replay-secret")
     os.environ["GATEWAY_CORS_ORIGINS"] = args.cors
-    # 儿童/动态进口 resolve_class 搜索 PYTHONPATH 也。
+    # 子类/动态导入 resolve_class 搜索 PYTHONPATH 也。
     os.environ["PYTHONPATH"] = os.pathsep.join(p for p in (str(_BACKEND), str(_BACKEND / "tests"), os.environ.get("PYTHONPATH", "")) if p)
 
     import uvicorn

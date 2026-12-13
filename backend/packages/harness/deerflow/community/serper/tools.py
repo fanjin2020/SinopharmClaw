@@ -487,11 +487,8 @@ def image_search_tool(query: str, max_results: int = 5) -> str:
         # 评估每个战地一次的(非部落) SSRF 警卫，而不是两次。
         safe_image = _safe_public_url(raw_image)
         safe_thumb = _safe_public_url(raw_thumb)
-        # 相撞倒落回， 只有在另一个字段是 * 缺席 *
-        # 时才出现。 存在但失败的字段 SSRF 过滤器被
-        # 空置， 而不是倒塌到对应的上方， 因此一个被丢弃
-        # 的高分数 URL 从未静默地伪装成预览( 反之亦
-        # 然), 保留高分数/ 预审查合同的呼叫者依赖的。
+        # 相撞倒落回， 只有在另一个字段是 * 缺席 * 时才出现。 存在但失败的字段 SSRF 过滤器被空置， 而不是倒塌到对应的上方， 因此一个被丢弃的高分数 URL 从未静默地伪装成预览(
+        # 反之亦然), 保留高分数/ 预审查合同的调用方依赖的。
         image_url = safe_image or (safe_thumb if not _is_url_present(raw_image) else "")
         thumbnail_url = safe_thumb or (safe_image if not _is_url_present(raw_thumb) else "")
         if not image_url and not thumbnail_url:

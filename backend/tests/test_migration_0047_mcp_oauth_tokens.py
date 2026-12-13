@@ -51,7 +51,7 @@ async def test_0047_remains_in_the_single_migration_chain():
     assert script.get_revision("0048_extension_execution_leases").down_revision == REVISION
     assert script.get_revision(REVISION).down_revision == PREVIOUS
     assert script.get_revision(PREVIOUS).down_revision == "0045_completed_run_evidence"
-    # alembic_version. version_num 为 VARCHAR (32.
+    # 迁移标识长度受 alembic_version.version_num 的 VARCHAR(32) 限制。
     assert len(REVISION) <= 32
 
 

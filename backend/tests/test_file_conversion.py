@@ -529,16 +529,12 @@ def test_cancelled_conversion_drains_write_and_removes_partial(tmp_path, monkeyp
         task = asyncio.create_task(convert_file_to_markdown(src, output_path=out))
         assert await asyncio.to_thread(started.wait, 10), "the write worker never started"
         task.cancel()
-        # 只有在取消的飞行中才释放工人，因此
-        # 命令(先取消，再写下和解)是强制的，
-        # 下面的断言不能通过赛跑放行者通过。
+        # 只有在取消的飞行中才释放后台任务，因此命令(先取消，再写下和解)是强制的， 下面的断言不能通过赛跑放行者通过。
         cancel_issued.set()
         try:
             await task
         except asyncio.CancelledError:
-            # 排水道的变异:只有在飞行中写到的文字
-            # 解决后才进行取消。 平地 run_file_io
-            # 将立即取消，让工人运行。
+            # 排水道的变异:只有在飞行中写到的文字解决后才进行取消。 平地 run_file_io 将立即取消，让后台任务运行。
             return done.is_set()
         return "not-cancelled"
 

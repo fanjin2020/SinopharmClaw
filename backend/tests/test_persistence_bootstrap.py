@@ -31,7 +31,7 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import create_async_engine
 from support.postgres import asyncpg_test_url
 
-# 进口前的模型在靴子之前就已经有人居住了 Base.metadata。
+# 导入前的模型在初始化之前就已经有人居住了 Base.metadata。
 import deerflow.persistence.models  # noqa: F401
 from deerflow.persistence.base import Base
 from deerflow.persistence.bootstrap import (
@@ -211,9 +211,7 @@ async def test_legacy_missing_channel_tables_get_backfilled(tmp_path: Path) -> N
     try:
         await _seed_legacy_missing_channel_tables(engine)
         tables = await _table_names(engine)
-        # Sanity检查种子前状态: ``runs`` 触发了遗产
-        # 分支 has_deerflow_tables = True,
-        # 没有 alembic_version,而频道QQ表则缺席。
+        # Sanity检查种子前状态: ``runs`` 触发了遗产分支 has_deerflow_tables = True, 没有 alembic_version,而通道QQ表则缺席。
         assert "runs" in tables
         assert "alembic_version" not in tables
         for missing in {
@@ -240,11 +238,8 @@ async def test_legacy_missing_channel_tables_get_backfilled(tmp_path: Path) -> N
 
 
 # ---------------------------------------------------------------------------
-# 第3分会:遗产 DB 说 ALREADY 有一栏( 后
-# #3658 create_all,或用户应用手册
-# ALTER)分支与遗产-无柱子案例-靴子套章基线相同，并试
-# 图升级。 幂等修订帮助( E)``safe_add_column``)
-# 在列出现时默而跳出，因此"计划"不变。
+# 第3分会:遗产 DB 说 ALREADY 有一栏( 后 #3658 create_all,或用户应用手册 ALTER)分支与遗产-无柱子案例-初始化套章基线相同，并试图升级。
+# 幂等修订帮助( E)``safe_add_column``) 在列出现时默而跳出，因此"计划"不变。
 # ---------------------------------------------------------------------------
 
 
@@ -296,7 +291,7 @@ async def test_legacy_with_manual_workaround_column_warns_on_drift(
         with caplog.at_level("WARNING", logger="deerflow.persistence.migrations._helpers"):
             await bootstrap_schema(engine, backend="sqlite")
 
-        # 靴子仍然完成——帮助者不会阻挡漂移。
+        # 初始化仍然完成——帮助者不会阻挡漂移。
         assert await _alembic_version(engine) == HEAD
         # 而手动加载的柱子则活了下来(没有自动修复).
         col = await _runs_column_meta(engine, "token_usage_by_model")
@@ -457,8 +452,7 @@ async def test_bootstrap_warns_only_on_columns_that_really_drift(
 def test_type_equivalent_matches_known_dialect_synonyms() -> None:
     from deerflow.persistence.migrations._helpers import _type_equivalent
 
-    # JSON QQ JSONB (后方言差异， 业
-    # 务上可以交换我们的方案)。 双向， 并通过生弦。
+    # JSON QQ JSONB (后方言差异， 业务上可以交换我们的方案)。 双向， 并通过生字符串。
     assert _type_equivalent(sa.JSON(), "JSONB()") is True
     assert _type_equivalent("JSON", "JSONB") is True
     assert _type_equivalent("JSONB", "JSON") is True
@@ -542,7 +536,7 @@ def test_normalize_default_renders_model_defaults_like_reflection() -> None:
     assert _normalize_default(string_zero, sqlite_dialect) != _normalize_default("'1'", sqlite_dialect)
     assert _normalize_default(false_default, postgres_dialect) != _normalize_default("true", postgres_dialect)
 
-    # 明确的空弦默认是默认，而不是缺一。
+    # 明确的空字符串默认是默认，而不是缺一。
     empty_string = sa.Column("c", sa.Text(), server_default="").server_default
     assert _normalize_default(empty_string, sqlite_dialect) == _normalize_default("''", sqlite_dialect) == ""
     assert _normalize_default("''::text", postgres_dialect) == ""
@@ -630,11 +624,9 @@ async def test_token_usage_column_parity_between_fresh_and_upgraded(tmp_path: Pa
         await bootstrap_schema(upgraded, backend="sqlite")
         upgraded_col = await _runs_column_meta(upgraded, "token_usage_by_model")
 
-        # 固定合同:柱子必须具有相同的无效性 AND server_default,在两
-        # 个靴子路径之后。如果0002从模型的
-        # ``Mapped[dict] = mapped_column(JSON, default=dict, server_default=text("'{}'"))``
-        # i.e 中漂出的话
-        # ``nullable=False`` 加上 ``'{}'`` DB -侧默认),这种火灾。
+        # 固定合同:柱子必须具有相同的无效性 AND server_default,在两个初始化路径之后。如果0002从模型的 ``Mapped[dict] =
+        # mapped_column(JSON, default=dict, server_default=text("'{}'"))`` i.e 中漂出的话 ``nullable=False``
+        # 加上 ``'{}'`` DB -侧默认),这种火灾。
         assert fresh_col["nullable"] == upgraded_col["nullable"], f"nullability drift: fresh={fresh_col['nullable']} upgraded={upgraded_col['nullable']}"
         # 该模型宣布Mapped[dit](非可选)-> NOT NULL。
         assert fresh_col["nullable"] is False
@@ -1004,8 +996,7 @@ async def test_legacy_backfill_duplicate_channel_connections_does_not_crash(
         async with engine.begin() as conn:
             await conn.run_sync(_run_baseline_create_all_sync)
 
-        # 索引将不存在(重复数据阻止创建),但靴子
-        # 一定活了下来——操作员可以固定数据并重试。
+        # 索引将不存在(重复数据阻止创建),但初始化一定活了下来——操作员可以固定数据并重试。
         async with engine.connect() as conn:
             indexes = await conn.run_sync(lambda c: {ix["name"] for ix in sa.inspect(c).get_indexes("channel_connections")})
         # 数据违反约束时，预计会缺少索引。

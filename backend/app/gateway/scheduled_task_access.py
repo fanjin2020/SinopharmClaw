@@ -330,7 +330,7 @@ class _SchedulerCapability:
     _service: Any
     _task_id: str | None = None
     _occurrence_id: str | None = None
-    # 网络app(会话或认证-残疾)的"卡","文本"为 IM /内部运行。
+    # 网络app(会话或认证-禁用)的"卡","文本"为 IM /内部运行。
     _display: str = "text"
     # 浏览器的时区随此转弯而发送。只有新任务默认为它。
     _client_timezone: str | None = None
@@ -357,7 +357,7 @@ class _SchedulerCapability:
         if task is None or task.get("user_id") != self._owner_id:
             raise scheduler_error(404, "task_not_found", "Scheduled task not found")
         if task.get("origin_thread_id") != self._origin_thread_id:
-            # 每次打电话都重复， 从未在赠款中缓存。
+            # 每次调用都重复， 从未在赠款中缓存。
             run_task_ids = await self._task_run_repo.task_ids_for_thread(self._origin_thread_id, user_id=self._owner_id) if self._origin_thread_id else []
             if task_id not in run_task_ids:
                 raise scheduler_error(404, "task_not_found", "Scheduled task not found")

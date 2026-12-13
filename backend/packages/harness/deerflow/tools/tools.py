@@ -257,7 +257,7 @@ def get_available_tools(
             try:
                 extensions_config = ExtensionsConfig.from_file()
             except Exception as exc:
-                # 只有这一电话才有确定性风险:
+                # 只有这一调用才有确定性风险:
                 # from_file() 决定 $VAR 验证前的值，所以
                 # ValidationError 消息可以隐藏秘密。只记录类型。
                 logger.error("Failed to load MCP extensions config (%s)", type(exc).__name__)

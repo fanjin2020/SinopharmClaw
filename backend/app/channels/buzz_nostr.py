@@ -108,10 +108,8 @@ KIND_CHAT = 9
 KIND_EDIT = 40003
 KIND_AUTH = 22242
 KIND_CHANNEL_META = 39000
-# 中继签名的会籍通知(buzz-core's KIND_MEMBER_ADDED_NOTIFICATION
-# / KIND_MEMBER_REMOVED_NOTIFICATION
-# ). 每一个会带 ``p`` =受影响的会籍成员pukey和 ``h`` =
-# 频道uuid,这是连接客户端如何得知它被加入(或从)一个没有重新连接的频道中去掉的。
+# 中继签名的会籍通知(buzz-core's KIND_MEMBER_ADDED_NOTIFICATION / KIND_MEMBER_REMOVED_NOTIFICATION ).
+# 每一个会带 ``p`` =受影响的会籍成员pukey和 ``h`` = 通道uuid,这是连接客户端如何得知它被加入(或从)一个没有重新连接的通道中去掉的。
 KIND_MEMBER_ADDED = 44100
 KIND_MEMBER_REMOVED = 44101
 

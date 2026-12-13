@@ -34,7 +34,7 @@ logger = logging.getLogger(__name__)
 
 _DISCORD_MAX_MESSAGE_LEN = 2000
 
-# 锁定预定的出局工作到 Discord 客户端的事件环路。
+# 锁定预定的出局工作到 Discord 客户端的事件循环。
 # Discord API 通常在一秒内就呼叫返回。在此之后任
 # 何未决的都是一个已死或被楔形的客户端，而不是一个缓慢的反应。
 DISCORD_OUTBOUND_TIMEOUT_SECONDS = 30.0
@@ -132,8 +132,7 @@ class DiscordChannel(Channel):
         self._allowed_channels: frozenset[str] = _parse_allowed_channels(config.get("allowed_channels"))
 
         # 会话跟踪: channel_id - > Discord thread_id (在记忆中，坚持到 JSON.
-        # 使用一个专用 JSON 文件，位于频道商店状态相邻，与 ChannelStore
-        # 本身相分离，它将 IM 对话图 DeerFlow 会话ID相通。
+        # 使用一个专用 JSON 文件，位于通道商店状态相邻，与 ChannelStore 本身相分离，它将 IM 对话图 DeerFlow 会话ID相通。
         self._active_threads: dict[str, str] = {}
         # Dedupe 对尚未承诺使用总线的信息的索赔， 由
         # Discord 消息 id 记录。 每个信息都解决一次:
@@ -165,7 +164,7 @@ class DiscordChannel(Channel):
         # ``_acknowledge_after_handoff`` )。
         self._typing_dependents: dict[asyncio.Task, int] = {}
 
-        # 强烈地引用了这个频道的飞行中相克反应任务。
+        # 强烈地引用了这个通道的飞行中相克反应任务。
         # 事件环绕只保留了对计划任务的微弱引用，因此一赤
         # ``asyncio.create_task`` 可能是被垃圾收
         # 集的中空并默地放弃承认反应(与被推迟的子智能体清理在#
@@ -238,11 +237,8 @@ class DiscordChannel(Channel):
             except Exception:
                 logger.exception("[Discord] failed to load thread mappings")
                 return
-            # 内嵌映射图现在是盘上存储的超集(文件缺席时为空),
-            # 所以停止()可以安全地冲出。 在此之前——一个
-            # 在缺失 bot_token 上弃置的起步()或不相
-            # 通的导入错误，然后停止 ChannelService
-            # ——映射是空的，并冲出会将文件与QQ相撞。
+            # 内嵌映射图现在是盘上存储的超集(文件缺席时为空), 所以停止()可以安全地写回。 在此之前——一个在缺失 bot_token 上弃置的起步()或不相通的导入错误，然后停止
+            # ChannelService ——映射是空的，并写回会将文件与 相撞。
             self._thread_store_loaded = True
 
     def _record_thread_mapping(self, channel_id: str, thread_id: str) -> None:
@@ -294,10 +290,7 @@ class DiscordChannel(Channel):
         self.bus.unsubscribe_outbound(self._on_outbound)
         await self._close_and_drain_threadsafe_futures()
 
-        # 最佳耐用性: 冲出相模会话映射， 因此最近
-        # 的通道- > 会话映射在硬关中幸存( 程序
-        # 在会话创建和背景持续写入之间被杀死 )。 每
-        # 次新建会话后， 创建路径已经停止了事件循环，
+        # 最佳耐用性: 写回相模会话映射， 因此最近的通道- > 会话映射在硬关中幸存( 程序在会话创建和背景持续写入之间被杀死 )。 每次新建会话后， 创建路径已经停止了事件循环，
         # 所以这是一个安全网， 不是主写入路径。
         # 用 _thread_store_loaded
         # 控制写回。初次加载前调用 stop() 时内存映
@@ -627,10 +620,7 @@ class DiscordChannel(Channel):
             return
 
         # /connect is a local control-plane command and is consumed above. For
-        # 普通信件，在任何 Discord 之前保
-        # 留共享的录入槽 API 打电话会话映射写
-        # 入， 或连接身份查询。 临时路由字段仅用
-        # 于超载记录。 最后信件建于会话线路通车。
+        # 普通信件，在任何 Discord 之前保留共享的录入槽 API 调用会话映射写入， 或连接身份查询。 临时路由字段仅用于超载记录。 最后信件建于会话线路通车。
         msg_type = InboundMessageType.COMMAND if is_known_channel_command(text) else InboundMessageType.CHAT
         provisional = self._make_inbound(
             chat_id=str(message.channel.id),
@@ -721,16 +711,12 @@ class DiscordChannel(Channel):
                 thread_id = None
                 typing_target = None
 
-            # 此时我们保证在一条频道，而不是会话(上接了
-            # 会话个案件),对所有非线条信息应用
-            # mention_only ——不需要特殊的情况。
+            # 此时我们保证在一条通道，而不是会话(上接了会话个案件),对所有非线条信息应用 mention_only ——不需要特殊的情况。
             channel_id = str(message.channel.id)
 
-            # 检查是否有此频道的运行中会话
+            # 检查是否有此通道的运行中会话
             if channel_id in self._active_threads:
-                # 尊重 mention_only:如果启用，则只允许
-                # 通过(继续)提及bot的处理信件(除非频道在
-                # allowed_channels 中)a会话内的信件。
+                # 尊重 mention_only:如果启用，则只允许通过(继续)提及bot的处理信件(除非通道在 allowed_channels 中)a会话内的信件。
                 # 在这个代码点，我们知道消息在一个通道，而不是
                 # 一个会话(上面处理的会话，所以总是应用检查。
                 if self._mention_only and not has_mention and channel_id not in self._allowed_channels:
@@ -760,11 +746,11 @@ class DiscordChannel(Channel):
                     chat_id = channel_id
                     typing_target = await self._get_channel_or_thread(target_thread_id)
             elif self._mention_only and not has_mention and channel_id not in self._allowed_channels:
-                # 未提及且未在允许的频道中 ~ 跳过
+                # 未提及且未在允许的通道中 ~ 跳过
                 logger.debug("[Discord] skipping message without mention in channel %s", channel_id)
                 return
             elif self._mention_only and has_mention:
-                # 第一次在此频道提及 ~ 创建会话
+                # 第一次在此通道提及 ~ 创建会话
                 thread_obj = await self._create_thread_once_claimed(message, claim)
                 if thread_obj is not None:
                     target_thread_id = str(thread_obj.id)
@@ -775,20 +761,20 @@ class DiscordChannel(Channel):
                     typing_target = thread_obj  # 类型入新会话
                     logger.info("[Discord] created thread %s in channel %s for user %s", target_thread_id, channel_id, message.author.display_name)
                 else:
-                    # 回退: 会话创建失败(残疾/允许),在频道中回复
+                    # 回退: 会话创建失败(禁用/允许),在通道中回复
                     logger.info("[Discord] thread creation failed in channel %s, falling back to channel replies", channel_id)
                     thread_id = channel_id
                     chat_id = channel_id
-                    typing_target = message.channel  # 输入频道
+                    typing_target = message.channel  # 输入通道
             elif self._thread_mode:
                 # thread_mode 但是 mention_only 是 False ~ 创建会话无论是对话组
                 thread_obj = await self._create_thread_once_claimed(message, claim)
                 if thread_obj is None:
-                    # 会话创建失败( 残疾/ 允许), 倒回频道回复
+                    # 会话创建失败( 禁用/ 允许), 倒回通道回复
                     logger.info("[Discord] thread creation failed in channel %s, falling back to channel replies", channel_id)
                     thread_id = channel_id
                     chat_id = channel_id
-                    typing_target = message.channel  # 输入频道
+                    typing_target = message.channel  # 输入通道
                 else:
                     target_thread_id = str(thread_obj.id)
                     self._record_thread_mapping(channel_id, target_thread_id)
@@ -797,10 +783,10 @@ class DiscordChannel(Channel):
                     chat_id = channel_id
                     typing_target = thread_obj  # 类型入新会话
             else:
-                # 无线程——直接在频道中回复
+                # 无线程——直接在通道中回复
                 thread_id = channel_id
                 chat_id = channel_id
-                typing_target = message.channel  # 输入频道
+                typing_target = message.channel  # 输入通道
 
             inbound = self._make_inbound(
                 chat_id=chat_id,
@@ -851,7 +837,7 @@ class DiscordChannel(Channel):
                 raise
             return False  # 以站点排出( )
         except Exception:
-            # 失败时允许访问如去德多普商店本身:工人仍被去德多普。
+            # 失败时允许访问如去德多普商店本身:后台任务仍被去德多普。
             logger.warning("[Discord] inbound dedupe claim failed for message %s; continuing", claim.metadata.get("message_id"), exc_info=True)
             return True
 

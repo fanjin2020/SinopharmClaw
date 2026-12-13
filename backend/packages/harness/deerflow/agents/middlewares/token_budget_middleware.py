@@ -307,8 +307,7 @@ class TokenBudgetMiddleware(AgentMiddleware[AgentState]):
                 # 返回后引导(硬站本身不会提高)。
                 # ``consume_stop_reason``.
                 self._stop_reason[self._stop_reason_key(runtime, run_id)] = "token_capped"
-                # 也写到 runtime.context,这样领头工人
-                # 就可以读取它，而不需要参考这个中间软件实例#4176.
+                # 也写到 runtime.context,这样领头后台任务就可以读取它，而不需要参考这个中间软件实例#4176.
                 ctx = getattr(runtime, "context", None)
                 if isinstance(ctx, dict):
                     ctx["stop_reason"] = "token_capped"

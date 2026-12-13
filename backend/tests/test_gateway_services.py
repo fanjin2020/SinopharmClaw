@@ -1037,10 +1037,7 @@ async def test_start_run_rejects_suspended_internal_owner(_stub_app_config, tmp_
         assert error.value.detail["code"] == "account_disabled"
         assert await manager.list_by_thread("suspended-owner-thread", user_id=None) == []
 
-        # 重新赋予主人公重新认可内部发射(精确的
-        # 恢复生命周期的语义:中止不是破坏性的).
-        # 智能体工人被安排为任务，因此录取是由
-        # 所创建的运行记录而不是同步等待来证明。
+        # 重新赋予主人公重新认可内部发射(精确的恢复生命周期的语义:中止不是破坏性的). 智能体后台任务被安排为任务，因此受理是由所创建的运行记录而不是同步等待来证明。
         await repo.set_disabled(str(owner.id), False)
         with patch("app.gateway.services.resolve_agent_factory", return_value=object()), patch("app.gateway.services.run_agent", new_callable=AsyncMock):
             record = await start_run(RunCreateRequest(input={"messages": [{"role": "user", "content": "scheduled tick"}]}), "suspended-owner-thread", _request())
@@ -2790,7 +2787,7 @@ def test_context_only_keys_are_internal_only():
     assert "disable_clarification" not in config["context"]
     assert "github_token" not in config.get("configurable", {})
     assert "disable_clarification" not in config.get("configurable", {})
-    # 白名单的代理密钥-配置密钥仍然通过普通的呼叫者。
+    # 白名单的代理密钥-配置密钥仍然通过普通的调用方。
     assert config["context"]["agent_name"] == "coding-llm-gateway"
 
 
@@ -3451,9 +3448,7 @@ def test_start_run_preserves_ordinary_metadata(_stub_app_config):
             await record.task
 
         # 运行时加盖服务器签发的跟踪标识;
-        # 呼叫者自己的钥匙通过未变的，而且两元数据叉都同意。 会
-        # 话元数据没有被运行范围 -- -- 1(会话横跨多跑
-        # 道和多行痕迹 -- -- 所以它只保留了呼叫者发送的。
+        # 调用方自己的钥匙通过未变的，而且两元数据叉都同意。 会话元数据没有被运行范围 -- -- 1(会话横跨多跑道和多行痕迹 -- -- 所以它只保留了调用方发送的。
         assert record.metadata[DEERFLOW_TRACE_METADATA_KEY]
         assert record.metadata == {**metadata, DEERFLOW_TRACE_METADATA_KEY: record.metadata[DEERFLOW_TRACE_METADATA_KEY]}
         assert captured["config"]["metadata"] == record.metadata
@@ -5559,7 +5554,7 @@ async def test_start_run_replaces_a_caller_supplied_trace_id(_stub_app_config):
 
     assert record.metadata[DEERFLOW_TRACE_METADATA_KEY] == "gateway-issued"
     assert config["metadata"][DEERFLOW_TRACE_METADATA_KEY] == "gateway-issued"
-    # 只有服务器拥有的密钥被替换。呼叫者自己的元数据会被保留。
+    # 只有服务器拥有的密钥被替换。调用方自己的元数据会被保留。
     assert record.metadata["caller_key"] == "kept"
 
 
@@ -5620,7 +5615,7 @@ async def test_start_run_strips_forged_trace_id_from_the_kwargs_echo(_stub_app_c
     assert DEERFLOW_TRACE_METADATA_KEY not in echoed["metadata"]
     assert DEERFLOW_TRACE_METADATA_KEY not in echoed["context"]
     assert echoed["metadata"]["caller_key"] == "kept"
-    # 呼叫者自己的请求体也没有被合并所变异。
+    # 调用方自己的请求体也没有被合并所变异。
     assert forged_config["metadata"][DEERFLOW_TRACE_METADATA_KEY] == "forged-in-config"
     # 现场运行的配置仍然带有权威的ID.
     assert config["metadata"][DEERFLOW_TRACE_METADATA_KEY] == "gateway-issued"
@@ -5944,7 +5939,7 @@ async def test_initially_unbound_agent_retry_preserves_original_run(_stub_app_co
                 original = await owner.create_or_reject("thread-unbound", "researcher", kwargs={"input": stored_input}, idempotency_key="request-1")
             await owner.set_status(original.run_id, RunStatus.success)
             snapshot = json.loads(json.dumps(original.kwargs["input"]))
-            # 新的网关工人必须从耐用储存中恢复身份。
+            # 新的网关工作进程必须从耐用储存中恢复身份。
             peer = _make_start_run_request(RunManager(store=store, worker_id="peer"), thread_store=request.app.state.thread_store)
             for edited_scope in (None, {"version": 1, "mode": "selected", "dataset_ids": ["policies"]}, {"version": 1, "mode": "disabled"}, None):
                 load.return_value = AgentConfig(name="researcher", knowledge_scope=edited_scope)
@@ -6141,3 +6136,45 @@ async def test_start_run_forwards_sanitized_client_context_to_runtime_context_on
     assert stored["kwargs"]["config"] == expected_stored_config
     assert record.kwargs["config"] == expected_stored_config
     assert body.config == original_config
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("locked", [False, True])
+async def test_application_dispatch_reaches_browser_worker(monkeypatch, locked):
+    from unittest.mock import AsyncMock, patch
+
+    from app.gateway.dispatching import engine, runtime
+    from app.gateway.routers.thread_runs import RunCreateRequest
+    from app.gateway.services import start_run
+    from deerflow.config.agents_config import AgentConfig
+    from deerflow.config.browser_run_preferences import BrowserRunPreferences
+    from deerflow.runtime import RunManager
+    from deerflow.runtime.runs.store.memory import MemoryRunStore
+
+    set_app_config(AppConfig.model_validate({"sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"}}))
+    user = SimpleNamespace(id="u1", system_role="user")
+    request = _make_start_run_request(RunManager(store=MemoryRunStore()), auth_source="session", state_user=user)
+    name = "personnel"
+    config = {"configurable": {"agent_name": name}} if locked else {}
+    body = RunCreateRequest(assistant_id="lead_agent", input={"messages": [{"type": "human", "content": "薪酬报告"}]}, config=config)
+    agent = AgentConfig(name=name, database_source_ids=["app:hr"])
+    agent._application_id = "hr"
+    selected = engine.Choice(agent="a1", app="hr", reference=name, skill="payroll-report", state="skill", tracked=True)
+    plan = AsyncMock(return_value=selected)
+    monkeypatch.setattr(runtime, "plan", plan)
+    monkeypatch.setattr("app.gateway.routers.agents._require_agents_api_enabled", lambda: None)
+    monkeypatch.setattr("app.gateway.organization.result_scope.authorize_history", AsyncMock())
+    monkeypatch.setattr("app.gateway.organization.result_scope.freeze", AsyncMock())
+    events = AsyncMock()
+    monkeypatch.setattr(runtime, "record", events)
+    monkeypatch.setattr("app.gateway.services._load_browser_run_preferences", AsyncMock(return_value=BrowserRunPreferences(chat_history_turns=0)))
+    worker = AsyncMock()
+    with patch("app.gateway.services.resolve_agent_factory", return_value=object()), patch("app.gateway.services.run_agent", worker), patch("app.gateway.services._load_scope_agent_config", AsyncMock(return_value=agent)):
+        request_id = await start_run(body, "dispatch-test", request)
+        await request_id.task
+    plan.assert_awaited_once_with(request, "薪酬报告", thread="", lock=name if locked else "")
+    args = worker.await_args.kwargs
+    assert args["config"]["configurable"]["agent_name"] == name
+    assert args["ctx"].hr_database_reader.dispatch_selection is selected
+    assert "payroll-report" not in str(args["graph_input"])
+    events.assert_awaited_once_with(selected, request_id.run_id)

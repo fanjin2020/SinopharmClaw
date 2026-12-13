@@ -180,9 +180,7 @@ class PostgresInboundDedupeStore:
             # 插入= True - > 被接受(已获得，而非重复)。
             return not inserted
         except Exception:
-            # 无法打开: 如果商店没有空， 我们必须 NOT 放弃
-            # 消息。 返回 False, 所以呼叫者将它视为新的送货
-            # 并进行( 最糟糕的是可能重复， 绝不沉默地丢失 )。
+            # 无法打开: 如果商店没有空， 我们必须 NOT 放弃消息。 返回 False, 所以调用方将它视为新的送货并进行( 最糟糕的是可能重复， 绝不沉默地丢失 )。
             logger.exception("PostgresInboundDedupeStore.try_record failed; proceeding without dedupe (fail-open)")
             return False
 
@@ -200,7 +198,7 @@ class PostgresInboundDedupeStore:
             logger.exception("PostgresInboundDedupeStore.release failed; key left for TTL expiry (fail-open)")
 
 
-# 工人计数网关有两个拼法: ``GATEWAY_WORKERS``,即:
+# 工作进程计数网关有两个拼法: ``GATEWAY_WORKERS``,即:
 # docker-compose forwards as ``--workers``, and ``WEB_CONCURRENCY``, which uvicorn reads
 # 完全没有通过计数 ``backend/Dockerfile``,
 # ``scripts/serve.sh``。 读
@@ -271,8 +269,7 @@ def make_inbound_dedupe_store(app_config: Any | None = None) -> InboundDedupeSto
         db_is_postgres = db_backend == "postgres"
 
     workers, worker_env = _gateway_workers()
-    # 工人只看到一棵过程树。 Kubernetes 复制品通过
-    # deployment.multi_instance / DEER_FLOW_MULTI_INSTANCE.
+    # 工作进程只看到一棵过程树。 Kubernetes 复制品通过 deployment.multi_instance / DEER_FLOW_MULTI_INSTANCE.
     declaration = multi_instance_declaration(app_config)
     multi_worker = workers > 1 or declaration is not None
     topology = f"{worker_env}>1" if workers > 1 else getattr(declaration, "knob", None)

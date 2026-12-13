@@ -37,8 +37,8 @@ from deerflow.tools.artifact_registry import render_artifact_registry
 
 _DURABLE_CONTEXT_DATA_KEY = "durable_context_data"
 _SUMMARY_RENDER_CHAR_BUDGET = 6000
-# 与 ``runtime.goal.MAX_GOAL_OBJECTIVE_CHARS`` 相同的封顶。
-# 入球路线执行，但 ``POST /threads/{id}/state`` 可以不使用它们来写频道。
+# 与 ``runtime.goal.MAX_GOAL_OBJECTIVE_CHARS`` 相同的封顶。 入球路线执行，但 ``POST /threads/{id}/state``
+# 可以不使用它们来写通道。
 _GOAL_RENDER_CHAR_BUDGET = 4000
 _AUTHORITY_CONTRACT = "\n".join(
     [

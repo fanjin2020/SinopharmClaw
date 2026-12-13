@@ -221,7 +221,7 @@ class BoxliteBox(Sandbox):
             output = f"{output}\nExit Code: {result.exit_code}" if output else f"Command exited with code {result.exit_code}"
         return output if output else "(no output)"
 
-    # QQ 文件操作QQ
+    # 文件操作
 
     def read_file(
         self,
@@ -396,9 +396,7 @@ class BoxliteBox(Sandbox):
             if should_ignore_path_under_root(file_path, root):
                 continue
             if glob is not None:
-                # 匹配呼叫者真实的目录范围: 一定不能将“ src/ *
-                # .js” 这样的模式扩展至树上的每一个*.js。 帮助
-                # 者相同， 相对根基语义与上面的 glob( ) 相同。
+                # 匹配调用方真实的目录范围: 一定不能将“ src/ * .js” 这样的模式扩展至树上的每一个*.js。 帮助者相同， 相对根基语义与上面的 glob( ) 相同。
                 if file_path != root and not file_path.startswith(root_prefix):
                     continue
                 rel_path = posixpath.basename(file_path) if file_path == root else file_path[len(root) :].lstrip("/")

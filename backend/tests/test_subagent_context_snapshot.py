@@ -250,9 +250,7 @@ def test_snapshot_preserves_visible_text_blocks_without_private_block_fields(mes
 @pytest.mark.parametrize("message_type", [HumanMessage, AIMessage, ToolMessage])
 @pytest.mark.parametrize("block_type", [[], {}, ["text"], {"type": "text"}])
 def test_snapshot_skips_blocks_with_unhashable_types_without_losing_history(message_type, block_type):
-    # `type: []` / `type: {}` 从a提
-    # 供方中合法地 JSON;通过平等来测试类型跳过块来代
-    # 替从快递快递 TypeError 中抚养孩子子智能体。
+    # `type: []` / `type: {}` 从a提供方中合法地 JSON;通过平等来测试类型跳过块来代替从快递快递 TypeError 中抚养子智能体子智能体。
     content = [
         {"type": block_type, "text": "MALFORMED BLOCK"},
         {"type": "text", "text": "kept answer"},

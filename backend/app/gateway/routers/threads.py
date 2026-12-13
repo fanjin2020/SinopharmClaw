@@ -129,7 +129,7 @@ _SERVER_RESERVED_METADATA_KEYS: frozenset[str] = frozenset({"owner_id", "user_id
 _SIDECAR_METADATA_KEY = "deerflow_sidecar"
 _BRANCH_METADATA_KEY = "deerflow_branch"
 _BRANCH_TITLE_SEQUENCE_METADATA_KEY = "branch_title_sequence"
-# 线范围运行时频道分支必须 NOT 继承其父的:
+# 线范围运行时通道分支必须 NOT 继承其父的:
 # ``sandbox.sandbox_id`` 将路径映射和释放
 # 生命周期绑定在*parent * 会话上，因此复制后会让分支读
 # 取/写入母的工作空间(通过每个分支的用户数据克隆),并在首次运行
@@ -651,8 +651,7 @@ class ThreadBranchResponse(BaseModel):
     parent_checkpoint_id: str
     branched_from_message_id: str
     workspace_clone_mode: str
-    # "种子""QQ" skipped_empty ""出道"——母
-    # 史是否被抄入分行跑事变的活字(参见 branch_thread.
+    # "种子""或" skipped_empty ""出道"——母史是否被抄入分行跑事变的活字(参见 branch_thread.
     history_seed_mode: str
 
 
@@ -816,10 +815,7 @@ async def _delete_thread_data_with_reservation(thread_id: str, request: Request)
             message="Skipped local data cleanup for legacy thread ID",
         )
     else:
-        # 大型工作空间的Rmtree不能拖住循环。
-        # 排水，不能光是等待:取消等待会放弃工人，
-        # 而不是取消，因此保留将会在文件被删除时释
-        # 放，而文件却在刚刚被接受的运行中被删除。
+        # 大型工作空间的Rmtree不能拖住循环。 排水，不能光是等待:取消等待会放弃后台任务， 而不是取消，因此保留将会在文件被删除时释放，而文件却在刚刚被接受的运行中被删除。
         response = await await_drained(run_file_io(_delete_thread_data, thread_id, user_id=user_id))
 
     # 删除检查点(最佳效果)
@@ -895,9 +891,8 @@ async def _delete_thread_data_with_reservation(thread_id: str, request: Request)
     except Exception:
         logger.debug("Could not delete read markers for thread %s (not critical)", sanitize_log_param(thread_id))
 
-    # 撕下任何活浏览器会话( Best- effort)。 会话只有按
-    # 下 thread_id 键， 所以在主人删除会话后留下一个活的，
-    # 让一个后继的呼叫者猜测 id 重用所保留的页面/ cookie。
+    # 撕下任何活浏览器会话( Best- effort)。 会话只有按下 thread_id 键， 所以在主人删除会话后留下一个活的， 让一个后继的调用方猜测 id 重用所保留的页面/
+    # cookie。
     try:
         from deerflow.community.browser_automation import get_browser_session_manager
 
@@ -1002,7 +997,7 @@ async def create_thread(body: ThreadCreateRequest, request: Request) -> ThreadRe
         # 的项目在 API 地表是无法区分的。
         raise HTTPException(status_code=404, detail="Project not found") from None
     except ThreadOwnershipConflictError:
-        # 不要透露一个呼叫者选择的ID属于另一个用户。
+        # 不要透露一个调用方选择的ID属于另一个用户。
         raise HTTPException(status_code=404, detail="Thread not found") from None
     except IntegrityError:
         # 上面读取的幂等性和这个插入不是原子:同时提出的同样
@@ -1375,8 +1370,7 @@ async def patch_thread(thread_id: ThreadId, body: ThreadPatchRequest, request: R
 
     # ``body.metadata`` 已经剥离 ``ThreadPatchRequest._strip_reserved``.
     # 平/下平和存档/重置不是对话活动，所以不能颠倒 ``updated_at``.
-    # 其他元数据 PATCH 呼叫者保留了公有端点现有的复
-    # 健合同，除非他们得到自己的明确无触地 API 表面。
+    # 其他元数据 PATCH 调用方保留了公有端点现有的复健合同，除非他们得到自己的明确无触地 API 表面。
     touch = not _is_organization_metadata_patch(body.metadata)
     try:
         await thread_store.update_metadata(thread_id, body.metadata, touch=touch)
@@ -1550,9 +1544,7 @@ def _thread_compact_response(result: ThreadCompactionResult) -> ThreadCompactRes
 async def compact_thread(thread_id: ThreadId, body: ThreadCompactRequest, request: Request) -> ThreadCompactResponse:
     """Manually summarize old thread context while preserving the visible history."""
     # 压缩只写出基-中导通道(消息+ summary_text );
-    # 每一条其他通道——包括中相相器所分分出的一个——
-    # 由检查点分叉继承来承接，因此基-schema变
-    # 相图已经足够了(并避免了每通通通建立完整的铅图。
+    # 每一条其他通道——包括中相相器所分分出的一个—— 由检查点分叉继承来承接，因此基-schema变相图已经足够了(并避免了每通道建立完整的主图。
     try:
         accessor, _ = build_checkpoint_state_mutation_accessor(
             request,

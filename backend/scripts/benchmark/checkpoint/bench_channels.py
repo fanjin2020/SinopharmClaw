@@ -515,8 +515,7 @@ def _run_memory_case(case: BenchmarkCase, messages: list[BaseMessage]) -> dict[s
         **metrics,
         **stats,
         "cold_read_ms": cold_read_ms,
-        # InMemorySaver 没有可再打开的耐用
-        # 外部存储。冷样只用同一节能器重建图表/频道表。
+        # InMemorySaver 没有可再打开的耐用外部存储。冷样只用同一节能器重建图表/通道表。
         "saver_reopen_ms": 0.0,
         "db_bytes": None,
         "wal_bytes": None,

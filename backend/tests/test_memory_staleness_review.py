@@ -178,11 +178,8 @@ class TestReadExpectedValidDays:
         assert _read_expected_valid_days({"expected_valid_days": float("nan")}) is None
 
     def test_accepts_huge_int_without_routing_through_float(self):
-        # Python's JSON 解码器将一个无小数点的
-        # 整数字面解为任意精度入(不是浮点),所以是手编辑的
-        # memory.json 帮助者不能通过浮点( )。
-        # OverflowError; 它返回内置值为-。
-        # 该内置值是否能够参与日期算术是呼叫者的关切， 由
+        # Python's JSON 解码器将一个无小数点的整数字面解为任意精度入(不是浮点),所以是手编辑的 memory.json 帮助者不能通过浮点( )。 OverflowError;
+        # 它返回内置值为-。 该内置值是否能够参与日期算术是调用方的关切， 由
         # _safe_add_days - 帮助者的工作是类型/ 仅是寄存性验证。
         from datetime import timedelta
 
@@ -254,8 +251,7 @@ class TestEffectiveFactStalenessAge:
 
     def test_returns_huge_int_as_is(self):
         # 将一整整整回(不是通过浮点线，不是拒绝);
-        # 日期时间过量安全是呼叫者的工作(_safe_add_days)
-        # ,读取路径本身不能在这样的存储值上提高。
+        # 日期时间过量安全是调用方的工作(_safe_add_days) ,读取路径本身不能在这样的存储值上提高。
         config = _memory_config(staleness_age_days=90)
         for v in (10**400, 10**12, 10**9):
             fact = _make_fact("f1", days_ago=100)
@@ -380,7 +376,7 @@ class TestStalenessTriggerConditions:
         memory = _make_memory([_make_fact("fact_a", days_ago=100), _make_fact("fact_b", days_ago=100)])
         config = _memory_config(staleness_review_enabled=True, staleness_age_days=90, staleness_min_candidates=3)
         candidates = _select_stale_candidates(memory, config)
-        assert len(candidates) == 2  # 下 min_candidates - > 呼叫者不会构建区域
+        assert len(candidates) == 2  # 下 min_candidates - > 调用方不会构建区域
 
     def test_at_min_candidates(self):
         memory = _make_memory([_make_fact(f"fact_{i}", days_ago=100) for i in range(3)])

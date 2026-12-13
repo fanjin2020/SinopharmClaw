@@ -283,8 +283,7 @@ class MemorySignalCoordinator:
         try:
             return _SideOutcome(decision=self._prescreen.decide(_prescreen_request(context)))
         except TypeSafeError:
-            # 电话提供方宣传请求级失败(参见合同),所以
-            # 本轮可以录入。呼叫者仍然照常取出(L2).
+            # 调用提供方宣传请求级失败(参见合同),所以本轮可以录入。调用方仍然照常取出(L2).
             return _request_failure(self._prescreen.name)
 
     def _decide_classifier(self, context: MemoryBatchContext) -> _SideOutcome:
@@ -482,8 +481,7 @@ class MemorySignalCoordinator:
             "model": decision.model if decision is not None else None,
             "cached": decision.cached if decision is not None else None,
             "digest": context.digest,
-            # 定型套接字记录在双方的记录上:即使只有
-            # 一方在，两个频道也必须保持可单独审计。
+            # 定型套接字记录在双方的记录上:即使只有一方在，两个通道也必须保持可单独审计。
             "signals": sorted(context.signals),
             "duration_ms": duration_ms,
             "fallback_reason": None if decision is not None else _fallback_reason(eligibility, outcome),

@@ -19,7 +19,7 @@ def digest(value):
     return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()
 
 
-async def current(db, uid, aid):
+async def current(db, uid, aid, *, linked=True):
     if not await db.scalar(sa.select(employment_ok(uid))):
         return None
     if aid and aid not in set(await db.scalars(member_apps(uid))):
@@ -32,6 +32,18 @@ async def current(db, uid, aid):
     sources = app_sources.c
     # 自动刷新草稿不影响历史权限，仅比较发布版本。
     published = {key: digest([enabled, {k: v for k, v in (pub or {}).items() if k != "scanned_at"}]) for key, enabled, pub in await db.execute(sa.select(sources.id, sources.enabled, sources.published).where(sources.app_id == aid))}
+    # 只展开一层已发布联合指标。输入限定为来源基础或复合指标，禁止应用之间循环借权。
+    if linked and aid:
+        from deerflow.persistence.intelligence import joint_rules
+
+        ids = {r[0] for r in roles}
+        targets = set()
+        for key, item in await db.execute(sa.select(joint_rules.c.id, joint_rules.c.published).where(joint_rules.c.app_id == aid, joint_rules.c.published.is_not(None))):
+            if ids.intersection(item["rule"]["roles"]):
+                published["joint/" + key] = digest(item)
+                targets.update(p["app_id"] for p in item["rule"]["parts"] if p["app_id"] != aid)
+        for target in sorted(targets):
+            published["linked/" + target] = digest(await current(db, uid, target, linked=False))
     return dict(
         employee=await db.scalar(sa.select(employee_accounts.c.record_id).where(employee_accounts.c.user_id == uid)),
         companies=sorted(set(await db.scalars(company_ids(uid)))),

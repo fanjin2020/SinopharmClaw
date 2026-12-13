@@ -146,7 +146,7 @@ class DeerMem(MemoryManager):
         # 更新。 per- agent overs ({prompts_dir}
         # /{智能体}/ *. yaml) 在这里无法知晓 --
         # 它们一开始被验证为懒惰，并在 ERROR 由更新器的例外处理器。
-        # fact_extraction 是休眠状态(不与任何运行时呼叫者接通);不包括在内。
+        # fact_extraction 是休眠状态(不与任何运行时调用方接通);不包括在内。
         if self._config.prompts_dir is not None:
             _dummy_vars = {
                 "current_memory": "{}",
@@ -515,7 +515,7 @@ class DeerMem(MemoryManager):
                 if result.get("supported") and not result.get("fatal"):
                     self._retrieval_warmed_scopes.add(key)
 
-    # 管理 QQ 管理 QQ
+    # 管理   管理
     def get_memory(
         self,
         *,
@@ -525,8 +525,7 @@ class DeerMem(MemoryManager):
         memory_data = _call_backend(lambda: self._updater.get_memory_data(agent_name=_resolve_agent_name(agent_name), user_id=user_id))
         return _compat_document(memory_data)
 
-    # delete_memory / export_memory 继承了基数第2级的默认(cause
-    # NotImplementedError )——他们都是死合同(0个呼叫者。
+    # delete_memory / export_memory 继承了基数第2级的默认(cause NotImplementedError )——他们都是死合同(0个调用方。
     # /memory/export 通向 get_memory 的路线),因此 DeerMem 不再重复加价。
 
     def cancel_by_agent(

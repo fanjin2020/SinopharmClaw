@@ -31,7 +31,7 @@ def test_save_keeps_a_provider_a_peer_saved_after_this_store_loaded(tmp_path):
     worker_b.set_provider_config("slack", SLACK)
 
     assert ChannelRuntimeConfigStore(_path(tmp_path)).load_all() == {"telegram": TELEGRAM, "slack": SLACK}
-    # 储蓄工人自己的快照也取出同龄人提供方。
+    # 储蓄后台任务自己的快照也取出同龄人提供方。
     assert worker_b.get_provider_config("telegram") == TELEGRAM
 
 

@@ -549,8 +549,7 @@ class TestInboundFileIngestion:
 
 
 # ---------------------------------------------------------------------------
-# 输入文件沙盒可读性测试
-# ---------------------------------------------------------------------------
+# 输入文件沙箱可读性测试 ---------------------------------------------------------------------------
 
 
 class TestInboundFileSandboxPerms:
@@ -1640,7 +1639,7 @@ class TestWecomMediaUrlGate:
         assert result == b"ab"
         assert client.streamed_urls == [proxied]
 
-        # 没有操作员后缀( 没有活频道 - > 严格默认) 同样的 URL 被删除预切。
+        # 没有操作员后缀( 没有活通道 - > 严格默认) 同样的 URL 被删除预切。
         monkeypatch.setattr(service_module, "get_channel_service", lambda: None)
         strict_client = _RecordingStreamClient([b"ab"])
         assert _run(manager._read_wecom_inbound_file({"url": proxied, "aeskey": None}, strict_client)) is None  # type: ignore[arg-type]
@@ -1750,8 +1749,7 @@ class TestWeChatDownloadGuardLabels:
         formatted = "\n".join(record.getMessage() for record in caplog.records)
         # 功能的准确飞行中中止线带有原因...
         assert "aborting before full read" in formatted
-        # ...而呼叫者保持中立而不是
-        # 坚持密码封顶决定的普通文字限制
+        # ...而调用方保持中立而不是坚持密码封顶决定的普通文字限制
         assert "skipped by download guard" in formatted
         assert "exceeds size limit" not in formatted
 

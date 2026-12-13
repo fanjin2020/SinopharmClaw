@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   sourcePath,
+  knowledgePayload,
   type BusinessField,
   type BusinessTable,
   type Knowledge,
@@ -15,6 +16,11 @@ import {
   type EditorProps,
 } from "@/core/organization/applications";
 import { directoryApi } from "@/core/organization/directory";
+
+import { LearningReview } from "./learning-review";
+import { MetricCenter } from "./metric-center";
+import { RelationMap } from "./relation-map";
+import { RuleCheck } from "./rule-check";
 
 const style = "bg-background min-w-0 rounded-md border p-2 text-sm";
 export function KnowledgeEditor({
@@ -27,7 +33,9 @@ export function KnowledgeEditor({
   const [draft, setDraft] = useState(initial);
   const [table, select] = useState(Object.keys(initial.tables)[0] ?? "");
   const [term, filter] = useState("");
-  const [tab, setTab] = useState<"fields" | "relations">("fields");
+  const [tab, setTab] = useState<
+    "fields" | "relations" | "learning" | "metrics" | "check"
+  >("fields");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [created, setCreated] = useState<Relation>({
@@ -50,15 +58,25 @@ export function KnowledgeEditor({
   function field(key: string, x: BusinessField, next: Partial<BusinessField>) {
     patch({ fields: { ...active?.fields, [key]: { ...x, ...next } } });
   }
-  async function publish() {
+  const path = sourcePath(app.id, source.id);
+  async function publish(saveOnly = false) {
     setPending(true);
     setError("");
     try {
-      await directoryApi(sourcePath(app.id, source.id) + "/knowledge", "PUT", {
-        revision: draft.revision,
-        tables: draft.tables,
-        relations: draft.relations,
-      });
+      const next = await directoryApi<{ revision: number }>(
+        path + (saveOnly ? "/draft" : "/knowledge"),
+        "PUT",
+        knowledgePayload(draft),
+      );
+      if (saveOnly) {
+        setDraft((old) => ({
+          ...old,
+          revision: next.revision,
+          saved_at: new Date().toISOString(),
+        }));
+        toast.success("草稿已保存，当前线上口径保持不变");
+        return;
+      }
       await refresh();
       toast.success("字段字典已发布，请在角色管理中分配业务表");
       close();
@@ -94,6 +112,10 @@ export function KnowledgeEditor({
           返回数据源
         </Button>
         <h2 className="font-semibold">{source.name}</h2>
+        <span className="bg-muted rounded-full px-2 py-1 text-xs">
+          版本 {draft.revision}
+          {draft.saved_at ? " · 含待审草稿" : ""}
+        </span>
         <span className="text-muted-foreground text-xs">
           {tables.length} 张表 ·{" "}
           {Object.values(draft.tables).reduce(
@@ -103,7 +125,50 @@ export function KnowledgeEditor({
           个字段 · {new Date(draft.scanned_at).toLocaleString("zh-CN")}
         </span>
       </div>
+      {draft.changes && Object.keys(draft.changes).length > 0 && (
+        <details
+          open
+          className="bg-muted/30 space-y-2 rounded-lg border p-3 text-sm"
+        >
+          <summary className="cursor-pointer font-medium">
+            结构变动待复核
+          </summary>
+          <p>
+            新增字段默认关闭。已发布的字段缺失、类型或唯一性变化会暂停发布，请复核依赖指标与角色授权。
+          </p>
+          {(["added", "removed", "changed"] as const).map((k) => {
+            const items = draft.changes?.[k];
+            return items?.length ? (
+              <p key={k} className="max-h-32 overflow-y-auto break-all">
+                <strong>
+                  {
+                    {
+                      added: "新增",
+                      removed: "缺失",
+                      changed: "类型或唯一性变化",
+                    }[k]
+                  }{" "}
+                  · {items.length}
+                </strong>
+                　{items.join("、")}
+              </p>
+            ) : null;
+          })}
+        </details>
+      )}
+      {source.kind === "api" && (
+        <p className="text-muted-foreground text-xs">
+          接口对应一张响应表，公司范围按来源配置的公司编码过滤。请选择允许使用的字段并添加指标，发布后在角色管理中按用途授权。
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          variant={tab === "learning" ? "default" : "outline"}
+          onClick={() => setTab("learning")}
+        >
+          智能学习
+        </Button>
         <Button
           size="sm"
           variant={tab === "fields" ? "default" : "outline"}
@@ -111,15 +176,54 @@ export function KnowledgeEditor({
         >
           字段字典
         </Button>
+        {source.kind !== "api" && (
+          <Button
+            size="sm"
+            variant={tab === "relations" ? "default" : "outline"}
+            onClick={() => setTab("relations")}
+          >
+            表关联关系（{draft.relations.length}）
+          </Button>
+        )}
         <Button
           size="sm"
-          variant={tab === "relations" ? "default" : "outline"}
-          onClick={() => setTab("relations")}
+          variant={tab === "metrics" ? "default" : "outline"}
+          onClick={() => setTab("metrics")}
         >
-          表关联关系（{draft.relations.length}）
+          指标中心（{draft.metrics?.length ?? 0}）
+        </Button>
+        <Button
+          size="sm"
+          variant={tab === "check" ? "default" : "outline"}
+          onClick={() => setTab("check")}
+        >
+          试算与版本
         </Button>
       </div>
-      {tab === "fields" ? (
+      {tab === "learning" ? (
+        <LearningReview
+          key={table}
+          draft={draft}
+          update={setDraft}
+          table={table}
+          select={select}
+          path={path}
+        />
+      ) : tab === "metrics" ? (
+        <MetricCenter
+          draft={draft}
+          update={setDraft}
+          table={table}
+          system={source.connection === "system-hr"}
+        />
+      ) : tab === "check" ? (
+        <RuleCheck
+          draft={draft}
+          update={setDraft}
+          path={path}
+          published={source.published}
+        />
+      ) : tab === "fields" ? (
         <>
           <div className="bg-muted/30 space-y-3 rounded-xl border p-4 text-sm">
             <div className="grid gap-3 md:grid-cols-2">
@@ -148,6 +252,7 @@ export function KnowledgeEditor({
                 公司过滤字段
                 <select
                   className={style}
+                  disabled={source.kind === "api"}
                   value={active.company_key}
                   onChange={(e) => patch({ company_key: e.target.value })}
                 >
@@ -160,7 +265,11 @@ export function KnowledgeEditor({
                 <select
                   className={style}
                   value={active.mode}
-                  disabled={!active.company_key}
+                  disabled={
+                    !active.company_key ||
+                    source.kind === "api" ||
+                    !!Object.keys(source.company_map ?? {}).length
+                  }
                   onChange={(e) =>
                     patch({ mode: e.target.value === "id" ? "id" : "code" })
                   }
@@ -381,9 +490,7 @@ export function KnowledgeEditor({
         </>
       ) : (
         <>
-          <p className="text-muted-foreground text-sm">
-            从业务表的外键找到上级表的唯一键。只有确认过的多对一关系才可用于追溯公司。若有多条路径，请保留一条。
-          </p>
+          <RelationMap draft={draft} initial={table} />
           {draft.relations.map((r, i) => (
             <div
               className="flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm"
@@ -403,6 +510,15 @@ export function KnowledgeEditor({
                   }
                 />
                 {r.left}.{r.column} → {r.right}.{r.target}
+                <span className="text-muted-foreground text-xs">
+                  {r.origin === "foreign"
+                    ? "数据库外键"
+                    : r.origin === "suggested"
+                      ? "同名唯一键"
+                      : r.origin === "semantic"
+                        ? "语义候选"
+                        : "人工确认"}
+                </span>
               </label>
               <Button
                 size="sm"
@@ -484,8 +600,16 @@ export function KnowledgeEditor({
         )}
         <div className="flex items-center justify-between gap-3">
           <p className="text-muted-foreground text-xs">
-            审核后发布本来源全部已勾选的表、字段及关联。请核对字段含义和公司映射。业务表访问权由角色管理统一配置。
+            审核本来源的字段、公司路径与 {draft.metrics?.length ?? 0}{" "}
+            个指标。发布后仍受角色与公司范围限制。
           </p>
+          <Button
+            variant="outline"
+            disabled={pending}
+            onClick={() => void publish(true)}
+          >
+            保存草稿
+          </Button>
           <Button disabled={pending} onClick={() => void publish()}>
             确认并发布
           </Button>

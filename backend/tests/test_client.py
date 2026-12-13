@@ -334,7 +334,7 @@ class TestStream:
         agent.stream.assert_called_once()
         call_kwargs = agent.stream.call_args.kwargs
         # ``messages`` 允许以 AI 文本三角洲的符号级流;
-        # 看见了 DeerFlowClient流 () 剂量弦和 GitHub 问题 #1969.
+        # 看见了 DeerFlowClient流 () 剂量字符串和 GitHub 问题 #1969.
         assert call_kwargs["stream_mode"] == ["values", "messages", "custom"]
 
         assert events[0].type == "custom"
@@ -5313,7 +5313,7 @@ class TestUploadDuplicateFilenames:
                         opened_sources.add(Path(file))
                         wait = True
             if wait:
-                # 所有打电话者在公布姓名之前都会收到真实副本。
+                # 所有调用者在公布姓名之前都会收到真实副本。
                 try:
                     all_ready.wait(timeout=15)
                 except BaseException:

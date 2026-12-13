@@ -62,7 +62,9 @@ async def reconcile(folder: Path, employees: int):
                 totals[str(period)] = entry
             for key, value in dict(gross=gross, net=net, income_tax=tax, personal_funds=deductions).items():
                 verify(Decimal(totals["202601"][key]) * 100 == value, f"{key} 年度合计差异")
+            await verify_metric_totals(db, employees, gross, net)
             return {
+                "指标复核": "年度应发、实发、十二月双单及单公司范围通过",
                 "人数": employees,
                 "单据数": totals["202601"]["records"],
                 "十二月单据数": totals["202612"]["records"],
@@ -74,6 +76,37 @@ async def reconcile(folder: Path, employees: int):
             }
     finally:
         await engine.dispose()
+
+
+async def verify_metric_totals(db, employees, gross, net):
+    """通过通用的外部业务库路径交叉验证，使用原始分值，和专用工资报表分别计算。"""
+    from app.gateway.applications import analysis, catalog, metrics, periods, planner
+
+    names = ["payroll_records", "personnel_records", "departments"]
+    pub = await db.run_sync(lambda c: catalog._scan(c, names, None, {}, False))
+    tables = pub["tables"]
+    for t in names:
+        tables[t].update(enabled=True, company_key="")
+        for f in tables[t]["fields"].values():
+            f["enabled"] = True
+    tables["departments"].update(company_key="company_code", mode="code")
+    pub["relations"] = [
+        dict(left=left, column=col, right=right, target=key, enabled=True) for left, col, right, key in [("payroll_records", "record_id", "personnel_records", "record_id"), ("personnel_records", "department_unit_id", "departments", "id")]
+    ]
+    pub["metrics"] = metrics.validate(
+        pub, [dict(name=name, table="payroll_records", field=key, operation=op, time_key="pay_month") for name, key, op in [("应发", "gross", "合计"), ("实发", "net", "合计"), ("单数", "record_id", "记录数")]], False
+    )
+    graph = metrics.Graph(pub["metrics"])
+    source = dict(published=pub, config={"connection": "test"}, permissions=set(names), columns={("payroll_records", k): {"aggregate", "group"} for k in ("gross", "net", "record_id", "pay_month")})
+    scope = {str(i): str(i) for i in range(50)}
+    for name, token, expected in [("应发", "2026年", gross), ("实发", "2026年", net), ("单数", "202612", 2 * employees)]:
+        period = periods.parse(token + "按公司")
+        plan, _ = planner.build(source, [name], period)
+        rows = await analysis.aggregate(db, None, source, graph.items[name], period, plan.group, None, scope)
+        verify(sum(rows.values()) == expected and len(rows) == min(50, (employees + 4) // 5), "通用指标按公司对账失败")
+        if name == "单数":
+            limited = await analysis.aggregate(db, None, source, graph.items[name], period, plan.group, None, {"0": "0"})
+            verify(limited == {"0": rows["0"]}, "单公司筛选与全量分组不一致")
 
 
 if __name__ == "__main__":

@@ -513,9 +513,8 @@ def test_real_graph_state_propagation_to_list_uploaded_files(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# 后退 : IM 频道 _human_input_message(c) 宣传Fancyboi999
-# 的文件报告说: _human_input_message( )没有通过 additional_kwargs
-# 档案，所以 UploadsMiddleware 写 uploaded_files=[]
+# 后退 : IM 通道 _human_input_message(c) 宣传Fancyboi999 的文件报告说: _human_input_message( )没有通过
+# additional_kwargs 档案，所以 UploadsMiddleware 写 uploaded_files=[]
 # 和 list_uploaded_files 报告同跑 IM 附件为历史。
 # 这个测试锁定了固定: 位于 additional_kwargs 的文件必须到达中间软件。
 # ---------------------------------------------------------------------------

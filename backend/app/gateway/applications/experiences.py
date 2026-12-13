@@ -1,0 +1,196 @@
+"""问答改进闭环。只记录诊断分类，纠正建议须用户主动提交、管理员审核后才参与调度。"""
+
+import logging
+import re
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from typing import Literal
+from uuid import uuid4
+
+import sqlalchemy as sa
+from fastapi import HTTPException
+from pydantic import Field
+
+from app.gateway.applications import federation, planner, service
+from app.gateway.applications.contracts import Strict
+from app.gateway.data_sources import database
+from app.gateway.organization.controls import audit
+from deerflow.persistence.applications import app_sources, applications, member_apps
+from deerflow.persistence.intelligence import cases, joint_rules, terms
+from deerflow.persistence.intelligence import observations as events
+
+DIAGNOSTICS = {
+    "ok": "已完成查询",
+    "empty": "核对期间、数据覆盖、披露阈值和公式分母",
+    "denied": "检查应用成员、角色、公司范围和依赖字段授权",
+    "miss": "核对已发布业务术语或审核新别名",
+    "ambiguous": "核对重名的来源、维度、别名或指标",
+    "drift": "重新学习来源并复核受影响的口径",
+    "condition": "核对时间范围、统计粒度和筛选条件",
+    "read_error": "检查只读连接、接口分页、字段类型和组织映射",
+    "timeout": "缩短期间、减少指标并检查来源响应时间",
+}
+
+
+class Feedback(Strict):
+    rating: Literal["good", "wrong", "suggest"]
+    suggestion: str = Field("", max_length=100)
+
+
+class Decision(Strict):
+    accept: bool
+    source_id: str = Field("", max_length=36)
+    metric: str = Field("", max_length=100)
+    alias: str = Field("", max_length=100)
+
+
+class Case(Strict):
+    question: str = Field(min_length=1, max_length=300)
+    expected: str = Field(pattern=r"^(拒绝|澄清|可回答|-?\d{1,24}(\.\d{1,12})?)$")
+    tolerance: str = Field("0", pattern=r"^\d{1,16}(\.\d{1,12})?$")
+
+
+def diagnose(response):
+    if response.get("deny"):
+        return "denied"
+    content = response.get("answer", "")
+    if response.get("category") == "aggregate":
+        return "empty" if "不可计算" in content or "没有符合条件" in content else "ok"
+    for pattern, code in [("超时", "timeout"), ("读取失败|连接失败", "read_error"), ("核验已过期|已变化|重新学习|复核|重新发布", "drift"), ("多个|重名|区分|不唯一", "ambiguous"), ("未匹配|没有可匹配|尚未匹配", "miss")]:
+        if re.search(pattern, content):
+            return code
+    return "condition"
+
+
+async def observe(uid, aid, result, ms):
+    ctx = result.get("query_context") or {}
+    key = str(uuid4())
+    try:
+        async with database._session_factory().begin() as db:
+            if not await db.scalar(member_apps(uid).where(applications.c.id == aid)):
+                return
+            await db.execute(events.insert().values(id=key, app_id=aid, user_id=uid, outcome=diagnose(result), duration_ms=ms, source_id=ctx.get("source", ""), metric=(ctx.get("metric") or "")[:255]))
+        if "answer" in result:
+            result["query_context"] = {**ctx, "feedback_id": key}
+    except Exception as exc:
+        # 台账故障不影响已经完成授权检查的回答。
+        logging.getLogger(__name__).warning("记录查询诊断失败，类型=%s", type(exc).__name__)
+
+
+async def feedback(uid, key, body):
+    async with database._session_factory().begin() as db:
+        # 带递归组织范围的写语句在 SQLite 上可能报告未知影响行数。先查本人记录及成员资格，再用条件更新做一次性提交。
+        aid = await db.scalar(sa.select(events.c.app_id).where(events.c.id == key, events.c.user_id == uid, events.c.app_id.in_(member_apps(uid))))
+        if not aid:
+            raise HTTPException(404, "未找到可反馈的本人查询")
+        update = events.update().where(events.c.id == key, events.c.user_id == uid, events.c.app_id == aid, events.c.rating == "")
+        if body.rating == "suggest" and not body.suggestion:
+            raise ValueError("请填写希望补充的业务用语")
+        if (await db.execute(update.values(rating=body.rating, suggestion=body.suggestion, review="done" if body.rating == "good" else "pending"))).rowcount != 1:
+            raise HTTPException(404, "未找到可反馈的本人查询，或已经提交")
+    return {"ok": True}
+
+
+async def decide(aid, key, body):
+    async with database._session_factory().begin() as db:
+        row = events.update().where(events.c.id == key, events.c.app_id == aid, events.c.review == "pending")
+        if not (await db.execute(row.values(review="accepted" if body.accept else "dismissed"))).rowcount:
+            service.conflict()
+        if body.accept:
+            if not re.fullmatch(r"[\w一-龥]{2,60}", body.alias) or re.search(r"\d{4,}|公司|月份|同比|环比|全集团|去年|今年|本月|上月", body.alias):
+                raise ValueError("词条需为 2 到 60 字业务用语，不能包含时间、组织范围或连续编号")
+            source = await service.source_row(db, aid, body.source_id)
+            pub = source["published"] or {}
+            if not source["enabled"] or not any(m["name"] == body.metric for m in pub.get("metrics", [])):
+                raise ValueError("请选择当前应用的已发布指标")
+            known = [m for p in await db.scalars(sa.select(app_sources.c.published).where(app_sources.c.app_id == aid)) for m in (p or {}).get("metrics", [])]
+            known.extend(p["rule"] for p in await db.scalars(sa.select(joint_rules.c.published).where(joint_rules.c.app_id == aid)) if p)
+            if planner.matches(body.alias, known)[0] or any(body.alias.casefold() in m["name"].casefold() for m in known):
+                raise ValueError("词条与现有指标冲突，请使用有区分度的别名")
+            await db.execute(terms.insert().values(app_id=aid, source_id=body.source_id, alias=body.alias.casefold(), metric=body.metric, signature=federation.signature(pub)))
+        await audit(db, "审核问答纠正", key, 应用=aid, 通过=body.accept)
+    return {"ok": True}
+
+
+async def expand(db, aid, text, sources, only):
+    # 用户提出的自由文本永不进入 SQL。只允许将审核过的词条解析成原指标名。
+    aliases = (await db.execute(sa.select(terms).where(terms.c.app_id == aid))).mappings().all()
+    hits = [a for a in aliases if a["alias"] in text.casefold() and (not only or a["source_id"] == only)]
+    if not hits:
+        return None
+    if len(hits) > 1:
+        return {"deny": "当前问题包含多个学习词条，请分别查询。"}
+    term = hits[0]
+    source = next((s for s in sources if s["id"] == term["source_id"]), None)
+    if not source or not source["permissions"] or federation.signature(source["published"]) != term["signature"]:
+        return {"deny": "该词条授权或来源版本已失效，请管理员复核。"}
+    return {"source": source["id"], "text": re.sub(re.escape(term["alias"]), lambda _: term["metric"], text, flags=re.I)}
+
+
+async def discard(aid, key, *, owner=None):
+    table = terms if owner is None else cases
+    where = (table.c.app_id == aid) & (table.c.id == key)
+    if owner is not None:
+        where &= cases.c.owner == owner
+    async with database._session_factory().begin() as db:
+        if not (await db.execute(table.delete().where(where))).rowcount:
+            raise HTTPException(404, "未找到对应项")
+        await audit(db, "撤回学习词条" if owner is None else "移除质量用例", key, 应用=aid)
+    return {"ok": True}
+
+
+async def add_case(uid, aid, body):
+    key = str(uuid4())
+    async with database._session_factory().begin() as db:
+        if not await db.scalar(member_apps(uid).where(applications.c.id == aid)):
+            raise HTTPException(403, "请先取得应用使用权")
+        await db.execute(cases.insert().values(id=key, app_id=aid, owner=uid, **body.model_dump()))
+        await audit(db, "添加标准问答用例", key, 应用=aid)
+    return {"id": key}
+
+
+async def run_case(uid, aid, key):
+    from app.gateway.applications.runtime import dispatch
+
+    where = (cases.c.owner == uid) & (cases.c.id == key) & (cases.c.app_id == aid)
+    async with database._session_factory()() as db:
+        row = (await db.execute(sa.select(cases).where(where))).mappings().first()
+        if not row or not await db.scalar(member_apps(uid).where(applications.c.id == aid)):
+            raise HTTPException(404, "没有可执行的用例")
+    measured = {}
+    response = await dispatch(uid, aid, row["question"], "data", measurement=measured) or {}
+    code = diagnose(response)
+    values = measured.get("values", [])
+    expected = row["expected"]
+    if expected == "拒绝":
+        passed = code == "denied"
+    elif expected == "澄清":
+        passed = code in {"condition", "miss", "ambiguous"}
+    elif expected == "可回答":
+        passed = code == "ok"
+    else:
+        passed = bool(code == "ok" and len(values) == 1 and values[0] is not None and abs(values[0] - Decimal(expected)) <= Decimal(row["tolerance"]))
+    result = dict(passed=passed, outcome=code, at=datetime.now(UTC).isoformat())
+    async with database._session_factory().begin() as db:
+        await db.execute(cases.update().where(where).values(last_result=result))
+        await audit(db, "运行标准问答用例", key, 应用=aid, 通过=passed)
+    return result
+
+
+async def dashboard(uid, aid):
+    async with database._session_factory()() as db:
+        since = datetime.now(UTC) - timedelta(days=30)
+        query = sa.select(events.c.outcome, sa.func.count(), sa.func.avg(events.c.duration_ms)).where(events.c.app_id == aid, events.c.created_at >= since).group_by(events.c.outcome)
+        stats = [dict(kind=k, count=n, ms=int(ms), hint=DIAGNOSTICS[k]) for k, n, ms in await db.execute(query)]
+        votes = dict((await db.execute(sa.select(events.c.rating, sa.func.count()).where(events.c.app_id == aid, events.c.created_at >= since, events.c.rating != "").group_by(events.c.rating))).all())
+        # 按相同业务建议的频次排序，不提取原始提问或拼接用户画像。每条记录仍单独审核。
+        c = events.c
+        frequency = sa.case((c.suggestion == "", 1), else_=sa.func.count().over(partition_by=(c.suggestion, c.metric))).label("frequency")
+        queue = sa.select(c.id, c.created_at, c.metric, c.suggestion, c.outcome, c.rating, frequency).where(c.app_id == aid, c.review == "pending").order_by(frequency.desc(), c.created_at, c.id).limit(100)
+        pending = (await db.execute(queue)).mappings().all()
+        metrics = {s: federation.signature(p) for s, p in await db.execute(sa.select(app_sources.c.id, app_sources.c.published).where(app_sources.c.app_id == aid, app_sources.c.enabled.is_(True)))}
+        words = [{**t, "active": metrics.get(t["source_id"]) == t["signature"]} for t in (await db.execute(sa.select(terms).where(terms.c.app_id == aid))).mappings()]
+        checks = []
+        if await db.scalar(member_apps(uid).where(applications.c.id == aid)):
+            checks = (await db.execute(sa.select(cases).where(cases.c.owner == uid, cases.c.app_id == aid).order_by(cases.c.created_at.desc()))).mappings().all()
+        return dict(stats=stats, feedback=votes, pending=pending, terms=words, cases=checks)

@@ -23,7 +23,7 @@ from app.channels.service import _CHANNEL_REGISTRY
 from deerflow.reflection import resolve_class
 
 _BACKEND_DIR = Path(__file__).resolve().parents[1]
-# 第三方模块，频道执行在模块一级导入。
+# 第三方模块，通道执行在模块一级导入。
 _CHANNEL_SDK_MODULES = ("lark_oapi", "slack_sdk", "telegram", "discord", "dingtalk_stream", "aibot", "websockets", "cryptography", "markdown_to_mrkdwn")
 
 
@@ -71,7 +71,7 @@ def _missing_optional_module(exc: BaseException) -> str | None:
 
 @pytest.mark.parametrize("provider", sorted(CHANNEL_CAPABILITIES))
 def test_proactive_flag_matches_send_notification_override(provider):
-    # 完全在频道服务启动频道时解决。
+    # 完全在通道服务启动通道时解决。
     try:
         cls = resolve_class(_CHANNEL_REGISTRY[provider], base_class=None)
     except ImportError as exc:
@@ -102,6 +102,5 @@ def test_importing_capabilities_loads_no_channel_sdk():
 def test_qq_streaming_is_unchanged_by_its_new_entry():
     from app.channels.manager import ChannelManager
 
-    # 没有运行的频道服务:管理器倒回静态表，其中
-    # qq的标注 False,和之前的缺失条目一样。
+    # 没有运行的通道服务:管理器倒回静态表，其中 qq的标注 False,和之前的缺失条目一样。
     assert ChannelManager._channel_supports_streaming("qq") is False

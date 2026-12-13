@@ -2847,8 +2847,7 @@ def test_effective_network_target_last_name_field_wins():
     assert target("1f2a" * 16) == "1f2a" * 16  # 网络 ID
 
 
-# QQ真象启动烟雾测试(docker-gated) 保持基准默认与
-# aio_sandbox_provider 同步。 DEFAULT_IMAGE.
+# 真象启动烟雾测试(docker-gated) 保持基准默认与 aio_sandbox_provider 同步。 DEFAULT_IMAGE.
 _DEFAULT_AIO_IMAGE = "enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest"
 # 专为#5161设定的回归目标。 工作流程在pytest运行前
 # 将这个标记解为不可变的文摘，从而 CI 结果记录了准确的图像。

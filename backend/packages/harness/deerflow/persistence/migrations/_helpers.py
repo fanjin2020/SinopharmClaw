@@ -72,7 +72,7 @@ def _normalize_default(value: object, dialect: sa.engine.Dialect | None = None) 
     if isinstance(value, sa.schema.DefaultClause):
         value = value.arg
         if isinstance(value, str):
-            # DDL 将平弦默认为引用的字面。
+            # DDL 将平字符串默认为引用的字面。
             value = "'" + value.replace("'", "''") + "'"
     if isinstance(value, sa.sql.elements.TextClause):
         text = value.text

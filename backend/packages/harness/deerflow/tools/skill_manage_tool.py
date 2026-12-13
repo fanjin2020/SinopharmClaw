@@ -66,8 +66,7 @@ class _SkillLock:
         try:
             await asyncio.wrap_future(waiter)
         except BaseException:
-            # 取消( ) 只有在释放时才失败。 发送锁:
-            # 传递它， 否则排在我们后面的呼叫者会永远等待。
+            # 取消( ) 只有在释放时才失败。 发送锁: 传递它， 否则排在我们后面的调用方会永远等待。
             if not waiter.cancel():
                 self._release()
             raise
@@ -238,8 +237,7 @@ async def _skill_manage_impl(
     user_id = resolve_runtime_user_id(runtime)
     lock = _get_lock(user_id, name)
     thread_id = _get_thread_id(runtime)
-    # 取出查询解决了app配置(a config.yaml stat on
-    # every call),并在冷缓存上解决了工程根:屏蔽文件系统 IO.
+    # 取出查询解决了app配置(a config.yaml stat on every call),并在冷缓存上解决了工程根:屏蔽文件系统 I/O.
     skill_storage = await _to_thread(get_or_new_user_skill_storage, user_id)
 
     async with lock:

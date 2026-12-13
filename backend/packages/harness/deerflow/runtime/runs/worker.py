@@ -633,11 +633,8 @@ class _LargeFileToolChunkBatcher:
         return chunks
 
 
-# 运行时的密钥是工人直接拥有的。 调用者
-# ``config['context']`` 中一个同名密钥被丢弃而不是合并:网关
-# 条 ``__`` -prefixed密钥是
-# build_run_config,但嵌入式的调用者没有这种过滤器，
-# ``deerflow_trace_id`` 也没有它要抓住的前缀。
+# 运行时的密钥是工作进程直接拥有的。 调用者 ``config['context']`` 中一个同名密钥被丢弃而不是合并:网关条 ``__`` -prefixed密钥是
+# build_run_config,但嵌入式的调用者没有这种过滤器， ``deerflow_trace_id`` 也没有它要抓住的前缀。
 _SERVER_OWNED_RUNTIME_CONTEXT_KEYS: Final[frozenset[str]] = (
     frozenset(
         {
@@ -655,9 +652,7 @@ _SERVER_OWNED_RUNTIME_CONTEXT_KEYS: Final[frozenset[str]] = (
             "__run_loop_detection_recorder",
             "__run_tool_promotion_recorder",
             "__run_tool_progress_recorder",
-            # 网关号机在录取时将跑道的项目快照钉在这个键下(Spec
-            # §7.1);在 ``config['context']``
-            # 中，一个呼叫器提供值绝对不能被合并(§12).
+            # 网关号机在受理时将跑道的项目快照钉在这个键下(Spec §7.1);在 ``config['context']`` 中，一个呼叫器提供值绝对不能被合并(§12).
             PROJECT_CONTEXT_KEY,
             KNOWLEDGE_SCOPE_RUNTIME_KEY,
         }
@@ -766,11 +761,9 @@ class RunContext:
     app_config: AppConfig | None = field(default=None)
     extensions: Any | None = field(default=None)
     checkpoint_channel_mode: CheckpointChannelMode = "full"
-    # 三角洲快照在启动时被冻结。 ``None`` 表示"在
-    # 这个过程中没有被冻结"(嵌入/测试)并解析了配置默认。
+    # 增量快照在启动时被冻结。 ``None`` 表示"在这个过程中没有被冻结"(嵌入/测试)并解析了配置默认。
     checkpoint_snapshot_frequency: int | None = None
-    # 持久同线录取后调用是活动， 在第一个
-    # 检查点读取前。 失败与运行结果隔离。
+    # 持久同线受理后调用是活动， 在第一个检查点读取前。 失败与运行结果隔离。
     on_run_admitted: Any | None = field(default=None)
     on_run_completed: Any | None = field(default=None)
     # 主机将这种能力绑定在一个运行的认证读取器和参考文献上。
@@ -784,8 +777,7 @@ class RunContext:
 
 
 def _install_runtime_context(config: dict, runtime_context: dict[str, Any]) -> None:
-    # 可配置参与铅代理选项合并和检查点持
-    # 续。阅读能力只属于主机拥有的上下文。
+    # 可配置参与主智能体选项合并和检查点持续。阅读能力只属于主机拥有的上下文。
     configurable = config.get("configurable")
     if isinstance(configurable, dict):
         configurable.pop(CONVERSATION_READER_CONTEXT_KEY, None)
@@ -838,8 +830,7 @@ def _agent_graph(agent_result: Any) -> Any:
     try:
         from deerflow.agents.lead_agent.agent import unwrap_agent_graph
     except Exception:
-        # 定制工厂必须保持工作，
-        # 即使进口铅组装类型失败。
+        # 定制工厂必须保持工作， 即使导入主智能体组装类型失败。
         return agent_result
     return unwrap_agent_graph(agent_result)
 
@@ -918,8 +909,7 @@ class _SubagentEventBuffer:
             except asyncio.CancelledError as exc:
                 host_task = asyncio.current_task()
                 if host_task is None or not host_task.cancelling():
-                    # 商店任务本身被取消， 它没有确认耐
-                    # 用性， 因此保留批次作为后期冲洗。
+                    # 商店任务本身被取消， 它没有确认耐用性， 因此保留批次作为后期刷新。
                     self._pending = batch + self._pending
                     raise
                 if cancellation is None:
@@ -962,8 +952,7 @@ def _bind_trace_id(config: dict[str, Any], runtime_ctx: dict[str, Any]) -> str:
     trace_id = ensure_trace_id()
     runtime_ctx[DEERFLOW_TRACE_METADATA_KEY] = trace_id
     incoming_metadata = config.get("metadata")
-    # 取而代之的是变异通过: 这种映
-    # 射可以和呼叫者的请求机构共享。
+    # 取而代之的是变异通过: 这种映射可以和调用方的请求机构共享。
     merged_metadata = dict(incoming_metadata) if isinstance(incoming_metadata, dict) else {}
     merged_metadata[DEERFLOW_TRACE_METADATA_KEY] = trace_id
     config["metadata"] = merged_metadata
@@ -1219,9 +1208,8 @@ async def run_agent(
             if "messages-tuple" in requested_modes:
                 partial_assistant_response = _PartialAssistantResponseAccumulator()
 
-        # 将可取消的飞行前工作保留在工人的终端警卫之下，因此取
-        # 消不能拖住一个待处理 RunRecord 或溪口用户。
-        # 继续保留检查站投影和控制输入。
+        # 将可取消的飞行前工作保留在后台任务的终端警卫之下，因此取消不能拖住一个待处理 RunRecord 或溪口用户。
+        # 继续保留检查点投影和控制输入。
         if isinstance(graph_input, dict) and ctx.mcp_task_repo is not None and record.user_id is not None:
             try:
                 if thread_incarnation is _THREAD_INCARNATION_UNSET:
@@ -1656,10 +1644,7 @@ async def run_agent(
                                 continue
 
                             if not namespace and mode != "custom":
-                                # 只有根图框可以决定母运行的错误回退:一个
-                                # 被授权子智能体的被标记回退是执行者来映射
-                                # task_failed,而不是这个运行',
-                                # 这包括了孩子消息 task_running
+                                # 只有根图框可以决定母运行的错误回退:一个被授权子智能体的被标记回退是执行者来映射 task_failed,而不是这个运行', 这包括了子任务消息 task_running
                                 # 自定义事件所携带的，这也是根子框架。
                                 llm_error_fallback_message = llm_error_fallback_message or _extract_llm_error_fallback_message(chunk, pre_existing_message_ids)
                             await _publish_stream_item(
@@ -1779,19 +1764,14 @@ async def run_agent(
                 await _finish_cancellation(cancel_action)
         else:
             runtime_context = runtime.context if isinstance(runtime.context, dict) else None
-            # 看守中间的器件，通过剥取 tool_calls 邮票
-            # 来硬地阻止跑步 stop_reason,以至
-            # runtime.context 工人可以在跑步记录上露出:.
+            # 看守中间的器件，通过剥取 tool_calls 邮票来硬地阻止跑步 stop_reason,以至 runtime.context 后台任务可以在跑步记录上露出:.
             #   loop_detection      -> "loop_capped"
             #   token_budget        -> "token_capped"
             #   safety_finish_reason -> "safety_capped"
             #   subagent_limit       -> "subagent_limit_capped"
             #   model_length_finish_reason -> "model_length_capped"
             #
-            # 如果更多的卫士增长 stop_reason 语
-            # 义，考虑一种出版/收集模式 e.g. 每个卫士
-            # 中枢器件发布其封顶原因到专用
-            # runtime.context 频道，而工人收集最重的/先/
+            # 如果更多的卫士增长 stop_reason 语义，考虑一种出版/收集模式 e.g. 每个卫士中枢器件发布其封顶原因到专用 runtime.context 通道，而后台任务收集最重的/先/
             # 所有原因)而不是每个卫士直接给同一把钥匙写作。
             stop_reason = runtime_context.get("stop_reason") if runtime_context is not None else None
             produced_output_paths = await _produced_output_paths(
@@ -1969,7 +1949,7 @@ async def run_agent(
                 # 接收使用一个与回收共享的运行扫描幂等，
                 # 然后该阶段的终端状态会持续。 这命令关闭
                 # 崩溃窗口， 否则终端运行会超过接收时间。
-                # 被围的工人把收据交给声称收货的同伴。
+                # 被围的后台任务把收据交给声称收货的同伴。
                 if not record.ownership_lost and journal is not None:
                     if record.status == RunStatus.interrupted and partial_assistant_response is not None:
                         journal.record_interrupted_ai_responses(partial_assistant_response.messages())
@@ -1996,10 +1976,7 @@ async def run_agent(
                     except Exception:
                         logger.warning("Failed to persist finalizing run progress for %s (non-fatal)", run_id, exc_info=True)
 
-                # 永久运行行一直持续到其最终持续时间检查点年)。
-                # 对应的网关承认历史迁移来自永久行，而不
-                # 是这个工人的已上演的终端状态。最终结束将让该
-                # 迁移读取一段未完成的一生，并以此来竞争此作。
+                # 永久运行行一直持续到其最终持续时间检查点年)。 对应的网关承认历史迁移来自永久行，而不是这个工作进程的已上演的终端状态。最终结束将让该迁移读取一段未完成的一生，并以此来竞争此作。
                 if started and not record.ownership_lost and checkpointer is not None and record.status == RunStatus.success:
                     try:
                         created = datetime.fromisoformat(record.created_at.replace("Z", "+00:00"))
@@ -2030,10 +2007,7 @@ async def run_agent(
 
                 if not record.ownership_lost and (event_store is not None or scheduled_goal is not None or record.rollback_finalization_pending):
                     try:
-                        # 即便在限值收件回盘已用完之后，
-                        # 仍要坚持真正的工人结果。
-                        # 离开一行成功飞行会让租赁回
-                        # 收被改写为合成零收件的错误。
+                        # 即便在限值收件回盘已用完之后， 仍要坚持真正的后台任务结果。 离开一行成功飞行会让租赁回收被改写为合成零收件的错误。
                         if record.abort_event.is_set():
                             if scheduled_goal is not None or record.status == RunStatus.success:
                                 # 在收到或预定清理等待一等/一等
@@ -2049,9 +2023,7 @@ async def run_agent(
                                 await run_manager.persist_current_status(run_id)
                     except Exception:
                         logger.warning("Failed to persist terminal status for run %s after delivery receipt attempts", run_id, exc_info=True)
-                # 只有确认的终端写作或所有权损失才以
-                # 多工模式释放更新障碍，回通/取消的呼
-                # 叫不能证明该工人已承诺其终端结果。
+                # 只有确认的终端写作或所有权损失才以多工模式释放更新障碍，回通/取消的呼叫不能证明该工作进程已承诺其终端结果。
                 if record.terminal_commit_pending and run_manager.can_release_terminal_barrier(record):
                     record.terminal_commit_pending = False
 
@@ -2289,9 +2261,7 @@ async def run_agent(
                     except Exception:
                         logger.warning("Failed to release sandbox execution lease for run %s", run_id, exc_info=True)
                     except BaseException as exc:
-                        # release_async 在重新提出
-                        # 取消之前完成基础清理。 将中断时间推
-                        # 迟至工人也放弃了所有其他运行范围参考。
+                        # release_async 在重新提出取消之前完成基础清理。 将中断时间推迟至后台任务也放弃了所有其他运行范围参考。
                         lease_cleanup_interrupt = exc
                         logger.warning(
                             "Sandbox execution lease cleanup was interrupted for run %s; completing local cleanup first",
@@ -2303,8 +2273,7 @@ async def run_agent(
                             runtime_ctx,
                             journal,
                         )
-                    # 在终端工人任务本身可以收集之前，将图
-                    # 表和每台请求数据的参考文献都放入其中。
+                    # 在终端后台任务任务本身可以收集之前，将图表和每台请求数据的参考文献都放入其中。
                     # 诊断回溯可以保留这个帧。 既释
                     # 放日记， 也释放关闭的印章回调。
                     seq_stamper = None
@@ -2339,8 +2308,7 @@ async def run_agent(
                     if lease_cleanup_interrupt is not None:
                         raise lease_cleanup_interrupt
 
-        # 注册工人仍然是业主，直到每个终端和资源
-        # 清理都得到解决。绝不取消或解除这项任务。
+        # 注册后台任务仍然是业主，直到每个终端和资源清理都得到解决。绝不取消或解除这项任务。
         finalizer = asyncio.create_task(finalize(), name=f"run-finalization-{run_id}")
         if stream_producer_lease_started:
             transfer_producer_lease = _declared_bridge_method(
@@ -2474,9 +2442,7 @@ async def _clear_completed_goal(
 ) -> None:
     """Clear only the evaluated goal after the run has successfully finalized."""
     try:
-        # 终端状态已释放了运行的允许。 使用与其他运行
-        # 外的作者检查点相同的持久保留。 已经承认新运行
-        # 的对等方获胜， 即使它还没有写出任何检查点。
+        # 终端状态已释放了运行的允许。 使用与其他运行外的作者检查点相同的持久保留。 已经受理新运行的对等方获胜， 即使它还没有写出任何检查点。
         async with (
             goal_thread_lock(record.thread_id),
             run_manager.reserve_thread_operation(record.thread_id, kind=ThreadOperationKind.checkpoint_write, user_id=record.user_id),
@@ -2646,9 +2612,7 @@ async def _persist_goal_evaluation(
             current_goal = _read_checkpoint_goal(checkpoint_tuple)
             if current_goal is None or not _goal_instance_matches(goal, current_goal):
                 return None
-            # 防御: 从锁内新鲜的 current_goal 计算出
-            # continuation_count。呼叫者从可能悬
-            # 空的球门快照中计算出来。 赛车续作可能已经撞倒了计数。
+            # 防御: 从锁内新鲜的 current_goal 计算出 continuation_count。调用方从可能悬空的球门快照中计算出来。 赛车续作可能已经撞倒了计数。
             if continuation_count is not None:
                 current_count = int(current_goal.get("continuation_count", 0))
                 continuation_count = max(continuation_count, current_count + 1)
@@ -2776,8 +2740,7 @@ async def _prepare_goal_continuation_input(
         operation_progress = observe_goal_operations(goal, messages)
 
         if run_stop_reason in _GOAL_RUN_ERROR_STOP_REASONS:
-            # 检查了第一:否则该站会读作缺失收据或花费
-            # 评估员的电话，视最后一条消息的文本而定。
+            # 检查了第一:否则该站会读作缺失收据或花费评估员的调用，视最后一条消息的文本而定。
             # 保持领先于评估部门: run_agent 的分级限用呼叫员通过
             # evaluator_model_factory 或 usage_callback.
             evaluation = GoalEvaluation(
@@ -3057,9 +3020,8 @@ def _complete_state_replacement_values(
         if field_name in selected_values:
             replacement = copy.deepcopy(selected_values[field_name])
         elif field_name in current_values:
-            # LangGraph 没有公开的"未设置频道"更新。 新鲜
-            # 频道在存在时会暴露其默认的策略(例如 [] / QQ);
-            # 任择和无法构造的频道重设为 None.
+            # LangGraph 没有公开的"未设置通道"更新。 新鲜通道在存在时会暴露其默认的策略(例如 [] / QQ);
+            # 任择和无法构造的通道重设为 None.
             channel = mutation_graph.channels.get(field_name)
             replacement = copy.deepcopy(channel.get()) if channel is not None and channel.is_available() else None
         else:
@@ -3238,9 +3200,7 @@ async def _rollback_to_pre_run_checkpoint(
     mutation_graph = build_state_mutation_graph("rollback_restore", accessor.mode, graph_state_schema(getattr(accessor, "graph", None)))
     mutation_accessor = CheckpointStateAccessor.bind(mutation_graph, checkpointer, mode=accessor.mode)
     if accessor.mode == "delta":
-        # 三角洲回滚叉与检查点恢复一样有写自有问题:
-        # 被捕获的父方现在从被取消的兄弟姐妹那里
-        # 携带写自。 将当前头部的线性恢复到此位置。
+        # 增量回滚叉与检查点恢复一样有写自有问题: 被捕获的父方现在从被取消的兄弟姐妹那里携带写自。 将当前头部的线性恢复到此位置。
         restore_config: dict[str, Any] = {"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}}
         current = await accessor.aget(restore_config)
         raw_current_values = getattr(current, "values", None) or {}
@@ -3563,11 +3523,9 @@ async def _ensure_interrupted_title(*, checkpointer: Any, thread_id: str, app_co
         marker = _new_checkpoint_marker()
         checkpoint.update({"id": marker["id"], "ts": marker["ts"], "channel_values": channel_values})
 
-        # 弹出 ``channel_versions["title"]`` 并宣布这个凸起
-        # ``new_versions`` 这么说 DB- 后援储蓄者(SqliteSaver v4 /
-        # PostgresSaver)实际上坚持新的blob——那些被保护者所包围的地道 ``channel_values``
-        # 从 ``put`` 并只为列表中的频道写入 blobs ``new_versions``。
-        # 遗留的单表 sqlite 保护程序忽略了 ``new_versions`` 并插入
+        # 弹出 ``channel_versions["title"]`` 并宣布这个凸起 ``new_versions`` 这么说 DB- 后援储蓄者(SqliteSaver v4 /
+        # PostgresSaver)实际上坚持新的blob——那些被保护者所包围的地道 ``channel_values`` 从 ``put`` 并只为列表中的通道写入 blobs
+        # ``new_versions``。 遗留的单表 sqlite 保护程序忽略了 ``new_versions`` 并插入
         # 快照使该路径适用两种存储布局。逻辑与同一文件的
         # _rollback_to_pre_run_checkpoint 对应。
         channel_versions = dict(checkpoint.get("channel_versions", {}) or {})
@@ -3582,9 +3540,7 @@ async def _ensure_interrupted_title(*, checkpointer: Any, thread_id: str, app_co
         metadata["writes"] = {"runtime_interrupt_title": {"title": title}}
 
         checkpoint_ns = _checkpoint_namespace(latest_tuple)
-        # 父为检查点，此作由-无父为生
-        # 的活字会断绝德尔塔-频道回放
-        # 祖先(并截断全模历史行走).
+        # 父为检查点，此作由-无父为生的活字会断绝德尔塔-通道回放祖先(并截断全模历史行走).
         write_config = {"configurable": {"thread_id": thread_id, "checkpoint_ns": checkpoint_ns, "checkpoint_id": latest_identity}}
         await _call_checkpointer_method(
             checkpointer,
@@ -3824,11 +3780,8 @@ class _MessageSeqStamper:
         # 报告一个种子写入，所以一个错失会被缓存而不再在
         # 每个帧被重新请求:一个常数读作"种子没有移动".
         self._feed_generation = feed_generation if feed_generation is not None else _NO_FEED_WRITES
-        # 软解一次于构建时间，如工人的写道:一个从未继承过
-        # auth上下文var e.g. ). 一个无主
-        # 的预定任务)写行，编号为 user_id,因此由
-        # 同名的ID来进行搜索过滤，被盖有-或根本不用-
-        # 而不是由db商店严格的 AUTO 默认每帧提高。
+        # 软解一次于构建时间，如后台任务的写道:一个从未继承过 auth上下文var e.g. ). 一个无主的预定任务)写行，编号为 user_id,因此由同名的ID来进行搜索过滤，
+        # 被盖有-或根本不用- 而不是由db商店严格的 AUTO 默认每帧提高。
         user = get_current_user()
         self._user_id: str | None = str(user.id) if user is not None else None
         self._seqs: dict[str, int] = {}

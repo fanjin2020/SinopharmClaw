@@ -46,12 +46,20 @@ def aggregate(plan, text, scope, schema):
     row, table, col, group = plan
     pub = row["published"]
     tables = pub["tables"]
-    anchor, path = catalog.scope_path(tables, pub["relations"], table)
     attrs = tables[table]["fields"]
     numeric = attrs[col]["numeric"]
     op = metric_operation(text, attrs[col])
     if op not in ("计数", "非空数", "去重数", "分布") and not numeric:
         raise ValueError("该指标不是数值字段，请选择计数或分布")
+    metadata, main, expr, conditions, _ = bound_source(row, table, scope, schema)
+    return _aggregate_columns(row, table, col, group, attrs, op, metadata, main, expr, conditions)
+
+
+def bound_source(row, table, scope, schema, *, as_of=None, movement=None):
+    """普通字段统计和复合指标共享逐表授权后的关联链和公司边界。"""
+    pub = row["published"]
+    tables = pub["tables"]
+    anchor, path = catalog.scope_path(tables, pub["relations"], table)
     metadata = sa.MetaData()
 
     def relation(name):
@@ -75,16 +83,27 @@ def aggregate(plan, text, scope, schema):
         # 不能通过修改公司键使系统表绕过有效主职和组织归属校验。
         if "personnel_records" in metadata.tables:
             people = metadata.tables["personnel_records"]
-            today = datetime.now(ZoneInfo("Asia/Shanghai")).date()
-            req = HRDatabaseQuery(action="headcount")
+            today = as_of or datetime.now(ZoneInfo("Asia/Shanghai")).date()
+            req = HRDatabaseQuery(action="movement", start_date=movement[0], end_date=movement[1]) if movement else HRDatabaseQuery(action="headcount")
             _, departments = _directories(ORGANIZATION_UNITS, ORGANIZATION_UNITS.c.id.in_(list(scope)), req)
-            allowed = _allowed_people(personnel_records, departments, req, today)
-            conditions.append(people.c.record_id.in_(sa.select(allowed.c.record_id)))
+            if table == "payroll_records":
+                # 已发的工资归于工资单绑定的历史任职。调出、离职不能令合法的历史金额消失。
+                if not path or catalog._edges(path[0]) != ("payroll_records", "record_id", "personnel_records", "record_id"):
+                    raise ValueError("工资单必须关联到唯一的历史任职记录")
+                allowed = sa.select(personnel_records.c.record_id).join(departments, sa.and_(personnel_records.c.department_unit_id == departments.c.id, personnel_records.c.company_unit_id == departments.c.company_id))
+                conditions.extend([people.c.record_id.in_(allowed), scope_field == people.c.company_unit_id])
+            else:
+                allowed = _allowed_people(personnel_records, departments, req, today)
+                conditions.append(people.c.record_id.in_(sa.select(allowed.c.record_id)))
         if "organization_units" in metadata.tables:
             units = metadata.tables["organization_units"]
             conditions.extend([units.c.active.is_(True), sa.or_(units.c.id.in_(list(scope)), units.c.company_id.in_(list(scope)))])
         if "payroll_records" in metadata.tables and "personnel_records" not in metadata.tables:
             raise ValueError("薪酬必须通过任职记录关联公司")
+    return metadata, main, expr, conditions, scope_field
+
+
+def _aggregate_columns(row, table, col, group, attrs, op, metadata, main, expr, conditions):
     key = main.c[col]
     metrics = {"计数": sa.func.count, "平均值": sa.func.avg, "最大值": sa.func.max, "最小值": sa.func.min, "合计": sa.func.sum}
     metric = sa.func.count() if op in ("计数", "分布") else sa.func.count(sa.distinct(key)) if op == "去重数" else metrics.get(op, sa.func.count)(key)
@@ -121,7 +140,10 @@ def number(v):
 
 
 async def query(plan, text, scope):
+    from app.gateway.applications.api_catalog import translate
+
     row, table, col, group = plan
+    scope = translate(row, scope)
     fields = row["published"]["tables"][table]["fields"]
     async with catalog.connection(row) as (conn, schema):
         stmt, op, group = aggregate(plan, text, scope, schema)
@@ -165,17 +187,25 @@ class _Text(HTMLParser):
             self.lines.append(data.strip())
 
 
-async def _fetch(row):
+async def _fetch(row, *, params=None, access_token=None):
     cfg = row["config"]
     from app.gateway.applications.targets import check_target
 
     check_target(row["app_id"], cfg)
     headers = {"Accept-Encoding": "identity"}
-    if row["secret"] and row["kind"] == "api":
+    if access_token:
+        headers["Authorization"] = "Bearer " + access_token
+    elif row["secret"] and row["kind"] == "api":
+        if cfg.get("token_path"):
+            raise ValueError("请先获取接口访问令牌")
         headers["Authorization"] = "Bearer " + await catalog.credential(row)
     # 固定地址、解析后固定目标 IP、禁用重定向，绝不把原问题、账号和内部信息附在 URL 上。
     client = await run_in_threadpool(personal_httpx_client_factory, headers=headers, timeout=7)
-    async with client, client.stream("GET", cfg["url"]) as r:
+    method = cfg.get("method", "GET")
+    if method == "POST" and not (row["kind"] == "api" and cfg.get("readonly_post")):
+        raise ValueError("未确认只读用途的 POST 请求不能执行")
+    opts = {"json": params or {}} if method == "POST" else {"params": params} if params else {}
+    async with client, client.stream(method, cfg["url"], **opts) as r:
         r.raise_for_status()
         if r.headers.get("content-encoding", "identity") != "identity":
             raise ValueError("暂不接受压缩内容")
@@ -255,4 +285,8 @@ def project_api(row, payload, scope, text):
 
 
 async def online(row, text, scope):
+    if row["kind"] == "api":
+        from app.gateway.applications.api_catalog import fetch_rows, translate
+
+        return project_api(row, await fetch_rows(row), translate(row, scope), text)
     return await run_in_threadpool(_project, row, await _fetch(row), scope, text)

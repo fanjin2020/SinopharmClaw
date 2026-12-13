@@ -21,8 +21,7 @@ from typing import Any
 from deerflow.config import get_enabled_tracing_providers
 from deerflow.trace_context import DEERFLOW_TRACE_METADATA_KEY, resolve_trace_id
 
-# 懒惰进口以下为避免循环进口: ``deerflow.runtime`` 急
-# 于进口跑步工人，这反过来又需要 ``deerflow.tracing``.
+# 懒惰导入以下为避免循环导入: ``deerflow.runtime`` 急于导入跑步后台任务，这反过来又需要 ``deerflow.tracing``.
 _DEFAULT_TRACE_NAME = "lead-agent"
 
 

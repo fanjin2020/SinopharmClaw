@@ -38,7 +38,7 @@ def _listen_directives(conf: str) -> list[str]:
     return re.findall(r"^\s*listen\s+([^;]+);", conf, re.M)
 
 
-# 发射命令 QQ
+# 发射命令
 
 
 @pytest.mark.parametrize("path", [SERVE_SH, BACKEND_MAKEFILE], ids=["serve.sh", "backend-Makefile"])

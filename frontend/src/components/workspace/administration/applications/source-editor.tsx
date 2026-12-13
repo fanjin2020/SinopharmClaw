@@ -27,6 +27,7 @@ import {
 } from "@/core/organization/applications";
 import { directoryApi } from "@/core/organization/directory";
 
+import { ApiMapping, CodeMapping, readMapping } from "./api-mapping";
 import { DatabaseCatalog, engines } from "./database-catalog";
 
 export function SourceEditor({
@@ -59,7 +60,15 @@ export function SourceEditor({
       const value = data.get(key);
       return typeof value === "string" ? value.trim() : "";
     };
+    let company_map: Record<string, string>;
+    try {
+      company_map = readMapping(read("company_map"));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "请核对公司编码映射");
+      return;
+    }
     const record = {
+      company_map,
       name: read("name"),
       keywords: splitWords(read("keywords")),
       enabled: data.has("enabled"),
@@ -81,6 +90,17 @@ export function SourceEditor({
       ...(kind === "api"
         ? {
             path: read("path"),
+            api_labels: JSON.parse(read("api_labels")) as Record<
+              string,
+              string
+            >,
+            method: read("method"),
+            readonly_post: data.has("readonly_post"),
+            page_param: read("page_param"),
+            size_param: read("size_param"),
+            page_size: Number(read("page_size")),
+            client_id: read("client_id"),
+            token_path: read("token_path"),
             company_field: read("company_field"),
             value_field: read("value_field"),
             group_field: read("group_field"),
@@ -94,10 +114,18 @@ export function SourceEditor({
       source &&
       (record.clear_secret ||
         record.secret ||
+        JSON.stringify(source.company_map ?? {}) !==
+          JSON.stringify(company_map) ||
+        (kind === "api" &&
+          ((source.method ?? "GET") !== record.method ||
+            (source.path ?? "") !== record.path ||
+            (source.company_field ?? "") !== record.company_field ||
+            (source.token_path ?? "") !== record.token_path ||
+            (source.client_id ?? "") !== record.client_id)) ||
         (source.host ?? "") !== (record.host ?? "") ||
         (source.url ?? "") !== ("url" in record ? record.url : "")) &&
       !window.confirm(
-        "同库同账号改密将先验证后切换。更换连接目标、API 令牌或清除凭据需重新审核受影响的资源与角色，确认继续？",
+        "同库同账号改密将先验证后切换。调整来源映射、连接目标或 API 凭据需重新审核受影响的资源与角色，确认继续？",
       )
     )
       return;
@@ -259,56 +287,12 @@ export function SourceEditor({
                     defaultValue={source?.url}
                   />
                 </label>
-                {kind === "api" && (
-                  <>
-                    <label>
-                      结果数组路径
-                      <Input
-                        name="path"
-                        placeholder="如 data.rows，根数组留空"
-                        defaultValue={source?.path}
-                      />
-                    </label>
-                    <label>
-                      公司编码字段
-                      <Input
-                        name="company_field"
-                        required
-                        placeholder="company_code"
-                        defaultValue={source?.company_field}
-                      />
-                    </label>
-                    <label>
-                      数值字段
-                      <Input
-                        name="value_field"
-                        placeholder="如 amount，留空只计数"
-                        defaultValue={source?.value_field}
-                      />
-                    </label>
-                    <label>
-                      分布维度
-                      <Input
-                        name="group_field"
-                        placeholder="如 category"
-                        defaultValue={source?.group_field}
-                      />
-                    </label>
-                    <label>
-                      总记录数字段
-                      <Input
-                        name="total_field"
-                        placeholder="如 total，用于核对分页完整性"
-                        defaultValue={source?.total_field}
-                      />
-                    </label>
-                  </>
-                )}
+                {kind === "api" && <ApiMapping source={source} />}
               </>
             )}
             {(own || kind === "api") && (
               <label key={connection}>
-                {own ? "数据库密码" : "Bearer 令牌（可选）"}
+                {own ? "数据库密码" : "Bearer 令牌或 OAuth 客户端密钥"}
                 <Input
                   name="secret"
                   type="password"
@@ -324,11 +308,15 @@ export function SourceEditor({
               </label>
             )}
           </div>
+          {(kind === "api" ||
+            (kind === "database" && connection !== "system-hr")) && (
+            <CodeMapping source={kind === "api" ? source : profile} />
+          )}
           <p className="text-muted-foreground text-xs">
             {kind === "web"
-              ? "仅连接公开静态网页。匹配关键词后读取网页摘录，不用于受公司范围限制的资料。"
+              ? "网页仅用于资料配置，专业数据问答不会读取网页。"
               : kind === "api"
-                ? "按需请求公开网络上的 HTTPS GET 接口，按公司编码过滤本次返回的 JSON 数组后统计，不回显明细。"
+                ? "只允许固定 HTTPS 查询。分页从第 1 页开始，页码及页大小参数须配对配置。OAuth 仅支持同主机的客户端凭据模式。调整连接参数后请复核字段及授权。"
                 : "数据库连接通过只读事务访问。更换目标后请重新学习并审核字段。"}
           </p>
           <label className="block">

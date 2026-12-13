@@ -81,7 +81,7 @@ export function statusTabOf(
   }
 }
 
-/** 本地化的原因残疾动作在工具提示中显示。 */
+/** 本地化的原因禁用动作在工具提示中显示。 */
 export function blockReasonText(
   reason: TaskActionBlockReason | undefined,
   t: Translations,

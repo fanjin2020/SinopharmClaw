@@ -197,13 +197,10 @@ class MCPSessionPool:
                 asyncio.Event,
             ],
         ] = OrderedDict()
-        # 飞行中创建，由(服务器、范围、 owning_loop, ownership_domain
-        # 键入。让同一回路上的同时呼叫者共享一个单一的创建，而不是每个生成一个重复会话。值:(
-        # loop, ready_future, owner_task, close_event )
-        # 主人公的任务促进记录，将记录变为 ``_entries``,并
-        # 将 ``ready`` 会议分一个原子关键部分(见
-        # ``_run_session`` )解决，因此 ``ready`` 以
-        # *结果*解决总是意味着会议得到登记——绝不只是交给一个呼叫者。
+        # 飞行中创建，由(服务器、范围、 owning_loop, ownership_domain 键入。让同一回路上的同时调用方共享一个单一的创建，而不是每个生成一个重复会话。值:( loop,
+        # ready_future, owner_task, close_event )
+        # 主人公的任务促进记录，将记录变为 ``_entries``,并将 ``ready`` 会议分一个原子关键部分(见 ``_run_session`` )解决，因此 ``ready`` 以
+        # *结果*解决总是意味着会议得到登记——绝不只是交给一个调用方。
         self._inflight: dict[
             tuple[str, str, asyncio.AbstractEventLoop, MCPPoolDomain],
             tuple[
@@ -213,8 +210,7 @@ class MCPSessionPool:
                 asyncio.Event,
             ],
         ] = {}
-        # threading.Lock 没有约束到任何事件回
-        # 路，因此从同声道和同步/工人行走道都能够安全地获得。
+        # threading.Lock 没有约束到任何事件循环，因此从同声道和同步/后台任务行走道都能够安全地获得。
         self._lock = threading.Lock()
         # 计数遵循所有者身份，而不是可重用服务器/镜像键。
         # 明确退休可能让业主在不听话时离开。
@@ -350,8 +346,7 @@ class MCPSessionPool:
                 self._signal_close(loop, close_evt)
                 self._cancel_owner(loop, task, ready)
 
-        # 所有人已经离开登记，因此即使打电话者从未等待退还
-        # PreparedRetirement,仍保留其拆解。
+        # 所有人已经离开登记，因此即使调用者从未等待退还 PreparedRetirement,仍保留其拆解。
         for _session, loop, task, _close_evt in entries:
             self._track_detached_owner(loop, task)
         for loop, _ready, task, _close_evt in inflight:
@@ -556,10 +551,7 @@ class MCPSessionPool:
                     raise StaleMCPBindingError(server_name)
                 expected_binding = binding
             else:
-                # 尚未意识到约束的呼叫者的兼容性。 一
-                # 旦服务器参与明确的约束生命周期，
-                # 呼叫者必须显示不透明的能力。 指纹平
-                # 等本身无法区分删除/再添加 ABA。
+                # 尚未意识到约束的调用方的兼容性。 一旦服务器参与明确的约束生命周期， 调用方必须显示不透明的能力。 指纹平等本身无法区分删除/再添加 ABA。
                 if binding_key in self._binding_lifecycle_servers:
                     raise StaleMCPBindingError(server_name)
                 expected_binding = self._bindings.get(binding_key)
@@ -1024,11 +1016,8 @@ _pool_lock = threading.Lock()
 def get_session_pool() -> MCPSessionPool:
     """Return the global session-pool singleton."""
     global _pool
-    # 锁下构建并返回，这样，竞速冷启动呼叫器就构造了完全一个池
-    # 和 reset_session_pool 无法 null
-    # 从读取到还取(它以前可以递回 None 之间)的全局
-    # 性。 关键部分很小，从未等待过，因此 threading.Lock
-    # 可以安全地从同步和同步/工人行走路径中保持。
+    # 锁下构建并返回，这样，竞速冷启动呼叫器就构造了完全一个池和 reset_session_pool 无法 null 从读取到还取(它以前可以递回 None 之间)的全局性。 关键部分很小，
+    # 从未等待过，因此 threading.Lock 可以安全地从同步和同步/后台任务行走路径中保持。
     with _pool_lock:
         if _pool is None:
             _pool = MCPSessionPool()

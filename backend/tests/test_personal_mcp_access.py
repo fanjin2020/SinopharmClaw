@@ -125,8 +125,7 @@ async def test_revocation_blocks_discovery_existing_tools_and_cached_durable_cal
             invoke.assert_not_awaited()
             assert path.read_bytes() == before
             assert await public_tool.ainvoke({}) == "ok"
-            # 部署电话保留其现行政策，绝不
-            # 问个人所有权或业主目前的作用。
+            # 部署调用保留其现行政策，绝不问个人所有权或业主目前的作用。
             assert await caller.call_tool(**(call | {"connection_scope": "deployment"})) == "ok"
     finally:
         reset_current_user(token)

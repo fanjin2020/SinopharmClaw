@@ -67,7 +67,7 @@ def test_escape_url_for_alembic_doubles_only_percent_signs() -> None:
     assert _escape_url_for_alembic("postgresql://a:p%40ss@h/d") == "postgresql://a:p%%40ss@h/d"
     assert _escape_url_for_alembic("sqlite:///x.db") == "sqlite:///x.db"
     # 幂等性是故意的 NOT 财产 -- -- 双倍是单向的;
-    # 电话员必须在进入 set_main_option 的路上逃出一次。
+    # 调用员必须在进入 set_main_option 的路上逃出一次。
     assert _escape_url_for_alembic("a%%b") == "a%%%%b"
 
 

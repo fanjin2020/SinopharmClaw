@@ -247,10 +247,8 @@ async def fanout_event(
     #    是否 PAYLOAD 有评论扇出外形是
     #    事件属性， 并在此计算一次， 但该扇出外是否安全到
     #    DROP 是个人约束的属性: 只有约束本身也有的
-    #    ``pull_request_review`` 触
-    #    发这个仓库， WITHOUT 触发本身需要提及，有一
-    #    条*保证* 独立的路径来查看审查的内容——所以实际
-    #    的压制决定是下面的代理人(紧接自事门),而不是这里。
+    # ``pull_request_review`` 触发这个仓库， WITHOUT 触发本身需要提及，有一条*保证*
+    # 独立的路径来查看审查的内容——所以实际的压制决定是下面的智能体(紧接自事门),而不是这里。
     #    ``review_trigger_by_binding`` 再利用:func:
     #    `lookup_agents` 与我们刚建立的登记册相对抗——如果在
     #    ``(repo, "pull_request_review")`` 槽中明确
@@ -385,11 +383,9 @@ async def fanout_event(
         # (商店接受一个被预先称为会话的ID;管理器将倒
         # 入到_create_thread()的首个版本。
         topic_id = f"{number}:{agent.name}"
-        # 输入去除身份 ChannelManager.is_drept_incomplete,
-        # 反映稳定的每通消息 id 其他频道印花( Slack) `ts`,电报
-        # `message_id`, WeChat/WeCom `message_id`,
-        # ),去除后添加到 PR #3584 键入。 ``X-GitHub-Delivery``
-        # 实值 GitHub在全球独一无二的每一次交货 GUID; 任意一个
+        # 输入去除身份 ChannelManager.is_drept_incomplete, 反映稳定的每通消息 id 其他通道印花( Slack) `ts`,电报 `message_id`,
+        # WeChat/WeCom `message_id`, ),去除后添加到 PR #3584 键入。 ``X-GitHub-Delivery`` 实值 GitHub在全球独一无二的每一次交货
+        # GUID; 任意一个
         # 同一事件再交付。 GitHub 没有自动重试
         # 失败的交付——每次再交付都是明确的:
         # repo/App"Redelivers"按钮，
@@ -437,10 +433,8 @@ async def fanout_event(
                 # _resolve_run_params (一九七三○年一月一日)拉出这个并写入
                 # run_context["agent_name"].
                 "agent_name": agent.name,
-                # 通过管理器运入 OutboundMessage.metadata,
-                # 因此 GitHubChannel.send
-                # ()有仓库，数字，安装的日志行上下文，
-                # 频道在运行期间不发——智能体自己通过 `gh`.
+                # 通过管理器运入 OutboundMessage.metadata, 因此 GitHubChannel.send ()有仓库，数字，安装的日志行上下文， 通道在运行期间不发——智能体自己通过
+                # `gh`.
                 "github": {
                     "repo": repo,
                     "number": number,
@@ -451,10 +445,8 @@ async def fanout_event(
                     "thread_id": thread_id,
                 },
                 # 管理员初创路径的定義会话 id:
-                # _create_thread 把这个递给
-                # client.threads.create(thread_id=.),故同为一相。
-                # 仓库，数字)总是将地图映射到相同的位置 LangGraph
-                # 会话即使频道存储 JSON 之后的交货通过商店映射再利用它。
+                # _create_thread 把这个递给 client.threads.create(thread_id=.),故同为一相。 仓库，数字)总是将地图映射到相同的位置 LangGraph
+                # 会话即使通道存储 JSON 之后的交货通过商店映射再利用它。
                 "preferred_thread_id": thread_id,
             },
         )

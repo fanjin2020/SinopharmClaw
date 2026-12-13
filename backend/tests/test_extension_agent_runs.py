@@ -505,8 +505,7 @@ async def test_host_forwards_fence_to_atomic_admission(runtime, monkeypatch, tmp
     state.run_store = repository
     await state.run_manager.shutdown()
     state.run_manager = RunManager(store=repository, run_ownership_config=RunOwnershipConfig(heartbeat_enabled=True))
-    # 运输与这项录取考试无关。在没有开始的情况下广告其先决条件
-    # Redis. 实际的东道主/经理/店主录取路径是真实的。
+    # 运输与这项受理考试无关。在没有开始的情况下广告其先决条件 Redis. 实际的东道主/经理/店主受理路径是真实的。
     monkeypatch.setattr(type(state.stream_bridge), "supports_cross_process", True, raising=False)
     monkeypatch.setattr(type(state.stream_bridge), "start_producer_lease", AsyncMock(return_value=True), raising=False)
     runs = runs.for_plugin("test.fenced")

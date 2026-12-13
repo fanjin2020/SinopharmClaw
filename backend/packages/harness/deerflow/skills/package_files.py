@@ -56,8 +56,7 @@ def is_code_file(path: str | PurePath, head: bytes) -> bool:
     return is_code_path(path) or (not _posix(path).suffix and head.startswith(b"#!"))
 
 
-#:字节呼叫者应该交出这样一个被封顶的填充
-#器跑出并加上最长的:魔法总是适合嗅取窗口。
+# :字节调用方应该交出这样一个被封顶的填充器跑出并加上最长的:魔法总是适合嗅取窗口。
 # 最多63个填字节被容忍，所以一个4个字节的魔法在67个字节中相合。
 EXEC_SNIFF_BYTES = (_EXEC_SNIFF_LIMIT - 1) + max(len(magic) for magic in _EXECUTABLE_MAGIC_PREFIXES)
 

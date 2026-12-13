@@ -94,7 +94,7 @@ def test_export_memory_route_preserves_source_error() -> None:
     assert response.json()["facts"][0]["sourceError"] == "The agent previously suggested npm start."
 
 
-# 导入 QQ
+# 导入
 
 
 def test_import_memory_route_returns_imported_memory() -> None:
@@ -206,7 +206,7 @@ def test_clear_memory_route_returns_cleared_memory() -> None:
     assert "agent_name" not in mock_mgr.clear_memory.call_args.kwargs
 
 
-# QQ事实 CRUD (正常/ 错误) QQ
+# 事实 CRUD (正常/ 错误)
 
 
 def test_create_memory_fact_route_returns_updated_memory() -> None:
@@ -641,9 +641,8 @@ def test_update_memory_fact_route_preserves_omitted_fields() -> None:
         with TestClient(app) as client:
             response = client.patch("/api/memory/facts/fact_edit", json={"content": "User prefers spaces"})
     assert response.status_code == 200
-    # 路由器打来 _require_capability("update_fact" -- > 获取(mgr,)
-    # update_fact" () 返回时 mock_mgr.update_fact (a MagicMock。
-    #   然后，电话是 update_fact(fact_id=... 内容=. 类别=. user_id=...)
+    # 路由器打来 _require_capability("update_fact" -- > 获取(mgr,) update_fact" () 返回时 mock_mgr.update_fact
+    # (a MagicMock。 然后，调用是 update_fact(fact_id=... 内容=. 类别=. user_id=...)
     mock_mgr.update_fact.assert_called_once()
     call_kwargs = mock_mgr.update_fact.call_args.kwargs
     assert call_kwargs.get("fact_id") == "fact_edit"
@@ -678,7 +677,7 @@ def test_update_memory_fact_route_returns_specific_error_for_invalid_confidence(
     assert response.json()["detail"] == "Invalid confidence value; must be between 0 and 1."
 
 
-# 受约束者(内部呼叫者)
+# 受约束者(内部调用方)
 
 
 def _internal_owner_request(owner_user_id: str) -> SimpleNamespace:

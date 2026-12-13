@@ -132,8 +132,7 @@ class OIDCService:
         data = _json_object(resp, f"OIDC discovery response from {issuer}")
 
         discovered_issuer = data.get("issuer")
-        # 存在前的类型: 发作后无弦(0, false,
-        # [])是一个被错误地打出字段，而不是被忽略。
+        # 存在前的类型: 发作后非字符串(0, false, [])是一个被错误地打出字段，而不是被忽略。
         if discovered_issuer is not None and not isinstance(discovered_issuer, str):
             raise OIDCError(f"OIDC discovery response from {issuer} has a non-string issuer field")
         if not discovered_issuer:
@@ -303,13 +302,13 @@ class OIDCService:
             except jwt.PyJWTError as exc:
                 logger.warning("Skipping invalid JWK (kid=%s) from %s: %s", kid, jwks_uri, exc)
                 if not kid:
-                    # 没有孩子在代号上——尝试下个键
+                    # 没有密钥标识 kid在令牌上——尝试下个键
                     continue
-                # 指定了孩子， 而这个键是这个 —— 快速失败。
+                # 指定了密钥标识 kid， 而这个键是这个 —— 快速失败。
                 raise OIDCValidationError(f"JWK for kid={kid} is invalid: {exc}") from exc
         return None
 
-    # ── ID 符号验证 QQ
+    # ── ID 符号验证
 
     async def validate_id_token(
         self,
@@ -337,7 +336,7 @@ class OIDCService:
         if alg not in allowed_algorithms:
             raise OIDCValidationError(f"ID token uses unsupported algorithm '{alg}'")
 
-        # 解决签名密钥， 一次在孩子失手时进行重排 JWKS 键旋转
+        # 解决签名密钥， 一次在密钥标识 kid失手时进行重排 JWKS 键旋转
         signing_key = await self._resolve_signing_key(jwks_data, kid, alg, metadata.jwks_uri)
         if signing_key is None:
             jwks_data = await self._load_jwks(metadata.jwks_uri, force_refresh=True)
@@ -372,14 +371,10 @@ class OIDCService:
             token_nonce = claims.get("nonce")
             if not token_nonce:
                 raise OIDCValidationError("ID token is missing the nonce claim")
-            # 非弦索赔也存在错误:比较后，会在共享帮助人内部
-            # AttributeError 提出，因此在
-            # 此拒绝保留 sso_failed 重定向合同。
+            # 非字符串令牌声明也存在错误:比较后，会在共享帮助人内部 AttributeError 提出，因此在此拒绝保留 sso_failed 重定向合同。
             if not isinstance(token_nonce, str):
                 raise OIDCValidationError("ID token nonce claim is not a string")
-            # 非ce索赔是提供者控制的文本。在比较如此非 ASCII
-            # 内容之前，共享比较编码拒绝而不是提出 TypeError
-            # (回调变为500个，而不是 sso_failed
+            # 非ce令牌声明是提供者控制的文本。在比较如此非 ASCII 内容之前，共享比较编码拒绝而不是提出 TypeError (回调变为500个，而不是 sso_failed
             # 重定向OIDCValidationError所出。
             if not constant_time_equals(nonce, token_nonce):
                 raise OIDCValidationError("ID token nonce does not match")

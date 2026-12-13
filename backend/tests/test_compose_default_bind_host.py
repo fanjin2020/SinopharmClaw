@@ -148,7 +148,7 @@ def test_compose_env_files_are_optional(variant: str):
         assert entries == [{"path": path, "required": False}], f"{variant} {service_name} env_file must be optional; got: {entries!r}"
 
 
-# QQ 相对于真实的 Compose 客户端， 当安装QQ 时
+# 相对于真实的 Compose 客户端， 当安装  时
 
 
 def _render(tmp_path: Path, variant: str) -> subprocess.CompletedProcess[str]:

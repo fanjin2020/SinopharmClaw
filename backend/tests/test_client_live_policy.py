@@ -19,9 +19,8 @@ REPRESENTATIVE_LIVE_NODE_IDS = (
 )
 
 
-# Windows上的A Python 儿童不能从被擦拭的环境中启动:没有 SystemRoot,
-# `import asyncio` 死亡后 WinError )10106 (winsock 提供方 init)
-# ),Timfile无法解决一个没有 TEMP / TMP / USERPROFILE 的可用目录。
+# Windows上的A Python 子目录不能从被擦拭的环境中启动:没有 SystemRoot, `import asyncio` 死亡后 WinError )10106 (winsock
+# 提供方 init) ),Timfile无法解决一个没有 TEMP / TMP / USERPROFILE 的可用目录。
 # 这些基系统变量携带了凭据号，所以通过它们可以保持隔
 # 离合同(没有 API 键，没有真实的.env)完整地
 # 进行，同时让孩子开始 POSIX 的行为是不变的。
@@ -234,9 +233,7 @@ def test_documentation_matches_live_test_commands() -> None:
 def test_default_ci_workflow_does_not_opt_in_to_live_tests() -> None:
     workflow = (REPO_ROOT / ".github" / "workflows" / "backend-unit-tests.yml").read_text(encoding="utf-8")
 
-    # 确定精确的被打压的呼叫器，而不是下弦 `make test`
-    # `make test-shard`,否则在现场测
-    # 试中重新标出工作流程的回归可能作为空虚的下弦检查而滑过。
+    # 确定精确的被打压的呼叫器，而不是下字符串 `make test` `make test-shard`,否则在现场测试中重新标出工作流程的回归可能作为空虚的下字符串检查而滑过。
     assert "make test-shard" in workflow
     assert LIVE_OPT_IN not in workflow
 

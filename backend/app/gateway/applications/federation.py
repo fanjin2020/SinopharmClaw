@@ -1,0 +1,247 @@
+"""一个应用可发布多个联合指标。各来源独立校验、只读汇总，按平台公司编码和期间对齐。"""
+
+from dataclasses import dataclass, replace
+from uuid import uuid4
+
+import sqlalchemy as sa
+from pydantic import Field
+
+from app.gateway.applications import analysis, metrics, planner, service
+from app.gateway.applications.contracts import Name, Strict
+from app.gateway.data_sources import database
+from app.gateway.organization.controls import audit
+from app.gateway.organization.result_scope import digest
+from deerflow.persistence.applications import app_sources, applications
+from deerflow.persistence.intelligence import joint_rules as rules
+from deerflow.persistence.organization.business import business_roles
+from deerflow.persistence.organization.role_scope import role_apps
+
+
+class Part(Strict):
+    label: Name
+    app_id: Name
+    source_id: Name
+    metric: Name
+
+
+class Definition(Strict):
+    name: Name
+    unit: str = Field("", max_length=30)
+    aliases: str = Field("", max_length=300)
+    formula: str = Field(min_length=1, max_length=500)
+    roles: list[Name] = Field(min_length=1, max_length=128)
+    parts: list[Part] = Field(min_length=2, max_length=8)
+    revision: int = Field(0, ge=0)
+
+
+def signature(pub):
+    return digest({k: v for k, v in (pub or {}).items() if k != "scanned_at"})
+
+
+def graph_for(body):
+    refs = [dict(name=p.label, field=p.metric, table=p.source_id) for p in body.parts]
+    metric = dict(name=body.name, aliases=body.aliases, formula=body.formula, unit=body.unit)
+    graph = metrics.Graph([*refs, metric])
+    if len(graph.leaves(body.name)) != len(body.parts) or len({p.source_id for p in body.parts}) < 2:
+        raise ValueError("公式须引用全部输入，且至少选择两个不同的来源")
+    return graph
+
+
+async def options(db, aid):
+    output = []
+    stmt = (
+        sa.select(app_sources.c.id, app_sources.c.name, app_sources.c.app_id, app_sources.c.published, applications.c.name.label("app_name"))
+        .join(applications, applications.c.id == app_sources.c.app_id)
+        .where(applications.c.enabled.is_(True), app_sources.c.enabled.is_(True))
+    )
+    for row in (await db.execute(stmt)).mappings():
+        pub = row["published"] or {}
+        if pub.get("metrics"):
+            output.append(
+                dict(
+                    source_id=row["id"],
+                    app_id=row["app_id"],
+                    app=row["app_name"],
+                    name=row["name"],
+                    metrics=[{"name": m["name"], "unit": m.get("unit", ""), "aliases": m.get("aliases", "")} for m in pub["metrics"]],
+                    signature=signature(pub),
+                )
+            )
+    roles = await db.execute(sa.select(business_roles.c.id, business_roles.c.name).join(role_apps).where(role_apps.c.app_id == aid))
+    return output, [dict(id=k, name=v) for k, v in roles]
+
+
+async def listing(aid):
+    async with database._session_factory()() as db:
+        sources, roles = await options(db, aid)
+        entries = []
+        snapshots = {s["source_id"]: s["signature"] for s in sources}
+        for r in (await db.execute(sa.select(rules).where(rules.c.app_id == aid).order_by(rules.c.name))).mappings():
+            live = r["published"] or {}
+            stale = any(snapshots.get(k) != v for k, v in live.get("snapshots", {}).items())
+            entries.append(dict(id=r["id"], revision=r["revision"], draft=r["draft"], active=bool(live), changed=live.get("rule") != r["draft"], stale=stale))
+    return dict(sources=sources, roles=roles, rules=entries)
+
+
+async def validate(db, aid, body):
+    graph_for(body)
+    sources, roles = await options(db, aid)
+    if not set(body.roles) <= {r["id"] for r in roles}:
+        raise ValueError("请选择所属应用的业务角色")
+    snapshots = {}
+    for part in body.parts:
+        src = next((s for s in sources if s["app_id"] == part.app_id and s["source_id"] == part.source_id), None)
+        if not src or not any(m["name"] == part.metric for m in src["metrics"]):
+            raise ValueError("某个输入未发布或已停用，请核实来源与指标")
+        snapshots[part.source_id] = src["signature"]
+    return snapshots
+
+
+async def save(aid, body, key=None):
+    async with database._session_factory().begin() as db:
+        await validate(db, aid, body)
+        values = dict(draft=body.model_dump(exclude={"revision"}), name=body.name)
+        if key:
+            update = rules.update().where(rules.c.id == key, rules.c.app_id == aid, rules.c.revision == body.revision)
+            if not (await db.execute(update.values(**values, revision=body.revision + 1))).rowcount:
+                service.conflict()
+            version = body.revision + 1
+        else:
+            key = str(uuid4())
+            await db.execute(rules.insert().values(id=key, app_id=aid, **values))
+            version = 1
+        await audit(db, "保存联合指标草稿", key, 应用=aid)
+    return dict(id=key, revision=version)
+
+
+async def publish(aid, key, revision, *, disable=False, remove=False):
+    async with database._session_factory().begin() as db:
+        await db.scalar(sa.select(applications.c.id).where(applications.c.id == aid).with_for_update())
+        where = (rules.c.id == key) & (rules.c.app_id == aid) & (rules.c.revision == revision)
+        r = (await db.execute(sa.select(rules).where(where))).mappings().first()
+        if not r:
+            service.conflict()
+        if remove and r["published"]:
+            raise ValueError("删除前请先停用联合指标")
+        value = None
+        if not disable and not remove:
+            body = Definition.model_validate(r["draft"])
+            snapshots = await validate(db, aid, body)
+            existing = await db.scalars(sa.select(rules.c.published).where(rules.c.app_id == aid, rules.c.id != key))
+            other = [item["rule"] for item in existing if item]
+            for src in await db.scalars(sa.select(app_sources.c.published).where(app_sources.c.app_id == aid)):
+                other.extend((src or {}).get("metrics", []))
+            existing_terms = {term.casefold() for m in other for term in metrics.terms(metrics.Metric(name=m["name"], aliases=m.get("aliases", "")))}
+            if existing_terms.intersection(term.casefold() for term in metrics.terms(body)):
+                raise ValueError("联合指标名称或别名与已发布指标冲突")
+            value = dict(rule=r["draft"], snapshots=snapshots)
+        op = rules.delete().where(where) if remove else rules.update().where(where).values(published=value, revision=revision + 1)
+        if not (await db.execute(op)).rowcount:
+            service.conflict()
+        await audit(db, "删除联合指标" if remove else "停用联合指标" if disable else "发布联合指标", key, 应用=aid)
+    return {"revision": revision + 1}
+
+
+@dataclass
+class JointPlan:
+    rule: Definition
+    inputs: list
+    revision: int
+    key: str
+
+    @property
+    def template(self):
+        return self.inputs[0][2]
+
+    @property
+    def export(self):
+        return all(p.export for _, _, p in self.inputs)
+
+
+async def choose(db, uid, aid, text, policy):
+    from app.gateway.applications import runtime
+
+    roles, scope, _ = policy
+    candidates = []
+    for item in (await db.execute(sa.select(rules).where(rules.c.app_id == aid, rules.c.published.is_not(None)))).mappings():
+        live = item["published"]
+        names, rest, score = planner.matches(text, [live["rule"]])
+        if names:
+            candidates.append((score, item, rest))
+    if not candidates:
+        return None
+    best = max(s for s, _, _ in candidates)
+    winners = [x for x in candidates if x[0] == best]
+    if len(winners) != 1:
+        return {"answer": "请一次指定一个明确的联合指标。"}
+    _, item, rest = winners[0]
+    definition = Definition.model_validate(item["published"]["rule"])
+    denied = {"deny": "当前账号缺少联合分析角色、来源应用或底层数据权限。"}
+    if not roles.intersection(definition.roles) or not scope:
+        return denied
+    policies = {aid: policy}
+    inputs = []
+    common = None
+    total = 0
+    for part in definition.parts:
+        if part.app_id not in policies:
+            policies[part.app_id] = await runtime._policy(db, uid, part.app_id)
+        access = policies[part.app_id]
+        if not access or not access[0]:
+            return denied
+        row = next((s for s in access[2] if s["id"] == part.source_id), None)
+        if not row or not row["permissions"]:
+            return denied
+        if signature(row["published"]) != item["published"]["snapshots"].get(part.source_id):
+            return {"answer": "来源口径已变化，联合指标暂停使用。请管理员复核后重新发布。"}
+        choice = await planner.choose(db, uid, rest + " " + part.metric, [row], access[1], runtime.resolve_companies, runtime._match)
+        if not isinstance(choice, tuple):
+            if choice and "answer" in choice:
+                return choice
+            return denied
+        source, plan, limited = choice
+        if plan.names != (part.metric,) or plan.group not in ("", "公司") or plan.threshold:
+            return {"answer": "联合指标可按公司、月份及同比环比分析，请移除其他维度或条件。"}
+        if common is not None and common != limited:
+            return {"deny": "各来源可查询的公司范围不一致，未提供部分汇总。"}
+        if inputs and (plan.period, plan.monthly, plan.group) != (inputs[0][2].period, inputs[0][2].monthly, inputs[0][2].group):
+            return {"answer": "来源的统计期间或分组不一致。"}
+        common = limited
+        total += len(plan.required) * len(analysis.windows(plan)) * (2 if plan.period.comparison else 1)
+        inputs.append((part, source, plan))
+    if total > 96:
+        return {"answer": "联合分析的读取次数超过上限，请减少期间或指标。"}
+    head = dict(id=item["id"], name=definition.name, revision=item["revision"], target_codes=inputs[0][1]["target_codes"], columns={})
+    return head, JointPlan(definition, inputs, item["revision"], item["id"]), common
+
+
+async def run(joint, scope, measurement):
+    graph = graph_for(joint.rule)
+    by_period = {}
+    names = []
+    # 同一来源的已授权指标合并到一个计划，共用只读连接或同一批接口响应。
+    batches = {}
+    for entry in joint.inputs:
+        batches.setdefault(entry[0].source_id, []).append(entry)
+    for batch in batches.values():
+        part, row, first = batch[0]
+        plan = replace(
+            first,
+            names=tuple(dict.fromkeys(p.metric for p, _, _ in batch)),
+            dimensions={k: d for _, _, q in batch for k, d in q.dimensions.items()},
+            required=tuple(dict.fromkeys(k for _, _, q in batch for k in q.required)),
+        )
+        names.append(row["name"])
+        async with database._session_factory()() as db:
+            live = await service.source_row(db, part.app_id, part.source_id)
+            if live["revision"] != row["revision"]:
+                raise ValueError("来源发生变化")
+        result = await analysis.collect({**row, "secret": live["secret"]}, plan, scope)
+        for period, metrics_by_name in result.items():
+            for ref, _, _ in batch:
+                for key, value in metrics_by_name[ref.metric].items():
+                    by_period.setdefault(period, {}).setdefault(key, {})[ref.label] = value
+    name = joint.rule.name
+    merged = {period: {name: {key: graph.value(name, values) for key, values in groups.items()}} for period, groups in by_period.items()}
+    source = dict(name="联合分析 · " + "、".join(dict.fromkeys(names)), published={"metrics": [m.model_dump() for m in graph.items.values()]})
+    return analysis.render(source, replace(joint.template, names=(name,)), scope, merged, measurement)

@@ -162,9 +162,8 @@ def test_none_content_flattens_to_empty_string():
 
 
 def test_ai_step_caps_large_tool_call_args():
-    # 退后#3779: build_subagent_step 被封 `text`,但抄
-    # 了 `tool_calls[].args`,所以一个 write_file /bash
-    # 的接通带一个大请求数据的电话产生了一个无界的坚持行。 args现在也必须被封。
+    # 退后#3779: build_subagent_step 被封 `text`,但抄了 `tool_calls[].args`,所以一个 write_file /bash
+    # 的接通带一个大请求数据的调用产生了一个无界的坚持行。 args现在也必须被封。
     big_payload = "F" * (SUBAGENT_STEP_MAX_CHARS + 4096)
     message = {
         "type": "ai",
@@ -268,10 +267,8 @@ def test_capture_new_step_messages_handles_history_contraction():
     assert processed == 4
     assert [c["id"] for c in captured] == ["ai-1", "tool-1", "ai-2"]
 
-    # 压缩重写频道只保留了尾巴(ai2)——长度从4个下降到1个，
-    # 低于光标下。 ai2已经看到，所以解开后它就成了不开放。没有
-    # 发布出新的步骤。 (摘要本身就生活在其中) summary_text
-    # 绝不是可征服的使者， step_events.py
+    # 压缩重写通道只保留了尾巴(ai2)——长度从4个下降到1个， 低于光标下。 ai2已经看到，所以解开后它就成了不开放。没有发布出新的步骤。 (摘要本身就生活在其中)
+    # summary_text 绝不是可征服的使者， step_events.py
     # INVARIANT.)
     compacted = [ai2]
     processed = capture_new_step_messages(compacted, captured, seen, processed)

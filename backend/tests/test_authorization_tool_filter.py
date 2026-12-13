@@ -226,7 +226,7 @@ class TestApplyToolAuthorization:
         assert "bash" not in [t.name for t in result]
 
 
-# -- -- 残疾人均等 -- --
+# -- -- 禁用人均等 -- --
 
 
 class TestDisabledParity:

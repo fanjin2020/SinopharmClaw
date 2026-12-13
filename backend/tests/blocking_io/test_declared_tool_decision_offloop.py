@@ -40,8 +40,7 @@ def _import_real_executor():
     that must not run inside a gated test item), then restore sys.modules."""
     original_modules = {name: sys.modules.get(name) for name in _MOCKED_MODULE_NAMES}
     original_executor = sys.modules.get("deerflow.subagents.executor")
-    # 预装真叶会使执行器进口到运行时，因此
-    # 在入门测试中也不会发生 IO 进口。
+    # 预装真叶会使执行器导入到运行时，因此在入门测试中也不会发生 IO 导入。
     tool_declarations_module = importlib.import_module("deerflow.agents.middlewares.tool_declarations")
     audit_context_module = importlib.import_module("deerflow.agents.middlewares.audit_context")
 

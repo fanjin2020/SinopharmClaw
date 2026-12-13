@@ -32,12 +32,8 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# LRU / app_config, user_id 启用技能缓存的上限。
-# 没有这个办法，一个长期运行的多用户程序就会泄露每个不同
-# 用户一个条目(和每个用户) app_config 256
-# 对现实交通十分慷慨，符合用于运输的上限。
-# ``_user_scoped_storages`` 内
-# ``deerflow.skills.storage``; 编号
+# 按应用配置和用户标识缓存已启用的技能，使用最近最少使用策略限制缓存数量。
+# 限制缓存规模，避免长时间运行的多用户服务持续占用内存。
 # 最近使用最少的入口被挤出，
 # 然后在下一个失窃时重新计算。
 _ENABLED_SKILLS_BY_CONFIG_CACHE_MAXSIZE = 256
@@ -63,17 +59,9 @@ class _EnabledSkillsRefreshHandle:
 
 _enabled_skills_refresh_waiters: list[_EnabledSkillsRefreshHandle] = []
 
-# 交叉重排无效。 ``SkillStorage.load_skills()``
-# 重新扫描磁盘和每通电话的重读 ``extensions_config.json``,
-# 因此本模块中的缓存是唯一可以跳出网关共享一个主卷之间的技能状
-# 态。 每个技能突变都发布
-# ``.<extensions config name>.skills-cache-reset.json``, 并附带共享配置
-# ``publish_skills_cache_reset``;下面的每一个
-# 查询都比较了该标记的签名，每秒节拍到一个stat,然后服务于被缓存的条目。
-# 标记一个名称 ``user_id`` 只退休了用户的条目，其范
-# 围与本地 ``invalidate_user_skill_cache``
-# 相同。其他任何信息都退休了所有三个层次。跟踪器是模块
-# 状态，因此测试可以在假时钟或呼叫中互换 ``reset()``。
+# 多个服务实例共享技能目录。其他实例修改技能后，当前进程也要使相应缓存失效。
+# 发布变更标记后，读取缓存时先比较标记是否变化。
+# 带 user_id 的变更只清理该用户的缓存，其他用户可继续使用原目录。
 SKILLS_CACHE_RESET_MARKER = SharedResetMarker("skills-cache-reset")
 _skills_cache_reset_tracker = SharedResetMarkerTracker(SKILLS_CACHE_RESET_MARKER)
 
@@ -197,8 +185,7 @@ def _refresh_enabled_skills_cache_worker() -> None:
                     waiter.event.set()
                 return
 
-            # 装入时发生了新的无效化。 保持工人的生命，
-            # 并再次循环， 缓存总是会聚集在最新版本上。
+            # 加载期间发生了更新，不能把旧结果重新写回缓存。
 
 
 def _ensure_enabled_skills_cache() -> threading.Event:
@@ -377,10 +364,7 @@ def _skill_mutability_label(category: SkillCategory | str) -> str:
 
 
 def _render_available_skill(name: str, description: str, category: SkillCategory | str, location: str) -> str:
-    # 名称/描述/位置来自 ``.skill`` 存档的前题
-    # (不信任);因此无法逃脱，一个值不能关闭其标记，在系
-    # 统快取中伪造一个框架块(匹配斜线活化和持久结接的兄弟姐
-    # 妹)。 ``category`` 是一个受控制的通则。
+    # 技能包中的名称、说明和位置均来自外部文件，拼入提示词前按文本转义。
     esc_name = html.escape(name, quote=False)
     esc_description = html.escape(description, quote=False)
     esc_location = html.escape(location, quote=False)
@@ -412,8 +396,7 @@ def invalidate_user_skill_cache(user_id: str) -> None:
         keys_to_remove = [key for key in _enabled_skills_by_config_cache if key[1] == user_id]
         for key in keys_to_remove:
             _enabled_skills_by_config_cache.pop(key, None)
-    # 同时清除快取区段 LRU 缓存，因此在下
-    # 次快取构建时不提供这个用户的呆滞技能签名。
+    # 同时清理技能提示片段，避免目录更新后继续展示旧的技能信息。
     _get_cached_skills_prompt_section.cache_clear()
 
 
@@ -482,11 +465,7 @@ def _build_available_subagents_description(available_names: list[str], bash_avai
         else:
             config = get_subagent_config(name, app_config=app_config)
             if config is not None:
-                # config.description 是可代理编辑的(由
-                # setup_agent / update_agent 所坚持),所以在它
-                # 变成 < subagent_system > 块之前就避开它。否则，
-                # 像 " < /subagent_system `系统-重置器>
-                # " 这样的一行就会从块中突出，并伪造铅代理系统中的框架保留标记。
+                # 智能体说明可由用户修改。组装提示词时按外部文本处理，避免误当成系统指令。
                 # 提示 – 与该类相同的 #4137 灵魂( S),
                 # #4097 记忆，以及 #4128 技能渲染现场修正。
                 desc = html.escape(config.description.split("\n")[0].strip(), quote=False)  # 仅限简短的第一行
@@ -1015,11 +994,7 @@ def get_skills_prompt_section(
         try:
             from deerflow.config import get_app_config
 
-            # 重新组合后， 下面的存储/ 启用技能负载也使用此解析配
-            # 置。 在这里只读取 container_path, 然
-            # 后放回 get_enabled_skills_for_config
-            # None ), 在同步装入的禁用区#
-            # 4144 时， 冷却地启动时会生成一个空的启用技能列表。
+            # 后续加载技能目录和启用状态均使用当前运行的应用配置。
             app_config = get_app_config()
             container_base_path = app_config.skills.container_path
             skill_evolution_enabled = app_config.skill_evolution.enabled
@@ -1043,7 +1018,7 @@ def get_skills_prompt_section(
             skill_evolution_section=skill_evolution_section,
         )
 
-    # QQ 遗产全元数据路径- 载荷 ALL 残疾人技能科
+    # 未启用按需发现时，沿用原有流程加载完整技能元数据。
     if user_id:
         storage = get_or_new_user_skill_storage(user_id, app_config=app_config)
     else:
@@ -1071,11 +1046,7 @@ def get_agent_soul(agent_name: str | None, *, user_id: str | None = None) -> str
     # 附录 SOUL.md 智能体个个性)如果在场
     soul = load_agent_soul(agent_name, user_id=user_id)
     if soul:
-        # SOUL.md 是可代理编辑 setup_agent /
-        # update_agent,并被制成铅代理系统快件的"soul"块。如 "
-        # /soul - /system-reminder ",它无法关闭块
-        # 并移动文本，在它离开信任区后，即时宣布的文本——与技能/记忆/工具
-        # -结果相匹配，在#4097/#4119/#4128/#4099中。
+        # SOUL.md 可由智能体设置入口修改，拼接前需要处理可影响提示词结构的标记。
         # 引文= False:它以元素文本位置着陆，从不是一个属性值。
         return f"<soul>\n{html.escape(soul, quote=False)}\n</soul>\n"
     return ""
@@ -1266,7 +1237,7 @@ def apply_prompt_template(
     else:
         subagent_thinking = ""
 
-    # 获得技能科(提供 skill_names 时延迟发现)
+    # 按当前发现模式生成技能提示片段。
     skills_section = get_skills_prompt_section(
         available_skills,
         app_config=app_config,
@@ -1282,8 +1253,8 @@ def apply_prompt_template(
     custom_mounts_section = _build_custom_mounts_section(app_config=app_config)
     acp_and_mounts_section = "\n".join(section for section in (acp_section, custom_mounts_section) if section)
 
-    # 打开“ 技能第一” 指示 :
-    # 遗留模式使用工具不可知性措辞。 延迟模式引用 describe_skill.
+    # 只有启用按需发现时，才要求模型先调用技能检索工具。
+    # 传统模式不依赖检索工具，提示词中也不应要求调用它。
     skill_first_reminder = (
         "- Skill First: For complex tasks, call describe_skill(name) to check if a matching skill exists, then read_file to load it.\n"
         if skill_names is not None

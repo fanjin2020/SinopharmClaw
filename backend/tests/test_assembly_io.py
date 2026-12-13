@@ -61,7 +61,7 @@ def test_abandoned_loop_does_not_wedge_the_counter() -> None:
     assert not thread.is_alive()
     loop.close()
 
-    # 给游泳池工人时间完成最后的减速
+    # 给游泳池后台任务时间完成最后的减速
     deadline = time.monotonic() + 5
     while assembly_io._pending_assemblies != 0 and time.monotonic() < deadline:
         time.sleep(0.01)
@@ -91,8 +91,7 @@ def test_queued_cancellation_releases_the_pending_count() -> None:
             assert await loop.run_in_executor(None, worker_started.wait, 5.0)
             assert assembly_io._pending_assemblies == 1
 
-            # 单工在一通电话中被停放，因此
-            # 第二通提交被排队，没有开始。
+            # 单工在一通调用中被停放，因此第二通提交被排队，没有开始。
             second = asyncio.ensure_future(assembly_io.run_assembly(lambda: "queued"))
             deadline = time.monotonic() + 5
             while assembly_io._pending_assemblies != 2 and time.monotonic() < deadline:

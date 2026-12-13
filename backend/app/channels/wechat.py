@@ -81,7 +81,7 @@ def _md5_hex(content: bytes) -> str:
 
 def _read_outbound_bytes(path: Path, max_bytes: int) -> bytes | None:
     """Return the payload, or ``None`` if it exceeds a positive cap; preserve read errors."""
-    # 拥有了外字节读取和拒绝的功能，因此任何呼叫者都无法发送被截取的前缀。
+    # 拥有了外字节读取和拒绝的功能，因此任何调用方都无法发送被截取的前缀。
     with path.open("rb") as stream:
         content = stream.read(max_bytes + 1 if max_bytes > 0 else -1)
     if max_bytes > 0 and len(content) > max_bytes:
@@ -233,7 +233,7 @@ class WechatChannel(Channel):
     DEFAULT_QRCODE_POLL_TIMEOUT = 180.0
     DEFAULT_QRCODE_BOT_TYPE = 3
     DEFAULT_QRCODE_STATUS_TIMEOUT = 30.0
-    # 浏览器 QR 登录时，可以在频道投票超时时设置一个小的缓冲。
+    # 浏览器 QR 登录时，可以在通道投票超时时设置一个小的缓冲。
     DEFAULT_QRCODE_ADMIN_STATUS_TIMEOUT = DEFAULT_QRCODE_STATUS_TIMEOUT + 5.0
     DEFAULT_API_TIMEOUT = 15.0
     DEFAULT_CONFIG_TIMEOUT = 10.0
@@ -1370,11 +1370,8 @@ class WechatChannel(Channel):
             )
             return None
         if encrypted is None:
-            # 目的中立: None 既包括飞行中被取消的机
-            # 盖，也包括内容编码拒绝,_download_cdn_bytes
-            # 已经记录了其中任何一种理由的
-            # 准确原因——在此坚持一个尺寸限制会与编码行相
-            # 矛盾(经理的读者呼叫者使用相同的中性形状).
+            # 目的中立: None 既包括飞行中被取消的机盖，也包括内容编码拒绝,_download_cdn_bytes
+            # 已经记录了其中任何一种理由的准确原因——在此坚持一个尺寸限制会与编码行相矛盾(经理的读者调用方使用相同的中性形状).
             logger.warning("[WeChat] inbound image skipped by download guard, message_id=%s", message_id)
             return None
         decrypted = _decrypt_aes_128_ecb(encrypted, aes_key)
@@ -1479,8 +1476,7 @@ class WechatChannel(Channel):
                 staged_file.update({"filename": path.name, "path": str(path), INBOUND_FILE_CLEANUP_KEY: partial(shutil.rmtree, path.parent)})
 
         try:
-            # 将写入排出后再发布其目录，即使工人
-            # 在将新路径还给事件循环之前已经取消。
+            # 将写入排出后再发布其目录，即使后台任务在将新路径还给事件循环之前已经取消。
             await await_drained(asyncio.to_thread(stage))
         except (Exception, asyncio.CancelledError):
             await cleanup_inbound_files([staged_file])

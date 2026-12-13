@@ -89,8 +89,7 @@ def get_sync_sessionmaker(url: str) -> sessionmaker[Session]:
     return sessionmaker(engine, expire_on_commit=False)
 
 
-# 现有内部呼叫者的相容性。新
-# 的共享商店使用上方的公用名。
+# 现有内部调用方的相容性。新的共享商店使用上方的公用名。
 _get_sessionmaker = get_sync_sessionmaker
 
 

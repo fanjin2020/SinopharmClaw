@@ -432,7 +432,7 @@ async def test_shutdown_awaits_staged_terminal_finalization_without_cancelling()
     record.task = asyncio.create_task(finalizer())
     try:
         await asyncio.wait_for(finalizer_started.wait(), timeout=1.0)
-        # 工人在推迟承诺之前先进入终点状态。
+        # 后台任务在推迟承诺之前先进入终点状态。
         record.status = RunStatus.success
         record.terminal_commit_pending = True
 

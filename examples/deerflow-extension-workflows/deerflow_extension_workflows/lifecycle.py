@@ -125,8 +125,7 @@ class Lifecycle:
         record["remaining_seconds"] = max(0, deadline.when() - asyncio.get_running_loop().time())
         record["budget_deadline"] = None
         await self.save(entry["owner"], record)
-        # 保持同一隔离工人/ JS 堆积。 在重放
-        # 闸门前没有代码。 仅暂停剩余行刑墙预算。
+        # 暂停期间保留原工作进程和 JavaScript 运行状态，恢复后从暂停位置继续计时。
         remaining = max(0, deadline.when() - asyncio.get_running_loop().time())
         deadline.reschedule(asyncio.get_running_loop().time() + max(0, record["pause_expires_at"] - time.time()))
         signals = [
@@ -156,8 +155,7 @@ class Lifecycle:
         return await self.control(payload, context, human=True)
 
     async def control(self, payload, context, *, human):
-        # 取消 HTTP 的要求在向现场工人发出信号之前，决
-        # 不能坚持一个持续的决定。 服务关闭也使这些任务耗尽。
+        # 请求取消后仍需把已持久化的决定送达工作进程，服务关闭前等待交付结束。
         task = asyncio.create_task(self.apply_control(copy.deepcopy(dict(payload)), context, human=human))
         self.admissions.add(task)
         task.add_done_callback(self.admission_finished)
@@ -220,7 +218,7 @@ class Lifecycle:
                 return {"run_id": run_id, "status": status}
             if not entry or record["status"] != ("waiting_approval" if human else "paused") or entry["cancel"].is_set():
                 raise ValueError("Live checkpoint unavailable; recover the workflow first after restart")
-            # 恢复保留的能力和这个打电话者的现场补助。
+            # 再次检查保留的执行能力和调用方当前的授权。
             async with asyncio.timeout(5):
                 await context.agent_runs.configuration_revision(assistant_ids=sorted(self.config["agents"]), durable=True)
             await self.check_configuration(entry)

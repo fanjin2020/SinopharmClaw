@@ -168,7 +168,7 @@ async def test_mint_installation_token_refreshes_expired_token(set_github_env: N
     transport = httpx.MockTransport(handler)
     async with httpx.AsyncClient(transport=transport) as client:
         t1 = await mint_installation_token(42, client=client)
-        # 空间很大，所以下一个电话应该重新点燃。
+        # 空间很大，所以下一个调用应该重新点燃。
         t2 = await mint_installation_token(42, client=client)
     assert t1 == "tok-1"
     assert t2 == "tok-2"
@@ -195,9 +195,7 @@ async def test_mint_installation_token_without_client(set_github_env: None) -> N
     transport = _make_token_transport(99)
     async with httpx.AsyncClient(transport=transport) as _:  # 假人，实际上没有使用
         pass
-    # 电话 mint_installation_token 调用将
-    # 创建自己的客户端， 但我们无法截取它。 相反，测试它是否通
-    # 过传输来与默认的传输工作 None - 这打中了真正的网络。
+    # 调用 mint_installation_token 调用将创建自己的客户端， 但我们无法截取它。 相反，测试它是否通过传输来与默认的传输工作 None - 这打中了真正的网络。
     # 我们在单位测试中跳过这个边缘。 带有明确客户
     # 端的测试覆盖了逻辑。 让我们只是验证函数签名是
     # correct.

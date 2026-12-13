@@ -125,11 +125,8 @@ async def _auto_create_postgres_db(url: str) -> None:
                 await conn.execute(text(f'CREATE DATABASE "{db_name}"'))
             logger.info("Auto-created PostgreSQL database: %s", db_name)
         except Exception as exc:
-            # 两次网关启动相同的缺失数据库，既达到了这个点，也只有一
-            # 次能够取胜。对于输家来说，数据库存在并且可以使用，所以
-            # 呼叫者的重试应该进行而不是启动失败。其他一切，包括“
-            # 不允许创建数据库”在内，都宣传没有被改变，因为一个
-            # CREATE DATABASE 失败不是掩盖失败的理由。
+            # 两次网关启动相同的缺失数据库，既达到了这个点，也只有一次能够取胜。对于输家来说，数据库存在并且可以使用，所以调用方的重试应该进行而不是启动失败。其他一切，包括“ 不允许创建数据库”在内，
+            # 都宣传没有被改变，因为一个 CREATE DATABASE 失败不是掩盖失败的理由。
             # 拖带错误导致这里。
             if not _is_duplicate_database_error(exc):
                 raise
@@ -208,11 +205,8 @@ async def init_engine(
         # UPG - AUTH_TEST_PLAN.md - 06。
         # ``synchronous=NORMAL`` 是安全而快的对
         # 接——只有 WAL 检查点边界的同音相接，而不是每次承诺相接。
-        # 我们还将 ``busy_timeout`` 扩展至30s。
-        # Python 的克立特3 驱动程序默认为5s, 即是暂时行争，
-        # 但跨过程的靴子太紧: 第二-N 网关程序可能需要等待， 而第一
-        # 运行 ``ALTER TABLE`` / ``CREATE TABLE``
-        # 则需要等待， 用于新的计划。 同样的扩展时段是。
+        # 我们还将 ``busy_timeout`` 扩展至30s。 Python 的克立特3 驱动程序默认为5s, 即是暂时行争， 但跨过程的初始化太紧: 第二-N 网关程序可能需要等待，
+        # 而第一运行 ``ALTER TABLE`` / ``CREATE TABLE`` 则需要等待， 用于新的计划。 同样的扩展时段是。
         # 镜像在 ``migrations/env.py::run_migrations_online``
         # 中由
         # alembic-spawned engine上，所以其连接行为相同。
@@ -245,14 +239,11 @@ async def init_engine(
 
     _session_factory = async_sessionmaker(_engine, expire_on_commit=False)
 
-    # 斯克马靴子( hybrid):
+    # 斯克马初始化( hybrid):
     #   - 空 DB - > create_all + alembic 邮票头
     #   - 遗产 DB -> create_all (仅基线表格， 回填+ alembic 邮票基线+升级头
-    #   - 已管理 - > alembic升级头并发: Postgres咨询锁
-    # true 跨进程。 SQLite 使用一个在程序内 asyncio.Lock
-    # 加30s PRAGMA busy_timeout (也设置在
-    # 了 alembic在 env.py 中的自身连接上) -- 多进程
-    # SQLite 靴子是最佳的，由 SQLite 的天然文件级写锁来封口。
+    # - 已管理 - > alembic升级头并发: Postgres咨询锁 true 跨进程。 SQLite 使用一个在程序内 asyncio.Lock 加30s PRAGMA
+    # busy_timeout (也设置在了 alembic在 env.py 中的自身连接上) -- 多进程 SQLite 初始化是最佳的，由 SQLite 的天然文件级写锁来封口。
     # 见 deerflow.persistence.bootstrap 全州机。
     from deerflow.persistence.bootstrap import bootstrap_schema
 
@@ -274,13 +265,9 @@ async def init_engine(
     except Exception as exc:
         if backend == "postgres" and _is_missing_database_error(exc):
             # 尚未创建的数据库 -- 试图自动创建， 然后重试。
-            # 任何其他的靴子陷阱故障都会被重新提出，没有被改变
-            # :a CREATE DATABASE )尝试会
-            # 用"已经存在"或"不允许创建数据库"来取而代之。
+            # 任何其他的初始化陷阱故障都会被重新提出，没有被改变 :a CREATE DATABASE )尝试会用"已经存在"或"不允许创建数据库"来取而代之。
             await _auto_create_postgres_db(url)
-            # 重建引擎以对抗现在已有的数据库。重建引擎 MUST
-            # 保持不变 connect_args,因此重
-            # 新试验的靴子在目标计划内着陆，而不是默认计划。
+            # 重建引擎以对抗现在已有的数据库。重建引擎 MUST 保持不变 connect_args,因此重新试验的初始化在目标计划内着陆，而不是默认计划。
             await await_drained(_engine.dispose())
             _engine = create_async_engine(
                 url,

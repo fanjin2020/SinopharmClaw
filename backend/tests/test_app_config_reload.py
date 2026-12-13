@@ -750,11 +750,9 @@ def test_get_app_config_keeps_persistence_runtime_singletons_when_checkpointer_u
 
 
 def test_get_app_config_does_not_reset_persistence_singletons_when_database_changes(tmp_path, monkeypatch):
-    # ``database`` 是一个重启需要的字段: ORM 引擎在启动时
-    # 就已经建成一次，并且从未在 config.yaml 编辑上重建。 重置
-    # 只可以在直播 ``postgres_schema`` 上同步检查器/
-    # 存储单通的更改会半缩放部署(新计划中的新检查站/存储表， ORM 行仍
-    # 在旧计划中),所以 ``database`` 更改必须触发 a NOT
+    # ``database`` 是一个重启需要的字段: ORM 引擎在启动时就已经建成一次，并且从未在 config.yaml 编辑上重建。 重置只可以在直播
+    # ``postgres_schema`` 上同步检查器/ 存储单通的更改会半缩放部署(新计划中的新检查点/存储表， ORM 行仍在旧计划中),所以 ``database`` 更改必须触发 a
+    # NOT
     # 部分重置 -- 操作员必须重新启动。
     config_path = tmp_path / "config.yaml"
     extensions_path = tmp_path / "extensions_config.json"

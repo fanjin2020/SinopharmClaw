@@ -261,9 +261,7 @@ describe("InputBox send gating (runs:create)", () => {
       throw new Error("composer form not rendered");
     }
     fireEvent.submit(form);
-    // PromptInput 通过微任务链(文件转换承诺)解
-    // 决提交问题，然后调用 onSubmit;冲出它，这样一
-    // 个被加起来的作曲家可以证明是火，这个测试是真正的后卫。
+    // PromptInput 通过微任务链(文件转换承诺)解决提交问题，然后调用 onSubmit;写回它，这样一个被加起来的作曲家可以证明是火，这个测试是真正的后卫。
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(onSubmit).not.toHaveBeenCalled();
   });

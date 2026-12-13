@@ -115,7 +115,7 @@ async def list_features(request: Request, config: AppConfig = Depends(get_config
         subagent_batches=SubagentBatchesFeature(
             # 保留历史 `enabled` 字段作为相容性
             # 别名，同时将读取的持久性与执行独立地暴露出来。
-            # 被拦截/残疾工人不得隐瞒可持久历史/出口。
+            # 被拦截/禁用后台任务不得隐瞒可持久历史/出口。
             enabled=subagent_batch_worker_running,
             repository_available=getattr(request.app.state, "subagent_batch_repo", None) is not None,
             worker_running=subagent_batch_worker_running,

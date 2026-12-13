@@ -392,8 +392,7 @@ def test_browser_stream_resolves_seed_and_navigate_urls_off_the_loop():
 
 
 def test_browser_stream_acquires_the_session_with_pinned_egress():
-    # 第一个呼叫者的发射选项粘接在会话的会话上，所以一个首
-    # 先打开它的活取取景器，没有后退代理，决不能发射克洛米。
+    # 第一个调用方的发射选项粘接在会话的会话上，所以一个首先打开它的活取取景器，没有后退代理，决不能发射克洛米。
     store = MagicMock()
     store.check_access = AsyncMock(return_value=True)
     store.get = AsyncMock(return_value={"thread_id": "thread-1", "user_id": "browser-user"})

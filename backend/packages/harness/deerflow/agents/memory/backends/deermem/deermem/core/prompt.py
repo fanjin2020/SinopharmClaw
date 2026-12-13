@@ -354,11 +354,8 @@ def _format_fact_line(fact: dict[str, Any]) -> str | None:
     category = str(fact.get("category", "context")).strip() or "context"
     confidence = _coerce_confidence(fact.get("confidence"), default=0.0)
     source_error = fact.get("sourceError")
-    # 这些字段是用户编辑的 POST / PATCH /api/memory,
-    # 导入后会变成 " 记忆 > 块的铅剂系统快取符。 把它们从" <
-    # /memory > /system-reminder " 这样的值中
-    # 逃出，无法关闭该字段， 并且将文本从用户管理的信任区中移出即取符后，
-    # 镜像 memory_update 迅速逃出#4028 #4060。
+    # 这些字段是用户编辑的 POST / PATCH /api/memory, 导入后会变成 " 记忆 > 块的主智能体系统快取符。 把它们从" < /memory >
+    # /system-reminder " 这样的值中逃出，无法关闭该字段， 并且将文本从用户管理的信任区中移出即取符后， 镜像 memory_update 迅速逃出#4028 #4060。
     # 引文= False:这些土地处于元素文字位置(绝不是属性值),因此只有
     # <、 >、 > 和 > 才能突出----离开 ' 和 " 事实未改变 "。
     content = html.escape(content, quote=False)
@@ -519,11 +516,8 @@ def format_memory_for_injection(
     if not memory_data:
         return ""
 
-    # 明确拒绝一条赤线: 活取 a ``str`` 产
-    # 生单字符， 将默默产生毫无意义的被冻结的字母集
-    # 并关闭保证， 而无需任何警告。 配置层的呼叫者会
-    # 通过 Pydantic (执行 ``list[str]``
-    # ), 因此这只守护公共帮助者表面。
+    # 明确拒绝一条赤线: 活取 a ``str`` 产生单字符， 将默默产生毫无意义的被冻结的字母集并关闭保证， 而无需任何警告。 配置层的调用方会通过 Pydantic (执行
+    # ``list[str]`` ), 因此这只守护公共帮助者表面。
     if isinstance(guaranteed_categories, str):
         raise TypeError("guaranteed_categories must be an iterable of strings, not a bare str")
     effective_guaranteed: frozenset[str] = frozenset(c.strip() for c in guaranteed_categories if isinstance(c, str) and c.strip()) if guaranteed_categories else frozenset()
@@ -611,8 +605,7 @@ def format_memory_for_injection(
         valid_facts = [f for f in facts_data if isinstance(f, dict) and isinstance(f.get("content"), str) and f.get("content", "").strip()]
 
         try:
-            # 一次得分，然后懒散地分散每个预算池。 在象征
-            # 性预算消费者阻止之前，不要运行全方位 MMR。
+            # 一次得分，然后懒散地分散每个预算池。 在令牌预算消费者阻止之前，不要运行全方位 MMR。
             relevance_ordered = bool(query and query.strip() and relevance_weight is not None)
             scores = {}
             if relevance_ordered:
@@ -679,22 +672,15 @@ def format_memory_for_injection(
                         use_tiktoken=use_tiktoken,
                     )
 
-            # QQ 释放出一个单"事实:" 一节 QQ
-            # 引分节分隔符是 NOT 嵌入到这里。 最终
-            # ``"\n\n".join(sections)``
-            # 用于区间间距的单一真理源，防止
-            # 前作的双向``\n\n`` 虫子，你这混蛋
+            # 释放出一个单"事实:" 一节   引分节分隔符是 NOT 嵌入到这里。 最终 ``"\n\n".join(sections)`` 用于区间间距的单一真理源，防止前作的双向``\n\n``
+            # 虫子，你这混蛋
             all_fact_lines = guaranteed_lines + regular_lines
             if all_fact_lines:
                 section_text = facts_header + "\n".join(all_fact_lines)
                 sections.append(section_text)
 
         except Exception:
-            # QQ 回退: 仅信任排名， 单一预算
-            # QQ 分区/保证路径中的任何出乎意料的错
-            # 误都不可完全阻止记忆注射。 回回原单行
-            # 道信任排名重用预过滤 ``valid_facts``,
-            # 所以我们不重做验证工作
+            # 回退: 仅信任排名， 单一预算   分区/保证路径中的任何出乎意料的错误都不可完全阻止记忆注射。 回回原单行道信任排名重用预过滤 ``valid_facts``, 所以我们不重做验证工作
             # 热回退道上。
             logger.warning(
                 "Memory injection: guaranteed-category path failed, falling back to confidence-only ranking",

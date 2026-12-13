@@ -125,8 +125,7 @@ test.describe("Thread list infinite scroll (issue #3482)", () => {
     // 请求”) 是一个纯粹的观察者， 并且永远不会干扰路由。
     let searchRequestCount = 0;
     page.on("request", (request) => {
-      // 存档-过滤列表直接使用网关。 SDK 呼叫者保留
-      // LangGraph 代理路径。 观察两个搜索传输。
+      // 存档-过滤列表直接使用网关。 SDK 调用方保留 LangGraph 代理路径。 观察两个搜索传输。
       if (
         request.method() === "POST" &&
         /^\/api\/(?:langgraph\/)?threads\/search$/.test(
@@ -158,8 +157,7 @@ test.describe("Thread list infinite scroll (issue #3482)", () => {
     await expect(page.getByTestId("chats-page-sentinel")).toHaveCount(0);
     await expect(page.getByTestId("chats-page-load-more")).toBeVisible();
 
-    // 给 IntersectionObserver 几帧，如果警卫退后，就会
-    // 出现不端行为。没有额外的 /threads/search 电话应该开火。
+    // 给 IntersectionObserver 几帧，如果警卫退后，就会出现不端行为。没有额外的 /threads/search 调用应该开火。
     await page.waitForTimeout(500);
     expect(searchRequestCount).toBe(baselineRequests);
 

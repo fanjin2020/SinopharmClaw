@@ -105,7 +105,7 @@ async def test_disable_cancels_pending_parked_claimed_and_group_but_not_other_ow
             assert (row.status, row.last_error, row.claim_token, row.attempts) == ("failed", "disabled_by_owner", None, 0)
         assert (await session.get(NotificationDeliveryRow, sent["id"])).status == "sent"
     assert {row["id"] for row in await deliveries.claim_due_deliveries(now=datetime.now(UTC), limit=20)} == {other_owner["id"], other_channel["id"]}
-    # 工人不能覆盖选择退出或重新排队。
+    # 后台任务不能覆盖选择退出或重新排队。
     row = await deliveries.mark_failed(claimed["id"], claim_token="old-claim", error="temporary", count_attempt=False)
     assert row["status"] == "failed"
 
@@ -207,7 +207,7 @@ async def test_worker_rechecks_policy_after_summary_await_and_before_channel_dow
     worker = NotificationDeliveryWorker(delivery_repo=deliveries, resolve_channel=lambda _: Channel(), resolve_notification_preferences=preferences.get, resolve_run_summary=summary)
     await worker._deliver(item)
     assert sends == []
-    # 被禁用收件者在频道返回前不坐以待毙。
+    # 被禁用收件者在通道返回前不坐以待毙。
     late = await enqueue(deliveries, suffix="late")
     worker = NotificationDeliveryWorker(delivery_repo=deliveries, resolve_channel=lambda _: None, resolve_notification_preferences=preferences.get)
     await worker._deliver(late)

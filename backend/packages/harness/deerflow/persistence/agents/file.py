@@ -264,8 +264,7 @@ def _stage_temp(target: Path, text: str, staged: list[Path]) -> Path:
     # os.linesep,因此 SOUL.md 和 config.yaml
     # 被登陆了Windows上 CRLF,而每个读者都看到了 LF.
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", newline="", dir=target.parent, suffix=".tmp", delete=False) as f:
-        # 写入前登记路径:失败 ``write`` 仍须到达
-        # 呼叫者的清理，或已上演的文件会泄露而无尝试和日志。
+        # 写入前登记路径:失败 ``write`` 仍须到达调用方的清理，或已上演的文件会泄露而无尝试和日志。
         path = Path(f.name)
         staged.append(path)
         f.write(text)

@@ -150,8 +150,7 @@ assert len(matches) == 1 and matches[0].line_number == 1
 assert truncated is False
 """
 
-    # 子进程期限会杀死并收获一个倒退的正则搜索，
-    # 而不是让一个不间断的工人在测试失败后跑去。
+    # 子进程期限会杀死并收获一个倒退的正则搜索， 而不是让一个不间断的后台任务在测试失败后跑去。
     result = subprocess.run([sys.executable, "-c", script, str(missing), str(present)], env=env, capture_output=True, text=True, timeout=10, check=False)
 
     assert result.returncode == 0, result.stderr

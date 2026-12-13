@@ -1030,7 +1030,7 @@ class MemoryUpdater:
         """Persist imported memory data via the injected storage."""
         if not isinstance(memory_data, dict):
             raise ValueError("memory_data")
-        # 替换进口不得将错误事实变为删除。
+        # 替换导入不得将错误事实变为删除。
         # 在宽大兼容性正常化之前验证， 或读取任何存储。
         raw_facts = memory_data.get("facts")
         if not isinstance(raw_facts, list) or any(not isinstance(fact, dict) or not isinstance(fact.get("content"), str) or not fact["content"].strip() for fact in raw_facts):
@@ -1260,8 +1260,7 @@ class MemoryUpdater:
                     agent_name=agent_name,
                     user_id=user_id,
                 )
-                # 如果盖子将刚加到(低信任度)的事实驱出，信号通过
-                # None,所以呼叫者不会报告一个被拖住的ID为:
+                # 如果盖子将刚加到(低信任度)的事实驱出，信号通过 None,所以调用方不会报告一个被拖住的ID为:
                 # "added".
                 stored = any(f.get("id") == fact_id for f in updated_memory["facts"])
                 return updated_memory, (fact_id if stored else None)
@@ -1900,17 +1899,14 @@ class MemoryUpdater:
         try:
             watermark_key = (thread_id, user_id, agent_name)
             if bypass_watermark:
-                # 紧急冲出: 全部取出带载子集。
+                # 紧急写回: 全部取出带载子集。
                 feed_messages = messages
             else:
                 feed_messages = self._feed_after_watermark(watermark_key, messages)
             if not feed_messages:
                 logger.debug("Memory update skipped: no new messages since watermark (thread=%s)", thread_id)
                 return True
-            # 水印后馈送上的再被检测到的信号，因此提取提示只
-            # 会让 LLM 的参考值变为实际所见。 录取时
-            # 间 ``signals`` (在 DeerMem
-            # 的完整交谈中被检测出)已经达到了目的背压。
+            # 水印后馈送上的再被检测到的信号，因此提取提示只会让 LLM 的参考值变为实际所见。 受理时间 ``signals`` (在 DeerMem 的完整交谈中被检测出)已经达到了目的背压。
             # 提示是一个软的下调， 不得将水印排除在外。
             feed_signals = detect_signals(feed_messages, patterns_dir=self._config.patterns_dir)
             # 法官 L3 的否决读取了整批，而不是提示窗口:跳
@@ -1989,10 +1985,7 @@ class MemoryUpdater:
             started = time.monotonic()
             try:
                 response = model.invoke(prompt, config=invoke_config)
-            # 故意比 `Exception` 要宽，所以提供
-            # 方呼叫的终端路径都无法观察。这是 NOT 关
-            # 于取消代理:这一整个方法运行在工人线程(防抖计
-            # 时器或执行器 `update_memory`
+            # 故意比 `Exception` 要宽，所以提供方呼叫的终端路径都无法观察。这是 NOT 关于取消代理:这一整个方法运行在工作线程(防抖计时器或执行器 `update_memory`
             # 卸载)上，取消等待方从不中断运行线程，因此,
             # `CancelledError` 报告无论从哪条
             # 路来说都没有任何代价——下面的钩子是非阻塞的提交。
@@ -2420,9 +2413,7 @@ class MemoryUpdater:
             normalized_content = raw_content.strip()
             fact_key = _fact_content_key(normalized_content)
             if fact_key is None:
-                # 空/ 白空只包含内容: 跳过它与上面
-                # 的非弦守护者一样， 而不是附加一个
-                # 违反非空- 内容的不变量的空白事实。
+                # 空/ 白空只包含内容: 跳过它与上面的非字符串守护者一样， 而不是附加一个违反非空- 内容的不变量的空白事实。
                 continue
             # 记住每个符合条件的替换对象的内容密钥， 即使
             # 它已经存在。 双切删除只有在后切换时才安全。

@@ -62,10 +62,8 @@ def test_factory_auto_with_sqlite_resolves_memory():
 
 
 def test_factory_auto_with_postgres_and_multi_worker_resolves_postgres_store(monkeypatch):
-    # 'auto' 分享 Postgres 状态， 只要 DB 是 Postgres,
-    # 即使只有一名工人: 一般的 K8s 案例是 N socks x 1
-    # 工人共享 DB, 而粘贴在 pod 工人的计数上会静静地禁用交叉 pod
-    # dedupe。 请参看 sible..._ 不论_ 工人的测试中记录的行为。
+    # 'auto' 分享 Postgres 状态， 只要 DB 是 Postgres, 即使只有一名工作进程: 一般的 K8s 案例是 N socks x 1 工作进程共享 DB, 而粘贴在
+    # pod 工作进程的计数上会静静地禁用交叉 pod dedupe。 请参看 sible..._ 不论_ 工作进程的测试中记录的行为。
     monkeypatch.setenv("GATEWAY_WORKERS", "2")
     app = _FakeApp("auto", "postgres")
     assert isinstance(make_inbound_dedupe_store(app), PostgresInboundDedupeStore)
@@ -145,8 +143,7 @@ def test_factory_warns_when_auto_resolves_memory_under_multi_worker(monkeypatch,
 def test_factory_warns_under_the_uvicorn_worker_fallback(monkeypatch, caplog):
     import logging
 
-    # 后端/ Dockerfile和脚本/ serve.sh 以没有 -- -- 工人开始乌
-    # 维克纳，所以 WEB_CONCURRENCY 是决定有多少进程共享没有去dupe状态的。
+    # 后端/ Dockerfile和脚本/ serve.sh 以没有 -- -- 工作进程开始乌维克纳，所以 WEB_CONCURRENCY 是决定有多少进程共享没有去dupe状态的。
     monkeypatch.delenv("GATEWAY_WORKERS", raising=False)
     monkeypatch.setenv("WEB_CONCURRENCY", "2")
     app = _FakeApp("memory", "sqlite")
@@ -159,9 +156,8 @@ def test_factory_warns_under_the_uvicorn_worker_fallback(monkeypatch, caplog):
 def test_factory_warns_when_an_unparsable_knob_hides_the_fallback_count(monkeypatch, caplog):
     import logging
 
-    # GATEWAY_WORKERS 发射装置上通过 " 不 " --
-    # -- 工人 " 的装置上从未达到乌维克纳，因此，在
-    # WEB_CONCURRENCY 仍然开始进程的同时，不能以单工身份报告部署情况。
+    # GATEWAY_WORKERS 发射装置上通过 " 不 " -- -- 工作进程 " 的装置上从未达到乌维克纳，因此，在 WEB_CONCURRENCY 仍然开始进程的同时，
+    # 不能以单工身份报告部署情况。
     monkeypatch.setenv("GATEWAY_WORKERS", "abc")
     monkeypatch.setenv("WEB_CONCURRENCY", "4")
     app = _FakeApp("memory", "sqlite")
@@ -186,8 +182,7 @@ def test_factory_prefers_the_documented_knob_when_both_are_set(monkeypatch, capl
 def test_factory_treats_a_blank_gateway_workers_as_unset(monkeypatch, caplog):
     import logging
 
-    # 命令 Compose 拼写为回退 ${GATEWAY_WORKERS:-1}
-    # ,所以输出出的一个空值表示"被打倒",而不是"没有工人".
+    # 命令 Compose 拼写为回退 ${GATEWAY_WORKERS:-1} ,所以输出出的一个空值表示"被打倒",而不是"没有工作进程".
     monkeypatch.setenv("GATEWAY_WORKERS", "   ")
     monkeypatch.setenv("WEB_CONCURRENCY", "3")
     app = _FakeApp("auto", "sqlite")
@@ -213,9 +208,7 @@ def _fake_session_factory(*, insert_rowcount: int = 1, execute_raises: BaseExcep
     """
     insert_result = MagicMock()
     insert_result.rowcount = insert_rowcount
-    # 真相取出(feelingone)是指键被接纳(新
-    # 交付或过期行被重新接纳); None 是指活相冲突
-    # (重复). 镜像 RETURNING 频道合同。
+    # 真相取出(feelingone)是指键被接纳(新交付或过期行被重新接纳); None 是指活相冲突 (重复). 镜像 RETURNING 通道合同。
     insert_result.fetchone.return_value = ("c",)
     session = AsyncMock()
     if execute_raises is not None:

@@ -172,7 +172,7 @@ async def test_manual_trial_does_not_consume_limit_and_deadline_prevents_admissi
         with pytest.raises(ScheduledTaskLimitsExhausted):
             await tasks.update("task", user_id="owner", updates={"status": "enabled"})
         assert (await tasks.get("task", user_id="owner"))["status"] == "completed"
-        # 由老作家所启用的一行在录取前仍可完成。
+        # 由老作家所启用的一行在受理前仍可完成。
         async with sf() as session:
             (await session.get(ScheduledTaskRow, "task")).status = "enabled"
             await session.commit()
@@ -292,7 +292,7 @@ async def test_notes_bounds_and_tool_quota_excludes_terminal_and_legacy_tasks(tm
             await tasks.append_standing_note("replacement", user_id="owner", origin_thread_id="origin", note="extra")
         with pytest.raises(ValueError, match="500"):
             await tasks.append_standing_note("replacement", user_id="owner", origin_thread_id="origin", note="x" * 501)
-        # 现有 REST 的来电者保留其不受限制的配额行为。
+        # 现有 REST 的调用方保留其不受限制的配额行为。
         await tasks.create(
             task_id="legacy",
             user_id="owner",
@@ -404,8 +404,7 @@ async def test_terminal_durable_result_wins_a_failed_takeover_race(tmp_path, dat
 
         class CompletionWinsTakeover(RunRepository):
             async def claim_for_takeover(self, selected_run_id, **kwargs):
-                # 另一工人在抢救快照和抢夺 CAS 之
-                # 间完成。 真正的仓库读到的是这一承诺。
+                # 另一后台任务在抢救快照和抢夺 CAS 之间完成。 真正的仓库读到的是这一承诺。
                 async with sf() as session:
                     row = await session.get(RunRow, selected_run_id)
                     row.status = "success"

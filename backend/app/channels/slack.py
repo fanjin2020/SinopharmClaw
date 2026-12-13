@@ -467,7 +467,7 @@ class SlackChannel(Channel):
             thread_ts=thread_ts,
             files=files,
             metadata={
-                # team_id 已经由呼叫者解决请求数据 team_id /team,其他事件组).
+                # team_id 已经由调用方解决请求数据 team_id /team,其他事件组).
                 "team_id": team_id,
                 "message_id": event.get("ts"),
                 "client_msg_id": event.get("client_msg_id"),

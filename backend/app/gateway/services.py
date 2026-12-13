@@ -287,9 +287,7 @@ async def _ensure_thread_metadata(
             # /threads/{id}/move — so the key must not persist either.
             if key not in (DEERFLOW_TRACE_METADATA_KEY, THREAD_PROJECT_METADATA_KEY)
         }
-        # 在输入(预定运行)中命名其会话的运行会创建它
-        # 的名称: 工人只在运行结束时复制了会话列表的标
-        # 题，并且一个服务器创建会话一旦存在就被列出。
+        # 定时任务可能在输入中给出会话标题。创建会话时保留该标题，避免后台生成的标题将其覆盖。
         run_input = (record.kwargs or {}).get("input")
         title = run_input.get("title") if isinstance(run_input, dict) else None
         existing = await thread_store.create(
@@ -565,9 +563,7 @@ def _strip_external_metadata_from_message_like(item: Any) -> Any:
     return {**item, "additional_kwargs": additional_kwargs}
 
 
-#:服务器拥有的由代表团领导的条目上的判定键:运
-# 行时被标记:执行证据(引用判决 PR2,接受
-# 核对表 PR4 ),一个:呼叫者绝对不能提供。
+# 委派结果只信任服务端写入的执行证据。客户端提交的同名字段不能作为任务已完成的依据。
 _SERVER_OWNED_DELEGATION_VERDICT_KEYS = frozenset({"receipt_verdict", "acceptance_verdict"})
 
 
@@ -604,9 +600,7 @@ def _normalize_input_messages(
         try:
             message = convert_to_messages([item])[0]
         except (ValueError, TypeError, NotImplementedError, KeyError, AttributeError) as exc:
-            # LangChain 错误可能包含完整的呼叫者消息。 其消息验证者为一些
-            # 错误的字段而提出 AttributeError, e.g. a
-            # string ``tool_calls`` on a AI message.
+            # LangChain 的异常可能包含整条原始消息。验证失败时只返回固定提示，避免把用户输入写入错误详情。
             raise HTTPException(
                 status_code=400,
                 detail=f"Invalid message at {location}[{index}]",
@@ -622,8 +616,7 @@ def _normalize_input_messages(
     return converted
 
 
-#:只有国家频道的服务器写作。 ``goal_outcome``
-# 是“目标达到”:记录清除满意目标写作。一个呼叫者副本会伪造一个。
+# 以下状态只能由服务端写入。例如 goal_outcome 表示目标已经完成，客户端不能据此自行结束任务。
 SERVER_OWNED_STATE_CHANNELS = frozenset({"sandbox", "thread_data", "viewed_images", "goal_outcome"})
 
 
@@ -896,7 +889,7 @@ _CONTEXT_CONFIGURABLE_KEYS: frozenset[str] = frozenset(
     }
 )
 
-# 钥匙只为内部认证的呼叫者调度器道)而获得。
+# 这些调度字段只接受已通过内部认证的调用方传入。
 # ``interaction_mode`` 和 ``non_interactive`` 控制澄清的可用性;
 # 任意 HTTP / IM 客户不得强迫自主执行。
 _CONTEXT_INTERNAL_CALLER_KEYS: frozenset[str] = frozenset({"interaction_mode", "non_interactive"})
@@ -942,23 +935,15 @@ _SERVER_OWNED_RUNTIME_CONTEXT_KEYS: frozenset[str] = (
 # ``runtime.context``),从不进入 ``config['configurable']``。
 # 这些由工具和中间软件从 ``runtime.context`` 并且没有理由生活
 # ``configurable`` ——和 ``configurable`` 持续在检查点，所以，我说
-# 保存诸如 ``github_token`` 等
-# 秘密，避免在检查点商店中写出一个短命的安装符。
-#
+# 保存诸如 ``github_token`` 等密钥，避免在检查点商店中写出一个短命的安装符。
 #   ``github_token`` -由 GitHub 道机
 #                              所铸造的App安装符;bash工具将其曝光为 ``GH_TOKEN``
 #                              / ``GITHUB_TOKEN`` 等
 #                              ``gh`` 和 ``git`` 推为bot,而不是主机用户。
-#   ``disable_clarification`` ——为非互
-#                              动性频道 GitHub Webhook 设置，故
-#                              ClarificationMiddleware 为入场取胜而不用死跑道。
-#
-#   ``channel_name`` -互动策略使用的可信赖的频道身份。
-#
-# 这些由频道运行的政策 ``ChannelManager._apply_channel_policy``
-# 和 ``app.gateway.github.run_policy``
-# 制成的服务器侧面，通过内部认证的请求频道到达网关，因此它们也只属于内部范
-# 围——见:data: `_INTERNAL_ONLY_CONTEXT_KEYS`.
+# ``disable_clarification`` ——为非互动性通道 GitHub Webhook 设置，故 ClarificationMiddleware 为入场取胜而不用死跑道。
+# ``channel_name`` -互动策略使用的可信赖的通道身份。
+# 这些由通道运行的政策 ``ChannelManager._apply_channel_policy`` 和 ``app.gateway.github.run_policy``
+# 制成的服务器侧面，通过内部认证的请求通道到达网关，因此它们也只属于内部范围——见:data: `_INTERNAL_ONLY_CONTEXT_KEYS`.
 _CONTEXT_RUNTIME_ONLY_KEYS: frozenset[str] = frozenset({"github_token", "disable_clarification", "channel_name"})
 
 # 公共运行控制通过 body.context 接受，而不是 body.config.
@@ -1075,9 +1060,7 @@ def merge_run_context_overrides(config: dict[str, Any], context: Mapping[str, An
                 configurable.setdefault(key, context[key])
             if isinstance(runtime_context, dict):
                 runtime_context.setdefault(key, context[key])
-    # 明确选择属于这一运行，绝不是检查点默认。
-    # 在组装过程中和在儿童发送时，对经认证的身份
-    # 授权使用模型。这些字段没有给予额外权限。
+    # 明确选择属于这一运行，绝不是检查点默认。 在组装过程中和在子运行发送时，对经认证的身份授权使用模型。这些字段没有给予额外权限。
     for key in _MODEL_SELECTION_CONTEXT_KEYS:
         if key in context:
             value = context[key]
@@ -1087,9 +1070,7 @@ def merge_run_context_overrides(config: dict[str, Any], context: Mapping[str, An
                 runtime_context[key] = value
     if "model_selection_requested" in context and (context.get("model_name") != context["model_selection_requested"] or not isinstance(runtime_context, dict) or runtime_context.get("model_name") != context["model_selection_requested"]):
         raise HTTPException(status_code=400, detail="model_selection_requested must match model_name in context.")
-    # 仅以上下文为主的键(密/运行时旗))只降落于 ``config['context']``
-    # ——从不登陆 ``configurable``
-    # (在检查点中坚持),并且只降落于内部的来电者，唯一合法的生产者。
+    # 密钥和仅在本轮生效的开关只放入 context，避免进入可能持久化的 configurable。
     if internal:
         for key in _CONTEXT_RUNTIME_ONLY_KEYS:
             if key in context and isinstance(runtime_context, dict):
@@ -1136,10 +1117,7 @@ def inject_authenticated_user_context(
     Values copied through the free-form RunnableConfig are always cleared.
     """
 
-    # --- 服务器拥有的授权和沙箱生命周期身份字段 -- -- 从两个
-    # 配置部分清除任何客户端预设的值， 然后写权威值 is_internal。
-    # 这在 ALL 早期返回之前运行， 这样即使 user_id
-    # -is- None路径都会得到定义值 is_internal。
+    # 清除客户端填写的身份和沙箱归属字段，再以服务端认证结果重建运行上下文。
     runtime_context = config.setdefault("context", {})
     if not isinstance(runtime_context, dict):
         raise TypeError("run context must be a mapping")
@@ -1150,13 +1128,8 @@ def inject_authenticated_user_context(
         for key in _SERVER_OWNED_RUNTIME_CONTEXT_KEYS:
             configurable.pop(key, None)
     auth_source = getattr(getattr(request, "state", None), "auth_source", None)
-    # ``user_id`` 是服务器拥有的 EXTERNAL 呼叫器:
-    # 它现在选择了用户的认证用户范围 MCP 的用户授权注射，所以
-    # 客户端的值决不能在低于任何早期返回的情况下存活下来——在这里擦除
-    # 并只从 ``request.state.user`` 恢复。
-    # 内部呼叫器 IM 频道调度器是故意的例外:它们认证了自己的端口。
-    # 用户和在运行上下文中提供该身份 PR #
-    # 3294,下面的内部作用分支保留该身份。
+    # 外部请求的 user_id 决定凭据与个人存储的归属，始终取自当前认证账号。
+    # 内部通道可代已验证的账号运行，代理身份由下方的内部调用分支处理。
     user = getattr(getattr(request, "state", None), "user", None)
     if auth_source != AUTH_SOURCE_INTERNAL and getattr(user, "system_role", None) != INTERNAL_SYSTEM_ROLE:
         runtime_context.pop("user_id", None)
@@ -1217,12 +1190,8 @@ def resolve_agent_factory(assistant_id: str | None):
     return assemble_lead_agent
 
 
-# 铅代理重现预算限制。 网关必须 NOT 信任客户端提供的
-# ``recursion_limit`` 逐字记录:任意大值允许一次运行执行未约束
-# LangGraph 超步(每个超步至少一个 LLM ), 允许运行
-# API 成本 / DoS. ``_DEFAULT_RECURSION_LIMIT``
-# 是应用程序配置无法被装入时的回退。 正常服务器默认和硬
-# 上限可配置于 ``AppConfig.recursion_limit`` 和
+# 网关按部署配置限制主智能体的最大步数，防止客户端自行提高运行上限。
+# 默认值和上限分别由 AppConfig 的运行步数配置决定。
 # ``AppConfig.max_recursion_limit``.
 _DEFAULT_RECURSION_LIMIT = 100
 _DEFAULT_MAX_RECURSION_LIMIT = 1000
@@ -1369,21 +1338,14 @@ def build_run_config(
     channel runs send no ``recursion_limit`` unless their session config or
     channel policy sets one, so they get the same configured default here.
     """
-    # 铅代理再现预算(仅指铅图的 LangGraph 超步): 独
-    # 立于子智能体深度: a `task()` 调度在 ONE 内
-    # 部运行整个子智能体铅代理工具-节点步骤， 子智能体通过
-    # `subagents.max_turns` 执行自己的限制。 不要
-    # 将本预算与通用子智能体 ' s max_turns 相混淆。
+    # 此限制只计算主图的 LangGraph 执行步数。子智能体另有自己的预算。
     default_recursion_limit, max_recursion_limit = _resolve_gateway_recursion_limits()
     config: dict[str, Any] = {"recursion_limit": default_recursion_limit}
     if request_config:
         caller_configurable = request_config.get("configurable")
         if caller_configurable is not None and not isinstance(caller_configurable, Mapping):
             raise ValueError("request config 'configurable' must be a mapping or null.")
-        # LangGraph 0.6. 0. 0. 0 引入了 ``context``,
-        # 作为传递线程级数据的优先方式， 并拒绝包含 ``configurable``
-        # 和 ``context`` 的请求。 如果呼叫者已经发送 ``context``,
-        # 请尊重它并跳过我们自己的 ``configurable`` dict。
+        # LangGraph 使用 context 传递本轮上下文。兼容旧调用时也要为框架保留 configurable 所需的字段。
         if "context" in request_config:
             if "configurable" in request_config:
                 logger.warning(
@@ -1395,24 +1357,15 @@ def build_run_config(
             if context_value is None:
                 context = {}
             elif isinstance(context_value, Mapping):
-                # 电话源源 ``__`` 提供-prefixed 键:这
-                # 些是电源的私人跑线通道(技能秘密来源、活动机密集、运
-                # 行日记)。 电话源不能播种并伪造内部状态 e.g。 假
-                # 的(98730)。 否则，电源将绕过电源
-                # ``__slash_skill_secret_source``。
-                # 技能启用/ ALLLIS/ 声明门#3938。 合法
-                # 的呼叫键 ``secrets``, ``user_id``,
-                # 模型覆盖) 从未使用过 ``__`` 前缀。
+                # 过滤客户端传入的双下划线私有字段，避免伪造运行时能力或绕过技能授权。
+                # 普通业务参数仍按下面的公开字段规则传递。
                 context = {key: value for key, value in context_value.items() if not (isinstance(key, str) and key.startswith("__"))}
             else:
                 raise ValueError("request config 'context' must be a mapping or null.")
             context["thread_id"] = thread_id
             config["context"] = context
-            # 检查点存储器总是通过可配置的"(" thread_id ")"来
-            # 表示范围，无论呼叫者是否通过上下文(" e.g ")来驱动跑道。
-            # 请求范围机密， #3861. thread_id 来
-            # 源于 URL 路径，而不是调用者配置， 因此在此镜
-            # 像，同时保留有秘密的上下文密钥， 使其不可用来配置。
+            # 检查点存储固定使用 configurable 中的 thread_id 定位会话。
+            # 两个配置位置都使用 URL 中已验证的会话标识，避免历史读取和当前运行指向不同会话。
             config["configurable"] = {"thread_id": thread_id}
         else:
             configurable = {"thread_id": thread_id}
@@ -1463,11 +1416,8 @@ def build_run_config(
             external_values.pop(INTERNAL_CHECKPOINT_MODE_KEY, None)
 
     if metadata:
-        # 被合并到副本上: 配置 ['" 元数据 ""是和呼叫
-        # 者的 body.config ["元数据"] (在副
-        # 本引用上方的通过) 相同的命令对象， 并进行现场更新，
-        # 将服务器上印有的密钥 - 微量ID - 写入请求
-        # 机构， 并且作为运行的 kwargs 被坚持和回放。
+        # 被合并到副本上: 配置 ['" 元数据 ""是和调用方的 body.config ["元数据"] (在副本引用上方的通过) 相同的命令对象， 并进行现场更新， 将服务器上印有的密钥 -
+        # 微量ID - 写入请求机构， 并且作为运行的 kwargs 被坚持和回放。
         existing_metadata = config.get("metadata")
         merged_metadata = dict(existing_metadata) if isinstance(existing_metadata, dict) else {}
         merged_metadata.update(metadata)
@@ -1562,8 +1512,7 @@ def _build_state_accessor_graph(agent_factory: Any, config: dict[str, Any]) -> A
 
         return unwrap_agent_graph(agent_result)
     except Exception:
-        # 定制工厂必须保持工作，
-        # 即使进口铅组装类型失败。
+        # 自定义工厂可以独立工作。主智能体的组装类型导入失败时，仍允许按原约定调用自定义工厂。
         return agent_result
 
 
@@ -1706,8 +1655,7 @@ def build_checkpoint_state_accessor(
         )
     except Exception:
         if ctx.checkpoint_channel_mode != "full":
-            # 三角洲物质化需要图的通道表。 没
-            # 有退化路径。 视厂故障情况而定。
+            # 还原增量检查点需要图中各通道的定义。缺少定义时不能把不完整的状态当作完整历史返回。
             raise
         # 全模检查点载体完成 channel_values:可降
         # 解为生检查点存储器读取状态端点，能活过一个破碎智能体
@@ -2069,7 +2017,7 @@ async def _load_scope_agent_config(
     if not assistant_id or assistant_id == _DEFAULT_ASSISTANT_ID:
         return None
     try:
-        # 来电者所发的"通" ``agent_name`` 到此未验证。
+        # agent_name 可能来自请求中的配置或上下文，规范化名称前先验证类型。
         if not isinstance(assistant_id, str):
             raise ValueError("agent_name must be a string")
         normalized = assistant_id.strip().lower().replace("_", "-")
@@ -2283,16 +2231,8 @@ async def start_run(
     owner_user_id = get_trusted_internal_owner_user_id(request)
     # 无国籍的跑出终点在请求中 thread_id,所以
     # @require_permission(owner_check=True) decorator -- which resolves ownership
-    # 无法保护它们。 在此执行会话所有权， 在创建任何运行之前， 因此
-    # 一个用户不能开始运行( 或读 /wait 检查点从) 另一个用
-    # 户的运行会话。 缺少行( 自动创建临时会话 ) 和 NULL —
-    # — 拥有行( 共享/ 预自动数据) ), 只能通过
-    # check_access 继续访问。 拒绝使用已经为另一个用户所有的会话。
-    # 404,匹配 thread_runs.py 的反
-    # 点记行为。 内部通道运行代表X- DeerFlow
-    # -Owner-User-Id所携带的连接所有者
-    # 行事，因此它们被范围到该所有者身上而不是绕过检查—
-    # —一个被泄露的内部标志不得允许交叉用户会话访问。
+    # 在创建运行记录前校验会话归属，覆盖不经过会话路径参数校验的入口。
+    # 无权访问的会话同样返回 404，避免泄露其是否存在。
     user = getattr(request.state, "user", None)
 
     async def thread_access_allowed() -> bool:
@@ -2306,9 +2246,7 @@ async def start_run(
             require_existing=require_existing_thread,
         )
         if not allowed and owner_user_id and getattr(user, "system_role", None) == INTERNAL_SYSTEM_ROLE:
-            # 频道工作人员也可以为在被信任头 e.g
-            # 中被命名的连接所有者代理。 声称其真实
-            # 所有者拥有一个遗留的默认拥有频道会话。
+            # 已认证的通道服务可以使用可信请求头中标记的连接所有者身份。
             allowed = await run_ctx.thread_store.check_access(
                 thread_id,
                 owner_user_id,
@@ -2322,12 +2260,10 @@ async def start_run(
     owner_context_token = set_current_user(SimpleNamespace(id=owner_user_id)) if owner_user_id else None
     try:
         is_internal_caller = getattr(getattr(request, "state", None), "auth_source", None) == AUTH_SOURCE_INTERNAL
-        # 即使恢复优先，也验证，因此，被忽略的投入似乎
-        # 不能作为未加控制的运行中审计数据被承认或持续。
+        # 即使恢复命令优先，也要验证同时提交的输入，防止无效内容进入审计记录。
         normalized_input = normalize_input(body.input, trusted_internal=is_internal_caller)
-        # 冷解析度导入铅- 剂堆栈。 使用组装池，
-        # 导入锁服务员不能饿死不相关的默认执行工作。
-        # 在录入前保留此功能， 因此导入失败不能创建运行。
+        # 首次解析工厂会加载主智能体及其依赖。交给专用线程池处理，以免导入锁阻塞其他请求。
+        # 先解析工厂再创建运行记录，避免导入失败时留下无法执行的任务。
         agent_factory = await run_assembly(resolve_agent_factory, body.assistant_id)
         admitted_origin = evidence_origin or ("unknown" if is_internal_caller else "interactive")
         if admitted_origin not in EVIDENCE_ORIGINS:
@@ -2336,28 +2272,16 @@ async def start_run(
         if command and command.get("resume") is not None:
             graph_input = Command(resume=command["resume"])
         else:
-            # LangGraph 继续等待与 None 一起工作;______开始新投入。
+            # 传入 None 表示让 LangGraph 继续待处理的工作。空字典会开启一次新输入。
             graph_input = normalized_input if body.input is not None else None
-        # 将幂等性身份保存在呼叫者前的印花形状中。键盘重试
-        # 可以再使用运行，即使其存储的运行输入有Gateway
-        # 发行的ID,而旧的无ID运行记录仍然可比。
+        # 在网关补齐消息 ID 前计算幂等标识，使同一请求的重试能匹配已保存的运行记录。
         request_input = _canonical_run_record_input(body.input, graph_input) if idempotency_key else None
         knowledge_default_request_hash = hashlib.sha256(json.dumps(request_input, sort_keys=True, ensure_ascii=False).encode()).hexdigest() if idempotency_key else None
         if isinstance(graph_input, dict):
             graph_input = _assign_missing_run_input_message_ids(graph_input, thread_id=thread_id, idempotency_key=idempotency_key)
-        # deerflow_trace_id 是服务器发行的，所以在信任边界处将呼
-        # 叫者值替换在这里。 body.metadata 叉入了两种方式 -- --
-        # 通过 build_run_config 被转换为配置["元数据],运行
-        # 工人再贴出",通过 create_or_reject 被转换为运行记录，运
-        # 行 API 对运行记录进行逐字回放。 下游，只有第一个被覆盖，所以如此。
-        # 运行记录是坚持伪造的标识，与响应头，
-        # 日志和检查点不相符的一个表面。
-        # 调用者自己的元数据密钥被保存下来。
-        # deerflow_origin 也是服务器拥有的:只有服务器侧出
-        # request.state.run_origin 或内部频道调用
-        # 器可以设置，两者元数据叉都将任何客户端副本。 build_run_config
-        # 将 body.config [""元数据]合并入活
-        # 配置中，所以下面的第二个流行是将活运行配置中一个伪造值保存在外的。
+        # 跟踪标识由服务端生成。运行配置和持久化记录都从这里读取元数据，必须在分流前替换客户端提供的同名字段。
+        # 这样响应头、日志和检查点引用同一标识。其余业务元数据仍然保留。
+        # 运行来源仅接受服务端标记或可信内部通道。构建配置后还要清除客户端在嵌套元数据中填写的来源。
         origin = resolve_request_origin(request, body.metadata)
         run_metadata = _admit_scheduler_metadata(body.metadata, trusted=scheduled_task_runtime is not None)
         run_metadata.pop(DEERFLOW_ORIGIN_KEY, None)
@@ -2368,7 +2292,7 @@ async def start_run(
         try:
             config = build_run_config(thread_id, body.config, run_metadata, assistant_id=body.assistant_id)
         except ValueError as exc:
-            # 仅为呼叫者自己的配置部分或 assistant_id 而起。
+            # 此处只把调用方提交的配置或智能体标识错误转换为请求错误。
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         if isinstance(config.get("metadata"), dict):
             config["metadata"] = _admit_scheduler_metadata(config["metadata"], trusted=scheduled_task_runtime is not None)
@@ -2377,14 +2301,12 @@ async def start_run(
                 config["metadata"][DEERFLOW_ORIGIN_KEY] = origin
         await apply_checkpoint_to_run_config(config, body=body, thread_id=thread_id, request=request)
 
-        # 合并 DeerFlow - 特定上下文覆盖到两个上下文 ``configurable`` 和 ``context``.
-        # 电话 ``context`` 字段是自定义的带 Langgraph-compat 层的扩展智能体配置( E)
-        # model_name, thinking_enabled, 等). 互联网档案馆的存檔，存档日期2013-12-21..
-        # 仅转发与代理相关的密钥。未知密钥 e.g. thread_id 被忽略。
+        # 将兼容接口中的智能体选项同步到 configurable 和 context。
+        # 请求中的 context 用来传递本次运行的智能体选项，例如思考模式。
+        # 只转发允许的选项，忽略客户端传入的 thread_id 等内部字段。
         merge_run_context_overrides(config, getattr(body, "context", None), internal=is_internal_caller)
         if not is_internal_caller:
-            # ``body.config`` 是免费形式，并逐字复制由
-            # ``build_run_config`` 来进行。刷取被偷运到那里的只内部的密钥。
+            # 调用方可以自由填写 body.config，进入运行前必须再次剔除保留字段。
             strip_internal_context_keys(config)
 
         replay_kind = run_metadata.get("replay_kind")
@@ -2394,11 +2316,7 @@ async def start_run(
         current_message_has_scope = current_human_message is not None and KNOWLEDGE_SCOPE_KEY in current_human_message.additional_kwargs
         replay_requires_scope_recovery = graph_input is None or isinstance(graph_input, Command) or (isinstance(target_message_id, str) and bool(target_message_id) and (replay_kind != "edit" or not current_message_has_scope))
         is_human_input_response = current_human_message is not None and "human_input_response" in current_human_message.additional_kwargs
-        # 澄清和编辑-重播消息可能有意替换源范围。
-        # 如果客户端中的任何一位忽略了当前选择者快照，
-        # 则继承源范围的权威，而不是将运行范围扩
-        # 大到每个操作员批准的数据集。其他重播路径总
-        # 是使用服务器恢复，而不管客户端输入与否。
+        # 澄清或编辑重放时允许明确指定新的知识范围。未指定时才按保存的检查点恢复。
         is_scope_recovery = replay_requires_scope_recovery or (is_human_input_response and not current_message_has_scope)
         recovery_checkpoint: dict[str, Any] = {}
         if graph_input is None:
@@ -2414,20 +2332,41 @@ async def start_run(
             if is_scope_recovery
             else None
         )
-        # 匹配铅-剂组装:运行时上下文会覆盖可配置的。
-        # 年长 API /频道呼叫者可以通过上下文命名智能体，同
-        # 时保留 lead_agent 作为他们的路由助理 ID.
+        # 与主智能体组装时的优先级保持一致，context 中的同名值覆盖 configurable。
+        # 旧版接口和消息通道可能仍以 lead_agent 为入口，在上下文中单独指定智能体。
         scope_runtime_config = dict(config.get("configurable") or {})
         if isinstance(config.get("context"), dict):
             scope_runtime_config.update(config["context"])
         scope_assistant_id = scope_runtime_config.get("agent_name") or _DEFAULT_ASSISTANT_ID
+        # 在知识范围、数据库读取器和历史权限快照确定前，统一决定本轮使用的智能体。
+        preferences = await _load_browser_run_preferences(request, user)
+        dispatch_choice = None
+        if (
+            user is not None
+            and getattr(request.state, "auth_source", None) == AUTH_SOURCE_SESSION
+            and not scope_runtime_config.get("is_bootstrap")
+            and not is_scope_recovery
+            and not target_message_id
+            and not is_human_input_response
+            and not scheduled_task_runtime
+            and not getattr(body, "conversation_references", None)
+            and current_human_message is not None
+        ):
+            from app.gateway.dispatching.runtime import admit
+
+            locked = scope_assistant_id if scope_assistant_id != _DEFAULT_ASSISTANT_ID else ""
+            dispatch_choice = await admit(request, current_human_message, thread_id, locked, preferences=preferences)
+            if dispatch_choice and dispatch_choice.reference and not locked and body.assistant_id in (None, _DEFAULT_ASSISTANT_ID):
+                scope_assistant_id = dispatch_choice.reference
+                for container in ("configurable", "context"):
+                    config.setdefault(container, {})["agent_name"] = scope_assistant_id
+                scope_runtime_config["agent_name"] = scope_assistant_id
         requested_assignment = assigned_agent_id(custom_agent_name(body.assistant_id))
         if requested_assignment and requested_assignment != assigned_agent_id(scope_assistant_id):
             raise HTTPException(status_code=422, detail="分配的智能体与会话配置不一致")
         if scope_runtime_config.get("is_bootstrap") and assigned_agent_id(scope_assistant_id):
             raise HTTPException(status_code=422, detail="已分配的智能体应通过正常会话启动")
-        # 靴子装配故意不装入智能体配置:新智能体可能还不
-        # 存在并 setup_agent 创建了它的定义。
+        # 新智能体在初始化阶段可能尚未创建，等 setup_agent 写入定义后再读取配置。
         agent_config = (
             await _load_scope_agent_config(
                 assistant_id=scope_assistant_id,
@@ -2436,9 +2375,8 @@ async def start_run(
             if not scope_runtime_config.get("is_bootstrap")
             else None
         )
-        # 即使智能体最初没有约束，也要保留默认前的
-        # 身份:添加默认时决不能拒绝已经接受的重试。
-        # 持久投入仍然暴露出最初接受的范围。
+        # 先保存套用默认值之前的请求标识。后续修改智能体默认知识范围时，已受理的相同请求仍可幂等重试。
+        # 持久化输入仍保留请求受理时实际采用的知识范围。
         accepts_knowledge_default = not is_scope_recovery and not current_message_has_scope and knowledge_default_request_hash is not None
         admitted_knowledge_scope = admit_message_knowledge_scope(
             scope_graph_input,
@@ -2461,12 +2399,8 @@ async def start_run(
         if internal_owner_user is None and owner_user_id == AUTH_DISABLED_USER_ID and is_auth_disabled():
             internal_owner_user = get_auth_disabled_user()
         if getattr(internal_owner_user, "disabled", False):
-            # 调度器的在发(和 MCP 任务-事件交付)中
-            # 编织了跳过 AuthMiddleware,内
-            # 地悬浮门的住地。在运行中录入#3462空档3
-            # 时重新刷回:一个残疾的主人的出现在这里失败了，
-            # 而不是驾驶智能体。 调度器记录了这个情况。
-            # 拒绝为事件发射出错。
+            # 定时任务和 MCP 事件可在进程内直接启动运行，绕过常规认证中间件。这里再次检查所属账号，已禁用时停止执行。
+            # 调度器会把拒绝原因记录为本次任务未能启动的原因。
             from app.gateway.auth.errors import AuthErrorCode, AuthErrorResponse
 
             raise HTTPException(
@@ -2480,7 +2414,6 @@ async def start_run(
             request_context=getattr(body, "context", None),
         )
 
-        preferences = await _load_browser_run_preferences(request, user)
         if preferences is not None:
             if preferences.run_max_steps is not None:
                 config["recursion_limit"] = min(preferences.run_max_steps, _resolve_max_recursion_limit())
@@ -2495,7 +2428,13 @@ async def start_run(
             await authorize_history(thread_id, str(data_actor.id))
             if getattr(agent_config, "database_source_ids", None) and getattr(getattr(agent_config, "database_capabilities", None), "data_query", True):
                 guarded_actor = str(data_actor.id)
-                run_ctx = replace(run_ctx, hr_database_reader=_prepare_hr_database_reader(scope_assistant_id, guarded_actor, thread_id))
+                reader = _prepare_hr_database_reader(scope_assistant_id, guarded_actor, thread_id)
+                if dispatch_choice and dispatch_choice.agent:
+                    if dispatch_choice.app != getattr(agent_config, "_application_id", None):
+                        raise HTTPException(409, "智能体所属应用发生变化，请重新提问")
+                    # 调度结果只随本次服务端读取器传入，客户端无法通过上下文伪造技能授权。
+                    reader.dispatch_selection = dispatch_choice
+                run_ctx = replace(run_ctx, hr_database_reader=reader)
 
         if scheduled_task_runtime is not None:
             run_ctx = replace(run_ctx, scheduled_task_runtime=dict(scheduled_task_runtime))
@@ -2720,12 +2659,8 @@ async def start_run(
                     thread_id=thread_id,
                     assistant_id=body.assistant_id,
                 )
-                # 严格呼叫者可能在同时删除之前会话，
-                # 并同时删除它检查点。 在永
-                # 久接纳前立即重新检查。 删除路径
-                # 持有持久线程操作保留， 因此在
-                # 此之后， 运行或删除获胜。 它们
-                # 无法在工人中间成功网关人)。
+                # 严格调用方可能在同时删除之前会话， 并同时删除它检查点。 在永久接纳前立即重新检查。 删除路径持有持久线程操作保留， 因此在此之后， 运行或删除获胜。 它们
+                # 不同网关进程也必须互斥，防止并发请求同时通过检查。
                 if require_existing_thread and not await thread_access_allowed():
                     raise HTTPException(status_code=404, detail=f"Thread {thread_id} not found")
                 admission_run_id = str(uuid.uuid4())
@@ -2755,10 +2690,8 @@ async def start_run(
                         body.assistant_id,
                         on_disconnect=disconnect,
                         metadata=run_metadata,
-                        # 坚持由编辑后复制的配置:运行记录被写到
-                        # runs.kwargs_json 并被运行 API 所回放，
-                        # 因此请求范围的秘密#3861或客户提示不得随行。
-                        # 上面的活化配置保存着它们，以进行实际运行。
+                        # 坚持由编辑后复制的配置:运行记录被写到 runs.kwargs_json 并被运行 API 所回放， 因此请求范围的密钥#3861或客户提示不得随行。
+                        # 本轮执行仍使用上面构造的完整配置。
                         kwargs={
                             "input": run_record_input,
                             **({"knowledge_default_request_hash": knowledge_default_request_hash} if accepts_knowledge_default else {}),
@@ -2771,8 +2704,8 @@ async def start_run(
                         user_id=owner_user_id,
                         idempotency_key=idempotency_key,
                         evidence_origin=admitted_origin,
-                        # 冠名智能体密钥，不是路由化名或显示名称。
-                        # 拖鞋和未解决的遗留身份留下只读。
+                        # 使用智能体的规范标识，显示名称或路由别名不能作为授权依据。
+                        # 初始化中的智能体和无法确认身份的旧记录只允许读取。
                         evidence_agent_id=(None if scope_runtime_config.get("is_bootstrap") else (_DEFAULT_ASSISTANT_ID if scope_assistant_id == _DEFAULT_ASSISTANT_ID else getattr(agent_config, "name", None))),
                         run_id=admission_run_id,
                         **({"execution_fence": request.state.extension_execution_fence} if getattr(request.state, "extension_execution_fence", None) is not None else {}),
@@ -2780,9 +2713,7 @@ async def start_run(
                 except RunIdempotencyUnsupported as exc:
                     raise HTTPException(status_code=503, detail=str(exc)) from exc
                 except RunIdempotencyKeyMismatch as exc:
-                    # 信任的内部密钥由所有者范围来标注，而不是会话:
-                    # 在另一个会话 IM ( ``/new`` )上
-                    # 请求的同一条消息是已经被接受的运行的不同请求。
+                    # 可信内部调用的幂等键按账号隔离，重试时还需核对原请求关联的会话。
                     raise HTTPException(status_code=409, detail="Idempotency-Key already used with a different request") from exc
 
                 if record.idempotency_reused:
@@ -2794,16 +2725,9 @@ async def start_run(
                         matches_input = True
                     else:
                         matches_idempotency_request = stored_idempotency_request is None
-                        # 新运行持续了被接受的，可控的信
-                        # 息快照，因此无法通过运行记录重
-                        # 写范围显示。接受原始请求，也可以
-                        # 接受由旧版本网关编写的记录，同
-                        # 时将可控重写与存储的记录相同。
+                        # 新记录保存通过校验的规范消息快照，让历史展示采用当时确认的知识范围。
                         matches_default_request = knowledge_default_request_hash is not None and stored.get("knowledge_default_request_hash") == knowledge_default_request_hash
-                        # 预设的无范围记录可能已经包含已规
-                        # 范的信息，但没有摘要。在今天的
-                        # 默认情况下，在注射前进行对比。明
-                        # 确的范围和恢复不使用此兼容路径。
+                        # 旧记录可能只保存了规范化消息。兼容比较时要保留早期没有知识范围字段的情况。
                         matches_legacy_default_request = accepts_knowledge_default and "knowledge_default_request_hash" not in stored and stored_input == request_input
                         matches_input = matches_default_request or matches_legacy_default_request or stored_input == body.input or stored_input == request_input or stored_input == run_record_input
                     if not matches_idempotency_request or not matches_input or record.assistant_id != body.assistant_id or stored.get("conversation_references", []) != conversation_references:
@@ -2819,9 +2743,11 @@ async def start_run(
                         from app.gateway.organization.result_scope import freeze
 
                         await freeze(record.run_id, thread_id, guarded_actor, scope_assistant_id, getattr(agent_config, "_application_id", None))
-                    # 溪地租借在持久入住之前已经建立。
-                    # 保留进入任务窗口的窗
-                    # 口等待取消不能拖一排
+                    if dispatch_choice and dispatch_choice.tracked:
+                        from app.gateway.dispatching.runtime import record as record_dispatch
+
+                        await record_dispatch(dispatch_choice, record.run_id)
+                    # 运行记录已创建，先启动工作任务，再移交事件流租约。
                     record.task = asyncio.create_task(worker)
                     if producer_lease_started:
                         transfer_producer_lease = _declared_bridge_method(
@@ -2917,8 +2843,7 @@ async def launch_scheduled_thread_run(
         command=None,
         metadata=metadata or {},
         config={"recursion_limit": _resolve_scheduler_recursion_limit()},
-        # ``user_id`` 反射了 IM 频道所投放的 ``body.context``
-        # 如此运行时-直通的消费者，没有 ContextVar 回退 e.g.
+        # ``user_id`` 反射了 IM 通道所投放的 ``body.context`` 如此运行时-直通的消费者，没有 ContextVar 回退 e.g.
         # 用户范围 GuardrailMiddleware 提供方见自有用户;
         # ``inject_authenticated_user_context`` 跳过内部用户。
         context=({"non_interactive": True, "user_id": owner_user_id} if owner_user_id else {"non_interactive": True}),
@@ -3236,9 +3161,7 @@ async def wait_for_run_completion(
         while True:
             gap_seen = False
             async for entry in bridge.subscribe(record.run_id, last_event_id=resume_from_event_id):
-                # END_SENTINEL 指跑道已到达
-                # 终端状态。即使客户端刚刚断开，所以呼叫者
-                # 仍然会将真实的终局检查点序列化来纪念。
+                # END_SENTINEL 指跑道已到达终端状态。即使客户端刚刚断开，所以调用方仍然会将真实的终局检查点序列化来纪念。
                 if entry is END_SENTINEL:
                     completed = True
                     return True

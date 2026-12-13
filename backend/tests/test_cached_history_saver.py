@@ -404,11 +404,9 @@ async def test_stats_expose_composition_counters():
 # 出道出道写出命令: Compose 道要与内行出道者所持的"出道"
 # task_id,"出道"(idx)等命令一致，而不能与"入道"("出道")相通。
 #
-# 这些用的是 REAL InMemorySaver (不是_DictSaver):
-# 底等三角地行走返回时按存储顺序写出，但 InMemorySaver本地覆盖类型
-# a 检查点'' 作者: (task_id, idx) (中文(简体) ).
-# CheckpointTuple.pending_writes,缓存由它组成，它保持
-# 到货顺序。一个粉丝出局的超步附加几个频道的写作到一个频道检查点当他们出来的时候,
+# 这些用的是 REAL InMemorySaver (不是_DictSaver): 底等三角地行走返回时按存储顺序写出，但 InMemorySaver本地覆盖类型 a 检查点'' 作者:
+# (task_id, idx) (中文(简体) ). CheckpointTuple.pending_writes,缓存由它组成，它保持到货顺序。
+# 一个粉丝出局的超步附加几个通道的写作到一个通道检查点当他们出来的时候,
 # 联合国 task_id 顺序(按任意顺序完成的并行任务),从
 # 原始构造 pending_writes 除非缓存重新建立
 # task_id, idx) 顺序。 _DictSaver 无法捕捉

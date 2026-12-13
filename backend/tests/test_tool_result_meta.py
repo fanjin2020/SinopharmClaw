@@ -263,7 +263,7 @@ def test_nonstd_error_status_non_json_content_still_classified():
 def test_json_error_field_dict_is_serialized_not_repr():
     # FastAPI-tyle:{"error": [{"loc":["body"],"msg":"缺少需要的
     # 字段"}}})' (")"(")会产生 Python repr 包含"缺少需要" → 配置 ~ stop.
-    # json.dumps 出产一款不应出自虚假相配的清真 JSON 弦。
+    # json.dumps 出产一款不应出自虚假相配的清真 JSON 字符串。
     import json as _json
 
     error_val = [{"loc": ["body"], "msg": "missing required field"}]

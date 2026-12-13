@@ -132,7 +132,7 @@ async def _paused_worker(saver, mode, *, branch_tasks=False):
     assert record.status == RunStatus.success
     graph.interrupt_before_nodes = None
 
-    # 正常的工人定稿使暂停检查点成为历史。
+    # 正常的后台任务定稿使暂停检查点成为历史。
     head_tuple = await saver.aget_tuple(config)
     assert "runtime_run_duration" in head_tuple.metadata["writes"]
     selected = await graph.aget_state(head_tuple.parent_config)
@@ -215,8 +215,7 @@ async def test_rejected_resume_skips_rollback_when_cancellation_wins(checkpointe
     original_set_status = manager.set_status_if_not_cancelled
 
     async def cancellation_wins(run_id, status, **kwargs):
-        # 模拟在持久回滚请求后终端管理者的决定赢
-        # 得录取。保留真正的工人，图和检查点写作。
+        # 模拟在持久回滚请求后终端管理者的决定赢得受理。保留真正的后台任务，图和检查点写作。
         if status == RunStatus.error and "pending execution" in (kwargs.get("error") or ""):
             return "rollback"
         return await original_set_status(run_id, status, **kwargs)
@@ -340,7 +339,7 @@ async def test_worker_preserves_non_send_pending_nodes(checkpointer, monkeypatch
     if "rollback" in cleanup:
 
         async def cancellation_wins(run_id, status, **kwargs):
-            # 注入终端决定，保留实际工人清理。
+            # 注入终端决定，保留实际后台任务清理。
             if status == RunStatus.error and "pending execution" in (kwargs.get("error") or ""):
                 return "rollback"
             return await original_set_status(run_id, status, **kwargs)

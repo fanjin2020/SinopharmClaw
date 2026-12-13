@@ -64,7 +64,7 @@ class RequestAdmission(BaseRateLimiter):
             raise AdmissionError("LLM admission timed out before dispatch; increase max_wait_seconds or reduce workload.")
         with self._lock:
             until_next = self._next - now
-        # 跟踪短录取间隔，而不是规定20分/秒的上限。
+        # 跟踪短受理间隔，而不是规定20分/秒的上限。
         # 非头等侍者在日程到期后仍应屈服。
         return min(0.05, self._interval, until_next if until_next > 0 else self._interval, remaining)
 
@@ -106,8 +106,7 @@ _registry: dict[tuple[str, str], RequestAdmission] = {}
 
 
 def get_request_admission(model_name: str, config: RequestAdmissionConfig) -> RequestAdmission:
-    # 明确的组名从不与隐含的模型名相冲突。操作员配
-    # 置决定了有限的集。没有用户ID或秘密是密钥。
+    # 明确的组名从不与隐含的模型名相冲突。操作员配置决定了有限的集。没有用户ID或密钥是密钥。
     key = ("group", config.group) if config.group else ("model", model_name)
     with _registry_lock:
         existing = _registry.get(key)

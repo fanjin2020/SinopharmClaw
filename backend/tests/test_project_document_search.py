@@ -123,7 +123,7 @@ class TestUnicodeOffsets:
         _budgets(monkeypatch, 10_000, 100_000)
         body = "die Straße ist lang"
         await _shelve(env, name="street.txt", data=body.encode())
-        # QQss是一种多相色折叠等同——刻意地 NOT 相配。
+        # ss是一种多相色折叠等同——刻意地 NOT 相配。
         assert (await _search(env, "strasse"))["results"] == []
         result = await _search(env, "straße")
         assert result["results"][0]["offset"] == body.index("Straße")

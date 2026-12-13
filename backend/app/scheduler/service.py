@@ -193,11 +193,9 @@ def _notice_payload(task, occurrence, event: str, reason: str | None, *, locale:
     return payload
 
 
-# 共享了活动行走快道和原子-承认冲突道，
-# 返回了相同活动发生条件的字节-同义结果。
+# 共享了活动行走快道和原子-受理冲突道， 返回了相同活动发生条件的字节-同义结果。
 _ACTIVE_RUN_CONFLICT_ERROR = "task already has an active run"
-# 一个手动触发器，任务在读取和录取之间有所变化。 触发器 REST 和
-# 聊天试验将这个精确的结果错误映射到 ``task_changed``。
+# 一个手动触发器，任务在读取和受理之间有所变化。 触发器 REST 和聊天试验将这个精确的结果错误映射到 ``task_changed``。
 TASK_CHANGED_ERROR = "scheduled task changed before trigger admission"
 _RESTART_RECOVERY_ERROR = RUN_ERROR_RESTARTED
 _LEASE_RECOVERY_ERROR = RUN_ERROR_LEASE_LOST
@@ -402,8 +400,7 @@ class ScheduledTaskService:
             else:
                 group_provider = None
             if group_provider and preferences.get(group_provider, False):
-                # 保留选定的约束性身份，即使它被移除:工
-                # 人在检查其所有人后记录明确失败的交付。
+                # 保留选定的约束性身份，即使它被移除:后台任务在检查其所有人后记录明确失败的交付。
                 recipients.append((group_provider, group_connection_id, {**payload, "target_type": "group"}))
         for provider, target, notice_payload in recipients:
             await self._notification_repo.enqueue_in_session(
@@ -459,9 +456,7 @@ class ScheduledTaskService:
                 if finalized:
                     logger.info("Finalized %d scheduled occurrence(s) from terminal durable runs", finalized)
             except Exception:
-                # 通行证已经隔离了每起事故的失败。剩下
-                # 的失败 e.g. 候选人查询)绝不能
-                # 跳过录取或排队排出排队进行这次投票。
+                # 通行证已经隔离了每起事故的失败。剩下的失败 e.g. 候选人查询)绝不能跳过受理或排队排出排队进行这次投票。
                 logger.exception("Failed to reconcile terminal scheduled runs")
         await self._expire_waiting_runs(now=now)
         await self._drain_queue(now=now)
@@ -637,9 +632,7 @@ class ScheduledTaskService:
                 "error": TASK_CHANGED_ERROR,
             }
 
-        # 排行式录取插入了队列行并发布了其
-        # 母租借地事务。 手动录取证实，这
-        # 个任务快照仍然在同一母锁下进行。
+        # 排行式受理插入了队列行并发布了其母租借地事务。 手动受理证实，这个任务快照仍然在同一母锁下进行。
         queued = {
             "id": task_run_id,
             "task_id": task["id"],
@@ -783,9 +776,7 @@ class ScheduledTaskService:
                 # 单个活槽(防止在下发时重复出动),并
                 # 坚持 run_id 母任务回收。 /
                 # 校正/ 取消。 这些写法是最佳的 :
-                # 如果 DB 还在下行保持"排队"——仍然
-                # 活动，仍然保持插槽——所以我们记录并报告发
-                # 射的跑道，这样呼叫者知道跑道正在飞行中。
+                # 如果 DB 还在下行保持"排队"——仍然活动，仍然保持插槽——所以我们记录并报告发射的跑道，这样调用方知道跑道正在飞行中。
                 task_status = self._task_status_for_launch(task, trigger=trigger, next_at=next_at)
                 try:
                     await self._record_launched_run(
@@ -954,7 +945,7 @@ class ScheduledTaskService:
         trigger: str,
     ) -> dict[str, Any]:
         if active["status"] == "queued":
-            # 没有发现新的情况。呼叫者报告等待者。
+            # 没有发现新的情况。调用方报告等待者。
             return self._queued_result(active["id"], active["thread_id"], existing=True)
         return self._active_run_conflict_result(thread_id)
 
@@ -1249,11 +1240,8 @@ class ScheduledTaskService:
             await self._reconcile_active_state(now=datetime.now(UTC))
             self._skip_next_lease_reconciliation = True
         else:
-            # 这场毁灭性的扫荡行动只在网关寿命等待开始(
-            # ): 任何请求或民意调查的承认都无法创
-            # 建此进程拥有的运行。 完整发生 - > 母
-            # 恢复后返回。 移动到任一通过 run_once
-            # ()可以中断现场工作或种族人工录取。
+            # 这场毁灭性的扫荡行动只在网关寿命等待开始( ): 任何请求或民意调查的受理都无法创建此进程拥有的运行。 完整发生 - > 母恢复后返回。 移动到任一通过 run_once
+            # ()可以中断现场工作或种族人工受理。
             try:
                 stale = await self._task_run_repo.mark_stale_active_runs(error=restart_error)
                 if stale:

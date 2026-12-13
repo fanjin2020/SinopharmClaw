@@ -1,4 +1,4 @@
-/** 经营Chromium的生产进口商，包括经认证的懒散块。 */
+/** 经营Chromium的生产导入商，包括经认证的懒散块。 */
 import { spawn, type ChildProcess } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { createServer, type Server, type RequestListener } from "node:http";

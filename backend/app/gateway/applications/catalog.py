@@ -99,7 +99,9 @@ def _scan(conn, names, schema, previous, system):
             continue
         origin = "foreign" if edge in observed else ("suggested" if edge in links else "manual")
         rel.append(dict(left=a, column=x, right=b, target=y, origin=origin, enabled=prior.get(edge, False)))
-    return dict(tables=tables, relations=rel, scanned_at=datetime.now(UTC).isoformat())
+    # 增量扫描保留人工指标与历史口径。依赖失效的版本只存在草稿中，重新审核时逐项拦截。
+    retained = {key: previous[key] for key in ("metrics", "editions", "saved_at") if key in previous}
+    return dict(tables=tables, relations=rel, scanned_at=datetime.now(UTC).isoformat(), **retained)
 
 
 def _edges(r):
@@ -125,7 +127,7 @@ async def discover(row):
 
 def fresh_enough(row):
     """外库发布字典须定期复核，超过三次日检周期不得继续沿用。"""
-    if row["kind"] != "database" or row["config"].get("connection") == "system-hr" or not row["published"]:
+    if row["kind"] not in ("database", "api") or row["config"].get("connection") == "system-hr" or not row["published"]:
         return True
     from datetime import timedelta
 
@@ -134,6 +136,40 @@ def fresh_enough(row):
         return timedelta() <= datetime.now(UTC) - checked <= timedelta(hours=72)
     except (TypeError, ValueError, KeyError):
         return False
+
+
+def verify_published(published, fresh):
+    """用本次扫描的真实列、唯一性和外键复核已发布配置，不信任待审的字段开关。"""
+    tables = {}
+    for name, live in published["tables"].items():
+        if name not in fresh["tables"]:
+            continue
+        fields = fresh["tables"][name]["fields"]
+        tables[name] = {**live, "fields": fields}
+    observed = {_edges(r) for r in fresh["relations"] if r.get("origin") == "foreign"}
+    relations = []
+    for edge in published["relations"]:
+        a, x, b, y = _edges(edge)
+        if x not in tables.get(a, {}).get("fields", {}) or not tables.get(b, {}).get("fields", {}).get(y, {}).get("unique"):
+            continue
+        if edge.get("origin") == "foreign" and _edges(edge) not in observed:
+            continue
+        relations.append(edge)
+    return dict(tables=tables, relations=relations)
+
+
+def differences(previous, current):
+    """仅比较物理字段，不把管理员编辑中的标签或指标解释当成源库结构变化。"""
+
+    def columns(data):
+        return {(table, col): (v["type"], v["unique"]) for table, t in data["tables"].items() for col, v in t["fields"].items()}
+
+    if not previous:
+        return {}
+    old, new = columns(previous), columns(current)
+    changed = {key for key in old.keys() & new.keys() if old[key] != new[key]}
+    groups = dict(added=new.keys() - old.keys(), removed=old.keys() - new.keys(), changed=changed)
+    return {k: [".".join(key) for key in sorted(values)] for k, values in groups.items() if values}
 
 
 def compatible(published, fresh):
@@ -171,7 +207,7 @@ def scope_path(tables, relations, start):
     raise ValueError("公司权限路径存在循环")
 
 
-def review(draft, body):
+def review(draft, body, *, publishing=True):
     from copy import deepcopy
 
     data = deepcopy(draft)
@@ -222,9 +258,13 @@ def review(draft, body):
     data["relations"] = rel
     active = False
     for name, t in tables.items():
-        if t["enabled"]:
+        if t["enabled"] and publishing:
             scope_path(tables, rel, name)
             active |= any(f["enabled"] for f in t["fields"].values())
-    if not active:
+    if not active and publishing:
         raise ValueError("请至少发布一个字段")
+    data.pop("editions", None)
+    data.pop("saved_at", None)
+    if publishing:
+        data.pop("changes", None)
     return data

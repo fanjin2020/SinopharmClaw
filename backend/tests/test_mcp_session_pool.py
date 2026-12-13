@@ -1719,7 +1719,7 @@ def test_session_pool_tool_sync_wrapper_path_is_safe():
         # 附加同步包装符的精确性为 get_mcp_tools.
         wrapped.func = make_sync_tool_wrapper(wrapped.coroutine, wrapped.name)
 
-        # 通过同步路径 asyncio.run 在工人中线程呼叫。
+        # 通过同步路径 asyncio.run 在工作线程中线程呼叫。
         # 运行时没有提供这样_extract_thread_id 返回到"默认".
         wrapped.func(url="https://example.com")
 
@@ -2041,8 +2041,7 @@ async def test_lru_eviction_does_not_cross_tasks():
     with patch("langchain_mcp_adapters.sessions.create_session", side_effect=make_cm):
         await _get_session_in_own_task(pool, "s", "t1", {"transport": "stdio", "command": "x", "args": []})
         await _get_session_in_own_task(pool, "s", "t2", {"transport": "stdio", "command": "x", "args": []})
-        # 加上t3驱逐t1——它自己的所有者任务必须运行_aexit_,
-        # 尽管驱逐是T3( get_session 的来电所驱动。
+        # 加上t3驱逐t1——它自己的所有者任务必须运行_aexit_, 尽管驱逐是T3( get_session 的调用所驱动。
         await _get_session_in_own_task(pool, "s", "t3", {"transport": "stdio", "command": "x", "args": []})
 
     assert cms[0].closed is True
@@ -2217,9 +2216,7 @@ async def test_get_session_cancelled_during_eviction_teardown_does_not_leak():
             await asyncio.sleep(0.02)
 
             call.cancel()
-            # 在bug上，被拆迁被撕毁并任务永远
-            # 无法完成而吞噬了呼叫者的取消。盾牌保
-            # 持了取消的超时，因此可以观察到吊。
+            # 在bug上，被拆迁被撕毁并任务永远无法完成而吞噬了调用方的取消。盾牌保持了取消的超时，因此可以观察到吊。
             with pytest.raises(asyncio.CancelledError):
                 await asyncio.wait_for(asyncio.shield(call), timeout=5.0)
 
@@ -2295,10 +2292,7 @@ async def test_cancelled_creator_does_not_close_session_held_by_joiner():
                 await asyncio.sleep(0.01)
             assert ("srv", "scope-2") in {k[:2] for k in pool._inflight}
 
-            # 拥有者在创作者仍然停在受害者被撕毁时完成初
-            # 始化()并做出承诺。第二位呼叫者随后收到初
-            # 始化的会话(第2b阶段之前，第_entries
-            # 个快速路径之后)——无论是现在还是现在。
+            # 拥有者在创作者仍然停在受害者被撕毁时完成初始化()并做出承诺。第二位调用方随后收到初始化的会话(第2b阶段之前，第_entries 个快速路径之后)——无论是现在还是现在。
             gate.set()
             joiner = asyncio.create_task(pool.get_session("srv", "scope-2", conn))
             session = await asyncio.wait_for(asyncio.shield(joiner), timeout=5.0)
@@ -2788,7 +2782,7 @@ async def test_concurrent_get_session_same_key_creates_single_session():
         gate.set()
         s1, s2 = await asyncio.gather(t1, t2)
 
-    # 只有一 CM /会话创建，两个呼叫者都得到了相同的对象。
+    # 只有一 CM /会话创建，两个调用方都得到了相同的对象。
     assert len(cms) == 1, "concurrent same-key calls must not create duplicate sessions"
     assert s1 is s2
     assert len(pool._entries) == 1

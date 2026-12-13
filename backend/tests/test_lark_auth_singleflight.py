@@ -701,8 +701,7 @@ def _window_worker_a(base_dir: str, cli_dir: str, env: dict[str, str], invocatio
         real_ensure = lark_cli.ensure_lark_cli_credential_tree
 
         def _paused_ensure(*args, **kwargs):
-            # 只有登录工人线程暂停——产卵路径本身也叫保
-            # 证(env overlay),不能被屏蔽。
+            # 只有登录工作线程暂停——创建路径本身也叫保证(env overlay),不能被屏蔽。
             if threading.current_thread().name.startswith("lark-login-"):
                 Path(pause_flag).touch()
                 _await_file(Path(release_flag), timeout=30)
@@ -842,7 +841,7 @@ def _reissue_owner_worker(base_dir: str, cli_dir: str, env: dict[str, str], invo
     except BaseException as exc:  # noqa: BLE001 - reported to the parent
         out.put(("a_error", f"{type(exc).__name__}: {exc}"))
     finally:
-        # 工薪阶层不做父母的火烧作业测试夹具撕开。
+        # 工薪阶层不做父运行的火烧作业测试夹具撕开。
         with lark_cli._LARK_LOGIN_RUNS_LOCK:
             runs = list(lark_cli._LARK_LOGIN_RUNS.values())
         for run in runs:

@@ -43,7 +43,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 /**
  * True 当 SSR 认证对此认证页面渲染的判决
  * 是 `account_disabled`: 访客
- * 持有一个被暂停账户的活会话饼干，所以 /login
+ * 持有一个被禁用账号的活会话饼干，所以 /login
  * 立即说明已知的原因，而不是等待登录尝试后端故意
  * 用通用无效证书消息#4063 空格 3 的回答。
  */
@@ -128,10 +128,7 @@ export function AuthProvider({
           .catch(() => null);
         if (requestId !== authRequestRef.current) return;
         if (code === "account_disabled") {
-          // 操作员-残疾账户 #4063 空格 3:
-          // 登录页说明原因。 与已过期会话不同， 没有
-          // 恢复， 因此没有保留 `next`, 路径门
-          // 不适用 —— 每个认证的页面同样无法访问。
+          // 管理员已禁用的账号 #4063 空格 3: 登录页说明原因。 与已过期会话不同， 没有恢复， 因此没有保留 `next`, 路径门不适用 —— 每个认证的页面同样无法访问。
           router.push(ACCOUNT_DISABLED_LOGIN_URL);
         } else if (pathname?.startsWith("/workspace")) {
           // 会话已过期或无效——在受保护的路线上方向

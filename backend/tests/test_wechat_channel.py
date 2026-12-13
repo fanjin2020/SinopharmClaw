@@ -1830,8 +1830,7 @@ def test_state_cursor_is_loaded_from_disk(tmp_path: Path):
         bus=MessageBus(),
         config={"bot_token": "bot-token", "state_dir": str(state_dir)},
     )
-    # 状态负载移出 __init_( 它确实有文件系统 IO,
-    # 从而阻断了 Aync 路径); 镜像启动， 明确在此加载。
+    # 状态负载移出 __init_( 它确实有文件系统 I/O, 从而阻断了 Aync 路径); 镜像启动， 明确在此加载。
     channel._load_state()
 
     assert channel._get_updates_buf == "cursor-123"
@@ -1851,8 +1850,7 @@ def test_auth_state_is_loaded_from_disk(tmp_path: Path):
         bus=MessageBus(),
         config={"state_dir": str(state_dir), "qrcode_login_enabled": True},
     )
-    # 状态负载移出 __init_( 它确实有文件系统 IO,
-    # 从而阻断了 Aync 路径); 镜像启动， 明确在此加载。
+    # 状态负载移出 __init_( 它确实有文件系统 I/O, 从而阻断了 Aync 路径); 镜像启动， 明确在此加载。
     channel._load_state()
 
     assert channel._bot_token == "saved-token"

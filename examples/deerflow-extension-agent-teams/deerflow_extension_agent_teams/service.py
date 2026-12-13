@@ -452,7 +452,7 @@ class Teams:
 
     async def plan(self, attempted, eligible):
         # 只有 SQLite 快照和收录档的记账机在此锁下直播。
-        # 主持人电话由独立工作者操作，由团队串行。
+        # 每个团队的主持人调用由独立任务串行处理。
         async with self.scheduling_lock:
             teams = await self.db("scheduling_snapshots")
             heads, entries = {}, []
@@ -506,8 +506,7 @@ class Teams:
             return tasks, eligible
 
     async def tick(self, *, wait=True):
-        # 测试/手动勾勾引会排出这个通过。 服务循环从不等
-        # 待慢球队的工人，然后才能再次对另一支队伍进行投票。
+        # 手动执行和测试会等待本轮结束。服务循环允许其他团队继续调度。
         attempted, eligible = set(), None
         while True:
             tasks, eligible = await self.plan(attempted, eligible)
@@ -545,7 +544,7 @@ class Teams:
                     async with self.scheduling_lock:
                         self.in_flight.discard((key, job_id))
         except Exception:
-            # 坚持/读出故障只切断了这个工人团队的接线。
+            # 持久化或读取异常只影响当前团队。
             self.handles.pop(key, None)
         finally:
             async with self.scheduling_lock:
@@ -593,8 +592,7 @@ class Teams:
                 job["status"] = "running"
             await self.save_job(owner, team["id"], job)
         if job["status"] == "resuming" or (job["status"] == "cancelling" and job["resume"]):
-            # 等待答复者在尝试录取之前会获得一个空
-            # 档。 未知的确认必须一直被重新连接。
+            # 等待回复的任务先获取执行名额。未确认的请求需要继续核对原有状态。
             job["resume"]["started"] = True
             await self.save_job(owner, team["id"], job)
             continuation = job["resume"].get("input")

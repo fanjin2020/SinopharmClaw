@@ -44,9 +44,8 @@ class ScheduledTaskRunRow(Base):
         # 认上下文 ``fresh_thread_per_run`` (每一次
         # 发件都得到一个新的会话),这就是为什么预定任务运行行需要自己的后卫。
         #
-        # 必须在 ORM ``__table_args__`` (并不仅仅是迁移)
-        # 中居住，因为空- DB 靴子夹道会跑出 ``create_all`` +
-        # ``stamp head`` )并永远不会执行同样定义了这个指数的迁移。
+        # 必须在 ORM ``__table_args__`` (并不仅仅是迁移) 中居住，因为空- DB 初始化夹道会跑出 ``create_all`` + ``stamp head``
+        # )并永远不会执行同样定义了这个指数的迁移。
         Index(
             "uq_scheduled_task_run_active",
             "task_id",

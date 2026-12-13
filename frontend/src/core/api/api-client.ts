@@ -41,11 +41,8 @@ function injectCsrfHeader(_url: URL, init: RequestInit): RequestInit {
   return { ...init, headers };
 }
 
-// 运行状态已到达终端状态， 无法进行再流。 重新连接( R)
-// ``joinStream``),去这种跑道或409s,或等后端
-// 的入室出行回流桥被收割后再去取出。``worker.py``
-// 电话 ``publish_end`` 无条件，包括中断跑
-// 道，然后在60多后收获大桥，永久地以排水条件变量为屏障——.
+// 运行状态已到达终端状态， 无法进行再流。 重新连接( R) ``joinStream``),去这种跑道或409s,或等后端的入室出行回流桥被收割后再去取出。``worker.py`` 调用
+// ``publish_end`` 无条件，包括中断跑道，然后在60多后收获大桥，永久地以排水条件变量为屏障——.
 // 平接 ``isLoading`` true 因此，提交按钮会
 // 保留一个停止按钮，重装后的第一个消息从不发送。短路下方的
 // ``joinStream`` 包裹器会把这些* 连接到* 之前。
@@ -262,8 +259,7 @@ function isRunConflictError(error: unknown, ...needles: string[]): boolean {
   );
 }
 
-// 仅存储跑不能被流(这个工人上没有内出水的
-// 相接小道桥):重接没有东西可以重新接通。
+// 仅存储跑不能被流(这个后台任务上没有内出水的相接小道桥):重接没有东西可以重新接通。
 export function isInactiveRunStreamError(error: unknown): boolean {
   return isRunConflictError(
     error,

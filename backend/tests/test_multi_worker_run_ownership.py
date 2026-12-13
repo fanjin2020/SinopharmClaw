@@ -572,7 +572,7 @@ async def test_heartbeat_disabled_crashed_run_reclaimed_immediately():
     preserving the pre-ownership recovery latency.
     """
     store = MemoryRunStore()
-    # 工人 A: 心跳已禁用( 单个工人默认)
+    # 后台任务 A: 心跳已禁用( 单个后台任务默认)
     manager_a = _make_manager(store=store, run_ownership_config=_lease_config(heartbeat_enabled=False))
     record = await manager_a.create("thread-1")
     await manager_a.set_status(record.run_id, RunStatus.running)
@@ -1077,8 +1077,7 @@ async def test_late_successful_renewal_still_fences_local_run():
         try:
             await asyncio.sleep(3600)
         except asyncio.CancelledError:
-            # 模拟一个尽管呼叫者取消了最
-            # 后期限但成功执行的商店操作。
+            # 模拟一个尽管调用方取消了最后期限但成功执行的商店操作。
             pass
         # 故意绕过内置商店的过期后卫，以锻炼经理
         # 人，对抗不安全/遗留商店晚期的正反结果。
@@ -1106,7 +1105,7 @@ async def test_heartbeat_skips_runs_not_owned_by_this_worker():
     store = MemoryRunStore()
     manager = _make_manager(store=store, run_ownership_config=config)
 
-    # 创建由不同工人拥有的运行
+    # 创建由不同后台任务拥有的运行
     old_lease = (datetime.now(UTC) + timedelta(seconds=5)).isoformat()
     await store.put(
         "other-worker-run",
@@ -1120,7 +1119,7 @@ async def test_heartbeat_skips_runs_not_owned_by_this_worker():
     await manager._renew_leases()
 
     stored = await store.get("other-worker-run")
-    # 租赁应保持不变(其他工人的经营)
+    # 租赁应保持不变(其他后台任务的经营)
     assert stored["lease_expires_at"] == old_lease
 
 
@@ -1271,8 +1270,7 @@ async def test_heartbeat_not_started_when_disabled():
 
 
 # ---------------------------------------------------------------------------
-# 取消对跨工人租赁的认识
-# ---------------------------------------------------------------------------
+# 取消对跨后台任务租赁的认识 ---------------------------------------------------------------------------
 
 
 @pytest.mark.anyio
@@ -1408,7 +1406,7 @@ async def test_create_thread_operation_atomic_interrupt_claims_and_creates():
     """Atomic thread-operation creation with interrupt must claim and replace."""
     store = MemoryRunStore()
     config = _lease_config()
-    # 创建使用过期租赁的运行运行( 模拟一个坠机工人)
+    # 创建使用过期租赁的运行运行( 模拟一个坠机后台任务)
     expired_lease = (datetime.now(UTC) - timedelta(seconds=60)).isoformat()
 
     await store.create_thread_operation_atomic(
@@ -1730,7 +1728,7 @@ async def test_update_lease_returns_false_for_wrong_owner():
     new_lease = (datetime.now(UTC) + timedelta(seconds=30)).isoformat()
     updated = await store.update_lease(
         "run-1",
-        owner_worker_id="w2",  # 不同工人
+        owner_worker_id="w2",  # 不同后台任务
         lease_expires_at=new_lease,
     )
     assert updated is False
@@ -1795,8 +1793,7 @@ async def test_list_inflight_with_expired_lease_compares_created_at_as_datetime(
 
     # 创建“ 现在” 的运行—— 当前= None (默认为现在) 时应当包含。
     await store.put("recent-run", thread_id="t1", status="running", created_at=now.isoformat())
-    # 未来远处创造出一跑——尽管弦"2300-01-01"
-    # >"2025-."在逻辑上是应该被前滤波器所排除。
+    # 未来远处创造出一跑——尽管字符串"2300-01-01" >"2025-."在逻辑上是应该被前滤波器所排除。
     far_future = "2300-01-01T00:00:00+00:00"
     await store.put("future-run", thread_id="t2", status="running", created_at=far_future)
 
@@ -1951,8 +1948,7 @@ async def test_claim_for_takeover_fails_for_nonexistent_run():
 
 
 # ---------------------------------------------------------------------------
-# 取消()跨工人接管——工作项目4
-# ---------------------------------------------------------------------------
+# 取消()跨后台任务接管——工作项目4 ---------------------------------------------------------------------------
 
 
 @pytest.mark.anyio
@@ -2045,8 +2041,7 @@ async def test_non_owner_cancel_is_observed_by_owner_heartbeat():
         assert stored["status"] == "running"
         assert stored["cancel_action"] == "rollback"
 
-        # 工人现有的取消路径，不是心跳，
-        # 拥有终端状态写作和任何回滚清理。
+        # 后台任务现有的取消路径，不是心跳， 拥有终端状态写作和任何回滚清理。
         await owner.set_status(
             record.run_id,
             RunStatus.error,
@@ -2274,8 +2269,8 @@ async def test_cancel_not_cancellable_for_store_terminal_run():
 
 
 # ---------------------------------------------------------------------------
-# HTTP - 级别 - 取消端口跨工人响应。
-# ---------------------------------------------------------------------------
+# HTTP - 级别 - 取消端口跨后台任务响应。 ---------------------------------------------------------------
+# ------------
 
 
 class _EndingCrossProcessBridge:
@@ -2526,7 +2521,7 @@ async def test_persist_status_skips_recovery_when_row_taken_over():
     store = MemoryRunStore()
     mgr = RunManager(store=store, run_ownership_config=_lease_config(heartbeat_enabled=True))
 
-    # 模拟:这个工人创造并开始了跑步，但有一个同级接了它。
+    # 模拟:这个后台任务创造并开始了跑步，但有一个同级接了它。
     record = await mgr.create("thread-1")
     await mgr.set_status(record.run_id, RunStatus.running)
     # 同行接收: 直接将存储行翻转为错误
@@ -2549,7 +2544,7 @@ async def test_heartbeat_cancels_task_on_lease_loss():
     store = MemoryRunStore()
     mgr = RunManager(store=store, run_ownership_config=_lease_config(heartbeat_enabled=True, lease_seconds=30))
 
-    # 创建一个运行，由这个工人拥有
+    # 创建一个运行，由这个后台任务拥有
     record = await mgr.create("thread-1")
     await mgr.set_status(record.run_id, RunStatus.running)
 

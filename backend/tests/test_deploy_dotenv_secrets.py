@@ -280,7 +280,7 @@ def test_deploy_stops_when_compose_cannot_interpolate_instead_of_guessing(tmp_pa
     assert not (home / PERSISTED_FILE["BETTER_AUTH_SECRET"]).exists()
 
 
-# QQ 与真实的 Compose 客户端对齐，安装时 QQ
+# 与真实的 Compose 客户端对齐，安装时
 
 
 def _compose_clients() -> list[tuple[str, str]]:

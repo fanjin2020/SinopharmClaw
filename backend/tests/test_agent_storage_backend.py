@@ -108,8 +108,7 @@ def _patch_importer(monkeypatch, cfg):
     async def _noop_init(_):
         return None
 
-    # 预创建 schema( 代表真实运行时的
-    # alembic 靴子， 也创建 sqlite 目录)。
+    # 预创建 schema( 代表真实运行时的 alembic 初始化， 也创建 sqlite 目录)。
     pathlib.Path(cfg.database.sqlite_dir).mkdir(parents=True, exist_ok=True)
     engine = create_engine(cfg.database.app_sync_sqlalchemy_url)
     import deerflow.persistence.models  # noqa: F401
@@ -192,8 +191,7 @@ def test_legacy_source_only_blocks_file_backed_updates(tmp_path, monkeypatch, ba
     load_agents_api_config_from_dict({"enabled": True})
     try:
         if backend == "db":
-            # 真实文件的发现，导入和 SQL 写作。只有无关的"计
-            # 划"靴子被测试夹具真实 SQLite DDL 所取代。
+            # 真实文件的发现，导入和 SQL 写作。只有无关的"计划"初始化被测试夹具真实 SQLite DDL 所取代。
             importer = _patch_importer(monkeypatch, cfg)
             monkeypatch.setattr(sys, "argv", ["migrate_agents_to_db"])
             assert importer.main() == 0

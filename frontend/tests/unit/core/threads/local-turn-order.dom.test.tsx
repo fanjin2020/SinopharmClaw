@@ -143,10 +143,8 @@ function createWrapper(queryClient: QueryClient) {
 }
 
 async function flushFrames() {
-  // React 查询通过 setTimeout (0)发送
-  // 缓存更新，历史保留行效应又增加了另一个渲染周期，因此一
-  // 阵冲出一阵冲出的时间0ms(80ms从未将冲出行走的冲
-  // 出行走)并让渲染链平息——固定的轮数，永远不真正入睡。
+  // React 查询通过 setTimeout (0)发送缓存更新，历史保留行效应又增加了另一个渲染周期，
+  // 因此一阵写回一阵写回的时间0ms(80ms从未将写回行走的写回行走)并让渲染链平息——固定的轮数，永远不真正入睡。
   for (let index = 0; index < 6; index += 1) {
     await act(async () => {
       if (rs.isFakeTimers()) {

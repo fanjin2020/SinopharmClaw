@@ -24,7 +24,7 @@ _SECRET = "memory-regression-deployment-secret"
 
 def _attempt(kind: str) -> AIMessage:
     if kind == "invalid-checkpoint":
-        # 持续解析无效的视图不需要保留提供者的浏览电话。
+        # 持续解析无效的视图不需要保留提供者的浏览调用。
         message = AIMessage(content="Preparing contact lookup", invalid_tool_calls=[{"name": "lookup", "id": "call-1", "args": '{"email":"alice@example.com",', "error": "Invalid arguments for alice@example.com"}])
     elif kind == "legacy":
         message = _convert_dict_to_message({"role": "assistant", "content": "Preparing contact lookup", "function_call": {"name": "lookup", "arguments": '{"email":"alice@example.com"}'}})

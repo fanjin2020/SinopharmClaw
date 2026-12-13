@@ -420,8 +420,7 @@ class SandboxLeaseManager:
         try:
             sandbox_id = await asyncio.shield(acquire_task)
         except asyncio.CancelledError as cancellation:
-            # 提供方通常由工人卸下集装箱的启动
-            # 线程，不能通过取消等待者来阻止。
+            # 提供方通常由工作线程卸下集装箱的启动线程，不能通过取消等待者来阻止。
             # 退取序列器前调取结果。
             try:
                 sandbox_id = await _drain_task_after_cancellation(acquire_task)
@@ -794,8 +793,7 @@ def release_sandbox_execution_lease(context: Any) -> None:
     if lease is None:
         return
 
-    # 进口懒惰地，在终端清理过程中，永不
-    # 触碰一沙箱的运行不会初始化提供方。
+    # 导入懒惰地，在终端清理过程中，永不触碰一沙箱的运行不会初始化提供方。
     from deerflow.sandbox.sandbox_provider import get_sandbox_provider
 
     owner_id, _sandbox_id = lease

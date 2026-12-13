@@ -34,7 +34,7 @@ from deerflow.mcp_scope import mcp_session_scope_key
 from deerflow.runtime.user_context import reset_current_user, set_current_user
 
 logger = logging.getLogger(__name__)
-# 隐蔽呼叫者保留个人凭据和 OAuth 状态记忆。
+# 隐蔽调用方保留个人凭据和 OAuth 状态记忆。
 _MAX_PERSONAL_CALLERS = 128
 
 
@@ -92,11 +92,8 @@ class McpTaskToolCaller:
             ),
             context_headers_builder=lambda _config: context_headers_interceptor,
         )
-        # 提交持久任务的工作正等待智能体的工具调用的内部，所以
-        # ``config.context.secrets`` 环
-        # 境仍然可以达到 LangGraph 运行时的， 而提交
-        # 要通过来电者的证书。 之后的状态/ 取消投票会受到任务运
-        # 行时的驱动， 任务结束很久: 没有运行的上下文， 所以
+        # 提交持久任务的工作正等待智能体的工具调用的内部，所以 ``config.context.secrets`` 环境仍然可以达到 LangGraph 运行时的， 而提交要通过调用方的证书。
+        # 之后的状态/ 取消投票会受到任务运行时的驱动， 任务结束很久: 没有运行的上下文， 所以
         # 关闭的截取器会否定所有民调。 凭据，包括: user_auth
         # 用于固定所有者(见文件/MCP_SERVER.md)
         # ,这是什么

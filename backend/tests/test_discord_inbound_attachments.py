@@ -109,7 +109,7 @@ async def test_mention_with_file_only_caption_still_publishes() -> None:
     bus = MessageBus()
     channel = _ready_channel(bus)
     channel._mention_only = True
-    # 避免 discord.py ChannelType /HTTP例外分节:倒回频道回复。
+    # 避免 discord.py ChannelType /HTTP例外分节:倒回通道回复。
     channel._create_thread = AsyncMock(return_value=None)
 
     await channel._on_message(_make_discord_message("<@999>", attachments=[_attachment()]))

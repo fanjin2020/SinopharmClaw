@@ -180,7 +180,7 @@ def test_without_a_cipher_credentials_are_refused_not_stored_in_plaintext(sessio
     assert _store(session_factory, cipher=_cipher()).can_store_credentials is True
 
 
-# --一次性进口 runtime-config.json -.
+# --一次性导入 runtime-config.json -.
 
 
 def test_import_moves_the_plaintext_file_into_the_table_and_deletes_it(session_factory, tmp_path):

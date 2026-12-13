@@ -123,9 +123,7 @@ def should_ignore_path_under_root(path: str, root: str) -> bool:
     if not root_clean:
         root_clean = "/"
     if path == root_clean:
-        # 呼叫者要求这个精确路径。 与测试无关， 被忽略
-        # 的名字不能隐藏明确要求的内容( 每个匹配上有
-        # 一个单文件 ``grep`` 点击此选项 )。
+        # 调用方要求这个精确路径。 与测试无关， 被忽略的名字不能隐藏明确要求的内容( 每个匹配上有一个单文件 ``grep`` 点击此选项 )。
         return False
     prefix = "/" if root_clean == "/" else f"{root_clean}/"
     if path.startswith(prefix):
@@ -170,9 +168,7 @@ def find_glob_matches(root: Path, pattern: str, *, include_dirs: bool = False, m
         raise NotADirectoryError(root)
 
     def handle_walk_error(error: OSError) -> None:
-        # 条目在引用时可能消失或更改类型。其
-        # 他错误，如权限失败，必须到达呼叫者，
-        # 而不是作为不完整的成功搜索报告。
+        # 条目在引用时可能消失或更改类型。其他错误，如权限失败，必须到达调用方， 而不是作为不完整的成功搜索报告。
         if error.errno not in _GREP_RACE_ERRNOS:
             raise error
 

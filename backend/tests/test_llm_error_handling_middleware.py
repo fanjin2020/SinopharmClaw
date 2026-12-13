@@ -1152,8 +1152,7 @@ def test_circuit_breaker_trips_and_recovers(monkeypatch: pytest.MonkeyPatch) -> 
     assert middleware._circuit_failure_count == 0
     assert middleware._check_circuit() is False
 
-    # -1. 绕道行走 -- --
-    # 3次总电话故障，达到极限(3)。
+    # -1. 绕道行走 -- -- 3次总调用故障，达到极限(3)。
     middleware.wrap_model_call(request, transient_failing_handler)
     assert middleware._circuit_failure_count == 1
     middleware.wrap_model_call(request, transient_failing_handler)
@@ -1315,8 +1314,7 @@ async def test_async_circuit_breaker_trips_and_recovers(monkeypatch: pytest.Monk
 
     request: Any = {"messages": []}
 
-    # -1. 绕道行走 -- --
-    # 3次总电话故障，达到极限(3)。
+    # -1. 绕道行走 -- -- 3次总调用故障，达到极限(3)。
     await middleware.awrap_model_call(request, async_failing_handler)
     assert middleware._circuit_failure_count == 1
     await middleware.awrap_model_call(request, async_failing_handler)
@@ -2323,7 +2321,7 @@ def test_burst_rate_exhaustion_does_not_trip_circuit_breaker(monkeypatch: pytest
 
     assert middleware._circuit_failure_count == 0
     assert middleware._circuit_state == "closed"
-    assert middleware._check_circuit() is False  # 仍然接受电话
+    assert middleware._check_circuit() is False  # 仍然接受调用
 
     # 随后成功的呼叫仍然通过 CB,从未打开。
     def ok_handler(_request) -> AIMessage:
@@ -2539,7 +2537,7 @@ async def test_limiter_is_process_wide_across_event_loops() -> None:
                 in_flight -= 1
         return AIMessage(content="ok")
 
-    # 在测试(主)回路上呼叫A;在单独的事件回路上呼叫B / 会话。
+    # 在测试(主)回路上呼叫A;在单独的事件循环上呼叫B / 会话。
     task_a = asyncio.create_task(middleware.awrap_model_call(SimpleNamespace(), handler))
     fut_b = _run_on_isolated_loop(lambda: middleware.awrap_model_call(SimpleNamespace(), handler))
 
@@ -2710,9 +2708,7 @@ def test_first_constructed_cap_wins_over_later_config_snapshot() -> None:
             in_flight -= 1
         return AIMessage(content="ok")
 
-    # 3个重叠呼叫通过 OLDER -cap (cap 3) 实例:
-    # 活封盖被冻结在 1 上，所以只有 1个可能是在飞行中 - 旧的
-    # 快照无法恢复 3 AND 呼叫者不能被允许在被冻结的封盖上方。
+    # 3个重叠呼叫通过 OLDER -cap (cap 3) 实例: 活封盖被冻结在 1 上，所以只有 1个可能是在飞行中 - 旧的快照无法恢复 3 AND 调用方不能被允许在被冻结的封盖上方。
     threads = [threading.Thread(target=lambda: older_mw.wrap_model_call(SimpleNamespace(), handler)) for _ in range(3)]
     for t in threads:
         t.start()
@@ -2769,7 +2765,7 @@ async def test_frozen_cap_binds_calls_across_isolated_loop() -> None:
                 in_flight -= 1
         return AIMessage(content="ok")
 
-    # 铅-起落架呼叫+孤立-起落架呼叫，两者都位于盖-3 (老年人)实例上:
+    # 主-起落架呼叫+孤立-起落架呼叫，两者都位于盖-3 (老年人)实例上:
     # 被冻结的帽子是1,所以只有1个在飞行中可以跨越 BOTH 回路。
     task_lead = asyncio.create_task(older_mw.awrap_model_call(SimpleNamespace(), handler))
     fut_iso = _run_on_isolated_loop(lambda: older_mw.awrap_model_call(SimpleNamespace(), handler))

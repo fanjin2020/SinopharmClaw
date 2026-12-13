@@ -98,7 +98,7 @@ def test_overlay_preserves_unrelated_base_sections_without_mutating_the_base():
     assert config["run_ownership"]["grace_seconds"] == 5
     assert config["run_events"]["max_trace_content"] == 2048
     assert config["memory"]["backend_config"]["debounce_seconds"] == 5
-    # 残疾人调度器人)单独一人。
+    # 禁用人调度器人)单独一人。
     assert config["scheduler"] == {"enabled": False, "multi_instance": False}
 
 

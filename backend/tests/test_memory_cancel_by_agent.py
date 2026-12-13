@@ -163,7 +163,7 @@ def test_delete_agent_still_cancels_when_memory_disabled(tmp_path) -> None:
         with patch.object(manager._queue, "_schedule_timer"):
             manager._queue.add(thread_id="t1", messages=["m"], agent_name="gone", user_id="user-1")
 
-        # 工作队列完成后可热性残疾。删除必须取消。
+        # 工作队列完成后可热性禁用。删除必须取消。
         set_memory_config(MemoryConfig(enabled=False, manager_class="deermem"))
 
         store = MagicMock()

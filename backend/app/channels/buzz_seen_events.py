@@ -65,9 +65,7 @@ logger = logging.getLogger(__name__)
 # 记录只花费重放( 失败打开), 绝不跳过。
 FLUSH_DELAY_SECONDS = 1.0
 
-# 每个频道保留了 Ids。 重联重放通常是单个水印
-# 事件。 深层的大小写是光标被删除的频道， 它重
-# 放中继器默认的积压窗口。 两者都远远低于此约束。
+# 每个通道保留了 Ids。 重联重放通常是单个水印事件。 深层的大小写是光标被删除的通道， 它重放中继器默认的积压窗口。 两者都远远低于此约束。
 MAX_IDS_PER_CHANNEL = 512
 # 通道-映射盖，镜像连接器的其他远程取材地圖
 # (通道ID以远程 ``h`` 标记来到达).
@@ -198,9 +196,7 @@ class BuzzSeenEventStore:
         except RuntimeError:
             self.flush()
             return
-        # 固定在自闭环上的一个待决手柄，否则会永远地阻
-        # 断排程，静静地停止持续，直到一个明确的冲出
-        # ((只有呼叫者跨越环行时才能到达， e.g.
+        # 固定在自闭环上的一个待决手柄，否则会永远地阻断排程，静静地停止持续，直到一个明确的写回 ((只有调用方跨越环行时才能到达， e.g.
         if self._flush_handle is None or self._flush_loop is not loop:
             if self._flush_handle is not None:
                 self._flush_handle.cancel()
@@ -250,11 +246,8 @@ class BuzzSeenEventStore:
         except Exception:
             logger.warning("[buzz] unexpected seen-event flush failure", exc_info=True)
             return
-        # 当工人线程写下另一起事件时，一个成功的快照
-        # 可能会被打乱。 将这个更新一代的系统排入下
-        # 一个连接窗口。 失败的写法会刻意等待下一
-        # 段记录或明确的冲出， 保留商店的倒闭重试策
-        # 略， 而不是每秒在被损坏的文件系统中旋转。
+        # 当工作线程写下另一起事件时，一个成功的快照可能会被打乱。 将这个更新一代的系统排入下一个连接窗口。 失败的写法会刻意等待下一段记录或明确的写回， 保留商店的倒闭重试策略，
+        # 而不是每秒在被损坏的文件系统中旋转。
         if saved and self._dirty:
             self._request_flush()
 
@@ -279,7 +272,7 @@ class BuzzSeenEventStore:
             pending = self._flush_task_on_current_loop()
             if pending is not None and pending is not asyncio.current_task():
                 if not pending.cancelled():
-                    # 这份预定的写法现在属于频道拆分。
+                    # 这份预定的写法现在属于通道拆分。
                     # 它的正常回调会在快照被扭曲时解除另
                     # 一个定时器， 可能是在取消的
                     # alush() 已经运行定时器清理后。
@@ -287,10 +280,7 @@ class BuzzSeenEventStore:
                     pending.remove_done_callback(self._final_flush_finished)
                     pending.add_done_callback(self._final_flush_finished)
                     try:
-                        # 取消频道停止不能取消工人的写作:
-                        # 不管怎样会话继续运行，经过重
-                        # 审的停止必须等待同样的写作，而
-                        # 不是同时开始一个被扭曲的快照。
+                        # 取消通道停止不能取消后台任务的写作: 不管怎样会话继续运行，经过重审的停止必须等待同样的写作，而不是同时开始一个被扭曲的快照。
                         await asyncio.shield(pending)
                     except asyncio.CancelledError:
                         current = asyncio.current_task()
@@ -302,10 +292,7 @@ class BuzzSeenEventStore:
                 if self._flush_task is pending and pending.done():
                     self._flush_task = None
 
-            # 最后一张快照仍然会关闭， 即使一个废弃的
-            # 接力任务仍在录制。 跟踪并屏蔽它如此。
-            # 网关超时留下一个可重试的写作，而不是一
-            # 个没有跟踪的工人线程就能赢得下一站的比赛
+            # 最后一张快照仍然会关闭， 即使一个废弃的接力任务仍在录制。 跟踪并屏蔽它如此。 网关超时留下一个可重试的写作，而不是一个没有跟踪的工作线程就能赢得下一站的比赛
             if self._dirty:
                 final = asyncio.create_task(self._flush_once())
                 self._flush_task = final
@@ -322,9 +309,7 @@ class BuzzSeenEventStore:
                 if self._flush_task is final and final.done():
                     self._flush_task = None
         finally:
-            # ``aflush`` 是停止频道的边界:永远不要离开
-            # 一个停止频道拥有的计时器。 记录显示， 最终的快照仍
-            # 然脏兮兮的， 这样经过反复检查的停站就可以持续下去。
+            # ``aflush`` 是停止通道的边界:永远不要离开一个停止通道拥有的计时器。 记录显示， 最终的快照仍然脏兮兮的， 这样经过反复检查的停站就可以持续下去。
             if self._flush_handle is not None:
                 self._flush_handle.cancel()
                 self._flush_handle = None
@@ -391,7 +376,7 @@ class BuzzSeenEventStore:
             id_set.discard(ids[0])
         ids.append(event_id)
         id_set.add(event_id)
-        # 将频道移到后方，以便频道头部拆迁 LRU- 说吧
+        # 将通道移到后方，以便通道头部拆迁 LRU- 说吧
         self._ids.move_to_end(channel_id)
         self._enforce_channel_cap()
         self._generation += 1

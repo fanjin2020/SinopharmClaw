@@ -82,9 +82,7 @@ async def _ensure_postgres_schema_with_pool(pool, schema: str) -> None:
     statement = create_schema_sql(schema)
     if statement is None:
         return
-    # 排出连接的退出， 如周围的池上下文: 呼叫者取消
-    # 不能在池上自行关闭时留下连接检查出( 运行时间中后
-    # 端所有权变化不常/ AGENTS.md ) )。
+    # 排出连接的退出， 如周围的池上下文: 调用方取消不能在池上自行关闭时留下连接检查出( 运行时间中后端所有权变化不常/ AGENTS.md ) )。
     async with drained_async_context(pool.connection()) as conn:
         await conn.execute(statement)
 

@@ -55,8 +55,7 @@ PENDING_CLARIFICATION_TTL_SECONDS = 30 * 60
 FEISHU_STOP_TIMEOUT_SECONDS = 5
 FEISHU_WS_CLOSE_TIMEOUT_SECONDS = 2
 _PENDING_CARD_METADATA_KEY = "_feishu_pending_card_id"
-# 频道-商店的最后期限。 ``_on_message`` 运行在 lark-oapi
-# 的私人活动环上， 也携带 SDK 的网络口袋读取， 乒乓球和120s的打出环:
+# 通道-商店的最后期限。 ``_on_message`` 运行在 lark-oapi 的私人活动环上， 也携带 SDK 的网络口袋读取， 乒乓球和120s的打出环:
 # 每秒循环的桥块是第二秒连接不能服务于恒定，所以绑定是几秒
 # (每个候选者一个索引 SELECT ),而不是数据库的30s
 # 命令超时。 最后期限停留在商店呼叫周围的Gateway-loop
@@ -363,9 +362,7 @@ class FeishuChannel(Channel):
         self._running = True
         self.bus.subscribe_outbound(self._on_outbound)
 
-        # 建造和启动 ws.Client 都必须在自有事件回路
-        # 的专用会话中进行。 lark-oapi缓存了建设时的
-        # 运行回路和后起调 loop.run_until_complete
+        # 建造和启动 ws.Client 都必须在自有事件循环的专用会话中进行。 lark-oapi缓存了建设时的运行回路和后起调 loop.run_until_complete
         # (),这与已经运行的uvloop相冲突。
         self._thread = threading.Thread(
             target=self._run_ws,
@@ -401,9 +398,7 @@ class FeishuChannel(Channel):
             import lark_oapi as lark
             import lark_oapi.ws.client as _ws_client_mod
 
-            # 替换 SDK 的模块级回路，这样
-            # Client.start ()使用此线程的(非运
-            # 行)事件回路来代替主线程的uvloop.
+            # 替换 SDK 的模块级回路，这样 Client.start ()使用此线程的(非运行)事件循环来代替主线程的uvloop.
             _ws_client_mod.loop = loop
 
             event_handler = self._build_event_handler(lark)
@@ -524,8 +519,7 @@ class FeishuChannel(Channel):
         self._background_tasks.clear()
         self._running_card_tasks.clear()
         if self._thread:
-            # 其回路停止后会话退出。因为一个接通了 SDK 的电
-            # 话仍然可以用上预算，所以将连接子从事件回路中退出。
+            # 其回路停止后会话退出。因为一个接通了 SDK 的调用仍然可以用上预算，所以将连接子从事件循环中退出。
             thread = self._thread
             await asyncio.to_thread(thread.join, timeout=FEISHU_STOP_TIMEOUT_SECONDS)
             if thread.is_alive():
@@ -816,9 +810,7 @@ class FeishuChannel(Channel):
 
         try:
             resolved_target = await asyncio.to_thread(_persist)
-            # root-write上传为0o600,非root沙箱无法在
-            # 绑定挂载上读取会话 dir;Grant group/其他
-            # 读取方式如频道管理器的入行文件路径和 HTTP 上传路径。
+            # root-write上传为0o600,非root沙箱无法在绑定挂载上读取会话 dir;Grant group/其他读取方式如通道管理器的入行文件路径和 HTTP 上传路径。
             await asyncio.to_thread(apply_upload_sandbox_permits, resolved_target, stat.S_IRGRP | stat.S_IROTH)
         except (OSError, ValueError, RuntimeError):
             logger.exception("[Feishu] failed to persist downloaded resource: %s, type=%s", safe_filename, type)
@@ -1139,8 +1131,7 @@ class FeishuChannel(Channel):
         metadata_topic_ids = [msg.metadata.get("message_id"), topic_id]
         if not (topic_id and topic_id.startswith("feishu-card:")):
             metadata_topic_ids.extend([msg.metadata.get("root_id"), msg.metadata.get("parent_id"), msg.metadata.get("thread_id")])
-        # 旧卡的回复会话保留在该卡中。其继承的根/
-        # 父母不能覆盖 /new. 所切换的谈话。
+        # 旧卡的回复会话保留在该卡中。其继承的根/ 父会话不能覆盖 /new. 所切换的谈话。
         user_id = ""
         raw_user_id = msg.metadata.get("user_id")
         if isinstance(raw_user_id, str):
@@ -1892,8 +1883,7 @@ class FeishuChannel(Channel):
         # 解析信件内容
         content = json.loads(message.content)
 
-        # files_list 将任意文件键存储于feishu消息中，可用于后期下载文件
-        # 内容In Feischu频道 image_keys,独立于 file_keys.
+        # files_list 将任意文件键存储于feishu消息中，可用于后期下载文件内容In Feischu通道 image_keys,独立于 file_keys.
         # 这部 file_key 包括了文件，视频，和音频，但不包括贴纸。
         files_list = []
 

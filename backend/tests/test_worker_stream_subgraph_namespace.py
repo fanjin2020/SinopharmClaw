@@ -567,8 +567,7 @@ class TestWorkerSubgraphStreamIntegration:
         assert record.status == RunStatus.success, "delegated error fallback leaked into the parent run status"
         assert not [payload for event, payload in bridge.published if event == "error"]
 
-        # 非空:被标记的儿童信息真的骑上溪来——
-        # 名行相去，只有根回退的探测器必须忽略它。
+        # 非空:被标记的子命名空间信息真的骑上溪来—— 名行相去，只有根回退的探测器必须忽略它。
         namespaced_payloads = [payload for event, payload in bridge.published if event.startswith(("values|", "messages|"))]
         assert any("child-fallback-sentinel" in _collect_ids(payload) for payload in namespaced_payloads)
 
@@ -578,7 +577,7 @@ class TestWorkerSubgraphStreamIntegration:
         [
             (["values", "messages-tuple", "custom"], True),
             (["values", "messages-tuple", "custom"], False),
-            # 单一要求的模式取取工人的单模式流回路。
+            # 单一要求的模式取取后台任务的单模式流回路。
             (["custom"], False),
         ],
     )
@@ -932,8 +931,7 @@ class TestMessageSeqStamping:
         await init_engine("sqlite", url=url, sqlite_dir=str(tmp_path))
         try:
             store = DbRunEventStore(get_session_factory())
-            # 写作时没有用户，如工人自己 human_message
-            # 所写，在这样的路径上:行 user_id 是 NULL.
+            # 写作时没有用户，如后台任务自己 human_message 所写，在这样的路径上:行 user_id 是 NULL.
             await store.put(
                 thread_id="t1",
                 run_id="r1",

@@ -185,11 +185,9 @@ describe("parseSubtaskResult — structured additional_kwargs (preferred path)",
   });
 
   it("renders legacy max_turns_reached (checkpointed under #3949) as a terminal failed pill, not spinning in_progress", () => {
-    // 第一阶段 `subagent_status: "max_turns_reached"` 写作为
-    // ToolMessage additional_kwargs,在会话历史中设置了检查站。 第
-    // 二阶段#3980停止了生产，但旧转弯仍然随身携带。 没有被折损的别名， readStructuredStatus
-    // 返回 null,而 hasStructuredSubagentMetadata
-    // 则停留 true (亲密键在场) - > parseSubtaskResult 返回。
+    // 第一阶段 `subagent_status: "max_turns_reached"` 写作为 ToolMessage additional_kwargs,在会话历史中设置了检查点。
+    // 第二阶段#3980停止了生产，但旧转弯仍然随身携带。 没有被折损的别名， readStructuredStatus 返回 null,而
+    // hasStructuredSubagentMetadata 则停留 true (亲密键在场) - > parseSubtaskResult 返回。
     // {状态: " in_progress "} 和卡片永远旋
     // 转。 化名保留了它终端， 匹配了第一阶段本身如何使值产生。
     const parsed = parseSubtaskResult("ignored content", {
@@ -204,11 +202,8 @@ describe("parseSubtaskResult — structured additional_kwargs (preferred path)",
   });
 
   it("surfaces stop_reason on a capped run while keeping a normal pill status", () => {
-    // bytedance/deer-flow #3875 第2阶段:由一个
-    // 被象征性封住的跑步产生出最终的答案，所以是 `completed`
-    // 在添加剂上盖子 `subagent_stop_reason` 的出场。
-    // 卡片保持绿色。 stopReason 带有未来徽章的封口细节，所
-    // 恢复的部分结果活在 subagent_result_brief 上。
+    // bytedance/deer-flow #3875 第2阶段:由一个被令牌封住的跑步产生出最终的答案，所以是 `completed` 在添加剂上盖子
+    // `subagent_stop_reason` 的出场。 卡片保持绿色。 stopReason 带有未来徽章的封口细节，所恢复的部分结果活在 subagent_result_brief 上。
     const parsed = parseSubtaskResult("ignored content", {
       [SUBAGENT_STATUS_KEY]: "completed",
       [SUBAGENT_RESULT_BRIEF_KEY]: "investigated 3 of 5 sources",

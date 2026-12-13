@@ -202,7 +202,7 @@ def _create_pat(client: TestClient, *, name: str = "test-token", scopes: list[st
     return payload
 
 
-# 中件优先#4849分) 3分 QQ
+# 中件优先#4849分) 3分
 
 
 def test_valid_pat_authenticates_without_cookie(client):
@@ -378,7 +378,7 @@ def test_create_rejects_whitespace_only_name(client):
     client.cookies.set(CSRF_COOKIE_NAME, csrf)
     for name in (" ", "\t\n"):
         response = client.post("/api/v1/auth/pats", json={"name": name, "scopes": ["runs:read"]}, headers={CSRF_HEADER_NAME: csrf})
-        # 在象征性生成之前被请求验证拒绝(422).
+        # 在令牌生成之前被请求验证拒绝(422).
         assert response.status_code == 422, name
         assert "non-whitespace" in response.text
 
@@ -674,8 +674,7 @@ def test_runs_read_only_pat_cannot_cancel_then_stream(client):
     )
     assert allowed.status_code == 200
 
-    # 会话呼叫者保留完整的权限集(配对为
-    # CSRF 其饼干认证 POST 需要).
+    # 会话调用方保留完整的权限集(配对为 CSRF 其饼干认证 POST 需要).
     from app.gateway.csrf_middleware import CSRF_COOKIE_NAME, CSRF_HEADER_NAME, generate_csrf_token
 
     _session_cookie(client)
@@ -724,8 +723,7 @@ def test_runs_create_only_pat_cannot_use_mutating_multitask_strategy(client):
     )
     assert privileged.status_code == 200
 
-    # 会话呼叫者保留完整的权限集(配对为
-    # CSRF 其饼干认证 POST 需要).
+    # 会话调用方保留完整的权限集(配对为 CSRF 其饼干认证 POST 需要).
     from app.gateway.csrf_middleware import CSRF_COOKIE_NAME, CSRF_HEADER_NAME, generate_csrf_token
 
     _session_cookie(client)

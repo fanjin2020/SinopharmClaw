@@ -85,10 +85,7 @@ class RetentionReport:
 
     thread_id: str
     # 恢复幸存的首发，每名空间 checkpoint_ns - > id).
-    # 根名空间(""键")是未保存的
-    # ``aget_tuple`` 解决的作为会话最新状
-    # 态的。一个持久的子图贡献了自己的孩子名空
-    # 间，其头部也受到保护，并且会在单数域中隐去。
+    # 根名空间(""键")是未保存的 ``aget_tuple`` 解决的作为会话最新状态的。一个持久的子图贡献了自己的子会话名空间，其头部也受到保护，并且会在单数域中隐去。
     # 仅关心会话最新状态的消费者读取根名。
     protected_head_ids: dict[str, str] = field(default_factory=dict)
     deleted_checkpoint_ids: list[str] = field(default_factory=list)
@@ -455,10 +452,7 @@ async def enforce_thread_retention(
                 versions=frozenset(channel_versions.values()) if isinstance(channel_versions, dict) else frozenset(),
             )
         if not nodes:
-            # 没有什么可分类的:空(或未知)会话是无，
-            # 但前后对是报告合同的一部分，因此它是反相
-            # 而不是截取的——一个总称测量的呼叫者不一定
-            # 需要特殊的情况 " 会话没有检查点 "。
+            # 没有什么可分类的:空(或未知)会话是无， 但前后对是报告合同的一部分，因此它是反相而不是截取的——一个总称测量的调用方不一定需要特殊的情况 " 会话没有检查点 "。
             if collect_stats:
                 report.stats_after = dict(report.stats_before)
             return report
@@ -475,11 +469,9 @@ async def enforce_thread_retention(
         # 个线-全局序列，而最大-d匹配一个未保存的
         # ``aget_tuple`` 解决的状态为会话最新状态。
         #
-        # 头被选中*每个命名空间*. ``alist`` 被单用会话 id 被
-        # 调用，所以 ``nodes`` 中每个命名空间都保留着会话——一个持久
-        # 的子图(被 ``checkpointer=True`` 所编译) 保
-        # 留着自己的检查点被保留在 e.g. ``tools:<task>``
-        # 中。 保护一个全球头只留下了孩子命名空间的最新检查点， 看起来像一个
+        # 头被选中*每个命名空间*. ``alist`` 被单用会话 id 被调用，所以 ``nodes`` 中每个命名空间都保留着会话——一个持久的子图(被
+        # ``checkpointer=True`` 所编译) 保留着自己的检查点被保留在 e.g. ``tools:<task>`` 中。 保护一个全球头只留下了子会话命名空间的最新检查点，
+        # 看起来像一个
         # 脱链的花叶，选择入 E2 形状
         # 会删除，滚动该图保存了后退一步。
         heads: dict[str, tuple[str, str]] = {}
@@ -494,10 +486,7 @@ async def enforce_thread_retention(
             cursor: tuple[str, str] | None = head
             while cursor is not None:
                 if cursor not in nodes:
-                    # 祖先行失踪(部分损伤来自先前的政策
-                    # 修订或人工清理)的头部会结束这段行走，
-                    # 而不是撞倒整个通路。下面可删除的
-                    # 回路已经让节点中只有失踪的父母一人。
+                    # 祖先行失踪(部分损伤来自先前的政策修订或人工清理)的头部会结束这段行走， 而不是撞倒整个通路。下面可删除的回路已经让节点中只有失踪的父节点一人。
                     break
                 chain.add(cursor)
                 node = nodes[cursor]

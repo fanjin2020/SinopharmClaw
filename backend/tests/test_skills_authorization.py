@@ -495,11 +495,9 @@ def test_filter_resources_by_authorization_preserves_order():
     assert [r.name for r in result] == ["z", "a", "m"]
 
 
-# ── DeerFlowClient._ensure_agent Willem-bd
-# 第2轮覆盖观察的后退路径:嵌入式铅-代理构建路径(
-# DeerFlowClient._ensure_agent)也必须通过授权过滤技能，反射
-# _make_lead_agent否则，一个打电话者将建造智能体通过
-# DeerFlowClient(available_skills=...) 绕行
+# ── DeerFlowClient._ensure_agent Willem-bd 第2轮覆盖观察的后退路径:嵌入式主-代理构建路径( DeerFlowClient.
+# _ensure_agent)也必须通过授权过滤技能，反射 _make_lead_agent否则，一个调用者将建造智能体通过 DeerFlowClient(available_skills=.
+# ..) 绕行
 # 角色的技能政策。
 
 
@@ -627,7 +625,7 @@ def test_client_ensure_agent_noop_when_authorization_disabled(monkeypatch):
     assert captured["available_skills"] == {"skill-a", "skill-b"}
 
 
-# ── 运行时技能: 启动执行( Layer 2) QQ
+# ── 运行时技能: 启动执行( Layer 2)
 
 
 class _ActionAwareProvider:
@@ -1052,9 +1050,8 @@ def test_subagent_executor_resolves_skill_authorization_for_chain(monkeypatch):
     import deerflow.authz.skill_filter as skill_filter_module
     from deerflow.authz.skill_filter import ResolvedSkillAuthorization
 
-    # 试验/ conftest.py 为 deerflow.subagents.executor
-    # 注入a MagicMock 以打破生产循环进口。装载本试验的真正模块(与试
-    # 验/ test_delegation_ledger_live.py 相同的模式)。
+    # 试验/ conftest.py 为 deerflow.subagents.executor 注入a MagicMock 以打破生产循环导入。装载本试验的真正模块(与试验/
+    # test_delegation_ledger_live.py 相同的模式)。
     sys.modules.pop("deerflow.subagents.executor", None)
     executor_module = importlib.import_module("deerflow.subagents.executor")
     SubagentExecutor = executor_module.SubagentExecutor
@@ -2694,8 +2691,7 @@ def test_slash_dominance_holds_when_activation_era_declares_no_secrets(tmp_path,
 
     asyncio.run(middleware.awrap_model_call(request, _identity))
 
-    # 刀锋活泼的技巧现在宣布不秘密。其呆板
-    # 的入门视图不得注入 OLD_KEY.
+    # 刀锋活泼的技巧现在宣布不密钥。其呆板的入门视图不得注入 OLD_KEY.
     assert run_context.get(ACTIVE_SECRETS_CONTEXT_KEY) is None
 
 

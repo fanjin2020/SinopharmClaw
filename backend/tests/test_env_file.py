@@ -19,11 +19,9 @@ ENTRYPOINTS = {
 def run_startup(tmp_path, entrypoint="config", selector=None, extra_env=None, prelude=""):
     # 仅传播翻译的必需品， 绝不是环境证书/ 配置。
     env = {key: os.environ[key] for key in ("PATH", "SYSTEMROOT") if key in os.environ}
-    # 剥光的内衣掉下套房 UTF-8个针头(PYTHONUTF8/PYTHONIOENCODING
-    # 从 `make test`),所以孩子的翻译写道: stderr
-    # 位于主机的 ANSI 代码页(中文Windows上的cp936),而一个
-    # UTF-8-模版父代码为 UTF-8 ——读者会话死在第一个非...ASCII
-    # 字节和 stderr 回来 None。将孩子的翻译工作绑定到 UTF-8个像
+    # 剥光的内衣掉下套房 UTF-8个针头(PYTHONUTF8/PYTHONIOENCODING 从 `make test`),所以子会话的翻译写道: stderr 位于主机的 ANSI
+    # 代码页(中文Windows上的cp936),而一个 UTF-8-模版父代码为 UTF-8 ——读者会话死在第一个非...ASCII 字节和 stderr 回来 None。
+    # 将子会话的翻译工作绑定到 UTF-8个像
     # 套接字是，并明确标出父的捕获，所以即使pytest运行时没
     # 有Makefile包装器(空地 `uv run pytest`,
     # 被bug类#6590被消除),圆通也是本地独立的。
@@ -35,7 +33,7 @@ def run_startup(tmp_path, entrypoint="config", selector=None, extra_env=None, pr
     default.write_text("ENV_FILE_TEST_VALUE=default\nENV_FILE_TEST_DEFAULT_ONLY=unselected\n", encoding="utf-8")
     cwd = tmp_path / "unrelated"
     cwd.mkdir(exist_ok=True)
-    # 仅控制发现。分析、优先和启动进口是真实的。
+    # 仅控制发现。分析、优先和启动导入是真实的。
     # 这防止了默认发现读取任何开发者机密。
     script = f"""
 import json, os

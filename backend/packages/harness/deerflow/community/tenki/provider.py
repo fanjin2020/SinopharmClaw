@@ -51,10 +51,7 @@ _SANDBOX_NAME_PREFIX = "deer-flow-tenki-"
 # 沙箱 ——所以要求一生能比研究活得更舒适。
 # sandbox.max_duration (秒);0回落到Tenki账户默认。
 DEFAULT_MAX_DURATION = 4 * 60 * 60
-# 靴子是最佳的，并握有镜面的获取锁，所以将它绑
-# 定:在这里被绞死 e.g,卡住的sudo(
-# 被困),否则会无限期地拖住它，然后排队，然后
-# 得到它。一个超时退出会掉到现有的警告路径去。
+# 初始化是最佳的，并握有镜面的获取锁，所以将它绑定:在这里被绞死 e.g,卡住的sudo( 被困),否则会无限期地拖住它，然后排队，然后得到它。一个超时退出会掉到现有的警告路径去。
 _BOOTSTRAP_TIMEOUT = 30.0
 
 
@@ -268,8 +265,7 @@ class TenkiSandboxProvider(WarmPoolLifecycleMixin[TenkiSandbox], SandboxProvider
                 self._thread_sandboxes.pop(key, None)
             to_close = active or (warm_entry[0] if warm_entry is not None else None)
             if to_close is not None:
-                # 解除了注册，在解剖上转移所有权。关闭时
-                # 必须看到这个把手，甚至在它接近工人之前。
+                # 解除了注册，在解剖上转移所有权。关闭时必须看到这个把手，甚至在它接近后台任务之前。
                 self._pending_closes[id(to_close)] = to_close
 
         if to_close is None:
@@ -278,7 +274,7 @@ class TenkiSandboxProvider(WarmPoolLifecycleMixin[TenkiSandbox], SandboxProvider
         logger.warning("Invalidating Tenki sandbox %s after terminal failure: %s", sandbox_id, reason)
         self._close_quietly(to_close, context="terminal failure")
 
-    # 获得/释放 QQ
+    # 获得/释放
 
     @contextmanager
     def _acquiring(self) -> Iterator[None]:
@@ -311,8 +307,7 @@ class TenkiSandboxProvider(WarmPoolLifecycleMixin[TenkiSandbox], SandboxProvider
                 if key is not None:
                     self._thread_sandboxes[key] = sandbox.id
                 return sandbox.id
-        # 同步 SDK 工人通过这次清理拥有了它的手柄，
-        # 即使当Aync呼叫器在创作运行时放弃了等待。
+        # 同步 SDK 后台任务通过这次清理拥有了它的手柄， 即使当Aync呼叫器在创作运行时放弃了等待。
         self._close_quietly(sandbox, context="acquired after provider retirement")
         raise RuntimeError("Tenki provider retired or shut down during acquire")
 
@@ -536,10 +531,7 @@ class TenkiSandboxProvider(WarmPoolLifecycleMixin[TenkiSandbox], SandboxProvider
             logger.warning("%s", e)
 
     def shutdown(self) -> None:
-        # 关闭复工清理但永远不重新开放。 无法强制
-        # 取消 SDK 电话:其工人保留所有权并关
-        # 闭了后期的手柄。 报告未完成的工作而不是
-        # 假装耗尽它，或者阻止关闭无限制远程电话。
+        # 关闭复工清理但永远不重新开放。 无法强制取消 SDK 调用:其后台任务保留所有权并关闭了后期的手柄。 报告未完成的工作而不是假装耗尽它，或者阻止关闭无限制远程调用。
         with self._shutdown_lock:
             with self._lock:
                 if self._shutdown_complete:

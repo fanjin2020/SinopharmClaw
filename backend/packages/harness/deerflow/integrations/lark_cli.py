@@ -133,9 +133,8 @@ LARK_CLI_LINUX_ARCHES = ("amd64", "arm64")
 LARK_CLI_RUNTIME_MANIFEST_FILE = ".deerflow-lark-cli-runtime.json"
 LARK_CLI_FLOW_STATE_FILE = ".deerflow-lark-cli-flow.json"
 
-# B. 模式(问题) #4338: 回回转 URL 编号沙箱辛姆用它联
-# 系经纪人侧车服务。 LARK_BROKER_URL_ENV 是从经纪人
-# 模块导入的，所以 shim、 服务器，以及网关覆被分享一个真理来源。
+# B. 模式(问题) #4338: 回回转 URL 编号沙箱辛姆用它联系代理服务侧车服务。 LARK_BROKER_URL_ENV 是从代理服务模块导入的，所以 shim、 服务器，
+# 以及网关覆被分享一个真理来源。
 LARK_BROKER_SANDBOX_URL = "http://127.0.0.1:8788"
 
 # 出道沙箱运行时布局的Arch-distatch发射装置。 由网关编剧
@@ -518,14 +517,10 @@ def _windows_private_security_information() -> int:
     return 0x00000001 | 0x00000004 | 0x80000000
 
 
-# --- 手接相接的视窗认证- 树行走者- --
-#
+# --- 手接相接的Windows认证- 树行走者- --
 # 密生的拉克 CLI 树被硬化为"手相相相通"*原始种。
-# A ``no-FILE_SHARE_DELETE`` 手柄本身不
-# 是重命名屏障( Name``os.rename`` 对象的目录授权
-# DELETE 或父母的 DELETE_CHILD,并且不需要重
-# 新打开目录。 DELETE。所以行者永远不重解路径名: 它打开了树
-# 一次，然后列举并打开/创建每个孩子 * 关系 * 已经打开的家长
+# A ``no-FILE_SHARE_DELETE`` 手柄本身不是重命名屏障( Name``os.rename`` 对象的目录授权 DELETE 或父目录的
+# DELETE_CHILD,并且不需要重新打开目录。 DELETE。所以行者永远不重解路径名: 它打开了树一次，然后列举并打开/创建每个子目录 * 关系 * 已经打开的父目录
 # 手柄 ``RootDirectory``,以及检查/从手柄上硬化。
 # 因此，路径名交换不能重定向行走者的验证， ACL 更新，或转弯。
 
@@ -547,9 +542,7 @@ _FILE_FLAG_BACKUP_SEMANTICS = 0x02000000
 _FILE_FLAG_OPEN_REPARSE_POINT = 0x00200000
 _INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
 
-# 祖先被携带只是为了保留所打开物体的身份，这样孩子们可以通
-# 过 ``RootDirectory`` 来被打开*相亲*;
-# 他们从不被硬化，因此一个只读手柄(属性+同步)就足够了。
+# 祖先被携带只是为了保留所打开物体的身份，这样子目录们可以通过 ``RootDirectory`` 来被打开*相亲*; 他们从不被硬化，因此一个只读手柄(属性+同步)就足够了。
 _WINDOWS_PIN_ACCESS = _FILE_READ_ATTRIBUTES | _SYNCHRONIZE
 # 证书根及其后人得到 ``SetSecurityInfo`` 开
 # 口的手柄，所以他们还需要读取控制加写- DAC /写出所有者。
@@ -1090,8 +1083,7 @@ def _walk_and_harden_windows_handle(root_path: Path, root_handle: _WindowsTreeHa
             child = frame.handle.open_child(name)
             stack.append(_WindowsWalkFrame(frame.path / name, child, close_when_done=True))
     except BaseException:
-        # 一个硬链接/复发后人会提高中行。关闭每个开口的小孩
-        # 帧的手柄，所以不会漏出(呼叫者拥有根柄并单独关闭).
+        # 一个硬链接/复发后人会提高中行。关闭每个开口的小孩帧的手柄，所以不会漏出(调用方拥有根柄并单独关闭).
         for frame in reversed(stack):
             if frame.close_when_done:
                 frame.handle.close()
@@ -1279,7 +1271,7 @@ def _publish_bytes_atomically(path: Path, content: bytes) -> None:
     temporary = Path(temporary_name)
     try:
         handle = os.fdopen(fd, "wb")
-        fd = None  # 文件对象现在拥有描述符。
+        fd = None  # 文件描述符已交给文件对象，关闭文件时由它一并释放。
         with handle:
             handle.write(content)
             handle.flush()
@@ -1741,8 +1733,7 @@ def _resolve_sandbox_runtime_readiness(
         caps = _probe_provisioner_capabilities(config)
         if caps is None:
             return "init-container", False, "Could not reach the provisioner to confirm the lark-cli runtime image.", True
-        # 模式 B(经纪人) 取代了当提供方配置了经纪人图像时
-        # 的模式 A(init-container 二进制)。
+        # 模式 B(代理服务) 取代了当提供方配置了代理服务图像时的模式 A(init-container 二进制)。
         if caps["lark_cli_broker_image"]:
             return "broker", True, None, True
         if caps["lark_cli_init_image"]:
@@ -1758,16 +1749,12 @@ def _resolve_sandbox_runtime_readiness(
     return "gateway-download", True, None, True
 
 
-# 提供方在云雀提供-配置冲突(409/503)中附加的可读
-# 机器标记，因此网关会降低其缓存的经纪人能力观察。与
-# Docker/proposeer/ app.py 保持同步。
+# 提供方在云雀提供-配置冲突(409/503)中附加的可读机器标记，因此网关会降低其缓存的代理服务能力观察。与 Docker/proposeer/ app.py 保持同步。
 PROVISIONER_CAPABILITY_REFRESH_HEADER = "X-DeerFlow-Capability-Refresh"
 PROVISIONER_CAPABILITY_REFRESH_LARK_BROKER = "lark-broker"
 LARK_BROKER_MODE_TTL_SECONDS = 60
-# 负结果(broduc not active)比正结果缓存时
-# 间长:非经纪人远程提供人员部署在过程的寿命期间会比它所翻
-# 转的时间多得多地停留在非经纪人，这样就使得热门的打击路径无
-# 法每分钟重新检测。 积极结果在短 TTL 上仍然不断更新。
+# 负结果(broduc not active)比正结果缓存时间长:非代理服务远程提供人员部署在过程的寿命期间会比它所翻转的时间多得多地停留在非代理服务，
+# 这样就使得热门的打击路径无法每分钟重新检测。 积极结果在短 TTL 上仍然不断更新。
 LARK_BROKER_MODE_NEGATIVE_TTL_SECONDS = 300
 # 紧凑入院探险预算，与"设置"状态探险(5s)相分离。
 # 命令执行使用沙箱的验证模式，并在此不进行探测。
@@ -1856,8 +1843,7 @@ def sandbox_lark_broker_active(config: AppConfig | None = None, *, observed_mode
 
     if not probe_owner:
         if cached is not None:
-            # 另一位呼叫者开始的探测不会使这位呼叫者
-            # 仍然新鲜的观察无效。只有矛盾的证明等待。
+            # 另一位调用方开始的探测不会使这位调用方仍然新鲜的观察无效。只有矛盾的证明等待。
             fresh = _fresh_broker_observation(cached, time.monotonic(), observed_mode)
             if fresh is not None:
                 return fresh
@@ -2305,13 +2291,9 @@ def set_lark_app_credentials(
 # 次投票所附带的共享背景——绝不是 HTTP 要求的等待
 # budget.
 #
-# ``GATEWAY_WORKERS > 1`` 没有请
-# 求亲和性，所以相同的单飞被镜像到文件系统中:所有者在每
-# 代标记文件中记录其 CLI,并在删除标记前在结果文件中公
-# 布结果(第一作曲者获胜). Polls登陆非所有者工人
-# 在这些文件上等待而不是产出第二作 CLI,超级会话结束
-# 标记的 CLI,因此，一个工人拥有的登录号
-# 在另一个工人取代了流动后无法继续写作凭据。
+# ``GATEWAY_WORKERS > 1`` 没有请求亲和性，所以相同的单飞被镜像到文件系统中:所有者在每代标记文件中记录其 CLI,并在删除标记前在结果文件中公布结果(第一作曲者获胜).
+# Polls登陆非所有者工作进程在这些文件上等待而不是产出第二作 CLI,超级会话结束
+# 标记的 CLI,因此，一个后台任务拥有的登录号在另一个后台任务取代了流动后无法继续写作凭据。
 
 # 登录尝试仅由流出生命周期(超接生成，设备代
 # 码再发，或测试拆解)或被这个收割者束缚而终
@@ -2329,7 +2311,7 @@ _LARK_LOGIN_RUN_RETENTION_SECONDS = 120.0
 _LARK_LOGIN_WAIT_TIMEOUT_MESSAGE = "Timed out waiting for Lark/Feishu authorization. Complete authorization in the browser, then try again."
 _LARK_LOGIN_RESULT_UNAVAILABLE_MESSAGE = "The Lark authorization attempt ended without a durable result. Restart the authorization flow."
 
-# 服务员的电话卡附属于另一个工人的登录
+# 服务员的电话卡附属于另一个后台任务的登录
 _LARK_LOGIN_FOREIGN_POLL_SECONDS = 0.2
 
 _LARK_LOGIN_OUTCOME_PENDING = object()
@@ -2412,11 +2394,8 @@ def _terminate_pid(pid: int | None) -> None:
                 kernel32.TerminateProcess(handle, 1)
                 kernel32.CloseHandle(handle)
         return
-    # POSIX:登录 CLI 是自己的会话/组组长，所
-    # 以杀死整个组——但只有被活化的活化体仍然符合这个形状。
-    # 在主人收割 CLI 和被打入标记的扫荡之间，可以
-    # 回收活化。一个被回收的活化的活化体，落在这个工人自己
-    # 的组(任何平地子进程的孩子)中，绝不能被集体杀死。
+    # POSIX:登录 CLI 是自己的会话/组组长，所以杀死整个组——但只有被活化的活化体仍然符合这个形状。 在主人收割 CLI 和被打入标记的扫荡之间，可以回收活化。一个被回收的活化的活化体，
+    # 落在这个后台任务自己的组(任何平地子进程的子进程)中，绝不能被集体杀死。
     with suppress(OSError):
         if _pid_alive(pid) and os.getpgid(pid) == pid:
             os.killpg(pid, signal.SIGKILL)
@@ -2510,9 +2489,7 @@ def _publish_lark_login_outcome_locked(user_id: str, generation: str, digest: st
             logger.exception("Failed to remove a finished Lark login marker.")
         return outcome
 
-    # 结果是写在 CLI 已赎回代码后可能失败。
-    # 保留一个终端收据在现有的标记上，而不是暴露一
-    # 个空位，让另一个工人可以填充第二个 CLI。
+    # 结果是写在 CLI 已赎回代码后可能失败。 保留一个终端收据在现有的标记上，而不是暴露一个空位，让另一个后台任务可以填充第二个 CLI。
     if not isinstance(outcome, LarkFlowSupersededError):
         outcome = ValueError(_LARK_LOGIN_RESULT_UNAVAILABLE_MESSAGE)
     if isinstance(previous, dict) and not isinstance(outcome, LarkFlowSupersededError):
@@ -2699,8 +2676,7 @@ def _evict_stale_lark_login_run_locked(run: _LarkLoginRun) -> None:
     """Drop a stale registry entry: fence its files, terminate its run, wake waiters as superseded."""
     with _LARK_LOGIN_RUNS_LOCK:
         _LARK_LOGIN_RUNS.pop((run.user_id, run.generation), None)
-    # 出版+扫码:跨行工人通常已经放弃了，第一
-    # 作"赢"则保持了"竞相"工人出版物的完整。
+    # 出版+扫码:跨行后台任务通常已经放弃了，第一作"赢"则保持了"竞相"后台任务出版物的完整。
     digest = _lark_login_code_digest(run.device_code)
     _publish_lark_login_outcome_locked(run.user_id, run.generation, digest, LarkFlowSupersededError("This Lark integration flow was superseded by a newer action."))
     process = run.process
@@ -2753,7 +2729,7 @@ def _get_or_start_lark_login_run(user_id: str, *, generation: str, device_code: 
             _evict_stale_lark_login_run_locked(stale)
         _prune_lark_login_files_locked(user_id)
         if _lark_login_result_path(user_id, generation, _lark_login_code_digest(device_code)).is_file() or _read_live_lark_login_marker_locked(user_id, generation, device_code) is not None:
-            # 另一名网关工人拥有(或刚刚完成)这次运行。
+            # 另一名网关工作进程拥有(或刚刚完成)这次运行。
             return _ForeignLarkLoginRun(user_id, generation, device_code)
         run = _LarkLoginRun(user_id, generation, device_code)
         args = [path, "auth", "login", "--device-code", device_code, "--json"]
@@ -2804,8 +2780,7 @@ def _abandon_lark_login_runs(user_id: str) -> None:
         victims = [run for run in _LARK_LOGIN_RUNS.values() if run.user_id == user_id]
         for run in victims:
             _LARK_LOGIN_RUNS.pop((run.user_id, run.generation), None)
-    # 杀前公布"被超",所以主人公的工人保留了
-    # 被害 CLI 出局错误(第一作人获胜).
+    # 杀前公布"被超",所以主人公的后台任务保留了被害 CLI 出局错误(第一作人获胜).
     root = _lark_cli_credential_root(user_id)
     for marker_path in root.glob(".login-run-*.json"):
         marker = _read_json_object_file(marker_path)
@@ -2828,8 +2803,7 @@ def _abandon_lark_login_runs(user_id: str) -> None:
                 with suppress(OSError):
                     process.kill()
         with run.outcome_lock:
-            # 超级会话一旦被炒就赢得决定性的胜利—
-            # —甚至超过工人首先公布的完成的结果。
+            # 超级会话一旦被炒就赢得决定性的胜利— —甚至超过后台任务首先公布的完成的结果。
             run.outcome = LarkFlowSupersededError("This Lark integration flow was superseded by a newer action.")
             if run.finished_at is None:
                 run.finished_at = time.monotonic()

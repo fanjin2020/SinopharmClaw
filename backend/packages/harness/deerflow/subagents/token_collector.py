@@ -55,9 +55,7 @@ class SubagentTokenCollector(BaseCallbackHandler):
                         cache_read_tk = max(int(details.get("cache_read") or 0), 0)
                     except (TypeError, ValueError):
                         cache_read_tk = 0
-                # 抓取实际生成此响应的模型， 这
-                # 样母日记就可以用真实的模型而不
-                # 是铅智能体的解析模型来桶装符号
+                # 抓取实际生成此响应的模型， 这样母日记就可以用真实的模型而不是主智能体的解析模型来桶装符号
                 response_metadata = getattr(gen.message, "response_metadata", None) or {}
                 model_name: str | None = None
                 if isinstance(response_metadata, Mapping):

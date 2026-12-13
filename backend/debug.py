@@ -74,9 +74,7 @@ async def main():
     app_config = get_app_config()
     apply_logging_level(app_config.log_level)
 
-    # 将其余的去向进口延迟到** 伐木安装后，以便任何进口时间副作用
-    # e.g. deerflow.agents )在进口时启动一个背
-    # 景技能装载器会话将日志发到 debug.log,而不是通过
+    # 将其余的去向导入延迟到** 伐木安装后，以便任何导入时间副作用 e.g. deerflow.agents )在导入时启动一个背景技能装载器会话将日志发到 debug.log,而不是通过
     # Python 's lastResort 处理器泄露到交互式终端上。
     from langchain_core.messages import HumanMessage
     from langgraph.runtime import Runtime

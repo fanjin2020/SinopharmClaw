@@ -175,9 +175,7 @@ class ChannelConnectionRepository:
             for _ in range(_UPSERT_MAX_ATTEMPTS):
                 try:
                     row = (await session.execute(stmt)).scalar_one_or_none()
-                    # 取消其它所有者对这个外部身份的活行 *
-                    # 在* 我们连接的行被冲出之前， 因此关
-                    # 于活性身份的部分独有索引在承诺时已满足。
+                    # 取消其它所有者对这个外部身份的活行 * 在* 我们连接的行被写回之前， 因此关于活性身份的部分独有索引在承诺时已满足。
                     await _revoke_other_active_owners(session)
                     if row is None:
                         row = ChannelConnectionRow(
@@ -508,9 +506,7 @@ class ChannelConnectionRepository:
                 await session.commit()
                 return None
 
-            # 有条件 UPDATE,因此两个同时工作的工人
-            # 不能同时消耗相同的约束代码:只有翻转
-            # consumed_at 从 NULL 中取胜的作家。
+            # 有条件 UPDATE,因此两个同时工作的工作进程不能同时消耗相同的约束代码:只有翻转 consumed_at 从 NULL 中取胜的作家。
             result = await session.execute(
                 update(ChannelOAuthStateRow)
                 .where(

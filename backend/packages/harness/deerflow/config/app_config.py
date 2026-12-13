@@ -516,7 +516,7 @@ class AppConfig(BaseModel):
         # 当它明确宣布一个字段时获胜， 因为这些值是主
         # AppConfig 热重装合同的一部分。 全过程缓存通过重验证
         # ``get_extensions_config()`` 实例。
-        # ``from_file`` 电话读取文件本身。
+        # ``from_file`` 调用读取文件本身。
         yaml_extensions = config_data.get("extensions")
         extensions_config = ExtensionsConfig.from_file() if extensions is None else extensions
         extensions_data = extensions_config.model_dump(by_alias=True)
@@ -566,15 +566,11 @@ class AppConfig(BaseModel):
 
         if previous_checkpointer_config != config.checkpointer:
             # 这些运行时单子从检查点存储器配置中衍生出后端。
-            # 将进口保持局部，避免循环:既提供方进口 get_app_config.
-            #
+            # 将导入保持局部，避免循环:既提供方导入 get_app_config.
             # 统一 ``database`` 部分是在这里有意处理的 NOT.
             # ``database`` 是需要重启的球场 reload_boundary. STARTUP_ONLY_FIELDS:
-            # ``init_engine_from_config()`` 一次启动时
-            # 就建造了 ORM 引擎，并且从未在 config.yaml 编辑上重
-            # 建它。只重置同步检查器/存储单通的活版 ``database`` /
-            # ``postgres_schema`` 变化会使部署半幅相差-新的检
-            # 查站/存储台会降落在新的计划中，而 ORM 行则会继续降落在旧的一排,
+            # ``init_engine_from_config()`` 一次启动时就建造了 ORM 引擎，并且从未在 config.yaml 编辑上重建它。只重置同步检查器/存储单通的活版
+            # ``database`` / ``postgres_schema`` 变化会使部署半幅相差-新的检查点/存储台会降落在新的计划中，而 ORM 行则会继续降落在旧的一排,
             # 显示没有出错。需要文件的重
             # 新启动可以保持部署自相容性。
             from deerflow.runtime.checkpointer import reset_checkpointer

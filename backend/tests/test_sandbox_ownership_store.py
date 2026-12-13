@@ -145,7 +145,7 @@ def test_claim_succeeds_once_a_lease_expires(stores):
     assert b.claim("s1") is True
 
 
-# QQ take (): 当一个会话移动实例时的所有权转让 QQ
+# take (): 当一个会话移动实例时的所有权转让
 
 
 def test_take_transfers_ownership_from_a_live_peer(stores):
@@ -226,7 +226,7 @@ def test_renew_does_not_keep_a_teardown_alive(stores):
     assert a.renew("s1") is RenewOutcome.LOST
 
 
-# QQ 续订( ): 与被窃的 QQ 区分 :
+# 续订( ): 与被窃的   区分 :
 
 
 def test_renew_reports_lapsed_not_lost_for_an_expired_lease(stores):
@@ -273,7 +273,7 @@ def test_renew_of_unknown_sandbox_is_lapsed(stores):
     assert a.renew("never-claimed") is RenewOutcome.LAPSED
 
 
-# QQ 释放( ): 只有我们自己放弃过 QQ :
+# 释放( ): 只有我们自己放弃过   :
 
 
 def test_release_frees_the_container_for_a_peer(stores):
@@ -302,7 +302,7 @@ def test_release_of_unowned_sandbox_is_a_noop(stores):
     a.release("never-claimed")
 
 
-# QQ 拥有者( ): 只读 ──────────────────────────────────────────────────────
+# 拥有者( ): 只读 ──────────────────────────────────────────────────────
 
 
 def test_owner_returns_none_when_unowned(stores):

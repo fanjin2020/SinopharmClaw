@@ -91,7 +91,7 @@ async function readProjectAPIError(
       return body.detail;
     }
   } catch {
-    // 呼叫者提供的信息。
+    // 调用方提供的信息。
   }
   return fallback;
 }
@@ -448,7 +448,7 @@ function isActiveContentMediaType(contentType: string): boolean {
 }
 
 /**
- * 浏览器使内置于沙盒iframe内-被动二进制。活性内含
+ * 浏览器使内置于沙箱iframe内-被动二进制。活性内含
  * XML 个家族(包含 SVG 个))被排除在外，因为端点作为
  * 附件 PDF 个)被单独处理(它自己的预览类型):铬将内置取
  * 景器 PDF 个)阻断于内置取景器 ``sandbox=""``

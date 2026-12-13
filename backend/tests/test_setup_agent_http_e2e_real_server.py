@@ -222,11 +222,9 @@ def test_real_http_create_agent_lands_in_authenticated_user_dir(
     4. Assert SOUL.md exists under users/<authenticated_uid>/agents/<name>/.
     5. Assert NOTHING exists under users/default/agents/<name>/.
     """
-    # ``deerflow.agents.lead_agent.agent`` 进口
-    # ``create_chat_model`` 与 ``from deerflow.models import create_chat_model``
-    # 模块载荷时间， 将符号重新装入自己的名片空间，
-    # 因此唯一拦截到呼叫的补丁是 ``lead_agent.agent`` 上绑定的名称——
-    # 补丁 ``deerflow.models.create_chat_model`` 将太迟了。
+    # ``deerflow.agents.lead_agent.agent`` 导入 ``create_chat_model`` 与 ``from deerflow.models import
+    # create_chat_model`` 模块载荷时间， 将符号重新装入自己的名片空间， 因此唯一拦截到呼叫的补丁是 ``lead_agent.agent`` 上绑定的名称—— 补丁
+    # ``deerflow.models.create_chat_model`` 将太迟了。
     agent_name = "real-http-agent"
 
     from starlette.testclient import TestClient
@@ -252,9 +250,8 @@ def test_real_http_create_agent_lands_in_authenticated_user_dir(
         csrf_token = client.cookies.get("csrf_token")
         assert csrf_token, "register endpoint must set csrf_token cookie"
 
-        # ---2. 创建会话 (require_existing=True 打开 /runs/stream
-        # 意味着我们必须打电话 POST /api/threads 第一。 数据
-        # React 前端通过 LangGraph SDK's threads.create) ---
+        # ---2. 创建会话 (require_existing=True 打开 /runs/stream 意味着我们必须调用 POST /api/threads 第一。 数据 React
+        # 前端通过 LangGraph SDK's threads.create) ---
         import uuid as _uuid
 
         thread_id = str(_uuid.uuid4())
@@ -265,8 +262,7 @@ def test_real_http_create_agent_lands_in_authenticated_user_dir(
         )
         assert created.status_code == 200, created.text
 
-        # --- 3. POST /runs/stream 带靴子的线条格式 --
-        # -- 这是 EXACT 形状 React 前端发送后 PR #2784:
+        # --- 3. POST /runs/stream 带初始化的线条格式 -- -- 这是 EXACT 形状 React 前端发送后 PR #2784:
         #   thread.submit (输入,{已配置，上下文})->
         #   POST /api/threads/ {id} /runs/stream
         #     正文={ assistant_id,输入，已配置，上下文}
@@ -309,9 +305,7 @@ def test_real_http_create_agent_lands_in_authenticated_user_dir(
         expected_dir = isolated_deer_flow_home / "users" / auth_uid / "agents" / agent_name
         default_dir = isolated_deer_flow_home / "users" / "default" / "agents" / agent_name
 
-        # 电话 setup_agent 工具运行在背景中，由
-        # Ayncio 任务产生 start_run; SSE- 排水
-        # 管通常等着它， 但我们加一个范围投票强烈反对调度器紧张。
+        # 调用 setup_agent 工具运行在背景中，由 Ayncio 任务产生 start_run; SSE- 排水管通常等着它， 但我们加一个范围投票强烈反对调度器紧张。
         assert _wait_for_file(expected_dir / "SOUL.md", timeout=15.0), (
             "SOUL.md did not appear under users/<auth_uid>/agents/. "
             f"Expected: {expected_dir / 'SOUL.md'}. "

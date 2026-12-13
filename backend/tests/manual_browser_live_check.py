@@ -130,9 +130,8 @@ def main() -> int:
         from deerflow.client import DeerFlowClient
 
         config_path = _write_config(tmpdir)
-        # 使配置分辨率确定性: get_available_tools ()通过
-        # get_app_config ()重新解决，否则将取出项目根子
-        # config.yaml. DEER_FLOW_CONFIG_PATH 是决议优先级2.
+        # 使配置解析确定性: get_available_tools ()通过 get_app_config ()重新解决，否则将取出项目根子 config.yaml.
+        # DEER_FLOW_CONFIG_PATH 是决议优先级2.
         os.environ["DEER_FLOW_CONFIG_PATH"] = str(config_path)
         client = DeerFlowClient(config_path=str(config_path))
 

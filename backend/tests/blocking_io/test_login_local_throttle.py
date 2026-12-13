@@ -31,7 +31,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 from starlette.requests import Request
 
-# 预先进口，所以路由器的懒惰进口在门下被缓存出"无".
+# 预先导入，所以路由器的懒惰导入在门下被缓存出"无".
 import deerflow.persistence.models  # noqa: F401
 from app.gateway.auth import login_throttle
 from app.gateway.routers import auth as auth_router

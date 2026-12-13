@@ -67,7 +67,7 @@ async def reserve_artifact_write(request: Request, thread_id: str, *, user_id: s
 
 
 def _normalize_editable_artifact_path(path: str) -> str:
-    # 仅输出规则与频道附件提供共享 :
+    # 仅输出规则与通道附件提供共享 :
     # ``normalize_outputs_virtual_path`` 倒塌 ``..``
     # 在其前缀检查前再 ``resolve_outputs_confined_path``
     # 再检查已解析出的主机路径，因此所植入的编码 ``..`` 和同音链接
@@ -170,9 +170,7 @@ async def _commit_artifact_update(
         await asyncio.to_thread(_replace_artifact_atomically, actual_path, updated, file_stat)
     except Exception:
         # 未取消的故障再次被外出路线处理器记录。
-        # 保持这个内在日志，因为 await_drained
-        # 在消耗了被耗尽的任务的例外后重新提出取消呼
-        # 叫者，否则会使一个被取消的当时失败的承诺沉默。
+        # 保持这个内在日志，因为 await_drained 在消耗了被耗尽的任务的例外后重新提出取消调用方，否则会使一个被取消的当时失败的承诺沉默。
         logger.exception("Failed to commit artifact update before rollback: %s", virtual_path)
         if sandbox is not None:
             try:
@@ -430,12 +428,8 @@ async def get_artifact(thread_id: ThreadId, path: str, request: Request, downloa
         - Download file: `/api/threads/abc123/artifacts/mnt/user-data/outputs/data.csv?download=true`
         - Active web content such as `.html`, `.xhtml`, `.svg`, and `.xml` artifacts is always downloaded
     """
-    # 受信任的内部呼叫者可以通过所有者-用户-代号头(只
-    # 有在内部令牌验证后才能被尊重)代表会话的所有人行事。
-    # 头部携带原始平台所有者ID,同时运行
-    # make_safe_user_id 桶下存储文件(
-    # 频道文件管道的同同常化和记忆路由器适用),因
-    # 此解析使用已常态化的id. 浏览器/ API
+    # 受信任的内部调用方可以通过所有者-用户-代号头(只有在内部令牌验证后才能被尊重)代表会话的所有人行事。
+    # 头部携带原始平台所有者ID,同时运行 make_safe_user_id 桶下存储文件( 通道文件管道的同同常化和记忆路由适用),因此解析使用已常态化的id. 浏览器/ API
     # 呼叫器在此得到 None 并倒回有效用户。
     raw_owner_user_id = get_trusted_internal_owner_user_id(request)
     owner_user_id = make_safe_user_id(raw_owner_user_id) if raw_owner_user_id else None
@@ -450,7 +444,7 @@ async def get_artifact(thread_id: ThreadId, path: str, request: Request, downloa
 
         actual_skill_path = await asyncio.to_thread(resolve_thread_virtual_path, thread_id, skill_file_path, user_id=owner_user_id)
 
-        # 卸下Stat探测器+ ZIP 开口/取出+ MIME 嗅觉(阻塞文件系统 IO.
+        # 卸下Stat探测器+ ZIP 开口/取出+ MIME 嗅觉(阻塞文件系统 I/O.
         content, mime_type = await asyncio.to_thread(_load_skill_archive_member, actual_skill_path, skill_file_path, internal_path)
 
         # 添加缓存头来避免重复 ZIP 提取( 缓存5分钟)
@@ -493,9 +487,7 @@ async def get_artifact(thread_id: ThreadId, path: str, request: Request, downloa
 
     logger.info(f"Resolving artifact path: thread_id={thread_id}, requested_path={path}, actual_path={actual_path}")
 
-    # 卸载路径stat + MIME snow (屏蔽文件
-    # 系统 IO ). 每一个正常的产物反应都由
-    # FileResponse 流出。 工人只报告处置和媒体类型。
+    # 卸载路径stat + MIME snow (屏蔽文件系统 I/O ). 每一个正常的产物反应都由 FileResponse 流出。 后台任务只报告处置和媒体类型。
     try:
         kind, mime_type = await asyncio.to_thread(_read_artifact_payload, actual_path, path, download)
     except HTTPException as exc:
@@ -677,10 +669,7 @@ async def update_artifact(
                 if not sandbox_lease.denied and sandbox is None:
                     raise RuntimeError("Failed to acquire sandbox for artifact update")
 
-            # 取消的请求不得解除线程操作保留或沙
-            # 箱请求租赁，而工人的突变线程仍在运
-            # 行。 排出完整的远程/局部事务，以便
-            # 在取消宣传前达成一致的承诺或回滚。
+            # 取消的请求不得解除线程操作保留或沙箱请求租赁，而工作线程的突变线程仍在运行。 排出完整的远程/局部事务，以便在取消宣传前达成一致的承诺或回滚。
             await await_drained(
                 _commit_artifact_update(
                     sandbox=sandbox,

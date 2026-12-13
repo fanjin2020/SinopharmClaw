@@ -42,8 +42,7 @@ COLUMNS = {
     "trash_origin",
     "created_at",
     "updated_at",
-    # 由0037_project_document_摘要所添加:空-
-    # DB 靴子夹路径从 ORM 模型中创建出表格，所以列在这里。
+    # 由0037_project_document_摘要所添加:空- DB 初始化夹路径从 ORM 模型中创建出表格，所以列在这里。
     "summary",
 }
 
@@ -111,8 +110,7 @@ async def test_0024_upgrade_is_guarded_against_an_existing_table(tmp_path):
     engine = await _engine(tmp_path)
     try:
         cfg = _get_alembic_config(engine)
-        # 模拟一个已经带了表格的数据库 create_all
-        # 的靴子夹路径: 升级不能再次失败。
+        # 模拟一个已经带了表格的数据库 create_all 的初始化夹路径: 升级不能再次失败。
         await asyncio.to_thread(command.upgrade, cfg, REVISION)
         exists, columns, _ = await _inspect(engine)
         assert exists and columns == COLUMNS

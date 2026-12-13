@@ -173,7 +173,7 @@ class TestShelfSnapshot:
         assert [r["id"] for r in snapshot_rows] == ["d2", "d5", "d4"]
         listed = await docs.list_active(project["id"], limit=10, offset=0, user_id="u1")
         assert [r["id"] for r in listed][:3] == ["d2", "d5", "d4"]
-        # +1行会:限制N+1让呼叫者决定分会。
+        # +1行会:限制N+1让调用方决定分会。
         plus_one, _ = await docs.shelf_snapshot(project["id"], limit=4, user_id="u1")
         assert len(plus_one) == 4
 
@@ -227,9 +227,7 @@ class TestTrash:
         project_b = await _project(projects, name="B")
         row = await _insert(docs, project_b["id"], sha="9" * 64, doc_id="b-doc")
 
-        # 预期的项目会打开探测器，锁上重读和被看守的
-        # UPDATE (§6.1):即使呼叫者拥
-        # 有两个项目，一对同架行也与缺失是分不开的。
+        # 预期的项目会打开探测器，锁上重读和被看守的 UPDATE (§6.1):即使调用方拥有两个项目，一对同架行也与缺失是分不开的。
         assert await docs.trash(row["id"], project_id=project_a["id"], user_id="u1") is False
         assert await docs.get(row["id"], user_id="u1") is not None
         assert await docs.trash("missing", project_id=project_a["id"], user_id="u1") is False
@@ -760,9 +758,7 @@ class TestLockedOffloadDrain:
         purge_task = asyncio.create_task(docs.purge(row["id"], remove_files=remove_files, user_id="u1"))
         await asyncio.to_thread(entered.wait, 10)
         purge_task.cancel()
-        # 虽然解链接工人被关上门，但清洗时会保持文
-        # 件锁并持续排出:恢复无法通过它在这个窗口
-        # 中的源行锁(从不验证-当时-丢失字节).
+        # 虽然解链接后台任务被关上门，但清洗时会保持文件锁并持续排出:恢复无法通过它在这个窗口中的源行锁(从不验证-当时-丢失字节).
         restore_task = asyncio.create_task(docs.restore(row["id"], target_project_id=target["id"], check_content=check_content, user_id="u1"))
         await asyncio.sleep(0.3)
         assert not purge_task.done()
@@ -770,7 +766,7 @@ class TestLockedOffloadDrain:
         finish.set()
         with pytest.raises(asyncio.CancelledError):
             await purge_task
-        # 工人在取消前就完成了事务的伤痕。
+        # 后台任务在取消前就完成了事务的伤痕。
         assert state["unlinked"]
         # §8.3重试合同中一致的最终状态:清洗后滚回(
         # 仍被倒垃圾),字节已去，所以恢复了表面
@@ -804,9 +800,7 @@ class TestLockedOffloadDrain:
         publish_task = asyncio.create_task(docs.publish_under_live_lock(row["id"], project_id=project["id"], publish=publish, user_id="u1"))
         await asyncio.to_thread(entered.wait, 10)
         publish_task.cancel()
-        # 文档锁在出版工人排水时保持:上面有一
-        # 个垃圾块，因此，在锁被关闭后，出版物永
-        # 远不会降落(圆-2系列化活了取消).
+        # 文档锁在出版后台任务排水时保持:上面有一个垃圾块，因此，在锁被关闭后，出版物永远不会降落(圆-2系列化活了取消).
         trash_task = asyncio.create_task(docs.trash(row["id"], user_id="u1"))
         await asyncio.sleep(0.3)
         assert not publish_task.done()

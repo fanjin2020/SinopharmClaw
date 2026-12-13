@@ -354,7 +354,7 @@ class HostSkillMutationService:
                     row = session.get(SkillProposalRow, proposal_id)
                     if row is not None and (row.check_result or {}).get("token") == token:
                         # 中断的尝试不是权威的裁决。
-                        # 永远不要澄清新工人的租约或完成的结果。
+                        # 永远不要澄清新后台任务的租约或完成的结果。
                         row.check_result = None
             finally:
                 release_scan(self.repository, token)
@@ -506,7 +506,7 @@ class HostSkillMutationService:
                     if baseline.digest != decode_package(row.package_blob).digest or candidate.digest != row.candidate_hash:
                         raise HostCapabilityError("REVISION_CONFLICT")
                     validate_candidate(baseline.main_content, candidate.main_content, row.name)
-                    check()  # 最后取消边界: PREPARED 是不可撤销的承认。
+                    check()  # 最后取消边界: PREPARED 是不可撤销的受理。
                     operation_id, changed, prepared = self._prepare(session, owner_id=row.owner_id, asset=asset, before=baseline, after=candidate, method="commit", key=idempotency_key, request=request, proposal=row, assessment=assessment)
                 result = self._publish_result(storage, operation_id, changed, prepared)
             return self._refresh_result(proposal.owner_id, result)

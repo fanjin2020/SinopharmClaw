@@ -275,11 +275,8 @@ export default function ChatPage() {
     threadMetadata.isLoading,
   ]);
 
-  // 生来分配: 预创建会话行及其项目， 所以侧边栏立即将其
-  // 列在项目下。 幂等服务器侧上 `thread_id`,
-  // 所以重试相同的第一个消息(同为 `threadId`
-  // 而 `isNewThread` 重用现有的行而不是双
-  // 创建。 这是唯一的会员频道—— 运行请求从不携带项目。
+  // 生来分配: 预创建会话行及其项目， 所以侧边栏立即将其列在项目下。 幂等服务器侧上 `thread_id`, 所以重试相同的第一个消息(同为 `threadId` 而
+  // `isNewThread` 重用现有的行而不是双创建。 这是唯一的会员通道—— 运行请求从不携带项目。
   // key.
   //
   // 也跑出 InputBox 发行a

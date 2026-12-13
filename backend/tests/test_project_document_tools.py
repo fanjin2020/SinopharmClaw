@@ -678,8 +678,7 @@ class TestConversionSerialization:
         assert await asyncio.to_thread(started.wait, 10)
         conversion.cancel()
         await asyncio.sleep(0.2)
-        # 工人不能被打断:取消等待，所以在
-        # 工人最后写完后会去掉所上演的输出。
+        # 后台任务不能被打断:取消等待，所以在后台任务最后写完后会去掉所上演的输出。
         assert not conversion.done()
         finish.set()
         with pytest.raises(asyncio.CancelledError):
@@ -770,7 +769,7 @@ class TestConversionSingleFlight:
         try:
             assert await asyncio.to_thread(started.wait, 10)
             followers = [read(), read()]
-            # 另一事件回路的跟随者，如被隔离的子智能体回路。
+            # 另一事件循环的跟随者，如被隔离的子智能体回路。
             other_loop = asyncio.create_task(asyncio.to_thread(asyncio.run, ensure_converted_markdown(env.docs, env.paths, user_id=_USER, row=row, auto_convert=True)))
             await asyncio.sleep(0.2)
             assert len(calls) == 1

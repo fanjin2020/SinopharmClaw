@@ -44,7 +44,7 @@ def register_companion(original: Path, markdown: Path) -> None:
     staged_path = Path(staged)
     try:
         output = os.fdopen(fd, "w", encoding="utf-8")
-        fd = None  # 文件对象现在拥有描述符。
+        fd = None  # 文件描述符已交给文件对象，关闭文件时由它一并释放。
         with output:
             json.dump(
                 {

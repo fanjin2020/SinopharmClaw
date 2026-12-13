@@ -567,8 +567,7 @@ class TestCheckWebSearch:
         assert result.detail == "no web_search tool in config"
 
     def test_scalar_tools_entry_warns_without_traceback(self, tmp_path):
-        # 赤弦入位不是一幅映射。 `t.get("name")` 用来起位
-        # AttributeError,由广义的处理器作为检查结果提供。
+        # 赤字符串入位不是一幅映射。 `t.get("name")` 用来起位 AttributeError,由广义的处理器作为检查结果提供。
         cfg = tmp_path / "config.yaml"
         cfg.write_text("config_version: 5\ntools:\n  - web_search\n")
         result = doctor.check_web_search(cfg)
@@ -1318,8 +1317,7 @@ class TestMainConfigResolution:
         ids=["config-path", "project-root", "quoted-config-path"],
     )
     def test_dotenv_location_tilde_expands_like_source(self, tmp_path, runtime_path_env, capsys, name, value, found):
-        # serve.sh ' `source.env` 扩展了未引用的
-        # 铅 `~` (在任务中用活字来扩展活字)并保留了被引用的一字。
+        # serve.sh ' `source.env` 扩展了未引用的主 `~` (在任务中用活字来扩展活字)并保留了被引用的一字。
         repo_root = _fake_checkout(tmp_path, runtime_path_env)
         for home_var in ("HOME", "USERPROFILE"):
             runtime_path_env.setenv(home_var, str(tmp_path))

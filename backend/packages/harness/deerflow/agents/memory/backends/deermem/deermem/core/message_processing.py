@@ -264,10 +264,8 @@ SIGNAL_NAMES: tuple[str, ...] = (
     "decision",
 )
 
-#: Trailing messages: `detect_signals`
-#默认扫描。 这是"最近:转"窗口提取提示和加固
-#门是有关。一个呼叫者:有一个不同的问题——预屏 L3 的否决，
-#它必须回答一个:整批——通过 ``window=None``.
+# : Trailing messages: `detect_signals` 默认扫描。 这是"最近:转"窗口提取提示和加固门是有关。一个调用方:有一个不同的问题——预屏 L3 的否决，
+# 它必须回答一个:整批——通过 ``window=None``.
 _SIGNAL_WINDOW = 6
 
 

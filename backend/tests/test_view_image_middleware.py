@@ -803,8 +803,7 @@ class TestInject:
         # 混合内容请求数据:文本列表+ image_url 块
         assert isinstance(injected.content, list)
         assert any(isinstance(b, dict) and b.get("type") == "image_url" for b in injected.content)
-        # 内部注入:必须隐藏在聊天 UI (和 IM
-        # 频道)中，与其他中间软件注入上下文消息一样。
+        # 内部注入:必须隐藏在聊天 UI (和 IM 通道)中，与其他中间软件注入上下文消息一样。
         assert injected.additional_kwargs.get("hide_from_ui") is True
         assert injected.additional_kwargs.get(_IMAGE_CONTEXT_MESSAGE_MARKER_KEY) is True
         assert injected.id is not None

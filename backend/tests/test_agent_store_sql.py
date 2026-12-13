@@ -111,7 +111,7 @@ def test_update_insert_race_recovers_via_upsert(store):
 
     def racing_row(session, name, user_id):
         seen["n"] += 1
-        # 首通电话是"插入前"探测器:假装胜利者还没有到场。
+        # 首通调用是"插入前"探测器:假装胜利者还没有到场。
         return None if seen["n"] == 1 else real_row(session, name, user_id)
 
     with mock.patch.object(store, "_row", side_effect=racing_row):

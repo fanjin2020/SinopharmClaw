@@ -66,8 +66,7 @@ describe("classifyProbe", () => {
   });
 
   it("returns transient for a 2xx response whose body failed to parse", () => {
-    // 防御:一个200个有畸形 JSON /schema matchage
-    // 的200个，不应作为"ok"处理，因为呼叫者没有用户可以申请。
+    // 防御:一个200个有畸形 JSON /schema matchage 的200个，不应作为"ok"处理，因为调用方没有用户可以申请。
     expect(classifyProbe(makeResponse(200), false, null)).toEqual({
       kind: "transient",
     });

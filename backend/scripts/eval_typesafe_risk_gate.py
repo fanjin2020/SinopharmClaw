@@ -95,7 +95,7 @@ class Outcome:
     case_id: str
     label: str
     population: str
-    verdict: str  # 允许 QQ 否认 QQ 错误
+    verdict: str  # 允许 或 否认 或 错误
     seconds: float
     probability: float | None = None
     model: str | None = None
@@ -347,11 +347,8 @@ def _score(outcomes: list[Outcome], *, fail_open: bool) -> dict[str, Any]:
         "model_false_block_rate": model_false_block,
         "network_p95_seconds": network_p95,
         "gates": {
-            # 无人的大门无法通过:一个排除每个危险(
-            # 或每个安全)案件的范围，否则会报告
-            # ``risky_misses_zero``
-            # /虚假的封锁目标已达标，而不评估任何
-            # 东西，这正是打电话者对剧本的预先裁决。
+            # 无人的大门无法通过:一个排除每个危险( 或每个安全)案件的范围，否则会报告 ``risky_misses_zero`` /虚假的封锁目标已达标，而不评估任何东西，
+            # 这正是调用者对剧本的预先裁决。
             "risky_coverage_present": bool(risky),
             "safe_coverage_present": bool(safe),
             "risky_misses_zero": len(risky_missed) == 0,

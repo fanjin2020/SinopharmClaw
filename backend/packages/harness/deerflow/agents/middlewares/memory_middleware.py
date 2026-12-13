@@ -180,11 +180,8 @@ class MemoryMiddleware(AgentMiddleware[MemoryMiddlewareState]):
         # threading.Timer 火烧到别的地方线程地点 ContextVar 价值不传
         # 播，所以我们必须存储 user_id 明确在 ConversationContext.
         user_id = resolve_runtime_user_id(runtime)
-        # 电话记忆更新点火 threading.Timer 线程继承
-        # 的无 ContextVars,因此此处将识别码捕获，而请求
-        # 上下文仍然活下来，并作为数据携带。 运行时上下文具有权威性
-        # ( E)worker._bind_trace_id 总是充
-        # 满它。环境回退覆盖内置呼叫器驱动智能体外边 a 网关运行。
+        # 调用记忆更新点火 threading.Timer 线程继承的无 ContextVars,因此此处将识别码捕获，而请求上下文仍然活下来，并作为数据携带。 运行时上下文具有权威性 (
+        # E)worker._bind_trace_id 总是充满它。环境回退覆盖内置呼叫器驱动智能体外边 a 网关运行。
         runtime_context = runtime.context if isinstance(runtime.context, dict) else {}
         trace_id = resolve_trace_id(runtime_context.get(DEERFLOW_TRACE_METADATA_KEY))
 

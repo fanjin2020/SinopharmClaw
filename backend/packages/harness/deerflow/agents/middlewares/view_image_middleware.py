@@ -574,9 +574,7 @@ class ViewImageMiddleware(AgentMiddleware[ViewImageMiddlewareState]):
                 # 允许为未经授权的请求读取主镜或远程沙箱。
                 return request.override(messages=messages) if dropped_stranded else request
 
-        # 仅用于模型的混合内容(文本+图像),所以隐藏在
-        # 聊天 UI 和 IM 频道(匹配其他中相软件被
-        # 注入上下文消息)上，尽管它从未离开过这个请求。
+        # 仅用于模型的混合内容(文本+图像),所以隐藏在聊天 UI 和 IM 通道(匹配其他中相软件被注入上下文消息)上，尽管它从未离开过这个请求。
         image_content = self._create_image_details_message(
             request.state or {},
             host_path_allowed=lambda image_path, actual_path: self._host_path_matches_request(request, image_path, actual_path),
@@ -591,9 +589,7 @@ class ViewImageMiddleware(AgentMiddleware[ViewImageMiddlewareState]):
         request: ModelRequest,
         handler: Callable[[ModelRequest], ModelResponse],
     ) -> ModelCallResult:
-        # 同步注入执行此调用堆栈的内置。 没有脱落的
-        # 工人需要排出: 外侧沙箱租赁无法到达其最终
-        # / 释放边界， 直至此阻断读取返回或升出。
+        # 同步注入执行此调用堆栈的内置。 没有脱落的后台任务需要排出: 外侧沙箱租赁无法到达其最终 / 释放边界， 直至此阻断读取返回或升出。
         return handler(self._inject(request))
 
     @override
@@ -614,8 +610,7 @@ class ViewImageMiddleware(AgentMiddleware[ViewImageMiddlewareState]):
             try:
                 await authorize_sandbox_execution_async(context=self._authorization_context(request), app_config=await safe_app_config_async())
             except SandboxAuthorizationError:
-                # 仍然在将请求递交之前扫描任何旧的只使用模
-                # 型的图像上下文。 不要在工人中安排读取。
+                # 仍然在将请求递交之前扫描任何旧的只使用模型的图像上下文。 不要在后台任务中安排读取。
                 return await handler(request.override(messages=messages))
 
         injected_request = await run_sync_lifecycle_operation(self._inject, request, authorization_checked=True)

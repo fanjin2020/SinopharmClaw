@@ -111,11 +111,8 @@ def build_user_scoped_auth_interceptor(extensions_config: ExtensionsConfig) -> A
                 request.server_name,
                 user_id,
             )
-            # 解析后的id被包含在内，这样操作员就可以复制精确的 ``users``
-            # 密钥:它因部署路径而异(一个安全滑行，比如
-            # ``alice-example-com-ab12cd34`` 通过
-            # LangGraph auth,一个原始用户 UUID 通过嵌入式网关)
-            # . 它是呼叫者自己的ID,因此表面它不会在用户间泄露任何信息。
+            # 解析后的id被包含在内，这样操作员就可以复制精确的 ``users`` 密钥:它因部署路径而异(一个安全滑行，比如 ``alice-example-com-ab12cd34`` 通过
+            # LangGraph auth,一个原始用户 UUID 通过嵌入式网关) . 它是调用方自己的ID,因此表面它不会在用户间泄露任何信息。
             raise ToolException(
                 f"No credential is configured for your account (user id '{user_id}') on MCP server '{request.server_name}'. Ask the operator to add this exact id to that server's user_auth.users map (or set its environment variable)."
             )

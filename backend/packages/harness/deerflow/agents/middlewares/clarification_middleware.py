@@ -54,13 +54,9 @@ _RESERVED_FIELD_NAMES = frozenset(
 MAX_FORM_FIELDS = 16
 MAX_FIELD_OPTIONS = 24
 MAX_FIELD_TEXT_CHARS = 200
-# 序列化正常化字段的总预算，以 UTF -8字节计。 单
-# 是每个字节，就仍然收录了其通文 IM 回退超过频道发送限
-# 制(每封信40克字符。 Feishu guides ~
-# 30KB) 的表格，这将静悄悄地放下后行字段—— 也就是
-# 原子验证存在的防止问题。 16KB 保留了回退的文本。
-# 任何接受的表格，在最严格的支持频道
-# 内，同时离开前厅，以便提问/整理。
+# 序列化正常化字段的总预算，以 UTF -8字节计。 单是每个字节，就仍然收录了其通文 IM 回退超过通道发送限制(每封信40克字符。 Feishu guides ~ 30KB) 的表格，
+# 这将静悄悄地放下后行字段—— 也就是原子验证存在的防止问题。 16KB 保留了回退的文本。
+# 任何接受的表格，在最严格的支持通道内，同时离开前厅，以便提问/整理。
 MAX_FORM_SERIALIZED_BYTES = 16_384
 
 _XML_TAG_RE = re.compile(r"</?[A-Za-z_][\w:.-]*(?:\s[^<>]*?)?\s*/?>")
@@ -441,8 +437,7 @@ class ClarificationMiddleware(AgentMiddleware[ClarificationMiddlewareState]):
             dropped_names,
         )
 
-        # 克隆人还放下了兄弟姐妹的"提供方内容块",保留了保留在 tool_calls
-        # 或 invalid_tool_calls 上所留下的来电的块。
+        # 克隆人还放下了兄弟姐妹的"提供方内容块",保留了保留在 tool_calls 或 invalid_tool_calls 上所留下的调用的块。
         patched = clone_ai_message_with_tool_calls(last, clarification_calls)
         return {"messages": [patched]}
 

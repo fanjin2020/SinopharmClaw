@@ -35,12 +35,12 @@ class BusinessRole(BaseModel):
 
 async def resources(db, aid=None):
     s = app_sources.c
-    stmt = select(s.id, s.name, s.app_id, s.kind, s.published).order_by(s.name)
+    stmt = select(s.id, s.name, s.app_id, s.kind, s.published, s.config).order_by(s.name)
     if aid:
         stmt = stmt.where(s.app_id == aid)
     result = []
-    for key, name, app, kind, knowledge in await db.execute(stmt):
-        if kind == "database":
+    for key, name, app, kind, knowledge, config in await db.execute(stmt):
+        if kind == "database" or (kind == "api" and (knowledge or config.get("require_dictionary"))):
             for table, item in (knowledge or {}).get("tables", {}).items():
                 if item["enabled"]:
                     result.append(

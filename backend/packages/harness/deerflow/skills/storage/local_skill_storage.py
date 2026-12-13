@@ -109,9 +109,7 @@ class LocalSkillStorage(SkillStorage):
             target.parent.mkdir(parents=True, exist_ok=True)
             tmp_path = None
             try:
-                # 新行=""发布呼叫者字节:默认文本写出 LF 后转成
-                # os.linesep,所以Windows上所写的
-                # SKILL.md 用 CRLF 到达磁盘，使 API 从未返回。
+                # 新行=""发布调用方字节:默认文本写出 LF 后转成 os.linesep,所以Windows上所写的 SKILL.md 用 CRLF 到达磁盘，使 API 从未返回。
                 with tempfile.NamedTemporaryFile("w", encoding="utf-8", newline="", delete=False, dir=str(target.parent)) as tmp_file:
                     tmp_path = Path(tmp_file.name)
                     tmp_file.write(content)
@@ -133,8 +131,7 @@ class LocalSkillStorage(SkillStorage):
         path = Path(archive_path)
         custom_dir = self._host_root / "custom"
 
-        # 每个文件的安全扫描是Async LLM 的呼叫，必须停留
-        # 在事件循环上。它周围的每个文件系统相相位运行在工人线程中。
+        # 每个文件的安全扫描是Async LLM 的呼叫，必须停留在事件循环上。它周围的每个文件系统相相位运行在工作线程中。
         tmp = await asyncio.to_thread(tempfile.mkdtemp)
         try:
             skill_dir, skill_name, target = await asyncio.to_thread(self._prepare_skill_archive, path, Path(tmp), custom_dir, archive_path)

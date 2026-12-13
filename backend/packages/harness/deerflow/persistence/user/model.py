@@ -42,14 +42,13 @@ class UserPreferenceRow(Base):
 class UserRow(Base):
     __tablename__ = "users"
 
-    # UUID作为36-char字符串存储，用于交叉后端可移植性。
+    # 统一使用 36 位 UUID 字符串，便于在不同数据库间迁移账号。
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
 
     email: Mapped[str] = mapped_column(String(320), unique=True, nullable=False, index=True)
     password_hash: Mapped[str | None] = mapped_column(String(128), nullable=True)
 
-    # "admin" QQ"user"——被保留为平庸的弦来
-    # 避免 ALTER TABLE 被引入新角色后会感到疼痛。
+    # 系统角色用字符串存储。新增角色时无需变更数据库枚举类型。
     system_role: Mapped[str] = mapped_column(String(16), nullable=False, default="user")
 
     created_at: Mapped[datetime] = mapped_column(
@@ -58,39 +57,22 @@ class UserRow(Base):
         default=lambda: datetime.now(UTC),
     )
 
-    # OAuth 链接(可选). 部分独有的索引执行一个账
-    # 户每对提供方， oauth_id,留下 NULL /
-    # NULL 行不受限制，这样平通密码账户就可以并存。
+    # 仅对已关联的 OAuth 提供方和外部账号标识校验唯一性。使用本地密码的账号可以不填写这两个字段。
     oauth_provider: Mapped[str | None] = mapped_column(String(32), nullable=True)
     oauth_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
 
-    # 授权生命周期旗帜
+    # 记录账号是否仍需初始化，以及校验现有登录凭证所需的版本号。
     needs_setup: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     token_version: Mapped[int] = mapped_column(nullable=False, default=0)
 
-    # 账户生命周期 RFC #4063/出#3462相差3:
-    # 每个认证面都拒绝一个操作员-残疾账户(密码登录 JWT
-    # 会话决议， PAT, OAuth )——该行保留了它
-    # 的凭据，这样的角色重新赋予力可以完全恢复被中止的内容。
+    # 禁用账号后，密码、会话令牌、个人访问令牌和 OAuth 登录都应拒绝访问。保留原有凭据，便于管理员恢复账号。
     disabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
 
     __table_args__ = (
-        # sqlite_where 单是 SQLAlchemy 方
-        # 言特有克瓦格语—— 它不适用于postgresql 方言，
-        # 所以创建的表格只针对 postgres 语
-        # sqlite_where 构建一个 FULL (非部分)独特的指数，
-        # 而不是部分指数。 NOT 正确性错误: 实证验证对活的
-        # 邮编实例显示，完整的指数已经单独强制实施预期语
-        # 义——邮编(如 SQLite )将 NULL
-        # 作为绝对对 NULL 的独特指数，因此真实提供
-        # 方,id的重复已经被拒绝，并且已经允许 NULL,
-        # NULL 行，按照标准 SQL NULL
-        # 处理，独立于 WHERE 上位。
-        # postgresql_where 被添加有两个较小的，真
-        # 实的原因:(1) 它与上面的评论字面上一致(
-        # 一个部分索引，两个后端),(2) 部分索引只指
-        # 非 NULL 行，因此保持较小，更便宜，作为
-        # 平话-账行(常见案例)相接而起。
+        # SQLite 和 PostgreSQL 各自需要独立的部分索引条件，两个方言的参数不能互相替代。
+        # 普通唯一索引也允许多行包含 NULL 的记录，但会把未绑定外部身份的账号一并写入索引。
+        # 排除未绑定账号能缩小索引，也避免将来两种数据库的建表语句产生差异。
+        # 索引只随实际绑定的外部身份数量增长。
         Index(
             OAUTH_IDENTITY_INDEX_NAME,
             "oauth_provider",

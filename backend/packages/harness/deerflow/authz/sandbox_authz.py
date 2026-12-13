@@ -102,8 +102,7 @@ async def _resolve_authorization_inputs_async(
 
     try:
         if getattr(authz_config, "provider", None) is None:
-            # 没有模块可导入。 保存同步解析器的
-            # 缺失提供方验证， 而不需要工人跳。
+            # 没有模块可导入。 保存同步解析器的缺失提供方验证， 而不需要后台任务跳。
             provider = resolve_authorization_provider(authz_config)
         else:
             spec = await asyncio.to_thread(resolve_authorization_provider_spec, authz_config)

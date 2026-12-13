@@ -125,7 +125,7 @@ def test_initialize_existing_regular_user_email_reports_email_conflict(client):
     assert client.get("/api/v1/auth/setup-status").json()["needs_setup"] is True
 
 
-# QQ 端点为公开( 不需要饼干) QQ
+# 端点为公开( 不需要饼干)
 
 
 def test_initialize_accessible_without_cookie(client):
@@ -138,7 +138,7 @@ def test_initialize_accessible_without_cookie(client):
     assert resp.status_code == 201
 
 
-# 密码验证 QQ
+# 密码验证
 
 
 def test_initialize_rejects_short_password(client):
@@ -159,7 +159,7 @@ def test_initialize_rejects_common_password(client):
     assert resp.status_code == 422
 
 
-# QQ 设置状态反映初始化 QQ
+# 设置状态反映初始化
 
 
 def test_setup_status_before_initialization(client):

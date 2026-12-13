@@ -17,7 +17,7 @@ def parser_clock(monkeypatch):
     clock = Mock(return_value=0)
     monkeypatch.setattr(checks, "time", SimpleNamespace(monotonic=clock))
     yield clock
-    # 截止日期模拟必须让事件回路和其他会话在真实的时钟上。
+    # 截止日期模拟必须让事件循环和其他会话在真实的时钟上。
     assert time.monotonic is original_monotonic
 
 

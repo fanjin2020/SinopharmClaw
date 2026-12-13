@@ -588,9 +588,7 @@ async def test_cancel_accepted_at_terminal_cas_wins_after_worker_abort_check(inf
 
     async def cancel_before_status_cas(run_id, **kwargs):
         if run_id == record.run_id and kwargs["status"] == "success" and not accepted:
-            # 这超出了工人的分支 abort_event,
-            # 直接在实际数据库比较和设置之前。 提前移动
-            # a Python 检查无法满足合同要求。
+            # 这超出了后台任务的分支 abort_event, 直接在实际数据库比较和设置之前。 提前移动 a Python 检查无法满足合同要求。
             assert not record.abort_event.is_set()
             assert await goal.read_thread_goal(checkpointer, "result") is None
             if origin == "remote":

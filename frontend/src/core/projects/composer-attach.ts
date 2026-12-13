@@ -37,8 +37,7 @@ function safeSessionStorage(): Storage | null {
   try {
     return typeof window === "undefined" ? null : window.sessionStorage;
   } catch {
-    // 存储可以不可用( privace 模式， 有沙盒
-    // 框)。 交接是最佳的 —— 贬低到仅包含内存状态。
+    // 存储可以不可用( privace 模式， 有沙箱框)。 交接是最佳的 —— 贬低到仅包含内存状态。
     return null;
   }
 }

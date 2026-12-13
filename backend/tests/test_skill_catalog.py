@@ -69,7 +69,7 @@ def test_empty_catalog_names():
     assert catalog.names == frozenset()
 
 
-# QQ 精确选择( 选择 :) @ info
+# 精确选择( 选择 :) @ info
 
 
 def test_select_single(catalog: SkillCatalog):
@@ -173,7 +173,7 @@ def test_required_prefix_keeps_single_letter_semantics():
     assert [skill.name for skill in catalog.search("+r")] == ["r-analysis"]
 
 
-# QQ 自由文本意图搜索QQ
+# 自由文本意图搜索
 
 
 def test_keyword_matches_name(catalog: SkillCatalog):

@@ -72,9 +72,7 @@ def test_assertion_api_example(monocle_trace_asserter: TraceAssertion):
     monocle_trace_asserter.called_agent("LangGraph").contains_input("solid-state EV batteries")
     monocle_trace_asserter.contains_any_output("solid-state", "battery", "batteries", "EV")
     monocle_trace_asserter.called_tool("web_search", "LangGraph")
-    # 记录的运行次数共打了5次 web_fetch 电话，但
-    # 意图是"至少通过取取几个来源来研究". 获取数真的会因运
-    # 行而变化，所以保持这个层，而不是紧紧地切入精确的计数。
+    # 记录的运行次数共打了5次 web_fetch 调用，但意图是"至少通过取取几个来源来研究". 获取数真的会因运行而变化，所以保持这个层，而不是紧紧地切入精确的计数。
     monocle_trace_asserter.called_tool("web_fetch", "LangGraph", min_count=2)
     monocle_trace_asserter.does_not_call_tool("image_search", "LangGraph")
     monocle_trace_asserter.under_token_limit(100_000)

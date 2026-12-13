@@ -33,9 +33,13 @@ async def test_role_requires_matching_application_and_revocation(hr_data):
         from app.gateway.data_sources.payroll import business_access
         from deerflow.persistence.applications import app_users
 
-        params = dict(company_id=companies["61003"], record_id=1, role_ids=[key])
+        # 批量分配应用也会更新账号版本，模拟管理页读取最新版本后提交。
+        current = (await directory(db))["accounts"][branch]["revision"]
+        params = dict(company_id=companies["61003"], record_id=1, role_ids=[key], revision=current)
+        # 单独回滚被拒绝的请求，避免测试会话保留本应随请求回滚的版本号。
         with pytest.raises(ValueError):
-            await bind_employee(db, branch, EmployeeAssignment(**params, app_ids=["hr"]))
+            async with db.begin_nested():
+                await bind_employee(db, branch, EmployeeAssignment(**params, app_ids=["hr"]))
         await bind_employee(db, branch, EmployeeAssignment(**params, app_ids=[finance]))
         account = (await directory(db))["accounts"][branch]
         assert account["app_ids"] == [finance] and account["role_ids"] == [key]
@@ -156,9 +160,11 @@ async def test_company_inheritance_does_not_create_direct_membership(hr_data):
     sid = (await service.save_source(other, Source(kind="api", name="账单", url="https://example.org/bills", company_field="unit", keywords=["账单"])))["id"]
     async with sf.begin() as db:
         with pytest.raises(HTTPException):
-            await save_role(db, "ops", BusinessRole(name="订单", app_id=key, resources=[Resource(source_id=sid)]), create=True)
+            async with db.begin_nested():
+                await save_role(db, "ops", BusinessRole(name="订单", app_id=key, resources=[Resource(source_id=sid)]), create=True)
         await save_role(db, "ops", BusinessRole(name="订单", app_id=key), create=True)
-        await bind_employee(db, target, EmployeeAssignment(company_id=companies["61003"], record_id=1, role_ids=["ops"], app_ids=[]))
+        current = (await directory(db))["accounts"][target]["revision"]
+        await bind_employee(db, target, EmployeeAssignment(company_id=companies["61003"], record_id=1, role_ids=["ops"], app_ids=[], revision=current))
         item = (await directory(db))["accounts"][target]
         assert item["inherited_app_ids"] == [key] and item["app_ids"] == []
         assert not await db.scalar(sa.select(app_users.c.app_id).where(app_users.c.user_id == target))

@@ -33,8 +33,7 @@ def test_get_session_pool_returns_one_singleton_under_concurrent_cold_start():
     n_threads = 8
     pools: list[MCPSessionPool] = []
     pools_lock = threading.Lock()
-    # 障碍使所有会话入会 get_session_pool
-    # 一起入会，因此起跑的冷锋被触发，而不是被留作一机。
+    # 障碍使所有会话入会 get_session_pool 一起入会，因此启动的冷锋被触发，而不是被留作一机。
     barrier = threading.Barrier(n_threads)
 
     def get_pool() -> None:

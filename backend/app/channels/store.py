@@ -126,7 +126,7 @@ class JsonChannelStore:
         """The directory sibling channel state files (Discord thread map, Buzz seen events) live in."""
         return self._path.parent
 
-    # ——坚持 (工人线程人，被呼叫者所持锁) -- --
+    # ——坚持 (工作线程人，被调用方所持锁) -- --
 
     def _ensure_loaded(self) -> dict[str, dict[str, Any]]:
         if self._data is None:

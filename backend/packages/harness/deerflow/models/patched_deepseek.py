@@ -41,7 +41,7 @@ def _normalize_moonshot_k31_payload(payload: dict[str, Any]) -> None:
         payload.pop(key, None)
     extra_body = payload.get("extra_body")
     if isinstance(extra_body, Mapping):
-        # SDK 合并 extra_body 的最后一个。 复制它以保存呼叫者拥有的值。
+        # SDK 合并 extra_body 的最后一个。 复制它以保存调用方拥有的值。
         payload["extra_body"] = {key: value for key, value in extra_body.items() if key not in omitted}
 
 
@@ -71,7 +71,7 @@ def _restore_deepseek_assistant_payload(
     restore_reasoning_content(payload_msg, orig_msg)
     has_tool_calls = bool(payload_msg.get("tool_calls"))
     if has_tool_calls and payload_msg.get("content") is None:
-        # DeepSeek 需要空弦来表示，而不是 null,用于工具调用历史。
+        # DeepSeek 需要空字符串来表示，而不是 null,用于工具调用历史。
         payload_msg["content"] = ""
     if thinking_enabled and has_tool_calls and "reasoning_content" not in payload_msg:
         # 思考-模式工具转弯需要这个领域，即使没有给出推理。

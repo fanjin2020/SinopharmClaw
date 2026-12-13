@@ -48,6 +48,15 @@ class Source(Strict):
     value_field: str = Field("", max_length=128)
     group_field: str = Field("", max_length=128)
     total_field: str = Field("", max_length=128)
+    company_map: dict[Name, Name] = Field(default_factory=dict, max_length=5000)
+    api_labels: dict[Name, Name] = Field(default_factory=dict, max_length=512)
+    method: Literal["GET", "POST"] = "GET"
+    readonly_post: bool = False
+    page_param: str = Field("", max_length=64, pattern=r"^[A-Za-z0-9_]*$")
+    size_param: str = Field("", max_length=64, pattern=r"^[A-Za-z0-9_]*$")
+    page_size: int = Field(500, ge=1, le=5000)
+    client_id: str = Field("", max_length=128)
+    token_path: str = Field("", max_length=256, pattern=r"^(/[-a-zA-Z0-9_/]+)?$")
     host: str = Field("", max_length=255, pattern=r"^[A-Za-z0-9:._-]*$")
     port: int = Field(5432, ge=1, le=65535)
     username: str = Field("", max_length=255)
@@ -57,6 +66,14 @@ class Source(Strict):
 
     @model_validator(mode="after")
     def validate_source(self):
+        if len(set(self.company_map.values())) != len(self.company_map):
+            raise ValueError("外部公司编码映射必须一一对应")
+        if self.company_map and (self.kind == "web" or self.connection == "system-hr"):
+            raise ValueError("编码映射仅适用于外部库和接口")
+        if self.kind != "database" and self.connection:
+            raise ValueError("非数据库来源不能指定数据库连接")
+        if self.kind != "api" and (self.method != "GET" or self.page_param or self.size_param or self.token_path or self.client_id):
+            raise ValueError("只有 API 可以配置调用参数")
         if self.kind == "database":
             if not self.connection:
                 raise ValueError("请选择数据库类型或已登记连接")
@@ -79,15 +96,61 @@ class Source(Strict):
                 raise ValueError("网页和接口必须配置问答关键词")
             if self.kind == "api" and not self.company_field:
                 raise ValueError("API 必须指定公司编码字段")
+            if self.method == "POST" and not self.readonly_post:
+                raise ValueError("使用 POST 前请确认这是只读查询接口")
+            if bool(self.page_param) != bool(self.size_param) or (self.page_param and self.page_param == self.size_param):
+                raise ValueError("页码与页大小参数须成对填写且不能重名")
+            if bool(self.token_path) != bool(self.client_id) or self.token_path.startswith("//"):
+                raise ValueError("请填写同一主机的令牌路径和客户端标识")
             if self.kind == "web" and (self.secret or self.company_field):
                 raise ValueError("网页仅用于应用全体获授权人员可读的公共资料")
         return self
+
+
+class Criterion(Strict):
+    field: Name
+    op: Literal["=", "!=", ">", "<", ">=", "<="] = "="
+    value: Annotated[str, StringConstraints(min_length=1, max_length=120)]
+
+
+class Metric(Strict):
+    """基础指标仅引用字典内的字段，复合指标仅引用同一来源内的指标。"""
+
+    name: Name
+    aliases: str = Field("", max_length=300)
+    unit: str = Field("", max_length=30)
+    definition: str = Field("", max_length=500)
+    table: str = Field("", max_length=255)
+    field: str = Field("", max_length=255)
+    operation: Literal["合计", "平均值", "去重数", "记录数", "非空数", "最大值", "最小值"] = "合计"
+    time_key: str = Field("", max_length=255)
+    time_mode: Literal["自动", "日期", "年月", "期末在职", "期初在职", "变动事件"] = "自动"
+    filters: list[Criterion] = Field(default_factory=list, max_length=8)
+    formula: str = Field("", max_length=500)
 
 
 class Knowledge(Strict):
     revision: int
     tables: dict
     relations: list[dict] = Field(max_length=2048)
+    metrics: list[Metric] | None = Field(None, max_length=256)
+
+
+class Advice(Strict):
+    revision: int
+    table: Name
+    offset: int = Field(0, ge=0)
+    instruction: str = Field("", max_length=600)
+    names: list[Name] = Field(default_factory=list, max_length=256)
+
+
+class Trial(Strict):
+    revision: int
+    question: Annotated[str, StringConstraints(min_length=1, max_length=300)]
+
+
+class Inspection(Knowledge):
+    samples: dict[Name, Annotated[str, StringConstraints(pattern=r"^-?\d{1,16}(?:\.\d{1,8})?$")]] = Field(default_factory=dict, max_length=256)
 
 
 class Version(Strict):

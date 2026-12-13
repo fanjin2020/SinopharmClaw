@@ -409,7 +409,7 @@ def format_visible_conversation(messages: list[Any]) -> str:
                 lines.extend(_format_tool_call(call) for call in _tool_calls(message))
         elif message_type == "tool":
             call_name, call_hidden = calls.get(str(_message_field(message, "tool_call_id")), (None, False))
-            # 网络 UI 显示，即使其电话被隐藏，也以自己的卡片作为提示提示。
+            # 网络 UI 显示，即使其调用被隐藏，也以自己的卡片作为提示提示。
             if not call_hidden or _message_field(message, "name") == "ask_clarification":
                 lines.append(_format_tool_result(message, call_name))
     return _cap_evidence(lines)
@@ -467,11 +467,8 @@ async def evaluate_goal_completion(
     callbacks to lift it — same fix as PR #2944 (main graph) and PR #3902
     (memory_agent/suggest_agent).
     """
-    # 此模式调用绕行 PiiRedactionMiddleware。 如
-    # TitleMiddleware 一样， 整个消息在证据封顶可以分割
-    # 标识符之前都会被编辑， 并且输入一次。 只有证据窗口会被编辑: 传出
-    # 是事件环路的同步工作， 评价者从未看到更早的消息。 在此导入是因为
-    # 编辑中间软件到达了这个模块 deerflow.tools 和运行时。
+    # 此模式调用绕行 PiiRedactionMiddleware。 如 TitleMiddleware 一样， 整个消息在证据封顶可以分割标识符之前都会被编辑， 并且输入一次。
+    # 只有证据窗口会被编辑: 传出是事件循环的同步工作， 评价者从未看到更早的消息。 在此导入是因为编辑中间软件到达了这个模块 deerflow.tools 和运行时。
     from deerflow.agents.middlewares.memory_middleware import redact_queued_messages
     from deerflow.agents.middlewares.pii_redaction_middleware import redact_text
 
@@ -736,10 +733,8 @@ async def _call_checkpointer_method(checkpointer: Any, async_name: str, sync_nam
             logger.debug("%s.%s is not implemented; falling back to %s off the event loop", type(checkpointer).__name__, async_name, sync_name)
     if sync_method is None:
         raise AttributeError(f"Missing checkpointer method: {async_name}/{sync_name}")
-    # 卸下同步检查点存储器调用，所以其阻断 IO 从不运行
-    # 在事件回路上(后端/ AGENTS.md 阻断- IO
-    # 出闸口). 同步检查点突变必须在取消前完成。 否则，
-    # 调用者可以在工人事后进行状态状态检查时看到取消。
+    # 卸下同步检查点存储器调用，所以其阻断 IO 从不运行在事件循环上(后端/ AGENTS.md 阻断- IO 出闸口). 同步检查点突变必须在取消前完成。 否则，
+    # 调用者可以在后台任务事后进行状态状态检查时看到取消。
     worker = asyncio.to_thread(sync_method, *args, **kwargs)
     result = await await_drained(worker) if sync_name in {"put", "put_writes", "delete_thread"} else await worker
     return await result if inspect.isawaitable(result) else result
@@ -842,7 +837,7 @@ async def write_thread_goal(
             channel_values[channel] = copy.deepcopy(value)
 
     channel_versions = dict(checkpoint.get("channel_versions", {}) or {})
-    # 保存器只在频道版本 new_versions 时存储频道的值。
+    # 保存器只在通道版本 new_versions 时存储通道的值。
     new_versions = {channel: _next_channel_version(checkpointer, channel_versions.get(channel)) for channel in writes}
     channel_versions.update(new_versions)
 
@@ -859,9 +854,7 @@ async def write_thread_goal(
             "thread_id": thread_id,
             "checkpoint_ns": "",
             # 将新检查点和它从中衍生出来的
-            # 没有这个， 保存者会存储一个无
-            # 父检查点， 它将三角洲频道的回
-            # 放祖先( 并截断历史行走 )。
+            # 没有这个， 保存者会存储一个无父检查点， 它将增量通道的回放祖先( 并截断历史行走 )。
             "checkpoint_id": _checkpoint_id_from_tuple(checkpoint_tuple),
         }
     }

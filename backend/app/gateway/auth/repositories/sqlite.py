@@ -289,11 +289,8 @@ class SQLiteUserRepository(UserRepository):
             return self._row_to_user(row) if row is not None else None
 
     async def get_user_by_email(self, email: str) -> User | None:
-        # 大小写不敏感匹配:一个账户通过电子邮件按键，而不管呼叫者提供
-        # 的情况(见 ``_normalize_email`` )如
-        # 何 ``.first()``,定型器 ``created_at``
-        # 命令解析到最老账户，而不是提出如果前缀数据库已经保
-        # 留两行只因情况不同而不同，那么固定就永远不会变成遗留的重复。
+        # 大小写不敏感匹配:一个账户通过电子邮件按键，而不管调用方提供的情况(见 ``_normalize_email`` )如何 ``.first()``,定型器 ``created_at``
+        # 命令解析到最老账户，而不是提出如果前缀数据库已经保留两行只因情况不同而不同，那么固定就永远不会变成遗留的重复。
         # 成对地用500. ``id`` 是次生的断接器，所以即使两
         # 行遗产共用 ``created_at``,选择仍具有决定性。
         stmt = select(UserRow).where(func.lower(UserRow.email) == _normalize_email(email)).order_by(UserRow.created_at, UserRow.id).limit(1)
@@ -361,11 +358,8 @@ class SQLiteUserRepository(UserRepository):
         async with self._sf() as session:
             row = await session.get(UserRow, str(user.id))
             if row is None:
-                # 无法同时删除: 呼叫者 reset_admin,
-                # 密码更改处理器
-                # _ensure_admin_user 都在此呼叫之前将用户接
-                # 来， 因此这里缺一行表示行在我们下面消失了。
-                # 静静的成功让呼叫者登录“ 密码重置 ”
+                # 无法同时删除: 调用方 reset_admin, 密码更改处理器 _ensure_admin_user 都在此呼叫之前将用户接来， 因此这里缺一行表示行在我们下面消失了。
+                # 静静的成功让调用方登录“ 密码重置 ”
                 # 已不存在的行。
                 raise UserNotFoundError(f"User {user.id} no longer exists")
             # 将邮件在实际更改时才进行修改，将大小写不敏感地与存储

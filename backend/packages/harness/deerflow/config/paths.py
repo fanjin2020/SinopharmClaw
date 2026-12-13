@@ -61,8 +61,7 @@ def _validate_integration_id(integration_id: str) -> str:
     """Validate an integration ID before using it in filesystem paths."""
     if not _SAFE_INTEGRATION_ID_RE.fullmatch(integration_id):
         raise ValueError(f"Invalid integration_id {integration_id!r}: only alphanumeric characters, dots, hyphens, and underscores are allowed.")
-    # charset允许像 ``some.integration`` 这样的名词的点。 拒绝 bright
-    # ``.`` / ``..`` 路径组件， 以便未来的呼叫者无法通过
+    # charset允许像 ``some.integration`` 这样的名词的点。 拒绝 bright ``.`` / ``..`` 路径组件， 以便未来的调用方无法通过
     # ``_join_host_path(..., integration_id,...)`` 逃避 per- institution namespace.
     if integration_id in {".", ".."}:
         raise ValueError(f"Invalid integration_id {integration_id!r}: '.' and '..' are not allowed.")

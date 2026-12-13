@@ -166,8 +166,7 @@ def client(session_factory, monkeypatch):
     monkeypatch.setattr(console, "list_custom_agents", lambda: [object(), object()])
     # 没有默认配置的定价。 TestPricing 补丁自己的配置。
     monkeypatch.setattr(console, "get_app_config", lambda: SimpleNamespace(models=[]))
-    # 将路由器的行走时钟固定为 NOW,因此日间接和
-    # 持续时间与套房运行时无关(参见 NOW 道克弦。
+    # 将路由器的行走时钟固定为 NOW,因此日间接和持续时间与套房运行时无关(参见 NOW 文档字符串。
     _FrozenDatetime._frozen = NOW
     monkeypatch.setattr(console, "datetime", _FrozenDatetime)
     app = make_authed_test_app()

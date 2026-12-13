@@ -41,7 +41,7 @@ def test_filter_includes_deerflow_tables() -> None:
 
 
 def test_filter_excludes_indexes_on_langgraph_tables() -> None:
-    # 父母的表 LangGraph 为自有指数也必须被过滤出;
+    # 父图的表 LangGraph 为自有指数也必须被过滤出;
     # 自动生成会从表 alembic 中
     # drop_index 释放出来。
     md = sa.MetaData()

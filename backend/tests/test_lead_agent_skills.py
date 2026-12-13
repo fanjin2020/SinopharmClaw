@@ -241,7 +241,7 @@ def test_get_skills_prompt_section_legacy_path_when_skill_names_none(monkeypatch
             skill_evolution=SimpleNamespace(enabled=False),
         ),
     )
-    # 残废技能科从存储器中提取的遗留道负荷 ALL 个)技能(被启用+被禁用).
+    # 禁用技能科从存储器中提取的遗留道负荷 ALL 个)技能(被启用+被禁用).
     _storage = SimpleNamespace(load_skills=lambda *, enabled_only: skills)
     monkeypatch.setattr("deerflow.agents.lead_agent.prompt.get_or_new_skill_storage", lambda **kw: _storage)
     monkeypatch.setattr("deerflow.agents.lead_agent.prompt.get_or_new_user_skill_storage", lambda *a, **kw: _storage)
@@ -273,8 +273,8 @@ def test_make_lead_agent_empty_skills_passed_correctly(monkeypatch):
         supports_thinking = False
 
     mock_app_config = MagicMock()
-    # make_lead_agent 冻结了从app配置中提取的三角洲快照频率;
-    # 光子 MagicMock 属性无法活过冻结的正性检查。
+    # make_lead_agent 在首次构建时固定增量检查点的快照间隔。
+    # MagicMock 会按需生成属性。测试必须显式设置正整数，才能通过快照间隔校验。
     mock_app_config.database.checkpoint_delta.snapshot_frequency = 10
     mock_app_config.get_model_config.return_value = MockModelConfig()
     monkeypatch.setattr(lead_agent_module, "get_app_config", lambda: mock_app_config)
@@ -318,8 +318,8 @@ def test_make_lead_agent_custom_skill_allowlist_does_not_activate_tool_policy(mo
     monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [NamedTool("task"), NamedTool("bash"), NamedTool("read_file"), NamedTool("web_search")])
 
     mock_app_config = MagicMock()
-    # make_lead_agent 冻结了从app配置中提取的三角洲快照频率;
-    # 光子 MagicMock 属性无法活过冻结的正性检查。
+    # make_lead_agent 在首次构建时固定增量检查点的快照间隔。
+    # MagicMock 会按需生成属性。测试必须显式设置正整数，才能通过快照间隔校验。
     mock_app_config.database.checkpoint_delta.snapshot_frequency = 10
     mock_app_config.get_model_config.return_value = SimpleNamespace(supports_thinking=False, supports_vision=False)
     mock_app_config.tool_search.enabled = True
@@ -329,8 +329,7 @@ def test_make_lead_agent_custom_skill_allowlist_does_not_activate_tool_policy(mo
 
     agent_kwargs = lead_agent_module.make_lead_agent({"configurable": {"agent_name": "test"}})
 
-    # 定制代理技能清单控制发现/激活，而不是基线工具。 推
-    # 迟发现后， describe_skill 也添加了。
+    # 定制智能体技能清单控制发现/激活，而不是基线工具。 推迟发现后， describe_skill 也添加了。
     tool_names = [tool.name for tool in agent_kwargs["tools"]]
     assert "task" in tool_names
     assert "read_file" in tool_names
@@ -352,15 +351,15 @@ def test_make_lead_agent_all_legacy_skills_preserve_all_tools(monkeypatch):
     monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [NamedTool("bash"), NamedTool("read_file")])
 
     mock_app_config = MagicMock()
-    # make_lead_agent 冻结了从app配置中提取的三角洲快照频率;
-    # 光子 MagicMock 属性无法活过冻结的正性检查。
+    # make_lead_agent 在首次构建时固定增量检查点的快照间隔。
+    # MagicMock 会按需生成属性。测试必须显式设置正整数，才能通过快照间隔校验。
     mock_app_config.database.checkpoint_delta.snapshot_frequency = 10
     mock_app_config.get_model_config.return_value = SimpleNamespace(supports_thinking=False, supports_vision=False)
     monkeypatch.setattr(lead_agent_module, "get_app_config", lambda: mock_app_config)
 
     agent_kwargs = lead_agent_module.make_lead_agent({"configurable": {"agent_name": "test"}})
 
-    # 还没有使用技能， 因此配置的铅工具仍然可用。
+    # 还没有使用技能， 因此配置的主工具仍然可用。
     tool_names = [tool.name for tool in agent_kwargs["tools"]]
     assert tool_names == ["bash", "read_file", "update_agent", "describe_skill"]
 
@@ -408,8 +407,8 @@ def test_make_lead_agent_passive_empty_skill_policy_preserves_mcp_and_other_tool
     )
 
     mock_app_config = MagicMock()
-    # make_lead_agent 冻结了从app配置中提取的三角洲快照频率;
-    # 光子 MagicMock 属性无法活过冻结的正性检查。
+    # make_lead_agent 在首次构建时固定增量检查点的快照间隔。
+    # MagicMock 会按需生成属性。测试必须显式设置正整数，才能通过快照间隔校验。
     mock_app_config.database.checkpoint_delta.snapshot_frequency = 10
     mock_app_config.get_model_config.return_value = SimpleNamespace(supports_thinking=False, supports_vision=False)
     mock_app_config.tool_search.enabled = True
@@ -457,8 +456,8 @@ def test_default_lead_agent_does_not_apply_installed_skill_allowlists(monkeypatc
     )
 
     mock_app_config = MagicMock()
-    # make_lead_agent 冻结了从app配置中提取的三角洲快照频率;
-    # 光子 MagicMock 属性无法活过冻结的正性检查。
+    # make_lead_agent 在首次构建时固定增量检查点的快照间隔。
+    # MagicMock 会按需生成属性。测试必须显式设置正整数，才能通过快照间隔校验。
     mock_app_config.database.checkpoint_delta.snapshot_frequency = 10
     mock_app_config.get_model_config.return_value = SimpleNamespace(supports_thinking=False, supports_vision=False)
     mock_app_config.tool_search.enabled = True
@@ -489,8 +488,8 @@ def test_make_lead_agent_fails_closed_when_skill_policy_load_fails(monkeypatch):
     monkeypatch.setattr(lead_agent_module, "load_agent_config", lambda x, *, user_id=None: AgentConfig(name="test", skills=["restricted"]))
 
     mock_app_config = MagicMock()
-    # make_lead_agent 冻结了从app配置中提取的三角洲快照频率;
-    # 光子 MagicMock 属性无法活过冻结的正性检查。
+    # make_lead_agent 在首次构建时固定增量检查点的快照间隔。
+    # MagicMock 会按需生成属性。测试必须显式设置正整数，才能通过快照间隔校验。
     mock_app_config.database.checkpoint_delta.snapshot_frequency = 10
     mock_app_config.get_model_config.return_value = SimpleNamespace(supports_thinking=False, supports_vision=False)
 
@@ -537,8 +536,8 @@ def test_make_lead_agent_drops_update_agent_on_github_channel(monkeypatch):
     monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [NamedTool("bash"), NamedTool("read_file")])
 
     mock_app_config = MagicMock()
-    # make_lead_agent 冻结了从app配置中提取的三角洲快照频率;
-    # 光子 MagicMock 属性无法活过冻结的正性检查。
+    # make_lead_agent 在首次构建时固定增量检查点的快照间隔。
+    # MagicMock 会按需生成属性。测试必须显式设置正整数，才能通过快照间隔校验。
     mock_app_config.database.checkpoint_delta.snapshot_frequency = 10
     mock_app_config.get_model_config.return_value = SimpleNamespace(supports_thinking=False, supports_vision=False)
     monkeypatch.setattr(lead_agent_module, "get_app_config", lambda: mock_app_config)
@@ -576,13 +575,13 @@ def test_make_lead_agent_keeps_update_agent_on_non_webhook_channels(monkeypatch)
     monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [NamedTool("bash")])
 
     mock_app_config = MagicMock()
-    # make_lead_agent 冻结了从app配置中提取的三角洲快照频率;
-    # 光子 MagicMock 属性无法活过冻结的正性检查。
+    # make_lead_agent 在首次构建时固定增量检查点的快照间隔。
+    # MagicMock 会按需生成属性。测试必须显式设置正整数，才能通过快照间隔校验。
     mock_app_config.database.checkpoint_delta.snapshot_frequency = 10
     mock_app_config.get_model_config.return_value = SimpleNamespace(supports_thinking=False, supports_vision=False)
     monkeypatch.setattr(lead_agent_module, "get_app_config", lambda: mock_app_config)
 
-    # 没有设置频道——相当于聊天 UI 或直接引用。
+    # 没有设置通道——相当于聊天 UI 或直接引用。
     kwargs_default = lead_agent_module.make_lead_agent({"configurable": {"agent_name": "test"}})
     assert "update_agent" in [t.name for t in kwargs_default["tools"]]
 

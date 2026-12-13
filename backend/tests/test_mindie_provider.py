@@ -11,7 +11,7 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 
-# QQ 导入测试中的模块 QQ
+# 导入测试中的模块
 from deerflow.agents.middlewares.input_sanitization_middleware import InputSanitizationMiddleware
 from deerflow.models.mindie_provider import (
     MindIEChatModel,
@@ -284,7 +284,7 @@ class TestFixMessages:
         assert "&lt;/tool_response&gt;" in out.content
         assert "&lt;system-reminder&gt;" in out.content
 
-    # 混合信件列表 QQ
+    # 混合信件列表
 
     def test_mixed_message_types_ordering_preserved(self):
         msgs = [
@@ -298,7 +298,7 @@ class TestFixMessages:
         assert isinstance(result[2], HumanMessage)
         assert result[3].content == "follow up"
 
-    # ── SystemMessage 传通 QQ
+    # ── SystemMessage 传通
 
     def test_system_message_passed_through_unchanged(self):
         msg = SystemMessage(content="You are helpful.")
@@ -906,7 +906,7 @@ class TestAStream:
 
         assert any(getattr(c.message, "tool_calls", []) for c in chunks)
 
-    # QQ 问题 #5192: usage_metadata 投放于工具-模式模拟流 #QQ
+    # 问题 #5192: usage_metadata 投放于工具-模式模拟流 #
 
     _USAGE = {"input_tokens": 12, "output_tokens": 8, "total_tokens": 20}
 

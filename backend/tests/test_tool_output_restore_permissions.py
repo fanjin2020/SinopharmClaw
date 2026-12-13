@@ -15,7 +15,7 @@ from deerflow.agents.middlewares import tool_output_budget_middleware as mw
 @pytest.mark.parametrize("mask", [0o022, 0o002, 0o077], ids=["other-readable", "group-writable", "private"])
 @pytest.mark.parametrize("hook", ["sync", "async"])
 def test_blob_restore_respects_gateway_umask(tmp_path, mask, hook):
-    # umask是进程-全球:从中间软件工人中分离变化会话。
+    # umask是进程-全球:从中间软件工作线程中分离变化会话。
     script = """
 import asyncio
 import json

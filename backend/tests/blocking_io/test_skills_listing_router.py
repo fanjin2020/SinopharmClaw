@@ -21,11 +21,8 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException, Request
 
-# ``_filter_visible_skills`` 通过
-# ``deps`` 导入 ``app.gateway.auth`` 的
-# 帮助者懒惰地解决了呼叫者。在此导入，以便一次性地在收集时加载模块，
-# 并且只有处理者自己在循环上行使文件系统访问权(同样的原因
-# ``test_agents_router`` 在导入时构建应用程序).
+# ``_filter_visible_skills`` 通过 ``deps`` 导入 ``app.gateway.auth`` 的帮助者懒惰地解决了调用方。在此导入，
+# 以便一次性地在收集时加载模块， 并且只有处理者自己在循环上行使文件系统访问权(同样的原因 ``test_agents_router`` 在导入时构建应用程序).
 import app.gateway.auth  # noqa: F401
 import app.gateway.auth.errors  # noqa: F401
 from app.gateway.routers.skills import get_skill, list_custom_skills, list_skills

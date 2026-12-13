@@ -1297,8 +1297,7 @@ class LocalContainerBackend(SandboxBackend):
         # 面已知的保留， 用于后续的生成栅栏重试。
         if restricted_cleanup:
             self._remove_restricted_proxy(info.sandbox_id)
-        # 更受欢迎的 Docker 一代 ID;名字也支持
-        # 了更老的元数据和苹果集装箱的来电者所选择的身份。
+        # 更受欢迎的 Docker 一代 ID;名字也支持了更老的元数据和苹果集装箱的调用方所选择的身份。
         stop_target = info.container_id or info.container_name
         if stop_target:
             self._stop_container(stop_target)
@@ -1825,10 +1824,8 @@ class LocalContainerBackend(SandboxBackend):
         missing: set[str] = set()
         if result.returncode != 0:
             stderr = (result.stderr or "").strip()
-            # 故意将全或全:一行未识别 stderr 的行会全故
-            # 障整批，而不是冒误读错误作为缺勤的风险。 呼叫者如
-            # list_running 将这当作"调和不匹配此勾
-            # 选"并重试。不要削弱这一点，成为每个容器的最佳努力。
+            # 故意将全或全:一行未识别 stderr 的行会全故障整批，而不是冒误读错误作为缺勤的风险。 调用方如 list_running 将这当作"调和不匹配此勾选"并重试。不要削弱这一点，
+            # 成为每个容器的最佳努力。
             for line in stderr.splitlines():
                 absent = {name for name in container_names if _is_no_such_container_error(line, name)}
                 if not absent:
@@ -2178,8 +2175,7 @@ class LocalContainerBackend(SandboxBackend):
             )
             logger.info(f"Stopped container {container_id} using {self._runtime}")
         except subprocess.TimeoutExpired:
-            # 故意地不像 CalledProcessError 一样
-            # 吞咽:容器可能还在运行，所以呼叫者不得报告干净的停站。
+            # 故意地不像 CalledProcessError 一样吞咽:容器可能还在运行，所以调用方不得报告干净的停站。
             logger.error(f"Timed out after {self._STOP_TIMEOUT_SECONDS}s stopping container {container_id} using {self._runtime}")
             raise
         except subprocess.CalledProcessError as e:

@@ -459,7 +459,7 @@ def test_portability_vendor_to_other_agent(tmp_path, monkeypatch):
     # 复制后端文件夹 DeerMem.
     dst_pkg = tmp_path / "otheragent_deermem"
     shutil.copytree(src, dst_pkg)
-    # 将单行 ABC -合同进口线重新划入出货商经理。
+    # 将单行 ABC -合同导入线重新划入出货商经理。
     deer_mem_file = dst_pkg / "deer_mem.py"
     text = deer_mem_file.read_text(encoding="utf-8")
     contract_import = "from deerflow.agents.memory.manager import MemoryConflictError, MemoryCorruptionError, MemoryManager"

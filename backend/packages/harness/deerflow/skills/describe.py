@@ -30,7 +30,7 @@ from deerflow.skills.types import SkillCategory
 logger = logging.getLogger(__name__)
 
 
-# 设置 QQ
+# 设置
 
 
 @dataclass(frozen=True)

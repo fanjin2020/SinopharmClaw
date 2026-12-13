@@ -161,7 +161,7 @@ class Mem0Manager(MemoryManager):
     ) -> bool:
         return Mem0Config.from_backend_config(backend_config).read_policy == "fail_closed"
 
-    # 错误政策 QQ
+    # 错误政策
     def _read_or_fallback(self, fallback: Any, fn: Any) -> Any:
         try:
             return fn()

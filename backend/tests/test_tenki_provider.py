@@ -164,7 +164,7 @@ class _FakeSandbox:
             return _FakeResult(stdout=b"ok\n")
         if script == "failing-tests":
             return _FakeResult(exit_code=1, stdout=b"5 passed, 1 error\n")
-        if "BOOTSTRAP_OK" in script:  # 提供方创建时的靴子脚本
+        if "BOOTSTRAP_OK" in script:  # 提供方创建时的初始化脚本
             return _FakeResult(stdout=b"BOOTSTRAP_OK\n")
         if "__SC_SEARCH_STATUS__:" in script:
             return self._search(script)
@@ -233,11 +233,8 @@ class _FakeClient:
     def who_am_i(self):
         return _FakeIdentity(self._workspaces)
 
-    # 关键词是专一的，并且是故意的 WITHOUT **克瓦格，反射出
-    # tenki 1.0.2' Client.create. 0:0时
-    # 代的双人接受**克瓦格，因此它吞并了 project_id 真正
-    # 的1.x拒绝和套房，而一个不能产生沙箱的提供方。 一个出乎意料的
-    # 克瓦格必须在这里像反对 SDK 一样是一个 TypeError.
+    # 关键词是专一的，并且是故意的 WITHOUT **关键字参数，反射出 tenki 1.0.2' Client.create. 0:0时代的双人接受**关键字参数，因此它吞并了
+    # project_id 真正的1.x拒绝和套房，而一个不能产生沙箱的提供方。 一个出乎意料的关键字参数必须在这里像反对 SDK 一样是一个 TypeError.
     def create(
         self,
         *,
@@ -305,7 +302,7 @@ def _no_tenki(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(sys.modules, "tenki_sandbox", None)
 
 
-# 懒惰导入 QQ
+# 懒惰导入
 
 
 def test_import_client_missing_raises_actionable(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -326,7 +323,7 @@ def test_acquire_without_tenki_raises_and_shuts_down_cleanly(monkeypatch: pytest
     provider.shutdown()  # idempotent
 
 
-# 适配器:卫兵，入室，输出，终端检测 QQ
+# 适配器:卫兵，入室，输出，终端检测
 
 
 def test_guard_traversal() -> None:
@@ -493,7 +490,7 @@ def test_close_treats_terminal_error_as_already_gone() -> None:
     assert box.is_closed is True
 
 
-# 适应器:本地 fs 文件来回 QQ
+# 适应器:本地 fs 文件来回
 
 
 def test_file_round_trip_text() -> None:
@@ -607,7 +604,7 @@ def test_fs_terminal_failure_evicts_sandbox() -> None:
     assert invalidated == [("sb", "session gone")]
 
 
-# QQ适配器:回路保持呼叫者视线。 QQ
+# 适配器:回路保持调用方视线。
 
 
 def test_search_results_use_virtual_paths() -> None:
@@ -708,7 +705,7 @@ def test_paths_outside_the_virtual_prefix_are_reported_as_is() -> None:
     assert box._virtual_path("/home/tenki") == "/mnt/user-data"
 
 
-# ── 提供方: id 衍生词 QQ
+# ── 提供方: id 衍生词
 
 
 def test_sandbox_id_deterministic(monkeypatch):
@@ -833,8 +830,7 @@ def test_create_terminates_the_microvm_when_readiness_fails(monkeypatch):
 
 
 def test_create_survives_bootstrap_failure(monkeypatch, caplog):
-    # 靴子是最佳的:文件API仍然通过家用回图工
-    # 作，因此非零的靴子必须警告，不能让获取失败。
+    # 初始化是最佳的:文件API仍然通过家用回图工作，因此非零的初始化必须警告，不能让获取失败。
     class _BootstrapFailSandbox(_FakeSandbox):
         def _run_script(self, script: str) -> _FakeResult:
             if "BOOTSTRAP_OK" in script:
@@ -846,13 +842,13 @@ def test_create_survives_bootstrap_failure(monkeypatch, caplog):
     with caplog.at_level("WARNING"):
         sid = provider.acquire("thread-1", user_id="u1")
     box = provider.get(sid)
-    assert box is not None and not box.is_closed  # 尽管靴子夹失效，但仍可用
+    assert box is not None and not box.is_closed  # 尽管初始化夹失效，但仍可用
     assert any("bootstrap" in r.message.lower() for r in caplog.records)
     provider.shutdown()
 
 
 def test_bootstrap_is_non_interactive_and_time_bounded(monkeypatch):
-    # 靴子在被子下方获得锁，所以它不能挂:
+    # 初始化在被子下方获得锁，所以它不能挂:
     # `sudo -n` 快速失败， 而不是在密码提示上被封杀，
     # 而执行器带有超时， 所以其他的拖放都掉入了警告路径。
     client = _FakeClient()

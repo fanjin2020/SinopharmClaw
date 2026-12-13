@@ -369,7 +369,7 @@ class TestLifecycleAndConfig:
     def test_reset_agent_clears_state(self, e2e_env):
         """reset_agent() sets the internal agent to None."""
         c = DeerFlowClient(checkpointer=None, thinking_enabled=False)
-        # 任何电话之前， 智能体是 None
+        # 任何调用之前， 智能体是 None
         assert c._agent is None
 
         c.reset_agent()

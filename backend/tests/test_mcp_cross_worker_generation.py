@@ -53,9 +53,7 @@ from deerflow.config.extensions_config import ExtensionsConfig
 from deerflow.mcp import session_pool as session_pool_module
 from deerflow.mcp.session_pool import MCPSessionPool, StaleMCPBindingError
 
-# 其中一个网关工人在A删除后，用一个单独的翻译器将+相同
-# 的重置内容与共享配置进行对比。它打印了自己的时代，这
-# 样读者就可以在断言读者不这样做之前，证明作者真的退休。
+# 其中一个网关工作进程在A删除后，用一个单独的翻译器将+相同的重置内容与共享配置进行对比。它打印了自己的时代，这样读者就可以在断言读者不这样做之前，证明作者真的退休。
 _PEER_WORKER_PROGRAM = textwrap.dedent(
     """
     import copy
@@ -138,10 +136,8 @@ _PEER_WORKER_PROGRAM = textwrap.dedent(
 )
 
 
-# 第二名工人通过真实的网关变异路线(而不是计划/写出原始
-# 的),承担同样的 ABA,因此跨过程测试涵盖了完整的控制
-# 器协议:锁 -- > 读 -- > 候选 -- > 计
-# 划 -- > 验证 -- > 写 -- > 承诺的栅栏。
+# 第二名工作进程通过真实的网关变异路线(而不是计划/写出原始的),承担同样的 ABA,因此跨过程测试涵盖了完整的控制器协议:锁 -- > 读 -- > 候选 -- > 计划 -- > 验证
+# -- > 写 -- > 承诺的栅栏。
 _GATEWAY_WRITER_PROGRAM = textwrap.dedent(
     """
     import json
@@ -334,8 +330,7 @@ async def test_durable_only_without_baseline_is_retired_conservatively(
     durable_a = pool.ensure_binding("A", _fingerprint(servers, "A"), domain="deployment")
     durable_b = pool.ensure_binding("B", _fingerprint(servers, "B"), domain="deployment")
 
-    # 仅限持久工人:国家存在，但没有公布任
-    # 何出版物，也没有记录过任何适用的订正。
+    # 仅限持久后台任务:国家存在，但没有公布任何出版物，也没有记录过任何适用的订正。
     assert cache_module._cache_initialized is False
     assert cache_module._applied_mcp_revision is None
 

@@ -147,8 +147,7 @@ async def test_fixed_worker_pool_bounds_handler_and_queue_tasks(tmp_path: Path) 
 
         assert bus.inbound_queue.qsize() == 3
         assert len(manager._worker_tasks) == 2
-        # 操作者在固定的工人中执行内置任务。 不允许在等
-        # 待一个 semapore 的消息中单独有任务。
+        # 操作者在固定的工作进程中执行内置任务。 不允许在等待一个 semapore 的消息中单独有任务。
         assert not any(getattr(task.get_coro(), "__name__", "") == "hold_handler" for task in asyncio.all_tasks())
 
         release_handlers.set()

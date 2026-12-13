@@ -141,8 +141,7 @@ async def test_delta_thread_avoids_per_step_full_message_blobs(tmp_path) -> None
     full_total, full_blobs = await _blob_checkpoint_counts("full", "full.sqlite3")
 
     assert delta_total > 0 and full_total > 0
-    # 三角洲: 最多周期快照带有一个
-    # blob; 满: 每条信件写作检查点。
+    # 增量: 最多周期快照带有一个 blob; 满: 每条信件写作检查点。
     assert delta_blobs <= 1, f"delta checkpoints re-serialized messages: {delta_blobs}/{delta_total}"
     assert full_blobs >= 4, f"full mode should blob messages per step: {full_blobs}/{full_total}"
 

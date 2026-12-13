@@ -53,7 +53,7 @@ _TEXT_WINDOW_CHARS = 16384
 #``max_tokens`` 完全没有约束。
 _SUMMARY_MAX_OUTPUT_TOKENS = 128
 
-#:为工人池提供优雅的停工预算。
+# :为工作进程池提供优雅的停工预算。
 _STOP_GRACE_SECONDS = 5.0
 
 _RUN_NAME = "project_document_summary"
@@ -221,8 +221,7 @@ class SummaryGenerator:
         # 每个哨兵:何时 summary_queue_size <
         # summary_concurrency 队列不能同时抓住所有
         # 的哨兵，并且会被压制 put_nowait 留下剩下的闲工
-        # 关闭。 绑起的 wait_for 使一
-        # 个消失的工人( 永远不消耗) 无法挂断。
+        # 关闭。 绑起的 wait_for 使一个消失的后台任务( 永远不消耗) 无法挂断。
         async def _push_sentinels() -> None:
             for _ in self._workers:
                 await self._queue.put(None)
@@ -272,15 +271,9 @@ class SummaryGenerator:
             self._metrics["skipped"] += 1
             return
 
-        # 将工作主人绑住，以用于引用:工人在寿命空的用户
-        # 上下文上跑出一发一发的帮助者通过 ContextVar
-        # 解决其追踪用户——没有这些每一个追踪和
-        # 使用记录，就会归属于 ``default``.
+        # 将工作主人绑住，以用于引用:工作进程在寿命空的用户上下文上跑出一发一发的帮助者通过 ContextVar 解决其追踪用户——没有这些每一个追踪和使用记录，就会归属于 ``default``.
         user_token = set_current_user(_JobUser(id=user_id))
-        # 呼叫方等限:盾牌能活活地将提供方呼叫通
-        # 过超时，然后工人等待它真正完成——插槽被
-        # 保留，所以并发计为飞行中的工作提供方，
-        # 而不是未到期的等等。 晚期的结果被抛弃。
+        # 调用方等限:盾牌能活活地将提供方呼叫通过超时，然后后台任务等待它真正完成——插槽被保留，所以并发计为飞行中的工作提供方， 而不是未到期的等等。 晚期的结果被抛弃。
         call = asyncio.create_task(
             run_oneshot_llm_detailed(
                 system_instruction=_SYSTEM_INSTRUCTION,
@@ -309,8 +302,7 @@ class SummaryGenerator:
                 logger.warning("Summary model call failed for document %s", document_id, exc_info=True)
                 return
         except asyncio.CancelledError:
-            # 工人停工中后:否则盾牌会让孩子
-            # 提供方在停止返回后无法追踪任务。
+            # 后台任务停工中后:否则盾牌会让子任务提供方在停止返回后无法追踪任务。
             # 保留分档是一种超时语义，而不是被撕
             # 毁的分档——取消孩子，在宣传前解决。
             call.cancel()

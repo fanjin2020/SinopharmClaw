@@ -26,7 +26,7 @@ import pytest_asyncio
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 
-# 商店内部的进口品被藏起来门下没有其他的
+# 商店内部的导入品被藏起来门下没有其他的
 import deerflow.persistence.models  # noqa: F401
 from app.channels.connection_identity import lookup_thread_id
 from app.channels.manager import ChannelManager

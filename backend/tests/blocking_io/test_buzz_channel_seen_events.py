@@ -191,11 +191,8 @@ async def test_abandoned_relay_records_are_drained_by_retried_stop_or_restart(tm
 
 
 async def test_start_channel_resolves_seen_store_path_off_the_loop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # 每个频道都开始监听巴斯的回放守护它的默认存储路径，和 ``Paths.base_dir``
-    # 这是一种现实的呼唤——所以这个决议必须离开循环。每个请求都可以达到:
-    # ``POST /api/channels/{name}/restart``
-    # 重新启动运行中的频道 ``restart_channel`` 自动调试网关循环。
-    #
+    # 每个通道都开始监听巴斯的回放守护它的默认存储路径，和 ``Paths.base_dir`` 这是一种现实的呼唤——所以这个决议必须离开循环。每个请求都可以达到: ``POST
+    # /api/channels/{name}/restart`` 重新启动运行中的通道 ``restart_channel`` 自动调试网关循环。
     # 本测试的离线双人( :``test_service_wiring_injects_persistent_store_path``
     # 替换 ``get_paths`` 有个树枝
     # ``base_dir`` 是一个平坦的字符串，所以它完全看不到音节。这里是真实的
@@ -214,10 +211,8 @@ async def test_start_channel_resolves_seen_store_path_off_the_loop(tmp_path: Pat
     monkeypatch.setattr("deerflow.config.paths._paths", None)
     monkeypatch.setattr("deerflow.reflection.resolve_class", lambda _path, base_class=None: StubChannel)
 
-    # 建筑是 IO -通过合同免费的: ``start_channel_service``
-    # 在工人中建造服务线程，因为 ``ChannelStore``
-    # 解决了那里的 JSON 文件路径。 测试镜显示，只有
-    # 边界 ``_start_channel`` 本身的分辨率是循环的。
+    # 建筑是 IO -通过合同免费的: ``start_channel_service`` 在工作线程中建造服务线程，因为 ``ChannelStore`` 解决了那里的 JSON 文件路径。
+    # 测试镜显示，只有边界 ``_start_channel`` 本身的解析是循环的。
     service = await asyncio.to_thread(ChannelService, channels_config={})
     service._running = True  # 直接起动测试夹具模式为现役。
     started = await service._start_channel("buzz", {"relay_url": "wss://buzz.example.com", "private_key": "unused-by-this-test"})

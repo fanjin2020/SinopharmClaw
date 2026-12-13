@@ -916,7 +916,7 @@ def main() -> int:
     ]
     sections.append(("System Requirements", sys_checks))
 
-    # 配置 QQ 配置 QQ
+    # 检查配置文件。
     cfg_checks: list[CheckResult] = [
         check_env_file(project_root),
         check_frontend_env(project_root),

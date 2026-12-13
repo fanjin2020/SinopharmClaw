@@ -41,9 +41,7 @@ def build_thread_workspace_roots(thread_id: str, *, user_id: str | None = None) 
 
 
 def _prepare_capture(thread_id: str, *, user_id: str | None, include_text: bool) -> tuple[list[WorkspaceRoot], Path | None]:
-    # 工人线程:解决沙箱根会打入文件系统，
-    # 而mkdtemp会创建文本缓存目录——
-    # 两者都屏蔽 IO,必须远离事件循环。
+    # 文件系统操作可能阻塞事件循环，交给工作线程执行。
     roots = build_thread_workspace_roots(thread_id, user_id=user_id)
     text_cache_dir = Path(tempfile.mkdtemp(prefix="deerflow-workspace-changes-")) if include_text else None
     return roots, text_cache_dir
@@ -131,10 +129,8 @@ async def capture_workspace_snapshot(
     include_text: bool = True,
     extra_excluded_dir_names: frozenset[str] | None = None,
 ) -> WorkspaceSnapshot:
-    # `_prepare_capture` 在工人内部创建
-    # 文本缓存目录，所以交接必须取消安全:如果在mkdtemp
-    # 之后取消跑跑，但在获得路径之前，被屏蔽的工人仍然完
-    # 成并重新恢复其结果，在重新提升之前去除被孤 dir.
+    # `_prepare_capture` 在后台任务内部创建文本缓存目录，所以交接必须取消安全:如果在mkdtemp 之后取消跑跑，但在获得路径之前，被屏蔽的后台任务仍然完成并重新恢复其结果，
+    # 在重新提升之前去除被孤 dir.
     prepare = asyncio.ensure_future(asyncio.to_thread(_prepare_capture, thread_id, user_id=user_id, include_text=include_text))
     try:
         roots, text_cache_dir = await asyncio.shield(prepare)
@@ -166,17 +162,12 @@ async def capture_workspace_snapshot(
     try:
         return await asyncio.shield(scan)
     except asyncio.CancelledError:
-        # 仅限元数据扫描没有缓存资源可以保护。 用户取
-        # 消后， 仍会在工人体内运行， 因此保留所有权
-        # 的时间只能足够长， 以消耗/记录其最终结果，
-        # 而不是将取消延迟到工作空间扫描完成后再进行。
+        # 仅限元数据扫描没有缓存资源可以保护。 用户取消后， 仍会在后台任务体内运行， 因此保留所有权的时间只能足够长， 以消耗/记录其最终结果， 而不是将取消延迟到工作空间扫描完成后再进行。
         if text_cache_dir is None:
             scan.add_done_callback(partial(_consume_cancelled_scan_outcome, thread_id=thread_id))
             raise
 
-        # 文本抓取不同:工人可能仍然读出/写入缓存，
-        # 所以立即删除它会与扫描相竞争。在工人排水
-        # 之前，保留缓存，然后在宣传取消之前删除它。
+        # 文本抓取不同:后台任务可能仍然读出/写入缓存， 所以立即删除它会与扫描相竞争。在后台任务排水之前，保留缓存，然后在宣传取消之前删除它。
         # 重复取消不得放弃任何阶段。
         await _drain_scan_and_cleanup(scan, text_cache_dir, thread_id=thread_id)
         raise

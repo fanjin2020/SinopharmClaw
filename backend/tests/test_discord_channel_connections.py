@@ -548,6 +548,6 @@ async def test_discord_stop_closes_and_restart_reopens_threadsafe_submission_int
         await asyncio.to_thread(channel._thread.join, 5)
     run_client.assert_called_once()
 
-    # 一个重新启动的频道必须再次接受工作，否则每条消息都会被丢弃。
+    # 一个重新启动的通道必须再次接受工作，否则每条消息都会被丢弃。
     assert channel._submit_threadsafe_coroutine(_probe(), loop, name="probe", msg_id=None) is True
     await channel._close_and_drain_threadsafe_futures()

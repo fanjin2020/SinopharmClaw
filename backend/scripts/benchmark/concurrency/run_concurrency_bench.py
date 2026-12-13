@@ -39,28 +39,20 @@ from uuid import uuid4
 BACKEND_DIR = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(BACKEND_DIR))
 
-# checkpoint_bench_common.py 是一个兄弟会的脚本文件夹，
-# 不是包(参见自己的docstring)——相同 sys.path ——插入-当
-# 时的进口模式 bench_channels.py / bench_production.py
-# 已经用于它，在这里再使用如此百分位()有一条正确的执行而不是两条。
+# checkpoint_bench_common.py 是一个兄弟会的脚本文件夹， 不是包(参见自己的docstring)——相同 sys.path ——插入-当时的导入模式
+# bench_channels.py / bench_production.py 已经用于它，在这里再使用如此百分位()有一条正确的执行而不是两条。
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "checkpoint"))
 from checkpoint_bench_common import percentile  # noqa: E402
 
 WORKER_SCRIPT = Path(__file__).parent / "worker.py"
-# 绝对路径，由播种者(此文档)和每个工人过程共享(worker.py's
-# make_session_factory).
-# DatabaseConfig.sqlite_dir 解析相对字符串对齐 CALLER's CWD,
-# 而不是此文件的位置 -- -- 传递字面意思 ". deer-flow/
-# "bench_data" 指管弦乐团(从任何援引的地方跑来)和工人
-# (与cwd相生=(阴阳相生).BACKEND_DIR)
-# 可以默默地解决两个不同的目录，只要从外部后端引用这个脚本
-# /,工人就会指向一个 DB 种子从未创建(或已经创建)
+# 绝对路径，由播种者(此文档)和每个工作进程过程共享(worker.py's make_session_factory). DatabaseConfig.sqlite_dir
+# 解析相对字符串对齐 CALLER's CWD, 而不是此文件的位置 -- -- 传递字面意思 ". deer-flow/ "bench_data"
+# 指管字符串团(从任何援引的地方跑来)和工作进程
+# (与cwd相生=(阴阳相生).BACKEND_DIR) 可以默默地解决两个不同的目录，只要从外部后端引用这个脚本 /,工作进程就会指向一个 DB 种子从未创建(或已经创建)
 # removed).
 SQLITE_BENCH_DIR = str(BACKEND_DIR / ".deer-flow" / "bench_data")
-# 管弦乐手本身已经运行在正确的解释器下 `uv run python...`,
-# 根据文件本身的用法docstring上)
-# ——为工人重新使用，而不是用第二个硬码的 venv 路
-# 径，默默地假设鹿流被检查出 /opt/deer-flow.
+# 管字符串手本身已经运行在正确的解释器下 `uv run python...`, 根据文件本身的用法docstring上) ——为工作进程重新使用，而不是用第二个硬码的 venv 路径，
+# 默默地假设鹿流被检查出 /opt/deer-flow.
 PYTHON = [sys.executable]
 
 
@@ -80,11 +72,8 @@ async def seed_baseline(backend: str, pg_url: str, pg_schema: str, n_users: int 
             shutil.rmtree(sqlite_dir)
         cfg = DatabaseConfig(backend="sqlite", sqlite_dir=SQLITE_BENCH_DIR)
     else:
-        # pg_schema 是这个基准运行(见主())的一个独特的、
-        # 可支配的计数方案——从不“公开”,也不使用任何实际部署可能已经
-        # 使用的计数方案。 init_engine_from_config
-        # 自动创建了它，并给它打上针子 search_path,因
-        # 此下面的每个表(包括 DELETE 重复的工人计数重新播种。
+        # pg_schema 是这个基准运行(见主())的一个独特的、 可支配的计数方案——从不“公开”,也不使用任何实际部署可能已经使用的计数方案。 init_engine_from_config
+        # 自动创建了它，并给它打上针子 search_path,因此下面的每个表(包括 DELETE 重复的后台任务计数重新播种。
         # 被设定为这个运行的自己丢弃的命名空间。
         cfg = DatabaseConfig(backend="postgres", postgres_url=pg_url, postgres_schema=pg_schema)
 
@@ -92,10 +81,7 @@ async def seed_baseline(backend: str, pg_url: str, pg_schema: str, n_users: int 
     sf = get_session_factory()
     repo = SQLiteUserRepository(sf)
     if backend == "postgres":
-        # 清理工人先前的排行，以免他们通过迭代
-        # WITHIN 积累——这里安全，因为它被
-        # (通过 search_path )扩展到
-        # 这个跑步本身的孤立计划，从不共享/生产。
+        # 清理后台任务先前的排行，以免他们通过迭代 WITHIN 积累——这里安全，因为它被 (通过 search_path )扩展到这个跑步本身的孤立计划，从不共享/生产。
         from sqlalchemy import text
 
         from deerflow.persistence.engine import get_engine
@@ -143,16 +129,11 @@ def run_workers(backend: str, n_workers: int, ops_per_worker: int, read_ratio: f
         p = subprocess.Popen(cmd, cwd=str(BACKEND_DIR), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         procs.append((wid, p))
 
-    # 开始屏障:等待每个工人打印 READY (连
-    # 接建立， 就在它自己定时的循环之前 --
-    # -- 见 worker.py否则，早期工人会比
-    # 那些仍在开始的工人先跑，而不是在受控制的N-
-    # 工人争议计量中跑出。 GO 和委员会最后行动
+    # 开始屏障:等待每个工作进程打印 READY (连接建立， 就在它自己定时的循环之前 -- -- 见 worker.py否则，早期工作进程会比那些仍在开始的工作进程先跑，而不是在受控制的N-
+    # 工作进程争议计量中跑出。 GO 和委员会最后行动
     # 吞吐量窗口是其中的最大值(见摘要);交错
     # Python-startup + connection cost stays out of it (conn_time_s measures
-    # 打印前发生事故的工人 READY 关闭其
-    # stdout,因此读行()返回“”而不是挂起。
-    # 下面的回路报告，同一工人通过非零回路码坠入。
+    # 打印前发生事故的后台任务 READY 关闭其 stdout,因此读行()返回“”而不是挂起。 下面的回路报告，同一后台任务通过非零回路码坠入。
     for _wid, p in procs:
         p.stdout.readline()
 
@@ -200,11 +181,8 @@ def summarize(worker_outputs, n_workers: int, ops_per_worker: int) -> dict:
         if "ops_elapsed_s" in w:
             ops_windows.append(w["ops_elapsed_s"])
 
-    # 所有非被挤压的工人都由同样的 GO 释放，因此
-    # 工人的操作阶段所经过的最慢是每个工人争吵的窗口。
-    # 使用它(而不是管弦乐手的后通信()墙上钟)使
-    # 每个工人 engine.dispose ()+
-    # 结果序列化+ stdout 转移出吞吐量数字。
+    # 所有非被挤压的工作进程都由同样的 GO 释放，因此工作进程的操作阶段所经过的最慢是每个工作进程争吵的窗口。 使用它(而不是管弦乐手的后通信()墙上钟)使每个工作进程 engine.
+    # dispose ()+ 结果序列化+ stdout 转移出吞吐量数字。
     ops_window = max(ops_windows) if ops_windows else 0.0
 
     total_ops = len(all_results)
@@ -277,19 +255,13 @@ def main():
 
     worker_counts = [int(x) for x in args.workers.split(",")]
     all_summaries = []
-    # 一次扫荡，每个工人坠毁的地方仍然产生一个精细的总结 crashed_workers,
-    # completed_ops:0, throughput_ops_per_s:
-    # 0.0)——退出0,因为这个操作使一个断了的运行无
-    # 法从真实(如果平稳)的测量到检查退出代码的任何事物，
-    # 让一个垃圾--out文件坐在真实文件旁边，与真实文
-    # 件相同。跟踪整个工人统计扫描，而不仅仅是最后一个重
-    # 复，所以中间一个坏 n_workers 值不会得到
+    # 一次扫荡，每个工作进程坠毁的地方仍然产生一个精细的总结 crashed_workers, completed_ops:0, throughput_ops_per_s:
+    # 0.0)——退出0,因为这个操作使一个断了的运行无法从真实(如果平稳)的测量到检查退出代码的任何事物， 让一个垃圾--out文件坐在真实文件旁边，与真实文件相同。跟踪整个工作进程统计扫描，
+    # 而不仅仅是最后一个重复，所以中间一个坏 n_workers 值不会得到
     # 被后来成功者所掩盖
     had_failure = False
 
-    # 一种一次性的 ENTIRE 引用(在下面工人统计
-    # 的扫描中重复使用，在结束的时候就放弃一次) --
-    # --pg-url接受任意的数据库 URL,因此，
+    # 一种一次性的 ENTIRE 引用(在下面后台任务统计的扫描中重复使用，在结束的时候就放弃一次) -- --pg-url接受任意的数据库 URL,因此，
     # 这绝不能触及“公共”或任何可能使用的命名空间。
     # seed_baseline / run_workers / worker.py 在后端忽略了它。
     pg_schema = f"bench_{uuid4().hex[:12]}" if args.backend == "postgres" else ""

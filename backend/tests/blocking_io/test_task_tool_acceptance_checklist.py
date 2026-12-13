@@ -47,7 +47,7 @@ def _blocking_probe_reader(probe_file: Path):
     """A content reader that performs real blocking file IO."""
 
     def read(_runtime, path: str) -> str:
-        # 真实文件系统 IO:在环行时会出行严格的出行门。
+        # 真实文件系统 I/O:在环行时会出行严格的出行门。
         return probe_file.read_text(encoding="utf-8")
 
     return read

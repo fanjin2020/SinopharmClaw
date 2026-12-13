@@ -116,7 +116,7 @@ async def test_public_state_is_shared_persistent_and_independent_of_recent_histo
     assert entry["source"] == {"thread_id": author["thread_id"], "job_id": None}
     assert entry["created_at"] == entry["updated_at"]
     assert (await tools["read_team_state"]({"team_id": team["id"]}, context(runs, thread=reader["thread_id"])))["entries"] == [entry]
-    # 将所有共享的历史循环出去，公共州必须获得真正的承认。
+    # 将所有共享的历史循环出去，公共州必须获得真正的受理。
     await service.db("change", "alice", team["id"], lambda t: t.update(messages=[]))
     await actions["send"]({"team_id": team["id"], "member_id": reader["id"], "text": "Check the plan", "request_id": "check-state"}, context(runs))
     await service.tick()
@@ -615,7 +615,7 @@ async def test_active_budget_retains_real_and_ambiguous_admissions(plugin, monke
             stored = await service.db("get", job["owner"], job["team_id"])
             saved = next(item for item in stored["jobs"] if item["id"] == job["id"])
             assert (saved["input"] is not None) == (job["id"] in first_admissions)
-    assert jobs[-1]["id"] in first_admissions  # 鲍勃得到一个公平的承认。
+    assert jobs[-1]["id"] in first_admissions  # 鲍勃得到一个公平的受理。
 
 
 @pytest.mark.asyncio
@@ -783,8 +783,7 @@ async def test_shared_thread_access_does_not_grant_foreign_team_access(plugin):
     team = await create(actions, runs)
     member = team["members"][0]
     await runs.create_thread(assistant_id="lead_agent", thread_id="source", metadata={})
-    # 这样的主机双人许可会话向两位呼叫者读取， 就像共
-    # 享对话。 插件团队数据必须仍然使用认证的拥有者。
+    # 这样的主机双人许可会话向两位调用方读取， 就像共享对话。 插件团队数据必须仍然使用认证的拥有者。
     runtime = SimpleNamespace(context={"thread_id": "source", "user_id": "bob", AGENT_RUNS_CONTEXT_KEY: runs})
     message = HumanMessage(id="foreign", content="Send", additional_kwargs={"extension_mentions": [{"namespace": "community.agent-teams", "provider": "members", "id": f"{team['id']}/{member['id']}", "label": "Spoof"}]})
     with pytest.raises(ValueError):
@@ -1536,7 +1535,7 @@ async def test_background_loop_keeps_cancelling_other_teams_while_one_call_stall
         await asyncio.wait_for(actions["cancel"]({"team_id": healthy["id"], "job_id": sent["id"]}, context(runs, "bob")), 2)
         await asyncio.wait_for(cancelled.wait(), 3)
         assert not release.is_set()
-        # 关闭会取消和排出闸口工人。它从不需要东道主的大门。
+        # 关闭会取消和排出闸口工作进程。它从不需要东道主的大门。
         await asyncio.wait_for(service.stop(), 3)
         assert not service.workers and not service.in_flight
         assert not service.available and service.process_lock is None
@@ -1674,7 +1673,7 @@ async def test_receipts_for_a_shared_source_are_serialized_across_teams(plugin):
     receipts.sort(key=lambda entry: entry[0])
     first, later = receipts
     assert first[3]["id"] in runs.runs and later[3]["id"] not in runs.runs
-    assert later[3]["input"] is None  # 来源没有相互竞争的录取/检查点。
+    assert later[3]["input"] is None  # 来源没有相互竞争的受理/检查点。
     runs.finish(first[3]["id"])
     await service.tick()
     await service.tick()

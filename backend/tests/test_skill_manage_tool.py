@@ -629,8 +629,7 @@ def test_skill_manage_lock_waiters_leave_workers_for_other_skills(monkeypatch):
             assert await asyncio.to_thread(storage.entered.wait, 5)
             tasks += [asyncio.create_task(_delete("alice", "busy-skill")) for _ in range(2)]
             await asyncio.wait_for(waiters_parked.wait(), 5)
-            # 持枪者将一个工人停放。服务员必须让另一个工人
-            # 自由使用另一种技能和另一个使用者的同样技能。
+            # 持枪者将一个后台任务停放。服务员必须让另一个后台任务自由使用另一种技能和另一个使用者的同样技能。
             assert await asyncio.wait_for(_delete("alice", "other-skill"), 5) == "Deleted custom skill 'other-skill'."
             assert await asyncio.wait_for(_delete("bob", "busy-skill"), 5) == "Deleted custom skill 'busy-skill'."
             assert not holder.done()

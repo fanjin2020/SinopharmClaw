@@ -228,9 +228,7 @@ test.describe("Artifact viewer window", () => {
       .click();
     const viewer = await viewerPromise;
 
-    // `about:blank` 可以出现在这里，
-    // `new URL` 扔入一空弦上，所以从防御角度来
-    // 解释——否则民意测验的上游错误出局，而不是重试。
+    // `about:blank` 可以出现在这里， `new URL` 扔入一空字符串上，所以从防御角度来解释——否则民意测验的上游错误出局，而不是重试。
     const findLogin = () =>
       navigated.find((url) => {
         try {

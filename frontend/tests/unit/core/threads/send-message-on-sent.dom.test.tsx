@@ -9,9 +9,7 @@ import { enUS } from "@/core/i18n/locales/en-US";
 import { DEFAULT_LOCAL_SETTINGS } from "@/core/settings/local";
 import type { UploadResponse } from "@/core/uploads/api";
 
-// onSent 告诉呼叫者他们可能放弃一次性作曲状态(引
-// 用、引用、已上演的文件、已存储的草稿 )。 它不能对
-// 附件从未上传的发送开火，也不能对没有上下文的重试进行。
+// onSent 告诉调用方他们可能放弃一次性作曲状态(引用、引用、已上演的文件、已存储的草稿 )。 它不能对附件从未上传的发送开火，也不能对没有上下文的重试进行。
 
 const mocks = rs.hoisted(() => ({
   events: [] as string[],

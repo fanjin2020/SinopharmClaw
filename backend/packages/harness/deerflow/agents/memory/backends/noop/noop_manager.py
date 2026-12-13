@@ -137,7 +137,7 @@ class NoopMemoryManager(MemoryManager):
     ) -> list[dict[str, Any]]:
         return []
 
-    # 管理 QQ 管理 QQ
+    # 管理   管理
     def get_memory(
         self,
         *,
@@ -146,9 +146,8 @@ class NoopMemoryManager(MemoryManager):
     ) -> dict[str, Any]:
         return _empty_memory()
 
-    # delete_memory / export_memory 继承
-    # 了基数第2级默认(cause NotImplementedError
-    # ) -- -- 已死合同(0个呼叫者);Noop不比它们多。
+    # delete_memory / export_memory 继承了基数第2级默认(cause NotImplementedError ) -- --
+    # 已死合同(0个调用方);Noop不比它们多。
 
     def clear_memory(
         self,
@@ -172,11 +171,9 @@ class NoopMemoryManager(MemoryManager):
         """Nothing is ever queued, so shutdown drain is a clean no-op success."""
         return True
 
-    # ++ 第三级钩子( 继承基默认。 如果您的后端支持的话， 覆盖) ++ 温 /
-    # reload_memory /事实 CRUD 属于第三级可选钩 ON 底线
-    # MemoryManager 默认值: 温暖=True (无取暖),其余的加高 NotImplementedError。
-    # Noop 不支持事实 CRUD / 重新装入， 因此它继承默认值
-    # ( 呼叫者抓取) NotImplementedError -> 501 / 回退).
+    # ++ 第三级钩子( 继承基默认。 如果您的后端支持的话， 覆盖) ++ 温 / reload_memory /事实 CRUD 属于第三级可选钩 ON 底线 MemoryManager
+    # 默认值: 温暖=True (无取暖),其余的加高 NotImplementedError。 Noop 不支持事实 CRUD / 重新装入， 因此它继承默认值 ( 调用方抓取)
+    # NotImplementedError -> 501 / 回退).
     # 覆盖您的后端支持的。 签名必须匹配基础(
     # 见 DeerMem ) 才能完全执行:
     #

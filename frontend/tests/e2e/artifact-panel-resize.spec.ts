@@ -229,8 +229,7 @@ test.describe("Artifacts panel resize", () => {
       await mouse.down();
       await mouse.move(box!.x - 120, box!.y + box!.height / 2, { steps: 5 });
       const transition = await page.evaluate(() => {
-        // `[data-panel]` 是图书库大小的元素。
-        // `className` 登陆上的儿童不是弹性项目。
+        // `[data-panel]` 是图书库大小的元素。 `className` 登陆上的子类不是弹性项目。
         const panel = document
           .querySelector("#artifacts")
           ?.closest("[data-panel]");

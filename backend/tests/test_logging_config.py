@@ -77,11 +77,9 @@ def test_url_redaction_filter_rewrites_request_records() -> None:
     assert "token=" not in formatted
     assert "GET" in formatted and "200" in formatted  # 保持可观察性
 
-    # 同级出泄，不同秘密地点:Telegram Bot API 在 PATH
-    # api.telegram.org /bot <token> /method
-    # 中携带了"活字符号";python-telegram-bot的
-    # HTTPX请求搭乘相同的httpx日志——将重排到计划+主机是所保持的
-    # telegram.py "活字符号" URL 永远不能到达日志"的保证。
+    # 同级出泄，不同密钥地点:Telegram Bot API 在 PATH api.telegram.org /bot <token> /method
+    # 中携带了"活字符号";python-telegram-bot的 HTTPX请求搭乘相同的httpx日志——将重排到计划+主机是所保持的 telegram.py "活字符号" URL
+    # 永远不能到达日志"的保证。
     telegram = _httpx_record("https://api.telegram.org/bot123456:AAE-token-secret/sendMessage", method="POST")
     assert filt.filter(telegram) is True
     telegram_formatted = telegram.getMessage()
@@ -362,8 +360,7 @@ def test_url_redaction_filter_covers_urllib3_retry_lines() -> None:
     assert filt.filter(redirect_spaced_location) is True
     assert redirect_spaced_location.getMessage() == "Redirecting /<redacted> -> /<redacted>"
 
-    # 小写自定义方法会骑同一种请求行形状(方法是大
-    # 小写敏感的符号。呼叫者可以通过任何大小写).
+    # 小写自定义方法会骑同一种请求行形状(方法是大小写敏感的符号。调用方可以通过任何大小写).
     lowercase = logging.LogRecord(
         "urllib3.connectionpool",
         logging.DEBUG,
@@ -1043,8 +1040,7 @@ def test_url_redaction_filter_anchors_every_repr_form_of_the_payload() -> None:
             "Set-Cookie: <redacted>",
             None,
         ),
-        # 后场携带绝对 URL:其秘密是证书场自己
-        # 的，在 URL 传出之前，场倒塌可能需要。
+        # 后场携带绝对 URL:其密钥是证书场自己的，在 URL 传出之前，场倒塌可能需要。
         (
             """Failed to parse headers (url=https://h/p): [D], unparsed data: 'bad\\r\\nLocation: https://cdn.example/tenant-42/x?sig=SignedPathSecret\\r\\n'""",
             "Location: <redacted>",

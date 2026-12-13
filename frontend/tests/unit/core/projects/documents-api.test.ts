@@ -355,9 +355,7 @@ describe("fetchProjectDocumentPreview", () => {
   it.each(["image/svg+xml", "application/xhtml+xml", "application/rss+xml"])(
     "keeps active content (%s) out of the iframe branch",
     async (contentType) => {
-      // 端点作为附件服务 XML 家族。沙盒式
-      // 的iframe会阻挡下载并制成空白框，因
-      // 此这些必须用下载动作降落在无支持回退。
+      // 端点作为附件服务 XML 家族。沙箱式的iframe会阻挡下载并制成空白框，因此这些必须用下载动作降落在无支持回退。
       // ``text/*`` 家族成员-html/xml/xsl-
       // 取取出安全的文本解码分支，完全如产物文本预览。 )
       const response = new Response("<svg xmlns='x'><script/></svg>", {

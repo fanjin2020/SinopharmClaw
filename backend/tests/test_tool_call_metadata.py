@@ -81,8 +81,7 @@ class TestContentToolCallBlockSync:
         assert cloned.content == [kept]
 
     def test_google_genai_function_call_blocks_match_by_id(self):
-        # 保留同名的两通电话中的第二通:id匹配保持
-        # 了自己的块，在那里倒回名号顺序会保留第一个。
+        # 保留同名的两通调用中的第二通:id匹配保持了自己的块，在那里倒回名号顺序会保留第一个。
         dropped = {"type": "function_call", "id": "a", "name": "bash", "args": {}}
         kept = {"type": "function_call", "id": "b", "name": "bash", "args": {}}
         message = AIMessage(content=[dropped, kept], tool_calls=[_call("a"), _call("b")])
@@ -92,8 +91,7 @@ class TestContentToolCallBlockSync:
         assert cloned.content == [kept]
 
     def test_idless_blocks_keep_only_as_many_per_name_as_retained_calls(self):
-        # 双子座式的块会携带无ID,因此它们与保留名取的
-        # 来电相配，顺序是:将同名的四通呼叫切换为三通。
+        # 双子座式的块会携带无ID,因此它们与保留名取的调用相配，顺序是:将同名的四通呼叫切换为三通。
         blocks = [{"type": "function_call", "name": "task", "args": {"n": n}} for n in range(4)]
         calls = [_call(f"t{n}", "task") for n in range(4)]
         message = AIMessage(content=list(blocks), tool_calls=calls)
@@ -103,8 +101,7 @@ class TestContentToolCallBlockSync:
         assert cloned.content == blocks[:3]
 
     def test_idless_budget_skips_calls_already_paired_by_id(self):
-        # 保留一个自有的区块匹配的电话，决不能让
-        # 一个同名的无ID区块在名称预算上活下来。
+        # 保留一个自有的区块匹配的调用，决不能让一个同名的无ID区块在名称预算上活下来。
         with_id = {"type": "function_call", "id": "a", "name": "bash", "args": {}}
         idless = {"type": "function_call", "name": "bash", "args": {}}
         message = AIMessage(content=[with_id, idless], tool_calls=[_call("a"), _call("b")])

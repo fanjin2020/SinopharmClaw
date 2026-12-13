@@ -31,9 +31,8 @@ from langchain_core.messages import ToolMessage
 
 logger = logging.getLogger(__name__)
 
-# 工作周期#2894: 错误的 write_file 呼叫可以在无效的工
-# 具呼叫参数中携带巨大的Markdown有效载荷。请缩短恢复错误的细节，
-# 这样合成 ToolMessage 不会回溯到模型中大型或畸形的内容。
+# 工作周期#2894: 错误的 write_file 呼叫可以在无效的工具调用参数中携带巨大的Markdown有效载荷。请缩短恢复错误的细节， 这样合成 ToolMessage
+# 不会回溯到模型中大型或畸形的内容。
 _MAX_RECOVERY_ERROR_DETAIL_LEN = 500
 _UNKNOWN_TOOL_NAME = "unknown_tool"
 _EMPTY_TOOL_NAME_ERROR = "Tool call could not be executed because its name was missing or empty."
@@ -195,11 +194,8 @@ class DanglingToolCallMiddleware(AgentMiddleware[AgentState]):
             normalized.append(normalized_call)
 
         raw_tool_calls = (getattr(msg, "additional_kwargs", None) or {}).get("tool_calls") or []
-        # 生下来的请求数据是一个回退同一电话的序列化: OpenAI
-        # 连载器只够它一次 BOTH 结构化视图为空( 模仿在
-        # _normalize_tool_call_ids。在收集的时候
-        # invalid_tool_calls 非空将计算两次相同的
-        # 呼叫， 并发出两次 ToolMessages 确切的重复代号
+        # 生下来的请求数据是一个回退同一调用的序列化: OpenAI 连载器只够它一次 BOTH 结构化视图为空( 模仿在 _normalize_tool_call_ids。在收集的时候
+        # invalid_tool_calls 非空将计算两次相同的呼叫， 并发出两次 ToolMessages 确切的重复代号
         # 形状严格提供方拒绝。
         if not tool_calls and not getattr(msg, "invalid_tool_calls", None):
             for raw_tc in raw_tool_calls:
@@ -371,7 +367,7 @@ class DanglingToolCallMiddleware(AgentMiddleware[AgentState]):
         logic treat the call like any other, mirroring the empty-name recovery.
         """
         rewritten: dict[int, object] = {}
-        # 最近AIMessage的电话有问题，仍未得到答复。
+        # 最近AIMessage的调用有问题，仍未得到答复。
         # 依文件顺序走并重设这里是产生它转弯的范畴:
         # 结果从来不会响应早先转弯的呼声，所以
         # 更早的一叫就决不能消耗后转的取出的结果。

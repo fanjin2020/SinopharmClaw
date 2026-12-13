@@ -40,8 +40,7 @@ export function computeNextSubtask(
     next.steps = mergeSteps(previous?.steps ?? [], task.steps);
   }
 
-  // 用法事件是累积快照。一个被延迟的旧框绝不能
-  // 使折叠的卡片看起来比它已经花费的代币更少。
+  // 用法事件是累积快照。一个被延迟的旧框绝不能使折叠的卡片看起来比它已经花费的Token更少。
   if (
     task.usage &&
     previous?.usage &&

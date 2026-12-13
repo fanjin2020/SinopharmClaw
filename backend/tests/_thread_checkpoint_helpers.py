@@ -70,8 +70,7 @@ def make_saver(kind: str) -> Iterator[Any]:
 def _put(saver: Any, config: dict, checkpoint: dict, metadata: dict, title: str | None, version: int) -> dict:
     new_versions: dict[str, Any] = {}
     if title is not None:
-        # 频道值仅持续到 ``new_versions`` 所命名的
-        # 频道， InMemorySaver 按版本按其blob键。
+        # 通道值仅持续到 ``new_versions`` 所命名的通道， InMemorySaver 按版本按其blob键。
         new_versions = {"title": version}
         checkpoint["channel_values"] = {"title": title}
         checkpoint["channel_versions"] = {"title": version}

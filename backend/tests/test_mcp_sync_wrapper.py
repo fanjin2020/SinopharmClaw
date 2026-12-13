@@ -147,7 +147,7 @@ def test_mcp_tool_sync_wrapper_in_running_loop():
     sync_func = make_sync_tool_wrapper(mock_coro, "test_tool")
 
     async def run_in_loop():
-        # 由于 ThreadPoolExecutor 真正的帮助者，这一电话应该成功
+        # 由于 ThreadPoolExecutor 真正的帮助者，这一调用应该成功
         return sync_func(x=100)
 
     # 我们运行的同声函数，将同步 func 调用

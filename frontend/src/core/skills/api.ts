@@ -216,8 +216,7 @@ export async function installSkill(
 
   if (!response.ok) {
     const detail = await readErrorDetail(response);
-    // 表面授权失败，所以呼叫者可以显示一
-    // 个只管理提示而不是一个通用的失败。
+    // 表面授权失败，所以调用方可以显示一个只管理提示而不是一个通用的失败。
     if (response.status === 403) {
       throw new SkillRequestError(response.status, detail.message, detail);
     }

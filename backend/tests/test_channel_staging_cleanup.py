@@ -237,8 +237,7 @@ def test_buzz_failed_save_keeps_retryable_events_when_cleanup_and_logging_fail(t
         assert len(records) == 1
         assert records[0].exc_info[1] is failure
         assert any("temporary Buzz seen-event" in record.getMessage() for record in caplog.records)
-    # 失败的快照必须保持污秽， 包括失败前记录
-    # 的事件。 稍后的冲洗重试不需要新的事件。
+    # 失败的快照必须保持污秽， 包括失败前记录的事件。 稍后的刷新重试不需要新的事件。
     store.flush()
     assert buzz_module.BuzzSeenEventStore(path).seen("chat", "existing")
     assert buzz_module.BuzzSeenEventStore(path).seen("chat", "pending")

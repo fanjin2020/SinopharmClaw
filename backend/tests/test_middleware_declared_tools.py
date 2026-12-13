@@ -245,7 +245,7 @@ class TestNarrowingView:
         narrowed = view[0]
         assert narrowed is not original
         assert narrowed.tools == (allowed,)
-        # 呼叫者拥有的个案完全完好无损。
+        # 调用方拥有的个案完全完好无损。
         assert original.tools == [allowed, denied]
 
     def test_fully_authorized_middlewares_keep_identity_and_position(self):
@@ -283,7 +283,7 @@ class TestNarrowingView:
         narrowed = view[0]
         assert narrowed is not original
         assert narrowed.tools == (allowed,)
-        assert len(original.tools) == 2  # 呼叫者拥有的未受影响实例
+        assert len(original.tools) == 2  # 调用方拥有的未受影响实例
 
     def test_middleware_with_only_non_collectable_declarations_binds_none(self):
         original = _DeclaringMiddleware([lambda: "not a tool"])

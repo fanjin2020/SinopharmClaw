@@ -629,14 +629,11 @@ class BlockingIOStaticVisitor(ast.NodeVisitor):
             # 多跳自 /cls. 属性链 self.store.flush
             # ())和局部变量/参数可追溯到一个自 /cls.
             # 属性或参数(商店= self.store );
-            # store.flush () 无法解决到一个特
-            # 定的类， 没有完整的类型推论。 返回到同一保守的
-            # 同名文件， 光调名称分辨率， 已经用于下面的接
-            # 收器， 完全不能解决到一个名称， 而不是放下边。
+            # store.flush () 无法解决到一个特定的类， 没有完整的类型推论。 返回到同一保守的同名文件， 光调名称解析， 已经用于下面的接收器， 完全不能解决到一个名称， 而不是放下边。
             self.call_refs[current.qualname].append(_CallRef(node.func.attr, current.class_name, self_method=False))
             return
         # 保持同单元直接调用，通过调用图中的canonic化名。
-        # 外部电话被作为阻塞候选人处理。
+        # 外部调用被作为阻塞候选人处理。
         if "." not in call_name:
             self.call_refs[current.qualname].append(_CallRef(call_name, current.class_name, self_method=False))
 

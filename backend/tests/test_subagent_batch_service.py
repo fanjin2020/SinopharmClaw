@@ -498,8 +498,7 @@ class _Registry:
         self.cancelled.append(execution_id)
         result = self.results.get(execution_id)
         if result is not None:
-            # 执行器在呼叫者已经离开其最后块后，在
-            # 自己的环路上转动一个被取消的运行终端。
+            # 执行器在调用方已经离开其最后块后，在自己的环路上转动一个被取消的运行终端。
             asyncio.get_running_loop().call_later(0.05, setattr, result, "status", FakeStatus.CANCELLED)
 
 
@@ -814,8 +813,7 @@ async def test_cancel_during_tool_assembly_skips_launch(monkeypatch, tmp_path) -
         assembly_release = threading.Event()
 
         def _blocking_assembly(**_kwargs):
-            # 真正的阻塞在集合-集合工人中等
-            # 待:公园集合直到测试取消批次。
+            # 真正的阻塞在集合-集合后台任务中等待:公园集合直到测试取消批次。
             assembly_started.set()
             assembly_release.wait(timeout=15)
             return []

@@ -51,10 +51,8 @@ _MODEL_METADATA_FIELDS = frozenset(
         "use",
         "context_window",
         "pricing",
-        # ``reasoning`` 被故意*不*排除:作为bul或
-        # 等弦，它是 ChatOllama 的土生土长提供方克瓦克),
-        # 作为申报的合同，它的方言/历史改变了请求请求数据。 两者必
-        # 须移动集合指纹(问题#5073, PR 审查#5780).
+        # ``reasoning`` 被故意*不*排除:作为bul或等字符串，它是 ChatOllama 的土生土长提供方克瓦克), 作为申报的合同，它的方言/历史改变了请求请求数据。
+        # 两者必须移动集合指纹(问题#5073, PR 审查#5780).
     }
 )
 _MIDDLEWARE_PUBLIC_FIELDS = (

@@ -142,7 +142,7 @@ class TestJournalByModel:
         """The fix's headline behavior: subagent on a different model no longer
         steals tokens from the lead model bucket."""
         j = _journal()
-        # 铅模上发出10个符号
+        # 主模上发出10个符号
         j.on_llm_end(
             _make_llm_response(usage={"input_tokens": 6, "output_tokens": 4, "total_tokens": 10}, model_name="lead-model"),
             run_id=uuid4(),
@@ -337,8 +337,7 @@ def _assert_aggregate_shape(agg: dict) -> None:
         "subagent": 150,
         "middleware": 50,
     }
-    # 核心修补: 子智能体 / 中间软件模型出现于 by_model
-    # 他们的真面目。 铅模桶是 NOT 被夸大为子智能体标志。
+    # 核心修补: 子智能体 / 中间软件模型出现于 by_model 他们的真面目。 主模桶是 NOT 被夸大为子智能体标志。
     assert agg["by_model"]["lead-model"] == {"tokens": 100, "runs": 1}
     assert agg["by_model"]["subagent-model"] == {"tokens": 150, "runs": 1}
     assert agg["by_model"]["middleware-model"] == {"tokens": 50, "runs": 1}

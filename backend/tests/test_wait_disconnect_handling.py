@@ -267,8 +267,7 @@ class TestWaitForRunCompletion:
                 timeout=2.0,
             )
 
-            # 之前已断开 END ——帮助者仍然报告不完
-            # 整，所以呼叫者跳过检查点序列化，但运行持续。
+            # 之前已断开 END ——帮助者仍然报告不完整，所以调用方跳过检查点序列化，但运行持续。
             assert completed is False
             assert record.status == RunStatus.running
             sleeper.cancel()

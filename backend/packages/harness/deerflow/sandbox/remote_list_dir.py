@@ -125,8 +125,7 @@ def parse_remote_list_dir_output(
     kept: list[str] = []
     for entry in entries:
         if entry.rstrip("/") == root:
-            # 请求的根是呼叫者要求的。即使它自己
-            # 的名字符合被忽略的模式，也要保留它。
+            # 请求的根是调用方要求的。即使它自己的名字符合被忽略的模式，也要保留它。
             kept.append(entry)
         elif entry.startswith(prefix):
             if not should_ignore_path(entry[len(prefix) :]):

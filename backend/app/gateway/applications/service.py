@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from fastapi import HTTPException
 from starlette.concurrency import run_in_threadpool
 
-from app.gateway.applications import catalog, execute
+from app.gateway.applications import api_catalog, catalog, learning, metrics
 from app.gateway.applications.contracts import EXTERNAL_DATABASES, Application, Knowledge, Source
 from app.gateway.data_sources import database
 from app.gateway.organization.controls import advance_many, audit
@@ -54,6 +54,7 @@ async def listing():
             config = dict(row["config"])
             config.pop("builtin_hr", None)
             config.pop("role_ids", None)
+            config.pop("require_dictionary", None)
             apps[row["app_id"]]["sources"].append({**config, **{k: row[k] for k in ("name", "id", "revision", "enabled", "kind")}, "has_secret": bool(row["secret"]), "has_draft": bool(row["draft"]), "published": bool(row["published"])})
         return list(apps.values())
 
@@ -151,17 +152,22 @@ async def save_source(aid, body: Source, sid=None):
             previous = {**defaults.model_dump(include=set(config)), **previous}
         # 新增可选字段为空时保持旧数据源语义。
         if old:
-            previous = {"group_field": "", "total_field": "", **previous}
+            previous = {"group_field": "", "total_field": "", "method": "GET", "readonly_post": False, "page_param": "", "size_param": "", "page_size": 500, "client_id": "", "token_path": "", "company_map": {}, "api_labels": {}, **previous}
+        if previous.get("require_dictionary"):
+            # 已转入指标授权的接口不可因更换连接、重学或结构失效退回整接口授权。
+            config["require_dictionary"] = True
         if old and body.kind != old["kind"]:
             raise ValueError("更换来源类型请新建连接")
         # 变更目标地址不能继续使用旧密钥，防止误把凭证发送到别处。
-        same = all(previous.get(k) == config[k] for k in ["host", "port", "username", "database", "url", "connection"])
+        same = all(previous.get(k) == config[k] for k in ["host", "port", "username", "database", "url", "connection", "client_id", "token_path"])
         if old and old["secret"] and not secret and not body.clear_secret:
             if not same:
                 raise ValueError("目标变更请重新输入密钥或明确清除密钥")
             secret = old["secret"]
         if body.kind == "database" and body.connection in EXTERNAL_DATABASES and not secret:
             raise ValueError("请填写数据库密码")
+        if body.token_path and not secret:
+            raise ValueError("请填写 OAuth 客户端密钥")
         if body.kind == "database" and body.connection not in EXTERNAL_DATABASES and aid == "hr" and (not body.tables or previous.get("builtin_hr")):
             config["builtin_hr"] = True
         values = dict(kind=body.kind, config=config, name=body.name, secret=secret, enabled=body.enabled)
@@ -169,6 +175,8 @@ async def save_source(aid, body: Source, sid=None):
             raise ValueError("不能同时填写新凭据并清除凭据")
         if sid:
             changed = any(previous.get(k) != config.get(k) for k in set(config) | set(previous) if k not in {"role_ids", "keywords"})
+            if body.kind == "api" and token and not old["secret"]:
+                changed = True
             if token and not changed and old["secret"]:
                 # 同一个数据库主体必须先用新口令核对已批准的表结构。校验错误整笔回滚。
                 candidate = {**old, **values}
@@ -177,7 +185,7 @@ async def save_source(aid, body: Source, sid=None):
                     if old["published"] and not catalog.compatible(old["published"], fresh):
                         raise ValueError("目标库结构或关联已变化，未切换凭据")
                 elif body.kind == "api":
-                    execute.api_rows(config, await execute._fetch(candidate))
+                    await api_catalog.fetch_rows(candidate)
                     # 不透明令牌无法证明仍属原主体，保留资源清单以供重新审核。
                     changed = True
                 else:
@@ -199,13 +207,29 @@ async def save_source(aid, body: Source, sid=None):
 async def learn(aid, sid, *, automatic=False):
     async with database._session_factory()() as db:
         row = await source_row(db, aid, sid)
+    if automatic and (not row["enabled"] or (row["kind"] == "api" and not row["draft"])):
+        return None
     if automatic and row["draft"] and datetime.fromisoformat(row["draft"]["scanned_at"]) > datetime.now(UTC) - timedelta(hours=24):
         return None
-    draft = await catalog.discover(row)
+    if row["kind"] == "api":
+        if not row["enabled"]:
+            raise ValueError("请先启用接口")
+        draft = api_catalog.describe(row, await api_catalog.fetch_rows(row))
+    else:
+        draft = await catalog.discover(row)
+    # 未发布草稿允许暂时取消字段或更换公司路径。兼容性只比较物理结构与线上版本。
+    changes = catalog.differences(row["published"] or row["draft"], draft)
+    if changes:
+        draft["changes"] = changes
+    elif not row["published"] and (row["draft"] or {}).get("changes"):
+        draft["changes"] = row["draft"]["changes"]
+    verification = draft
+    if row["published"] and (row["draft"] or {}).get("saved_at"):
+        verification = catalog.verify_published(row["published"], draft)
     async with database._session_factory()() as db, db.begin():
         # 使用乐观锁，防止扫描过程中用旧结果覆盖管理员刚刚修改的连接。
         updates = {"draft": draft}
-        if row["published"] and not catalog.compatible(row["published"], draft):
+        if row["published"] and not catalog.compatible(row["published"], verification):
             updates["published"] = None
             await db.execute(column_grants.delete().where(column_grants.c.source_id == sid))
             await advance_many(db, ["role/" + r for r in await db.scalars(sa.select(role_resources.c.role_id).where(role_resources.c.source_id == sid))])
@@ -215,15 +239,88 @@ async def learn(aid, sid, *, automatic=False):
             # 扫描只更新核验时间，新增字段和关联仍需显式发布。
             updates["published"] = {**row["published"], "scanned_at": draft["scanned_at"]}
         await _update(db, aid, sid, row["revision"], **updates)
-    return {**draft, "revision": row["revision"] + 1}
+    if not automatic:
+        return describe(draft, row["revision"] + 1)
+
+
+def describe(draft, revision):
+    return {**draft, "revision": revision, "insights": learning.infer(draft)} if draft else {"revision": revision}
+
+
+def reviewed(row, body):
+    if not row["draft"] or body.revision != row["revision"]:
+        conflict()
+    checked = catalog.review(row["draft"], body)
+    if row["kind"] == "api":
+        table = checked["tables"]["rows"]
+        if table["company_key"] != row["config"]["company_field"] or table["mode"] != "code" or checked["relations"]:
+            raise ValueError("接口必须使用连接中已核对的公司编码，不支持更改关联")
+        if any(f["enabled"] and f["type"] in ("MIXED", "UNKNOWN") for f in table["fields"].values()):
+            raise ValueError("类型未知或混合的字段不能启用，请复核接口结构")
+        if not body.metrics:
+            raise ValueError("请为接口添加一个可查询指标")
+    if row["config"].get("company_map") and any(t["enabled"] and t["company_key"] and t["mode"] != "code" for t in checked["tables"].values()):
+        raise ValueError("编码映射只能用于以公司编码过滤的来源")
+    items = body.metrics if body.metrics is not None else checked.get("metrics", [])
+    checked["metrics"] = metrics.validate(checked, items, row["config"].get("connection") == "system-hr")
+    return checked
+
+
+async def save_draft(aid, sid, body: Knowledge):
+    async with database._session_factory()() as db, db.begin():
+        row = await source_row(db, aid, sid)
+        if not row["draft"] or row["revision"] != body.revision:
+            conflict()
+        data = catalog.review(row["draft"], body, publishing=False)
+        data["metrics"] = [m.model_dump() for m in body.metrics] if body.metrics is not None else data.get("metrics", [])
+        data.update(editions=row["draft"].get("editions", []), saved_at=datetime.now(UTC).isoformat())
+        await _update(db, aid, sid, body.revision, draft=data)
+        await audit(db, "保存数据知识草稿", sid, 应用=aid, 指标数=len(data["metrics"]))
+    return {"revision": body.revision + 1}
+
+
+async def inspect_rules(aid, sid, body):
+    """仅使用管理员输入的虚拟数值校验草稿，不能借助试算读取业务库。"""
+    async with database._session_factory()() as db:
+        row = await source_row(db, aid, sid)
+    checked = reviewed(row, body)
+    graph = metrics.Graph(checked["metrics"])
+    previous = {m["name"]: m for m in (row["published"] or {}).get("metrics", [])}
+    changed = {k for k, m in graph.items.items() if previous.get(k) != m.model_dump()}
+    affected = set(changed)
+    for _ in range(len(graph.items)):
+        more = {k for k, v in graph.dependencies.items() if affected.intersection(v)} - affected
+        if not more:
+            break
+        affected.update(more)
+    result = []
+    for k, m in graph.items.items():
+        links = []
+        if m.table:
+            anchor, edges = catalog.scope_path(checked["tables"], checked["relations"], m.table)
+            links = [m.table, *(e["right"] for e in edges), checked["tables"][anchor]["company_key"]]
+        value = graph.value(k, body.samples)
+        result.append(dict(name=k, depends=graph.dependencies[k], path=links, value=None if value is None else format(value, "f"), status="变更" if k in changed else "受影响" if k in affected else "未变"))
+    return {"checks": result, "removed": sorted(previous.keys() - graph.items.keys())}
+
+
+async def suggest(aid, sid, body):
+    async with database._session_factory()() as db:
+        row = await source_row(db, aid, sid)
+        if not row["draft"] or row["revision"] != body.revision:
+            conflict()
+    hints = await learning.advise(row["draft"], body)
+    async with database._session_factory().begin() as db:
+        if (await source_row(db, aid, sid))["revision"] != body.revision:
+            conflict()
+        await audit(db, "生成字段建议", sid, 应用=aid, 建议数=len(hints["fields"]))
+    return hints
 
 
 async def publish(aid, sid, body: Knowledge):
     async with database._session_factory()() as db, db.begin():
         row = await source_row(db, aid, sid)
-        if not row["draft"] or body.revision != row["revision"]:
-            conflict()
-        checked = catalog.review(row["draft"], body)
+        checked = reviewed(row, body)
         # 取消发布的表不保留旧许可，重新开放前需由角色管理员复核。
         enabled = [name for name, t in checked["tables"].items() if t["enabled"]]
         await advance_many(db, ["role/" + r for r in await db.scalars(sa.select(role_resources.c.role_id).where(role_resources.c.source_id == sid))])
@@ -249,16 +346,25 @@ async def publish(aid, sid, body: Knowledge):
                 await db.execute(column_grants.delete().where(where))
             elif kept != grant["permissions"]:
                 await db.execute(column_grants.update().where(where).values(permissions=kept))
-        await audit(db, "发布指标字典", sid, 版本=body.revision + 1, 应用=aid, 表=enabled)
-        await _update(db, aid, sid, body.revision, draft=checked, published=checked)
+        # 口径版本只用于管理员比较和恢复草稿，不能直接恢复历史授权。
+        history = row["draft"].get("editions", [])
+        if not history or history[0]["metrics"] != checked["metrics"]:
+            history = [dict(version=body.revision + 1, at=datetime.now(UTC).isoformat(), metrics=checked["metrics"]), *history[:9]]
+        await audit(db, "发布指标字典", sid, 版本=body.revision + 1, 应用=aid, 表=enabled, 指标数=len(checked["metrics"]))
+        # 撤销发布后重新启用的连接可能已换库，不能凭同名同类型复用旧的联合审批与别名。
+        checked["origin_version"] = (row["published"] or {}).get("origin_version") or str(uuid4())
+        extra = {"config": {**row["config"], "require_dictionary": True}} if row["kind"] == "api" else {}
+        await _update(db, aid, sid, body.revision, draft={**checked, "editions": history}, published=checked, **extra)
         return {"revision": body.revision + 1}
 
 
 async def refresh_catalogs():
-    """每日按需刷新已启用的数据库，绝不自动发布。各进程的重复扫描由版本号保护。"""
+    """每日按需刷新已启用的数据库和已学习的接口，绝不自动发布。各进程的重复扫描由版本号保护。"""
     sources = app_sources.c
     async with database._session_factory()() as db:
-        candidates = (await db.execute(sa.select(sources.app_id, sources.id).join(applications, applications.c.id == sources.app_id).where(sources.enabled.is_(True), applications.c.enabled.is_(True), sources.kind == "database"))).all()
+        candidates = (
+            await db.execute(sa.select(sources.app_id, sources.id).join(applications, applications.c.id == sources.app_id).where(sources.enabled.is_(True), applications.c.enabled.is_(True), sources.kind.in_(["database", "api"])))
+        ).all()
     for app, key in candidates:
         try:
             async with asyncio.timeout(30):

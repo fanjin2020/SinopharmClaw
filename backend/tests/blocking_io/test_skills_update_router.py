@@ -136,14 +136,13 @@ async def test_update_skill_persists_state_when_source_omits_skills(tmp_path: Pa
     assert written["middlewares"] == ["pkg:Middleware"]
 
 
-@pytest.mark.allow_blocking_io  # 闸门- 免检: 需要真正的工人行走重叠来观察序列化
+@pytest.mark.allow_blocking_io  # 闸门- 免检: 需要真正的后台任务行走重叠来观察序列化
 async def test_update_skill_serializes_concurrent_writes(tmp_path: Path, monkeypatch) -> None:
     state_lock = threading.Lock()
     counters = {"active": 0, "max": 0}
 
     def _tracking_reload() -> None:
-        # 跑入被卸载 RMW 的工人内部(出环),
-        # 因此可以让能拓宽相重叠窗口的睡眠入门下。
+        # 跑入被卸载 RMW 的后台任务内部(出环), 因此可以让能拓宽相重叠窗口的睡眠入门下。
         with state_lock:
             counters["active"] += 1
             counters["max"] = max(counters["max"], counters["active"])
@@ -162,7 +161,7 @@ async def test_update_skill_serializes_concurrent_writes(tmp_path: Path, monkeyp
     assert counters["max"] == 1
 
 
-@pytest.mark.allow_blocking_io  # 闸门- 免检: 需要真正的工人行走重叠来观察序列化
+@pytest.mark.allow_blocking_io  # 闸门- 免检: 需要真正的后台任务行走重叠来观察序列化
 async def test_skill_and_mcp_config_writes_are_serialized(tmp_path: Path, monkeypatch) -> None:
     """A skill toggle and an MCP update must not interleave on extensions_config.json.
 
@@ -216,7 +215,7 @@ async def test_skill_and_mcp_config_writes_are_serialized(tmp_path: Path, monkey
     assert counters["max"] == 1
 
 
-@pytest.mark.allow_blocking_io  # 闸门- 免检: 需要真正的工人行走重叠来观察序列化
+@pytest.mark.allow_blocking_io  # 闸门- 免检: 需要真正的后台任务行走重叠来观察序列化
 async def test_cancelled_writer_keeps_the_lock_until_its_worker_finishes(tmp_path: Path, monkeypatch) -> None:
     """Cancelling the awaiting task must not release the RMW to another writer.
 
@@ -270,17 +269,14 @@ async def test_cancelled_writer_keeps_the_lock_until_its_worker_finishes(tmp_pat
     skills_task = asyncio.create_task(update_skill("demo-skill", SkillUpdateRequest(enabled=False), _admin_request(), SimpleNamespace()))
     assert await asyncio.to_thread(skills_inside.wait, 5), "skills worker never entered the critical section"
 
-    # 取消等待的任务，而工人线程人)仍在 RMW 人)之内。
-    # 被排出的道路任务吸收了取消，直到其尾部
-    # 平息，所以这里不等待: MCP 的写作开
-    # 始，而被取消的呼叫者工人仍然拥有该段。
+    # 取消等待的任务，而工作线程人)仍在 RMW 人)之内。
+    # 被排出的道路任务吸收了取消，直到其尾部平息，所以这里不等待: MCP 的写作开始，而被取消的调用方后台任务仍然拥有该段。
     skills_task.cancel()
 
     mcp_task = asyncio.create_task(mcp_router.update_mcp_configuration(_admin_request(), McpConfigUpdateRequest(mcp_servers={})))
     await asyncio.sleep(0.1)
 
-    # 被取消的请求的工人仍然拥有该部
-    # 分，而其被排出尾巴的正在飞行。
+    # 被取消的请求的后台任务仍然拥有该部分，而其被排出尾巴的正在飞行。
     with order_lock:
         assert "mcp-enter" not in order, f"MCP writer entered while the cancelled worker was still inside: {order}"
 

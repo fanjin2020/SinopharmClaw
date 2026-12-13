@@ -984,8 +984,7 @@ function ToolCall({
       </ChainOfThoughtStep>
     );
   } else if (kind === "web_fetch") {
-    // 模型偶尔会发出非弦的中流星。这里的
-    // 物体会到达下方的 JSX 并被抛出。
+    // 模型偶尔会发出非字符串的中流星。这里的物体会到达下方的 JSX 并被抛出。
     const url = typeof args.url === "string" ? args.url : undefined;
     let title = url;
     if (typeof result === "string") {

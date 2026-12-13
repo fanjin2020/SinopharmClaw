@@ -78,8 +78,7 @@ export function ConversationReferenceList({
                   onToggle({
                     threadId: thread.thread_id,
                     title,
-                    // 保留源智能体身份，所以记录片芯片
-                    // 链接回自定义代理对话，而不是默认。
+                    // 保留源智能体身份，所以记录片芯片链接回自定义智能体对话，而不是默认。
                     agentName: agentNameOfThread(thread),
                   })
                 }

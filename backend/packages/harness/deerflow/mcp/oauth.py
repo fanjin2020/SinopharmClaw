@@ -85,8 +85,7 @@ class _OAuthState:
     token: _OAuthToken | None = None
     # 同步工具包装和网关可以从不同的回路刷新。
     lock: threading.Lock = field(default_factory=threading.Lock)
-    # 共用储存行和象征性链身份。只有
-    # refresh_token 赠款具有跨进程轮流的证书价值。
+    # 共用储存行和令牌链身份。只有 refresh_token 赠款具有跨进程轮流的证书价值。
     store_key: McpOAuthTokenKey | None = None
     fingerprint: str | None = None
     request_fingerprint: str | None = None
@@ -113,11 +112,8 @@ class OAuthTokenManager:
         # 平原 threading.Lock,不是 asyncio.Lock:嵌入式/ TUI 同步工具调用
         # path (DeerFlowClient.stream() -> LangGraph ToolNode._func -> a
         # ThreadPoolExecutor -> deerflow.tools.sync.make_sync_tool_wrapper's
-        # 电话 asyncio.run() 援引 get_authorization_header
-        # 从新事件循环中 OS 线程用于每个并行工具
-        # 调用。一个 asyncio.Lock 绑定在其中任何第一个环线上。第
-        # 二个呼叫者释放/醒来时的过道没有 call_soon_threadsafe
-        # 要么沉默地陷入僵局，要么提出“被束缚到不同的事件循环”。
+        # 调用 asyncio.run() 援引 get_authorization_header 从新事件循环中 OS 线程用于每个并行工具调用。一个 asyncio.Lock
+        # 绑定在其中任何第一个环线上。第二个调用方释放/醒来时的过道没有 call_soon_threadsafe 要么沉默地陷入僵局，要么提出“被束缚到不同的事件循环”。
         # threading.Lock 没有环相近性，所以可以安全
         # 地分享，无论许多事件环相/线程呼叫到同一个服务器的锁上。
         #

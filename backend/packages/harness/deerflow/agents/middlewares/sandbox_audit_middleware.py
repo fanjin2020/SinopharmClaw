@@ -193,11 +193,9 @@ _EXIT_MARKER_TAIL_RE = re.compile(r"(?:(?:^|\n)Exit Code: -?\d+|\n?Command exite
 _SILENT_EXIT_MARKER_RE = re.compile(r"Command exited with code -?\d+")
 
 
-# 异端文件头及其分界符: ``<<EOF``, ``<< EOF``,
-# ``<<-EOF``, ``<<\EOF``, ``<<'EOF'``,
-# ``<<"EOF"``需要两个警卫来保持 ``<<<`` (此处一弦，无相体) 从开口:
-# 望头人第一次拒绝它 ``<``后方的外观停止了它的后行 ``<<`` 从后
-# 面匹配一个字符， 在哪里 ``<<< "text"`` 否则，将读作一个异端
+# 异端文件头及其分界符: ``<<EOF``, ``<< EOF``, ``<<-EOF``, ``<<\EOF``, ``<<'EOF'``, ``<<"EOF"``需要两个警卫来保持
+# ``<<<`` (此处一字符串，无相体) 从开口: 望头人第一次拒绝它 ``<``后方的外观停止了它的后行 ``<<`` 从后面匹配一个字符， 在哪里 ``<<< "text"`` 否则，
+# 将读作一个异端
 # 与分隔符 ``text`` 相通。
 _HEREDOC_HEADER = re.compile(r"(?<!<)<<(?!<)-?[ \t]*(?:\\?([A-Za-z_][\w.-]*)|'([^'\n]*)'|\"([^\"\n]*)\")")
 
@@ -343,7 +341,7 @@ def _split_compound_command(command: str, *, split_pipes: bool = False) -> list[
                 current = []
                 index += 2
                 continue
-            # 检查后"QQ",所以一个"QQ"不能偷那个操作员。
+            # 检查后"或",所以一个"或"不能偷那个操作员。
             if split_pipes and char == "|":
                 part = "".join(current).strip()
                 if part:
@@ -516,8 +514,7 @@ class SandboxAuditMiddleware(AgentMiddleware[ThreadState]):
                 # 整个输出 IS 出站标记。证据消费者完
                 # 全匹配，所以任何添加的文本都会去除故障。
                 return result
-            # 保留一个末端的出站标记: 证明消费者锁定在上以
-            # 恢复真实的外壳状态(见沙盒/ tools.py.
+            # 保留一个末端的出站标记: 证明消费者锁定在上以恢复真实的外壳状态(见沙箱/ tools.py.
             marker = _EXIT_MARKER_TAIL_RE.search(content)
             cut = marker.start() if marker else len(content)
             new_content = content[:cut] + warning + content[cut:]
@@ -530,8 +527,7 @@ class SandboxAuditMiddleware(AgentMiddleware[ThreadState]):
 
     # 正常的bash命令很少超过几百个字符。 10,000个字远远高于任
     # 何合法使用大小写， 却只有Linux ARG_MAX 的一小部分。
-    # 任何更长的都是几乎肯定的请求数据
-    # 注射或基码64-被编码的攻击弦。
+    # 任何更长的都是几乎肯定的请求数据注射或基码64-被编码的攻击字符串。
     _MAX_COMMAND_LENGTH = 10_000
 
     def _validate_input(self, command: str) -> str | None:

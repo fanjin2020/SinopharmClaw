@@ -429,11 +429,8 @@ async def test_growth_baseline_full_vs_delta(saver_env: _SaverEnv) -> None:
         rows = [sample["checkpoint_rows"] for sample in series]
         assert rows == sorted(rows), f"{schema_name} checkpoint rows must be non-decreasing: {rows}"
 
-    # 存储形状合同:三角洲模式在写表(每
-    # snapshot_frequency 被弹出)中携带了每步有效
-    # 载荷，而全模式将所有东西重新弹出检查点请求数据。
-    # 绝对字节的比较是可达的，也是后端的依赖的——上面
-    # 的报告是支撑保留设计的方法，这些断言将形状钉住。
+    # 存储形状合同:增量模式在写表(每 snapshot_frequency 被弹出)中携带了每步有效载荷，而全模式将所有东西重新弹出检查点请求数据。 绝对字节的比较是可达的，
+    # 也是后端的依赖的——上面的报告是支撑保留设计的方法，这些断言将形状钉住。
     assert measurements["delta"][-1]["write_rows"] > 0, "delta mode must land per-step payloads in writes"
     _report("growth_baseline", measurements, saver_env.kind)
 
@@ -569,10 +566,7 @@ async def test_leaf_sibling_branch_deletion_is_safe(saver_env: _SaverEnv) -> Non
 
     await _delete_checkpoint(saver_env, thread_id, fork_checkpoint_id)
 
-    # 主线未被触及:分出行走仍然会解决(被
-    # 分出检查点是一叶),被保护的集项5持有
-    # ——默认头分辨率可以地址，降落在被删
-    # 除的叶子幸存的母上而不是被删除的ID上
+    # 主线未被触及:分出行走仍然会解决(被分出检查点是一叶),被保护的集项5持有 ——默认头解析可以地址，降落在被删除的叶子幸存的母上而不是被删除的ID上
     base = await _walk(saver_env, _config_thread(thread_id, original_head_id), message_ids[0])
     assert base is not None
     default_head = await saver_env.saver.aget_tuple(_config(thread_id))

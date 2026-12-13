@@ -26,7 +26,7 @@ function isObjectRecord(value: unknown): value is Record<string, unknown> {
  * 仅显示元数据存储在可见的人类信息上，这样记录可以显示哪
  * 些对话被附加。它没有给出任何内容:读取权限只来自运行请求
  * 语境 `conversation_references`,
- * 而网关在录取时会消耗这些内容，在聊天史上从未持续过。
+ * 而网关在受理时会消耗这些内容，在聊天史上从未持续过。
  */
 export function buildConversationReferenceMetadata(
   references: ConversationReference[],

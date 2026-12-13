@@ -161,9 +161,7 @@ rs.mock("next/navigation", () => ({
   useRouter: () => ({ push: rs.fn() }),
 }));
 
-// 真实的预览将Streat down/ KaTeX
-// 拉入工人捆绑(rstest下数个 GB )
-// ;而货架测试只需要字节前题和惰性预览机体。
+// 真实的预览将Streat down/ KaTeX 拉入后台任务捆绑(rstest下数个 GB ) ;而货架测试只需要字节前题和惰性预览机体。
 rs.mock("@/components/workspace/artifacts/artifact-file-preview", () => ({
   ArtifactFilePreview: () => null,
   formatArtifactBytes: (bytes: number | undefined) => {

@@ -132,8 +132,7 @@ class SkillMutationRecovery:
             after = owners[-1]
 
     def quiesce_owner(self, owner_id):
-        # 接受的工人拥有同样的锁，直到最终确定。在被隔离
-        # 之前，他们会吸干它。 删除不需要保持blobs。
+        # 接受的工作进程拥有同样的锁，直到最终确定。在被隔离之前，他们会吸干它。 删除不需要保持blobs。
         storage = self.storage_factory(owner_id)
         with skill_projection_read_lock(storage):
             self.recover_locked(storage)

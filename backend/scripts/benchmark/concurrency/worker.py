@@ -28,11 +28,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
-# 脚本/本克马克/通币/ worker.py ->后端/是3个
-# 级别上，与 run_concurrency_bench.py
-# 相同(它使这个文件作为子进程产出,cwd已经被设定为
-# BACKEND_DIR,但这个文件也可以自行运行/进口，因此它从中
-# 产生自己的 sys.path 条目，而不是依赖母的cwd).
+# 脚本/本克马克/通币/ worker.py ->后端/是3个级别上，与 run_concurrency_bench.py 相同(它使这个文件作为子进程产出,cwd已经被设定为
+# BACKEND_DIR,但这个文件也可以自行运行/导入，因此它从中产生自己的 sys.path 条目，而不是依赖母的cwd).
 BACKEND_DIR = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(BACKEND_DIR))
 
@@ -43,20 +40,14 @@ from app.gateway.auth.models import User  # noqa: E402
 from app.gateway.auth.repositories.sqlite import SQLiteUserRepository  # noqa: E402
 from deerflow.config.database_config import DatabaseConfig  # noqa: E402
 
-# 一定是完全相同的绝对路径 run_concurrency_bench.py
-# 's seed_baseline ()计算
-# SQLITE_BENCH_DIR -- DatabaseConfig 解决了
-# 一位亲戚 sqlite_dir 与 CALLER 's CWD
-# 的相对关系，所以只要引用脚本，就默默地将锯子和工人指向不同的目录。
+# 一定是完全相同的绝对路径 run_concurrency_bench.py 's seed_baseline ()计算 SQLITE_BENCH_DIR -- DatabaseConfig
+# 解决了一位亲戚 sqlite_dir 与 CALLER 's CWD 的相对关系，所以只要引用脚本，就默默地将锯子和工作进程指向不同的目录。
 # 后端/( 种子从援引者本身的 CWD 中进行程序运行 );
-# 工人产卵时的产卵量为cwd= BACKEND_DIR,不一定匹配。
+# 工作进程创建时的创建量为cwd= BACKEND_DIR,不一定匹配。
 SQLITE_BENCH_DIR = str(BACKEND_DIR / ".deer-flow" / "bench_data")
 
-# 每条应用程序的每个连接 PRAGMA SQLite 连接(鹿流/持久性
-# /engine.py::_enable_sqlite_wal).
-# journal_mode 一直这样 WAL 顺便从锯木机的引擎中取出但同步和同步
-# foreign_keys 连接:没有这种连接，工人将运行于 SQLite
-# 's 同步=FULL / foreign_keys=OFF 默认及其写入
+# 每条应用程序的每个连接 PRAGMA SQLite 连接(鹿流/持久性 /engine.py::_enable_sqlite_wal). journal_mode 一直这样 WAL
+# 顺便从锯木机的引擎中取出但同步和同步 foreign_keys 连接:没有这种连接，后台任务将运行于 SQLite 's 同步=FULL / foreign_keys=OFF 默认及其写入
 # 路径比模拟的部署要支付不同的(重)每
 # 个承诺的fsync成本。与该听众手动
 # 同步，只有这四行，两个站点相互引用。
@@ -131,37 +122,24 @@ def make_session_factory(backend: str, pg_url: str, pg_schema: str):
 async def run_worker(backend: str, worker_id: int, n_ops: int, read_ratio: float, known_emails: list[str], pg_url: str, pg_schema: str):
     t_conn0 = time.perf_counter()
     engine, sf = make_session_factory(backend, pg_url, pg_schema)
-    # 现在强迫真正的物理连接(不是懒惰),所以 conn_time
-    # 反映了工人第一次 DB 往返的实际成本，与第一次要求的
-    # 工人网关一样。输入空 AsyncSession 就是检查
-    # 连接 NOT -- -- SQLAlchemy在第一次声明
-    # 执行之前保持懒惰 -- -- 因此这必须运行一个实际操作。
-    # 轻量级查询， 不只是 `async with sf(): pass`,
-    # 或以下循环中第一次一次性操作， 默默地吸收了连接- 建
-    # 立成本而不是 conn_time (16名工人的真实扭曲: 这16
-    # 名冷的第一操作员是1600-op样本的1%, 可以扭曲所报的)
+    # 现在强迫真正的物理连接(不是懒惰),所以 conn_time 反映了工作进程第一次 DB 往返的实际成本，与第一次要求的工作进程网关一样。输入空 AsyncSession 就是检查连接
+    # NOT -- -- SQLAlchemy在第一次声明执行之前保持懒惰 -- -- 因此这必须运行一个实际操作。
+    # 轻量级查询， 不只是 `async with sf(): pass`, 或以下循环中第一次一次性操作， 默默地吸收了连接- 建立成本而不是 conn_time (16名工作进程的真实扭曲:
+    # 这16 名冷的第一操作员是1600-op样本的1%, 可以扭曲所报的)
     # p99).
     async with sf() as session:
         await session.execute(text("SELECT 1"))
     conn_time = time.perf_counter() - t_conn0
     repo = SQLiteUserRepository(sf)
 
-    # 信号准备就绪，然后在触摸操作回路定时器前挡住管弦
-    # 乐器的起动信号。没有这个，每个工人在 ITS
-    # OWN 进口+连接完成后立即开始定时回路。 因此，
-    # 管弦乐器 wall_time (在任何工人被产卵
-    # 之前开始)包括N相交的启动过程费用，早期工人运行
-    # 这使得每个工人都跨越同一起始线，因此 wall_time
-    # 衡量实际同时执行，而不是启动skew(见
-    # run_workers ()
-    # run_concurrency_bench.py 中的另一半握手)。
+    # 信号准备就绪，然后在触摸操作回路定时器前挡住管弦乐器的起动信号。没有这个，每个工作进程在 ITS OWN 导入+连接完成后立即开始定时回路。 因此， 管弦乐器 wall_time
+    # (在任何工作进程被创建之前开始)包括N相交的启动过程费用，早期工作进程运行
+    # 这使得每个工作进程都跨越同一起始线，因此 wall_time 衡量实际同时执行，而不是启动skew(见 run_workers () run_concurrency_bench.py
+    # 中的另一半握手)。
     print("READY", flush=True)
     sys.stdin.readline()
-    # 时间只为操作阶段。 管弦乐手的壁上钟在通讯( ) 返回后被
-    # 采样， 因此它也覆盖了这个工人的 engine.dispose
-    # ( ), 结果序列化和 stdout 转移 -- 撕裂，
-    # 而不是争论。 管弦乐手使用最大 ops_elapsed_s
-    # 来代替工人( 全部由同一 GO ) 作为吞吐量窗口。
+    # 时间只为操作阶段。 管弦乐手的壁上钟在通讯( ) 返回后被采样， 因此它也覆盖了这个工作进程的 engine.dispose ( ), 结果序列化和 stdout 转移 -- 撕裂，
+    # 而不是争论。 管弦乐手使用最大 ops_elapsed_s 来代替工作进程( 全部由同一 GO ) 作为吞吐量窗口。
     t_ops0 = time.perf_counter()
 
     results = []

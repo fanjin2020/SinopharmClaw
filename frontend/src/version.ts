@@ -8,8 +8,7 @@
  */
 import pkg from "../package.json";
 
-// `||` (不是 `??` )是故意的:前端多克文件集
-// NEXT_PUBLIC_APP_VERSION =")用于放行/局部建筑，而空弦必须倒入
-// pkg.version,就像一个未定的var. `??` 会保留"".
+// `||` (不是 `??` )是故意的:前端多克文件集 NEXT_PUBLIC_APP_VERSION =")用于放行/局部建筑，而空字符串必须倒入 pkg.
+// version,就像一个未定的var. `??` 会保留"".
 // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
 export const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || pkg.version;

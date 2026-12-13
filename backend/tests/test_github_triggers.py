@@ -45,7 +45,7 @@ def _resolve(event: str, override: GitHubTriggerConfig | None = None) -> GitHubT
     """
     override = override if override is not None else GitHubTriggerConfig()
     resolved = _resolved_trigger(event, {event: override})
-    assert resolved is not None  # 登记员不会给我们打电话的
+    assert resolved is not None  # 登记员不会给我们调用的
     return resolved
 
 
@@ -243,8 +243,7 @@ def test_mention_login_override_default_login_does_not_match() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 启用先前的残疾事件
-# ---------------------------------------------------------------------------
+# 启用先前的禁用事件 ---------------------------------------------------------------------------
 
 
 def test_enabling_issues_via_override() -> None:

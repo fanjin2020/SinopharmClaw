@@ -24,10 +24,8 @@ from app.gateway.checkpoint_lineage import (
 
 THREAD_ID = "thread-1"
 
-# 邮编一行所携带的元数据只持续时间检查点:由朗格法"
-# 邮编"元数据所掉去的"活字"
-# ``writes.runtime_run_duration`` 邮票，因
-# 此只有索引键和 ``source`` 能活到来回。
+# PostgreSQL一行所携带的元数据只持续时间检查点:由朗格法" PostgreSQL"元数据所掉去的"活字" ``writes.runtime_run_duration`` 邮票，
+# 因此只有索引键和 ``source`` 能活到来回。
 _POSTGRES_DURATION_METADATA = {
     "source": "update",
     "step": 3,
@@ -35,8 +33,7 @@ _POSTGRES_DURATION_METADATA = {
     "run_message_ids": {"ai-1": "run-1"},
 }
 
-# 邮戳形叶子在被盖上头的元数据复制写作机(标题，目
-# 标)堆起时继承了这些邮票，但会撞出一个频道版本。
+# 邮戳形叶子在被盖上头的元数据复制写作机(标题，目标)堆起时继承了这些邮票，但会撞出一个通道版本。
 _POSTGRES_INHERITED_STAMPS = {"source": "update", "step": 4, "run_durations": {"run-1": 12}}
 
 

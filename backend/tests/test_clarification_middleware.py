@@ -1071,8 +1071,7 @@ class TestDropParallelSiblingTools:
         assert [tc["name"] for tc in patched.tool_calls] == ["ask_clarification"]
 
     def test_keeps_openai_responses_clarification_block_matched_by_call_id(self, middleware):
-        # 反应区块在 ``id`` 中携带fc_项id和工具呼叫id
-        # ``call_id``;相匹配 ``id`` 将放弃保持呼叫的块。
+        # 反应区块在 ``id`` 中携带fc_项id和工具调用id ``call_id``;相匹配 ``id`` 将放弃保持呼叫的块。
         clarify = {"type": "function_call", "id": "fc_1", "call_id": "c1", "name": "ask_clarification", "arguments": "{}"}
         sibling = {"type": "function_call", "id": "fc_2", "call_id": "b1", "name": "bash", "arguments": "{}"}
         msg = self._ai(

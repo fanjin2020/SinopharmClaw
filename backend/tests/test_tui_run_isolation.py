@@ -114,10 +114,7 @@ async def _late_delivery(monkeypatch, gate, switch_thread=False, restart=True):
                     app.query_one("#composer").value = "/resume thread-b"
                     await pilot.press("enter")
                 else:
-                    # 旧工人仍在运行会话， 因此一个寄信机在
-                    # 那里等待(见
-                    # test_tui_interrupted_run_drain.py
-                    # ); 其延迟行动在交付后仍然被放弃。
+                    # 旧后台任务仍在运行会话， 因此一个寄信机在那里等待(见 test_tui_interrupted_run_drain.py ); 其延迟行动在交付后仍然被放弃。
                     app.query_one("#composer").value = "new question"
                     await pilot.press("enter")
                     await pilot.pause()

@@ -176,9 +176,7 @@ class LocalFsBlobStore(BlobStore):
             except FileNotFoundError:
                 continue
             except OSError as exc:
-                # 中性基础，而不是 BlobReadError:这个
-                # 错误家族从第一天起就公开 API,一个匹配读取失
-                # 败的呼叫者决不能被交给失败的解链接，它不能被读取为
+                # 中性基础，而不是 BlobReadError:这个错误家族从第一天起就公开 API,一个匹配读取失败的调用方决不能被交给失败的解链接，它不能被读取为
                 # one.
                 raise BlobStoreError(f"Failed to delete blob {ref.sha256[:12]}: {exc}") from exc
         if not removed:

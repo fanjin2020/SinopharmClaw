@@ -104,8 +104,8 @@ async def test_batch_keeps_its_construction_snapshot(monkeypatch, _subagent_env,
         assert result.status == _subagent_env.SubagentStatus.COMPLETED, result.error
         assert captured["tool_names"] == ([] if empty else [plugin_tool_name("probe.alpha", "identify")])
         assert seen["extensions"] is a
-        # 重启后，在新工人的手下重放同样的耐用记录。
-        # 记录中标有" Python 快照";新工人拥有"一代B".
+        # 重启后，在新后台任务的手下重放同样的耐用记录。
+        # 记录中标有" Python 快照";新后台任务拥有"一代B".
         original_spec = deepcopy(item["batch"]["execution_spec"])
         restarted = service_module.SubagentBatchService(repository=repo, config=SubagentBatchesConfig(), runtime_config=SubagentRuntimeConfig(), app_config=config, extensions=b)
         set_loaded_extensions(a)

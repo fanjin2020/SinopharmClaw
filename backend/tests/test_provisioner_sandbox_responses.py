@@ -22,7 +22,7 @@ def _pod(*, phase: str = "Running", deletion_timestamp=None, broker: bool = Fals
     "broker_image, runtime, broker, expected_status",
     [
         ("", False, True, 503),  # 请求代理商， 但图像没有配置
-        ("broker-image", True, False, 409),  # 经纪人配置了， 但请求中说非经纪人
+        ("broker-image", True, False, 409),  # 代理服务配置了， 但请求中说非代理服务
     ],
 )
 def test_lark_provisioning_conflicts_carry_capability_refresh_marker(monkeypatch, provisioner_module, broker_image, runtime, broker, expected_status):
@@ -87,8 +87,7 @@ def test_sandbox_response_attests_pattern_a_and_b_modes(monkeypatch, provisioner
     if broker:
         pod = _pod(broker=True)
     else:
-        # 模式A:装入容器为 `lark-cli-init` (不是经纪
-        # 人的shim-init),编号为侧车服务，凭据安装在沙箱容器上。
+        # 模式A:装入容器为 `lark-cli-init` (不是代理服务的shim-init),编号为侧车服务，凭据安装在沙箱容器上。
         pod = SimpleNamespace(
             metadata=SimpleNamespace(uid="pod-generation", deletion_timestamp=None),
             status=SimpleNamespace(phase="Running"),

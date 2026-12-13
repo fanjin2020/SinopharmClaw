@@ -66,7 +66,7 @@ def _blocking_probe_tools(probe_file: Path, observed_threads: list | None = None
     """A ``get_available_tools`` replacement performing real blocking file IO."""
 
     def get_tools(**_kwargs):
-        # 真实文件系统 IO:在环行时会出行严格的出行门。
+        # 真实文件系统 I/O:在环行时会出行严格的出行门。
         body = probe_file.read_text(encoding="utf-8")
         if observed_threads is not None:
             observed_threads.append(threading.current_thread())

@@ -268,3 +268,7 @@ For models with `supports_vision: true`: `ViewImageMiddleware` processes images 
 ## Documentation
 
 配置、架构、接口、部署、文件上传、路径、上下文压缩和计划模式详见 [后端文档](docs/)。
+
+## 应用调度
+
+调度算法、训练管理和会话选择位于 `app/gateway/dispatching/`。调度必须先核对当前应用与角色，再使用智能体所有者的启用技能目录。运行结果通过受信读取器传递，禁止将客户端上下文字段用作授权。修改后运行 `tests/test_light_router.py`、`tests/test_gateway_services.py` 和 `tests/test_hr_routing.py`。

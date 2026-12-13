@@ -28,7 +28,7 @@ async def test_0031_follows_0030_and_precedes_0032():
     assert len(script.get_heads()) == 1
     assert script.get_revision(REVISION).down_revision == PREVIOUS
     assert script.get_revision(NEXT).down_revision == REVISION
-    # alembic_version. version_num 为 VARCHAR (32.
+    # 迁移标识长度受 alembic_version.version_num 的 VARCHAR(32) 限制。
     assert len(REVISION) <= 32
 
 

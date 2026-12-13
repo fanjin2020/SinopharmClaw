@@ -27,7 +27,7 @@ from cryptography.fernet import Fernet
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import sessionmaker
 
-# 服务内部的进口如此懒惰的预进口品在门下被缓存出"无".
+# 服务内部的导入如此懒惰的预导入品在门下被缓存出"无".
 import deerflow.persistence.models  # noqa: F401
 from app.channels.leadership import ChannelLeadership, RenewOutcome
 from app.channels.runtime_config_store import SqlChannelRuntimeConfigStore

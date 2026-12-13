@@ -248,8 +248,7 @@ test.describe("Integrations settings", () => {
       page.getByText("Installed 3 Lark/Feishu skills."),
     ).toBeVisible();
 
-    // 沙盒-跑时准备行一出，一旦报告入内-集装箱运行时就已就
-    // 绪，一出绿色 UI 就无法隐藏聊天-时间命令-未找到。
+    // 沙箱-跑时准备行一出，一旦报告入内-集装箱运行时就已就绪，一出绿色 UI 就无法隐藏聊天-时间命令-未找到。
     await expect(dialog.getByText("Sandbox runtime")).toBeVisible();
     await expect(
       dialog.getByText("Provisioned by init container"),

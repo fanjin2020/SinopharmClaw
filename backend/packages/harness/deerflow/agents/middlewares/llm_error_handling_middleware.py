@@ -277,9 +277,7 @@ class _ProcessWideLimiter:
         self._cond = threading.Condition(self._lock)
         self._in_flight = 0
         self._limit = max(0, limit)
-        # FIFO 等待容量的ASync呼叫者。每个服务员都住在其呼叫
-        # 者的回路。发布/手接通过 call_soon_threadsafe
-        # 的回路会唤醒一个回路，所以唤醒在正确的回路上运行。
+        # FIFO 等待容量的ASync调用方。每个服务员都住在其调用方的回路。发布/手接通过 call_soon_threadsafe 的回路会唤醒一个回路，所以唤醒在正确的回路上运行。
         self._async_waiters: deque[_AsyncWaiter] = deque()
 
     @property
@@ -398,11 +396,8 @@ _LIMITER_LOCK = threading.Lock()
 _PROCESS_LIMITER: _ProcessWideLimiter | None = None
 
 # 是否解决了全过程的上限。 上限是仅启动 :
-# 第一次 ``LLMErrorHandlingMiddleware``
-# ``__init__`` 解决了它(为正顶而设置了限制器，或为已失效的
-# 顶盖而留下了限制器 ``None`` ),随后的每次 ``__init__``
-# 都是不开放的——不管其 ``AppConfig`` 快照是新
-# 快活还是比第一次长活。这是顶盖的单一所有人。空心呼叫者只能获得/释放。
+# 第一次 ``LLMErrorHandlingMiddleware`` ``__init__`` 解决了它(为正顶而设置了限制器，或为已失效的顶盖而留下了限制器 ``None``
+# ),随后的每次 ``__init__`` 都是不开放的——不管其 ``AppConfig`` 快照是新快活还是比第一次长活。这是顶盖的单一所有人。空心调用方只能获得/释放。
 _CAP_RESOLVED: bool = False
 
 
@@ -483,11 +478,8 @@ class LLMErrorHandlingMiddleware(AgentMiddleware[AgentState]):
         # 断路器状态
         self._circuit_lock = threading.Lock()
         self._circuit_failure_count = 0
-        # 恢复时间使用单调时钟，而非墙上时间: ``_circuit_open_until``
-        # 是*期限*最后期限(现在+ recovery_timeout_sec
-        # ),以及墙上时钟后退 NTP 纠正， VM 恢
-        # 复，手动改变),而电路开通时会让快故障窗口在所配置的超时时时开出——
-        # 每拨 LLM 来一次电话直到钟被赶上——同时一个时间会一直持续到9:
+        # 恢复时间使用单调时钟，而非墙上时间: ``_circuit_open_until`` 是*期限*最后期限(现在+ recovery_timeout_sec ),以及墙上时钟后退 NTP
+        # 纠正， VM 恢复，手动改变),而电路开通时会让快故障窗口在所配置的超时时时开出—— 每拨 LLM 来一次调用直到钟被赶上——同时一个时间会一直持续到9:
         # 跳出会提前结束它。 ``time.monotonic``
         # 绝不向后移动， 并匹配其余的跳出/ 死线
         # 常规。 引用为实例控取， 因此测试可以注入定时钟。
@@ -805,11 +797,8 @@ class LLMErrorHandlingMiddleware(AgentMiddleware[AgentState]):
             "burst_rate": "provider is throttling request burst rate",
             "empty_response": "provider returned an empty response",
         }.get(reason, "provider request failed temporarily")
-        # ``max_attempts`` 是这个电话的*有效*预算(来自
-        # ``_max_attempts_for`` ),而不是配置的上限:一
-        # 个突起率的呼叫被封顶到两次尝试，所以它的信息必须读作 ``1/2``
-        # 而不是 ``1/3``,即使 ``retry_max_attempts``
-        # 是默认的3——否则 UI 承诺进行永远不会发生的重试。
+        # ``max_attempts`` 是这个调用的*有效*预算(来自 ``_max_attempts_for`` ),而不是配置的上限:一个突起率的呼叫被封顶到两次尝试，所以它的信息必须读作
+        # ``1/2`` 而不是 ``1/3``,即使 ``retry_max_attempts`` 是默认的3——否则 UI 承诺进行永远不会发生的重试。
         return f"LLM request retry {attempt}/{max_attempts}: {reason_text}. Retrying in {seconds}s."
 
     def _build_circuit_breaker_message(self) -> str:
@@ -1070,8 +1059,7 @@ class LLMErrorHandlingMiddleware(AgentMiddleware[AgentState]):
                         self._release_half_open_probe(admission=admission)
                     return self._build_user_fallback_message(exc, reason)
         except asyncio.CancelledError:
-            # 取消可以在录取期间到达， 即提供方呼叫、
-            # 重试事件交付或退后。 这不是提供方失败。
+            # 取消可以在受理期间到达， 即提供方呼叫、 重试事件交付或退后。 这不是提供方失败。
             self._release_half_open_probe(admission=admission)
             raise
 

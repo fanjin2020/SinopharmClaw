@@ -939,7 +939,7 @@ def test_task_tool_emits_running_and_completed_events(monkeypatch):
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: events.append)
     monkeypatch.setattr(task_tool_module, "aemit_custom_event", fake_emit_custom_event)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    # task_tool 零星进口 deerflow.tools 调用时，请补齐模块级函数。
+    # task_tool 零星导入 deerflow.tools 调用时，请补齐模块级函数。
     monkeypatch.setattr("deerflow.tools.get_available_tools", get_available_tools)
 
     output = _run_task_tool(
@@ -1941,11 +1941,8 @@ def test_unexpected_poller_error_deferred_cleanup_survives_sync_invocation(monke
         return None
 
     def flip_terminal_off_caller_thread(queried_id):
-        # 传票人，其被限定的无风等待，最后的快照全部
-        # 运行在呼叫者身上会话 asyncio.run,
-        # 必须不断看到 RUNNING,所以推迟的
-        # 路径被取走。一旦从长生回路会话中推迟的更清洁
-        # 的民意调查到达终端，子智能体就会到达终端。
+        # 传票人，其被限定的无风等待，最后的快照全部运行在调用方身上会话 asyncio.run, 必须不断看到 RUNNING,所以推迟的路径被取走。
+        # 一旦从长生回路会话中推迟的更清洁的民意调查到达终端，子智能体就会到达终端。
         # 确定性地掉在这里(虽然循环是活的，但分娩是合
         # 法的——这个案例是由活的-跑的测试所支撑的)。
         if threading.current_thread() is not main_thread:
@@ -1955,8 +1952,7 @@ def test_unexpected_poller_error_deferred_cleanup_survives_sync_invocation(monke
 
     def transport_to_persistent_loop(coro):
         # 相同的原始生产用途通过 run_on_isolated_subagent_loop:
-        # 将接线管钉入一个循环，使其活度超过呼叫者的 asyncio.run ()
-        # 循环，而不是一个呼叫-loop asyncio.create_task.
+        # 将接线管钉入一个循环，使其活度超过调用方的 asyncio.run () 循环，而不是一个呼叫-loop asyncio.create_task.
         handle = asyncio.run_coroutine_threadsafe(coro, persistent_loop)
         scheduled_handles.append(handle)
         return handle
@@ -2226,11 +2222,7 @@ def test_deferred_cleanup_drops_final_usage_when_parent_loop_closed(monkeypatch)
 
     def flip_terminal_and_grow_usage_after_caller_teardown(queried_id):
         if threading.current_thread() is not main_thread:
-            # 决定性命令:只有在呼叫者 asyncio.run
-            # 的回路完全恢复并关闭之后才
-            # 能到达终端。 翻转任何早先的回路都会
-            # 让回路锁定的报告合法地交付，而回路却依
-            # 然活着(正确，但这个测试会不正确 )。
+            # 决定性命令:只有在调用方 asyncio.run 的回路完全恢复并关闭之后才能到达终端。 翻转任何早先的回路都会让回路锁定的报告合法地交付，而回路却依然活着(正确，但这个测试会不正确 )。
             caller_loop_finished.wait(timeout=10.0)
             result.status = FakeSubagentStatus.COMPLETED
             # 使用量在被报告为风后累积。
@@ -2292,11 +2284,8 @@ def test_deferred_cleanup_drops_final_usage_when_parent_loop_closed(monkeypatch)
 
         assert cancel_calls == [execution_id]
 
-        # 被推迟的清洁剂到达呼叫器的终端会话并去掉
-        # 条目。呼叫器循环到那时已关闭，所以将循环
-        # 锁定的最后报告删除:记录器真实且现出(在
-        # 未倒取时被解开),因此空出日记证明投放是
-        # 基于循环的——一个工人行走报告会记录下来
+        # 被推迟的清洁剂到达呼叫器的终端会话并去掉条目。呼叫器循环到那时已关闭，所以将循环锁定的最后报告删除:记录器真实且现出(在未倒取时被解开),因此空出日记证明投放是基于循环的——一
+        # 个后台任务行走报告会记录下来
         # 而不是运行循环。
         deadline = time.monotonic() + 10.0
         while time.monotonic() < deadline and not cleanup_calls:
@@ -2777,8 +2766,7 @@ def test_cancelled_cleanup_stops_after_timeout(monkeypatch):
             tool_call_id="tc-cancelled-timeout",
         )
 
-    # 非定点任务不能立即清理。推迟清理
-    # 会让父母取消路径退出后进行投票。
+    # 非定点任务不能立即清理。推迟清理会让父任务取消路径退出后进行投票。
     assert cleanup_calls == []
     assert len(scheduled_cleanups) == 1
     # _report_subagent_usage叫做(但跳过是因为结果没有记录)
@@ -3361,7 +3349,7 @@ def _run_completed_task_tool_with_criteria(monkeypatch, *, criteria: list[str], 
     ``read_current_file_content``; patching the sandbox module attribute swaps
     in a fake reader without touching the sandbox provider stack.
     """
-    # 核对表通过沙盒-内在虚拟路径表来读取。
+    # 核对表通过沙箱-内在虚拟路径表来读取。
     files = {"/mnt/user-data/outputs/report.md": "report body"}
     monkeypatch.setattr(
         "deerflow.sandbox.tools.read_current_file_content",
@@ -3496,7 +3484,7 @@ def test_task_tool_completed_flags_uncited_action_claims(monkeypatch):
 
 
 def test_task_tool_completed_without_receipts_produces_no_verdict(monkeypatch):
-    # 收成= None 是指没有收获(残废或前流端):
+    # 收成= None 是指没有收获(禁用或前流端):
     # 跳过判决，保留禁用部署前 PR2.
     message = _run_completed_task_tool(monkeypatch, result_text="done [r1]", tool_receipts=None)
 

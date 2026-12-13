@@ -83,7 +83,7 @@ def _get_checkpointer_config() -> CheckpointerConfig:
     """Load checkpointer config without holding the provider singleton lock."""
     ensure_config_loaded()
 
-    # 保护呼叫者， 直接关闭遗留的配置。
+    # 保护调用方， 直接关闭遗留的配置。
     legacy_config = get_checkpointer_config()
     if legacy_config is not None:
         return legacy_config

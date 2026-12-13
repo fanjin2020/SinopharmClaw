@@ -52,8 +52,7 @@ class _Run:
     thread_id: str
     cancelled: Event = field(default_factory=Event)
     finished: bool = False
-    # 由工人线程自己设定:同步智能体流无法被
-    # 停止，因此在中断后一直运行到下个事件。
+    # 由工作线程自己设定:同步智能体流无法被停止，因此在中断后一直运行到下个事件。
     started: Event = field(default_factory=Event)
     stopped: Event = field(default_factory=Event)
 
@@ -468,11 +467,8 @@ class DeerFlowTUI(App):
 
     def _handle_builtin(self, name: str, args: str) -> None:
         if name == "quit":
-            # 镜 action_interrupt (Ctrl+C)
-            # :在拆掉应用之前必须中断活动跑道，否则工人线程会被
-            # 丢弃在已经不存在的应用上——它的下个
-            # call_from_thread 静悄悄地失败了，飞行中转道(加上
-            # 任何运行后持续， e.g.线程标题)被悄悄地放弃了。
+            # 镜 action_interrupt (Ctrl+C) :在拆掉应用之前必须中断活动跑道，否则工作线程会被丢弃在已经不存在的应用上——它的下个 call_from_thread
+            # 静悄悄地失败了，飞行中转道(加上任何运行后持续， e.g.线程标题)被悄悄地放弃了。
             if self._streaming:
                 self._interrupt_run()
             self._request_quit()
@@ -692,10 +688,7 @@ class DeerFlowTUI(App):
         if self._quit_pending:
             self._dispatch(SystemMessage(_QUIT_PENDING_TEXT, tone="info"))
             return False
-        # 中断的工人不能被杀:在下一次溪流活动时停止，
-        # 所以持续跑一圈工具调用，然后检查点。 在
-        # 同一圈会话上的新跑会与其相竞争，而以到底哪
-        # 个检查点地为最后的地势会话， 掉下另一圈。
+        # 中断的后台任务不能被杀:在下一次溪流活动时停止， 所以持续跑一圈工具调用，然后检查点。 在同一圈会话上的新跑会与其相竞争，而以到底哪个检查点地为最后的地势会话， 掉下另一圈。
         self._interrupted_runs = [run for run in self._interrupted_runs if run.worker_running()]
         if any(run.thread_id == self._conv_thread_id for run in self._interrupted_runs):
             self._dispatch(SystemMessage("The interrupted run is still stopping on this thread. Send again once it finishes, or use /new or /resume to continue elsewhere.", tone="info"))
@@ -717,9 +710,7 @@ class DeerFlowTUI(App):
         return True
 
     def _start_run_thread(self, text: str, run: _Run) -> None:
-        # 而不是文本会话工人:那些运行在 Ayncio 默认执行器上
-        # 的工人，这些操作器 App.run 和翻译都退出，因此退
-        # 出会被吊死直到一个中断的步骤结束。 停止等待运行工人本身。
+        # 而不是文本会话工作进程:那些运行在 Ayncio 默认执行器上的工作进程，这些操作器 App.run 和翻译都退出，因此退出会被吊死直到一个中断的步骤结束。 停止等待运行任务的工作进程本身。
         Thread(target=self._stream_worker, args=(text, run), name="deerflow-tui-run", daemon=True).start()
 
     def _stream_worker(self, text: str, run: _Run) -> None:
@@ -747,9 +738,7 @@ class DeerFlowTUI(App):
 
         writer = getattr(self.session, "writer", None)
         if writer is not None:
-            # 使此终端会话在网络中可见 UI 边栏写作
-            # threads_meta 本地默认用户下行( 最佳操作， 不打开)
-            # 记忆后端。 完成于这个工人线程保留 UI 反应迅速
+            # 使此终端会话在网络中可见 UI 边栏写作 threads_meta 本地默认用户下行( 最佳操作， 不打开) 记忆后端。 完成于这个工作线程保留 UI 反应迅速
             writer.ensure_created(thread_id, assistant_id="lead-agent", metadata={"source": "tui"})
 
         latest_title: str | None = None
@@ -767,8 +756,7 @@ class DeerFlowTUI(App):
             writer.set_title(thread_id, latest_title)
 
     def _on_stream_action(self, run: _Run, action) -> bool:
-        # 取消和新发送可以在工人检查后
-        # 发生，包括两者属于同一对话时。
+        # 取消和新发送可以在后台任务检查后发生，包括两者属于同一对话时。
         if self._run is not run or run.thread_id != self._conv_thread_id or run.cancelled.is_set() or run.finished:
             return False
         if isinstance(action, RunEnded):
@@ -823,7 +811,7 @@ class DeerFlowTUI(App):
         return [run for run in runs if run.worker_running()]
 
     def _request_quit(self) -> None:
-        # 中断的工人完成目前的步骤(和检查点;
+        # 中断的后台任务完成目前的步骤(和检查点;
         # 完成的可能仍在写标题。一旦他们返回，退出就会退出，
         # 除非有第二次退出请求要求马上离开并放弃该工作。
         if self._quit_pending or not self._running_workers():

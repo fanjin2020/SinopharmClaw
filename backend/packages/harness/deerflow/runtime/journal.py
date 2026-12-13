@@ -298,16 +298,12 @@ def build_checkpoint_history_seed_events(
 class RunJournal(BaseCallbackHandler):
     """LangChain callback handler that captures events to RunEventStore."""
 
-    # 子智能体可以在另一个会话的持久事件回路上执行。 此处理器
-    # 拥有循环本地任务， 并为父运行创建了商店/ 池， 因此孤
-    # 立的- loop 上下文复制器不能继承它。 LangGraph
+    # 子智能体可以在另一个会话的持久事件循环上执行。 此处理器拥有循环本地任务， 并为父运行创建了商店/ 池， 因此孤立的- loop 上下文复制器不能继承它。 LangGraph
     # 自己的流回调仍然可以继承， 并保持子符号框的流畅。
     deerflow_loop_bound = True
 
     # 每个回调只更新在记忆运行状态或调度时的aync IO.
-    # 将回调保留在跑跑出的事件-loop会话上，
-    # 将变异从平行工具调用进行序列化，并阻止被
-    # 取消的执行者回调在赛跑终端快递记录和冲出。
+    # 将回调保留在跑跑出的事件-loop会话上， 将变异从平行工具调用进行序列化，并阻止被取消的执行者回调在赛跑终端快递记录和写回。
     run_inline = True
 
     def __init__(
@@ -398,8 +394,7 @@ class RunJournal(BaseCallbackHandler):
         self._memory_context_recorded = False
         self._tool_promotion_claim_lock = threading.Lock()
         self._claimed_tool_promotions: set[str] = set()
-        # 只有主要制作人才能在 runtime.context
-        # 中接收此日记。 保持显示快照与工具/ 秘密授权状态分开。
+        # 只有主要制作人才能在 runtime.context 中接收此日记。 保持显示快照与工具/ 密钥授权状态分开。
         self._skill_usage_lock = threading.Lock()
         self._skill_usages: dict[str, dict[str, Any]] = {}
 
@@ -1114,7 +1109,7 @@ class RunJournal(BaseCallbackHandler):
             self._commit_pending_llm_response()
         self._flush_if_threshold_reached()
         # 有的提供方立即再起火 on_llm_end 并用填入的使用。
-        # 将不完整的副本拖至下一个事件或冲出。
+        # 将不完整的副本拖至下一个事件或写回。
 
     def _put(self, *, event_type: str, category: str, content: str | dict = "", metadata: dict | None = None, _admitted: bool = False) -> None:
         if self._closed or (not self._accepting_evidence and not _admitted):
@@ -1325,8 +1320,7 @@ class RunJournal(BaseCallbackHandler):
                     self._quarantined_batches.append((batch, RuntimeError("journal write outcome is unknown after cancellation")))
                     failures.append(outcome)
                 else:
-                    # 呼叫者取消的仍然在宣传。将任务
-                    # 放回，这样完成的回调会稍后解决。
+                    # 调用方取消的仍然在宣传。将任务放回，这样完成的回调会稍后解决。
                     self._owned_writes[task] = batch
             elif isinstance(outcome, RunEventStoreNotCommittedError):
                 self._buffer = batch + self._buffer
@@ -1468,7 +1462,7 @@ class RunJournal(BaseCallbackHandler):
         except (TypeError, ValueError):
             return 0
 
-    # - 公共方法(工人称之为) -- --
+    # - 公共方法(后台任务称之为) -- --
 
     def record_external_llm_usage_records(
         self,
@@ -1703,11 +1697,8 @@ class RunJournal(BaseCallbackHandler):
         """
         if self._abandoned:
             raise RuntimeError(f"RunJournal for run {self.run_id} was force-closed; flush cannot report success")
-        # 工人所记录的事件会话起)通过 call_soon_threadsafe
-        # 起)达到这个循环(见 record_middleware 起)),
-        # 由于 Python 起)等待 run_in_executor 起)
-        # 的 /to_thread 起)3.13起，当工人在前途被锁起来之前
-        # 完成时，可能完成而不向循环屈服，所以当冲出时，这种回调仍然可以排队。
+        # 工作线程所记录的事件会话起)通过 call_soon_threadsafe 起)达到这个循环(见 record_middleware 起)), 由于 Python 起)等待
+        # run_in_executor 起) 的 /to_thread 起)3.13起，当工作线程在前途被锁起来之前完成时，可能完成而不向循环屈服，所以当写回时，这种回调仍然可以排队。
         # 由此，它们降落在缓冲器中，而不是在拆卸后被扔
         # 入。它住在这里如此近(flush= True
         # ),它直接在操作锁下使用，得到同样的保证。
@@ -1721,12 +1712,9 @@ class RunJournal(BaseCallbackHandler):
         try:
             await self._drain_pending_writes()
         except asyncio.CancelledError:
-            # 一个呼叫者取消了一个已经开始持久写作的冲浪。
-            # 让日记所有者在宣传取消之前就解决， 这样
-            # 批次就不会在任务和缓冲之间丢失。 Do
-            # NOT call uncancel():
-            # 我们正在宣传取消，而不是压制它， 触
-            # 摸任务取消的计数会破坏呼叫者的取消会计。
+            # 一个调用方取消了一个已经开始持久写作的冲浪。
+            # 让日记所有者在宣传取消之前就解决， 这样批次就不会在任务和缓冲之间丢失。 Do NOT call uncancel(): 我们正在宣传取消，而不是压制它，
+            # 触摸任务取消的计数会破坏调用方的取消会计。
             try:
                 await self._drain_pending_writes()
             except asyncio.CancelledError:
@@ -1756,10 +1744,7 @@ class RunJournal(BaseCallbackHandler):
             if self._pending_progress_task is pending_progress_task:
                 self._pending_progress_task = None
 
-        # 只有已经接受的批次才尝试使用这种冲洗。 a
-        # NOT_COMMITTED 批次被排水管所再缓冲，
-        # 等待后一明确冲取，而不是在紧接的回旋中再进行重
-        # 试。 强制关闭会取消所有权，所以不再开始再批次。
+        # 只有已经接受的批次才尝试使用这种刷新。 a NOT_COMMITTED 批次被排水管所再缓冲， 等待后一明确冲取，而不是在紧接的回旋中再进行重试。 强制关闭会取消所有权，所以不再开始再批次。
         while self._buffer:
             if self._abandoned or self._quarantined_batches:
                 break
@@ -1859,10 +1844,7 @@ class RunJournal(BaseCallbackHandler):
     async def close(self, *, flush: bool = True) -> None:
         """Release run-scoped references, optionally flushing buffered events."""
         if flush:
-            # 一个正常的关闭是受保护的操作:它与每一个其他的
-            # 冲出/关闭 True 并只在缓冲器解决后进行串行
-            # 并解析，所以没有同时进行的服务员可以观察到一个
-            # 已解决但被分割的日记或启动一个无人完成的接续批次
+            # 一个正常的关闭是受保护的操作:它与每一个其他的写回/关闭 True 并只在缓冲器解决后进行串行并解析，所以没有同时进行的服务员可以观察到一个已解决但被分割的日记或启动一个无人完成的接续批次
             # drains.
             if self._abandoned:
                 raise RuntimeError(f"RunJournal for run {self.run_id} was force-closed; close cannot report success")
@@ -1884,10 +1866,7 @@ class RunJournal(BaseCallbackHandler):
         # 固定的正常操作， 所以它不会扣住操作锁。 它在等待
         # 之前标记 ABORT, 然后取消并收获每一份自有的
         # 文字( 绑定， 并接受晚结果监督), 然后再解禁。
-        # 终端状态单调性: 已经关闭的日记必须不能重标
-        # ABORT (它会把冲出( ) 从不向错
-        # 误翻转 )。 部队关闭仍然预示着飞行中正常关
-        # 闭， 此时 `_closed` 还没有设置。
+        # 终端状态单调性: 已经关闭的日记必须不能重标 ABORT (它会把写回( ) 从不向错误翻转 )。 部队关闭仍然预示着飞行中正常关闭， 此时 `_closed` 还没有设置。
         if self._closed:
             return
         self._abandoned = True

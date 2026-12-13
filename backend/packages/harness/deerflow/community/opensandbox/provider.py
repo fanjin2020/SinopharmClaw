@@ -423,8 +423,7 @@ class OpenSandboxProvider(WarmPoolLifecycleMixin[OpenSandboxSandbox], SandboxPro
 
     @classmethod
     def _ambiguous_output_paths(cls, remote_paths: list[str | None]) -> set[str]:
-        # 组件ID 将这个飞行前的线性保留在有界限的列表大小中， 即
-        # 使对于深层嵌入的名字也是如此。 一个目录别名拒绝所有的孩子。
+        # 组件ID 将这个飞行前的线性保留在有界限的列表大小中， 即使对于深层嵌入的名字也是如此。 一个目录别名拒绝所有的子目录。
         components: dict[tuple[int, str], tuple[str, int]] = {}
         ambiguous: set[int] = set()
         path_nodes: dict[str, list[int]] = {}

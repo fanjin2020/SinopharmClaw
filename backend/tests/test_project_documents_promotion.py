@@ -615,7 +615,7 @@ class TestAttach:
             other_pid = _create_project(client, name="Q")["id"]
             assert _attach(client, other_pid, doc["id"], "thread-1").status_code == 404
             assert _attach(client, pid, doc["id"], "thread-nope").status_code == 404
-            # 外道目标会话呼叫者不能写。
+            # 外道目标会话调用方不能写。
             _seed_thread(app, "thread-foreign", user_id="user-b")
             assert _attach(client, pid, doc["id"], "thread-foreign").status_code == 404
             # 外来者见一无所取。

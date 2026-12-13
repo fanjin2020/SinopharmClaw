@@ -182,9 +182,7 @@ def test_run_case_succeeds_end_to_end_small(tmp_path, monkeypatch, mode, frequen
     assert row["message_count"] > 0
     assert row["seed_content_sha256"]
     assert row["state_warm_p50_ms"] >= 0
-    # 电线文摘必须反映真实的信息:一个鸭子型检查点存储器上 app.state
-    # 静默地实现三角洲的通道为空(Pregel Gates replay
-    # behind Isintance (检查点存储器，
+    # 电线文摘必须反映真实的信息:一个鸭子型检查点存储器上 app.state 静默地实现增量的通道为空(Pregel Gates replay behind Isintance (检查点存储器，
     # BaseCheckpointSaver )),否则会传递出空虚上方的每一个断言。
     empty_wire = bench._wire_messages_digest([])
     assert row["state_wire_sha256"] != empty_wire

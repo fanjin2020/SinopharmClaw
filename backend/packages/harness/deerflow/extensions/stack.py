@@ -40,9 +40,7 @@ def _anchors() -> dict[Placement, PlacementAnchor]:
         # 重试回回路圈外，所以一个逻辑决定即使
         # LLMErrorHandlingMiddleware在下方重试时，仍会保留一个事件。
         Placement.MODEL_LOGICAL: outer_of(LLMErrorHandlingMiddleware),
-        # 内在的每个铅剂请求都变了。 故意 NOT 最内在的( ):
-        # ClarificationMiddleware 今
-        # 天坐在这里， 移动锚过去会改变“ 最后的要求” 是什么。
+        # 内在的每个主智能体请求都变了。 故意 NOT 最内在的( ): ClarificationMiddleware 今天坐在这里， 移动锚过去会改变“ 最后的要求” 是什么。
         # means.
         Placement.MODEL_PHYSICAL: PlacementAnchor.of(
             inner_of_last_after(

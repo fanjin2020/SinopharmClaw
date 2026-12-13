@@ -69,7 +69,7 @@ def _running_step(task_id="call_1", message_index=1):
 
 @pytest.mark.asyncio
 async def test_steps_are_buffered_not_put_per_event():
-    # 步骤不能击中低频( ) 路径。 它们会累积到冲出。
+    # 步骤不能击中低频( ) 路径。 它们会累积到写回。
     store = _FakeStore()
     buffer = _SubagentEventBuffer(store, "thread_1", "run_1")
 
@@ -77,7 +77,7 @@ async def test_steps_are_buffered_not_put_per_event():
     await buffer.add(_running_step(message_index=2))
 
     assert store.puts == []  # 永远不要使用每个事件设置路径
-    assert store.batches == []  # 还没冲出
+    assert store.batches == []  # 还没写回
 
     await buffer.flush()
 
@@ -122,7 +122,7 @@ async def test_size_threshold_triggers_flush():
     for i in range(_SubagentEventBuffer.FLUSH_THRESHOLD):
         await buffer.add(_running_step(message_index=i + 1))
 
-    # 到达极限冲出，而不等待跑道结束。
+    # 到达极限写回，而不等待跑道结束。
     assert len(store.batches) == 1
     assert len(store.batches[0]) == _SubagentEventBuffer.FLUSH_THRESHOLD
 
@@ -184,8 +184,7 @@ class _FailOnceStore:
 
 @pytest.mark.asyncio
 async def test_rebuffered_batch_is_prepended_ahead_of_new_events():
-    # 冲洗失败后，保留批次准备就绪，因此一旦商店
-    # 恢复了原有的顺序，事件就持续到后来到达之前。
+    # 刷新失败后，保留批次准备就绪，因此一旦商店恢复了原有的顺序，事件就持续到后来到达之前。
     store = _FailOnceStore()
     buffer = _SubagentEventBuffer(store, "thread_1", "run_1")
 

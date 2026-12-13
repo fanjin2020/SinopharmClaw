@@ -27,19 +27,14 @@ describe("decideCoalesce", () => {
   });
 
   it("still takes the leading edge when a late trailing flush is pending", () => {
-    // 计时器在长任务后面调回队列， 因此当后继
-    // 冲出仍然武装时更新可以到达间隔。 决策
-    // 是现在冲出， 命令调用站点解除该计时器—
-    // — 否则它会发布第二次并滑出下一个间隔。
+    // 计时器在长任务后面调回队列， 因此当后继写回仍然武装时更新可以到达间隔。 决策是现在写回， 命令调用站点解除该计时器— — 否则它会发布第二次并滑出下一个间隔。
     expect(decideCoalesce(1000, 900, 80, true)).toEqual({
       action: "flush-now",
     });
   });
 
   it("never delays a flush beyond the interval, unlike a debounce", () => {
-    // 模拟密集流:每10ms更新一次。 A防抖会
-    // 不断重设计时器，永远不起火。这里是第一次更新
-    // 时的后排冲出，每次更新时都会停留在它上等。
+    // 模拟密集流:每10ms更新一次。 A防抖会不断重设计时器，永远不起火。这里是第一次更新时的后排写回，每次更新时都会停留在它上等。
     let lastFlush = 0;
     let pendingUntil: number | null = null;
     const flushes: number[] = [];

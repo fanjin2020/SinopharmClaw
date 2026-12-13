@@ -109,8 +109,7 @@ async def image_search_tool(
     """
 
     def search_with_config() -> list[dict]:
-        # 配置加载和 DDGS 都执行封堵 I/O. 将整个搜索设
-        # 置保存在一个工人中，这样两个操作都无法拖住智能体事件回路。
+        # 配置加载和 DDGS 都执行封堵 I/O. 将整个搜索设置保存在一个后台任务中，这样两个操作都无法拖住智能体事件循环。
         config = get_app_config().get_tool_config("image_search")
         resolved_max_results = max_results
         if config is not None and "max_results" in config.model_extra:

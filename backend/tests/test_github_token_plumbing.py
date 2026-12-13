@@ -470,12 +470,9 @@ def test_bash_tool_routes_subagent_command_to_its_shell_scope(
 
 
 # ---------------------------------------------------------------------------
-# ChannelManager. _apply_channel_policy-每个频道
-# 统一运行政策钩。 github频道注册 is_interactive = False,
+# ChannelManager. _apply_channel_policy-每个通道统一运行政策钩。 github通道注册 is_interactive = False,
 # default_recursion_limit=250, credentials_provider=inject_github_credentials,
-# requires_bound_identity = False
-# 通过 CHANNEL_RUN_POLICY;本节练习为github
-# 一钩和未注册频道的禁入道(Slack,Telegram,.
+# requires_bound_identity = False 通过 CHANNEL_RUN_POLICY;本节练习为github 一钩和未注册通道的禁入道(Slack,Telegram,.
 # ---------------------------------------------------------------------------
 
 
@@ -593,8 +590,7 @@ def test_github_policy_is_registered_on_import() -> None:
     bootstrap, and ad-hoc scripts all get the same registration via the
     same import side-effect.
     """
-    # 进口 app.gateway.github 运行 run_policy.
-    # register_policy ()作为进口副作用。
+    # 导入 app.gateway.github 运行 run_policy. register_policy ()作为导入副作用。
     import app.gateway.github  # noqa: F401
     from app.channels.run_policy import CHANNEL_RUN_POLICY
 

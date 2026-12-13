@@ -67,7 +67,7 @@ def write(value):
 
 def main():
     request = read()
-    # 没有产生 Python,召回，进口，环境或 OS 绑定物被曝光。
+    # 不向生成的代码提供 Python 回调、模块导入、环境变量或操作系统接口。
     # OS 限制补充了 JS 引擎。母墙截止时间在所有主机上工作。
     try:
         import resource
@@ -113,7 +113,7 @@ if __name__ == "__main__":
     try:
         main()
     except BaseException:
-        # 永远不要返回一个 Python 的回溯或工人环境来生成代码。
+        # 避免将宿主进程的异常堆栈和环境信息返回给生成的代码。
         write(
             {
                 "messages": [],

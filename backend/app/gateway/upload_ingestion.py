@@ -382,8 +382,7 @@ class ThreadUploadIngestionService:
             provisional_md_name = Path(safe_filename).with_suffix(".md").name
             unique_md_name = uploads.claim_unique_filename(provisional_md_name, self._seen_filenames)
             md_staging = self._uploads_dir / f"{uploads.UPLOAD_STAGING_PREFIX}{uuid.uuid4().hex}{uploads.UPLOAD_STAGING_SUFFIX}"
-            # 舞台字节从可被沙盒写出树上复制出来，
-            # 然后在那里转换。上传的目录只收到结果。
+            # 舞台字节从可被沙箱写出树上复制出来， 然后在那里转换。上传的目录只收到结果。
             # 创建该目录属于清理范围:它可以自己失
             # 败(一个完整或无法写入的临时文件系统)
             # ,描述符已经在这里拥有——泄露它也
@@ -409,11 +408,7 @@ class ThreadUploadIngestionService:
                 # 调用前将描述符交接:即使失败，复制符也关
                 # 闭了，因此这个范围决不能再关闭，并冒着关
                 # 闭一个重复使用数字的不相干描述符的风险。
-                # await_drained排队的
-                # 等待会取消排队的执行者的工作，
-                # 直至工人—— 以及最后的关闭——
-                # 被取消， 排出水面也使工人无法
-                # 将这个范围删除， 写入私人目录。
+                # await_drained排队的等待会取消排队的执行者的工作， 直至后台任务—— 以及最后的关闭—— 被取消， 排出水面也使后台任务无法将这个范围删除， 写入私人目录。
                 staged_fd, convert_source_fd = convert_source_fd, None
                 await await_drained(run_file_io(_copy_fd_to_path, staged_fd, conversion_source))
                 md_staged = await uploads.convert_file_to_markdown(conversion_source, output_path=md_staging)
@@ -459,8 +454,7 @@ class ThreadUploadIngestionService:
         if self._sync_to_sandbox and self._sandbox is not None:
             for file_path, virtual_path in self._sync_targets:
                 await run_file_io(uploads._sync_upload_to_sandbox, self._sandbox, file_path, virtual_path)
-        # 仅当沙盒可读chmod和任何同步完成后，才能记录最终的
-        # inode/version;chmod更改 st_ctime_ns.
+        # 仅当沙箱可读chmod和任何同步完成后，才能记录最终的 inode/version;chmod更改 st_ctime_ns.
         for original, markdown in self._companion_pairs:
             await run_file_io(register_companion, original, markdown)
 

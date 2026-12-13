@@ -100,8 +100,7 @@ async def test_discovery_timeout_skips_hung_server_without_blocking_healthy_serv
         patch("langchain_mcp_adapters.tools.load_mcp_tools", new_callable=AsyncMock),
         patch("deerflow.mcp.tools._make_session_pool_tool", side_effect=lambda tool, *_args, **_kwargs: tool),
     ):
-        # 如果没有发现超时， 慢服务器会挂起5s绑定的电话，
-        # 这次测试会以 TimeoutError 失败。
+        # 如果没有发现超时， 慢服务器会挂起5s绑定的调用， 这次测试会以 TimeoutError 失败。
         tools = await asyncio.wait_for(get_mcp_tools(), timeout=5)
 
     assert [tool.name for tool in tools] == ["fast_server_fast_search"]

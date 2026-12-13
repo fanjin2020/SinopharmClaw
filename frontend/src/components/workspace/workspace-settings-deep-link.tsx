@@ -39,7 +39,7 @@ function asSettingsSection(value: string | null): SettingsSection | null {
 
 /**
  * 将 `?settings=<section>` 查询参数连接到共享
- * 设置对话框。 它不会挂载自己的对话框 — 单个的QQlink
+ * 设置对话框。 它不会挂载自己的对话框 — 单个的 link
  * SettingsDialogHost } 使一个对话框成为 – 因此
  * 深层链接永远不能与从导航菜单或命令调色板打开的第二个对话框相竞争。
  */

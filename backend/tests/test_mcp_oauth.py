@@ -593,9 +593,7 @@ def test_get_authorization_header_concurrent_threads_no_deadlock(monkeypatch):
         assert not isinstance(result, BaseException), f"{name} raised instead of completing: {result!r}"
         assert result == "Bearer concurrent-token"
 
-    # 减相必须保留:三个同时的呼叫者竞相为同一个(
-    # 最初没有被标记)服务器出场，仍然只能执行
-    # ONE 真正的令牌取回，而不是每个呼叫者一个。
+    # 减相必须保留:三个同时的调用方竞相为同一个( 最初没有被标记)服务器出场，仍然只能执行 ONE 真正的令牌取回，而不是每个调用方一个。
     assert len(post_calls) == 1
 
 
@@ -691,10 +689,7 @@ def test_get_authorization_header_cancelled_while_waiting_does_not_leak_lock(mon
             third = await asyncio.wait_for(manager.get_authorization_header("secure-http"), timeout=5)
             assert third == "Bearer after-cancel-token"
         finally:
-            # 测试安全网，独立于上述说法:在bug下，锁
-            # 被永久锁上，背景线程(来自哪位呼叫者孤儿的
-            # 获得最后降落)仍然停在*后来* 获得(),而
-            # 现在它永远不会返回。 asyncio.run
+            # 测试安全网，独立于上述说法:在bug下，锁被永久锁上，背景线程(来自哪位调用方孤儿的获得最后降落)仍然停在*后来* 获得(),而现在它永远不会返回。 asyncio.run
             # ()自己被撕裂的一地一地一地线程加入,
             # 默认执行器在返回前就已创建， 因此， 留下会
             # 话将挂起此测试进程， 即使在上面的失败已经报
@@ -706,8 +701,7 @@ def test_get_authorization_header_cancelled_while_waiting_does_not_leak_lock(mon
 
     asyncio.run(scenario())
 
-    # 完全一个真正的代币取来:被取消的服务员必须永远不能到达
-    # _fetch_token,所以第三个呼叫是唯一一个执行的。
+    # 完全一个真正的Token取来:被取消的服务员必须永远不能到达 _fetch_token,所以第三个呼叫是唯一一个执行的。
     assert len(post_calls) == 1
 
 
@@ -776,11 +770,8 @@ def test_failed_refresh_owner_allows_cross_loop_waiters_to_retry(monkeypatch, fa
 
 # --- 无效的请求头值 ---
 #
-# 符号端点返回的不是这个过程的控制。 带新线的 access_token
-# 或 token_type 到达h11, 其值随信
-# 件中的全部值而上升， ToolErrorHandlingMiddleware
-# 将信件复制成可显示的模型 ToolMessage。
-# 所有这些信息都声称，信使从未出现在呼叫者所看到的中。
+# 符号端点返回的不是这个过程的控制。 带新线的 access_token 或 token_type 到达h11, 其值随信件中的全部值而上升，
+# ToolErrorHandlingMiddleware 将信件复制成可显示的模型 ToolMessage。 所有这些信息都声称，信使从未出现在调用方所看到的中。
 
 
 def _oauth_server_config() -> ExtensionsConfig:

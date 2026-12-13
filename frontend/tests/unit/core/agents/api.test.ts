@@ -139,11 +139,8 @@ describe("checkAgentName", () => {
   });
 
   test("does not misclassify a 422 with unrelated detail as agents_api disabled", async () => {
-    // 防御深度: 被禁用探测器在下弦上相匹配" agents_api.
-    // uniled)",因此，一个422的细微不
-    // 慎包含同分弦的细微误入密室。 `_validate_agent_name`
-    // 产生的验证细节从未包含。 这项测
-    // 试只是断言"无效智能体 name..." 留在了其中。
+    // 防御深度: 被禁用探测器在下字符串上相匹配" agents_api. uniled)",因此，一个422的细微不慎包含同分字符串的细微误入密室。
+    // `_validate_agent_name` 产生的验证细节从未包含。 这项测试只是断言"无效智能体 name..." 留在了其中。
     // request_failed 分行，即是现在页面所浮出水面的地方。
     const detail =
       "Invalid agent name 'deal.agent'. Must match ^[A-Za-z0-9-]+$ (letters, digits, and hyphens only).";

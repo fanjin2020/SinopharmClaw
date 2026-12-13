@@ -252,8 +252,7 @@ def test_get_providers_reports_connected_without_binding_in_auth_disabled_mode(t
 
     assert response.status_code == 200
     by_provider = {item["provider"]: item for item in response.json()["providers"]}
-    # Auth-disabled 本地模式向默认用户传送频道消
-    # 息，因此一个已配置的运行的频道在没有绑定的情况下有效连接。
+    # Auth-disabled 本地模式向默认用户传送通道消息，因此一个已配置的运行的通道在没有绑定的情况下有效连接。
     assert by_provider["slack"]["connection_status"] == "connected"
     assert by_provider["feishu"]["connection_status"] == "connected"
 
@@ -894,7 +893,7 @@ def test_runtime_config_saved_on_peer_workers_both_survive_restart(tmp_path):
     repo = anyio.run(_make_repo, tmp_path)
     config = _enabled_connections_config()
     runtime_config_path = tmp_path / "channels" / "runtime-config.json"
-    # 两名工人在保存文件之前都装入(空)文件。
+    # 两名工作进程在保存文件之前都装入(空)文件。
     worker_a = _make_app(config, repo, {}, runtime_config_store=ChannelRuntimeConfigStore(runtime_config_path))
     worker_b = _make_app(config, repo, {}, runtime_config_store=ChannelRuntimeConfigStore(runtime_config_path))
 
@@ -1294,8 +1293,7 @@ def test_configure_provider_runtime_does_not_clobber_concurrent_config_update(tm
     app = _make_app(config, repo, {}, runtime_config_store=runtime_config_store)
 
     async def configure_channel(provider, runtime_config):
-        # 模拟同时提出的管理请求，即要求 " 不同
-        # " 提供方，其节约地在等待工人重新开始时。
+        # 模拟同时提出的管理请求，即要求 " 不同 " 提供方，其节约地在等待后台任务重新开始时。
         await asyncio.to_thread(runtime_config_store.set_provider_config, "telegram", {"enabled": True, "bot_token": "tg-token"})
         return True
 
@@ -1564,7 +1562,7 @@ def test_wechat_qr_confirmation_preserves_bot_id_unless_replaced(monkeypatch, re
         {"GATEWAY_WORKERS": "invalid"},
         # 空白 GATEWAY_WORKERS 是未设的，所以 WEB_CONCURRENCY 仍然决定。
         {"GATEWAY_WORKERS": "", "WEB_CONCURRENCY": "2"},
-        # Kubernetes 复制品各经营一名工人，并宣布其同伴。
+        # Kubernetes 复制品各经营一名工作进程，并宣布其同伴。
         {"GATEWAY_WORKERS": "1", "DEER_FLOW_MULTI_INSTANCE": "1"},
     ],
 )

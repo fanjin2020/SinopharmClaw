@@ -80,8 +80,7 @@ class TestLocalPathFromUri:
 
     def test_windows_drive_letter_path_is_resolved(self):
         # urlparse读取了Windows驱动器前缀 (" C:/... ")作为 URI 方案。
-        # 在Windows主机上，它仍必须作为裸露的局部路
-        # 径解决。在 POSIX 上，它根本不是局部路径。
+        # 在Windows主机上，它仍必须作为裸露的局部路径解析。在 POSIX 上，它根本不是局部路径。
         path = mcp_tools._local_path_from_uri("C:/Users/shot.png")
         if os.name == "nt":
             assert path == Path("C:/Users/shot.png")
@@ -1154,9 +1153,7 @@ class TestConvertCallToolResultRewrites:
         with _patch_paths(paths):
             content, artifact = mcp_tools._convert_call_tool_result(result, thread_id="t1", user_id="u1")
 
-        # 占地 URI 将整体请求数据嵌入:不得将它嵌入可被模
-        # 式所见的文字中，也不得在内部 resource_links
-        # 设置出检查站。 占地者是无克通位置的活字。
+        # 占地 URI 将整体请求数据嵌入:不得将它嵌入可被模式所见的文字中，也不得在内部 resource_links 设置出检查点。 占地者是无克通位置的活字。
         assert content[0]["type"] == "text"
         assert content[0]["text"] == "[Resource: report (application/pdf)]"
         assert content[1]["type"] == "text"
@@ -1192,9 +1189,7 @@ class TestConvertCallToolResultRewrites:
         with _patch_paths(paths):
             content, artifact = mcp_tools._convert_call_tool_result(result, thread_id="t1", user_id="u1")
 
-        # A ``blob:`` URI 命名了浏览器-本地
-        # 对象没有任何其他可以被忽略的:比如 ``data:``
-        # 它从未进入过检查站状态，占位符没有带位置段。
+        # A ``blob:`` URI 命名了浏览器-本地对象没有任何其他可以被忽略的:比如 ``data:`` 它从未进入过检查点状态，占位符没有带位置段。
         assert content[0]["type"] == "text"
         assert content[0]["text"] == "[Resource: report (application/pdf)]"
         assert all("blob:" not in block.get("text", "") for block in content)

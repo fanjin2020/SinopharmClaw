@@ -140,18 +140,18 @@ async def test_capture_workspace_snapshot_cancelled_handoff_leaks_no_text_cache(
     def _blocking_mkdtemp(*args: Any, **kwargs: Any) -> str:
         created = real_mkdtemp(*args, **kwargs)  # 目录现在真的存在了
         entered.set()
-        release.wait(timeout=5)  # 将工人停在中间， 持有结果
+        release.wait(timeout=5)  # 将后台任务停在中间， 持有结果
         return created
 
     monkeypatch.setattr(recorder.tempfile, "mkdtemp", _blocking_mkdtemp)
 
     task = asyncio.ensure_future(recorder.capture_workspace_snapshot("t1", include_text=True))
-    await asyncio.to_thread(entered.wait, 5)  # mkdtemp 创建了目录。 工人已停放
+    await asyncio.to_thread(entered.wait, 5)  # mkdtemp 创建了目录。 后台任务已停放
     parked = await asyncio.to_thread(lambda: sorted(cache_root.glob("deerflow-workspace-changes-*")))
     assert parked, "text cache dir should exist while the worker is parked mid-handoff"
 
     task.cancel()
-    release.set()  # 使工人完成并把它的结果交给回收路径
+    release.set()  # 使后台任务完成并把它的结果交给回收路径
     with pytest.raises(asyncio.CancelledError):
         await task
 
@@ -186,24 +186,24 @@ async def test_capture_workspace_snapshot_repeated_cancellation_leaks_no_text_ca
     def _blocking_mkdtemp(*args: Any, **kwargs: Any) -> str:
         created = real_mkdtemp(*args, **kwargs)  # 目录现在真的存在了
         entered.set()
-        release.wait(timeout=5)  # 将工人停在中间， 持有结果
+        release.wait(timeout=5)  # 将后台任务停在中间， 持有结果
         return created
 
     monkeypatch.setattr(recorder.tempfile, "mkdtemp", _blocking_mkdtemp)
 
     task = asyncio.ensure_future(recorder.capture_workspace_snapshot("t1", include_text=True))
-    await asyncio.to_thread(entered.wait, 5)  # mkdtemp 创建了目录。 工人已停放
+    await asyncio.to_thread(entered.wait, 5)  # mkdtemp 创建了目录。 后台任务已停放
     parked = await asyncio.to_thread(lambda: sorted(cache_root.glob("deerflow-workspace-changes-*")))
     assert parked, "text cache dir should exist while the worker is parked mid-handoff"
 
     task.cancel()  # 取消 # 1 - > 输入回收， 等待被屏蔽的清理任务
     for _ in range(5):
-        await asyncio.sleep(0)  # 让开垦的道路到达它的等待，而工人仍然停在车站上
+        await asyncio.sleep(0)  # 让开垦的道路到达它的等待，而后台任务仍然停在车站上
     task.cancel()  # 取消土地垦区2 - > 等待
     for _ in range(5):
         await asyncio.sleep(0)
 
-    release.set()  # 工人完成。 排干清理后恢复并去除目录
+    release.set()  # 后台任务完成。 排干清理后恢复并去除目录
     with pytest.raises(asyncio.CancelledError):
         await task
 

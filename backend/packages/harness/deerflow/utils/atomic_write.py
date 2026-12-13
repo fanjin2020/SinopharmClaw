@@ -62,7 +62,7 @@ def publish_bytes_atomically(path: Path, content: bytes, *, temporary_prefix: st
     fd = os.open(temporary, flags, 0o600 if preserve_metadata_from is not None else 0o666)
     try:
         handle = os.fdopen(fd, "wb")
-        fd = None  # 文件对象现在拥有描述符。
+        fd = None  # 文件描述符已交给文件对象，关闭文件时由它一并释放。
         with handle:
             if preserve_metadata_from is not None:
                 preserve_revision_metadata(preserve_metadata_from, handle.fileno())

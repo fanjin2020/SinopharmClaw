@@ -880,7 +880,7 @@ def test_delete_thread_data_returns_generic_500_error(tmp_path):
     log_exception.assert_called_once_with("Failed to delete thread data for %s", "thread-cleanup")
 
 
-# QQ 服务器保留元数据密钥脱除QQ
+# 服务器保留元数据密钥脱除
 
 
 def test_strip_reserved_metadata_removes_user_id():
@@ -1668,7 +1668,7 @@ def test_search_threads_normalizes_legacy_unix_seconds_to_iso() -> None:
                 "metadata": {},
             },
         )
-        # 现代 ISO 弦，稍后。
+        # 现代 ISO 字符串，稍后。
         await store.aput(
             THREADS_NS,
             "modern",
@@ -1918,8 +1918,7 @@ def test_get_thread_history_fast_path_skips_runs_already_in_checkpoint_metadata(
     history_messages = response.json()[0]["values"]["messages"]
     assert history_messages[1]["additional_kwargs"]["turn_duration"] == 4
     assert history_messages[3]["additional_kwargs"]["turn_duration"] == 6
-    # 失踪 ID 者经过一次检查后才能得到答复，并在被录
-    # 取后得到一次检查。已经迁移 ID 者不在两次检查中。
+    # 失踪 ID 者经过一次检查后才能得到答复，并在被受理后得到一次检查。已经迁移 ID 者不在两次检查中。
     assert lookup_calls == [{"ai-2"}, {"ai-2"}]
 
 
@@ -3683,7 +3682,7 @@ def test_branch_copies_union_typed_reducer_channels_as_plain_values(monkeypatch,
     """
     branch_values = _branch_union_channel_thread(monkeypatch, mode)
 
-    # 准确的崩溃形状来自 #4380: 下标复制的频道值。
+    # 准确的崩溃形状来自 #4380: 下标复制的通道值。
     assert branch_values["goal"]["objective"] == "ship the fix"
     assert branch_values["todos"] == [{"content": "write tests", "status": "pending"}]
     assert not any(isinstance(value, Overwrite) for value in branch_values.values())
@@ -4220,7 +4219,7 @@ def test_branch_thread_from_historical_turn_skips_workspace_clone(tmp_path) -> N
     assert not target_user_data.exists()
 
 
-# ── 元数据过滤器校验时间 API 边界 QQ
+# ── 元数据过滤器校验时间 API 边界
 
 
 def test_search_threads_rejects_invalid_key_at_api_boundary() -> None:

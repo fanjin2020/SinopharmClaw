@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// QQ 用户计划( 唯一的真理来源) @ @ info
+// 用户计划( 唯一的真理来源) @ @ info
 
 export const userSchema = z.object({
   id: z.string(),
@@ -33,7 +33,7 @@ export type User = Omit<z.infer<typeof userSchema>, "oauth_provider"> & {
   oauth_provider?: string | null;
 };
 
-// ── SSR 校正结果( 标记的结合) QQ
+// ── SSR 校正结果( 标记的结合)
 
 export type AuthResult =
   | { tag: "authenticated"; user: User }
@@ -74,7 +74,7 @@ export function currentReturnPath(): string {
  */
 export const ACCOUNT_DISABLED_LOGIN_URL = "/login?error=account_disabled";
 
-// 后端错误反应解析 QQ
+// 后端错误反应解析
 
 const AUTH_ERROR_CODES = [
   "invalid_credentials",

@@ -23,9 +23,7 @@ describe("hasPermission", () => {
   });
 
   it("treats an absent permissions field as permissive (pre-Phase-4 backend)", () => {
-    // 混合式的旧后端/新前端部署决不能隐藏
-    // 呼叫者仍然能执行的行动——网关路线卫士
-    // 停留在执法点， UI 战地只是咨询。
+    // 混合式的旧后端/新前端部署决不能隐藏调用方仍然能执行的行动——网关路线卫士停留在执法点， UI 战地只是咨询。
     expect(hasPermission({}, PERMISSIONS.RUNS_CANCEL)).toBe(true);
   });
 

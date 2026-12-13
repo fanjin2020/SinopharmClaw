@@ -471,8 +471,7 @@ async def test_global_concurrency_and_owner_admission_caps(plugin):
     first = await plugin[1]["launch"]({"request_id": "first", "script": script}, context(runs))
     await asyncio.wait_for(runs.entered.wait(), 5)
     second = await plugin[1]["launch"]({"request_id": "second", "script": script}, context(runs, "bob"))
-    # 等待第二工作流程持续排队步骤，然后坚持
-    # 共享槽阻止录取(并非只限时间并发断言).
+    # 等待第二工作流程持续排队步骤，然后坚持共享槽阻止受理(并非只限时间并发断言).
     async with asyncio.timeout(5):
         while not (await plugin[1]["get"]({"run_id": second["run_id"]}, context(runs, "bob")))["steps"]:
             await asyncio.sleep(0.002)
@@ -573,7 +572,7 @@ async def test_pending_agent_wait_does_not_consume_worker_turns(plugin, monkeypa
     runs.release.set()
     final = await done(plugin, result["run_id"])
     assert final["status"] == "completed", final
-    # 不得在每次投票间隔期间都到工人身边等。
+    # 不得在每次投票间隔期间都到后台任务身边等。
     assert len(sent) <= 5, len(sent)
 
 

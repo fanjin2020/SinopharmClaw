@@ -271,7 +271,7 @@ def test_aio_sandbox_glob_include_dirs_filters_nested_ignored(monkeypatch) -> No
                 files=[
                     SimpleNamespace(name="src", path="/mnt/workspace/src"),
                     SimpleNamespace(name="node_modules", path="/mnt/workspace/node_modules"),
-                    # 儿童为 node_modules ——应经过 should_ignore_path 过滤。
+                    # 子节点为 node_modules ——应经过 should_ignore_path 过滤。
                     SimpleNamespace(name="lib", path="/mnt/workspace/node_modules/lib"),
                 ]
             )

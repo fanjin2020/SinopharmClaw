@@ -101,7 +101,7 @@ async def test_step_limit_wait_error_keeps_the_stream_frame_name(wait_client):
 
     response = await state.client.runs.wait("thread-1", "lead_agent", input={"messages": []}, raise_error=False)
     assert response["__error__"] == {"error": "GraphRecursionError", "message": _STEP_LIMIT_ERROR}
-    # IM 频道从 SDK 的特例文本读取名称。
+    # IM 通道从 SDK 的特例文本读取名称。
     with pytest.raises(Exception, match=r"^GraphRecursionError: The run stopped at its step limit"):
         await state.client.runs.wait("thread-1", "lead_agent", input={"messages": []})
 

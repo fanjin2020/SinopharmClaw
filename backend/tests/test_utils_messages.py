@@ -58,7 +58,7 @@ def test_text_attribute_fallback_only_when_enabled():
 
 
 def test_empty_string_content_is_not_overridden_by_fallback():
-    # 空弦内容与 stra 分支相匹配并战胜回退。
+    # 空字符串内容与 stra 分支相匹配并战胜回退。
     msg = SimpleNamespace(content="", text="from-attr")
     assert message_to_text(msg, text_attribute_fallback=True) == ""
 

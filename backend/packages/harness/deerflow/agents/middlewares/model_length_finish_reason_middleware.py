@@ -83,8 +83,7 @@ class ModelLengthFinishReasonMiddleware(AgentMiddleware[AgentState]):
     def __init__(self, detectors: list[ModelLengthTerminationDetector] | None = None) -> None:
         super().__init__()
         self._detectors: list[ModelLengthTerminationDetector] = list(detectors) if detectors else default_detectors()
-        # 运行返回后由子智能体执行器所消耗。
-        # 由于铅链共享实例从未消耗过而被限制。
+        # 运行返回后由子智能体执行器所消耗。 由于主链共享实例从未消耗过而被限制。
         self._lock = threading.Lock()
         self._stop_reason: BoundedDict[str | None, str] = BoundedDict(1000)
 

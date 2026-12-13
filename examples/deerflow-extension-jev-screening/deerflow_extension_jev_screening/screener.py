@@ -303,8 +303,7 @@ class ScreeningMiddleware(AgentMiddleware):
         try:
             asyncio.get_running_loop()
         except RuntimeError:
-            # LangGraph 运行同步工具调用工人情况会话
-            # 而不带环，所以Aync分类器可以运行到这里完成。
+            # 同步工具在独立工作线程中执行，线程内没有运行中的事件循环。
             flagged = asyncio.run(self._flagged_call_ids(result))
         else:
             # 直接呼吁活动启动会话不得阻碍这一循环;

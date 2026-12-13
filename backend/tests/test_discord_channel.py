@@ -84,7 +84,7 @@ def test_discord_thread_mapping_persists_across_restart(tmp_path) -> None:
     assert store_path.exists()
     assert json.loads(store_path.read_text()) == {"chan-1": "thread-1"}
 
-    # 重启:全新的频道实例读取同一份文件。
+    # 重启:全新的通道实例读取同一份文件。
     second = DiscordChannel(bus=MessageBus(), config={"bot_token": "token"})
     second._thread_store_path = store_path
     second._active_threads.clear()
@@ -101,9 +101,7 @@ async def test_discord_stop_flushes_thread_mappings(tmp_path) -> None:
     most recent mapping survives a hard shutdown."""
     channel = DiscordChannel(bus=MessageBus(), config={"bot_token": "token"})
     channel._thread_store_path = tmp_path / "discord_threads.json"
-    # stop() 仅在负载标记了内嵌地图权威( 见
-    # DiscordChannel._thread_store_loadd);
-    # 模拟正常的启动后状态(), 这样可以练习冲出， 而不是守护。
+    # stop() 仅在负载标记了内嵌地图权威( 见 DiscordChannel._thread_store_loadd); 模拟正常的启动后状态(), 这样可以练习写回， 而不是守护。
     channel._thread_store_loaded = True
     # 最小关闭上下文:没有直播客户端/浏览/线程可以拆卸。
     channel._discord_loop = None
@@ -143,7 +141,7 @@ async def test_discord_stop_does_not_clobber_store_before_load(tmp_path) -> None
 
     await channel.stop()
 
-    # 原已存在的地图保存完好:没有什么东西被冲出。
+    # 原已存在的地图保存完好:没有什么东西被写回。
     assert json.loads(store_path.read_text()) == {"chan-9": "thread-9"}
 
 

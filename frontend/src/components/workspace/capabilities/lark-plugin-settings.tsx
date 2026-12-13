@@ -174,8 +174,7 @@ function LarkIntegrationCard() {
     install.isPending;
   const credentialsConfigured = data?.auth.status === "authenticated";
   const isConnected = credentialsConfigured && data?.auth.verified === true;
-  // 沙盒-跑时准备行仅在沙箱实际运行"克力"
-  // AIO /"提供"模式报告非"无"模式时才适用。
+  // 沙箱-跑时准备行仅在沙箱实际运行"克力" AIO /"提供"模式报告非"无"模式时才适用。
   const showSandboxRuntime = !!data && data.sandbox_runtime_mode !== "none";
   const trimmedCustomAuthScope = customAuthScope.trim();
   const hasAdditionalPermissionRequest =

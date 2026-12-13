@@ -75,11 +75,8 @@ logger = logging.getLogger(__name__)
 
 _BOOTSTRAP_SKILL_NAMES = {"bootstrap"}
 
-# 收发消息来自无信外评论员(任何人在 a GitHub 仓
-# 库等) 上),因此其运行环境对于像 ``update_agent``
-# 这样的被管理的工具来说不安全的频道。 相应的
-# 闸口位于: `_make_lead_agent`; 频道
-# 名称本身被被: ``run_context`` 所覆盖。
+# 收发消息来自无信外评论员(任何人在 a GitHub 仓库等) 上),因此其运行环境对于像 ``update_agent`` 这样的被管理的工具来说不安全的通道。 相应的闸口位于:
+# `_make_lead_agent`; 通道名称本身被被: ``run_context`` 所覆盖。
 # ``ChannelManager._resolve_run_params``.
 _WEBHOOK_CHANNELS: frozenset[str] = frozenset({"github"})
 
@@ -472,8 +469,7 @@ Being proactive with task management demonstrates thoroughness and ensures all r
 # 新 TitleMiddleware 后 ViewImageMiddleware 应在 ClarificationMiddleware
 # 前，在 LLM 后 ToolErrorHandlingMiddleware 在
 # ClarificationMiddleware 前，将工具例外转换为 ToolMessages 后，即应注入图像细节。
-# ModelContentCompatibilityMiddleware 在请求视图中将模型-兼容 URL 内容块进行消毒。
-# 在结尾附近注册，以便看到近最后的电文清单 ClarificationMiddleware 在模型调用后最后应截取澄清请求
+# 发送给模型前处理其不支持的 URL 内容块，保留会话中原始消息。
 def _run_limit_middlewares(app_config: AppConfig) -> list[AgentMiddleware]:
     """普通运行、草稿和人力查询共用部署方配置的重复调用与令牌预算限制。"""
     limits: list[AgentMiddleware] = []
@@ -559,13 +555,10 @@ def build_middlewares(
     if authorization_provider is not None:
         runtime_middleware_kwargs["authorization_provider"] = authorization_provider
     if skill_authorization is not None:
-        # 与运行时链 ToolErrorHandlingMiddleware
-        # 共享，将技能文件加载的印章盖入
-        # 同一技能上:激活决定激活中间软件强制用于斜线命令。
+        # 运行时与工具错误处理中间件共用这份技能目录，避免对同一份技能文件作出不同判断。
         runtime_middleware_kwargs["skill_authorization"] = skill_authorization
     if user_id is not None:
-        # ToolErrorHandlingMiddleware 通过激活
-        # /政策中间软件使用的同一用户范围登记册，使技能阅读路径具有可读性。
+        # 按当前用户的技能路径解析读取目标，只有通过校验的文件才能记为已加载。
         runtime_middleware_kwargs["user_id"] = user_id
     if authorization_provider is not None and deferred_setup is not None:
         runtime_middleware_kwargs["deferred_setup"] = deferred_setup
@@ -578,8 +571,7 @@ def build_middlewares(
 
         middlewares.insert(0, ChatHistoryWindowMiddleware(preferences.chat_history_turns))
 
-    # 总是将当前日期(和可选的记忆)作为"系统重现器"注入到第一个
-    # HumanMessage,使系统能及时被完全静态地用于前缀-切换再利用。
+    # 把当前日期和已启用的记忆放入首条用户消息的系统提醒。
     from deerflow.agents.middlewares.dynamic_context_middleware import DynamicContextMiddleware
 
     middlewares.append(
@@ -590,9 +582,9 @@ def build_middlewares(
         )
     )
 
-    # 用户开始转弯时， 确定装入一个满 SKILL.md
+    # 用户在消息开头通过斜杠命令选择技能时，直接读取对应的 SKILL.md。
     # /skill-name. This keeps the base system prompt metadata-only while giving
-    # 用户激活的优先权明显高于模型侧关联性猜想。
+    # 显式选择优先于模型根据描述推断的相关性。
     from deerflow.agents.middlewares.skill_activation_middleware import SkillActivationMiddleware
 
     slash_source_owner_token = secrets.token_urlsafe(24)
@@ -607,17 +599,13 @@ def build_middlewares(
         )
     )
 
-    # 在每个内结果变压器运行后， 注意最后命令
-    # tool_search。 工具包最外在，
-    # 因此必须在下面的推迟过滤器之前注册。
+    # 在内层中间件完成转换后读取工具检索的最终结果，避免记录中间状态。
     if deferred_setup is not None and deferred_setup.deferred_names:
         from deerflow.agents.middlewares.tool_promotion_audit_middleware import DeferredToolPromotionAuditMiddleware
 
         middlewares.append(DeferredToolPromotionAuditMiddleware(deferred_setup.deferred_names, deferred_setup.catalog_hash))
 
-    # 在汇总之前先抓完成的任务代表团和装入的技
-    # 能文件可以压缩，然后再将可持久上下文的
-    # 通道(摘要+分类账+技能)注入模型调用。
+    # 压缩上下文前先记录已经完成的委派任务和已加载技能，防止摘要丢失执行依据。
     from deerflow.agents.middlewares.durable_context_middleware import DurableContextMiddleware
 
     middlewares.append(
@@ -627,15 +615,13 @@ def build_middlewares(
             inject_tool_artifacts=resolved_app_config.tool_artifacts.enabled and resolved_app_config.tool_artifacts.inject_model_context,
             task_continuity_enabled=getattr(getattr(resolved_app_config, "task_continuity", None), "enabled", False) is True,
             pii_redaction_config=getattr(resolved_app_config, "pii_redaction", None),
-            # 已渲染的"主动技能"提醒隐藏了
-            # 否认的提供方条目。决定由共享
-            # 链符下激活的中间软件每步发布。
+            # 当前技能提示只展示授权服务允许的项目。
             skill_authorization=skill_authorization,
             entry_decisions_owner_token=slash_source_owner_token,
         )
     )
 
-    # 如果启用， 则添加总和中间软件
+    # 按部署配置决定是否启用历史消息摘要。
     summarization_middleware = _create_summarization_middleware(
         app_config=resolved_app_config,
         run_model_name=model_name,
@@ -701,9 +687,7 @@ def build_middlewares(
         middlewares.append(mcp_routing_middleware)
 
     # 隐藏模型绑定的延迟工具计划，直到 tool_search 推广。
-    # 被推迟的铅集 + 分类散列出自全建行 MCP 目录。
-    # Skill `allowed-tools` 仅
-    # 兼容性元数据。 智能体组装/执行授权拥有许可上限。
+    # 被推迟的主集 + 分类散列出自全建行 MCP 目录。 Skill `allowed-tools` 仅兼容性元数据。 智能体组装/执行授权拥有许可上限。
     if deferred_setup is not None and deferred_setup.deferred_names:
         from deerflow.agents.middlewares.deferred_tool_filter_middleware import DeferredToolFilterMiddleware
 
@@ -782,9 +766,7 @@ def build_middlewares(
     middlewares.append(ClarificationMiddleware())
 
     # 扩展贡献仅在全堆存在后在此合并。
-    # 内部 build_lead_runtime_middlewares
-    # ()将 MODEL_PHYSICAL 捐款置于上文
-    # 所附的铅特有中间件之上，从而改变“最后要求”对观察员的意义。
+    # 内部 build_lead_runtime_middlewares ()将 MODEL_PHYSICAL 捐款置于上文所附的主特有中间件之上，从而改变“最后要求”对观察员的意义。
     from deerflow_extension_api import AgentScope
 
     from deerflow.extensions.stack import compose_with_extensions
@@ -856,14 +838,9 @@ def assemble_lead_agent(
     runtime_app_config = app_config or runtime_config.get("app_config")
     if not isinstance(runtime_app_config, AppConfig):
         runtime_app_config = get_app_config()
-    # 模式选择优先级， 由 test_checkpoint_mode.py 来决定:
-    # - 第一次冻结:app配置拥有进程模式。客户端提供
-    #   的可配置密钥被忽略，因此一个直接 LangGraph
-    #   请求无法重新配置(或崩溃)一个新进程。
-    # - 一旦被冻结:内部注入的密钥(运行工人 / 网关)或app配置必须
-    #   匹配被冻结模式。 ``freeze_checkpoint_channel_mode``
-    #   任何不匹配时都无法关闭，因此无论是被伪造的
-    #   密钥还是 config.yaml 更改都不能默默地重新配置过程。
+    # 检查点模式的优先级由 test_checkpoint_mode.py 覆盖。
+    # 首次初始化以应用配置为准，忽略客户端提交的同名配置。
+    # 进程已选定模式后，网关或工作进程注入的模式必须与之相符。
     frozen_mode = frozen_checkpoint_channel_mode()
     if frozen_mode is None:
         requested_mode = runtime_app_config.database.checkpoint_channel_mode
@@ -873,9 +850,7 @@ def assemble_lead_agent(
             runtime_app_config.database.checkpoint_channel_mode,
         )
     mode = freeze_checkpoint_channel_mode(requested_mode)
-    # 即时快取会随模式而行:重启-需要，从app
-    # 配置中被冻结，故意不能客户端-可插入
-    # (伪造的可配置密钥也不得再编译频道表).
+    # 快照间隔与检查点模式一起固定，修改后需要重启进程。
     freeze_checkpoint_snapshot_frequency(runtime_app_config.database.checkpoint_delta.snapshot_frequency)
     inject_checkpoint_mode(config, mode)
     return _assemble_lead_agent(config, app_config=runtime_app_config)
@@ -971,7 +946,7 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
         resolved_app_config.database.checkpoint_channel_mode,
     )
 
-    # 解决每个用户扫描的工厂输入的权威性身份。
+    # 所有按用户隔离的目录和运行能力共用同一份已验证身份。
     # 智能体服务器的预留的认证字段战胜了普通客户端提供的上下文/可
     # 配置值。嵌入式网关路径使用 context.user_id.
     from deerflow.runtime.user_context import resolve_config_user_id
@@ -992,7 +967,7 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
     max_total_subagents = effective_total_subagents_per_run(cfg.get("max_total_subagents"), resolved_app_config)
     interaction_policy = resolve_run_interaction_policy(config)
     non_interactive = not interaction_policy.allows_clarification
-    # 现场主机能力从来不来自检查站的可配置数据。
+    # 现场主机能力从来不来自检查点的可配置数据。
     runtime_context = config.get("context")
     scheduler_capability = runtime_context.get(SCHEDULER_CAPABILITY_CONTEXT_KEY) if isinstance(runtime_context, Mapping) else None
     if is_bootstrap or cfg.get("is_subagent") or not is_scheduler_capability(scheduler_capability) or scheduler_capability.mode != interaction_policy.mode.value:
@@ -1007,8 +982,7 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
     # 与轻量级 AgentConfig -由调用器-级别
     # 子智能体前所限制的集成体所使用形状物体保持相容性。
     allowed_subagents = getattr(agent_config, "allowed_subagents", None) if agent_config is not None else None
-    # 请求切换可能禁用授权， 但绝对不能扩大服务器
-    # 侧自定义代理政策。 明确的空列表是难以否认的。
+    # 请求可以关闭任务委派，但不能放宽服务端为该智能体设置的限制。
     subagent_enabled = bool(not is_restricted_run and requested_subagent_enabled and allowed_subagents != [])
     config.setdefault("configurable", {})["subagent_enabled"] = subagent_enabled
     if isinstance(config.get("context"), dict):
@@ -1019,26 +993,14 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
     else:
         available_skills = set() if is_bootstrap_draft else _available_skill_names(agent_config, is_bootstrap)
 
-    # 阶段3:执行技能授权(Layer 1) 过滤技能授权列表，通过提供方的
-    # "技能"政策，所以被拒绝的技能永远不会出现在 < skill_index
-    # >,永远不能出现 describe_skill 'd,也不能被斜线激
-    # 活 SkillActivationMiddleware 检查此套。当授权
-    # 被禁用时，这是禁用 ``available_skills=None``
-    # 表示“没有代理级许可列表”(所有允许的技能);在这种情况下，
-    # 授权仍然通过 filter_resources 加以限制。解密
-    # 的提供者/主被线接入 ``SkillActivationMiddleware``,
-    # 因此明确激活将额外执行
-    # ``skill:activate`` 行动范围的决定(可见!=激活用于定制)
-    # 提供方 ).
+    # 先按智能体绑定清单缩小技能范围，再按当前用户的发现权限过滤。
+    # 未指定清单时，所有已启用技能仍须经过授权服务过滤。
+    # 最终可见范围受当前授权提供方约束。
     from deerflow.authz.skill_filter import filter_available_skills_by_authorization, resolve_skill_authorization, skill_activation_allowed
 
     skill_authorization = resolve_skill_authorization(cfg, resolved_app_config)
-    # 通过缓存目录加载器解决过滤器的候选名称，而不是让过滤器重
-    # 新扫描存储:下面的启用技能负载
-    # ``_load_enabled_available_skills`` 使用相同
-    # 的自定义身份缓存，所以当缓存冷却而温暖时没有技能行走时，
-    # 一个建筑支付一个技能树行走的费用——过滤器自己未加载回退
-    # 双倍付之于每块地(特别是成本为 NFS / CSI 根地上).
+    # 复用缓存的技能目录，让权限过滤和提示词构建使用同一组候选。
+    # 避免每次组装都重复扫描共享盘上的技能目录。
     candidate_skill_names = None
     if available_skills is None and skill_authorization is not None:
         try:
@@ -1047,8 +1009,7 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
             candidate_skill_names = [s.name for s in get_enabled_skills_for_config(resolved_app_config, user_id=resolved_user_id)]
         except Exception:
             logger.warning("Failed to pre-load enabled skills for authorization candidates", exc_info=True)
-            # 离开 None:过滤器解决了候选人本身，
-            # 并在解析也失败时应用其已失效的语义。
+            # 目录加载失败时交给授权过滤器按自身的拒绝策略处理。
 
     available_skills = filter_available_skills_by_authorization(
         available_skills,
@@ -1058,23 +1019,21 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
         candidate_skill_names=candidate_skill_names,
         authorization=skill_authorization,
     )
-    # 自定义智能体模型从智能体配置( 如果有),或 None 允许 _resolve_model_name 选择默认值
+    # 智能体未指定模型时，由模型解析函数按默认配置选择。
     agent_model_name = agent_config.model if agent_config and agent_config.model else None
 
-    # 思考/推理优先:请求 > 自定义智能体默认 > 运行时默认( 问题) #4336。见
-    # ``_resolve_runtime_option`` 用于 falsy-vs-unset 的
+    # 思考模式和推理强度依次采用请求值、智能体默认值、运行时默认值。
     # handling.
     agent_thinking = getattr(agent_config, "thinking_enabled", None) if agent_config else None
     agent_reasoning = getattr(agent_config, "reasoning_effort", None) if agent_config else None
     thinking_enabled = bool(_resolve_runtime_option(cfg, "thinking_enabled", agent_thinking, True))
     reasoning_effort = _resolve_runtime_option(cfg, "reasoning_effort", agent_reasoning, None)
 
-    # 被解析的模型剖面(问题#4336)上层的活性剂采样覆盖(温度
-    # / max_tokens ). None 当智能体设置为无。
+    # 智能体配置的采样参数只覆盖当前选定模型的对应字段。
     agent_model_settings = getattr(agent_config, "model_settings", None) if agent_config else None
     agent_model_overrides = agent_model_settings.model_dump(exclude_none=True) if agent_model_settings else None
 
-    # 模型名称依次采用请求参数、智能体配置和全局默认值，遇到未知名称时回退。
+    # 优先使用请求指定的模型，其次读取智能体配置，最后使用全局默认模型。
     model_name = _resolve_model_name(requested_model_name or agent_model_name, app_config=resolved_app_config)
 
     # 阶段3:执行模式:使用授权。 拒绝时，返回到第一个允许的模
@@ -1164,10 +1123,8 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
         }
     )
 
-    # 弹出追踪在图表引用根的回调， 所以是一个单 LangGraph 运行生成一个带有所有
-    # 节点的微量 / LLM / 工具调用孩子们的身后， AND 兰福斯的处理者看到了
-    # ``on_chain_start(parent_run_id=None)`` 并且实际上
-    # 传播 ``langfuse_session_id`` / ``langfuse_user_id``
+    # 弹出追踪在图表引用根的回调， 所以是一个单 LangGraph 运行生成一个带有所有节点的微量 / LLM / 工具调用子图们的身后， AND 兰福斯的处理者看到了
+    # ``on_chain_start(parent_run_id=None)`` 并且实际上传播 ``langfuse_session_id`` / ``langfuse_user_id``
     # 从 ``config["metadata"]`` 中。没有根级附件，则
     # 模型是嵌入式观测和接取式条纹 ``langfuse_*`` 键。
     tracing_callbacks = build_tracing_callbacks()
@@ -1208,6 +1165,10 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
                 from deerflow.agents.lead_agent.prompt import load_bound_skill_guidance
 
                 allowed_skills = {name for name in available_skills if skill_activation_allowed(skill_authorization, name)}
+                selection = getattr(profile_reader, "__dict__", {}).get("dispatch_selection")
+                if selection is not None:
+                    # 调度只缩小技能范围。先求交集再读文件，避免无关正文占用上下文额度。
+                    allowed_skills &= {selection.skill} if selection.skill else set()
                 enabled_skills, documents, oversized = load_bound_skill_guidance(
                     allowed_skills,
                     app_config=resolved_app_config,
@@ -1275,17 +1236,15 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
 
     enabled_skills = _load_enabled_available_skills(available_skills, app_config=resolved_app_config, user_id=resolved_user_id)
 
-    # 构建技能搜索设置(被延迟的技能发现).
-    # 由 skills.deferred_discovery 控制——独立于 tool_search.
+    # 准备按需检索技能所需的索引和工具。
+    # 技能延迟发现由 skills.deferred_discovery 控制，独立于其他工具的发现策略。
     from deerflow.skills.describe import build_skill_search_setup
 
     skill_search_enabled = resolved_app_config.skills.deferred_discovery
     container_base_path = resolved_app_config.skills.container_path
 
     if is_bootstrap:
-        # 特殊靴子智能体，初始定制的最小快取智能体
-        # 创建流程保留有意缩小的靴子陷阱技能智能体创
-        # 建在习惯存在之前仍具有决定性意义智能体。
+        # 初始化智能体使用精简提示词，只负责协助用户创建自定义智能体。
         bootstrap_skills = [s for s in enabled_skills if s.name in _BOOTSTRAP_SKILL_NAMES]
         skill_setup = build_skill_search_setup(
             bootstrap_skills,
@@ -1324,11 +1283,7 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
             config,
             model_name=model_name,
             agent_name=agent_name,
-            # 授权过滤的靴子套装，而不是原始的
-            # _BOOTSTRAP_SKILL_NAMES:当政策否认"
-            # 被包"时，这是一个空的套装，激活的中件的会籍
-            # 门将它视为"没有技能的动作可操作"(生的{"被
-            # 包"),会重新承认被剥夺的技能来被斜线活化。
+            # 中间件只能接收经过授权过滤的初始化技能，避免斜杠命令激活已被移除的项目。
             available_skills=available_skills,
             memory_enabled=memory_enabled,
             owns_agent_skill_projection=False,
@@ -1351,19 +1306,13 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
             subagent_enabled=subagent_enabled,
             max_concurrent_subagents=max_concurrent_subagents,
             max_total_subagents=max_total_subagents,
-            # 与上面 build_middlewares
-            # 相同的过滤器。
-            # 遗留的快速路径也参考它,
+            # 构建提示词时也使用同一组授权结果，避免展示用户不能调用的技能。
             available_skills=available_skills,
             app_config=resolved_app_config,
             deferred_names=setup.deferred_names,
             user_id=resolved_user_id,
-            # 保存( 可能空的) 索引， 当延迟发现时:
-            # 将空的设定转换为 None 将进入遗
-            # 留的全元数据提示，它重新装入存储中所有启用
-            # 的技能，并重新发布被否定的技能。当延迟发
-            # 现被关闭时， None 保持遗迹的渲染和
-            # 上面的过滤器 available_skills 已经把它空出，以表示
+            # 按需发现模式下，即使检索结果为空也要保留空索引。传入 None 会触发旧的加载流程。
+            # 上面的可用清单已经过权限过滤，应保留显式禁用的结果。
             # denial.
             skill_names=skill_setup.skill_names if skill_search_enabled else None,
             allowed_subagents=allowed_subagents,
@@ -1416,7 +1365,7 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
             },
         )
 
-    # 自定义智能体可以更新自己的 SOUL.md / 配置通过 update_agent.
+    # 自定义智能体可通过 update_agent 修改自己的 SOUL.md 和配置。
     # 默认智能体(否 agent_name ) 不见此工具。
     # 从代理可用的技能构建技能搜索设置。 相同的许可列表
     # 由运行时政策解析器执行， 因此 describe_skill
@@ -1428,18 +1377,14 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
         skill_authorization=skill_authorization,
     )
     #
-    # 由 Webhook 频道所触发的运行 ``update_agent``
-    # 的不守旧(目前只有 ``github`` ) Webhook
-    # 提示来自任意的外部评论家——任何人只要能在配置的仓库和类型
-    # ``@<bot>`` 上张贴，就可以清除触发门。 在那里曝光工具
-    # 让评论家有一个变异智能体的路径 ``tool_groups``.
+    # 由 Webhook 通道所触发的运行 ``update_agent`` 的不守旧(目前只有 ``github`` ) Webhook
+    # 提示来自任意的外部评论家——任何人只要能在配置的仓库和类型 ``@<bot>`` 上张贴，就可以清除触发门。 在那里曝光工具让评论家有一个变异智能体的路径 ``tool_groups``.
     # / ``SOUL.md`` / ``model``, and the change persists for every
     # 自动调试属于操作员信任的表面(聊天 UI, HTTP,
     # API ),而不是 Webhook 扇出。
     #
-    # 频道名称被 ``run_context`` 所通通
-    # ``ChannelManager._resolve_run_params``;靴子和直接
-    # 引用使其不设，所以 ``update_agent`` 在那里仍然可用。
+    # 通道名称被 ``run_context`` 所通通 ``ChannelManager._resolve_run_params``;初始化和直接引用使其不设，所以
+    # ``update_agent`` 在那里仍然可用。
     channel_name = cfg.get("channel_name")
     is_webhook_channel = channel_name in _WEBHOOK_CHANNELS
     extra_tools = [update_agent] if agent_name and not is_webhook_channel else []

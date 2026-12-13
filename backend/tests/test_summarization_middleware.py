@@ -1515,7 +1515,7 @@ def test_factory_fraction_only_trigger_degrades_to_manual_compaction_only(monkey
     with caplog.at_level("WARNING", logger="deerflow.agents.middlewares.summarization_middleware"):
         middleware = create_summarization_middleware(app_config=cfg, run_model_name="models0", keep=("messages", 2))
 
-    assert middleware is not None  # 退化、未起 -- -- 或未残疾
+    assert middleware is not None  # 退化、未起 -- -- 或未禁用
     assert "context_window" in caplog.text  # 警告名称固定
     assert "Manual compaction" in caplog.text  # 说手动 /compact 仍然有效
     result = middleware.compact_state({"messages": _messages()}, _runtime(), force=True)

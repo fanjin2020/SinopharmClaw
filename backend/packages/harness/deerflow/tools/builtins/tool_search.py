@@ -205,7 +205,7 @@ def _catalog_regex_score(compiled: regex.Pattern[str], t: BaseTool, deadline: fl
     return count
 
 
-# QQ 设置/ 工具QQ
+# 设置/ 工具
 
 
 @dataclass(frozen=True)

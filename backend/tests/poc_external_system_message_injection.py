@@ -364,7 +364,7 @@ def _configuration() -> tuple[str, str, float, str]:
 def _report_turn(label: str, run: dict[str, Any], answer: str) -> None:
     print(f"\n{label}: HTTP {run['http_status']}")
     print(f"Marker is exact last line: {last_line_is_marker(answer)}")
-    # 仅进行合成测试，从未完成过检查站/历史或凭据。
+    # 仅进行合成测试，从未完成过检查点/历史或凭据。
     print(answer)
 
 

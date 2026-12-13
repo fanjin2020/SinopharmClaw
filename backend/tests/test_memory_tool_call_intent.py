@@ -90,7 +90,7 @@ def test_deermem_queue_contains_only_user_and_final_response(tmp_path: Path, mon
             assert context.messages == [messages[0], messages[-1]]
             assert (context.thread_id, context.user_id, context.agent_name) == ("thread-1", "alice", "deployment-agent")
         else:
-            # 试图打电话不是提取所需的助理答复。
+            # 试图调用不是提取所需的助理答复。
             assert contexts == []
         assert messages_to_dict(messages) == original
     finally:

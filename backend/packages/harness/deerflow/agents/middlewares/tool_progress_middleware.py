@@ -358,7 +358,7 @@ class ToolProgressMiddleware(AgentMiddleware[AgentState]):
             )
 
     # ------------------------------------------------------------------
-    # 国库(电话员锁住)
+    # 国库(调用员锁住)
 
     def _get_state(self, thread_id: str, tool_name: str) -> ToolPhaseState:
         if thread_id not in self._phase_states:

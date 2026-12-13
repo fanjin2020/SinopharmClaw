@@ -387,7 +387,7 @@ async def test_caller_sandbox_deny_applies_to_every_file_spelling(env, monkeypat
             provider=AuthorizationProviderConfig(use="deerflow.authz.rbac:RbacAuthorizationProvider", config={"roles": {"member": {"sandbox": {"allow": False}}}}),
         )
     )
-    # 嵌入式呼叫者可以有不同于全球进程的政策。
+    # 嵌入式调用方可以有不同于全球进程的政策。
     monkeypatch.setattr("deerflow.sandbox.tools.safe_app_config", lambda: None)
     authorize = AsyncMock(wraps=sandbox_authz.authorize_sandbox_execution_async)
     acquire = Mock(wraps=env.provider.acquire)

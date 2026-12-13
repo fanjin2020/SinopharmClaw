@@ -165,7 +165,7 @@ function detailRequests() {
 }
 
 // 保持组件，查询钩，报告渲染器和引用对话框的真实性。
-// 只有 HTTP 的边界和无关的工人能力被替换。
+// 只有 HTTP 的边界和无关的后台任务能力被替换。
 describe("stored batch result review", () => {
   it("refreshes an open terminal detail after an external retry and completion", async () => {
     compactItem = { ...item, status: "failed", error: "Previous failure" };

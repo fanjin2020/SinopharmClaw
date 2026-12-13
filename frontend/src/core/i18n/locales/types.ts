@@ -1369,7 +1369,7 @@ export interface Translations {
     unreadLabelWithOrigin: string;
     origin: {
       schedule: string;
-      /** "从{提供方}}",为一 IM 频道会话。 `provider` 已经本地化了。 */
+      /** "从{提供方}}",为一 IM 通道会话。 `provider` 已经本地化了。 */
       fromProvider: (provider: string) => string;
       github: string;
       extension: string;

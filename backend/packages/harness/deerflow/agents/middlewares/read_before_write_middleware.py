@@ -64,7 +64,7 @@ from deerflow.sandbox.tools import (
 logger = logging.getLogger(__name__)
 
 READ_MARK_KEY = "deerflow_read_mark"
-#:被印在门口被锁的通电话错误上 ToolMessage ``{"path", "tool"}``.
+# :被印在门口被锁的通调用错误上 ToolMessage ``{"path", "tool"}``.
 WRITE_BLOCK_KEY = "deerflow_write_block"
 
 _READ_TOOLS = frozenset({"read_file"})
@@ -114,8 +114,7 @@ class _GateLock:
                 waiter: Future[None] = Future()
                 self._waiters.add(waiter)
             try:
-                # 每个呼叫者拥有它的信号，因此取消不能取消
-                # 另一个循环的服务员，或者留下最终的锁收购。
+                # 每个调用方拥有它的信号，因此取消不能取消另一个循环的服务员，或者留下最终的锁收购。
                 await asyncio.wrap_future(waiter)
             finally:
                 with self._condition:
@@ -131,8 +130,7 @@ class _GateLock:
             self._condition.notify_all()
         # 未来的回调可以安排其他事件循环的工作。 释放状
         # 态锁后通知， 并容忍同时取消服务员。 Name
-        # 唤醒大家:重新获得之前取消的呼叫者，不
-        # 得让剩下的服务员在一扇未解锁的门上入睡。
+        # 唤醒大家:重新获得之前取消的调用方，不得让剩下的服务员在一扇未解锁的门上入睡。
         for waiter in waiters:
             try:
                 waiter.set_result(None)

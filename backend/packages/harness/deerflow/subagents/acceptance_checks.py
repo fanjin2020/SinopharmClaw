@@ -104,11 +104,8 @@ _CSV_FILE_LEAF_RE = re.compile(r"^file:(?P<path>.+?)\s+csv-columns:(?P<columns>.
 _FILE_WRITTEN_RE = re.compile(r"^file_written:(?P<path>.+)$", re.IGNORECASE)
 _TESTS_PASSED_RE = re.compile(r"^tests_passed:(?P<command>.+)$", re.IGNORECASE)
 
-#: 后面读取的内容的字节预算 ``file:`` 留下——同比例:
-#在比例上 ``read_file_output_max_chars``
-#将读取工具的输出封上。 A:较大的可交付性由大小探测器单独
-#证明，而不用: 加载~2×其大小(已解码文本加上用于:字节计数的
-#utf-8重编码)到工人上线程，一次为每 ``file:`` 标准。
+# : 后面读取的内容的字节预算 ``file:`` 留下——同比例: 在比例上 ``read_file_output_max_chars`` 将读取工具的输出封上。
+# A:较大的可交付性由大小探测器单独证明，而不用: 加载~2×其大小(已解码文本加上用于:字节计数的 utf-8重编码)到工作线程上线程，一次为每 ``file:`` 标准。
 _FILE_CONTENT_READ_CAP_BYTES = 50_000
 
 #: 测试运行器摘要形状在被记录的出击后尾部中识别出来。
@@ -349,8 +346,7 @@ def _resolve_scoped_path(path: str, thread_data: Mapping[str, Any] | None, *, re
     candidate = path.strip()
     if not candidate:
         return None
-    # 懒惰进口: sandbox.tools 拉出提供方堆栈，这个包被循环进口，与
-    # deerflow.tools (模式与 report_contract 相同).
+    # 懒惰导入: sandbox.tools 拉出提供方堆栈，这个包被循环导入，与 deerflow.tools (模式与 report_contract 相同).
     from deerflow.sandbox.tools import replace_virtual_path
 
     candidate = replace_virtual_path(candidate, thread_data)  # type: ignore[arg-type]
@@ -477,9 +473,7 @@ def _probe_file_size(runtime: Any, resolved: str, thread_data: Mapping[str, Any]
     except FileNotFoundError:
         raise
     except Exception:
-        # 相对于特定提供者的故障模式，最佳优化。调用器被降格为
-        # UNVERIFIED. 仅在卸载的核对表呼叫中运行，因此这个宽
-        # 度的捕获不能掩盖事件回路上的a BlockingError
+        # 相对于特定提供者的故障模式，最佳优化。调用器被降格为 UNVERIFIED. 仅在卸载的核对表呼叫中运行，因此这个宽度的捕获不能掩盖事件循环上的a BlockingError
         # (与_safe_load_agent_config相同).
         return None
     text = str(output or "").strip()
@@ -773,8 +767,7 @@ def _check_file_leaf(
     csv_columns: list[str] | None = None,
 ) -> AcceptanceLeaf:
     criterion_path = path.strip()
-    # 懒惰进口:沙箱帮助者拉出提供方堆栈，这个包被循环
-    # 地导入到 deerflow.tools (模式与
+    # 懒惰导入:沙箱帮助者拉出提供方堆栈，这个包被循环地导入到 deerflow.tools (模式与
     # report_contract).
     from deerflow.sandbox.exceptions import SandboxError, SandboxFileNotFoundError
     from deerflow.sandbox.tools import is_local_sandbox
@@ -807,10 +800,7 @@ def _check_file_leaf(
         base["detail"] = "file does not exist"
         return base
     if probed_size is None:
-        # 无法用有界探测器(无法读取或非常规文件、挂
-        # 载路径、无法取出探针)来确定其大小。 阅读
-        # 内容无论如何都可能实现无界可交付给工人 —
-        # — 反而会降解为 UNVERIFIED。
+        # 无法用有界探测器(无法读取或非常规文件、挂载路径、无法取出探针)来确定其大小。 阅读内容无论如何都可能实现无界可交付给后台任务 — — 反而会降解为 UNVERIFIED。
         base["detail"] = "file size could not be established by a bounded probe; content not read"
         return base
     if family == "file_csv_columns" and csv_columns is not None:
@@ -1563,9 +1553,7 @@ def _segment_pollutes_state(tokens: list[str]) -> bool:
     if not stripped:
         return False
     if os.path.basename(stripped[0]) in ("export", "unset"):
-        # ``export NAME`` 标志着后期孩子的继承价值，
-        # ``export NAME=…`` 设置了它， ``unset NAME``
-        # 去掉它——所有匹配的运行执行的状态都变了。 (
+        # ``export NAME`` 标志着后期子运行的继承价值， ``export NAME=…`` 设置了它， ``unset NAME`` 去掉它——所有匹配的运行执行的状态都变了。 (
         # 无参数 ``export`` 打印出环境。沉默检查拒绝它。 )
         return bool(stripped[1:])
     return False
@@ -2100,11 +2088,8 @@ def _check_tests_passed_leaf(command: str, bash_executions: list[dict[str, Any]]
         return base
     shell_persistent = latest.get("shell_persistent")
     if shell_persistent is not False:
-        # 证明来自收割邮票(``_harvest_bash_executions``
-        # 决定 ``Sandbox.persistent_shell_sessions``
-        # 反对: 沙箱记录在州内
-        # CARRIED 证据—— 子智能体自己的图表状态——从不执行父任务运
-        # 行时，没有 ``sandbox`` 键，当父母在触摸前授权)。
+        # 证明来自收割邮票(``_harvest_bash_executions`` 决定 ``Sandbox.persistent_shell_sessions`` 反对: 沙箱记录在州内
+        # CARRIED 证据—— 子智能体自己的图表状态——从不执行父任务运行时，没有 ``sandbox`` 键，当父任务在触摸前授权)。
         # True:匹配的运行与先前的每次呼叫共用一
         # 个恒定外壳——其中任何一次(包括自封后或收缩
         # 后)都可以出口 PATH 或者重新定义跑者

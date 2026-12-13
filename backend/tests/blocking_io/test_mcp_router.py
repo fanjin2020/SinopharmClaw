@@ -140,11 +140,11 @@ async def test_concurrent_mcp_put_and_patch_updates_are_serialized(tmp_path: Pat
     counters = {"active": 0, "max": 0}
 
     def _tracking_reload(*_args, **_kwargs):
-        # 运行在真正的工人， under extensions_config_write_lock.
+        # 运行在真正的后台任务， under extensions_config_write_lock.
         with state_lock:
             counters["active"] += 1
             counters["max"] = max(counters["max"], counters["active"])
-        time.sleep(0.02)  # 工人线程人):持有足够长的时间以暴露重叠
+        time.sleep(0.02)  # 工作线程人):持有足够长的时间以暴露重叠
         with state_lock:
             counters["active"] -= 1
         return SimpleNamespace(mcp_servers={})

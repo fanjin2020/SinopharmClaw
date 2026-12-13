@@ -95,7 +95,7 @@ def test_subagent_section_agrees_with_the_lead_about_bash(render, max_concurrent
 
 @pytest.mark.parametrize("max_concurrent", [1, 3])
 def test_subagent_examples_drop_shell_work_when_host_bash_is_off(render, max_concurrent):
-    # 默认本地沙箱: 注册会丢掉出击子智能体， 而铅会绑住没有击出。
+    # 默认本地沙箱: 注册会丢掉出击子智能体， 而主会绑住没有击出。
     prompt = render(_app_config(allow_host_bash=False), subagent_enabled=True, max_concurrent_subagents=max_concurrent, bash_available=False)
 
     assert "- **bash**:" not in prompt

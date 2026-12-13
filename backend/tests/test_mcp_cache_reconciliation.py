@@ -1561,8 +1561,7 @@ async def test_shared_reset_outranks_selective_reconciliation(reconciler, monkey
     log = _session_log()
     await _initialize(monkeypatch, cfg, {"A": _stdio("cmd-A1"), "B": _stdio("cmd-B1")}, log)
 
-    # A会有选择地调和，但另一个工人公布的
-    # 重置标记会在同一窗口到达，必须优先。
+    # A会有选择地调和，但另一个后台任务公布的重置标记会在同一窗口到达，必须优先。
     _write_config(cfg, {"A": _stdio("cmd-A2"), "B": _stdio("cmd-B1")})
     _write_remote_marker(cfg, "remote-worker-reset")
     assert cache_module.refresh_mcp_cache_if_active() is True
@@ -1888,7 +1887,7 @@ async def test_shared_reset_during_discovery_fences_the_selective_commit(reconci
     claim = asyncio.create_task(cache_module.initialize_mcp_tools())
     await asyncio.wait_for(entered.wait(), 1)
 
-    # 另一个工人出版重置的一代，这个过程完全重新进行。
+    # 另一个后台任务出版重置的一代，这个过程完全重新进行。
     marker_path = cache_module._cache_reset_marker_path(cfg)
     assert cache_module.publish_mcp_tools_cache_reset() is not None
     assert session_pool_module.get_session_pool() is not pool
@@ -2153,8 +2152,7 @@ async def test_rejected_hot_change_keeps_background_task_callers_working(reconci
 
     # 被拒绝的修订从未成为应用基准。.
     assert cache_module._applied_mcp_revision is None
-    # ...所以背景呼叫者从被冻结的起动配置中重
-    # 新组合，而不是被它永远无法满足的时代所围住。
+    # ...所以背景调用方从被冻结的起动配置中重新组合，而不是被它永远无法满足的时代所围住。
     active_pool = session_pool_module.get_session_pool()
     binding = active_pool.ensure_binding("A", startup_fingerprint, domain="deployment")
     session = await active_pool.get_session("A", "task:1", startup_connection, binding=binding)
@@ -2489,11 +2487,9 @@ async def test_tombstone_only_change_advances_applied_tokens(reconciler, monkeyp
 # ---------------------------------------------------------------------------
 # 选择性驱逐每服务器发现结果
 #
-# 使用 ``_server_tool_cache`` 的发
-# 布路径。 这些测试将它作为种子， 以真实发布的方式， 然后
-# 驱动 * 和解 * 的切入点， 因此驱逐是通过相同的锁定
-# 的转换方式进行缓存热路径 — 绝不直接给驱逐帮助者打电话。
-# ---------------------------------------------------------------------------
+# 使用 ``_server_tool_cache`` 的发布路径。 这些测试将它作为种子， 以真实发布的方式， 然后驱动 * 和解 * 的切入点，
+# 因此驱逐是通过相同的锁定的转换方式进行缓存热路径 — 绝不直接给驱逐帮助者调用。 -----------------------------------------------
+# ----------------------------
 
 
 def _server_snapshot(servers: dict, name: str) -> str:

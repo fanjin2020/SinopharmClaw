@@ -99,9 +99,7 @@ def _dedupe_active_scheduled_runs_per_task() -> None:
 
 
 def upgrade() -> None:
-    # 幂等指数创建: 遗留/空靴子路径运行 create_all
-    # (在升级头部前从 ORM _table_args__)
-    # 创建索引，所以当索引已经存在时，迁移决不能失败。
+    # 幂等指数创建: 遗留/空初始化路径运行 create_all (在升级头部前从 ORM _table_args__) 创建索引，所以当索引已经存在时，迁移决不能失败。
     # exists.
     insp = sa.inspect(op.get_bind())
     existing = {ix["name"] for ix in insp.get_indexes("scheduled_task_runs")}

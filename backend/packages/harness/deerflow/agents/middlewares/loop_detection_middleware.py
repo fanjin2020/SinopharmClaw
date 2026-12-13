@@ -92,7 +92,7 @@ logger = logging.getLogger(__name__)
 
 # 默认——可以通过构建器被推翻
 _DEFAULT_WARN_THRESHOLD = 3  # 3次相同通话后注射警告
-_DEFAULT_HARD_LIMIT = 5  # 5个相同电话后停止使用
+_DEFAULT_HARD_LIMIT = 5  # 5个相同调用后停止使用
 _DEFAULT_WINDOW_SIZE = 20  # 最后一个 N 工具调用音轨
 _DEFAULT_MAX_TRACKED_THREADS = 100  # 履带式线程/运行范围限制 LRU
 _DEFAULT_TOOL_FREQ_WARN = 30  # 30次呼叫后警告同一工具类型
@@ -370,16 +370,13 @@ class LoopDetectionMiddleware(AgentMiddleware[AgentState]):
         # 并反映散列层 ``_warned`` 的穿行。
         self._tool_freq_warned: dict[_RunScopeKey, set[str]] = defaultdict(set)
         # 下个模式调用时， 每行/ 运行警告队列以注入。
-        # 由 ``after_model`` (检测)来充气并被
-        # ``wrap_model_call`` (注射);参见模块多克弦。
+        # 由 ``after_model`` (检测)来充气并被 ``wrap_model_call`` (注射);参见模块多克字符串。
         self._pending_warnings: dict[_RunScopeKey, list[str]] = defaultdict(list)
         self._pending_warning_touch_order: OrderedDict[_RunScopeKey, None] = OrderedDict()
         self._max_pending_warning_keys = max(1, self.max_tracked_threads * 2)
-        # 停止理性的设定当一站起火#3875 第二阶段由键入 run_id (对齐)
-        # ``TokenBudgetMiddleware``)和被约束——领先智能体中
-        # 间软件实例在许多运行中是长寿命的， 因此没有上限， 每个循环的铅运行都会累积一
-        # 个条目。 故意 NOT 清关出处 ``after_agent``/
-        # ``_clear_current_run_pending_warnings`` 这么说
+        # 停止理性的设定当一站起火#3875 第二阶段由键入 run_id (对齐) ``TokenBudgetMiddleware``)和被约束——领先智能体中间软件实例在许多运行中是长寿命的，
+        # 因此没有上限， 每个循环的主运行都会累积一个条目。 故意 NOT 清关出处 ``after_agent``/ ``_clear_current_run_pending_warnings``
+        # 这么说
         # 编号子智能体执行器在运行返回后可以消耗它。 ``reset()``
         # 仍然丢弃它。 平行的边框所有者地图允许
         # ``reset(thread_id)`` 只删除会话其未确定的原因;
@@ -732,8 +729,7 @@ class LoopDetectionMiddleware(AgentMiddleware[AgentState]):
                     )
                 else:
                     warned_name = warning.tool_names[0]
-                    # 这批次的后期电话可能已经衰减了。 不要
-                    # 用 Stale 标记压制下一批的破损。
+                    # 这批次的后期调用可能已经衰减了。 不要用 Stale 标记压制下一批的破损。
                     if name_counter.get(warned_name, 0) >= warning.threshold:
                         self._tool_freq_warned[scope_key].add(warned_name)
                     logger.warning(
@@ -812,18 +808,14 @@ class LoopDetectionMiddleware(AgentMiddleware[AgentState]):
         if decision.hard_stop:
             # 记录停止原因，使执行器在运行返回后#3875可以浮出
             # ``stop_reason=loop_capped`` 第2阶段。
-            # 硬站不会提高——它剥去 tool_calls,让跑跑以强制最后回答
-            # 结束——所以没有这个，呼叫者会看到一个干净 ``completed``.
-            # See ``consume_stop_reason``.
-            # 由锁下写出以匹配 ``TokenBudgetMiddleware``:
-            # 铅智能体的中件实例是并存的网
-            # 关会话，所以被捆绑的-被标注的书写需要同一位后卫。
+            # 硬站不会提高——它剥去 tool_calls,让跑跑以强制最后回答结束——所以没有这个，调用方会看到一个干净 ``completed``. See
+            # ``consume_stop_reason``.
+            # 由锁下写出以匹配 ``TokenBudgetMiddleware``: 主智能体的中件实例是并存的网关会话，所以被捆绑的-被标注的书写需要同一位后卫。
             thread_id, run_id = self._run_scope_key(runtime)
             with self._lock:
                 self._stop_reason[run_id] = "loop_capped"
                 self._stop_reason_thread_id[run_id] = thread_id
-            # 也写到 runtime.context,这样领头工人
-            # 就可以读取它，而不需要参考这个中间软件实例#4176.
+            # 也写到 runtime.context,这样领头后台任务就可以读取它，而不需要参考这个中间软件实例#4176.
             ctx = getattr(runtime, "context", None)
             if isinstance(ctx, dict):
                 ctx["stop_reason"] = "loop_capped"
@@ -839,11 +831,8 @@ class LoopDetectionMiddleware(AgentMiddleware[AgentState]):
             return {"messages": [stripped_msg]}
 
         if decision.action == "warn":
-            # 下个模特儿电话要打推迟注射，我们必须 NOT 更改图
-            # 像( E)tool_calls=.)这里(会把框架词
-            # 放入模型的口中，污染下游消费者喜欢 MemoryMiddleware)
-            # ,也不再插入单独的非工具消息(会打破
-            # OpenAI/Moonshot 工具调用对等，因为
+            # 下个模特儿调用要打推迟注射，我们必须 NOT 更改图像( E)tool_calls=.)这里(会把框架词放入模型的口中，污染下游消费者喜欢 MemoryMiddleware)
+            # ,也不再插入单独的非工具消息(会打破 OpenAI/Moonshot 工具调用对等，因为
             # 工具节点尚未生成 ToolMessage 警告通过下列途径
             # 发出: ``wrap_model_call`` 下同为下。
             self._queue_pending_warning(runtime, warning)

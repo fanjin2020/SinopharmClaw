@@ -41,8 +41,7 @@ _PUBLIC_PATH_PREFIXES: tuple[str, ...] = (
     "/openapi.json",
     "/api/v1/auth/oauth/",
     "/api/v1/auth/callback/",
-    # 入站 Webhook 通过特定供应商签名 e.g 自我认证。
-    # GitHub 的X-Hub-Signature-256),而不是会话饼干。
+    # 入站 Webhook 通过特定提供方签名 e.g 自我认证。 GitHub 的X-Hub-Signature-256),而不是会话饼干。
     "/api/webhooks/",
 )
 
@@ -96,11 +95,8 @@ class AuthMiddleware(BaseHTTPMiddleware):
 
         internal_user = None
         if is_valid_internal_auth_token(request.headers.get(INTERNAL_AUTH_HEADER_NAME)):
-            # 从信任的标题中提取频道所有者用户 ID。
-            # 现时，合成内部用户携带实际所有者身份，以便
-            # get_effective_user_id ()和
-            # 每个用户的文件系统路径(海关技能，记忆，会话数
-            # 据)解决到 IM 频道用户，而不是倒回"默认".
+            # 从信任的标题中提取通道所有者用户 ID。
+            # 现时，合成内部用户携带实际所有者身份，以便 get_effective_user_id ()和每个用户的文件系统路径(海关技能，记忆，会话数据)解决到 IM 通道用户，而不是倒回"默认".
             from app.gateway.internal_auth import INTERNAL_OWNER_USER_ID_HEADER_NAME
 
             owner_user_id = request.headers.get(INTERNAL_OWNER_USER_ID_HEADER_NAME)
@@ -108,11 +104,8 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 owner_user_id = owner_user_id.strip()
             internal_user = get_internal_user(owner_user_id=owner_user_id or None)
             if owner_user_id and not is_auth_disabled():
-                # 内部主机由信任的抬头合成，没有用户-浏览器的搜索，因
-                # 此悬浮没有其他机会咬到这个表面(L.#3462 3号
-                # 缺口:在这里执行，每个所有者都有一个门，内部 HTTP
-                # 呼叫( 呼叫( 呼叫)IM 频道发送( 最重要的
-                # 是) 是通过。 Auth- disabled 模式为
+                # 内部主机由信任的抬头合成，没有用户-浏览器的搜索，因此悬浮没有其他机会咬到这个表面(L.#3462 3号缺口:在这里执行，每个所有者都有一个门，内部 HTTP 呼叫( 呼叫( 呼叫)IM
+                # 通道发送( 最重要的是) 是通过。 Auth- disabled 模式为
                 # 免责——其所有者头部带有合成的
                 # 认证无效身份，不存在可中止账户。
                 # 用户行没有用户行的所有人ID允许停
@@ -173,9 +166,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 )
             auth_source = AUTH_SOURCE_PAT
         elif access_token:
-            # 严格 JWT 验证:用401号牌在这里拒绝废品/过期的代币，而
-            # 不是默默地通过。这关闭了"junk cookie byprotect
-            # " AUTH_TEST_PLAN 的缺口，测试7.5.8:
+            # 严格 JWT 验证:用401号牌在这里拒绝废品/过期的令牌，而不是默默地通过。这关闭了"junk cookie byprotect " AUTH_TEST_PLAN 的缺口，测试7.5.8:
             # 如果没有这个，像 /api/models 这样
             # 的非同化路线会接受任何饼干形状的字符串作为认证。
             #

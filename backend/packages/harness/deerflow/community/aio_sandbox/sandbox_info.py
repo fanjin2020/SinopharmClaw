@@ -16,7 +16,7 @@ class SandboxInfo:
     """
 
     sandbox_id: str
-    sandbox_url: str  # e.g. http://localhost:8080 或 http://k3s:30001 互联网档案馆的存檔，存档日期2013-12-02.
+    sandbox_url: str  # e.g. http://localhost:8080 或 http://k3s:30001
     container_name: str | None = None  # 仅用于本地容器后端
     container_id: str | None = None  # 运行时生成:容器 ID 或波德 UID
     created_at: float = field(default_factory=time.time)
@@ -51,5 +51,5 @@ class SandboxInfo:
             container_name=data.get("container_name"),
             container_id=data.get("container_id"),
             created_at=data.get("created_at", time.time()),
-            lark_cli_broker=data.get("lark_cli_broker"),  # 遗失的证明未经核实 None,从未无声无息地证明为非经纪人。
+            lark_cli_broker=data.get("lark_cli_broker"),  # 遗失的证明未经核实 None,从未无声无息地证明为非代理服务。
         )

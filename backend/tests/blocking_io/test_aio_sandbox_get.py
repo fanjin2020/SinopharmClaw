@@ -43,7 +43,7 @@ class _BlockingProbeStore:
         return "worker-blockingio"
 
     def _blocking_touch(self) -> str:
-        # 镜出真店在这个电话上做什么:同步 IO 严格门所看到的。
+        # 镜出真店在这个调用上做什么:同步 IO 严格门所看到的。
         return self._probe_path.read_text(encoding="utf-8")
 
     def take(self, sandbox_id: str) -> bool:
@@ -145,9 +145,7 @@ async def test_async_acquire_offloads_ownership_publish(tmp_path, monkeypatch):
     )
     provider._backend.discover = MagicMock(return_value=info)
 
-    # 锁道由工人线程解决，所以真 `Paths` 物体可
-    # 以留在原地。 DEER_FLOW_HOME 保留了线
-    # 程目录和测试本身 tmp_path 内的锁取文件。
+    # 锁道由工作线程解决，所以真 `Paths` 物体可以留在原地。 DEER_FLOW_HOME 保留了线程目录和测试本身 tmp_path 内的锁取文件。
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
     monkeypatch.setattr("deerflow.config.paths._paths", None)
 

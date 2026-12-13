@@ -12,8 +12,7 @@ def _store(data):
 
 
 def test_runtime_config_wins_over_yaml_on_shared_keys():
-    # 由 UI 输入的运行时商店持有凭据，存在此功能，因此部署
-    # 可以配置一个频道"不需要编辑 config.yaml ".
+    # 由 UI 输入的运行时商店持有凭据，存在此功能，因此部署可以配置一个通道"不需要编辑 config.yaml ".
     # 当同一提供方在 config.yaml 中也存在时， UI
     # 值必须让刚刚保存的用户取胜。而"活字"值不能默默地压倒它。
     channels_config = {

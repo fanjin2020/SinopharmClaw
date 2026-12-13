@@ -1118,9 +1118,7 @@ class TestUserProfileAPI:
         assert response.status_code == 200
         assert response.json()["content"] == content
 
-        # 文件应该写到呼叫者的每个用户桶。自动使用 _auto_user_context
-        # 测试夹具内 conftest.py 设置用户“
-        # test-user-autouse”,所以这里是有效的ID。
+        # 文件应该写到调用方的每个用户桶。自动使用 _auto_user_context 测试夹具内 conftest.py 设置用户“ test-user-autouse”,所以这里是有效的ID。
         user_md = tmp_path / "users" / "test-user-autouse" / "USER.md"
         assert user_md.exists()
         assert user_md.read_text(encoding="utf-8") == content

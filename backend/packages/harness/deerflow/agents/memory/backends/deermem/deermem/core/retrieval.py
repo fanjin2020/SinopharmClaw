@@ -35,9 +35,8 @@ logger = logging.getLogger(__name__)
 # 函数按位置参数排列顺序 ``(table, k1, b, *column_weights)``:
 # 原始代码通过
 # ``bm25(..., 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0)``,设置为 **k1=0**
-# 并且默默地将整个 BM25 分数(残疾tf饱和),倒数排名为
-# ``confidence * _CONFIDENCE_WEIGHT``.
-# 使用无弧形，因此 SQLite 默认适用， BM25 实际得分。
+# 并且默默地将整个 BM25 分数(禁用tf饱和),倒数排名为 ``confidence * _CONFIDENCE_WEIGHT``. 使用无弧形，因此 SQLite 默认适用， BM25
+# 实际得分。
 _CONFIDENCE_WEIGHT = 0.2
 
 
@@ -60,7 +59,7 @@ def _tokenize(text: str) -> list[str]:
     return [t for t in text.split() if t.strip()]
 
 
-# QQ FTS5 查询预处理QQ
+# FTS5 查询预处理
 
 _FTS5_ADVANCED_RE = re.compile(
     r"(\bAND\b|\bOR\b|\bNOT\b|\bNEAR\b"

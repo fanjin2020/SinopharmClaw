@@ -1258,8 +1258,7 @@ async def test_run_agent_persists_visible_partial_response_when_interrupted():
             yield ("messages", (AIMessageChunk(content="A useful ", id="partial-ai"), metadata))
             yield ("messages", (AIMessageChunk(content="partial answer", id="partial-ai"), metadata))
             record.abort_event.set()
-            # 工人在发布或捕获此帧前观察了中止，因
-            # 此只有客户实际看到的文本才能被取回。
+            # 后台任务在发布或捕获此帧前观察了中止，因此只有客户实际看到的文本才能被取回。
             yield ("messages", (AIMessageChunk(content=" unseen", id="partial-ai"), metadata))
 
     await run_agent(
@@ -1657,8 +1656,7 @@ async def test_run_agent_releases_terminal_runtime_callbacks(caplog, fail_checkp
             yield {"messages": []}
 
         async def aget_state(self, _config):
-            # 真正的检查点故障可以通过诊断回溯来保
-            # 留工人的帧，就像缺失模拟的方法一样。
+            # 真正的检查点故障可以通过诊断回溯来保留后台任务的帧，就像缺失模拟的方法一样。
             if fail_checkpoint_inspection:
                 raise RuntimeError("checkpoint inspection unavailable")
             return SimpleNamespace(values={"messages": []})
@@ -1794,8 +1792,7 @@ async def test_run_agent_marks_rollback_unusable_when_capture_fails():
 
     class DummyAgent:
         async def aget_state(self, _config):
-            # 工人越过起动屏障后取消，因此这次测试
-            # 练习了运行回滚路径，而不是等待取消。
+            # 后台任务越过起动屏障后取消，因此这次测试练习了运行回滚路径，而不是等待取消。
             record.abort_action = "rollback"
             record.abort_event.set()
             raise RuntimeError("materialization failed")
@@ -2585,7 +2582,7 @@ async def test_rollback_raises_on_malformed_pending_write_non_string_channel(mon
             run_id="run-1",
             rollback_point=_make_rollback_point(
                 pending_writes=[
-                    ("task-a", 123, "value"),  # 错误: 频道不是字符串
+                    ("task-a", 123, "value"),  # 错误: 通道不是字符串
                 ],
             ),
             snapshot_capture_failed=False,
@@ -3946,13 +3943,11 @@ async def test_ensure_interrupted_title_bumps_channel_version_and_declares_it_in
     checkpointer.aput.assert_awaited_once()
     write_config, written_checkpoint, written_metadata, new_versions = checkpointer.aput.await_args.args
 
-    # 标题频道必须在 new_versions 中宣布——没有这个， DB 被保
-    # 存者从坚持的blob中去掉内线 channel_values ["标题"].
+    # 标题通道必须在 new_versions 中宣布——没有这个， DB 被保存者从坚持的blob中去掉内线 channel_values ["标题"].
     assert new_versions == {"title": 1}
-    # 频道版本检查点本身也必须反映出这个颠倒，所以后来
-    # aget_tuple 重建 channel_values 与标题。
+    # 通道版本检查点本身也必须反映出这个颠倒，所以后来 aget_tuple 重建 channel_values 与标题。
     assert written_checkpoint["channel_versions"]["title"] == 1
-    # 原有的频道版本必须保存。
+    # 原有的通道版本必须保存。
     assert written_checkpoint["channel_versions"]["messages"] == 5
     # 标题回退会被收录到 channel_values,用于将快照
     # 内入的(legacy / single-table)保存者。
@@ -3960,9 +3955,7 @@ async def test_ensure_interrupted_title_bumps_channel_version_and_declares_it_in
     assert written_metadata["source"] == "update"
     assert written_metadata["step"] == 8
     assert written_metadata["writes"] == {"runtime_interrupt_title": {"title": "Generated Title"}}
-    # 写作的父本位为检查点，来源于——没有
-    # 母本指针，保存者存储了根检查点，断开三
-    # 角洲-频道回放祖先和全模式历史行走。
+    # 写作的父本位为检查点，来源于——没有母本指针，保存者存储了根检查点，断开增量-通道回放祖先和全模式历史行走。
     assert write_config == {"configurable": {"thread_id": "thread-1", "checkpoint_ns": "", "checkpoint_id": "ckpt-1"}}
 
 
@@ -4275,9 +4268,9 @@ async def test_ensure_interrupted_title_preserves_non_title_channel_versions(mon
     await _ensure_interrupted_title(checkpointer=checkpointer, thread_id="thread-1", app_config=None)
 
     _, written_checkpoint, _, new_versions = checkpointer.aput.await_args.args
-    # 仅标题频道在 new_versions 中被宣布。
+    # 仅标题通道在 new_versions 中被宣布。
     assert set(new_versions.keys()) == {"title"}
-    # 其他频道版本则以逐字记录方式保存在已写检查点上。
+    # 其他通道版本则以逐字记录方式保存在已写检查点上。
     assert written_checkpoint["channel_versions"]["messages"] == 5
     assert written_checkpoint["channel_versions"]["artifacts"] == 3
     assert written_checkpoint["channel_versions"]["todos"] == 1

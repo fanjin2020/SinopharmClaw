@@ -316,7 +316,7 @@ def escape_powershell_path(match: re.Match[str], path: str) -> str:
         elif quote is None and char == ")" and subexpressions:
             quote = subexpressions.pop()
         index += 1
-    # 路径匹配器在其尾部包括了一位呼叫者关闭的智能引文。
+    # 路径匹配器在其尾部包括了一位调用方关闭的智能引文。
     closing_quote = path[-1:] if quote in ("'", '"') and match.group()[-1:].translate(_POWERSHELL_QUOTE_TRANSLATION) == quote else ""
     if closing_quote:
         path = path[:-1]
@@ -687,11 +687,8 @@ class LocalSandbox(Sandbox):
         # Python整个正则ex缓存的寿命超过被拆迁者
         # LocalSandbox 并且保持高心率会话道路居住。
         #
-        # 基础用本土分隔器解决，但前向分辨率在命令和
-        # 文件内容中发出前向斜拼(参见
-        # ``_resolve_paths_in_command``
-        # ),因此匹配必须接受两个分隔器或者
-        # 模型看到没有容器路径图回放的原始主机路径。
+        # 基础用本土分隔器解决，但前向解析在命令和文件内容中发出前向斜拼(参见 ``_resolve_paths_in_command``
+        # ),因此匹配必须接受两个分隔器或者模型看到没有容器路径图回放的原始主机路径。
         result = output
         for mapping in self._mappings_by_local_specificity:
             result = replace_output_path_matches(
@@ -826,8 +823,7 @@ class LocalSandbox(Sandbox):
         # 壳，所以这里的密钥中的元元不会实际注入——而是公用
         # ``Sandbox.execute_command`` 合同与 AIO 沙箱共享，后者 DOES
         # 将密钥相接而入 ``export <k>=<v>``. 执行相同的密钥。
-        # 规则是，两条执行都保持合同的一致性，并
-        # 迫使任何新的呼叫者使用安全的关键名称。
+        # 规则是，两条执行都保持合同的一致性，并迫使任何新的调用方使用安全的关键名称。
         _validate_extra_env(env)
         # 执行前先解析命令中的容器路径
         shell = self._get_shell()
@@ -873,11 +869,8 @@ class LocalSandbox(Sandbox):
                     timeout,
                     sandbox_env,
                     encoding="utf-8",
-                    # ``locale.getencoding()`` (3.11+,
-                    # 仓库地板是3.12 故意忽略 Python UTF-8模式并返回
-                    # 孩子的代码页 CRT 实际使用 -- ``getpreferredencoding``
-                    # 将报告 ``"utf-8"`` 运行在下面
-                    # 的主机上 ``PYTHONUTF8=1``默默地制造这个回退不许动
+                    # ``locale.getencoding()`` (3.11+, 仓库地板是3.12 故意忽略 Python UTF-8模式并返回子运行的代码页 CRT 实际使用 --
+                    # ``getpreferredencoding`` 将报告 ``"utf-8"`` 运行在下面的主机上 ``PYTHONUTF8=1``默默地制造这个回退不许动
                     fallback_encoding=locale.getencoding(),
                 )
             elif self._is_powershell(shell):
@@ -894,11 +887,8 @@ class LocalSandbox(Sandbox):
                     timeout,
                     sandbox_env,
                     encoding="utf-8",
-                    # ``locale.getencoding()`` (3.11+,
-                    # 仓库地板是3.12 故意忽略 Python UTF-8模式并返回
-                    # 孩子的代码页 CRT 实际使用 -- ``getpreferredencoding``
-                    # 将报告 ``"utf-8"`` 运行在下面
-                    # 的主机上 ``PYTHONUTF8=1``默默地制造这个回退不许动
+                    # ``locale.getencoding()`` (3.11+, 仓库地板是3.12 故意忽略 Python UTF-8模式并返回子运行的代码页 CRT 实际使用 --
+                    # ``getpreferredencoding`` 将报告 ``"utf-8"`` 运行在下面的主机上 ``PYTHONUTF8=1``默默地制造这个回退不许动
                     fallback_encoding=locale.getencoding(),
                 )
             elif self._is_cmd_shell(shell):
@@ -1155,9 +1145,7 @@ class LocalSandbox(Sandbox):
         try:
             os.killpg(process_group_id, signal.SIGKILL)
         except (ProcessLookupError, PermissionError, OSError):
-            # 过程组已经消失(命令在超时
-            # 到此呼叫之间的比赛中退出);
-            # 回到只杀死直接的孩子。
+            # 过程组已经消失(命令在超时到此呼叫之间的比赛中退出); 回到只杀死直接的子进程。
             try:
                 process.kill()
             except OSError:
@@ -1211,11 +1199,8 @@ class LocalSandbox(Sandbox):
             reversed_entry = self._reverse_resolve_path(entry.rstrip("/\\")) if is_dir else self._reverse_resolve_path(entry)
             result.append(f"{reversed_entry}/" if is_dir and not reversed_entry.endswith("/") else reversed_entry)
 
-        # 虚拟子目录上覆:当一个容器路径像 /mnt/skills
-        # 有儿童映射(公有，自定义，遗留),而其目标 local_path
-        # 在已解析的主机目录(同义链接或绑定-山体样式)之外，
-        # ``list_dir`` 的公用工具会跳过它们以进行安全。
-        # 我们把那些缺失的虚拟儿童补上，以便智能体能够通过它们发现。
+        # 虚拟子目录上覆:当一个容器路径像 /mnt/skills 有子目录映射(公有，自定义，遗留),而其目标 local_path 在已解析的主机目录(同义链接或绑定-山体样式)之外，
+        # ``list_dir`` 的公用工具会跳过它们以进行安全。 我们把那些缺失的虚拟子目录补上，以便智能体能够通过它们发现。
         # ``ls /mnt/skills``.
         existing_dirs = {e.rstrip("/") for e in result if e.endswith("/")}
         for mapping in virtual_children:

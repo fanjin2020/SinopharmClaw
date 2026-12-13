@@ -50,8 +50,7 @@ from app.channels.run_policy import CHANNEL_RUN_POLICY, ChannelRunPolicy
 from app.channels.store import ChannelStore
 from app.gateway.csrf_middleware import CSRF_COOKIE_NAME, CSRF_HEADER_NAME, generate_csrf_token
 
-# 进口内置通道运行政策登记员急切地认为，建造工程
-# ChannelManager 的政策图与网关靴子图相同。
+# 导入内置通道运行政策登记员急切地认为，建造工程 ChannelManager 的政策图与网关初始化图相同。
 from app.gateway.github import run_policy as _github_run_policy  # noqa: F401
 from app.gateway.internal_auth import create_internal_auth_headers
 from app.gateway.path_utils import resolve_outputs_confined_path
@@ -89,10 +88,8 @@ IN_PROCESS_CACHE_MAX_ENTRIES = 4096
 MAX_CHANNEL_AGENT_LIST_ITEMS = 50
 MAX_CHANNEL_AGENT_DESCRIPTION_CHARS = 120
 
-# 这里没有铅代理重现预算: 如网关 API 运行， IM 运行得到网关配置的
-# 顶级 ``recursion_limit`` (由下列人士宣布)
-# ``max_recursion_limit``)除非某届会议
-# ``config.recursion_limit`` 设置。预算只计算铅图超步骤: a `task()`
+# 这里没有主智能体重现预算: 如网关 API 运行， IM 运行得到网关配置的顶级 ``recursion_limit`` (由下列人士宣布)
+# ``max_recursion_limit``)除非某届会议 ``config.recursion_limit`` 设置。预算只计算主图超步骤: a `task()`
 # 发送运行整个子智能体内 ONE 工具节点前导步骤，以及子智能体执行
 # 其自有限制通过 `subagents.max_turns` (见 SubagentExecutor.
 DEFAULT_RUN_CONFIG: dict[str, Any] = {}
@@ -120,11 +117,8 @@ THREAD_BUSY_MESSAGE = "This conversation is already processing another request. 
 # 与被遗忘)不需要这样的政策:一旦运行等待，其请求就返回。
 CHANNEL_RUN_ON_DISCONNECT = "continue"
 
-# 运行录取是幂等上键: 重送超过输入的去dupe窗
-# 口( 或重新启动， 或打开的去dupe商店) 的
-# 运行网关已默认，而不是第二个。文摘中列出了入境的
-# 去dupe密钥。 网关仅按所有者查看内部呼叫器的
-# 密钥，所以请求在会话 ``/new`` 以后绑定
+# 运行受理是幂等上键: 重送超过输入的去dupe窗口( 或重新启动， 或打开的去dupe商店) 的运行网关已默认，而不是第二个。文摘中列出了入境的去dupe密钥。
+# 网关仅按所有者查看内部呼叫器的密钥，所以请求在会话 ``/new`` 以后绑定
 # 仍然满足被允许的跑步(a 409),而不是开始另一跑步。
 IDEMPOTENCY_KEY_HEADER = "Idempotency-Key"
 _RUN_IDEMPOTENCY_KEY_PREFIX = "channel-inbound:v1:"
@@ -246,11 +240,9 @@ BOUND_IDENTITY_UNAVAILABLE_MESSAGE = "Channel connection verification is tempora
 # 而不是再次运行转弯。 只有没有去dupe键(没有
 # 稳定提供方消息id或工作空间)的信息才能运行两次。
 # 繁忙后后续缓冲 fire_and_forget 会话(发售#4121slice 2).
-# A ConflictError 选择进入的频道 ChannelRunPolicy.buffer_followups_on_busy
-# 缓冲每个线程的触发消息， 而不是只记录它。 背景监视
-# 器一旦忙碌运行， 将缓冲排入串联后续运行中 StreamBridge 达到流 END_SENTINEL。
-# 见 _buffer_followup, _drain_followups_for_thread,
-# 以及 _watch_run_and_drain_followups 现下。
+# A ConflictError 选择进入的通道 ChannelRunPolicy.buffer_followups_on_busy 缓冲每个线程的触发消息， 而不是只记录它。
+# 背景监视器一旦忙碌运行， 将缓冲排入串联后续运行中 StreamBridge 达到流 END_SENTINEL。 见 _buffer_followup,
+# _drain_followups_for_thread, 以及 _watch_run_and_drain_followups 现下。
 FOLLOWUP_BUFFER_MAX_PER_THREAD = 20
 FOLLOWUP_DRAIN_BATCH_SIZE = 10
 FOLLOWUP_BLOCK_TAG = "followups-while-busy"
@@ -261,7 +253,7 @@ INBOUND_DEDUPE_METADATA_KEYS = ("event_id", "message_id", "msg_id")
 # 提供方，持续 connection.workspace_id = chat_id (电报
 # /feishu/wechat upsert_connection ). 未入行的入境没有联系，所以
 # msg.workspace_id 是未定的。 chat_id 仍然是租户范围，对于去地键是安全的。
-# 黑被故意排除:其频道标识并非全球独有。
+# 黑被故意排除:其通道标识并非全球独有。
 CHAT_SCOPED_WORKSPACE_CHANNELS = frozenset({"telegram", "feishu", "wechat"})
 
 
@@ -518,9 +510,7 @@ class _BoundIdentityRejection:
     # 消息的输出路由提示。 这从不复制到输
     # 入消息。 它来自仓库在可用时的再读。
     outbound_connection_id: str | None = None
-    # 服务器端所有者为上面的出入口路由连接。
-    # 它让频道发送者保留每个连接上下文，
-    # 而不相信被拒绝的入入口身份断言。
+    # 服务器端所有者为上面的出入口路由连接。 它让通道发送者保留每个连接上下文， 而不相信被拒绝的入入口身份断言。
     outbound_owner_user_id: str | None = None
 
 
@@ -766,9 +756,7 @@ def _apply_explicit_agent_choice(
     for section in ("configurable", "context"):
         value = run_config.get(section)
         if isinstance(value, Mapping):
-            # 会话层拥有嵌入式词典。在修改之前
-            # 复制，然后选择一个智能体用于对话，
-            # 不能改变管理器的可重用频道配置。
+            # 会话层拥有嵌入式词典。在修改之前复制，然后选择一个智能体用于对话， 不能改变管理器的可重用通道配置。
             copied = dict(value)
             run_config[section] = copied
             carriers.append(copied)
@@ -1650,13 +1638,9 @@ class ChannelManager:
         # 可以在同时 /model 写出并用分
         # 数覆盖了新缓存条目(命令不是运行序列化)后着陆。
         self._model_pin_lock = asyncio.Lock()
-        # 服务员- 意识/ 对话锁防止同时输
-        # 入的信息产生重复会话。 参与者在等待
-        # 前会检查出， 因此无法让延迟的呼叫
-        # 者通过新的锁代绕过已经排队的创建者。
+        # 服务员- 意识/ 对话锁防止同时输入的信息产生重复会话。 参与者在等待前会检查出， 因此无法让延迟的调用方通过新的锁代绕过已经排队的创建者。
         self._thread_create_locks = AsyncKeyedLockTable[tuple[str, str, str | None]]()
-        # per-thread运行锁定，用于希望进行内控
-        # 序列化的频道，而不是浏览运行时的通用繁忙回覆。
+        # per-thread运行锁定，用于希望进行内控序列化的通道，而不是浏览运行时的通用繁忙回覆。
         self._serialized_thread_runs: dict[tuple[str, str], _SerializedThreadRunState] = {}
         self._skill_storage: SkillStorage | None = None
         self._csrf_token = generate_csrf_token()
@@ -1667,10 +1651,7 @@ class ChannelManager:
         # 持工作不变). self._stopped 具体
         # 来说是行站()是否运行，为下面的后续排水管警卫。
         self._stopped = False
-        # 固定的、长寿的工人拥有信件处理结束。
-        # 池子大小是唯一能够存在的处理器接
-        # 合管。 输入的突起仍为有限制的队列条
-        # 目， 而不是等待任务/ 消息的扇出。
+        # 固定的、长寿的工作进程拥有信件处理结束。 池子大小是唯一能够存在的处理器接合管。 输入的突起仍为有限制的队列条目， 而不是等待任务/ 消息的扇出。
         self._worker_tasks: set[asyncio.Task[None]] = set()
         # 入行 Webhook dedupe store. 默
         # 认为在行记忆 store(前-#4120行为). 多波
@@ -1679,11 +1660,8 @@ class ChannelManager:
         # 适配器在平台副作用复制之前通过总线声称同样
         # 的密钥不得重复(Discord 会话创建).
         self.bus.set_inbound_claim(self._claim_inbound, self._release_inbound_claim)
-        # 繁忙 fire_and_forget 频道的平行道后继缓冲器，选择了
-        # ChannelRunPolicy. buffer_followups_on_busy
-        # (发号#4121 Slice 2) 由 thread_id ->
-        # OrderedDict [ dedupe_key ->入门]键入，最古老-第一，
-        # 倒照了去都普商店的形状，但以硬顶而不用全局 TTL 的平行道下方(见).
+        # 繁忙 fire_and_forget 通道的平行道后继缓冲器，选择了 ChannelRunPolicy. buffer_followups_on_busy (发号#4121 Slice
+        # 2) 由 thread_id -> OrderedDict [ dedupe_key ->入门]键入，最古老-第一， 倒照了去都普商店的形状，但以硬顶而不用全局 TTL 的平行道下方(见).
         # 涉及 _buffer_followup 和 _enforce_followup_cap。
         self._followup_buffers: dict[str, OrderedDict[str, _FollowupEntry]] = {}
         # 由_maybe_spawn_followup_watcher
@@ -2021,11 +1999,8 @@ class ChannelManager:
         # 短路，因此批次只是像以前那样重排。
         expected_pin: str | None = None
         try:
-            # 从这里到这里的所有东西 runs.create
-            # 都由同样的部分覆盖，但以下除外: 预设失败
-            # e.g. 目标智能体配置被删除了，或者频道政策/信用
-            # 分辨率提高) 必须像 runs.create 失
-            # 败一样重新排列被拆出的批次——这些步骤都无法做到
+            # 从这里到这里的所有东西 runs.create 都由同样的部分覆盖，但以下除外: 预设失败 e.g. 目标智能体配置被删除了，或者通道政策/信用分辨率提高) 必须像 runs.create
+            # 失败一样重新排列被拆出的批次——这些步骤都无法做到
             # 默默地放下已经从缓冲器中跳出的内容。
             assistant_id, run_config, run_context = self._resolve_run_params(carrier_msg, thread_id)
             # 与 ``_handle_chat_on_thread``
@@ -2113,9 +2088,8 @@ class ChannelManager:
     def _resolve_run_params(self, msg: InboundMessage, thread_id: str) -> tuple[str, dict[str, Any], dict[str, Any]]:
         channel_layer, user_layer = self._resolve_session_layer(msg)
 
-        # 每封邮件智能体覆盖和助理优先级链 _resolve_message_assistant_id
-        # / _resolve_assistant_id,
-        # 与 /model 状态回复， 所以两条路径解决相同智能体。
+        # 每封邮件智能体覆盖和助理优先级链 _resolve_message_assistant_id / _resolve_assistant_id, 与 /model 状态回复，
+        # 所以两条路径解析相同智能体。
         message_assistant_id = self._resolve_message_assistant_id(msg)
         thread_assistant_id = self._thread_agent_names.get(thread_id)
         assistant_id = self._resolve_assistant_id(
@@ -2143,8 +2117,7 @@ class ChannelManager:
         else:
             configurable = {}
         run_config["configurable"] = configurable
-        # Pin 频道触发运行到根图命名空间，
-        # 因此后续转会从同一对话检查点继续。
+        # Pin 通道触发运行到根图命名空间， 因此后续转会从同一对话检查点继续。
         configurable["checkpoint_ns"] = ""
         configurable["thread_id"] = thread_id
 
@@ -2153,16 +2126,11 @@ class ChannelManager:
         # SinopharmClaw 账户。 预留 ``channel_user_id``
         # 下的原始平台用户，用于平台的造型取景和审计。
         run_context_identity: dict[str, Any] = {"thread_id": thread_id}
-        # ``channel_name`` 让出内出代码 e.g.
-        # ``_make_lead_agent`` 决定一个工具是否安全可以被曝光进行
-        # 这次运行。 Webhook 频道携带了不可信外部提示 GitHub
-        # 的评论，来自非所有者的Telegram聊天等),因此在启动运行时会
-        # 丢出像 ``update_agent`` 这样的被管理者形状的工具。
+        # ``channel_name`` 让出内出代码 e.g. ``_make_lead_agent`` 决定一个工具是否安全可以被曝光进行这次运行。 Webhook 通道携带了不可信外部提示
+        # GitHub 的评论，来自非所有者的Telegram聊天等),因此在启动运行时会丢出像 ``update_agent`` 这样的被管理者形状的工具。
         # 大门见 ``_make_lead_agent``,请看。
         run_context_identity["channel_name"] = msg.channel_name
-        # 运行身份的单一真源:同样是用于瞄准输入文
-        # 件和出行产物的帮助者，所以智能体的活桶
-        # 读取/写出总是匹配频道文件所上演的地方。
+        # 运行身份的单一真源:同样是用于瞄准输入文件和出行产物的帮助者，所以智能体的活桶读取/写出总是匹配通道文件所上演的地方。
         run_user_id = _channel_storage_user_id(msg)
         if run_user_id:
             run_context_identity["user_id"] = run_user_id
@@ -2187,8 +2155,7 @@ class ChannelManager:
 
         explicit_agent_choice = message_assistant_id is not None or thread_assistant_id is not None
         # 自定义智能体作为 lead_agent + agent_name 上下文执行。
-        # 保留设置 assistant_id 的频道配置的后向兼容
-        # 性:通过 lead_agent 路由运行的"客户代理名".
+        # 保留设置 assistant_id 的通道配置的后向兼容性:通过 lead_agent 路由运行的"客户代理名".
         if assistant_id != DEFAULT_ASSISTANT_ID:
             normalized_agent_name = _normalize_custom_agent_name(assistant_id)
             if explicit_agent_choice:
@@ -2210,11 +2177,8 @@ class ChannelManager:
         # CHANNEL_RUN_POLICY, 而不是新的如果分支。
         policy = CHANNEL_RUN_POLICY.get(msg.channel_name)
         if policy is not None and policy.default_recursion_limit is not None:
-            # 消息覆盖( 通过 msg.metadata[channel_name)
-            # 尊重操作员明确表示的代理人 recursion_limit
-            # 逐字记录——包括频道默认值以下的数值。安全意识
-            # ``github.recursion_limit: 50`` 仅限审查智能体现停
-            # 于50个超步，如文件所示 GitHubAgentConfig,转而
+            # 消息覆盖( 通过 msg.metadata[channel_name) 尊重操作员明确表示的智能体 recursion_limit 逐字记录——包括通道默认值以下的数值。安全意识
+            # ``github.recursion_limit: 50`` 仅限审查智能体现停于50个超步，如文件所示 GitHubAgentConfig,转而
             # 默认状态。当没有覆盖时，默认状态
             # 将起到一个下层作用，凌驾于所提
             # 供的会话配置之上(较高值获胜)。
@@ -2377,9 +2341,7 @@ class ChannelManager:
         worker_tasks = list(self._worker_tasks)
         watcher_tasks = list(self._followup_watcher_tasks)
 
-        # 观察者可以创建后续运行， 并且不会承认这
-        # 个已接受的排队。 立即停止。 仍然允许在
-        # 职工人在宽限期内完成当前/ 排队的信息。
+        # 观察者可以创建后续运行， 并且不会承认这个已接受的排队。 立即停止。 仍然允许在职工作进程在宽限期内完成当前/ 排队的信息。
         for task in watcher_tasks:
             task.cancel()
 
@@ -2411,8 +2373,7 @@ class ChannelManager:
         for task in worker_tasks:
             task.cancel()
 
-        # 任何仍在排队的作品都从未开始，在工人被取消后，
-        # 不得保留 Queue.join ()等待。
+        # 任何仍在排队的作品都从未开始，在工作进程被取消后， 不得保留 Queue.join ()等待。
         discarded_messages = await self._discard_pending_inbound()
         if not join_task.done():
             join_task.cancel()
@@ -2461,25 +2422,20 @@ class ChannelManager:
                 self.bus.inbound_task_done()
             discarded += 1
 
-    # ——工人池 -- --"工"字。
+    # ——工作进程池 -- --"工"字。
 
     async def _worker_loop(self, worker_index: int) -> None:
         logger.info("[Manager] inbound worker %d started", worker_index)
-        # 关闭录取翻页 ``_running`` 到 False,
-        # 但排队的消息已被接受(而提供方可能已经承认
-        # 了它们 )。 继续排水，直到排队被空。 停() 然
-        # 后取消闲置的工人 get_inbound ())。
+        # 关闭受理翻页 ``_running`` 到 False, 但排队的消息已被接受(而提供方可能已经受理了它们 )。 继续排水，直到排队被空。 停() 然后取消闲置的工作进程
+        # get_inbound ())。
         while self._running or not self.bus.inbound_queue.empty():
             try:
                 msg = await self.bus.get_inbound()
             except asyncio.CancelledError:
                 raise
 
-            # 输入 IM 信息是非 HTTP 切入点:通道
-            # 保持长寿命提供方连接，所以没有 ASGI
-            # 中间软件为它们运行。 范围是每个消息一个跟踪
-            # 的ID,这里是工人任务长寿命和重复使用，因
-            # 此范围必须与信息相接，而不是漏入下一个信息。
+            # 输入 IM 信息是非 HTTP 切入点:通道保持长寿命提供方连接，所以没有 ASGI 中间软件为它们运行。 范围是每个消息一个跟踪的ID,这里是后台任务任务长寿命和重复使用，
+            # 因此范围必须与信息相接，而不是漏入下一个信息。
             with ensure_trace_context(), _run_admission_scope(fresh=True):
                 dedupe_recorded = False
                 try:
@@ -2501,10 +2457,7 @@ class ChannelManager:
                     # 刻意等待内在:从不创建每条消息的任务。
                     await self._handle_message(msg)
                 except asyncio.CancelledError as exc:
-                    # 解除收容后取消提供方必须重新交付，
-                    # 而不是保留一个 TTL —— 无法
-                    # 完成的工作的长键—— 除非网关可能
-                    # 已经执行运行，这比这个工人活得久。
+                    # 解除受理后取消提供方必须重新交付， 而不是保留一个 TTL —— 无法完成的工作的长键—— 除非网关可能已经执行运行，这比这个工作进程活得久。
                     if dedupe_recorded and not self._keep_dedupe_key_after(msg, exc):
                         try:
                             await self._release_inbound_dedupe_key(msg)
@@ -2522,8 +2475,7 @@ class ChannelManager:
                         try:
                             await self._release_inbound_dedupe_key(msg)
                         except Exception:
-                            # 脱尘后端的出水量不能通过让清理人
-                            # 员逃脱这个循环而缩小固定工人池。
+                            # 脱尘后端的出水量不能通过让清理人员逃脱这个循环而缩小固定工作进程池。
                             logger.exception("[Manager] failed to release inbound dedupe key after worker error")
                 finally:
                     try:
@@ -3146,8 +3098,7 @@ class ChannelManager:
             # 此登陆，并默地将 ``preferred_thread_id``
             # 写入商店，将后来 Webhook 映
             # 射到从未创建的会话a-每一次后跑会永远404去而无。
-            # 重试路径，这些非冲突失败现在被
-            # 传播，所以呼叫者会干净地失败。
+            # 重试路径，这些非冲突失败现在被传播，所以调用方会干净地失败。
             if not (isinstance(preferred_thread_id, str) and preferred_thread_id):
                 # 没有首选身份证明，我们就无法确定能否恢复。
                 raise
@@ -3227,9 +3178,8 @@ class ChannelManager:
         *,
         bound_identity_checked: bool = False,
     ) -> None:
-        # 正常的入门路径已经运行了在 _handle_message() 或
-        # _handle_command() 中的极限身份检查。 请保留此默
-        # 认值 False, 直接呼叫者和未来的内部路径仍然失败时拒绝访问。
+        # 正常的入门路径已经运行了在 _handle_message() 或 _handle_command() 中的极限身份检查。 请保留此默认值 False,
+        # 直接调用方和未来的内部路径仍然失败时拒绝访问。
         bound_identity_rejection = None if bound_identity_checked else await self._get_bound_identity_rejection(msg)
         if bound_identity_rejection is not None:
             await self._reject_unbound_channel_message(msg, bound_identity_rejection=bound_identity_rejection)
@@ -3313,17 +3263,14 @@ class ChannelManager:
         pinned_model_value = run_context.get("model_name")
         expected_pin = pinned_model_value.strip() if isinstance(pinned_model_value, str) and pinned_model_value.strip() else None
 
-        # 应用每个频道策略 : 凭据提供方 (e.g.
-        # GitHub 安装- 托起的薄荷) 和用于
-        # Webhook 频道，开车经过
-        # CHANNEL_RUN_POLICY 所以每个新 Webhook
-        # 频道是一行的注册，不是新鲜的如果分支。
+        # 应用每个通道策略 : 凭据提供方 (e.g. GitHub 安装- 托起的薄荷) 和用于 Webhook 通道，开车经过 CHANNEL_RUN_POLICY 所以每个新 Webhook
+        # 通道是一行的注册，不是新鲜的如果分支。
         policy = await self._apply_channel_policy(msg, run_context)
 
         # 如果输入信件包含文件附件，则让信道实现(下載)
         # 并更新 msg.text 以包含沙箱文件路径。
         # 这可以下游模型通过路径访问用户上载的文件。
-        # 不支持文件下载的频道将简单地返回原始消息。
+        # 不支持文件下载的通道将简单地返回原始消息。
         if msg.files:
             from .service import get_channel_service
 
@@ -3363,11 +3310,8 @@ class ChannelManager:
             run_kwargs["headers"] = request_headers
 
         if policy is not None and policy.fire_and_forget:
-            # 火与忘道:该频道在跑道期间自行出道(.GitHub
-            # 智能体员额改为/PR 通过 ``gh``
-            # CLI 从内部沙箱),所以没有管理者可以轮回。
-            # ``runs.create`` - 一个短 POST
-            # 运行后返回 ``pending`` ——改为:
+            # 火与忘道:该通道在跑道期间自行出道(.GitHub 智能体员额改为/PR 通过 ``gh`` CLI 从内部沙箱),所以没有管理者可以轮回。 ``runs.create`` - 一个短
+            # POST 运行后返回 ``pending`` ——改为:
             # 避免 SDK )300s ``httpx.ReadTimeout``
             # 合法地进行自发运行，而 false 在
             # 发射时出现的"内部错误" ``ConflictError``
@@ -3603,7 +3547,7 @@ class ChannelManager:
 
                 now = time.monotonic()
                 new_chars = len(latest_text) - last_published_len
-                # OR 逻辑:间隔相去 OR 时冲出已积累足够多的字符
+                # OR 逻辑:间隔相去 OR 时写回已积累足够多的字符
                 if last_published_text:
                     if now - last_publish_at < STREAM_UPDATE_MIN_INTERVAL_SECONDS and new_chars < STREAM_UPDATE_MIN_CHARS:
                         continue
@@ -3702,11 +3646,8 @@ class ChannelManager:
     # -- 命令处理 --
 
     async def _handle_command(self, msg: InboundMessage) -> None:
-        # 命令是聊天以外的另一个创建出行的入口: /new 直接调用
-        # _create_thread (),以及 /bootstrap
-        # 路由进入_handle_chat (). 在此应用相同的约束
-        # 身份承认边界，所以没有约束的平台用户不能通过命令创建无主线程
-        # /检查点或查询网关状态。 Profer-level 绑定流量
+        # 命令是聊天以外的另一个创建出行的入口: /new 直接调用 _create_thread (),以及 /bootstrap 路由进入_handle_chat ().
+        # 在此应用相同的约束身份受理边界，所以没有约束的平台用户不能通过命令创建无主线程 /检查点或查询网关状态。 Profer-level 绑定流量
         # /connect <code>, /start <code>
         # 被提供方适配器在消息到达管理器之前消耗，所以它们不会受到影响。
         bound_identity_rejection = await self._get_bound_identity_rejection(msg)
@@ -4007,12 +3948,9 @@ class ChannelManager:
             logger.exception("[Manager] failed to fetch the model list for /model")
             return "Failed to fetch the model list."
         # /api/models is role-filtered per caller, so list membership doubles
-        # 以作为用户拥有的连接的授权检查。 没有所有者绑定
-        # allowed_users 模式的频道会回到内部的 aut, 其
-        # 中 /api/models 返回已配置的全部列表， 所以会
-        # 员资格检查会接受那里配置的任何模式。 这符合先前存在的
-        # /models 命令的曝光， 但是 /model 新的转折
-        # 成为这些频道的“选取”模式。
+        # 以作为用户拥有的连接的授权检查。 没有所有者绑定 allowed_users 模式的通道会回到内部的 aut, 其中 /api/models 返回已配置的全部列表，
+        # 所以会员资格检查会接受那里配置的任何模式。 这符合先前存在的 /models 命令的曝光， 但是 /model 新的转折
+        # 成为这些通道的“选取”模式。
         names = [m["name"] for m in data.get("models", []) if isinstance(m, Mapping) and isinstance(m.get("name"), str)]
         if name not in names:
             listing = "\n".join(f"• {n}" for n in names) if names else "(none)"

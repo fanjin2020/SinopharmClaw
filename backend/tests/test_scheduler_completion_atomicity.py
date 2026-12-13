@@ -341,8 +341,7 @@ async def test_completion_commit_failure_rolls_back_outcome_and_accounting(tmp_p
         with pytest.raises(RuntimeError, match="completion commit failed"):
             await failing_service.handle_run_completion(record)
 
-        # 特别是，失败不能让一个终极孩子在父母数仍然
-        # 缺乏这种启动的情况下，主动运行的恢复会跳过。
+        # 特别是，失败不能让一个终极子运行在父运行数仍然缺乏这种启动的情况下，主动运行的恢复会跳过。
         assert await _snapshot(sf) == before
         service = _service(tasks, occurrences)
         await service.handle_run_completion(record)

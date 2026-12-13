@@ -90,8 +90,7 @@ async def _replay(monkeypatch, *, mode, current_kind, explicit_goal=False, selec
         factory_ready.set()
         return builder.compile(checkpointer=saver)
 
-    # 这些测试进行国家甄选和真正的工人/图，
-    # 没有要求提供方判断确定性检查点回归。
+    # 这些测试进行国家甄选和真正的后台任务/图， 没有要求提供方判断确定性检查点回归。
     monkeypatch.setattr(worker, "_prepare_goal_continuation_input", AsyncMock(return_value=None))
     bridge = SimpleNamespace(publish=AsyncMock(), publish_end=AsyncMock(), cleanup=AsyncMock())
 
@@ -108,8 +107,7 @@ async def _replay(monkeypatch, *, mode, current_kind, explicit_goal=False, selec
         )
 
     if late_goal_update:
-        # 用户在重放选择器准备后但在工人获得
-        # 现有的检查站-写锁之前清除了目标。
+        # 用户在重放选择器准备后但在后台任务获得现有的检查点-写锁之前清除了目标。
         async with worker._checkpoint_thread_lock(thread_id):
             task = asyncio.create_task(execute())
             try:

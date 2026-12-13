@@ -264,9 +264,7 @@ async def _search_project_documents_impl(runtime: Runtime, *, query: str, limit:
         return _error(_QUERY_BLANK_MESSAGE)
     limit = _clamp(limit, default=_SEARCH_DEFAULT_LIMIT, lower=1, upper=_SEARCH_MAX_LIMIT)
     per_doc_cap, total_budget = await run_file_io(_resolve_search_budgets)
-    # re.IGNORECASE, NOT 大小写:索引必
-    # 须保留正本字符位置——大小写更改长度(QQss,
-    # QQi),并会腐蚀返回的相抵和摘录片段(第5.3段)。
+    # re.IGNORECASE, NOT 大小写:索引必须保留正本字符位置——大小写更改长度( ss,  i),并会腐蚀返回的相抵和摘录片段(第5.3段)。
     pattern = re.compile(re.escape(query), re.IGNORECASE)
 
     # 第1级:名称/整个架子上的摘要，在 ONE 查询中实现。

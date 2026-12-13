@@ -102,8 +102,7 @@ describe("fetchSubtaskSteps", () => {
 
     const steps = await fetchSubtaskSteps("t", "r", "A", 2);
 
-    // 重复的页面被删除，而不是重新请求，直到
-    // 100页的绑定，有效的第一页仍然到达呼叫者。
+    // 重复的页面被删除，而不是重新请求，直到 100页的绑定，有效的第一页仍然到达调用方。
     expect(steps.map((s) => s.message_index)).toEqual([0, 1]);
     expect(mockedFetch).toHaveBeenCalledTimes(2);
   });

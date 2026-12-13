@@ -51,10 +51,8 @@ _XADD_STREAM_MISSING = 2
 # 事件到达时产生结果，因为消耗回旋返回了端标上中批。
 _XREAD_COUNT = 64
 
-# 最大连续瞬间 Redis 错误 ``ConnectionError``,
-# ``TimeoutError`` 等在错误传播到呼叫者之前
-# ``subscribe`` 被容忍的瞬间(98730). 短发被重审
-# 时，以指数回放封顶为 ``heartbeat_interval``.
+# 最大连续瞬间 Redis 错误 ``ConnectionError``, ``TimeoutError`` 等在错误传播到调用方之前 ``subscribe`` 被容忍的瞬间(98730).
+# 短发被重审时，以指数回放封顶为 ``heartbeat_interval``.
 _MAX_SUBSCRIBE_RETRIES = 3
 _PRODUCER_LEASE_SECONDS = 30
 _PRODUCER_LEASE_RENEW_INTERVAL_SECONDS = 10

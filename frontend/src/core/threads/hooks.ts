@@ -817,9 +817,7 @@ export function reconcileThreadHistoryRows(
   return anchored;
 }
 
-// mergeMessages 现在住在。
-// /message-order (纯度，单位可测试订购模块);它从上面
-// 进口，再出口到这里，因此这个模块的现有消费者工作不变。
+// mergeMessages 现在住在。 /message-order (纯度，单位可测试订购模块);它从上面导入，再出口到这里，因此这个模块的现有消费者工作不变。
 export { mergeMessages };
 
 /**
@@ -878,11 +876,7 @@ export function restoreLocalTurnMessageOrder(
   anchorHumanIdentity?: string | null,
   canonicalHistoryIdentities: ReadonlySet<string> = confirmedHistoryIdentities,
 ): Message[] {
-  // 当呼叫者记录了这个提交 LocalTurnAnchor
-  // 的准确的人身份时，只有信息可以锁定修
-  // 复。 `null` 表示转弯根本没有可见的人(隐
-  // 藏的人输入回复，再生回放): 历史中不能借取人。
-  // 尚未到达渲染快照的身份意味着显示是一个框架。
+  // 提交时已记录本轮用户消息的精确标识，恢复回复时只以该消息为起点，避免串到相邻轮次。
   // 背后——保持既定的秩序，而不是重新纠
   // 缠一个历史悠久的人类(与检查点基线的
   // 缺失不能证明一个消息属于这一转折).
@@ -903,11 +897,7 @@ export function restoreLocalTurnMessageOrder(
       }
     }
   } else {
-    // 将没有本地转弯主锚的呼叫者路径相配合。背景收缩可
-    // 以省略一个老人在检查点中的位置，而 REST 历
-    // 史页仍然提供它，因此，锚在 LATEST 基线中
-    // 没有的可见人类上。那么一个仅由历史转弯的老去不能
-    // 要求当前流。刚刚提交的人类可能还没有服务器ID,
+    // 兼容未保存本轮消息标识的旧调用方，结合上下文查找回复起点。
     // 基线中必然没有无身份信息。
     for (let index = messages.length - 1; index >= 0; index -= 1) {
       const message = messages[index]!;
@@ -1244,10 +1234,7 @@ export function resolveTransientHistoryBridge(
   );
   const missing = transientMessages.filter((message) => {
     const identity = messageIdentity(message);
-    // 身份不明的信息被故意跳过:如果没有稳定的
-    // 特征，它们就不能与历史相匹配来排出或去除，
-    // 所以叠加它们就有可能永久重复。 扫描历史
-    // 会在运行日志被冲出并翻出页面后浮出水面。
+    // 身份不明的信息被故意跳过:如果没有稳定的特征，它们就不能与历史相匹配来排出或去除， 所以叠加它们就有可能永久重复。 扫描历史会在运行日志被写回并翻出页面后浮出水面。
     return identity !== undefined && !presentIdentities.has(identity);
   });
   if (missing.length === 0) {
@@ -1433,7 +1420,7 @@ export function mergeTransientHistoryBridge(
 }
 
 /**
- * 独立于桥接候选人保留完整的检查站-相对
+ * 独立于桥接候选人保留完整的检查点-相对
  * 身份令。 被确认的候选人从缓冲处被拖走，
  * 但他们的身份作为不投降的标杆仍然有用。
  */
@@ -1597,7 +1584,7 @@ export type CoalesceDecision =
 /**
  * 决定一个流的更新如何到达已显示的快照:
  * 一旦一个完整的间隔( 领先边缘) 结束，
- * 立即冲出， 否则会为剩余间隔排出一个精确
+ * 立即写回， 否则会为剩余间隔排出一个精确
  * 的后冲。 与 a 防抖不同， 延迟永远不
  * 会延长间隔， 因此密流永远不会饿死渲染。
  */
@@ -1635,18 +1622,12 @@ export function useCoalescedStreamMessages(
   isStreaming: boolean,
   intervalMs: number = STREAM_RENDER_COALESCE_MS,
 ): Message[] {
-  // `null` 表示"没有快照属于当前流":活的
-  // 阵列被还原到最前沿的冲出地，所以从更早流留下的
-  // 快照永远无法被刷取。 这个悬钩活会话开关(聊天
-  // 页故意避免再挂载，参见其 `onStart`
+  // `null` 表示"没有快照属于当前流":活的阵列被还原到最前沿的写回地，所以从更早流留下的快照永远无法被刷取。 这个悬钩活会话开关(聊天页故意避免再挂载，参见其 `onStart`
   // 评论),所以保留快照否则会是另一个会话的信息。
   const [snapshot, setSnapshot] = useState<Message[] | null>(null);
   const latestRef = useRef(messages);
   latestRef.current = messages;
-  // 钟表:一时钟步(NTP, 睡眠/ 醒悟)
-  // 之间， 否则会被添加到所剩的间隔中， 并拖
-  // 住跳跃长度的冲出。 - 无穷表示"从未被冲
-  // 出", 因此溪流的第一次更新总是取出前锋。
+  // 钟表:一时钟步(NTP, 睡眠/ 醒悟) 之间， 否则会被添加到所剩的间隔中， 并拖住跳跃长度的写回。 - 无穷表示"从未被写回", 因此溪流的第一次更新总是取出前锋。
   const lastFlushRef = useRef(Number.NEGATIVE_INFINITY);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -1671,11 +1652,7 @@ export function useCoalescedStreamMessages(
   useEffect(() => {
     if (!isStreaming) {
       clearPendingFlush();
-      // 放下冲出基线， 使主边线是每条流而不
-      // 是每条钩子实例: 在前一条线的间隔内
-      // 开始的跑不能推迟。 丢出快照会花费每条
-      // 流尾一个渲染， 如果快照被同步而无内
-      // 容读取， 则每条闲置消息会改变一条。
+      // 放下写回基线， 使主边线是每条流而不是每条钩子实例: 在前一条线的间隔内开始的跑不能推迟。 丢出快照会花费每条流尾一个渲染， 如果快照被同步而无内容读取， 则每条闲置消息会改变一条。
       lastFlushRef.current = Number.NEGATIVE_INFINITY;
       setSnapshot((previous) => (previous === null ? previous : null));
       return;
@@ -1697,8 +1674,7 @@ export function useCoalescedStreamMessages(
     } else if (decision.action === "schedule") {
       timerRef.current = setTimeout(() => {
         timerRef.current = null;
-        // 重读时钟:计时器在负载下迟发火，
-        // 下个间隔必须从真正的冲出开始。
+        // 重读时钟:计时器在负载下迟发火， 下个间隔必须从真正的写回开始。
         lastFlushRef.current = performance.now();
         publish();
       }, decision.delayMs);
@@ -1948,8 +1924,7 @@ function getHttpStatus(error: unknown): number | undefined {
 
 function isThreadMissingError(error: unknown): boolean {
   const status = getHttpStatus(error);
-  // 在这里处理403 类似 404, 以避免透露是否存在无法访问会话。
-  // 呼叫者将 stale/ 无法访问的 URL 重定向为空白聊天。
+  // 对 403 和 404 采用相同的页面处理，避免通过错误信息暴露无权查看的会话。
   return status === 403 || status === 404;
 }
 
@@ -2252,9 +2227,7 @@ export function useThreadStream({
       }
     },
     onCustomEvent(event: unknown) {
-      // 窄 `event.type` 一次。
-      // taskEventToSubtaskUpdate 已经验证了任务QQ事件，所以下面的每
-      // 个分支再缩入读取这个单一的真理源，而不是每次重新检查对象形状。
+      // 任务事件已在转换函数中校验，这里只需对事件类型做一次类型收窄。
       const eventType =
         typeof event === "object" && event !== null && "type" in event
           ? (event as { type: unknown }).type
@@ -2292,9 +2265,7 @@ export function useThreadStream({
           message: AIMessage;
           message_index?: number;
         };
-        // 累积完整步骤历史而不是覆盖#3779:保留
-        // latestMessage 倒塌头的工具呼叫提示，并将
-        // 已规范步骤(协助转弯或工具输出)附加到时间表上。
+        // 累积完整步骤历史而不是覆盖#3779:保留 latestMessage 倒塌头的工具调用提示，并将已规范步骤(协助转弯或工具输出)附加到时间表上。
         updateSubtask({
           id: e.task_id,
           latestMessage: e.message,
@@ -2485,9 +2456,7 @@ export function useThreadStream({
   // 并重放会话切换或重放空隙来清除它。 空集对新会
   // 话有意义， 并且不能与没有本地转折锚的重联相混淆。
   const localTurnAnchorRef = useRef<LocalTurnAnchor | null>(null);
-  // 用于从该平台删除信息的现有流生命周期桥检查点尾巴在犬科运
-  // 行事件页面 retract 之前观察到日记冲出。 它从
-  // 未被附加到 useThreadHistory坚持了几页。
+  // 用于从该平台删除信息的现有流生命周期桥检查点尾巴在犬科运行事件页面 retract 之前观察到日记写回。 它从未被附加到 useThreadHistory坚持了几页。
   const transientHistoryBridgeRef = useRef<Message[]>([]);
   // 每一个被捕获检查点的完整身份顺序。 确认的桥
   // 口条目被从消息缓冲被刷出，但作为不降锚留在此
@@ -2774,9 +2743,7 @@ export function useThreadStream({
           }
         }
 
-        // 附件被上传， 因此发送是真实的， 呼叫
-        // 者可以一次性退出状态。 上面拒绝的上传失
-        // 败， 无法到达这里， 将状态留作重试。
+        // 附件被上传， 因此发送是真实的， 调用方可以一次性退出状态。 上面拒绝的上传失败， 无法到达这里， 将状态留作重试。
         options?.onSent?.();
         await thread.submit(
           {
@@ -3810,8 +3777,7 @@ export function useMoveThreadToProject(options?: {
       threadId: string;
       projectId: string | null;
     }) => moveThreadToProject(threadId, projectId),
-    // Hook-level 错误处理器:在呼叫者倒挂后幸存，
-    // 不同于从关闭菜单内传出的一个自平移 `onError`.
+    // 在 Hook 层统一处理请求失败，即使发起操作的下拉菜单已卸载也能给出错误反馈。
     onError: options?.onError,
     async onSuccess(_response, { threadId, projectId }) {
       // 年龄较大的 GET 不能覆盖确认的隶属关系。匹

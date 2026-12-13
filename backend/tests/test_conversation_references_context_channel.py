@@ -73,8 +73,7 @@ def test_a_malformed_top_level_value_reports_its_type_error_not_the_conflict():
     ids=["tuple", "set", "frozenset", "deque", "UserList", "dict_keys", "generator"],
 )
 def test_everything_the_field_would_coerce_also_reports_the_conflict(top_level):
-    # Pydantic 的松动模式会将许多可移动性强制进入列表字段，因
-    # 此一个直接 Python 的呼叫者决不能将两种赠款都滑过冲突检查。
+    # Pydantic 的松动模式会将许多可移动性强制进入列表字段，因此一个直接 Python 的调用方决不能将两种赠款都滑过冲突检查。
     # 警卫们问的是活泼的本身而不是列举类型
     with pytest.raises(ValidationError) as exc:
         RunCreateRequest(conversation_references=top_level, context={"conversation_references": ["source"]})
@@ -94,9 +93,7 @@ def test_values_the_field_rejects_still_report_their_own_type_error(top_level):
     ids=["empty_item", "int_item", "range", "dict_values", "dict_items"],
 )
 def test_invalid_items_at_the_top_level_report_the_item_error_not_the_conflict(top_level):
-    # 警卫探针用球场本身的注释来进行，所以无论球场
-    # 胁迫作为容器，但拒绝每个项目(范围,dict视
-    # 图，坏弦),都报告在项目索引上，而不是冲突。
+    # 警卫探针用球场本身的注释来进行，所以无论球场胁迫作为容器，但拒绝每个项目(范围,dict视图，坏字符串),都报告在项目索引上，而不是冲突。
     with pytest.raises(ValidationError) as exc:
         RunCreateRequest(conversation_references=top_level, context={"conversation_references": ["source"]})
     errors = exc.value.errors()

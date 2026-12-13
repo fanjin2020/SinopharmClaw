@@ -28,7 +28,7 @@ def _ai(text: str) -> AIMessage:
     return AIMessage(content=text)
 
 
-# ── detect_signals: 6个信号类 QQ
+# ── detect_signals: 6个信号类
 
 
 def test_detect_signals_correction() -> None:

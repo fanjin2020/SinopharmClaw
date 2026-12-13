@@ -40,7 +40,7 @@ async def test_0037_chains_after_0036_in_single_migration_chain():
     assert script.get_revision(RUNTIME_IM_NOTICES).down_revision == CHANNEL_LEASES
     assert script.get_revision(CHANNEL_RUNTIME_CONFIGS).down_revision == RUNTIME_IM_NOTICES
     assert script.get_revision(REVISION).down_revision == PREVIOUS
-    # alembic_version. version_num 为 VARCHAR (32.
+    # 迁移标识长度受 alembic_version.version_num 的 VARCHAR(32) 限制。
     assert len(REVISION) <= 32
 
 

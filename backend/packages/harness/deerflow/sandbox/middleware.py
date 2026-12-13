@@ -241,10 +241,7 @@ class SandboxMiddleware(AgentMiddleware[SandboxMiddlewareState]):
         # 政策性观点被急切地获得，所以旧的共
         # 享观点沙箱无法活到这一步检查点状态。
         if self._lazy_init and projection is None:
-            # 只有在沙盒后的工具实际触及到持续沙箱时
-            # 才将执行租赁捆绑起来。运行时，只有回答或
-            # 返回终端命令时，不能在图 after_agent
-            # 绕行时将未使用的所有者留下。
+            # 只有在沙箱后的工具实际触及到持续沙箱时才将执行租赁捆绑起来。运行时，只有回答或返回终端命令时，不能在图 after_agent 绕行时将未使用的所有者留下。
             return super().before_agent(state, runtime)
 
         existing_sandbox_id = self._read_sandbox_id_from_state(state)
@@ -264,8 +261,7 @@ class SandboxMiddleware(AgentMiddleware[SandboxMiddlewareState]):
                 )
             except SandboxAuthorizationError:
                 if projection is not None:
-                    # 明确的技能政策不能让以前共用
-                    # 的检查站沙箱重新使用下游工具。
+                    # 明确的技能政策不能让以前共用的检查点沙箱重新使用下游工具。
                     # 在模型到达状态前中止运行。
                     raise
                 logger.info("Sandbox execution denied for this role; skipping eager sandbox acquisition (thread_id=%s)", thread_id)

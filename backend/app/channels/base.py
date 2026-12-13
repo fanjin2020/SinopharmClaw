@@ -459,8 +459,7 @@ class Channel(ABC):
         that user's web UI language. Before that (an invalid or expired code)
         it uses ``channel_connections.notification_locale``. Never raises.
         """
-        # 被推迟:它装入了调度器的地块列表，而进口 app.channels 必须保
-        # 持光线(测试/ test_channel_capabilities.py.
+        # 被推迟:它装入了调度器的地块列表，而导入 app.channels 必须保持光线(测试/ test_channel_capabilities.py.
         from app.channels.reply_locale import ReplyLocaleResolver, connect_reply_text
 
         resolver = self._reply_locale or ReplyLocaleResolver()
@@ -541,8 +540,7 @@ class Channel(ABC):
         """
         if msg.channel_name == self.name:
             # 继承的实施明确指"不支持".
-            # 检查约束方法，这样自定义和实例的超标
-            # 在第二个供应商能力登记处之前继续工作。
+            # 检查约束方法，这样自定义和实例的超标在第二个提供方能力登记处之前继续工作。
             unsupported = bool(msg.attachments) and getattr(self.send_file, "__func__", None) is Channel.send_file
             reply = msg
             if unsupported:

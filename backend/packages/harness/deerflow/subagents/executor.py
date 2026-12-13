@@ -623,11 +623,8 @@ def _harvest_bash_executions(
         if summary_cache is not None:
             summary_cache.clear()
             summary_cache.update(next_cache)
-        # 证明章: 生产沙箱是否重复使用一个持久性的外壳会
-        # 话。 在此捕获的—— 而携带证据的状态正在掌握之
-        # 中 — 因为父方检查器无法得出它(当父母在接触
-        # 前授权使用时，其运行时没有 ``sandbox``
-        # 密钥)。 ``None`` (未知)失败了。
+        # 证明章: 生产沙箱是否重复使用一个持久性的外壳会话。 在此捕获的—— 而携带证据的状态正在掌握之中 — 因为父方检查器无法得出它(当父运行在接触前授权使用时，其运行时没有
+        # ``sandbox`` 密钥)。 ``None`` (未知)失败了。
         # 关闭在接受匹配者。
         shell_persistent = _harvest_shell_persistence(final_state)
         for execution in executions:
@@ -679,10 +676,7 @@ def _shutdown_isolated_subagent_loop(*, only_if_pending: bool = False) -> None:
                 return
             _isolated_subagent_loop_shutdown_pending = True
 
-            # 先前的一次限量停产/启动尝试已经要求
-            # loop.stop。 调度端恢复只应调查被
-            # 留用工人是否已经退出。再三加入这里，每个
-            # 被调用者都会在工人还活着时被拖住一秒钟。
+            # 先前的一次限量停产/启动尝试已经要求 loop.stop。 调度端恢复只应调查被留用后台任务是否已经退出。再三加入这里，每个被调用者都会在后台任务还活着时被拖住一秒钟。
             if only_if_pending and thread is not None and thread.is_alive():
                 return
 
@@ -721,10 +715,8 @@ def _get_isolated_subagent_loop() -> asyncio.AbstractEventLoop:
     """Return the persistent event loop used by isolated subagent executions."""
     global _isolated_subagent_loop, _isolated_subagent_loop_thread, _isolated_subagent_loop_started, _isolated_subagent_loop_shutdown_pending
 
-    # 启动/暂停工时在工人活着时保留所有权。
-    # 普通发件也是工人实际退出后重试路径:
-    # 在决定更换是否仍被围起来之前，在
-    # 关闭生命周期锁下收取所保留的回路。
+    # 启动/暂停工时在后台任务活着时保留所有权。
+    # 普通发件也是后台任务实际退出后重试路径: 在决定更换是否仍被围起来之前，在关闭生命周期锁下收取所保留的回路。
     if _isolated_subagent_loop_shutdown_pending:
         _shutdown_isolated_subagent_loop(only_if_pending=True)
 
@@ -1003,18 +995,14 @@ class SubagentExecutor:
         self.oauth_provider = oauth_provider
         self.oauth_id = oauth_id
         self.run_id = run_id
-        # IM - 频道发送者身份捕获于 task_tool
-        # 发送: 分组聊天在发送者之间共享一个会话，所以授权的
-        # bash命令必须输出发送转折的ID,而不是完全没有。
+        # IM - 通道发送者身份捕获于 task_tool 发送: 分组聊天在发送者之间共享一个会话，所以授权的 bash命令必须输出发送转折的ID,而不是完全没有。
         self.channel_user_id = channel_user_id
         # 授权身份从父上下文运行时传播。
         # is_internal 是无条件地被写作(包括 False ),所以子智
         # 能体" GuardrailMiddleware "认为"出处与"主角相同。
         self.is_internal = is_internal
         self.authz_attributes = normalize_authz_attributes(authz_attributes)
-        # 已解决，未储存原始:属性是不可忽略的痕量合同的一部分，以及
-        # ``_aexecute`` 重置是因为子智能体运行在孤
-        # 立的循环上会话父母一方 ContextVar 可能已经走了
+        # 已解决，未储存原始:属性是不可忽略的痕量合同的一部分，以及 ``_aexecute`` 重置是因为子智能体运行在孤立的循环上会话父会话一方 ContextVar 可能已经走了
         self.deerflow_trace_id = resolve_trace_id(deerflow_trace_id)
         self.knowledge_scope = execution_scope(knowledge_scope) if knowledge_scope is not None else None
         # 父运行的扩展快照。 在此绑定它( 而不是执
@@ -1024,8 +1012,7 @@ class SubagentExecutor:
         # 子智能体执行时不得在委托的工作下交换生成。
         self.extensions = extensions
         self.execution_capacity = execution_capacity
-        # 原始铅供应标准。剥取/被扣发生在 report_contract 年).
-        # render_acceptance_criteria_block 年).
+        # 原始主供应标准。剥取/被扣发生在 report_contract 年). render_acceptance_criteria_block 年).
         self.acceptance_criteria = acceptance_criteria
         self.loop_detection_recorder = loop_detection_recorder
         self.tool_promotion_recorder = tool_promotion_recorder
@@ -1104,8 +1091,7 @@ class SubagentExecutor:
 
         from deerflow.agents.middlewares.tool_error_handling_middleware import build_subagent_runtime_middlewares
 
-        # 重用共享中间件组成有铅智能体。 ``agent_name``
-        # 让构建者解决每剂 token_budget 的覆接。
+        # 重用共享中间件组成有主智能体。 ``agent_name`` 让构建者解决每剂 token_budget 的覆接。
         mcp_routing_middleware = None
         if deferred_setup is not None and deferred_setup.deferred_names:
             from deerflow.tools.builtins.tool_search import build_mcp_routing_middleware
@@ -1178,10 +1164,7 @@ class SubagentExecutor:
         elif authz_provider is not None:
             # 深度防御:提供方被配置了，但种子
             # 决定状态缺失，因此声明口号被跳过。
-            # 第2层在呼叫时仍然执行，但中间软件所声明的工具绕
-            # 过此建筑中的第1层——日志，因此打破
-            # ``_build_initial_state`` 的不变
-            # 量的未来重构是可见的，而不是默默地重新打开频道。
+            # 第2层在呼叫时仍然执行，但中间软件所声明的工具绕过此建筑中的第1层——日志，因此打破 ``_build_initial_state`` 的不变量的未来重构是可见的，而不是默默地重新打开通道。
             missing = [name for name, value in (("_layer_one_outcome", layer_one), ("_authz_context", authz_context)) if value is None]
             logger.warning(
                 "Authorization provider is configured but %s %s not set for subagent %r; skipping the middleware-declared tool pass (Layer 2 still enforces at call time)",
@@ -1572,8 +1555,7 @@ class SubagentExecutor:
                     container_base_path=resolved_app_config.skills.container_path,
                 )
             else:
-                # 将铅智能体的元数据渲染器重新用于遗留的发现模
-                # 式，所以两种智能体类型都描述了相同的技能目录。
+                # 将主智能体的元数据渲染器重新用于遗留的发现模式，所以两种智能体类型都描述了相同的技能目录。
                 from deerflow.agents.lead_agent.prompt import get_skills_prompt_section
 
                 skills_section = await asyncio.to_thread(
@@ -1601,8 +1583,7 @@ class SubagentExecutor:
         if self.context_snapshot is not None:
             messages.append(self.context_snapshot.to_message())
 
-        # 然后是实际任务，任何铅供应的接受标准都
-        # 作为不信任数据附后(见上文频道说明)。
+        # 然后是实际任务，任何主供应的接受标准都作为不信任数据附后(见上文通道说明)。
         task_content = f"{task}\n\n{criteria_block}" if criteria_block else task
         messages.append(HumanMessage(content=task_content))
 
@@ -1610,9 +1591,7 @@ class SubagentExecutor:
             "messages": messages,
         }
 
-        # 通过父运行时表示工具需要。 每个
-        # 孩子都会收到新的容器， 因此图书不
-        # 会改变另一个执行时所持有的快照。
+        # 通过父运行时表示工具需要。 每个子图都会收到新的容器， 因此图书不会改变另一个执行时所持有的快照。
         if self.sandbox_state is not None:
             state["sandbox"] = self.sandbox_state
         if self.thread_data is not None:
@@ -1774,11 +1753,8 @@ class SubagentExecutor:
             collector_caller = f"subagent:{self.config.name}"
             collector = SubagentTokenCollector(caller=collector_caller)
 
-            # 不要放进去检查点坐标( 坐标) (
-            # thread_id/checkpoint_ns/etc.)在儿童配置中。
-            # LangGraph 继承环境母运行的坐标， 因此此
-            # 执行会保留其子图命名空间。 企业消费者收到
-            # thread_id 途经 ``context`` 改为以下。
+            # 不要放进去检查点坐标( 坐标) ( thread_id/checkpoint_ns/etc.)在子会话配置中。 LangGraph 继承环境母运行的坐标， 因此此执行会保留其子图命名空间。
+            # 企业消费者收到 thread_id 途经 ``context`` 改为以下。
             run_config: RunnableConfig = {
                 # 超步，不是转弯: ``_create_agent`` (刚刚
                 # 上)由编译链的每转弯节点数来缩放 ``max_turns``.
@@ -1790,16 +1766,13 @@ class SubagentExecutor:
 
             # 注射追踪在图级的回调，所以单行跑子智能体产生一个
             # 有所有节点/ LLM /工具调用作为子跨的微量。
-            # 此镜为铅智能体图案:图级追踪与 attach_tracing
-            # 相配为 False 在模型上可避免重复计算痕迹。
+            # 此镜为主智能体图案:图级追踪与 attach_tracing 相配为 False 在模型上可避免重复计算痕迹。
             tracing_callbacks = build_tracing_callbacks()
             if tracing_callbacks:
                 existing_callbacks = list(run_config.get("callbacks") or [])
                 run_config["callbacks"] = [*existing_callbacks, *tracing_callbacks]
 
-            # 正常化子智能体用于追踪的名称，因此它与铅代理命名形状相匹配
-            # (小写，仅连字符). Inline因为没有共享的帮助器——运
-            # 行时间/运行时间/ naming.py 只处理铅代理运行。
+            # 正常化子智能体用于追踪的名称，因此它与主智能体命名形状相匹配 (小写，仅连字符). Inline因为没有共享的帮助器——运行时间/运行时间/ naming.py 只处理主智能体运行。
             if self.config.name:
                 normalized_name = self.config.name.strip().lower().replace("_", "-")
                 assistant_id = f"subagent:{normalized_name}"
@@ -1825,10 +1798,7 @@ class SubagentExecutor:
                 context[THREAD_INCARNATION_CONTEXT_KEY] = self.thread_incarnation
             if self.app_config is not None:
                 context["app_config"] = self.app_config
-            # 如此授权的护卫设施工具调用评估父母身
-            # 份(作用意识政策、审计)。 user_id
-            # 重新使用已解析的追踪标识。每一
-            # 份认证/IM 路径，它等于父上下文值。
+            # 如此授权的护卫设施工具调用评估父运行身份(作用意识政策、审计)。 user_id 重新使用已解析的追踪标识。每一份认证/IM 路径，它等于父上下文值。
             context["user_id"] = self.user_id
             context["user_role"] = self.user_role
             context["oauth_provider"] = self.oauth_provider
@@ -2006,11 +1976,8 @@ class SubagentExecutor:
                 )
 
         except GraphRecursionError:
-            # ``recursion_limit`` 打开 run_config
-            # 实值 ``self.config.max_turns``
-            # 缩放成超步(上方设置),所以击出它意味着子智能体已用尽了轮
-            # 回预算——报告轮回数，即操作员配置的数字。 ``stop_reason``
-            # 频道( 微分)#3875 第二阶段，而不是专门
+            # ``recursion_limit`` 打开 run_config 实值 ``self.config.max_turns``
+            # 缩放成超步(上方设置),所以击出它意味着子智能体已用尽了轮回预算——报告轮回数，即操作员配置的数字。 ``stop_reason`` 通道( 微分)#3875 第二阶段，而不是专门
             # 状态enum(将打破v1合同消费者)。如果运行中可使用的
             # 部分工作流出，则表面显示为 ``completed``;
             # 其它方法 ``failed``。 无论哪种方法， 领导都可以从“
@@ -2189,8 +2156,7 @@ class SubagentExecutor:
         Returns:
             SubagentResult with the execution result.
         """
-        # 即使打呼机不提供，也与工人共用一个
-        # 持卡人，因此超时和清理结果报告相同。
+        # 即使打呼机不提供，也与后台任务共用一个持卡人，因此超时和清理结果报告相同。
         result = result_holder
         if result is None:
             result = SubagentResult(
@@ -2236,10 +2202,7 @@ class SubagentExecutor:
             self.config.timeout_seconds,
         )
 
-        # 在注册前复制父上下文:上下文复制本身可能失败(召回管
-        # 理复制或有环绕处理器过滤),注册后失败会拖入一个
-        # PENDING 条目——呼叫者从未收到一个
-        # execution_id 进行民意调查，
+        # 在注册前复制父上下文:上下文复制本身可能失败(召回管理复制或有环绕处理器过滤),注册后失败会拖入一个 PENDING 条目——调用方从未收到一个 execution_id 进行民意调查，
         # cleanup_background_task ()拒绝非终端条目。
         parent_context = _copy_isolated_subagent_context()
 
@@ -2312,11 +2275,8 @@ class SubagentExecutor:
         try:
             execution_future = _submit_to_isolated_loop_in_context(parent_context, run_with_timeout)
         except Exception:
-            # 提交在任何皮质开始前都可能失败 e.g,持续的循环
-            # 没有回旋。 之后，打电话者看到例外，从来不投票，这
-            # 是 execution_id,
-            # cleanup_background_task 拒绝非绝对的条目——所
-            # 以必须把刚刚注册的条目放在这里，而不是留下作为一个
+            # 提交在任何皮质开始前都可能失败 e.g,持续的循环没有回旋。 之后，调用者看到例外，从来不投票，这是 execution_id, cleanup_background_task
+            # 拒绝非绝对的条目——所以必须把刚刚注册的条目放在这里，而不是留下作为一个
             # PENDING 僵尸永远没有东西可以清除。
             with _background_tasks_lock:
                 _background_tasks.pop(execution_id, None)

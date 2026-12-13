@@ -34,9 +34,7 @@ from deerflow.persistence.mcp_oauth_tokens import SqlMcpOAuthTokenRepository
 
 logger = logging.getLogger(__name__)
 
-#: 声称的刷新保留了多久而没有续签。 持有者: 在其
-#象征性请求运行时每三分之一更新一次， 因为 HTTP:
-#超时将每个 I/ O 等待绑定， 而不是整个请求。
+# : 声称的刷新保留了多久而没有续签。 持有者: 在其令牌请求运行时每三分之一更新一次， 因为 HTTP: 超时将每个 I/ O 等待绑定， 而不是整个请求。
 REFRESH_LEASE_SECONDS = 30.0
 #: 象征请求可能持有租约的时间最长。在此之后就被放弃了。
 REFRESH_MAX_SECONDS = 120.0

@@ -124,8 +124,7 @@ class SandboxPrewarm:
             await authorize_sandbox_execution_async(context=self.context, app_config=await safe_app_config_async())
             self.provider = get_initialized_sandbox_provider()
             if self.provider is None:
-                # 只有 AIO 选择在此。它的构造器执行文件系
-                # 统和后端设置，所以保持该模型的事件回路的工作。
+                # 只有 AIO 选择在此。它的构造器执行文件系统和后端设置，所以保持该模型的事件循环的工作。
                 self.provider = await run_sync_lifecycle_operation(get_sandbox_provider)
             self.manager = get_sandbox_lease_manager(self.provider)
             limit = getattr(sandbox, "prewarm_max_concurrent", 1)

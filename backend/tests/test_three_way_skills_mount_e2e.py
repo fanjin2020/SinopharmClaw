@@ -178,7 +178,7 @@ class TestThreeWayMountEndToEnd:
             idx = _local_mounts(provider, "thread-1", user_id="ghost")
         assert "/mnt/skills/legacy" in idx
 
-    # ── LocalSandboxProvider: read_file 容器路径上 QQ
+    # ── LocalSandboxProvider: read_file 容器路径上
 
     def test_local_read_file_resolves_public_and_custom(self, skills_fs):
         cfg = _build_config(skills_fs["root"])
@@ -673,7 +673,7 @@ class TestThreeWayMountEndToEnd:
         assert "/mnt/skills/legacy" in mount_entries
         assert "dst=/mnt/skills/legacy" in mount_entries["/mnt/skills/legacy"]
 
-    # 路径对齐 QQ
+    # 路径对齐
 
     def test_skill_container_paths_match_expected_mounts(self, skills_fs):
         cr = "/mnt/skills"

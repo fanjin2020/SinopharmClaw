@@ -94,7 +94,7 @@ def test_first_boot_skips_migration():
     store.asearch.assert_not_called()
 
 
-# QQ 管理员存在: 当管理员行找到 QQ 时， 迁移运行。
+# 管理员存在: 当管理员行找到   时， 迁移运行。
 
 
 def test_admin_exists_triggers_migration():
@@ -275,7 +275,7 @@ def test_iter_store_items_walks_multiple_pages():
 
     keys = asyncio.run(_collect())
     assert keys == ["t0", "t1", "t2", "t3"]
-    # 三通搜索电话:全批，全批，空的终结器
+    # 三通搜索调用:全批，全批，空的终结器
     assert store.asearch.await_count == 3
 
 
@@ -292,5 +292,5 @@ def test_iter_store_items_terminates_on_short_page():
 
     keys = asyncio.run(_collect())
     assert keys == ["t0", "t1", "t2"]
-    # 只打一通电话——不需要终止探测器，因为len(批) < page_size
+    # 只打一通调用——不需要终止探测器，因为len(批) < page_size
     assert store.asearch.await_count == 1

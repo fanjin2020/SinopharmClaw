@@ -205,7 +205,7 @@ def test_authorize_sandbox_denied_error_carries_role(monkeypatch):
     assert exc_info.value.role == "user"
 
 
-# QQ 整合: ensure_sandbox_initialized 拒绝 authz 拒绝: @ @ @ info
+# 整合: ensure_sandbox_initialized 拒绝 authz 拒绝: @ @ @ info
 
 
 def test_ensure_sandbox_initialized_denies_on_authz_reject(monkeypatch):
@@ -315,7 +315,7 @@ def test_ensure_sandbox_initialized_allows_on_authz_permit(monkeypatch):
         reset_sandbox_provider()
 
 
-# QQ自定义提供方: 使用正确参数调用的授权 QQ
+# 自定义提供方: 使用正确参数调用的授权
 
 
 def test_authorize_sandbox_calls_provider_with_correct_request(monkeypatch):
@@ -351,8 +351,7 @@ def test_authorize_sandbox_calls_provider_with_correct_request(monkeypatch):
     assert provider.request.target == "*"
 
 
-# QQ 网关辅助路径:上传/出品同步QQ
-# 回放多路径覆盖自查(预检检查点)14):
+# 网关辅助路径:上传/出品同步  回放多路径覆盖自查(预检检查点)14):
 # 上传和产物路由器直接(通过
 # ensure_sandbox_initialized )获取会话沙箱来同步文件。
 # 一个被拒绝的角色沙箱:执行不能触发沙箱在那里的分配。
@@ -667,9 +666,9 @@ def test_authorize_sandbox_no_config_file_is_noop(monkeypatch):
         raise FileNotFoundError("config.yaml file not found in the project root")
 
     monkeypatch.setattr("deerflow.config.get_app_config", _no_config)
-    # safe_app_config 从 deerflow.config 懒惰地进口 get_app_config.
+    # safe_app_config 从 deerflow.config 懒惰地导入 get_app_config.
     assert mod.safe_app_config() is None
-    # 而大门本身能容忍 app_config = None (与残疾相同).
+    # 而大门本身能容忍 app_config = None (与禁用相同).
     authorize_sandbox_execution(context=_context(), app_config=None)  # 不得举起
 
 

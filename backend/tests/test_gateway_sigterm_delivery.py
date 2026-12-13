@@ -33,7 +33,7 @@ def _compose_gateway() -> dict:
 def test_compose_gateway_execs_the_server() -> None:
     """A forked server under ``sh -c`` never sees ``docker stop``'s SIGTERM (#6835)."""
     command = _compose_gateway()["command"]
-    # ``command`` 可以装入为由 YAML 样式决定的斯卡尔弦或列表。
+    # ``command`` 可以装入为由 YAML 样式决定的斯卡尔字符串或列表。
     if isinstance(command, list):
         command = " ".join(str(part) for part in command)
     assert EXEC_SERVER in command, f"docker/docker-compose.yaml must exec the Gateway so SIGTERM reaches uvicorn (#6835); got: {command}"

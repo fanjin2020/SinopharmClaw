@@ -20,10 +20,8 @@ _SKILL_FILE_NAME = "SKILL.md"
 # );没有它，在主标记上匹配失败，被捕获的描述会回空。
 _FRONT_MATTER_RE = re.compile(r"^\ufeff?---\s*\n(.*?)\n---\s*\n", re.DOTALL)
 SKILL_CONTEXT_ENTRY_KEY = "skill_context_entry"
-# 被印出而不是 SKILL_CONTEXT_ENTRY_KEY,当读取
-# SKILL.md 属于一个被行动范围 ``skill:activate``
-# 决定被拒绝的技巧:文件内容被送达(Layer 1能见度允许),但该
-# 技能不能被激活——没有耐用 skill_context 条目或秘密绑定。
+# 被印出而不是 SKILL_CONTEXT_ENTRY_KEY,当读取 SKILL.md 属于一个被行动范围 ``skill:activate``
+# 决定被拒绝的技巧:文件内容被送达(Layer 1能见度允许),但该技能不能被激活——没有耐用 skill_context 条目或密钥绑定。
 # extract_skills 用它跳过条目，而没有"缺少
 # 技能读取元数据"警告未被打上标记的读取者否则会产生效果。
 SKILL_CONTEXT_DENIED_KEY = "skill_context_denied"

@@ -207,8 +207,7 @@ class DelegationEntry(TypedDict):
     # / turn_capped / loop_capped. 状态
     # 会保持完成/失败。这个领域是将被封住跑道与干净跑道区分开来添加信号。
     stop_reason: NotRequired[str]
-    # RFC #4651 PR2: 父母一方引用-检查判决
-    # (咨询执行证据),在任务回写上盖章。在遗留历史上缺席。
+    # RFC #4651 PR2: 父任务一方引用-检查判决 (咨询执行证据),在任务回写上盖章。在遗留历史上缺席。
     receipt_verdict: NotRequired[dict]
     # RFC #4651 PR4:确定接受-核对清
     # 单的裁决，与 receipt_verdict.

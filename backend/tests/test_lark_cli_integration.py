@@ -2727,9 +2727,7 @@ def test_complete_lark_auth_captures_status_under_lock_and_probes_runtime_after(
         pid = None  # 标记将缺失 CLI 的pid视为属于此过程所拥有。
 
         def communicate(self, timeout=None):
-            # 登录运行在证书锁外:一旦产卵
-            # 锁被放出，它就会从证书写出
-            # 地开始，完成快照再取回了锁。
+            # 登录运行在证书锁外:一旦创建锁被放出，它就会从证书写出地开始，完成快照再取回了锁。
             assert first_unlock.wait(timeout=5)
             credential_state["app_id"] = "completed-app"
             credential_state["auth"] = lark_cli.LarkAuthProbe(status="authenticated", user="Alice", verified=True)
@@ -3063,8 +3061,7 @@ def test_complete_lark_auth_accepts_short_automatic_poll_timeout(monkeypatch, tm
     )
 
     assert result.success is True
-    # 短民意调查预算只限定了呼叫者的等待:共
-    # 享登录过程一次被产出，从未被等待所终止。
+    # 短民意调查预算只限定了调用方的等待:共享登录过程一次被产出，从未被等待所终止。
     assert len(spawned) == 1
     assert spawned[0].killed is False
 

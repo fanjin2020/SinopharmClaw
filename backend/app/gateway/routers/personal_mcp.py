@@ -96,7 +96,7 @@ def _mutate(user_id: str, operation: Literal["create", "update", "delete", "stat
                 servers[name]["enabled"] = body.enabled
         candidate = {"mcpServers": servers}
         try:
-            # 没有扩展环境:这些都是呼叫者拥有的文字价值。
+            # 没有扩展环境:这些都是调用方拥有的文字价值。
             ExtensionsConfig.model_validate(candidate)
         except ValidationError:
             raise HTTPException(400, "Invalid personal MCP configuration") from None

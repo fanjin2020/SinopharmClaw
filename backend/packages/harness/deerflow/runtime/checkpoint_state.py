@@ -159,11 +159,8 @@ class CheckpointStateAccessor:
         prepared = self._prepare_config(config)
         snapshot = await self.graph.aget_state(prepared)
         raise_if_snapshot_incompatible(snapshot, self.mode)
-        # 三角洲的可实现二次保存器， 读取时间是 LangGraph
-        # 解决了最新检查点。 保留可以删除间隔中仅包含一
-        # 个后端元数据。 CachedHistorySaver
-        # 然后无法走被消失的目标的母链， 而第一个可实现化可以
-        # 包含一个空消息通道。 对于一个未绑定的最新状态来说。
+        # 增量的可实现二次保存器， 读取时间是 LangGraph 解决了最新检查点。 保留可以删除间隔中仅包含一个后端元数据。 CachedHistorySaver 然后无法走被消失的目标的母链，
+        # 而第一个可实现化可以包含一个空消息通道。 对于一个未绑定的最新状态来说。
         # 读取，验证已解决的目标仍然存在，并在没有解
         # 决的目标时从新头重试一次。明确的历史选择
         # 仍然失败，而不是默默地移动到另一个检查点。

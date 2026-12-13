@@ -213,7 +213,7 @@ async def test_entries_survive_a_new_store_instance_over_the_same_storage(tmp_pa
         await engine.dispose()
 
 
-# QQ JSON - 与原店保持特定行为。 QQ
+# JSON - 与原店保持特定行为。
 
 
 @pytest.mark.parametrize("newline", ["\n", "\r\n"], ids=["lf", "crlf"])
@@ -352,7 +352,7 @@ async def test_concurrent_set_from_two_sql_stores_keeps_one_row_per_key(tmp_path
         await engine.dispose()
 
 
-# 频道一次性导入/ store.json
+# 通道一次性导入/ store.json
 
 
 async def test_import_moves_every_legacy_entry_into_the_table_and_renames_the_file(tmp_path, caplog):
@@ -538,7 +538,7 @@ async def test_repository_insert_missing_never_duplicates_or_overwrites(tmp_path
         assert await repo.insert_missing(rows) == 1199
         assert await repo.insert_missing(rows) == 0
         assert await repo.count() == 1200
-        assert await store.get_thread_id("slack", "C1") == "live-thread"  # DO NOTHING:活排胜出互联网档案馆的存檔，存档日期2013-12-02.
+        assert await store.get_thread_id("slack", "C1") == "live-thread"  # DO NOTHING:活排胜出
     finally:
         await engine.dispose()
 
@@ -575,7 +575,7 @@ async def test_resolve_channel_store_uses_the_process_engine_by_default(tmp_path
     assert isinstance(resolve_channel_store(_Config("postgres"), path=path), JsonChannelStore)
 
 
-# ── ChannelService 线条 QQ
+# ── ChannelService 线条
 
 
 @pytest.mark.parametrize("contents", CORRUPT_FILE_CONTENTS)
@@ -658,7 +658,7 @@ async def test_channel_service_stop_during_the_legacy_import_invalidates_that_st
 
         start_task = asyncio.create_task(service.start())
         await asyncio.wait_for(import_entered.wait(), timeout=1)
-        await service.stop()  # 进口过程中的地块: 撞倒关闭的生成
+        await service.stop()  # 导入过程中的地块: 撞倒关闭的生成
         release_import.set()
         await asyncio.wait_for(start_task, timeout=5)
 

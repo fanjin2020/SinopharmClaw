@@ -71,8 +71,7 @@ def _scrub_run_incarnation(value: dict) -> None:
     if not isinstance(context, dict):
         context = {}
         kwargs["context"] = context
-    # 儿童行刑身份仅由 SubagentExecutor
-    # 安装。当提供方评估智能体进入时，公众不得冒充儿童。
+    # 子智能体行刑身份仅由 SubagentExecutor 安装。当提供方评估智能体进入时，公众不得冒充子智能体。
     runtime_keys = (*lifecycle_keys, "user_id", "thread_id", "run_id", "is_subagent", "agent_id")
     for key in runtime_keys:
         context.pop(key, None)

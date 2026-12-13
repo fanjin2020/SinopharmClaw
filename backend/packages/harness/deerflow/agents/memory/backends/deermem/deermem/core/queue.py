@@ -69,7 +69,7 @@ class ConversationContext:
     user_id: str | None = None
     trace_id: str | None = None
     signals: frozenset[str] = field(default_factory=frozenset)
-    # 紧急( 摘要) 冲出更新器的索引水印 :
+    # 紧急( 摘要) 写回更新器的索引水印 :
     # 子集是一发“ 删除前的摘录”快照，它自己的长度
     # 会反转对话水印。每个快照将与其他紧急快照分开，
     # 并在同一密钥上进行待发的正常更新，所以没有替
@@ -98,10 +98,8 @@ class MemoryUpdateQueue:
         self._timer: threading.Timer | None = None
         self._timer_due_at: float | None = None
         self._processing = False
-        # 会话目前运行 ``_process_queue`` (闲置时为
-        # None. ``flush_sync`` 加入飞行中工人，而不是报
-        # 告一个虚假的阳性"完成",而已经从队列中取出的背景仍在处理中(并且
-        # 会在出场时丢失). 见 ``flush_sync`` 第(1)步。
+        # 会话目前运行 ``_process_queue`` (闲置时为 None. ``flush_sync`` 加入飞行中后台任务，
+        # 而不是报告一个虚假的阳性"完成",而已经从队列中取出的背景仍在处理中(并且会在出场时丢失). 见 ``flush_sync`` 第(1)步。
         self._processing_thread: threading.Thread | None = None
         self._reprocess_pending = False
 
@@ -190,11 +188,8 @@ class MemoryUpdateQueue:
                 (c for c in self._items if queue_key(c.thread_id, c.user_id, c.agent_name) == key and not c.bypass_watermark),
                 None,
             )
-        # 背压:一旦深度达到上限，拒绝 NEW 非信号
-        # 正常项目。同键普通更新合并(不增大深度);
-        # 信号有项和紧急(旁接)冲出总是被允许的。信号
-        # 捕捉到重要的记忆，紧急路径捕捉到即将被汇总
-        # 删除的信息——也不能在下个回合重新提供，所以
+        # 背压:一旦深度达到上限，拒绝 NEW 非信号正常项目。同键普通更新合并(不增大深度); 信号有项和紧急(旁接)写回总是被允许的。信号捕捉到重要的记忆，
+        # 紧急路径捕捉到即将被汇总删除的信息——也不能在下个回合重新提供，所以
         # 把它们压在负荷下会失去数据，而不是仅仅推迟。
         max_depth = self._config.queue_max_depth
         if max_depth > 0 and not bypass_watermark and not signals and existing is None and len(self._items) >= max_depth:
@@ -287,11 +282,8 @@ class MemoryUpdateQueue:
                 self._timer = None
                 self._timer_due_at = None
             if self._processing:
-                # 另一工人已经在排出排队。 与其在繁忙
-                # 时重新排出一个紧凑的定时器旋转(重复重
-                # 排一个0-延迟定时器会话),不如推迟
-                # 一次重排:当工作还在时，积极工人将这一
-                # 旗帜在最后的块中检查并重新安排一次。
+                # 另一后台任务已经在排出排队。 与其在繁忙时重新排出一个紧凑的定时器旋转(重复重排一个0-延迟定时器会话),不如推迟一次重排:当工作还在时，
+                # 积极后台任务将这一旗帜在最后的块中检查并重新安排一次。
                 self._reprocess_pending = True
                 return
 
@@ -340,9 +332,7 @@ class MemoryUpdateQueue:
                     logger.error("Error updating memory for thread %s (trace_id=%s): %s", context.thread_id, context.trace_id, e)
 
                 # 更新之间稍有延迟，以避免费率限制。
-                # 跳过停机-排水道，这与限时超时
-                # 赛跑，应该将预算花在 LLM
-                # 电话上，而不是在项目间睡觉上。
+                # 跳过停机-排水道，这与限时超时赛跑，应该将预算花在 LLM 调用上，而不是在项目间睡觉上。
                 if not skip_inter_item_delay and len(contexts_to_process) > 1:
                     time.sleep(0.5)
         finally:
@@ -379,8 +369,7 @@ class MemoryUpdateQueue:
                 self._timer.cancel()
                 self._timer = None
                 self._timer_due_at = None
-            # 如果另一个工人很忙，尽管普通的最后期限是
-            # 将来，但后续措施仍必须满足这一明确要求。
+            # 如果另一个后台任务很忙，尽管普通的最后期限是将来，但后续措施仍必须满足这一明确要求。
             now = time.monotonic()
             for context in self._items:
                 context.due_at = min(context.due_at, now)
@@ -420,16 +409,14 @@ class MemoryUpdateQueue:
         """
         deadline = time.monotonic() + timeout
 
-        # (1) 等待飞行中 _process_queue 首先
-        # ( 绑定)。 否则会看到 _processing=True,
-        # 不，我们将会报告成功当工人仍然在中...LLM-
+        # (1) 等待飞行中 _process_queue 首先 ( 绑定)。 否则会看到 _processing=True, 不，我们将会报告成功当后台任务仍然在中...LLM-
         # 呼叫守护进程线程退出会毁灭 - 失去它已经拉出的背景。
         with self._lock:
             in_flight = self._processing_thread
         if in_flight is not None:
             in_flight.join(timeout=max(0.0, deadline - time.monotonic()))
 
-        # (2)真正闲活:没有待处理的，也没有工人仍在跑。
+        # (2)真正闲活:没有待处理的，也没有后台任务仍在跑。
         if self.pending_count == 0 and not self.is_processing:
             return True
 
@@ -454,7 +441,7 @@ class MemoryUpdateQueue:
         finished = done.wait(timeout=max(0.0, deadline - time.monotonic()))
         if not finished:
             return False
-        # shrow()返回。 只有在没有工人竞相返回的情况下报告成功。
+        # shrow()返回。 只有在没有后台任务竞相返回的情况下报告成功。
         return bool(success) and not self.is_processing and self.pending_count == 0
 
     def flush_nowait(self) -> None:

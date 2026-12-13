@@ -141,7 +141,7 @@ async def web_fetch_tool(url: str) -> str:
     """
     client: AsyncFirecrawlApp | None = None
     try:
-        # 配置分辨率 STATs并散开配置文件。 使其远离事件循环。
+        # 解析配置需要检查文件状态并计算摘要，放到工作线程执行，避免阻塞事件循环。
         cfg = await asyncio.to_thread(_get_tool_config_extra, "web_fetch")
         allow_private_addresses = _coerce_bool(cfg.get("allow_private_addresses"), False)
         url_error = await asyncio.to_thread(validate_public_http_url, url, allow_private_addresses=allow_private_addresses)

@@ -62,9 +62,7 @@ async def test_pat_migration_upgrade_downgrade_cycle(tmp_path: Path) -> None:
     engine = create_async_engine(f"sqlite+aiosqlite:///{db_path}")
     cfg = _alembic_config(f"sqlite+aiosqlite:///{db_path}")
     try:
-        # Alembic 's env.py 驱动自有的
-        # asyncio.run 迁移，所以同步指令
-        # API 必须跑出测试回路(生产靴子用的同包装).
+        # Alembic 's env.py 驱动自有的 asyncio.run 迁移，所以同步指令 API 必须跑出测试回路(生产初始化用的同包装).
         await asyncio.to_thread(alembic_command.upgrade, cfg, "head")
 
         tables = await _inspect(engine, _table_names)

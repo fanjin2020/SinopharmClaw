@@ -99,9 +99,7 @@ def read_or_create_secret_file(
 def _read(path: Path) -> str | None:
     try:
         # utf-8-sig:一个在Windows上被恢复或编辑的秘密可能携带 BOM.
-        # 它不是白空间，所以下面的条保存它，然后验证拒
-        # 绝这个值，并且一个凭据密钥文件砖会每一个存储的
-        # 秘密。 A BOM 从不属于一个合法的秘密。
+        # 它不是白空间，所以下面的条保存它，然后验证拒绝这个值，并且一个凭据密钥文件砖会每一个存储的密钥。 A BOM 从不属于一个合法的密钥。
         return path.read_text(encoding="utf-8-sig").strip()
     except FileNotFoundError:
         return None

@@ -37,16 +37,13 @@ class NotificationDeliveryRow(Base):
     target: Mapped[str] = mapped_column(String(128), nullable=False)
     owner_user_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
 
-    # 等待 - > 发送 - > 发送 QQQ 失败。 返回
-    # 行失败， 并有备份 ``available_at``。
+    # 等待 - > 发送 - > 发送 或Q 失败。 返回行失败， 并有备份 ``available_at``。
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="pending")
     # 当前的发送请求有独特的栅栏标志。 完
     # 成书必须显示它们要求行时收到的标志。
     claim_token: Mapped[str | None] = mapped_column(String(64), nullable=True)
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    # 增加在频道下行/交通停车 ``count_attempt=False``
-    # 上，所以永久不见的频道最终会到达
-    # 一个终端状态 ``failed`` 而不再永远地重试。
+    # 增加在通道下行/交通停车 ``count_attempt=False`` 上，所以永久不见的通道最终会到达一个终端状态 ``failed`` 而不再永远地重试。
     parked_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     max_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=5)
 

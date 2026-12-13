@@ -273,8 +273,7 @@ class ScheduledTaskRunRepository:
             created_at=datetime.now(UTC),
         )
         async with self._sf() as session:
-            # 父母一方的每次出现都会参与同样的订购
-            # DB,包括终端记录和不协调的呼叫者。
+            # 父母一方的每次出现都会参与同样的订购 DB,包括终端记录和不协调的调用方。
             task = await self._lock_task(session, task_id)
             if coordinate_with_task:
                 if task is None or (expected_task_user_id is not None and task.user_id != expected_task_user_id):
@@ -922,11 +921,8 @@ class ScheduledTaskRunRepository:
             row = await session.get(ScheduledTaskRunRow, run_record_id)
             if row is None:
                 return False
-            # 租借地主/终端警卫只和他们读到的行一样新鲜:
-            # 在 SQLite 平地上 SELECT
-            # 看到一个快照，即同时进行再排队+重索赔可
-            # 在本会话(为父母任务租赁的释放而固定的同样
-            # Stalety #5777) 之前无效。
+            # 租借地主/终端警卫只和他们读到的行一样新鲜: 在 SQLite 平地上 SELECT 看到一个快照，即同时进行再排队+重索赔可在本会话(为父任务租赁的释放而固定的同样 Stalety
+            # #5777) 之前无效。
             # 任务 - > 运行锁定命令其它每个变异路径使用——
             # 并重新读取其下行( populate_existing:
             # 身份映射将不然服务于预锁定行回未被移动)。

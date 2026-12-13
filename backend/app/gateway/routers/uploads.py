@@ -337,10 +337,8 @@ def _abort_upload_temp(upload_temp: _UploadTempFile) -> None:
         with suppress(Exception):
             logger.warning("Failed to close staged upload file: %s", upload_temp.temp_path, exc_info=True)
     finally:
-        # 最佳效果，而不是 ``os.unlink``:
-        # 一个被抛弃的复制工人仍然可以持有这个inode
-        # 打开(Windows拒绝当时去除),在这里提高
-        # 会用二级许可错误来取代呼叫者的取消或原作失败。
+        # 最佳效果，而不是 ``os.unlink``: 一个被抛弃的复制后台任务仍然可以持有这个inode
+        # 打开(Windows拒绝当时去除),在这里提高会用二级许可错误来取代调用方的取消或原作失败。
         _remove_staged_file(upload_temp.temp_path)
 
 
@@ -451,10 +449,7 @@ async def upload_files(
             try:
                 file_info = await service.ingest_chunks(_stream_upload_file(file), display_name=file.filename)
             except UnsafeFilenameError as exc:
-                # 被拒绝的名字必须到达呼叫者: 把它从
-                # skipped_files 保留 `success: true`
-                # 过一空地 `files` 列表，它允许
-                # 聊天发送在用户要求的附件之外继续(#7160).
+                # 被拒绝的名字必须到达调用方: 把它从 skipped_files 保留 `success: true` 过一空地 `files` 列表，它允许聊天发送在用户要求的附件之外继续(#7160).
                 logger.warning("Skipping upload with unsafe filename %r: %s", file.filename, exc)
                 skipped_files.append(file.filename)
                 continue

@@ -219,7 +219,7 @@ def test_format_visible_conversation_keeps_a_clarification_prompt_of_a_hidden_ca
 
     formatted = goal.format_visible_conversation(messages)
 
-    # 网络 UI 显示，即使其电话被隐藏，也以自己的卡片作为提示提示。
+    # 网络 UI 显示，即使其调用被隐藏，也以自己的卡片作为提示提示。
     assert 'Tool result (ask_clarification): "Which unit: mm or inches?"' in formatted
     assert "Assistant tool call: ask_clarification" not in formatted
 
@@ -397,7 +397,7 @@ def test_format_visible_conversation_marks_the_cut_when_no_request_is_in_the_win
 
     assert lines[0].endswith(" earlier evidence lines omitted]")
     assert not any(line.startswith("User: ") for line in lines)
-    # 窗口从第30个可见消息起从尾:29个来电和最后的答案。
+    # 窗口从第30个可见消息起从尾:29个调用和最后的答案。
     assert _omitted(lines) + len(lines) - 1 == 29 * 2 + 1
 
 
@@ -763,7 +763,7 @@ def test_write_thread_goal_keeps_goal_outcome_only_on_the_clearing_write(mode):
     assert "goal_outcome" not in after_set
     assert "goal_outcome" not in after_plain_clear
     assert "goal" not in after_plain_clear
-    # 返回的值是快照，而不是呼叫者的记录。
+    # 返回的值是快照，而不是调用方的记录。
     record["reason"] = "Edited later."
     assert published["goal_outcome"]["reason"] == "Shipped."
 

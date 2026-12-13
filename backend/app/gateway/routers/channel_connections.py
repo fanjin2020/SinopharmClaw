@@ -465,8 +465,7 @@ def _provider_response(
     elif connection:
         connection_status = connection["status"]
     elif is_auth_disabled() and status["configured"] and unavailable_reason is None:
-        # Auth-disabled 本地模式将每个频道消息都传送给
-        # 默认用户，因此一个已配置的运行中的频道不需要每个用户绑定。
+        # Auth-disabled 本地模式将每个通道消息都传送给默认用户，因此一个已配置的运行中的通道不需要每个用户绑定。
         connection_status = "connected"
     else:
         connection_status = "not_connected"
@@ -586,8 +585,7 @@ async def get_channel_connections(request: Request) -> ChannelConnectionsRespons
     connections = []
     for row in rows:
         if row.get("provider") == "wechat":
-            # 旧的绑定将这个私人的路由符存储在元数据中。 新
-            # 工人保留它加密。永远不要将遗留符符还给浏览器。
+            # 旧的绑定将这个私人的路由符存储在元数据中。 新工作进程保留它加密。永远不要将遗留符符还给浏览器。
             row = {**row, "metadata": {key: value for key, value in (row.get("metadata") or {}).items() if key != "context_token"}}
         connections.append(ChannelConnectionResponse(**row))
     return ChannelConnectionsResponse(connections=connections)
@@ -790,15 +788,14 @@ async def _require_wechat_qr_login(request: Request) -> ChannelConnectionsConfig
     config = await _get_channel_connections_config(request)
     if not config.enabled or not config.wechat.enabled:
         raise HTTPException(status_code=400, detail="WeChat channel connections are disabled")
-    # QR 会话和突变锁在一个过程中进行。当请求可以降落
-    # 在不同工人身上时，在会话进入前拒绝每个 QR 路线。
-    # WEB_CONCURRENCY 是未提供工人计数的乌维克回退。
+    # QR 会话和突变锁在一个过程中进行。当请求可以降落在不同工作进程身上时，在会话进入前拒绝每个 QR 路线。
+    # WEB_CONCURRENCY 是未提供工作进程计数的乌维克回退。
     # 空白值表示"unset",如 Compose 命令的 ${GATEWAY_WORKERS:-1}处理。
     try:
         workers = int(os.environ.get("GATEWAY_WORKERS") or os.environ.get("WEB_CONCURRENCY") or "1")
     except ValueError:
         workers = 0
-    # 复制品 Kubernetes 各经营一名工人。他们宣布为同龄人。
+    # 复制品 Kubernetes 各经营一名工作进程。他们宣布为同龄人。
     if workers != 1 or multi_instance_declaration(_get_app_config()) is not None:
         raise HTTPException(
             status_code=503,

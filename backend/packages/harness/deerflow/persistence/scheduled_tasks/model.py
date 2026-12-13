@@ -92,7 +92,7 @@ ACTIVE_RUN_STATUSES: frozenset[str] = frozenset(
 TERMINAL_TASK_STATUSES: frozenset[str] = frozenset({"completed", "failed", "cancelled"})
 LIVE_TASK_STATUSES: frozenset[str] = frozenset({"enabled", "running", "paused"})
 
-# 父母 ``once`` 任务状态从终端发生状态预测。
+# 父任务 ``once`` 任务状态从终端发生状态预测。
 # 由完成路径和两个恢复路径共同分
 # 享，因此绘图不能在它们之间漂移。
 ONCE_TASK_STATUS_BY_RUN_STATUS: dict[str, str] = {

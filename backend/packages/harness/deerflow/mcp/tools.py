@@ -533,9 +533,7 @@ def _convert_call_tool_result(
         return rewritten if rewritten is not None else uri
 
     def _resolve_text(text: str) -> str:
-        # 服务器 Playwright 报告只保存为纯文本， 无法连接
-        # ResourceLink。 请扫描本地路径的文本， 并翻译它们，
-        # 这样生成的文件可以通过沙盒/ artifact API 读取。
+        # 服务器 Playwright 报告只保存为纯文本， 无法连接 ResourceLink。 请扫描本地路径的文本， 并翻译它们， 这样生成的文件可以通过沙箱/ artifact API 读取。
         if thread_id is None or user_id is None:
             return text
         return _rewrite_local_paths_in_text(
@@ -572,7 +570,7 @@ def _convert_call_tool_result(
                 # 持续 ``data:`` 图像块穿过(它只会
                 # 治愈已经存在于检查点中的块). ) 也不可
                 # 能参考，所以原始 URI 从产物中被丢出。
-                # 频道和占位符省略位置段。
+                # 通道和占位符省略位置段。
                 lc_content.append(create_text_block(text=resource_placeholder_text(name=item.name or "unnamed", mime_type=mime)))
             else:
                 # URL - 来源文件块被 Chat Reformisions
@@ -708,14 +706,9 @@ def _make_session_pool_tool(
         before_files: _FILE_SNAPSHOT | None = None
         if is_stdio:
             paths = get_paths()
-            # 将同步文件系统预发(dir创建,tim-dir
-            # 设置，预调快照)捆绑并运行出事件回路—
-            # —快照会将整个工作空间行走，否则会被屏蔽。
+            # 将同步文件系统预发(dir创建,tim-dir 设置，预调快照)捆绑并运行出事件循环— —快照会将整个工作空间行走，否则会被屏蔽。
             source_base_dir, tmp_dir, before_files = await asyncio.to_thread(_prepare_stdio_workspace, paths, thread_id=thread_id, user_id=user_id)
-            # Stdio MCP 服务器对照其进程 cwd
-            # 解决相对输出链接。 将 cwd 保存在会话挂载
-            # 的用户数据树内，这样就能够由工具生成的文件，如
-            # Playwright 土地，沙盒/艺术 API
+            # Stdio MCP 服务器对照其进程 cwd 解决相对输出链接。 将 cwd 保存在会话挂载的用户数据树内，这样就能够由工具生成的文件，如 Playwright 土地，沙箱/艺术 API
             # 能够为它们服务，其引用可以被翻译为虚拟路径。
             configured_cwd = session_connection.get("cwd", str(source_base_dir))
             session_connection["cwd"] = str(configured_cwd)
@@ -760,10 +753,7 @@ def _make_session_pool_tool(
                     timeout=session_init_timeout,
                 )
             except TimeoutError:
-                # 显示与发现超时相同的日志级别: 工具调用仍
-                # 然失败的 TimeoutError 模型可
-                # 以作出反应，但操作员需要 WARNING 诊
-                # 断被吊死导致的工具呼叫故障 MCP 届会。
+                # 显示与发现超时相同的日志级别: 工具调用仍然失败的 TimeoutError 模型可以作出反应，但操作员需要 WARNING 诊断被吊死导致的工具调用故障 MCP 届会。
                 logger.warning(
                     "MCP session initialization for server '%s' timed out after %.1fs",
                     server_name,
@@ -1281,9 +1271,7 @@ def _prepare_server_discovery(
     requested = set(all_enabled) if server_names is None else set(server_names) & set(all_enabled)
     selected_names = [name for name in all_enabled if name in requested]
     if not selected_names:
-        # 区分“ 无启用” 与“ 呼叫者的选择
-        # 匹配无任何 ”。 未知或已禁用的名称
-        # 会被删除， 但不可能被报告为空配置。
+        # 区分“ 无启用” 与“ 调用方的选择匹配无任何 ”。 未知或已禁用的名称会被删除， 但不可能被报告为空配置。
         if server_names is None:
             logger.info("No enabled MCP servers configured")
         else:

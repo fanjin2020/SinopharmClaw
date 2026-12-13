@@ -692,10 +692,8 @@ def test_authorize_model_name_custom_provider_no_usable_fallback_fail_open(monke
     assert result == "gpt-4"
 
 
-# QQ DeerFlowClient._确保_代理路径 QQ回放为willem-bd
-# 的第四轮覆盖观察:嵌入式/图书馆铅-代理构建路径
-# ``DeerFlowClient._ensure_agent`` 也必须执行 ``model:use``,
-# 而不只是网关运行时路径 ``_make_lead_agent``.
+# DeerFlowClient._确保_代理路径  回放为willem-bd 的第四轮覆盖观察:嵌入式/图书馆主-代理构建路径 ``DeerFlowClient.
+# _ensure_agent`` 也必须执行 ``model:use``, 而不只是网关运行时路径 ``_make_lead_agent``.
 # 否则，一个能够 ``authorization`` 使用角色
 # 范围示范政策的消费者就能得到工具过滤，但仍可以运行一个模型，因
 # 为角色被否认 ``use``,与这个 PR 建立的合同不同。

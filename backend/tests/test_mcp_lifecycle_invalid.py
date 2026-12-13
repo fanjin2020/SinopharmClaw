@@ -63,7 +63,7 @@ _INVALID_PROGRAM = textwrap.dedent(
     """
 )
 
-# 同一电话一旦分类账固定，必须恢复，而无需重启。
+# 同一调用一旦分类账固定，必须恢复，而无需重启。
 _RECOVERY_PROGRAM = textwrap.dedent(
     """
     import json

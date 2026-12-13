@@ -81,9 +81,7 @@ def _client(user):
     app.state.thread_store = _make_thread_store()
     app.state.stream_bridge = MagicMock()
     app.state.checkpointer = MagicMock()
-    # start_run "出站-历史"出站前出
-    # 站:给店/检查站出站生接生分会，使出站生
-    # 接生道见空取出活饲料而无检查点头，再跳出。
+    # start_run "出站-历史"出站前出站:给店/检查点出站生接生分会，使出站生接生道见空取出活饲料而无检查点头，再跳出。
     app.state.checkpointer.aget_tuple = AsyncMock(return_value=None)
     app.state.store = MagicMock()
     app.state.run_events_config = None

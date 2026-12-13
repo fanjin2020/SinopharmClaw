@@ -96,7 +96,7 @@ async def _run_lifespan_with_hanging_stop() -> float:
     app = FastAPI()
     startup_config = MagicMock()
     startup_config.log_level = "INFO"
-    # 保持本次测试重点为频道-上行时间:跳过记忆排水口。
+    # 保持本次测试重点为通道-上行时间:跳过记忆排水口。
     startup_config.memory.enabled = False
     startup_config.memory.shutdown_flush_timeout_seconds = 5.0
     fake_service = MagicMock()
@@ -898,8 +898,7 @@ def test_lifespan_starts_notification_worker_when_enqueue_and_channel_are_wired(
 
     worker_start.assert_awaited_once()
     assert worker_on_app is not None
-    # 工人在交货时重新检查目标连接，所以必须交接
-    # 连接寄存器的取出，而不要留下未接通的取出。
+    # 后台任务在交货时重新检查目标连接，所以必须交接连接寄存器的取出，而不要留下未接通的取出。
     resolve_connections = worker_on_app.factory_kwargs["resolve_connections"]
     assert resolve_connections is not None
     assert getattr(resolve_connections, "__name__", None) == "list_connections"
@@ -912,8 +911,7 @@ def test_lifespan_starts_notification_worker_when_enqueue_and_channel_are_wired(
 
 
 def test_lifespan_wires_notifications_after_the_channel_service_starts() -> None:
-    # 使用寿命从频道服务#5035之前开始调度器，
-    # 所以发件箱必须在频道服务启动后向上查询。
+    # 使用寿命从通道服务#5035之前开始调度器， 所以发件箱必须在通道服务启动后向上查询。
     worker_start, worker_stop, _stop_channel_service, worker_on_app, _shutdown_events, scheduled_service = asyncio.run(_run_lifespan_with_notification_worker(channel_service_available=True, visible_only_after_start=True))
 
     worker_start.assert_awaited_once()
@@ -955,5 +953,5 @@ def test_lifespan_detaches_the_outbox_when_the_delivery_worker_cannot_start() ->
 
     asyncio.run(run())
 
-    # 启动能活下来，没有东西能一直排队工人不会派来的
+    # 启动能活下来，没有东西能一直排队后台任务不会派来的
     scheduled_service.detach_notification_outbox.assert_called_once_with()

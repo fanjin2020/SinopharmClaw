@@ -151,10 +151,7 @@ class SubagentBatchRepository:
             try:
                 session.add(batch)
                 # 这些模型故意不申报 ORM 关系;
-                # 将“ 冲洗” 明确如此 SQLite 立
-                # 即检查 FK, 从未在批次行前插入过项
-                # 目。 将“ 冲洗” 保留在幂等性处理器内:
-                # 重复的提交密钥在被执行前会在此失败。
+                # 将“ 刷新” 明确如此 SQLite 立即检查 FK, 从未在批次行前插入过项目。 将“ 刷新” 保留在幂等性处理器内: 重复的提交密钥在被执行前会在此失败。
                 await session.flush()
                 session.add_all(rows)
                 await session.commit()
@@ -411,8 +408,7 @@ class SubagentBatchRepository:
 
     @staticmethod
     async def _write_owned_item(session: AsyncSession, item_id: str, lease_owner: str, values: dict[str, Any], *, statuses: tuple[str, ...] = ("leased", "running")) -> bool:
-        # SQLite 忽略了 FOR UPDATE. Fence at the write本
-        # 身，不仅包括更早的 SELECT;从不冲出一出脏事 ORM 来快照来取取取更新的主张。
+        # SQLite 忽略了 FOR UPDATE. Fence at the write本身，不仅包括更早的 SELECT;从不写回一出脏事 ORM 来快照来取取取更新的主张。
         result = await session.execute(
             update(SubagentBatchItemRow)
             .where(

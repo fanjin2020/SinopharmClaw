@@ -149,7 +149,7 @@ def web_search_tool(query: str, max_results: int | None = None, time_range: Sear
     """
     config = get_app_config().get_tool_config("web_search")
     config_extra = (config.model_extra or {}) if config is not None else {}
-    # 荣誉呼叫者提供 max_results;只有在省略时才恢复到配置。
+    # 荣誉调用方提供 max_results;只有在省略时才恢复到配置。
     if max_results is None:
         max_results = config_extra.get("max_results")
     max_results = _coerce_max_results(max_results)

@@ -352,6 +352,6 @@ def test_build_run_config_handles_null_configurable():
     config = build_run_config("t1", {"configurable": None}, None)
     assert config["configurable"]["thread_id"] == "t1"
 
-    # 上下文分支记录呼叫者的可配置密钥。 a null 值不能崩溃
+    # 上下文分支记录调用方的可配置密钥。 a null 值不能崩溃
     config = build_run_config("t1", {"context": {}, "configurable": None}, None)
     assert config["configurable"]["thread_id"] == "t1"

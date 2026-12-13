@@ -1,0 +1,75 @@
+"""接口记录仅在本次查询内使用。先过滤公司，再依照审核后的字段定义计算。"""
+
+from collections import defaultdict
+from datetime import date
+from decimal import Decimal
+
+from app.gateway.applications import api_catalog
+
+
+def restrict(row, scope, rows):
+    external = api_catalog.translate(row, scope)
+    reverse = {ext: scope[uid] for uid, ext in external.items()}
+    key = row["config"]["company_field"]
+    records = []
+    for entry in rows:
+        code = reverse.get(str(entry[key]))
+        if code is not None:
+            records.append((code, entry))
+    return records
+
+
+def _month(value, mode, numeric):
+    if mode == "年月" or mode == "自动" and numeric:
+        n = int(value)
+        if n % 100 not in range(1, 13) or str(n) != str(value):
+            raise ValueError("接口月份格式错误")
+        return n
+    d = date.fromisoformat(str(value)[:10])
+    return d.year * 100 + d.month
+
+
+def aggregate(records, row, metric, period, group, dim):
+    from app.gateway.applications.analysis import OPS
+
+    fields = row["published"]["tables"]["rows"]["fields"]
+    used = {metric.field, *(f.field for f in metric.filters)}
+    if dim:
+        used.add(dim[1])
+    if period.start:
+        used.add(metric.time_key)
+    minimum = max(fields[k].get("minimum", 1) for k in used)
+    groups = defaultdict(list)
+    for company, entry in records:
+        for key in used:
+            if key not in entry:
+                raise ValueError("接口缺少已发布字段")
+            value = entry[key]
+            if value is not None and (fields[key]["numeric"] and type(value) not in (int, Decimal) or fields[key]["type"] == "TEXT" and not isinstance(value, str) or fields[key]["type"] == "BOOL" and type(value) is not bool):
+                raise ValueError("接口字段类型发生变化")
+        if period.start:
+            value = entry[metric.time_key]
+            if value is None or not period.start <= _month(value, metric.time_mode, fields[metric.time_key]["numeric"]) < period.end:
+                continue
+        if any(entry[f.field] is None or not OPS[f.op](entry[f.field], Decimal(f.value) if fields[f.field]["numeric"] else f.value) for f in metric.filters):
+            continue
+        k = company if group == "公司" else entry[dim[1]] if dim else ""
+        if metric.operation == "记录数" or entry[metric.field] is not None:
+            groups[k].append(entry[metric.field])
+    result = {}
+    for k, values in groups.items():
+        if len(values) < minimum:
+            continue
+        op = metric.operation
+        if op == "合计":
+            v = sum(values, Decimal(0))
+        elif op == "平均值":
+            v = sum(values, Decimal(0)) / len(values)
+        elif op == "最大值":
+            v = max(values)
+        elif op == "最小值":
+            v = min(values)
+        else:
+            v = len(set(values)) if op == "去重数" else len(values)
+        result[k] = Decimal(v)
+    return result

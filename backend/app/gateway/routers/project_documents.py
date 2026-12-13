@@ -110,9 +110,8 @@ def _not_found() -> HTTPException:
     return HTTPException(status_code=404, detail="Project document not found")
 
 
-#: 非文本( X) MIME 内置内线 WITHOUT 执行脚本
-#: 在应用程序源头上( 沙盒预览 iframe 导航到 : 内
-#容端点)。 活动内容( )HTML/XML 家庭)永远无法观看。
+# : 非文本( X) MIME 内置内线 WITHOUT 执行脚本 : 在应用程序源头上( 沙箱预览 iframe 导航到 : 内容端点)。 活动内容( )HTML/XML
+# 家庭)永远无法观看。
 _INLINE_VIEWABLE_MIME_PREFIXES = ("image/", "audio/", "video/")
 
 
@@ -438,9 +437,7 @@ async def attach_project_document_to_thread(
         # synd)跟随普通上传:它们传播，主机文件保持原地。
         await service.finalize()
     finally:
-        # 所上演的复制品是最佳的，因此其去除永远无法取代
-        # 来电者的结果。 ``aclose()`` 是这
-        # 个终点唯一的被撕毁，在去除失败时仍然必须运行。
+        # 所上演的复制品是最佳的，因此其去除永远无法取代调用方的结果。 ``aclose()`` 是这个终点唯一的被撕毁，在去除失败时仍然必须运行。
         await _discard_staged_copy(staged_path)
         await service.aclose()
     return AttachDocumentResponse(
@@ -506,13 +503,9 @@ async def get_project_document_content(
     if media_type is None and not download and await run_file_io(is_text_file_by_content, serving_path):
         media_type = "text/plain"
 
-    # 仅将浏览器可以显示的 WITHOUT 运行的脚本在应用程序
-    # 源头中:被动文本，被转换-马克下同为同为，浏览器-可查看二
-    # 进制 PDF,图像，音频，视频-沙盒预览iframe导航在此。
-    # 活性内容 HTML 或任何 XML 家族类型，包括
-    # SVG 等 ``+xml`` 子类型是 ALWAYS 附件。
-    # 不论 ``download``, 完全像产物的路由
-    # 器， ``download=true`` 随附一切。
+    # 仅将浏览器可以显示的 WITHOUT 运行的脚本在应用程序源头中:被动文本，被转换-马克下同为同为，浏览器-可查看二进制 PDF,图像，音频，视频-沙箱预览iframe导航在此。 活性内容
+    # HTML 或任何 XML 家族类型，包括 SVG 等 ``+xml`` 子类型是 ALWAYS 附件。
+    # 不论 ``download``, 完全像产物的路由， ``download=true`` 随附一切。
     inline = not download and media_type is not None and _is_inline_viewable_mime_type(media_type)
     return FileResponse(
         serving_path,

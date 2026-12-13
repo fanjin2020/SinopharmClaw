@@ -442,9 +442,7 @@ def _assemble_from_features(
     # -- -- 列表格式信息内容中的文件/图像块仅输入请求视
     # 图中的文本占位符，因此会话在转换层修复器在下一个模型调用上
     # 痊愈之前被毒死。放置合同:在每个内置内容转换后，它就变了。
-    # 参见近最后请求，在自定义/扩展注入点_insert_extra
-    # 和终端尾部之前——在铅链中，它后面是配
-    # 置的扩展、终端响应和完成的中间软件，以及总是最后一个
+    # 参见近最后请求，在自定义/扩展注入点_insert_extra 和终端尾部之前——在主链中，它后面是配置的扩展、终端响应和完成的中间软件，以及总是最后一个
     # ClarificationMiddleware。
     from deerflow.agents.middlewares.model_content_compatibility_middleware import ModelContentCompatibilityMiddleware
 

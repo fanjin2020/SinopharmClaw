@@ -135,9 +135,7 @@ def test_async_gate_cancellation_drains_sync_probe_before_unlocking(
             await asyncio.sleep(0)
 
             # 同步探测器一旦被发出，也不可被取消。
-            # 在工人返回之前放出闸门锁，让
-            # 另一个同道工具与这项工作在锁下
-            # 开始的工作同时进入关键部分。
+            # 在后台任务返回之前放出闸门锁，让另一个同道工具与这项工作在锁下开始的工作同时进入关键部分。
             assert not task.done()
             assert gate_lock.acquired
             assert gate_lock.release_calls == 0

@@ -1267,7 +1267,7 @@ async def test_create_explicit_lead_agent_is_accepted():
 
 @pytest.mark.asyncio
 async def test_create_lead_agent_is_accepted_case_insensitively():
-    # 来电者写作 LEAD_AGENT / 铅代理指默认，而非习惯智能体。
+    # 调用方写作 LEAD_AGENT / 主智能体指默认，而非习惯智能体。
     for raw in ("LEAD_AGENT", "Lead_Agent", "lead-agent"):
         created = await _call_create(_create_request(assistant_id=raw))
         assert created["assistant_id"] == "lead_agent"

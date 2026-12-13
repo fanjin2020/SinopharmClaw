@@ -74,7 +74,7 @@ export function useProjects(
 
 /**
  * 服务器配置的项目限制 ``GET /api/projects/config``.
- * 呼叫者在加载或出错时会倒回
+ * 调用方在加载或出错时会倒回
  * ``PROJECTS_CONFIG_DEFAULT`` ——老网关)404个终点，因此
  * ``retry: false`` 避免了在回退起跳前的默认重试回放。
  */

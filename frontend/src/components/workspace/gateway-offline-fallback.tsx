@@ -9,7 +9,7 @@ interface GatewayOfflineFallbackProps {
    * 当 true, 此组件会成为自己的旗帜。 工作空间布局将
    * 它设置为 false, 因为 WorkspaceContent
    * 已经将旗帜挂在了它的侧边栏布局中。 (auth)
-   * 布局将它设置为 true, 因为其平地儿童没有自己的旗帜。
+   * 布局将它设置为 true, 因为其平地子组件没有自己的旗帜。
    */
   renderBanner?: boolean;
   children?: React.ReactNode;

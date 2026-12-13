@@ -16,8 +16,8 @@ from .memory import MemoryStreamBridge
 # ``deerflow.runtime`` 转接。 进口 ``.redis``
 # 急切地在每个过程中(甚至只存储/单单进程)导入 ``redis.asyncio``,
 # 并在每安装一个再分配包时对一对。它都是在内部懒地导入的。
-# ``make_stream_bridge`` 只有在 ``stream_bridge.type == "redis"``
-# 时，如果需要该类，直接从 ``deerflow.runtime.stream_bridge.redis`` 进口。
+# ``make_stream_bridge`` 只有在 ``stream_bridge.type == "redis"`` 时，如果需要该类，直接从 ``deerflow.runtime.
+# stream_bridge.redis`` 导入。
 
 __all__ = [
     "END_SENTINEL",

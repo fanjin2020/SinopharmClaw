@@ -182,10 +182,8 @@ class AcquireSerializer[KeyT: Hashable]:
             else:
                 acquire.abandon()
             raise
-        # run()返回 False,只有在工人观察到
-        # _abandoned时，放弃()只从上面的操作员那里调用，而
-        # 操作员总是重新调出——所以正常的完成意味着锁被扣住。
-        # 如果能够达到，工人就已经登记;
+        # run()返回 False,只有在后台任务观察到 _abandoned时，放弃()只从上面的操作员那里调用，而操作员总是重新调出——所以正常的完成意味着锁被扣住。
+        # 如果能够达到，后台任务就已经登记;
         # 额外_checkin会减少重算，所以说。
         assert acquired, "acquire worker returned without holding the lock"
         try:

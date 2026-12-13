@@ -32,7 +32,7 @@ async def test_0044_remains_in_the_single_migration_chain():
     script = ScriptDirectory(str(bootstrap._MIGRATIONS_DIR))
     assert script.get_heads() == [CURRENT_HEAD]
     assert script.get_revision(REVISION).down_revision == PREVIOUS
-    # alembic_version. version_num 为 VARCHAR (32.
+    # 迁移标识长度受 alembic_version.version_num 的 VARCHAR(32) 限制。
     assert len(REVISION) <= 32
 
 

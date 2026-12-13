@@ -465,9 +465,7 @@ class E2BSandbox(Sandbox):
         # Sanity-检查一个正则克 Python 的图案作为边界上的一个正则克(
         # grep用法 POSIX ERE,但这个数据捕获出总错误);一个字形不需要验证。
         # grep接收到 RAW 模式:-F与它字面匹配,-E作为正格克。
-        # 首先逃脱会双向逃生——固定弦起的grep会再
-        # 搜索所添加的后鞭作为文本 ``alpha\.beta``,
-        # 永远不匹配准确行#5626.
+        # 首先逃脱会双向逃生——固定字符串起的grep会再搜索所添加的后鞭作为文本 ``alpha\.beta``, 永远不匹配准确行#5626.
         if not literal:
             re.compile(pattern, 0 if case_sensitive else re.IGNORECASE)
 
@@ -531,8 +529,7 @@ class E2BSandbox(Sandbox):
             if should_ignore_path_under_root(file_path, root):
                 continue
             if glob is not None:
-                # 被限制在呼叫者真实的目录范围——上方的
-                # ``--include`` 旗只被基名预过滤。
+                # 被限制在调用方真实的目录范围——上方的 ``--include`` 旗只被基名预过滤。
                 if file_path != root and not file_path.startswith(root_prefix):
                     continue
                 rel_path = file_path.rsplit("/", 1)[-1] if file_path == root else file_path[len(root) :].lstrip("/")

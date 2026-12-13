@@ -29,7 +29,7 @@ if TYPE_CHECKING:
     from deerflow.config.channel_connections_config import ChannelConnectionsConfig
     from deerflow.runtime import StreamBridge
 
-# 频道名 ~ 为懒惰的加载导入路径
+# 通道名 ~ 为懒惰的加载导入路径
 _CHANNEL_REGISTRY: dict[str, str] = {
     "buzz": "app.channels.buzz:BuzzChannel",
     "dingtalk": "app.channels.dingtalk:DingTalkChannel",
@@ -43,7 +43,7 @@ _CHANNEL_REGISTRY: dict[str, str] = {
     "wecom": "app.channels.wecom:WeComChannel",
 }
 
-# 表示用户已配置凭据的频道密钥。
+# 表示用户已配置凭据的通道密钥。
 _CHANNEL_CREDENTIAL_KEYS: dict[str, list[str]] = {
     "buzz": ["private_key"],
     "dingtalk": ["client_id", "client_secret"],
@@ -265,7 +265,7 @@ class ChannelService:
             get_stream_bridge=get_stream_bridge,
             reply_locale=self._reply_locale,
         )
-        self._channels: dict[str, Any] = {}  # 名称 - > 频道实例
+        self._channels: dict[str, Any] = {}  # 名称 - > 通道实例
         self._config = config
         self._running = False
         self._stopping = False
@@ -355,8 +355,7 @@ class ChannelService:
                 # 等。同时允许对等复制导入。它运行在启动锁定
                 # 下，在生成检查后和管理器启动前，因此在第一个
                 # 消息被路由之前，绑定在表格中(已知的聊天会)
-                # 否则就坐一会儿会话),在进口过程中着陆
-                # 的一站使生成者颠倒并使得这一起步无效。
+                # 否则就坐一会儿会话),在导入过程中着陆的一站使生成者颠倒并使得这一起步无效。
                 await self.store.import_legacy_json()
                 if generation != self._shutdown_generation:
                     return
@@ -491,10 +490,7 @@ class ChannelService:
         # 主管自行开始和停止运输。在关闭前
         # 必须先离开，然后才能立即停止运输。
         await self._stop_supervisor()
-        # 拒绝新工作提供方，现有工人在
-        # manager.stop 期间持续排水，而
-        # 且渠道运输仍然活到排水完成，这样已经发
-        # 售的“努力解决”仍然能得到最后更新。
+        # 拒绝新工作提供方，现有工作进程在 manager.stop 期间持续排水，而且渠道运输仍然活到排水完成，这样已经发售的“努力解决”仍然能得到最后更新。
         await self.manager.stop()
         stop_errors: list[Exception] = []
         for name, channel in list(self._channels.items()):
@@ -614,9 +610,7 @@ class ChannelService:
         """
         if name in self._channels:
             channel = self._channels[name]
-            # 与准备重试相同的所有权规则: 保留一个
-            # 停止失败的实例， 并拒绝重启， 而不是覆
-            # 盖一个仍然跟踪( 仍在等待) 的频道。
+            # 与准备重试相同的所有权规则: 保留一个停止失败的实例， 并拒绝重启， 而不是覆盖一个仍然跟踪( 仍在等待) 的通道。
             await self._stop_and_discard_channel(name, channel)
             if self._channels.get(name) is channel:
                 logger.warning("Restart deferred: %s channel failed to stop and remains tracked", name)
@@ -626,7 +620,7 @@ class ChannelService:
             # 阅读 config.yaml 和运行时商
             # 店为磁盘 IO; 保持它不发生事件循环。
             loaded_config = await asyncio.to_thread(self._load_channel_config, name)
-            # 等待后在生命周期锁下发布。被废弃工人留下来只读。
+            # 等待后在生命周期锁下发布。被废弃工作进程留下来只读。
             if loaded_config is not None:
                 self._config[name] = loaded_config
             config = self._config.get(name)
@@ -645,8 +639,7 @@ class ChannelService:
         if not await self._claim_transport(name):
             leader = self.leader_of(name)
             if accept_peer_leader and leader is not None:
-                # 呼叫者坚持对共享的配置运行时配
-                # 置店。持有者在下一轮租赁时应用。
+                # 调用方坚持对共享的配置运行时配置店。持有者在下一轮租赁时应用。
                 logger.info("Channel %s is connected by Gateway instance %s, which applies the saved configuration on its next leader lease round", name, leader)
                 return True
             return False
@@ -661,9 +654,7 @@ class ChannelService:
                 self._config[name] = dict(config)
                 if not self._running:
                     return True
-                # 呼叫者刚刚提供了权威配置 e.g. 凭据输入浏
-                # 览器中，从未写入 config.yaml ——
-                # 一个文件在这里重载会用被打碎的盘上条目来拼接。
+                # 调用方刚刚提供了权威配置 e.g. 凭据输入浏览器中，从未写入 config.yaml —— 一个文件在这里重载会用被打碎的盘上条目来拼接。
                 return await self._restart_channel_locked(name, reload_config=False, accept_peer_leader=True)
             finally:
                 self._bump_config_epoch(name)
@@ -678,9 +669,7 @@ class ChannelService:
                 if channel is None:
                     await self._release_idle_lease(name)
                     return True
-                # 使用共享所有权规则停止- 时下投放: 其停止( )
-                # 失败的频道会一直被跟踪( 和返回 False ),
-                # 而不是先被跳出， 并因失败而泄露其订阅的收听者。
+                # 使用共享所有权规则停止- 时下投放: 其停止( ) 失败的通道会一直被跟踪( 和返回 False ), 而不是先被跳出， 并因失败而泄露其订阅的收听者。
                 await self._stop_and_discard_channel(name, channel)
                 if self._channels.get(name) is channel:
                     logger.warning("Removal incomplete: %s channel failed to stop and remains tracked", name)
@@ -747,11 +736,8 @@ class ChannelService:
             logger.warning("Unknown channel type")
             return False
 
-        # 永远不要在保留的情况下安装新实例:一个被
-        # 清理失败的频道仍然保留着一个订阅的外出听
-        # 众，在这里覆盖该条目是将它孤儿化的剩余方法
-        # (之后没有任何人能够阻止它 )。 呼叫者
-        # 看到名称仍然被跟踪时会拒绝操作。 这一点
+        # 永远不要在保留的情况下安装新实例:一个被清理失败的通道仍然保留着一个订阅的外出听众，在这里覆盖该条目是将它孤儿化的剩余方法 (之后没有任何人能够阻止它 )。
+        # 调用方看到名称仍然被跟踪时会拒绝操作。 这一点
         # 守卫让无常者控制机制本身。
         retained = self._channels.get(name)
         if retained is not None:
@@ -787,9 +773,8 @@ class ChannelService:
                 from deerflow.config.paths import get_paths
 
                 def _default_seen_store_path() -> str:
-                    # 工人线程: ``base_dir`` 通过realpath解决，
-                    # 一个频道的起跑在网关事件回跑上——包括按要求回跑
-                    # ``POST /api/channels/{name}/restart``.
+                    # 工作线程: ``base_dir`` 通过realpath解决， 一个通道的启动在网关事件循环上——包括按要求回跑 ``POST
+                    # /api/channels/{name}/restart``.
                     return str(Path(get_paths().base_dir) / "channels" / "buzz_seen_events.json")
 
                 config["seen_event_store_path"] = await asyncio.to_thread(_default_seen_store_path)
@@ -923,10 +908,7 @@ class ChannelService:
         names.update(name for name in self._config if self._arbitrated(name) and self._wants_transport(name))
         names.update(name for name in self._channels if self._arbitrated(name))
         ordered = sorted(names)
-        # 租赁电话是同时开通的。运输工作
-        # 由每个供应商承担，因此不会拖延续
-        # 约。全表读会保留状态，而通知要
-        # 求知道租赁情况，但此例没有配置。
+        # 租赁调用是同时开通的。运输工作由每个提供方承担，因此不会拖延续约。全表读会保留状态，而通知要求知道租赁情况，但此例没有配置。
         observed, versions, *decisions = await asyncio.gather(
             self._leadership.observe_all(),
             self._read_runtime_config_versions(),
@@ -1201,8 +1183,7 @@ async def start_channel_service(
     global _channel_service
     if _channel_service is not None:
         return _channel_service
-    # from_app_config 解决了频道存储路径(realpath)
-    # ,并读取了运行时配置文件。将该磁盘 IO 从事件回路中保留下来。
+    # from_app_config 解决了通道存储路径(realpath) ,并读取了运行时配置文件。将该磁盘 IO 从事件循环中保留下来。
     # asyncio.to_thread 将参数和克warg同时转发到目标可调用。
     service = await asyncio.to_thread(
         ChannelService.from_app_config,

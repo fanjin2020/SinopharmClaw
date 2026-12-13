@@ -295,10 +295,8 @@ class CachedHistorySaver(BaseCheckpointSaver):
         self._purge_thread_sync(thread_id)
 
     def delete_for_runs(self, run_ids: Sequence[str]) -> None:
-        # 运行扫描的删除无法被映射回会话， 没有额外的查询，
-        # 因此缓存的条目仍然保留在原地: 它们停留 * 正
-        # 确 * (密封链理不受其他链条的影响), 剩余保留以
-        # LRU / TTL 为界。 今天没有树上呼叫者。
+        # 运行扫描的删除无法被映射回会话， 没有额外的查询， 因此缓存的条目仍然保留在原地: 它们停留 * 正确 * (密封链理不受其他链条的影响), 剩余保留以 LRU / TTL 为界。
+        # 今天没有树上调用方。
         self._inner.delete_for_runs(run_ids)
 
     def _purge_thread_sync(self, thread_id: str) -> None:

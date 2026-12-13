@@ -769,7 +769,7 @@ class TestStagingFailureCleanup:
                 real_stage = project_documents.stage_document_bytes
 
                 async def archive_then_stage(*args, **kwargs):
-                    # 锁定的插入拒绝一个在录取后存档的项目。
+                    # 锁定的插入拒绝一个在受理后存档的项目。
                     await app.state.project_repo.set_status(kwargs["project_id"], "archived")
                     return await real_stage(*args, **kwargs)
 

@@ -18,8 +18,7 @@ class _ControllablePrivateLoop:
         self.run_cancelled = False
 
     async def run(self, coro: Any) -> None:
-        # 目前主正在直接等待私人- loop 代理， 因此呼叫者取
-        # 消通过 wrap_future 进行推广， 并取消清理。
+        # 目前主正在直接等待私人- loop 代理， 因此调用方取消通过 wrap_future 进行推广， 并取消清理。
         coro.close()
         try:
             await asyncio.Future()

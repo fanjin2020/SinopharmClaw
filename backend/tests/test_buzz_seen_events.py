@@ -132,7 +132,7 @@ def test_redelivered_event_is_dropped_across_restart(tmp_path):
     assert len(captured1) == 1
     store1.flush()  # 同步测试等同于 BuzzChannel.stop () 为 flush ()
 
-    # 模拟重启: 一个新频道实例， 新存储对象， 相同文件。
+    # 模拟重启: 一个新通道实例， 新存储对象， 相同文件。
     ch2, captured2 = _started_with_store(BuzzSeenEventStore(path))
     _dispatch(ch2, ev)
     assert captured2 == []
@@ -228,7 +228,7 @@ def test_saves_are_coalesced_under_a_running_loop(tmp_path):
     async def burst():
         for i in range(50):
             store.record(CHANNEL, f"id-{i}")
-        assert saves == []  # 尚未写入 : 循环中待取冲出
+        assert saves == []  # 尚未写入 : 循环中待取写回
         assert store._flush_handle is not None
         await asyncio.sleep(buzz_seen_events.FLUSH_DELAY_SECONDS + 0.1)
 
@@ -281,8 +281,8 @@ def test_channel_stop_flushes_pending_records(tmp_path):
 
     async def dispatch_then_stop():
         await ch.handle_relay_frame(json.dumps(["EVENT", "sub1", ev]))
-        assert not path.exists()  # 尚未冲出
-        ch._running = True  # stop() 是从未启动的频道上的禁播
+        assert not path.exists()  # 尚未写回
+        ch._running = True  # stop() 是从未启动的通道上的禁播
         ch.bus.subscribe_outbound(ch._on_outbound)
         await ch.stop()
 

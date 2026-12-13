@@ -20,5 +20,5 @@ class AuthProvider(ABC):
         raise NotImplementedError
 
 
-# 进口用户号码运行时，以避免循环进口
+# 导入用户号码运行时，以避免循环导入
 from app.gateway.auth.models import User  # noqa: E402

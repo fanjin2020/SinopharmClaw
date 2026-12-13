@@ -149,11 +149,8 @@ _mcp_config_snapshot: str | None = None
 # "(失败软:继续服务于最后已知好的工具).
 _initialized_without_config = False
 
-# 签名共享- 配置重置标记， 由已公布的缓存。
-# ``POST /api/mcp/cache/reset`` 推进此标记， 即使
-# ``extensions_config.json`` 本身没有变化( 重要的案
-# 例是远程 MCP 服务器更改其 ``tools/list`` 响应 )
-# 。 每个工人在返回缓存之前都会从同一可写入的配置目录中读取该标记。
+# 签名共享- 配置重置标记， 由已公布的缓存。 ``POST /api/mcp/cache/reset`` 推进此标记， 即使 ``extensions_config.json``
+# 本身没有变化( 重要的案例是远程 MCP 服务器更改其 ``tools/list`` 响应 ) 。 每个后台任务在返回缓存之前都会从同一可写入的配置目录中读取该标记。
 # 工具，所以在一个程序中启动的重置会
 # 让其他程序中的会话在下次查询时退出。
 _cache_reset_marker_signature: _ConfigSignature | None = None
@@ -578,11 +575,8 @@ def _plan_mcp_reconciliation_locked() -> _McpReconciliation | None:
 
     current_path, current_signature = _current_config_state()
 
-    # 重置标记独立于配置字节。 它的存在使管理员可以
-    # 刷新每个网关工人中一个远程服务器已更改的
-    # ``tools/list``,而不编造一个配置编辑。
-    # 缺少当前配置将当前已知的最近好的行为保留在
-    # 下面: 没有可靠的共享目录可以在此状态中查询。
+    # 重置标记独立于配置字节。 它的存在使管理员可以刷新每个网关工作进程中一个远程服务器已更改的 ``tools/list``,而不编造一个配置编辑。
+    # 缺少当前配置将当前已知的最近好的行为保留在下面: 没有可靠的共享目录可以在此状态中查询。
     if current_path is not None:
         current_reset_signature = _current_cache_reset_marker_signature(current_path)
         if current_reset_signature != _cache_reset_marker_signature:
@@ -636,9 +630,7 @@ def _plan_mcp_reconciliation_locked() -> _McpReconciliation | None:
 
     rejection = _frozen_task_snapshot_rejects(candidate_config)
     if rejection is not None:
-        # 安装这个修改的时代会拖住那些仍然运行在
-        # 被冻结的起动配置上的持久呼叫者，所以保
-        # 持保守回退，永远不要安装被否决的时代。
+        # 安装这个修改的时代会拖住那些仍然运行在被冻结的起动配置上的持久调用方，所以保持保守回退，永远不要安装被否决的时代。
         logger.info(
             "MCP configuration revision is rejected by the frozen durable-task snapshot (%s); resetting instead of installing binding epochs",
             type(rejection).__name__,
@@ -946,9 +938,7 @@ async def initialize_mcp_tools() -> list[BaseTool]:
         try:
             loaded_config = ExtensionsConfig.from_file()
         except Exception as exc:
-            # 绝不让一个确定性的证书 ValidationError 到达一
-            # 个呼叫者的日志: from_file ()在验证前就解决
-            # $VAR 数值，因此例外信息可以嵌入秘密。重提一个已消毒的错误;
+            # 绝不让一个确定性的证书 ValidationError 到达一个调用方的日志: from_file ()在验证前就解决 $VAR 数值，因此例外信息可以嵌入密钥。重提一个已消毒的错误;
             # 其他 MCP 失败则保持原有的回溯。
             logger.warning(
                 "Could not load extensions config before MCP tool discovery (%s); aborting initialization",
@@ -960,9 +950,7 @@ async def initialize_mcp_tools() -> list[BaseTool]:
         try:
             loaded_lifecycle = effective_tokens(loaded_config, parse_mcp_lifecycle(loaded_config.model_extra or {}))
         except InvalidMcpLifecycle:
-            # 无法核实的分类账永远无法公布。 返回空结果
-            # 将使懒惰的呼叫者永远重试并重发 Stdio
-            # 服务器， 因此退出任何本地状态并中止发现。
+            # 无法核实的分类账永远无法公布。 返回空结果将使懒惰的调用方永远重试并重发 Stdio 服务器， 因此退出任何本地状态并中止发现。
             with _init_condition:
                 retired_for_invalid = _reset_mcp_tools_cache_state_and_retire_pool_locked()
             if retired_for_invalid is not None:
@@ -1023,9 +1011,7 @@ async def initialize_mcp_tools() -> list[BaseTool]:
                 else:
                     rejection = _frozen_task_snapshot_rejects(loaded_config)
                     if rejection is not None:
-                        # 失败的精确是 get_mcp_tools,
-                        # 但在任何时代安装之前，所以仍然使用
-                        # 被冻结的启动配置的持久呼叫者继续工作。
+                        # 失败的精确是 get_mcp_tools, 但在任何时代安装之前，所以仍然使用被冻结的启动配置的持久调用方继续工作。
                         logger.warning(
                             "MCP configuration revision is rejected by the frozen durable-task snapshot (%s); no binding epoch installed",
                             type(rejection).__name__,
@@ -1107,9 +1093,7 @@ async def initialize_mcp_tools() -> list[BaseTool]:
                 post_snapshot = post_revision.effective_snapshot
                 post_lifecycle = post_revision.lifecycle_tokens
         elif post_path is not None:
-            # 路径解决了， 但无法读取其签名。
-            # 在此发布会记录一个未锁定的缓存， 以
-            # 后的检查永远不会失效， 因此放弃。
+            # 路径解析了， 但无法读取其签名。 在此发布会记录一个未锁定的缓存， 以后的检查永远不会失效， 因此放弃。
             post_snapshot = None
         else:
             # 现在没有可解析的配置。 在回退之后的复解读到，

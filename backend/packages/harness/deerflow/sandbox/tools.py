@@ -62,10 +62,8 @@ from deerflow.utils.host_paths import windows_incompatible_segment
 
 logger = logging.getLogger(__name__)
 
-# 写入前的中间软件可以在工具体前后输入沙箱。 此标记
-# 可包含完整的编译引用， 从而所有条目共享一个活性提
-# 供方决定。 背景变量被复制到
-# ``asyncio.to_thread`` 工人中， 将任务交给本地。
+# 写入前的中间软件可以在工具体前后输入沙箱。 此标记可包含完整的编译引用， 从而所有条目共享一个活性提供方决定。 背景变量被复制到 ``asyncio.to_thread`` 工作进程中，
+# 将任务交给本地。
 _SANDBOX_AUTHORIZATION_CHECKED: ContextVar[bool] = ContextVar(
     "deerflow_sandbox_authorization_checked",
     default=False,
@@ -294,7 +292,7 @@ def _is_disabled_skill_path(path: str, *, user_id: str | None = None) -> bool:
             all_skills = storage.load_skills(enabled_only=False)
             matching = next((s for s in all_skills if s.name == skill_name), None)
             if matching is None:
-                return False  # 技能不存在，不是残疾技能路径
+                return False  # 技能不存在，不是禁用技能路径
             category = matching.category.value
 
         if category == "public":
@@ -407,9 +405,7 @@ def _resolve_skills_path(path: str) -> str:
         integrations_relative = relative[len("integrations") :].lstrip("/")
         if not integrations_relative:
             return str(integrations_dir)
-        # 防卫深入:即使_reject_path_traversal
-        # 运行上游为沙箱的呼叫者，确认解决后的道路停留在全球
-        # 一体化目录中，因此这里无法逃脱 ``../`` 的词汇。
+        # 防卫深入:即使_reject_path_traversal 运行上游为沙箱的调用方，确认解决后的道路停留在全球一体化目录中，因此这里无法逃脱 ``../`` 的词汇。
         resolved = (integrations_dir / integrations_relative).resolve()
         if not resolved.is_relative_to(integrations_dir.resolve()):
             raise PermissionError("Access denied: path traversal detected")
@@ -843,10 +839,8 @@ def _compiled_mask_patterns(sources: tuple[tuple[str, str], ...]) -> tuple[tuple
     # ``deerflow.sandbox.path_patterns`` 所拥有，
     # 因此静态正格克克斯路径和动态扫描仪不能漂移。
     #
-    # 这里需要 ``separator_agnostic=True``:
-    # 输出分离器不在这个层的控制范围。 ``LocalSandbox``
-    # 出于同样的原因需要它——它的前向分辨率拼写
-    # 出Windows路径并带有前向斜线，尽管其基座是本土解决的。
+    # 这里需要 ``separator_agnostic=True``: 输出分离器不在这个层的控制范围。 ``LocalSandbox``
+    # 出于同样的原因需要它——它的前向解析拼写出Windows路径并带有前向斜线，尽管其基座是本土解决的。
     compiled: list[tuple[re.Pattern[str], str, str]] = []
     for host_base, virtual_base in sources:
         seen: set[str] = set()
@@ -2132,19 +2126,15 @@ def ensure_sandbox_initialized(runtime: Runtime | None = None) -> Sandbox:
     if runtime.state is None:
         raise SandboxRuntimeError("Tool runtime state not available")
 
-    # 授权是活执行政策，而不是一个沙箱 id的终身
-    # 财产。在重新使用和获取之前重新检查，这样角色
-    # 或政策变化就对下一个被沙盒背后工具调用生效。
+    # 授权是活执行政策，而不是一个沙箱 id的终身财产。在重新使用和获取之前重新检查，这样角色或政策变化就对下一个被沙箱背后工具调用生效。
     if not _SANDBOX_AUTHORIZATION_CHECKED.get():
         authorize_sandbox_execution(
             context=runtime.context or {},
             app_config=safe_app_config(),
         )
 
-    # 检查是否沙箱已存在状态。 叉重置的行刑会保存包装
-    # after_agent 不能将父方的车停放沙
-    # 箱，但它仍然约束着一个不放任的持有人:父母清理不
-    # 能关闭孩子下的客户，孩子外墙可以清理其指挥范围。
+    # 检查是否沙箱已存在状态。 叉重置的行刑会保存包装 after_agent 不能将父方的车停放沙箱，但它仍然约束着一个不放任的持有人:父智能体清理不能关闭子智能体下的客户，
+    # 子智能体外墙可以清理其指挥范围。
     sandbox_state, fork_restored = unwrap_sandbox(runtime.state.get("sandbox"))
     if sandbox_state is not None:
         sandbox_id = sandbox_state.get("sandbox_id")
@@ -2355,9 +2345,7 @@ def _execute_bash_command(
             timeout=timeout,
             scope_id=scope_id,
         )
-    # 保持鸭子型自律提供方和测试双相兼容:放程法
-    # 是一种添加剂沙箱 API,普通/铅刑保留了原
-    # 来的 execute_command 道。
+    # 保持鸭子型自律提供方和测试双相兼容:放程法是一种添加剂沙箱 API,普通/主刑保留了原来的 execute_command 道。
     return sandbox.execute_command(command, env=env, timeout=timeout)
 
 
@@ -2641,28 +2629,21 @@ def _truncate_ls_output(output: str, max_chars: int) -> str:
     return f"{output[:kept]}{marker}"
 
 
-# 固定env var 曝光 IM - 通道平台用户id (Feishu
-# open_id, Slack Uxxx,.) 到沙箱命令，因此技能可以
-# 在当前终端用户的频道身份#3914上行动。 ) 身份识别符，不是秘密。
+# 固定env var 曝光 IM - 通道平台用户id (Feishu open_id, Slack Uxxx,.) 到沙箱命令，因此技能可以在当前终端用户的通道身份#3914上行动。 )
+# 身份识别符，不是秘密。
 CHANNEL_USER_ID_ENV = "DEERFLOW_CHANNEL_USER_ID"
 
 _CHANNEL_USER_ID_CONTEXT_KEY = "channel_user_id"
 
-# 网关只能从内部认证的频道请求接受这个身份， 但嵌入式运
-# 行时间仍然可以直接构造上下文。 防御性地将值连接起来:
-# 真正的平台 ID 是几十个字符。 任何经过此操作的字符
-# 都是腐败的， 并且不能每个沙箱命令字符串被 bloat。
+# 网关只能从内部认证的通道请求接受这个身份， 但嵌入式运行时间仍然可以直接构造上下文。 防御性地将值连接起来: 真正的平台 ID 是几十个字符。 任何经过此操作的字符都是腐败的，
+# 并且不能每个沙箱命令字符串被 bloat。
 _CHANNEL_USER_ID_MAX_LEN = 256
 
-# 固定的env var 将认证的 DeerFlow
-# 用户id 暴露为沙箱命令， 因此技能脚本和它们所
-# 启动的子进程可以将其工作范围扩大到当前用户， 而不
-# 是猜测或硬编码 #3919. 标识符， 不是秘密。
+# 固定的env var 将认证的 DeerFlow 用户id 暴露为沙箱命令， 因此技能脚本和它们所启动的子进程可以将其工作范围扩大到当前用户， 而不是猜测或硬编码 #3919. 标识符，
+# 不是密钥。
 USER_ID_ENV = "DEERFLOW_USER_ID"
 
-# 与频道身份相同的防线:一个真正的用户id是短的
-# ``make_safe_user_id`` 输出，因此任
-# 何经过此地的都腐败了，不能每个沙箱命令字符串都胀出。
+# 与通道身份相同的防线:一个真正的用户id是短的 ``make_safe_user_id`` 输出，因此任何经过此地的都腐败了，不能每个沙箱命令字符串都胀出。
 _USER_ID_MAX_LEN = 256
 
 
@@ -2851,10 +2832,7 @@ def bash_tool(runtime: Runtime, command: str, description: str = "") -> str:
     redaction_env = None
     try:
         sandbox = ensure_sandbox_initialized(runtime)
-        # 请求范围的秘密解决了活性技能#3861,加
-        # 上由 GitHub 通道所穿行的短寿命
-        # GitHub App安装符号线程，两者都作为每
-        # 位调用入内输入子进程，从不放入命令字符串。
+        # 请求范围的密钥解决了活性技能#3861,加上由 GitHub 通道所穿行的短寿命 GitHub App安装符号线程，两者都作为每位调用入内输入子进程，从不放入命令字符串。
         injected_env = read_active_secrets(getattr(runtime, "context", None)) or None
         identity_prefix = _channel_identity_prefix(runtime)
         user_prefix = _user_identity_prefix(runtime)
@@ -2993,8 +2971,7 @@ def ls_tool(runtime: Runtime, path: str, description: str = "") -> str:
         output = "\n".join(children)
         if thread_data is not None:
             output = mask_local_paths_in_output(output, thread_data)
-        # 上面的大门只覆盖 `path` 本身。列表会降入儿
-        # 童，因此一个高于残疾技能的根仍然会暴露出它的档案。
+        # 上面的大门只覆盖 `path` 本身。列表会降入儿童，因此一个高于禁用技能的根仍然会暴露出它的档案。
         entries = _drop_disabled_skill_paths(output.splitlines(), user_id=user_id)
         if not entries:
             return "(empty)"

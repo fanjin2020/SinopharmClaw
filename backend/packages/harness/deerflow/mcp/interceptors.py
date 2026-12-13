@@ -37,10 +37,7 @@ def build_mcp_tool_interceptors(
     if user_auth_interceptor is not None:
         interceptors.append(user_auth_interceptor)
 
-    # 内置的最后一个，按照同样的规则:一个呼叫
-    # 者为这个请求选择的证书比一个配置的每个用
-    # 户或每个服务器的证书更具体，因此它必须赢
-    # 得一个服务器声明一个以上来源的最终头值。
+    # 内置的最后一个，按照同样的规则:一个调用方为这个请求选择的证书比一个配置的每个用户或每个服务器的证书更具体，因此它必须赢得一个服务器声明一个以上来源的最终头值。
     context_headers_interceptor = context_headers_builder(extensions_config)
     if context_headers_interceptor is not None:
         interceptors.append(context_headers_interceptor)

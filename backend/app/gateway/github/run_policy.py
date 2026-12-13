@@ -111,30 +111,20 @@ def register_policy() -> None:
         # ChannelManager._resolve_run_params 从 msg.metadata 读取它。
         default_recursion_limit=250,
         credentials_provider=inject_github_credentials,
-        # GitHub 交货在 Webhook 路线上进行认证
-        # HMAC ——从"sender"到 DeerFlow 的绑
-        # 定用户编码在智能体所有权 config.yaml (不是频
-        # 道连接表). )没有 /connect 每个发车人握手—
-        # —选择退出限定身份的大门是让事件达到的 Webhook.
-        # 编号智能体即便当 channel_connections
-        # 启用=True 用于交互式 IM 频道在同一部署。
+        # GitHub 交货在 Webhook 路线上进行认证 HMAC ——从"sender"到 DeerFlow 的绑定用户编码在智能体所有权 config.yaml (不是通道连接表).
+        # )没有 /connect 每个发车人握手— —选择退出限定身份的大门是让事件达到的 Webhook.
+        # 编号智能体即便当 channel_connections 启用=True 用于交互式 IM 通道在同一部署。
         requires_bound_identity=False,
-        # GitHub 智能体将自己投放到这一问题/PR 通过 ``gh``
-        # CLI 输入沙箱。 频道的 ``send`` 仅限日志的设计。我们
-        # 不需要保留一个 HTTP 流线打开 ``runs.wait`` 备
-        # 忘 ~6-minute 编码运行，然后看着它死在 SDK's 300s
-        # ``httpx.ReadTimeout``. 火灾和遗忘的交换
+        # GitHub 智能体将自己投放到这一问题/PR 通过 ``gh`` CLI 输入沙箱。 通道的 ``send`` 仅限日志的设计。我们不需要保留一个 HTTP 流线打开 ``runs.
+        # wait`` 备忘 ~6-minute 编码运行，然后看着它死在 SDK's 300s ``httpx.ReadTimeout``. 火灾和遗忘的交换
         # 管理器呼叫 ``runs.create`` (一旦跑道被
         # ``pending`` 立即返回),并跳过忙地上会话的响
         # 应-取出+出行-publish块。 ``ConflictError``
         # 仍然被 ``start_run`` 同步提
         # 升，然后才接受跑道被接受，因此忙地行走的行走路径得以保留。
         fire_and_forget=True,
-        # GitHub 's ``send`` 是只记录智能体的帖
-        # 子通过 ``gh``,所以忙行行
-        # ``THREAD_BUSY_MESSAGE`` 在其他方面是评论家看不见的—
-        # —从他们的角度默地放下了同时的评论(问题#4121.).
-        # 忙行结束直接固定了对于一个频道来说，缓冲+排水后续。
+        # GitHub 's ``send`` 是只记录智能体的帖子通过 ``gh``,所以忙行行 ``THREAD_BUSY_MESSAGE`` 在其他方面是评论家看不见的—
+        # —从他们的角度默地放下了同时的评论(问题#4121.). 忙行结束直接固定了对于一个通道来说，缓冲+排水后续。
         # ,其中它是一个真实的，常规地触发的问题。其他
         # fire_and_forget 通道保留数据类默认值
         # False,直到它们拥有相同的只日志发送形状并明确选择。

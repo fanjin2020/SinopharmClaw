@@ -16,11 +16,8 @@ type SidecarThreadSearchClient = {
   };
 };
 
-// 寻常相机的回流是两个独立的圆通相机，没有后端上调，
-// 因此双击"询问侧聊天"或两个呼叫者在同一个母相机上
-// 进行竞速会话，可以各产生一个重复相机侧车服务会话。
-// Coalesce同时为同一个母相机在单个飞行承诺后
-// 创建，所以只创建一个会话。一旦结算，条目就被清除。
+// 寻常相机的回流是两个独立的圆通相机，没有后端上调， 因此双击"询问侧聊天"或两个调用方在同一个母相机上进行竞速会话，可以各产生一个重复相机侧车服务会话。
+// Coalesce同时为同一个母相机在单个飞行承诺后创建，所以只创建一个会话。一旦结算，条目就被清除。
 const inFlightCreates = new Map<string, Promise<AgentThread>>();
 
 export async function createSidecarThread({

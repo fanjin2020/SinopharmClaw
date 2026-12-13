@@ -18,8 +18,7 @@ def make_tool(name="aaa_tool", description="ordinary"):
 
 @pytest.mark.parametrize("mode", ["name", "valid_name", "description", "required"])
 def test_pathological_regex_finishes_in_isolated_process(mode):
-    # 允许共享跑道的冷藏进口。 regex工程的预算仍为100
-    # ms。 如果引擎出现倒退， 进程期限将保护 pytest。
+    # 允许共享跑道的冷藏导入。 regex工程的预算仍为100 ms。 如果引擎出现倒退， 进程期限将保护 pytest。
     script = """
 import sys
 from langchain_core.tools import StructuredTool

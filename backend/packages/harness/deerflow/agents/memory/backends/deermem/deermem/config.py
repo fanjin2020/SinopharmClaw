@@ -138,7 +138,7 @@ class DeerMemConfig(BaseModel):
         le=1.0,
         description="Greedy MMR similarity penalty that demotes near-duplicate facts during relevance-aware ranking. 0.0 (default) = no diversification. Used only when retrieval_relevance_enabled is true.",
     )
-    # QQ 队列QQ
+    # 队列
     debounce_seconds: int = Field(
         default=30,
         ge=1,
@@ -333,7 +333,7 @@ class DeerMemConfig(BaseModel):
             "re-extracts one batch on its next turn. 0 = unbounded."
         ),
     )
-    # QQ 信件处理( 外部化模式/ 提示) QQ
+    # 信件处理( 外部化模式/ 提示)
     patterns_dir: str | None = Field(
         default=None,
         description=("Directory with correction.yaml / reinforcement.yaml overriding the bundled signal-detection patterns. None (default) = bundled core/message_patterns/. When set explicitly, both files must exist."),
@@ -353,9 +353,8 @@ class DeerMemConfig(BaseModel):
             "but non-LLM ops still work."
         ),
     )
-    # · 虎克(可选的主机注入可调用。 None = DeerMem \\\ 追踪通过底部
-    # ``MemoryManager.callbacks`` 字段( 字段)``on_memory_llm_call``
-    # 之前， LLM 电话),不是a DeerMemConfig 插槽。
+    # · 虎克(可选的主机注入可调用。 None = DeerMem \\\ 追踪通过底部 ``MemoryManager.callbacks`` 字段(
+    # 字段)``on_memory_llm_call`` 之前， LLM 调用),不是a DeerMemConfig 插槽。
     should_keep_hidden_message: Any = Field(
         default=None,
         description=("Optional ``hook(additional_kwargs) -> bool``; when set, ``hide_from_ui`` messages are kept if it returns True. None = skip all ``hide_from_ui`` (host-agnostic safe default). Set programmatically."),

@@ -324,8 +324,7 @@ test("identifies terminal-state cancel conflicts", () => {
 });
 
 test("does not classify not-active-on-worker cancel as terminal", () => {
-  // 另一工人的运行尚未结束/运行，这是真正的取消失
-  // 败——它必须保持可见，而且必须被吞下 NOT。
+  // 另一后台任务的运行尚未结束/运行，这是真正的取消失败——它必须保持可见，而且必须被吞下 NOT。
   const error = Object.assign(
     new Error(
       'HTTP 409: {"detail":"Run run-1 is not active on this worker and cannot be cancelled"}',

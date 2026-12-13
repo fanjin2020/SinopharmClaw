@@ -334,8 +334,7 @@ class TestCapture:
         unrelated = make_entry(generate_handle("t", "call_other", 0), "other.md")
         late = make_entry(handle, "late.md")
 
-        # 第1轮:扫描运行(登记非空),处理未解决 - >
-        # 没有更新，关键是电话 NOT 必须静默地解决。
+        # 第1轮:扫描运行(登记非空),处理未解决 - > 没有更新，关键是调用 NOT 必须静默地解决。
         first = middleware.before_model({"messages": [ai_message], "tool_artifacts": [unrelated]}, _runtime("t"))
         assert first is None or "tool_artifacts" not in (first or {})
 

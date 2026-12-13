@@ -322,8 +322,7 @@ class E2BSandboxProvider(SandboxProvider):
         # - > 沙箱 id用于快速的入行过程中的搜索。 提供方在启动时将
         # 根进行快取快取，但将其保存在键上，使得身份边界清晰而可避免故障。
         self._thread_sandboxes: dict[tuple[str, str, str], str] = {}
-        # 用户会话,skills_root用于获取()和释放()
-        # 状态过渡的序列器，而不将全供应商的锁锁定在远程上 IO.
+        # 用户会话,skills_root用于获取()和释放() 状态过渡的序列器，而不将全提供方的锁锁定在远程上 IO.
         # VM 生命周期 IO 使用单独锁，在关闭时仍可使用。
         # 锁令: 会话， VM,_lock.
         self._acquire_serializer: AcquireSerializer[tuple[str, str, str]] = AcquireSerializer(thread_name_prefix="e2b-sandbox-lock-wait")
@@ -1389,9 +1388,7 @@ class E2BSandboxProvider(SandboxProvider):
         sandbox = E2BSandbox(id=sandbox_id, client=client, home_dir=self._config["home_dir"])
         sandbox.mount_upload_result = mount_result
 
-        # 进行解剖。如果提供方在靴子或上架时关闭，则
-        # 杀死 VM 而不是停放在 ``_sandboxes``
-        # 下，因为下一次关闭时看不到它。
+        # 进行解剖。如果提供方在初始化或上架时关闭，则杀死 VM 而不是停放在 ``_sandboxes`` 下，因为下一次关闭时看不到它。
         should_kill = False
         with self._lock:
             if self._shutdown_called:
@@ -2358,8 +2355,7 @@ class E2BSandboxProvider(SandboxProvider):
             home_dir=sandbox.home_dir,
         )
 
-        # 一个可被沙盒所见的标记不能证明完整性: 沙
-        # 箱用户可以在转弯之间修改标记并替换分类目录。
+        # 一个可被沙箱所见的标记不能证明完整性: 沙箱用户可以在转弯之间修改标记并替换分类目录。
         # 重建每条策略同步， 以在沙箱发布前
         # 进行无后根检查和有管理的目录替换。
         marker_path = f"{skills_root}/.deerflow-projection-signature"
@@ -2523,7 +2519,7 @@ class E2BSandboxProvider(SandboxProvider):
         # NUL, 以安全解析奇怪的文件名。 这使我们
         # 可以进行一次圆通， 不管我们镜像多少子目录。
         #
-        # 我们使用 * 物理 * /home/user 路径( 靴子链) 列出
+        # 我们使用 * 物理 * /home/user 路径( 初始化链) 列出
         # /mnt/user-data -> /home/user follows transparently), then translate
         # 每一个击回 /mnt/user-data 前缀后再调用
         # ``E2BSandbox.download_file``:这种方法执行安全检查，确认路径在

@@ -40,10 +40,7 @@ class LocalAuthProvider(AuthProvider):
         if user is None:
             return None
 
-        # 操作员-残疾账户( )#3462 缺口3:没
-        # 有密码甚至被比对——失败与未知的证书无法区
-        # 分给呼叫者，因此账户状态没有任何信息通过登录
-        # 路径泄露(区别) ACCOUNT_DISABLED
+        # 管理员已禁用的账号( )#3462 缺口3:没有密码甚至被比对——失败与未知的证书无法区分给调用方，因此账户状态没有任何信息通过登录路径泄露(区别) ACCOUNT_DISABLED
         # 代码仅由会话依赖在符号存在后表面。
         if getattr(user, "disabled", False):
             return None

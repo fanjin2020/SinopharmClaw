@@ -137,13 +137,9 @@ class GitHubAgentConfig(BaseModel):
     # 取代默认的github-channel ``recursion_limit``
     # (250) GitHub 运行是自主的，按性质来说是长期运行的——
     # 克隆，探索，编辑，测试，推，评论——但正确的上限因工作量而有很大的不同:
-    # 仅审查智能体可能在50分时快乐，多文件重构智能体可能需要500
-    # +. Setting None 表示"使用频道默认(250)".
-    # 任何正整数都按逐字记录——包括频道默认值以下和全球
-    # 100步下限以下的数值——来表示，因此，一个明确的
-    # 安全环境，如 ``recursion_limit: 50``
-    # 停止运行智能体。值为%\0 被忽略(作
-    # 为 None——负/零限制将停止智能体第一步之前,
+    # 仅审查智能体可能在50分时快乐，多文件重构智能体可能需要500 +. Setting None 表示"使用通道默认(250)".
+    # 任何正整数都按逐字记录——包括通道默认值以下和全球 100步下限以下的数值——来表示，因此，一个明确的安全环境，如 ``recursion_limit: 50`` 停止运行智能体。
+    # 值为%\0 被忽略(作为 None——负/零限制将停止智能体第一步之前,
     recursion_limit: int | None = None
     # 重置此选项智能体。空列表 = 绑定为无 = 键智能体永远不要从
     # 一个火 Webhook即使它有一个 ``github:`` 块。
@@ -237,12 +233,11 @@ class AgentConfig(BaseModel):
     database_source_ids: list[str] = Field(default_factory=list)
     database_follow_up_context: bool = True
     database_capabilities: DatabaseCapabilities = Field(default_factory=DatabaseCapabilities)
-    # 技能控制，这些技能是可以发现的，并且可以被智能
-    # 体激活。 允许的工具是兼容性的元数据，从不限制
+    # skills 控制当前智能体可以发现并请求激活的技能。
     # tools:
-    # - None (或省略):装入所有已启用的技能(默认回退行为)
-    # - [](显式空列表):禁用所有技能
-    # - ["skill1","skill2"]:只装入指定技能
+    # 省略或填写 None 时，从全部已启用且获授权的技能中筛选。
+    # 显式传入空列表时关闭所有技能。
+    # 填写名称列表时，仅允许使用其中已启用并通过授权的技能。
     skills: list[str] | None = None
     # 平稳 MCP 安装ID. None 继承全部。 [] 选择无。
     # 这是工具选择，而不是替换主机授权。
@@ -252,8 +247,7 @@ class AgentConfig(BaseModel):
     knowledge_scope: KnowledgeScope | None = None
     # 部署级别子智能体的管制，这一惯例智能体可以:
     # None = 所有目前启用的定义， [] = 无， 列表 = 允许列表。
-    # 默认的铅智能体有"无" AgentConfig,
-    # 因此保持了对完整目录的访问。
+    # 默认主智能体没有独立的 AgentConfig，沿用全局配置。
     allowed_subagents: list[str] | None = None
     # 被引用模型剖面图上层的活性剂 LLM 采样超常(温度/
     # max_tokens ) None =无超常(问题#4336).
@@ -403,10 +397,7 @@ def load_agent_soul(agent_name: str | None, *, user_id: str | None = None) -> st
         soul_path = get_paths().base_dir / SOUL_FILENAME
         if not soul_path.exists():
             return None
-        # ``utf-8-sig`` 将 BOM Windows编辑器(
-        # Notepad, PowerShell 5.1) 预置器
-        # ``str.strip()`` 的去除U+ FEFF,因此读这个为平平平
-        # ``utf-8``,将使标记成为注入到铅智能体的文本的第一个字符的提示。
+        # 使用 utf-8-sig 兼容 Windows 编辑器写入的字节序标记，同时也能读取普通 UTF-8 文件。
         content = soul_path.read_text(encoding="utf-8-sig").strip()
         return content or None
     from deerflow.persistence.agents import get_agent_store

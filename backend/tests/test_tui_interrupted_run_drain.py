@@ -163,8 +163,7 @@ async def test_a_stopping_run_does_not_block_another_thread():
 
 @pytest.mark.asyncio
 async def test_an_interrupt_before_the_worker_starts_does_not_block_the_thread(monkeypatch):
-    # 在工人线程人)跑出之前中断了跑道，但从
-    # 未触及过后端，也不得持有跑道线程人).
+    # 在工作线程人)跑出之前中断了跑道，但从未触及过后端，也不得持有跑道线程人).
     client = _GraphClient()
     app = DeerFlowTUI(Session(client=client, writer=None), LaunchPlan(mode="tui", thread_id="thread-a"))
     async with app.run_test() as pilot:
@@ -184,8 +183,7 @@ async def test_an_interrupt_before_the_worker_starts_does_not_block_the_thread(m
 
 @pytest.mark.asyncio
 async def test_a_completed_run_still_saving_its_title_does_not_block_the_next_send():
-    # 仅被中断的跑道等待:正常完成后智
-    # 能体溪流完成，工人只写了会话标题。
+    # 仅被中断的跑道等待:正常完成后智能体溪流完成，后台任务只写了会话标题。
     class _BlockingTitleWriter:
         def __init__(self):
             self.writing = threading.Event()

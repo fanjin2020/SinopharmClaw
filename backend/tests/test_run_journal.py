@@ -614,7 +614,7 @@ class TestWriteOwnership:
 
         with pytest.raises(RunEventStoreNotCommittedError):
             await journal.flush()
-        # 一次尝试这个冲出。批次被后一回所再缓。
+        # 一次尝试这个写回。批次被后一回所再缓。
         assert store.calls == 1, f"flush busy-looped on a not-committed batch: {store.calls} calls"
         assert [event["event_type"] for event in journal._buffer] == ["A"]
 
@@ -667,8 +667,7 @@ class TestWriteOwnership:
             with pytest.raises(RuntimeError, match="store unavailable"):
                 await journal.flush()
 
-        # 排水管会向呼叫者显示失败。收割者必须保
-        # 持安静，这样同样的失败就不会被记录两次。
+        # 排水管会向调用方显示失败。收割者必须保持安静，这样同样的失败就不会被记录两次。
         assert "has an unknown outcome" not in caplog.text
 
     @pytest.mark.anyio
@@ -695,7 +694,7 @@ class TestWriteOwnership:
         store = HangingStore()
         journal = RunJournal("r-cancel-count", "t-cancel-count", store, flush_threshold=100)
         journal._put(event_type="A", category="trace", content="one")
-        journal._flush_sync()  # 在明确冲出前启动自有写
+        journal._flush_sync()  # 在明确写回前启动自有写
         await store.started.wait()
 
         flush_task = asyncio.create_task(journal.flush())
@@ -864,7 +863,7 @@ def _make_llm_response(content="Hello", usage=None, tool_calls=None, additional_
     msg.usage_metadata = usage
     msg.additional_kwargs = additional_kwargs or {}
     msg.name = None
-    # model_dump 返回检查站对齐格式
+    # model_dump 返回检查点对齐格式
     msg.model_dump.return_value = {
         "content": content,
         "additional_kwargs": additional_kwargs or {},
@@ -1322,7 +1321,7 @@ class TestLlmCallbacks:
         messages = await store.list_messages("t1")
         assert len(messages) == 1
         assert messages[0]["event_type"] == "llm.ai.response"
-        # 内容为检查站对齐格式 model_dump
+        # 内容为检查点对齐格式 model_dump
         assert messages[0]["content"]["type"] == "ai"
         assert messages[0]["content"]["content"] == "Answer"
 
@@ -1856,7 +1855,7 @@ class TestBufferFlush:
         j.on_llm_end(_make_llm_response("A", usage=usage), run_id=uuid4(), parent_run_id=None, tags=["lead_agent"])
         assert len(j._buffer) == 1
         j.on_llm_end(_make_llm_response("B", usage=usage), run_id=uuid4(), parent_run_id=None, tags=["lead_agent"])
-        # 临界点时，缓冲器应该同步冲出
+        # 临界点时，缓冲器应该同步写回
         await asyncio.sleep(0.1)
         events = await store.list_events("t1", "r1")
         assert len(events) >= 2

@@ -113,8 +113,7 @@ def test_boundary_still_rejects_prefix_siblings_and_accepts_real_segments() -> N
     """The #4035/#4053 rule itself, now asserted once against the shared helper."""
     pattern = build_output_mask_pattern("/host/skills")
 
-    # 匹配:根本身，一个孩子，一个Windows分离的孩子，以及一个接
-    # 后文字平分 ``$`` 和 ``[^\w./-]`` 等类的根。
+    # 匹配:根本身，一个子类，一个Windows分离的子类，以及一个接后文字平分 ``$`` 和 ``[^\w./-]`` 等类的根。
     assert pattern.fullmatch("/host/skills")
     assert pattern.match("/host/skills/a/b.md")
     assert pattern.match("/host/skills\\a\\b.md")

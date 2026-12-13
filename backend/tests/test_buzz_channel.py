@@ -28,8 +28,7 @@ PK3_HEX = "f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9"
 SK_OWNER = "0000000000000000000000000000000000000000000000000000000000000005"
 SK_OUTSIDER = "0000000000000000000000000000000000000000000000000000000000000007"
 SK_NEWCOMER = "0000000000000000000000000000000000000000000000000000000000000009"
-# 接力自有的键盘:它会标出kind-39000频道发现事件和kind-44100/44101
-# 会员通知(buzz-relay's `state.relay_keypair`.
+# 接力自有的键盘:它会标出kind-39000通道发现事件和kind-44100/44101 会员通知(buzz-relay's `state.relay_keypair`.
 SK_RELAY = "000000000000000000000000000000000000000000000000000000000000000b"
 OWNER = buzz_nostr.parse_private_key(SK_OWNER).pubkey_hex  # 允许列表作者的
 OUTSIDER = buzz_nostr.parse_private_key(SK_OUTSIDER).pubkey_hex  # 中继成员， 不允许列入清单
@@ -354,7 +353,7 @@ def test_auth_frame_records_challenge_and_meta_defaults_fail_closed():
     ch, captured = _started()
     asyncio.run(ch.handle_relay_frame('["AUTH","challenge-xyz"]'))
     assert ch._pending_auth_challenge == "challenge-xyz"
-    # 未知频道类型: ===不是 DM - > 未提及的消息仍然被删除
+    # 未知通道类型: ===不是 DM - > 未提及的消息仍然被删除
     _dispatch(ch, _event(channel="99999999-9999-4999-8999-999999999999", content="x", mentions=()))
     assert captured == []
 
@@ -1325,19 +1324,11 @@ def test_channel_metadata_cache_is_bounded_against_remote_feeding():
     assert f"chan-{MAX_CACHED_CHANNELS + 24}" in ch._channel_meta
 
 
-# -- LIVE-TEST FINDING:中继器只向频道扫描订阅的出道 --
-#
-# 与真正的巴斯中继(wss: //buzz.atg.one
-# )相对应被证明，第二个身份发布到一个频道中，连接器是
-# 其中的一员，而两个订阅形状在同一经认证的套接字上打开:
-#
-#   REQ {"金子":[9]}->被接受， EOSE 和 ZERO 现场活动 REQ
-#   {"金子":[9],"克":[uuid]->事件到达 REQ {"金子":[9],
-#   "h":[uuid-a,uuid-b]]- ZERO 事件(故每频道一次 REQ )
-#
-# 因此，连接器必须发现其频道(历史型号为-39000
-# REQ )和开放 ONE 每个频道的聊天订阅，并从继发式
-# 的44100/44101会员通知中了解之后加入的频道。
+# -- LIVE-TEST FINDING:中继器只向通道扫描订阅的出道 --
+# 与真正的巴斯中继(wss: //buzz.atg.one )相对应被证明，第二个身份发布到一个通道中，连接器是其中的一员，而两个订阅形状在同一经认证的套接字上打开:
+# REQ {"金子":[9]}->被接受， EOSE 和 ZERO 现场活动 REQ {"金子":[9],"克":[uuid]->事件到达 REQ {"金子":[9],
+# "h":[uuid-a,uuid-b]]- ZERO 事件(故每通道一次 REQ )
+# 因此，连接器必须发现其通道(历史型号为-39000 REQ )和开放 ONE 每个通道的聊天订阅，并从继发式的44100/44101会员通知中了解之后加入的通道。
 
 
 def _req_filters(transport):
@@ -1437,8 +1428,7 @@ def test_membership_notification_subscribes_to_a_new_channel_without_a_reconnect
 
     by_sub = _reqs_by_sub(transport)
     assert by_sub[f"buzz-chat-{CHANNEL_B}"] == [{"kinds": [9], "#h": [CHANNEL_B]}]
-    # ... 和发现订阅被重新发布， 因此新频道的名称/
-    # 类型( 它驱动 DM 检测) 被刷新而不是保持未知。
+    # ... 和发现订阅被重新发布， 因此新通道的名称/ 类型( 它驱动 DM 检测) 被刷新而不是保持未知。
     assert by_sub["buzz-discovery"] == [{"kinds": [39000]}]
 
 
@@ -1500,7 +1490,7 @@ def test_watermark_is_per_channel_so_a_quiet_channel_is_never_skipped():
     assert len(captured) == 2
 
     assert ch._chat_filter(CHANNEL)["since"] == 1700000900
-    assert ch._chat_filter(CHANNEL_B)["since"] == 1700000100  # 而不是被繁忙的频道拖走
+    assert ch._chat_filter(CHANNEL_B)["since"] == 1700000100  # 而不是被繁忙的通道拖走
 
 
 def test_watermark_map_is_bounded_against_remote_feeding():
@@ -1611,16 +1601,11 @@ def test_session_end_drops_chat_subscription_bookkeeping():
 #   / `buzz-membership` )的后自动
 #   `CLOSED` 被登录到 INFO,再也没有重新发行，因此
 #   连接器默默地停止了对该套接字生命中它被添加或移除的渠道的学习。
-# FINDING: a `CLOSED` 用于聊天
-#   订阅的功能被遗忘，没有重试，因此一个瞬间中继器
-#   CLOSE 在连接的其余部分中完全听不见一个频道，
-#   直到44100台的频道或全重联之前，才重新打开。
-# FINDING:会员过滤器携带了编号 `since`,
-#   所以每个连接重放整个存储会员历史:每个历史44100
-#   登录"加入到频道.;签名"仿佛是活的和再随机的发现，
-#   每个连接产生M+1的发现口(活的日志 TWO "频道
-#   发现完整"行),重新订阅我们从此后被移除的频道，以及
-#   历史的44101 瞬间放下一个频道，我们 ARE 仍然在。
+# FINDING: a `CLOSED` 用于聊天订阅的功能被遗忘，没有重试，因此一个瞬间中继器 CLOSE 在连接的其余部分中完全听不见一个通道， 直到44100台的通道或全重联之前，
+# 才重新打开。
+# FINDING:会员过滤器携带了编号 `since`, 所以每个连接重放整个存储会员历史:每个历史44100 登录"加入到通道.;签名"仿佛是活的和再随机的发现，
+# 每个连接产生M+1的发现口(活的日志 TWO "通道发现完整"行),重新订阅我们从此后被移除的通道，以及
+# 历史的44101 瞬间放下一个通道，我们 ARE 仍然在。
 
 
 def _reqs_for(transport, sub_id):
@@ -1695,7 +1680,7 @@ def test_transient_close_of_a_chat_subscription_reopens_that_channel(monkeypatch
 
     assert ch._chat_subscriptions == {CHANNEL}  # 重新打开，不是静静地放下
     assert len(_reqs_for(transport, f"buzz-chat-{CHANNEL}")) == 2
-    assert CHANNEL in caplog.text  # 正在解开的频道命名为 WARNING
+    assert CHANNEL in caplog.text  # 正在解开的通道命名为 WARNING
 
 
 @pytest.mark.parametrize(
@@ -1852,8 +1837,7 @@ def test_one_connect_performs_exactly_one_discovery_pass_and_replays_no_membersh
         [
             _meta_event(CHANNEL, name="general"),
             _meta_event(CHANNEL_B, name="ops"),
-            # 成员历史:我们仍在一个频道上，一个频道被
-            # 从这个频道上删除，两个频道都是很久以前的。
+            # 成员历史:我们仍在一个通道上，一个通道被从这个通道上删除，两个通道都是很久以前的。
             _membership_event(buzz_nostr.KIND_MEMBER_ADDED, CHANNEL, created_at=1600000000),
             _membership_event(buzz_nostr.KIND_MEMBER_ADDED, CHANNEL_STALE, created_at=1600000001),
         ]
@@ -1866,11 +1850,10 @@ def test_one_connect_performs_exactly_one_discovery_pass_and_replays_no_membersh
     # 预发 REQ (此接力用 `auth-required:`
     # )及其后发-再发44100回无第三发。
     assert len(_reqs_for(ws, "buzz-discovery")) == 2
-    # (`_chat_subscriptions` 由每个口袋清除
-    # `_session`终于，所以电线是证明每个发现的频道被订阅一次。
+    # (`_chat_subscriptions` 由每个口袋清除 `_session`终于，所以电线是证明每个发现的通道被订阅一次。
     for channel_id in (CHANNEL, CHANNEL_B):
         assert _reqs_for(ws, f"buzz-chat-{channel_id}") == [["REQ", f"buzz-chat-{channel_id}", {"kinds": [9], "#h": [channel_id]}]]
-    # 我们被从一个频道中移除的从未被它存储的加法复活过
+    # 我们被从一个通道中移除的从未被它存储的加法复活过
     assert _reqs_for(ws, f"buzz-chat-{CHANNEL_STALE}") == []
     assert "added to channel" not in caplog.text
     assert "<unnamed>" not in caplog.text
@@ -1892,18 +1875,14 @@ def test_membership_add_for_an_already_known_channel_does_not_re_run_discovery()
     assert ch._chat_subscriptions == {CHANNEL}
 
 
-# -- LIVE-TEST FINDING 2: `auth-required` 靴子圈不是拒绝...
-#
+# -- LIVE-TEST FINDING 2: `auth-required` 初始化圈不是拒绝...
 # 连接器立即打开其控制订阅(如果中继器服务于未经认证的读取),
 # 中继器CLOSEs它们是因为 NIP -42 auth还没
 # 有发生，而Auth分支随后合法地重新打开了两者。 Live:
 #
-#   WARNING [buzz]中继关闭控制订阅 buzz-disovery:
-#   autification-required: 不认证 WARNING [buzz] 不重开
-#           buzz-disovery:接力拒绝。 频道发现/成员追踪直到下一次重联或 NIP - 42再接头。
-#   发现后，每个频道都订阅了全新的频道
-#       的44100直播几秒钟后就被接通了
-#
+# WARNING [buzz]中继关闭控制订阅 buzz-disovery: autification-required: 不认证 WARNING [buzz] 不重开
+# buzz-disovery:接力拒绝。 通道发现/成员追踪直到下一次重联或 NIP - 42再接头。
+# 发现后，每个通道都订阅了全新的通道的44100直播几秒钟后就被接通了
 # 因此操作员警告说，显然没有发生。
 # `auth-required` 即现在的预期拖网(静悄悄地，它
 # 不花永久的阻塞路径或重试预算); AFTER a
@@ -1932,7 +1911,7 @@ def test_pre_auth_auth_required_close_is_the_expected_bootstrap_case_not_a_refus
     # 开通前自动，由接力关闭，由认证分公司批发再开。
     assert len(_reqs_for(ws, "buzz-discovery")) == 2
     assert len(_reqs_for(ws, "buzz-membership")) == 2
-    assert len(_reqs_for(ws, f"buzz-chat-{CHANNEL}")) == 1  # 发现运行， 频道被订阅
+    assert len(_reqs_for(ws, f"buzz-chat-{CHANNEL}")) == 1  # 发现运行， 通道被订阅
     assert ch._chat_subscriptions == set()  # 结束会话时就已经清除了，但是它 WAS 听了
     # 谎言:没有东西下来，所以可能没有东西说它是。
     assert "not re-opening" not in caplog.text
@@ -2209,11 +2188,8 @@ def test_ordinary_replies_that_merely_mention_the_words_are_still_published():
 
 # -- BACKLOG PAGING:饱和的历史页不得跳过 OLDEST 消息 -- --
 #
-# 蜂窝中继服务存储事件 NEWEST - FIRST,并在
-# RELAY_HISTORY_LIMIT (2000)上封住一
-# 个单订阅，因此，一个通过一个断开连接的频道 OLDEST 没
-# 有发送或标记其未读事件:活页发送了最新的2000年，水印提
-# 前过，其余的则默默丢失了。固定是添加剂——饱和活页 EOSE
+# 蜂窝中继服务存储事件 NEWEST - FIRST,并在 RELAY_HISTORY_LIMIT (2000)上封住一个单订阅，因此，一个通过一个断开连接的通道 OLDEST
+# 没有发送或标记其未读事件:活页发送了最新的2000年，水印提前过，其余的则默默丢失了。固定是添加剂——饱和活页 EOSE
 # 驾驶一个下行 `until` 走 SEPARATE
 # `buzz-backlog-<channel>` 子代号直到一页回回
 # 封盖下或到达 `since` 现场 REQ,现场订阅，其过滤
@@ -2389,8 +2365,7 @@ def test_a_closed_backlog_page_only_drops_the_walk_and_never_touches_the_live_su
 
     asyncio.run(ch.handle_relay_frame(json.dumps(["CLOSED", backlog_sub, reason])))
 
-    # 行走状态被放弃，但频道仍保留订阅，并被 NOT
-    # 重新订阅(一个积压的关闭不是聊天订阅的退出).
+    # 行走状态被放弃，但通道仍保留订阅，并被 NOT 重新订阅(一个积压的关闭不是聊天订阅的退出).
     assert CHANNEL not in ch._backlog_pages and CHANNEL not in ch._backlog_floor
     assert CHANNEL not in ch._backlog_until
     assert CHANNEL in ch._chat_subscriptions

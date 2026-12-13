@@ -108,7 +108,7 @@ def test_origin_kind_of_tolerates_missing_metadata():
 def test_request_origin_trusts_only_host_state_and_internal_callers():
     origin = {"kind": "im_channel", "provider": "slack"}
     body = {DEERFLOW_ORIGIN_KEY: origin}
-    # 会/ PAT / API 来电:身体副本被忽略。
+    # 会/ PAT / API 调用:身体副本被忽略。
     assert resolve_request_origin(SimpleNamespace(state=SimpleNamespace(auth_source="session")), body) is None
     assert resolve_request_origin(SimpleNamespace(state=SimpleNamespace(auth_source="pat")), body) is None
     assert resolve_request_origin(SimpleNamespace(), body) is None
@@ -350,8 +350,8 @@ async def test_extension_handle_marks_its_threads_and_runs(gateway, monkeypatch,
 
 
 # ---------------------------------------------------------------------------
-# 频道 IM 和 GitHub:每一次跑电话，经理都申报来源
-# ---------------------------------------------------------------------------
+# 通道 IM 和 GitHub:每一次跑调用，经理都申报来源 ----------------------------------------------------------
+# -----------------
 
 
 def _manager():

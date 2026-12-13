@@ -7,6 +7,7 @@ import {
   MessagesSquare,
   Network,
   PanelsTopLeft,
+  Route,
   ShieldCheck,
   UsersRound,
   Workflow,
@@ -70,6 +71,7 @@ export function AdministrationLayout({
       title: "智能体管理",
       items: [
         { href: ADMIN_PAGES.agents, label: "智能体管理", icon: Bot },
+        { href: ADMIN_PAGES.routing, label: "智能调度中心", icon: Route },
         {
           href: ADMIN_PAGES.context,
           label: "聊天上下文",

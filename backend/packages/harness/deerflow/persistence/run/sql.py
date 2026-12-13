@@ -773,8 +773,7 @@ class RunRepository(RunStore):
         }
 
     # ------------------------------------------------------------------
-    # 多工人经营所有权方法
-    # ------------------------------------------------------------------
+    # 多进程经营所有权方法 ------------------------------------------------------------------
 
     async def update_lease(
         self,
@@ -1132,11 +1131,8 @@ class RunRepository(RunStore):
                             row_lease = row_lease.replace(tzinfo=UTC)
                         lease_expired = row_lease < cutoff
                         if row_lease >= cutoff and row.owner_worker_id != owner_worker_id:
-                            # 由另一个工人拥有的活体运行 — — 我们不能打断
-                            # 它，部分独特的指数无论如何都会拒绝我们 INSERT。
-                            # Surface as ConflictError,
-                            # 所以呼叫者得到的是干净的信号而不是
-                            # 在 IntegrityError 上重试的回路。
+                            # 由另一个后台任务拥有的活体运行 — — 我们不能打断它，部分独特的指数无论如何都会拒绝我们 INSERT。 Surface as ConflictError,
+                            # 所以调用方得到的是干净的信号而不是在 IntegrityError 上重试的回路。
                             raise ConflictError(f"Thread {thread_id} already has an active run owned by another worker")
                     if row.operation_kind != "run" and not lease_expired:
                         raise ConflictError(f"Thread {thread_id} has an active checkpoint write")

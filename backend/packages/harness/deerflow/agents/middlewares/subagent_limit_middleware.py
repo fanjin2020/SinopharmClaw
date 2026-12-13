@@ -161,8 +161,7 @@ class SubagentLimitMiddleware(AgentMiddleware[AgentState]):
             prior_delegation_count,
         )
 
-        # 印花 stop_reason,当每跑总盖被耗尽时，
-        # 工人将这个盖子与 loop_capped 一起表面。
+        # 印花 stop_reason,当每跑总盖被耗尽时， 后台任务将这个盖子与 loop_capped 一起表面。
         # token_capped / safety_capped (#4176).
         if remaining_total == 0 and isinstance(getattr(runtime, "context", None), dict):
             runtime.context["stop_reason"] = "subagent_limit_capped"

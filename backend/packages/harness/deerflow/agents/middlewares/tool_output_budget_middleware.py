@@ -320,8 +320,7 @@ def _externalize_to_sandbox(
     if os.path.isabs(storage_subdir) or ".." in storage_subdir:
         return None
     try:
-        # 汉字编码提供方文本也。在与沙箱相同的故障
-        # 边界内保留编码错误，因此来电者可以截取。
+        # 汉字编码提供方文本也。在与沙箱相同的故障边界内保留编码错误，因此调用方可以截取。
         filename = _build_externalized_filename(tool_name=tool_name, tool_call_id=tool_call_id, content=content)
         virtual_dir = f"{_VIRTUAL_OUTPUTS_BASE}/{storage_subdir}"
         virtual_path = f"{virtual_dir}/{filename}"
@@ -555,11 +554,8 @@ def _budget_content(
         blob_metadata: dict[str, Any] | None = None
         host_outputs_path: str | None = None
         durable_fallback_required = False
-        # 根据已有情况决定持久性目标，而不触及沙箱提供方，
-        # 除非实际解决了沙箱这个呼叫。 这让遗留下来
-        # 的宿主磁盘路径提供者没有问题，因此没有配置沙箱
-        # (和 CI 环境没有配置 config.yaml
-        # )的呼叫者继续像以前一样外化到宿主身上。
+        # 根据已有情况决定持久性目标，而不触及沙箱提供方， 除非实际解决了沙箱这个呼叫。 这让遗留下来的宿主磁盘路径提供者没有问题，因此没有配置沙箱 (和 CI 环境没有配置 config.yaml
+        # )的调用方继续像以前一样外化到宿主身上。
         if sandbox is not None:
             provider = None
             try:
@@ -1214,9 +1210,7 @@ class ToolOutputBudgetMiddleware(AgentMiddleware[AgentState]):
         result = await handler(request)
         if self._config.enabled and _needs_budget(result, self._config):
             outputs_path = _resolve_outputs_path(request)
-            # _resolve_sandbox 只接觸
-            # runtime.state 和提供方的入行记录沙箱，所以可以安全
-            # 地调用事件回路。 实际沙箱 I/O发生在工人身上线程。
+            # _resolve_sandbox 只接觸 runtime.state 和提供方的入行记录沙箱，所以可以安全地调用事件循环。 实际沙箱 I/O发生在工作线程身上线程。
             sandbox = _resolve_sandbox(request)
             result = await asyncio.to_thread(
                 _patch_result,
@@ -1247,8 +1241,7 @@ class ToolOutputBudgetMiddleware(AgentMiddleware[AgentState]):
         messages = getattr(request, "messages", None)
         outputs_path = _model_outputs_path(request)
         if isinstance(messages, list) and outputs_path is not None and _has_tool_output_blob_refs(messages):
-            # 读取和原子主机写入可能会超过取消。
-            # 在请求边界释放资源之前排出工人。
+            # 读取和原子主机写入可能会超过取消。 在请求边界释放资源之前排出后台任务。
             prepared = await run_sync_lifecycle_operation(self._budget_model_request, request)
         else:
             prepared = self._budget_model_request(request)

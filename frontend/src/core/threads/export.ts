@@ -156,10 +156,8 @@ function buildJSONMessage(
       ? msg.tool_calls
       : undefined;
 
-  // 无可导出请求数据的倒行(空入内内容+无可选入推理 / tool_calls )
-  // . 使用恶性语义，所以 `reasoning: ""` (空出弦
-  // ``extractReasoningContentFromMessage`` 可以
-  // 交回) 处理方式与Markdown's `!reasoning` 继续做一样
+  // 无可导出请求数据的倒行(空入内内容+无可选入推理 / tool_calls ) . 使用恶性语义，所以 `reasoning: ""` (空出字符串
+  // ``extractReasoningContentFromMessage`` 可以交回) 处理方式与Markdown's `!reasoning` 继续做一样
   // ——否则选择入入内但空出推理字段会漏出 `{reasoning: ""}`.
   if (!content && !reasoning && !toolCalls) {
     return null;

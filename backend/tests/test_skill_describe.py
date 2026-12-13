@@ -225,7 +225,7 @@ def test_skill_index_names_are_sorted():
     assert names == sorted(names)
 
 
-# QQ 整合: describe_skill 工具引用 QQ
+# 整合: describe_skill 工具引用
 
 
 def test_describe_tool_returns_command_with_tool_message(catalog: SkillCatalog):

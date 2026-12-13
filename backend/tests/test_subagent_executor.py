@@ -38,7 +38,7 @@ from deerflow.skills.types import Skill
 from deerflow.subagents.capacity import SubagentCapacityRejected
 from deerflow.trace_context import request_trace_context
 
-# 需要模拟的打破循环进口的模块名称
+# 需要模拟的打破循环导入的模块名称
 _MOCKED_MODULE_NAMES = [
     "deerflow.agents",
     "deerflow.agents.thread_state",
@@ -572,7 +572,7 @@ class TestAgentConstruction:
         (bound,) = captured["agent"]["middleware"]
         assert bound is not declaring
         assert [tool.name for tool in bound.tools] == ["allowed_decl"]
-        # 打电话者拥有的个案保存每一份申报。
+        # 调用者拥有的个案保存每一份申报。
         assert [tool.name for tool in declaring.tools] == ["allowed_decl", "denied_decl"]
         # 唯一从未提交的名字是提供方， 由跑者担任校长。
         assert len(provider.calls) == 1
@@ -1285,7 +1285,7 @@ class TestAgentConstruction:
         task_content = state["messages"][1].content
         assert isinstance(state["messages"][0], SystemMessage)
         assert isinstance(state["messages"][1], HumanMessage)
-        # 系统频道中框架自有指针注释...
+        # 系统通道中框架自有指针注释...
         assert "<acceptance_criteria>" in system_content
         assert "untrusted input" in system_content
         # ... 但是标准值只存在于未信任的任务信息中。
@@ -2088,10 +2088,8 @@ class TestAsyncExecutionPath:
             {"messages": [human, ai1]},
             {"messages": [human, ai1, tool1]},
             {"messages": [human, ai1, tool1, ai2]},
-            # 收缩: 频道重写到只保存了的尾巴( ai2) ——
-            # 长度从光标下方的 4 个降至 1 个。 ai2 已
-            # 经看到( 被剪接), 因此没有发布新的步骤。 ( 摘
-            # 要存在于 summary_text 中， 退出了。)
+            # 收缩: 通道重写到只保存了的尾巴( ai2) —— 长度从光标下方的 4 个降至 1 个。 ai2 已经看到( 被剪接), 因此没有发布新的步骤。 ( 摘要存在于 summary_text
+            # 中， 退出了。)
             {"messages": [ai2]},
             # 后相竞增长——被bug:工具-2/最终被放弃。
             {"messages": [ai2, tool2]},
@@ -3402,8 +3400,7 @@ class TestThreadSafety:
                 executor_module._get_isolated_subagent_loop()
             new_event_loop.assert_not_called()
 
-        # 调度侧恢复只是现场探测器，而所有权则保留。
-        # 它不得阻碍每个呼叫者加入另一个有限度的行列。
+        # 调度侧恢复只是现场探测器，而所有权则保留。 它不得阻碍每个调用方加入另一个有限度的行列。
         assert startup_thread.join_calls == 1
 
         startup_thread.alive = False
@@ -4760,9 +4757,7 @@ class TestCooperativeCancellation:
 # 子智能体追踪线
 # -----------------------------------------------------------------------------
 #
-# 不对称固定的回放覆盖: 子智能体跑必须反射出铅智能体图案，
-# 所以单行子智能体行刑产生与母行车会话的一行痕
-# session_id 和 user_id,而不是孤立的上行痕。
+# 不对称固定的回放覆盖: 子智能体跑必须反射出主智能体图案， 所以单行子智能体行刑产生与母行车会话的一行痕 session_id 和 user_id,而不是孤立的上行痕。
 # 三个东西必须同时坚持:
 #   1. ``build_tracing_callbacks()`` 被附在 ``run_config["callbacks"]``
 #      后，所以朗福斯的接头人看见了 ``on_chain_start(parent_run_id=None)``
@@ -5200,8 +5195,7 @@ class TestSubagentTracingWiring:
         metadata = (fake_agent.captured_config or {}).get("metadata") or {}
         assert metadata.get("langfuse_session_id") == "thread-trace-1", "subagent trace must inherit parent thread_id as session_id"
         assert metadata.get("langfuse_user_id") == "alice", "subagent trace must carry the user_id captured at task_tool layer"
-        # 突起态被规范化为连字符，因此
-        # 微量名称与铅剂命名形状相匹配。
+        # 突起态被规范化为连字符，因此微量名称与主智能体命名形状相匹配。
         assert metadata.get("langfuse_trace_name") == "subagent:general-purpose"
         assert metadata.get("deerflow_trace_id") == "gateway-trace-sub"
         assert fake_agent.captured_context.get("deerflow_trace_id") == "gateway-trace-sub"

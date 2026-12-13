@@ -62,10 +62,8 @@ STARTUP_ONLY_FIELDS: dict[str, str] = {
         "and a freshly reloaded AppConfig does not retrigger it, so a runtime edit to logging.enhance.* needs a Gateway restart. Only log output is "
         "affected: trace ids are issued unconditionally and always returned in the X-Trace-Id response header, whatever this setting says."
     ),
-    # 并非部分 AppConfig Pydantic
-    # schema-c信道凭据在寿命启动时直接被
-    # ``start_channel_service()`` 所消耗，直播
-    # 频道客户端在 config.yaml 编辑上没有重建。
+    # 并非部分 AppConfig Pydantic schema-c信道凭据在寿命启动时直接被 ``start_channel_service()`` 所消耗，直播通道客户端在 config.
+    # yaml 编辑上没有重建。
     "channels": ("start_channel_service() is invoked once during startup; the live IM channel clients (Feishu, Slack, Telegram, DingTalk) are not rebuilt when channels.* changes."),
     "channels.leader_lease": (
         "the multi-process startup gate (_enforce_postgres_for_multi_worker) evaluates channels.leader_lease once at startup, and ChannelService captures enabled / lease_seconds / grace_seconds "

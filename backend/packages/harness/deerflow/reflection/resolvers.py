@@ -51,10 +51,8 @@ def resolve_variable[T](
     # 无法使用 `uv add json:loads`。
     # 提示。 这两个都是路径错误， 因此它们都得到了路径格式的信息。
     #
-    # 一个领先点是第三个形状:它是相对的导入， import_module
-    # 加高 TypeError ("需要""包装"的论据")而不是
-    # ImportError,因此捕捉到 ImportError 的
-    # 呼叫者——每个提供/扩展/中件装载者——会看到一场无人处理的相撞。
+    # 一个领先点是第三个形状:它是相对的导入， import_module 加高 TypeError ("需要""包装"的论据")而不是 ImportError,因此捕捉到
+    # ImportError 的调用方——每个提供/扩展/中件装载者——会看到一场无人处理的相撞。
     # 这些道路绝对靠建筑，所以也在这里拒绝。
     #
     # 草地白地和后继点是第四个:它们留在 ImportError

@@ -204,10 +204,7 @@ LLM_PROVIDERS: list[LLMProvider] = [
             # 的通用最小/中度预设值会放在提供方词汇上，序
             # 列化 clear_thinking = true,所以
             # 模型不需要在总结后精确的推理重放。
-            # `default` 还管辖从未选择努力的来电
-            # 者(总结，标题生成，子智能体),因此它停留在
-            # `high` 而不再是提供方最深处 `max`;
-            # `max` 仍然可以在作曲家中选择。
+            # 摘要、标题生成和子智能体未指定推理强度时使用 high，用户仍可在输入区显式选择 max。
             "reasoning": {
                 "thinking": "required",
                 "dialect": "openai_extra_body",
@@ -274,7 +271,7 @@ LLM_PROVIDERS: list[LLMProvider] = [
             "supports_vision": True,
             **ANTHROPIC_THINKING_CONFIG,
         },
-        # 索内 5.5默认认为并拒绝 budget_tokens,认为是残疾。
+        # 此模型默认开启思考，不接受显式的思考预算和禁用参数。
         model_omitted_config={"claude-sonnet-5-5": ("when_thinking_enabled", "when_thinking_disabled")},
     ),
     LLMProvider(

@@ -481,11 +481,8 @@ class LocalSandboxProvider(SandboxProvider):
                 return self._generic_sandbox.id
 
         effective_user_id = self._effective_acquire_user_id(user_id)
-        # 每次获取，包括缓存命中，都会运行到新清单刚
-        # 出时的自愈漂移——便宜~3-4ms元数据
-        # walk。 如果另一个工人自上次检查以来就变了
-        # 用户的技能，则会触发跨过程投影锁下的全面重
-        # 建~400ms(当地测得),串接同时获得和
+        # 每次获取，包括缓存命中，都会运行到新清单刚出时的自愈漂移——便宜~3-4ms元数据 walk。 如果另一个后台任务自上次检查以来就变了用户的技能，
+        # 则会触发跨过程投影锁下的全面重建~400ms(当地测得),串接同时获得和
         # 用户的突变， 编辑频率事件可以接受。
         #
         # A会话视图只用于执行智能体技能许可列表，而

@@ -433,8 +433,7 @@ def test_bootstrap_assembly_uses_filtered_skill_set(monkeypatch, skills_allow, d
     monkeypatch.setattr(lead_agent_module, "create_chat_model", lambda **kwargs: object())
     monkeypatch.setattr(lead_agent_module, "create_agent", lambda **kwargs: kwargs)
     monkeypatch.setattr(lead_agent_module, "build_tracing_callbacks", lambda: [])
-    # 模拟真实加载器的允许列表过滤，这样允许的大
-    # 小写会保留靴子夹技能并被否定的大小写会丢掉。
+    # 模拟真实加载器的允许列表过滤，这样允许的大小写会保留初始化夹技能并被否定的大小写会丢掉。
     monkeypatch.setattr(
         lead_agent_module,
         "_load_enabled_available_skills",

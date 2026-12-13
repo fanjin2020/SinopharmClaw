@@ -103,7 +103,7 @@ def setup_agent(
             try:
                 existing = store.get(agent_name, user_id=user_id)
             except FileNotFoundError:
-                pass  # 第一个靴子没有用户授权的标签可以保存。
+                pass  # 第一个初始化没有用户授权的标签可以保存。
             else:
                 if existing.knowledge_scope is not None:
                     config_data["knowledge_scope"] = canonicalize_knowledge_scope(existing.knowledge_scope)
@@ -115,9 +115,7 @@ def setup_agent(
                 config_data["skills"] = skills
             store.update(agent_name, config_data, soul, user_id=user_id)
         else:
-            # 默认智能体(号 agent_name ):
-            # SOUL.md 住在全球底目录上，它不是一个自定义代理记
-            # 录，所以无论代理存储后端如何，它都保持基于文件的。
+            # 默认智能体(号 agent_name ): SOUL.md 住在全球底目录上，它不是一个自定义智能体记录，所以无论代理存储后端如何，它都保持基于文件的。
             paths = get_paths()
             paths.base_dir.mkdir(parents=True, exist_ok=True)
             _publish_text(paths.base_dir / SOUL_FILENAME, soul)

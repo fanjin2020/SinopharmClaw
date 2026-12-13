@@ -1,0 +1,71 @@
+export interface InputMetric {
+  label: string;
+  app_id: string;
+  source_id: string;
+  metric: string;
+}
+
+export interface Rule {
+  name: string;
+  aliases: string;
+  unit: string;
+  roles: string[];
+  formula: string;
+  parts: InputMetric[];
+}
+export interface Catalog {
+  sources: {
+    app_id: string;
+    app: string;
+    source_id: string;
+    name: string;
+    metrics: { name: string; unit: string }[];
+  }[];
+  roles: { id: string; name: string }[];
+  rules: {
+    id: string;
+    revision: number;
+    draft: Rule;
+    active: boolean;
+    changed: boolean;
+    stale: boolean;
+  }[];
+}
+export interface Quality {
+  feedback?: Partial<Record<"wrong" | "suggest" | "good", number>>;
+  stats: { kind: string; count: number; ms: number; hint: string }[];
+  pending: {
+    id: string;
+    created_at: string;
+    metric: string;
+    suggestion: string;
+    rating?: string;
+    frequency?: number;
+    outcome: string;
+  }[];
+  terms: {
+    id: string;
+    alias: string;
+    metric: string;
+    source_id: string;
+    active: boolean;
+  }[];
+  cases: {
+    id: string;
+    question: string;
+    expected: string;
+    tolerance: string;
+    last_result?: { passed: boolean; at: string; outcome: string };
+  }[];
+}
+export interface DeskProps {
+  catalog: Catalog;
+  run: (
+    path: string,
+    method: "POST" | "PUT",
+    body?: unknown,
+  ) => Promise<boolean>;
+  busy: boolean;
+}
+export const selectStyle =
+  "bg-background h-9 w-full min-w-0 rounded-md border px-2 text-sm";

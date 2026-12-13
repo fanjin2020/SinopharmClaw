@@ -410,6 +410,5 @@ async def read_batch_result(runtime: Runtime, batch_id: str, position: StrictInt
     item = await submitter.read_batch_item(batch_id=batch_id, user_id=resolve_runtime_user_id(runtime), thread_id=thread_id, position=position)
     if item is None:
         return json.dumps({"status": "not_found"})
-    # 报告可以达到配置的百万字符封顶。序列
-    # 化和散开快照不能运行在流出事件回路上。
+    # 报告可以达到配置的百万字符封顶。序列化和散开快照不能运行在流出事件循环上。
     return await asyncio.to_thread(_batch_result_window, item, offset, max_chars, expected_revision, _batch_result_response_limit(runtime))

@@ -39,9 +39,7 @@ async def get_or_provision_oidc_user(
     existing = await local_provider.get_user_by_oauth(provider_id, identity.subject)
     if existing:
         if getattr(existing, "disabled", False):
-            # 操作员-残疾账户 #3462 空格 3:
-            # IDP 认证了身份，但账户被中止——
-            # 行保持链接，所以再授权恢复访问功能不变。
+            # 管理员已禁用的账号 #3462 空格 3: IDP 认证了身份，但账户被中止—— 行保持链接，所以再授权恢复访问功能不变。
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="This account has been disabled. Please contact your administrator.",

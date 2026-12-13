@@ -99,7 +99,7 @@ async def test_0025_repairs_schema_skipped_by_the_0023_insertion(tmp_path):
         assert {"ix_runs_change_seq", "ix_runs_user_change_seq"} <= run_indexes
         assert version == _get_head_revision()
 
-        # 确切的电话500'd在#5516: 撞倒了变化钟。
+        # 确切的调用500'd在#5516: 撞倒了变化钟。
         sf = get_session_factory()
         assert sf is not None
         async with sf() as session:

@@ -60,7 +60,7 @@ def _sync_content_tool_call_blocks(content: Any, retained_calls: list[dict[str, 
         return content
 
     retained_ids = {call["id"] for call in retained_calls if isinstance(call.get("id"), str) and call["id"]}
-    # (block,是工具呼叫块，它携带的被调用id,或者 None 当id-leased)
+    # (block,是工具调用块，它携带的被调用id,或者 None 当id-leased)
     entries: list[tuple[Any, bool, str | None]] = []
     for block in content:
         id_keys = _tool_call_block_id_keys(block)

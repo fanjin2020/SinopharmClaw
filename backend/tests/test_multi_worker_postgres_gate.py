@@ -109,8 +109,8 @@ def test_gate_noop_for_single_worker(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# 乌维克纳的 WEB_CONCURRENCY 回退也开始几个工人流程
-# ---------------------------------------------------------------------------
+# 乌维克纳的 WEB_CONCURRENCY 回退也开始几个工作进程流程 ----------------------------------------------------
+# -----------------------
 
 
 def test_gate_rejects_multi_worker_from_uvicorn_worker_fallback(monkeypatch):
@@ -417,8 +417,8 @@ def test_gate_error_message_lists_both_remediations(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# 心地执行:多工人需要 heartbeat_enabled = true
-# ---------------------------------------------------------------------------
+# 心地执行:多进程需要 heartbeat_enabled = true ----------------------------------------------------
+# -----------------------
 
 
 def test_gate_rejects_multi_worker_without_heartbeat(monkeypatch):
@@ -492,8 +492,7 @@ async def test_langgraph_runtime_invokes_gate_before_persistence_setup(monkeypat
 
 
 # ---------------------------------------------------------------------------
-# 跨流程的溪道桥:多工人现在也需要它
-# ---------------------------------------------------------------------------
+# 跨流程的溪道桥:多进程现在也需要它 ---------------------------------------------------------------------------
 
 
 def test_multi_worker_requires_a_cross_process_stream_bridge(monkeypatch):
@@ -518,8 +517,8 @@ def test_multi_worker_rejects_explicit_memory_sandbox_ownership(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# 明确多事件申报: Kubernetes 复制品每波德操作一名工人
-# ---------------------------------------------------------------------------
+# 明确多事件申报: Kubernetes 复制品每波德操作一名工作进程 -----------------------------------------------------
+# ----------------------
 
 
 def test_declared_multi_instance_is_gated_with_a_single_worker(monkeypatch):
@@ -665,7 +664,7 @@ def test_offered_env_rollback_clears_the_gate(monkeypatch):
     with pytest.raises(SystemExit):
         _enforce_postgres_for_multi_worker(sqlite)
 
-    # 重置只有工人的计数是信息不能暗示的半步。
+    # 重置只有后台任务的计数是信息不能暗示的半步。
     monkeypatch.setenv("GATEWAY_WORKERS", "1")
     with pytest.raises(SystemExit) as exc_info:
         _enforce_postgres_for_multi_worker(sqlite)
@@ -983,8 +982,8 @@ async def test_langgraph_runtime_enforces_the_credentials_key_before_persistence
 
 
 # ---------------------------------------------------------------------------
-# IM 频道领跑者租赁条款 channels.leader_lease.
-# ---------------------------------------------------------------------------
+# IM 通道领跑者租赁条款 channels.leader_lease. ----------------------------------------------------
+# -----------------------
 
 
 def _channels_cluster(*, leader_lease=None, channels=None, connections=None, **overrides):

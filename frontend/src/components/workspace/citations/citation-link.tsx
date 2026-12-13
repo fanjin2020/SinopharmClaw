@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 
 import { KnowledgeCitationLink } from "./knowledge-source";
 
-/** 从渲染器提供的 ReactNode 儿童中提取可见文本。 */
+/** 从渲染器提供的 ReactNode 子节点中提取可见文本。 */
 export function extractReactNodeText(node: ReactNode): string | null {
   if (typeof node === "string" || typeof node === "number") {
     return String(node);

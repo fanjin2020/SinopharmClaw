@@ -93,8 +93,7 @@ class UserScopedSkillStorage(LocalSkillStorage):
         self._skill_states_file: Path = self._user_skills_root / "_skill_states.json"
 
     # ------------------------------------------------------------------
-    # 用户技能启用状态 CUSTOM /(仅 LEGACY
-    # ------------------------------------------------------------------
+    # 个人启用状态只覆盖自定义和旧版技能，内置技能沿用全局开关。
 
     def _read_skill_states(self) -> dict[str, dict[str, bool]]:
         """Read per-user skill enabled states from ``_skill_states.json``.
@@ -134,7 +133,7 @@ class UserScopedSkillStorage(LocalSkillStorage):
         tmp_path = Path(tmp_path_str)
         try:
             handle = os.fdopen(fd, "w", encoding="utf-8", newline="")
-            fd = None  # 文件对象现在拥有描述符。
+            fd = None  # 文件描述符已交给文件对象，关闭文件时由它一并释放。
             with handle:
                 json.dump(states, handle, indent=2)
             tmp_path.replace(self._skill_states_file)
@@ -162,8 +161,7 @@ class UserScopedSkillStorage(LocalSkillStorage):
             self._write_skill_states(states)
 
     # ------------------------------------------------------------------
-    # 路径帮助器 — 将自定义技能路径重定向到用户目录
-    # ------------------------------------------------------------------
+    # 自定义技能路径定位到当前用户的独立目录。
 
     def get_custom_skill_dir(self, name: str) -> Path:
         """Per-user custom skill directory: ``<user_custom_root>/<name>/``."""
@@ -203,20 +201,12 @@ class UserScopedSkillStorage(LocalSkillStorage):
         that patching ``LocalSkillStorage.load_skills`` in tests still
         intercepts the call.
         """
-        # 让父程序进行完全发现 + 全局启用状态合并。
-        # 覆写的 _iter_skill_files() 将自定义读取交给
-        # _user_custom_root，并通过 _global_custom_root 读取旧版内容。
+        # 先利用父类的发现逻辑收集技能并合并全局开关。
+        # 文件迭代方法已改为从用户目录读取自定义技能，同时兼容原有共享目录。
         skills = super().load_skills(enabled_only=False)
 
-        # 覆盖每个用户状态的启用状态 CUSTOM /
-        # LEGACY,并带有全局默认状态 extensions_config。
-        # 这保留了共享自定义/遗留技能的升级前全局
-        # 禁用，使其无法被一个没有的每个用户输入默默地重新激活，
-        # 同时仍然允许每个用户状态在两者同时推翻全局默认状态
-        # 。 PUBLIC 技能状态仍然完全由
-        # extensions_config 来管理(由
-        # ``super().load_skills`` 处理)。从磁盘中重新读取，
-        # 因此，在重建用户投影时，不能掩盖另一个工人的更新。
+        # 个人状态文件仅覆盖自定义和旧版技能。没有单独设置时保留全局默认值。
+        # 内置技能的开关始终由全局配置控制。
         from deerflow.config.extensions_config import ExtensionsConfig
 
         extensions_config = ExtensionsConfig.from_file()
@@ -233,8 +223,7 @@ class UserScopedSkillStorage(LocalSkillStorage):
         return skills
 
     # ------------------------------------------------------------------
-    # 技能迭代——从全球公开，从用户 dir + 回退定制
-    # ------------------------------------------------------------------
+    # 按来源扫描内置目录、当前用户的自定义目录和旧版共享目录。
 
     def public_skill_exists(self, name: str) -> bool:
         """Check if a skill exists as public **or** as a global-custom fallback.
@@ -249,7 +238,7 @@ class UserScopedSkillStorage(LocalSkillStorage):
         # 标准公开检查
         if (self._host_root / SkillCategory.PUBLIC.value / normalized_name / SKILL_MD_FILE).exists():
             return True
-        # 全球定制回退检查(所有用户都能看到遗产技能)
+        # 为升级前已经存在的共享技能保留兼容读取路径。
         if (self._global_custom_root / normalized_name / SKILL_MD_FILE).exists():
             return True
         return False
@@ -305,7 +294,7 @@ class UserScopedSkillStorage(LocalSkillStorage):
                     skill_file = (package_dir / SKILL_MD_FILE).resolve(strict=True)
                     if not skill_file.is_relative_to(expected):
                         continue
-                    # 保留自有内部链接的逻辑名称 SKILL.md.
+                    # 保留 SKILL.md 的逻辑文件名，便于解析技能包内部的相对链接。
                     parse_skill_file(package_dir / SKILL_MD_FILE, SkillCategory.CUSTOM, package_dir.relative_to(root), diagnostics=diagnostics)
                 except (OSError, RuntimeError):
                     # 同步被移除/重新瞄准的软件包不是一个 YAML 错误。
@@ -372,13 +361,10 @@ class UserScopedSkillStorage(LocalSkillStorage):
         path = Path(archive_path)
         custom_dir = self._user_custom_root
 
-        # 确保用户自定义目录的存在。 这也是文件系统的工作，
-        # 因此它通过与下面各个阶段相同的工人行脚纪律 —— 安装
-        # 路径在网关事件循环上等待着这个 coroutine。
+        # 创建个人技能目录会访问文件系统，交给工作线程执行。
         await asyncio.to_thread(custom_dir.mkdir, parents=True, exist_ok=True)
 
-        # 每个文件的安全扫描是Async LLM 的呼叫，必须停留
-        # 在事件循环上。它周围的每个文件系统相相位运行在工人线程中。
+        # 各文件的安全扫描会异步调用模型，仍在事件循环中等待结果。
         tmp = await asyncio.to_thread(tempfile.mkdtemp)
         try:
             skill_dir, skill_name, target = await asyncio.to_thread(self._prepare_skill_archive, path, Path(tmp), custom_dir, archive_path)

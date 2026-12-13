@@ -54,7 +54,7 @@ def _postgres_secrets(documents: list[dict]) -> list[str]:
         (("postgresql.existingSecret=custom-pg",), "custom-pg"),
         (("postgresql.external.existingSecret=ext-pg",), "ext-pg"),
         (("postgresql.existingSecret=custom-pg", "postgresql.external.existingSecret=ext-pg"), "ext-pg"),
-        # Falsy非弦值是人们在 values.yaml 中拼出"不设定"的方式。
+        # Falsy非字符串值是人们在 values.yaml 中拼出"不设定"的方式。
         # 旧的如果/else-if将它们当作未设置，帮助者必须不断
         # 这样做: `or` 即使它变了发作，也要返回它最后的操作，
         # 它会命名为"秘密" `false`. `default ""`
@@ -79,8 +79,7 @@ def test_gateway_and_postgres_resolve_the_same_secret(settings: tuple[str, ...],
     assert gateway_ref["key"] == "database-url"
     assert postgres_ref["key"] == "postgres-password"
 
-    # 共享帮助者点:双方消费者都取出同一种"秘密"(
-    # Secret),因此其中之一添加的源头不能默分凭据。
+    # 共享帮助者点:双方消费者都取出同一种"密钥"( Secret),因此其中之一添加的源头不能默分凭据。
     assert gateway_ref["name"] == postgres_ref["name"]
 
     secrets = _postgres_secrets(documents)

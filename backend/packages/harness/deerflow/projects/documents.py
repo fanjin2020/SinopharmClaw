@@ -182,9 +182,7 @@ async def stage_document_bytes(paths: Paths, *, user_id: str, project_id: str, c
                 yield chunk
 
     try:
-        # 保留打开的手柄， 即使取消在工人对调用
-        # 者交接期间到达。 只有文件操作被排出。
-        # 等待下一个接通的块必须仍然可以取消。
+        # 保留打开的手柄， 即使取消在后台任务对调用者交接期间到达。 只有文件操作被排出。 等待下一个接通的块必须仍然可以取消。
         await await_drained(prepare())
         async for chunk in _aiter():
             size += len(chunk)
@@ -440,8 +438,7 @@ async def _convert_and_publish(repo: ProjectDocumentRepository, paths: Paths, *,
 
     staging_path = _new_staging_path(paths, user_id=user_id, project_id=row["project_id"], prefix="convert-")
     try:
-        # 排水:一个被取消的读取等待工人，所
-        # 以下面的清理在它最后的写作后会跑。
+        # 排水:一个被取消的读取等待后台任务，所以下面的清理在它最后的写作后会跑。
         converted = await await_drained(run_file_io(_convert_to_staging, original, staging_path))
 
         async def _publish(_locked_row: dict) -> bool:
@@ -453,8 +450,7 @@ async def _convert_and_publish(repo: ProjectDocumentRepository, paths: Paths, *,
         # ``content_missing``, 而不是 ``binary``。
         locked = await repo.publish_under_live_lock(row["id"], project_id=row["project_id"], publish=_publish, user_id=user_id)
     finally:
-        # 保持单机所有权，直到清理工人解
-        # 决，即使读者在解联时多次被取消。
+        # 保持单机所有权，直到清理后台任务解决，即使读者在解联时多次被取消。
         await await_drained(run_file_io(_remove_staging, staging_path))
     if locked is None:
         # 锁入再验证前被被清洗/被撕毁(或被外国):

@@ -256,7 +256,7 @@ def test_list_running_uses_single_batch_inspect_call(monkeypatch):
             return result
         if len(cmd) >= 2 and cmd[1] == "inspect":
             inspect_call_count["count"] += 1
-            # 期待三个名字都通过一个电话
+            # 期待三个名字都通过一个调用
             assert cmd[2:] == ["deer-flow-sandbox-a", "deer-flow-sandbox-b", "deer-flow-sandbox-c"]
             result.returncode = 0
             result.stdout = json.dumps(
@@ -365,8 +365,7 @@ class _ScopedOwnershipStore:
     """
 
     # 串行 owner_id 再接再通并调用，跨越一共享商店的每个景点。
-    # 一个阶级级锁是故意的:每个工人都得到自己的取景对
-    # 象，被守护的东西是他们两个都变异的单一共享商店。
+    # 一个阶级级锁是故意的:每个后台任务都得到自己的取景对象，被守护的东西是他们两个都变异的单一共享商店。
     _rebind_lock = threading.Lock()
 
     def __init__(self, shared, owner_id: str):
@@ -844,7 +843,7 @@ def test_expired_lease_lets_peer_adopt_crashed_owner_container():
     assert shared.owner("crashed1") == "worker-b"
 
 
-# QQ所有权商店再作活#4206:已失效的封存，续作独立QQ
+# 所有权商店再作活#4206:已失效的封存，续作独立
 
 
 def test_acquire_fails_closed_when_ownership_cannot_be_published():
@@ -1416,7 +1415,7 @@ def test_peer_reconcile_after_state_loss_does_not_steal_a_live_container():
     worker_a._publish_ownership("live01")
 
     # 商店失去一切，就像一个 Redis 重启，没有持久性。
-    # 工人A还活着，仍然服务于活活01.
+    # 后台任务A还活着，仍然服务于活活01.
     shared._leases.clear()
 
     # 同伴在A的续作起火前开始和解。
@@ -1793,13 +1792,11 @@ class _BlockHeartbeatClaim:
             with self._lock:
                 self._for_destroy_claims += 1
                 nth = self._for_destroy_claims
-            if nth >= 2:  # 心跳恢复，不是打电话者要求的门
+            if nth >= 2:  # 心跳恢复，不是调用者要求的门
                 self.heartbeat_blocked.set()
                 self.unblock.wait(timeout=10)
                 result = self._inner.claim(sandbox_id, for_destroy=for_destroy)
-                # 刷新已经重写了 `del:`。 只在它着陆后
-                # 才发出信号， 测试才在最后状态上解决， 而
-                # 不是在呼叫方发布和此写之间竞相使用瞬间窗口。
+                # 刷新已经重写了 `del:`。 只在它着陆后才发出信号， 测试才在最后状态上解决， 而不是在调用方发布和此写之间竞相使用瞬间窗口。
                 self.refresh_completed.set()
                 return result
         return self._inner.claim(sandbox_id, for_destroy=for_destroy)
@@ -1864,15 +1861,11 @@ def test_teardown_release_waits_for_the_heartbeat_to_exit():
         daemon=True,
     )
     reaper.start()
-    # 相接时间被关闭(心跳被阻断),因此毁灭路径返回
-    # 而新鲜的还在飞行中——正是旧的呼叫方放出的地方。
+    # 相接时间被关闭(心跳被阻断),因此毁灭路径返回而新鲜的还在飞行中——正是旧的调用方放出的地方。
     reaper.join(timeout=10)
     assert not reaper.is_alive(), "the destroy path never returned while the heartbeat was blocked"
 
-    # 让飞行中更新完成: 它重写 `del:`。 等
-    # 待它实际降落， 因此， 断言读取了静态而不是呼
-    # 叫方释放和此写入之间的瞬间窗口。 只有心跳自主释
-    # 放， 并在刷新后排序， 才能保持 ID 干净。
+    # 让飞行中更新完成: 它重写 `del:`。 等待它实际降落， 因此， 断言读取了静态而不是调用方释放和此写入之间的瞬间窗口。 只有心跳自主释放， 并在刷新后排序， 才能保持 ID 干净。
     blocking.unblock.set()
     assert blocking.refresh_completed.wait(timeout=5), "the in-flight refresh never completed"
 
@@ -2195,7 +2188,7 @@ def test_reconcile_idle_timeout_zero_adopts_all():
     assert "young_one" in provider._warm_pool
 
 
-# ── SIGHUP 信号处理器 QQ
+# ── SIGHUP 信号处理器
 
 
 def test_sighup_handler_registered():

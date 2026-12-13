@@ -215,8 +215,7 @@ async def test_terminal_commit_heartbeat_distinguishes_owner_outcome_from_takeov
     else:
         # 同一田地和保留地主仍然无法证明归属。
         assert (await store.finalize_if_not_cancelled(record.run_id, status=status, error=error, goal_verdict=verdict)).finalized
-    # 持久终端写作已经完成，而工人仍在
-    # 接受其确认。当地定稿障碍被设置。
+    # 持久终端写作已经完成，而后台任务仍在接受其确认。当地定稿障碍被设置。
     await manager._renew_leases()
     assert record.ownership_lost is (writer == "peer")
 

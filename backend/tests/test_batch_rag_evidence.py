@@ -141,7 +141,7 @@ async def test_cited_evidence_survives_worker_database_reopen_and_export(env, mo
     expected_source = deepcopy(source)
     batch = await execute(env)
     assert env.owner == "user-1" and env.scope["dataset_ids"] == ["kb"]
-    # 实际发动机被拆卸/重新打开。工人和提供方都无法提供证据。
+    # 实际发动机被拆卸/重新打开。后台任务和提供方都无法提供证据。
     await env.service.stop()
     await close_engine()
     await init_engine_from_config(env.db)

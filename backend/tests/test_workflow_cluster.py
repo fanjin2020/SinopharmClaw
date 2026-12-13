@@ -99,8 +99,7 @@ async def test_expired_owner_cannot_write_after_takeover(cluster):
     await b.recover({"run_id": run_id}, session)
     with pytest.raises(ValueError, match="lease lost"):
         await asyncio.to_thread(a.store.put, "alice", old)
-    # 收购后恢复被废的主人。下一次续约只能杀死
-    # 自己的工人，让继承人和共享的记录不受侵犯。
+    # 收购后恢复被废的主人。下一次续约只能杀死自己的后台任务，让继承人和共享的记录不受侵犯。
     await a.follow_lease(a.entries[run_id])
     for _ in range(200):
         record = await b.get({"run_id": run_id}, session)
@@ -254,7 +253,7 @@ async def test_cancel_keeps_lease_until_child_cleanup_finishes(cluster, monkeypa
                 await asyncio.sleep(0.01)
         await b.cancel({"run_id": run_id}, context(runs))
         await asyncio.wait_for(cleaning.wait(), 5)
-        # 主管已经停止了工人，但儿童仍在排水。
+        # 主管已经停止了后台任务，但儿童仍在排水。
         async with asyncio.timeout(5):
             while run_id in a.processes:
                 await asyncio.sleep(0.01)

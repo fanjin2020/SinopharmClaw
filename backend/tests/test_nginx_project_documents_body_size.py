@@ -25,8 +25,7 @@ from app.gateway.routers.uploads import DEFAULT_MAX_FILE_SIZE
 PROJECT_DOCUMENTS_LOCATION = r"~ ^/api/projects/[^/]+/documents"
 UPLOADS_LOCATION = r"~ ^/api/threads/[^/]+/uploads"
 
-# 电话 /api/ 封锁所有用于捐赠的路线网关如
-# 此多地要求。将他们迁到自己位置，绝不能把它带走。
+# 调用 /api/ 封锁所有用于捐赠的路线网关如此多地要求。将他们迁到自己位置，绝不能把它带走。
 _MIN_READ_TIMEOUT_SECONDS = 600
 
 

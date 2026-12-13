@@ -184,7 +184,7 @@ class HostModelInvoker:
 
     async def _provider_call(self, name, messages, role, purpose, call):
         # 无论是建造 to_thread 还是同步后置的ainvoke都无法取消。
-        # 打电话者可以离开，但真正的工作在完成之前会保持其录取/排位。
+        # 调用者可以离开，但真正的工作在完成之前会保持其受理/排位。
         model = await asyncio.to_thread(create_chat_model, name, app_config=self._app_config)
         if self._closed or call.abandoned:
             raise ModelInvocationUnavailable("Model invocation capability has stopped")

@@ -440,7 +440,7 @@ def _write_manifest(scope_root: Path, source_signature: str, view_signature: str
         payload["view_signature"] = view_signature
     try:
         stream = os.fdopen(fd, "w", encoding="utf-8")
-        fd = None  # 文件对象现在拥有描述符。
+        fd = None  # 文件描述符已交给文件对象，关闭文件时由它一并释放。
         with stream:
             json.dump(payload, stream, sort_keys=True)
         temporary.replace(target)

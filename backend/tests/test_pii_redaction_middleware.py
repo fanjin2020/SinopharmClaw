@@ -286,9 +286,7 @@ class TestModelCallBoundary:
         assert request.messages[0].response_metadata["source"] == "gateway"
 
     def test_redaction_survives_a_content_block_that_cannot_be_copied(self):
-        # 呼叫者可以将一个其副本升起的值放入块中。
-        # 重写仍然必须发生: 让副本失败逃出会使
-        # 整个请求失败， 并手生到模型上 PII。
+        # 调用方可以将一个其副本升起的值放入块中。 重写仍然必须发生: 让副本失败逃出会使整个请求失败， 并手生到模型上 PII。
         class NoCopy:
             def __deepcopy__(self, memo):
                 raise RuntimeError("cannot copy this block value")
@@ -558,8 +556,8 @@ class TestToolBoundary:
 
 
 # ---------------------------------------------------------------------------
-# 提供方频道: Mindie json 序列化必须继承编辑
-# ---------------------------------------------------------------------------
+# 提供方通道: Mindie json 序列化必须继承编辑 -----------------------------------------------------------
+# ----------------
 
 
 class TestMindieJsonChannel:
@@ -890,8 +888,7 @@ def test_minted_tokens_survive_later_detectors():
 
 
 def test_token_secret_scopes_linkability():
-    # 审查第10轮:未密钥摘要为可公开计算指
-    # 纹，可互通部署，部署后可秘密瞄准标志。
+    # 审查第10轮:未密钥摘要为可公开计算指纹，可互通部署，部署后可密钥瞄准标志。
     cfg_a = PiiRedactionConfig(enabled=True, token_secret="deployment-a-secret-value")
     cfg_b = PiiRedactionConfig(enabled=True, token_secret="deployment-b-secret-value")
     assert redact_text("alice@example.com", cfg_a) != redact_text("alice@example.com", cfg_b)

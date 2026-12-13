@@ -168,12 +168,9 @@ def _set_session_cookie(response: Response, token: str, request: Request, *, rem
     set_session_cookie(response, request, token, remember_me=remember_me)
 
 
-# QQ 利率限制 QQ 失败登录按客户端计算 IP a
-# ``LoginThrottleStore``
-# ``deerflow.persistence.login_throttle``. 商店在
-# ``app.gateway.auth.login_throttle`` 之前每
-# 流程解决一次——网关寿命从启动配置和持续引擎中安装它，一个赤裸的应用
-# 第一次限流电话和 auth.local 电话时，它懒惰地决定。
+# 利率限制   失败登录按客户端计算 IP a ``LoginThrottleStore`` ``deerflow.persistence.login_throttle``. 商店在
+# ``app.gateway.auth.login_throttle`` 之前每流程解决一次——网关寿命从启动配置和持续引擎中安装它，一个赤裸的应用
+# 第一次限流调用和 auth.local 调用时，它懒惰地决定。
 # throttle_storage`` picks the implementation: the shared ``login_throttle``
 # 表格中，如果存在应用程序数据库(每个共享数据库的复制件执行每 IP 一
 # 个封站),否则历史的流程中计数器(每个流程:N复制件给出攻击者N×
@@ -431,7 +428,7 @@ async def _record_login_success(ip: str) -> None:
     await store.reset(ip)
 
 
-# 终点 QQ
+# 终点
 
 
 @router.post("/login/local", response_model=LoginResponse)
@@ -533,7 +530,7 @@ async def change_password(request: Request, response: Response, body: ChangePass
     user = await get_current_user_from_request(request)
 
     if getattr(request.state, "auth_source", None) in {AUTH_SOURCE_PAT, AUTH_SOURCE_AUTH_DISABLED}:
-        # PAT - 认证的呼叫者不得改变认证状态#4849 第6点;
+        # PAT - 认证的调用方不得改变认证状态#4849 第6点;
         # 认证- 无效模式没有需要更改的密码。
         if getattr(request.state, "auth_source", None) == AUTH_SOURCE_PAT:
             raise HTTPException(
@@ -849,7 +846,7 @@ async def initialize_admin(request: Request, response: Response, body: Initializ
     return UserResponse(id=str(user.id), email=user.email, system_role=user.system_role, oauth_provider=user.oauth_provider)
 
 
-# ── OIDC / SSO 结束点 QQ
+# ── OIDC / SSO 结束点
 
 _OIDC_PROVIDER_KEY_RE = re.compile(r"^[a-zA-Z0-9_-]+$")
 
@@ -1037,7 +1034,7 @@ async def oauth_callback(
     """
     oidc_config = await _oidc_config()
 
-    # QQ提供方错误 QQ
+    # 提供方错误
     if error:
         logger.warning("OIDC provider returned error for %s: %s (description: %s)", provider, error, error_description)
         redirect = _build_error_redirect(oidc_config.frontend_base_url, "sso_failed")
@@ -1081,7 +1078,7 @@ async def oauth_callback(
         logger.error("OIDC discovery failed for provider %s during callback: %s", provider, exc)
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Failed to connect to SSO provider")
 
-    # 认证 QQ
+    # 认证
     try:
         identity = await service.authenticate_callback(
             provider_id=provider,

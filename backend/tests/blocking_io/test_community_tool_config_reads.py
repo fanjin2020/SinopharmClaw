@@ -124,8 +124,7 @@ def _with_runtime(tool: Any, **kwargs: Any) -> Callable[[Path], Any]:
     return lambda tmp_path: tool.coroutine(runtime=_runtime(tmp_path), tool_call_id="call-1", **kwargs)
 
 
-# (模块，入站点，配置读取每个呼叫。浏览器导航也会筛选 URL 结束
-# ``validate_browser_url`` 在一个工人， 它解读它的政策。
+# (模块，入站点，配置读取每个呼叫。浏览器导航也会筛选 URL 结束 ``validate_browser_url`` 在一个后台任务， 它解读它的政策。
 _CASES = [
     pytest.param(jina_tools, _call(jina_tools.web_fetch_tool, url=_URL), 1, id="jina_ai-web_fetch"),
     pytest.param(crawl4ai_tools, _call(crawl4ai_tools.web_fetch_tool, url=_URL), 1, id="crawl4ai-web_fetch"),

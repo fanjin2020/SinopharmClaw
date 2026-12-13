@@ -87,7 +87,7 @@ async def test_cancelled_caller_does_not_block_others(tmp_path: Path) -> None:
         except (asyncio.CancelledError, Exception):  # noqa: BLE001
             pass
 
-        # 锁定必须免费给下一个呼叫者。
+        # 锁定必须免费给下一个调用方。
         await bootstrap_schema(engine, backend="sqlite")
         assert await _alembic_version(engine) == HEAD
     finally:
@@ -118,7 +118,7 @@ async def test_late_caller_after_head_is_noop(monkeypatch, tmp_path: Path) -> No
 
         monkeypatch.setattr(bootstrap_mod, "_upgrade", counting_upgrade)
 
-        # 第二通电话:版本分支 - > 调用 _upgrade ('head').
+        # 第二通调用:版本分支 - > 调用 _upgrade ('head').
         await bootstrap_schema(engine, backend="sqlite")
         assert upgrade_calls == ["head"]
         assert await _alembic_version(engine) == HEAD

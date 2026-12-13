@@ -2021,7 +2021,7 @@ class _FakeSandbox:
         if self._check_result is not None:
             return self._check_result
         # 模拟 shell 执行 :
-        # 测试 -f<path> QQ测试 "$(wc-c < path)" -eq <预期> QQ回声 OK *QQ回声 MISSING
+        # 测试 -f<path> 或测试 "$(wc-c < path)" -eq <预期> 或回声 OK *或回声 MISSING
         match = re.search(r'test -f (\S+) && test "\$\(wc -c < \S+\)" -eq (\d+)', command)
         if match:
             path, expected_bytes = match.group(1), int(match.group(2))

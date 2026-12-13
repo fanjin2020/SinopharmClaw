@@ -87,8 +87,7 @@ async def run_migrations_online() -> None:
     # 继承了通过 ``connect_args`` 的 Asyncpg
     # ``server_settings`` 应用引擎的套装，所以如果没有这两个系统 ``alembic_version``
     # 和每次迁移 DDL 都将在默认情况下着陆 ``public``。
-    # ORM 在定制的图案中表地 ``init_engine`` 在靴子跑出之前已
-    # 经创建了图案 ``CREATE SCHEMA IF NOT EXISTS``.
+    # ORM 在定制的图案中表地 ``init_engine`` 在初始化跑出之前已经创建了图案 ``CREATE SCHEMA IF NOT EXISTS``.
     pg_schema = config.get_main_option("deerflow_pg_schema")
     connect_args: dict = {}
     # 接受"克能克" ``postgresql`` 和"libpq" ``postgres``
@@ -102,11 +101,9 @@ async def run_migrations_online() -> None:
 
     connectable = create_async_engine(url, connect_args=connect_args)
 
-    # 跨进程靴子安全用于 SQLite:每个连接的 alembic 打开需要宽度
-    # ``busy_timeout``,这样当另一个进程持有文件写锁 e.g. 中波特被扣时，我们的写作就
-    # 等待而不是提升 ``database is locked``. 生产引擎在
-    # ``deerflow.persistence.engine`` 中将它设置在自己的连接上，但是它会
-    # 让它成为一个连接的连接，但是，当它被安装在了一个连接上时，我们就会被安装在了一个连接上。
+    # 跨进程初始化安全用于 SQLite:每个连接的 alembic 打开需要宽度 ``busy_timeout``,这样当另一个进程持有文件写锁 e.g. 中波特被扣时，
+    # 我们的写作就等待而不是提升 ``database is locked``. 生产引擎在 ``deerflow.persistence.engine`` 中将它设置在自己的连接上，
+    # 但是它会让它成为一个连接的连接，但是，当它被安装在了一个连接上时，我们就会被安装在了一个连接上。
     # 异能产出它的引擎 OWN 这些连接不会
     # 继承任何东西除非我们用同样的钩子连接它。
     if connectable.url.drivername.startswith("sqlite"):

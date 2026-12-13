@@ -838,7 +838,7 @@ class TestJsonMatchCompilation:
             with pytest.raises(ValueError, match="JsonMatch key must match"):
                 json_match(t.c.data, bad_key, "x")
 
-        # 非弦键也必须从 re.match 起 ValueError (不是 TypeError )
+        # 非字符串键也必须从 re.match 起 ValueError (不是 TypeError )
         for non_str_key in [42, None, ("k",)]:
             with pytest.raises(ValueError, match="JsonMatch key must match"):
                 json_match(t.c.data, non_str_key, "x")

@@ -126,11 +126,8 @@ def register_configured_extension_table_prefixes(config_path: str | None = None)
             continue
         prefix = entry.get("table_prefix")
         if not isinstance(prefix, str) or not prefix:
-            # 不存在， null, 空的， 或错误的类型: 没有什么可以排除的。
-            # 这个读者将扩展 YAML 完全描述为原始的， 所以它从来不进
-            # 口扩展， 这意味着 ``ExtensionSpec`` 也绝不验
-            # 证它所看到的 — 因此它必须跳过该模式会拒绝的
-            # ``min_length=1``, 而不是裁决它。 提高这里的评断会让判决生效。
+            # 不存在， null, 空的， 或错误的类型: 没有什么可以排除的。 这个读者将扩展 YAML 完全描述为原始的， 所以它从来不导入扩展， 这意味着 ``ExtensionSpec``
+            # 也绝不验证它所看到的 — 因此它必须跳过该模式会拒绝的 ``min_length=1``, 而不是裁决它。 提高这里的评断会让判决生效。
             # 错误的过程两次重复: alembic 不是一个操作员希
             # 望听到 config.yaml 畸形的地方， 网关启
             # 动程序运行这个相同的模块到 ``bootstrap_schema``,

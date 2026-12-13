@@ -75,9 +75,7 @@ class TestProviders:
             "history": "clear",
             "effort": {
                 "values": ["low", "high", "max"],
-                # 背景呼叫者(摘要，标题，子智能体)从不
-                # 选择努力，因此默认不能是提供方最深最
-                # 贵的水平。 `max` 仍然可以选择。
+                # 背景调用方(摘要，标题，子智能体)从不选择努力，因此默认不能是提供方最深最贵的水平。 `max` 仍然可以选择。
                 "default": "high",
                 "aliases": {"minimal": "low", "medium": "high"},
             },

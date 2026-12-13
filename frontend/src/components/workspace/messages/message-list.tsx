@@ -111,6 +111,7 @@ import { useMaybeSidecar } from "../sidecar/context";
 import { SkillUsageMenu } from "../skill-usage/skill-usage-menu";
 import { Tooltip } from "../tooltip";
 
+import { AnalysisFeedback } from "./analysis-feedback";
 import { AnswerExportActions } from "./answer-export-actions";
 import { ConversationOutline } from "./conversation-outline";
 import {
@@ -1027,6 +1028,12 @@ export function MessageList({
           )}
         >
           {clipboardData && <CopyButton clipboardData={clipboardData} />}
+          {!isStreaming && actionTarget?.type === "ai" && (
+            <AnalysisFeedback
+              key={actionTarget.id}
+              context={actionTarget.additional_kwargs?.query_context}
+            />
+          )}
           {!isStreaming &&
           answerExportFormats?.length &&
           actionTarget?.id &&

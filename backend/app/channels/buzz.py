@@ -69,22 +69,13 @@ EDIT_MAX_BYTES = 60_000
 # 段可能而且仍然在推进重新订阅水印(见 ``_advance_watermark``。
 MAX_FUTURE_SKEW_SECONDS = 60
 
-# 密码在类型39000(元数据缓存上。任何中继成员都
-# 可以发布信道元数据，因此这个地图是远程的，并且会长
-# 出，不会约束整个过程的寿命。驱逐最老的条目只花费
-# 我们 DM 提到该频道的豁免，直到再次看到其元数据
-# 在缓存误差上被关闭 ``_is_dm`` 为止)。
+# 密码在类型39000(元数据缓存上。任何中继成员都可以发布信道元数据，因此这个地图是远程的，并且会长出，不会约束整个过程的寿命。驱逐最老的条目只花费我们 DM 提到该通道的豁免，
+# 直到再次看到其元数据在缓存误差上被关闭 ``_is_dm`` 为止)。
 MAX_CACHED_CHANNELS = 512
 
-# 描述一个连接可能持有的每道聊天订阅次数。 频道列表是远程的(
-# knard- 39000) 元数据和亲友44100会员通知都关闭了
-# 线，每个条目都是真实的 REQ 插座上，这个有两次的界限: 远
-# 在蜂鸣中继器的每起连接的天花板下(``MAX_SUBSCRIPTIONS = 1024``
-# 编号 REQ 并且远远高于任何可信的
-# 工作空间。在上限时，我们 REFUSE 会
-# 重新订阅和登录，而不是驱逐一个现有的:驱
-# 逐会使一个正在工作的频道耳聋，而拒绝让每个
-# 固定频道保持完整，并点出不合适的频道名称。
+# 描述一个连接可能持有的每道聊天订阅次数。 通道列表是远程的( knard- 39000) 元数据和亲友44100会员通知都关闭了线，每个条目都是真实的 REQ 插座上，这个有两次的界限:
+# 远在蜂鸣中继器的每起连接的天花板下(``MAX_SUBSCRIPTIONS = 1024`` 编号 REQ 并且远远高于任何可信的
+# 工作空间。在上限时，我们 REFUSE 会重新订阅和登录，而不是驱逐一个现有的:驱逐会使一个正在工作的通道耳聋，而拒绝让每个固定通道保持完整，并点出不合适的通道名称。
 MAX_CHANNEL_SUBSCRIPTIONS = 256
 
 # 订阅 ID。 确定订阅可以单独替换或关闭
@@ -120,24 +111,16 @@ RESUBSCRIBE_BASE_DELAY_SECONDS = 1.0
 # 件。 见 ``_on_chat_page_complete``。
 RELAY_HISTORY_LIMIT = 2000
 
-# 一个频道的积压在单个连接上被带回了多少个下行 ``until``
-# 页)。 在每页 ``RELAY_HISTORY_LIMIT``
-# 个事件上，这个封面~100k的信息。绑定存在
-# 这样一个不停地回答"饱和"的中继器永远无法给读取回回回环。
+# 一个通道的积压在单个连接上被带回了多少个下行 ``until`` 页)。 在每页 ``RELAY_HISTORY_LIMIT`` 个事件上，这个封面~100k的信息。
+# 绑定存在这样一个不停地回答"饱和"的中继器永远无法给读取回回回环。
 MAX_BACKLOG_PAGES = 50
 
 # 接头开启会员订阅直播的距离 BEFORE 有多远。
 #
-# 没有 ``since`` 中继器重放其存储的全部44100/44101
-# 历史，每条连接上:每个历史的"你被添加"读作活版(
-# 从此之后我们被从每个事件中移除并重播一次发现的重新订阅频道),
-# 每个历史的"你被移除"瞬间不订阅我们仍在使用的频道。
-# Anchoring ``since`` 连接时会修正，但一无所有
-# ``now`` 将打开一个洞:继电器邮票 ``created_at``
-# 与 ITS 时钟，在连接/握手期间公布的会员变更，到
-# REQ 出局时，已经真正存在。 这一漏洞既涵盖两个方面，也只可
-# 能让会员变更的最后一分钟重播花费，即幂等
-# ``_ensure_chat_subscription`` 在频道上已经没有了会员。
+# 没有 ``since`` 中继器重放其存储的全部44100/44101 历史，每条连接上:每个历史的"你被添加"读作活版( 从此之后我们被从每个事件中移除并重播一次发现的重新订阅通道),
+# 每个历史的"你被移除"瞬间不订阅我们仍在使用的通道。 Anchoring ``since`` 连接时会修正，但一无所有
+# ``now`` 将打开一个洞:继电器邮票 ``created_at`` 与 ITS 时钟，在连接/握手期间公布的会员变更，到 REQ 出局时，已经真正存在。 这一漏洞既涵盖两个方面，
+# 也只可能让会员变更的最后一分钟重播花费，即幂等 ``_ensure_chat_subscription`` 在通道上已经没有了会员。
 # 却只花了一秒钟时间,
 MEMBERSHIP_LOOKBACK_SECONDS = 60
 
@@ -146,16 +129,9 @@ STOP_TIMEOUT_SECONDS = 5.0
 
 # NIP -42"机读" ``CLOSED`` "先""甲乙"的前缀。
 #
-# BEFORE 连接已经完成了 NIP - 42握手，这根本
-# 不是拒绝 -- -- 这是预期的靴子序列。 ``_session``
-# 故意立即打开控制订阅，以防中继器服务于未经认证
-# 的读取。关闭中继答 ``auth-required:``
-# 和 ``AUTH`` 挑战，认证分支随后重新打开每个订阅。
-# 拒绝导致一个操作员的警告，声称发现/成员追踪在
-# 即将到来的确切时间是 DOWN -- -- 观察
-# 到现场，在发现完成的同一跑道上，每个频道都订阅，
-# 一个全新的频道的型号44100在一秒后被取出。
-#
+# BEFORE 连接已经完成了 NIP - 42握手，这根本不是拒绝 -- -- 这是预期的初始化序列。 ``_session`` 故意立即打开控制订阅，以防中继器服务于未经认证的读取。
+# 关闭中继答 ``auth-required:`` 和 ``AUTH`` 挑战，认证分支随后重新打开每个订阅。
+# 拒绝导致一个操作员的警告，声称发现/成员追踪在即将到来的确切时间是 DOWN -- -- 观察到现场，在发现完成的同一跑道上，每个通道都订阅， 一个全新的通道的型号44100在一秒后被取出。
 # AFTER 握手同样的原因意味着中继停止接受我
 # 们的认证会话， 这是一个真正的停电并保持大声。
 #
@@ -164,8 +140,7 @@ STOP_TIMEOUT_SECONDS = 5.0
 # 一个... ``_confirm_auth_if_pending``'s 回
 # 退),从不单纯地说我们 SENT 现场中继器被观察到仍在处理中。 AUTH
 # 我们已发送当它关闭了刚刚重新打开的控制订阅与此相同的原因，所以一个旗帜设置在
-# 错误地将它归类为后自动拒
-# 绝而不是靴子赛，它仍然是。
+# 错误地将它归类为后自动拒绝而不是初始化赛，它仍然是。
 _AUTH_REQUIRED_CLOSE_PREFIX = "auth-required:"
 
 # NIP -01要求继电器给 ``CLOSED`` 一
@@ -178,11 +153,8 @@ _AUTH_REQUIRED_CLOSE_PREFIX = "auth-required:"
 #   无效 : / pow: -- 过滤器本身被拒绝。 相同的过滤器将再次被否决。
 _PERMANENT_CLOSE_PREFIXES = (_AUTH_REQUIRED_CLOSE_PREFIX, "restricted:", "blocked:", "mute:", "invalid:", "pow:")
 
-# buzz-relay并不总是使用 NIP -01前缀 -- 当频道被取消访问
-# 时，它关闭了一条频道的收发口 e.g. 该频道被存档，或者我们被从中被删除)
-# -- NIP -01的通用类别 ``error:``,
-# ``rate-limited:`` 离开人可读余下部分的实际状况，所以
-# ``error: channel not found`` 是一个永久的穿戴可重试类别的近接口。
+# buzz-relay并不总是使用 NIP -01前缀 -- 当通道被取消访问时，它关闭了一条通道的收发口 e.g. 该通道被存档，或者我们被从中被删除) -- NIP -01的通用类别
+# ``error:``, ``rate-limited:`` 离开人可读余下部分的实际状况，所以 ``error: channel not found`` 是一个永久的穿戴可重试类别的近接口。
 # 因此，无论前缀如何，都匹配道词。 匹配有意缩小而一切无
 # 比 DEFAULTS TO TRANSIENT:这个整
 # 体变化存在的去除失败是静默地耳聋，所以一个未识别的理由决
@@ -292,11 +264,8 @@ class BuzzChannel(Channel):
         self._relay_url = str(config.get("relay_url", "")).strip()
         if not self._relay_url.startswith(("ws://", "wss://")):
             raise ValueError("channels.buzz.relay_url must be a ws:// or wss:// URL")
-        # 每接力一个社区 URL (参见设计多社区注释)
-        # ,所以中继主机就是这个频道的工作空间: 它的
-        # 瞄准范围是内入的去dupe,由。 `/connect`,
-        # 而这种检查可以解决那条行回到进入的
-        # 路径。计算一次，所以这三个用途永远无法分开。
+        # 每接力一个社区 URL (参见设计多社区注释) ,所以中继主机就是这个通道的工作空间: 它的瞄准范围是内入的去dupe,由。 `/connect`, 而这种检查可以解决那条行回到进入的路径。
+        # 计算一次，所以这三个用途永远无法分开。
         self._workspace_id = urlparse(self._relay_url).netloc
         self._private_key_raw = str(config.get("private_key", ""))
         self._keys: buzz_nostr.NostrKeys | None = None  # 解析开始( ), 所以硬币曲线保持懒惰
@@ -328,18 +297,16 @@ class BuzzChannel(Channel):
         # 跳过一个真正新的事件。 ``seen_event_store`` 是测试
         # 接合。 默认持续到 ``{base_dir}/channels/``。
         self._seen_events: BuzzSeenEventStore = config.get("seen_event_store") or BuzzSeenEventStore(config.get("seen_event_store_path"))
-        self._chat_subscriptions: set[str] = set()  # 频道标识，每个频道有直播 REQ 自动调试 CURRENT 连接
+        self._chat_subscriptions: set[str] = set()  # 通道标识，每个通道有直播 REQ 自动调试 CURRENT 连接
         self._resubscribe_attempts: dict[str, int] = {}  # 子 id - > CLOSED - 回收尝试，用于当前连接/auth
         # Backlog 的寻回状态(见 `_on_chat_page_complete` )
         # :每个子账户对一个 REQ 的历史进行了多少回答，加上步行必须停止的地上。
-        # 由子id键入，因为同一频道的活页和积
-        # 压页是不同的查询，有不同的答案，一
-        # 个事件必须被收取到实际发送它的订阅。
+        # 由子id键入，因为同一通道的活页和积压页是不同的查询，有不同的答案，一个事件必须被收取到实际发送它的订阅。
         self._page_seen: dict[str, int] = {}  # 子 id - > 其 REQ 以来的存储事件
         self._page_oldest: dict[str, int] = {}  # id - > 最老 created_at
-        self._backlog_floor: dict[str, int | None] = {}  # 频道 id - > 频道 `since` 生活状况 REQ 被发送
-        self._backlog_pages: dict[str, int] = {}  # 频道 id - > 下行页面已发布此连接
-        self._backlog_until: dict[str, int] = {}  # 频道 id - > 当前积压页面要求的边界
+        self._backlog_floor: dict[str, int | None] = {}  # 通道 id - > 通道 `since` 生活状况 REQ 被发送
+        self._backlog_pages: dict[str, int] = {}  # 通道 id - > 下行页面已发布此连接
+        self._backlog_until: dict[str, int] = {}  # 通道 id - > 当前积压页面要求的边界
         self._auth_completed = False  # 中继是否已确认此套接字的 NIP-42 握手？参见 _handle_auth_ok 和 _AUTH_REQUIRED_CLOSE_PREFIX。
         self._pending_auth_event_id: str | None = None  # 保存最近发送的 AUTH 事件 ID，等待对应 OK。参见 _handle_auth_ok 和 _confirm_auth_if_pending。
         self._session_started_at: int | None = None  # 打开 CURRENT 套接字的墙上钟。 锁定实况会员过滤器
@@ -364,11 +331,8 @@ class BuzzChannel(Channel):
             return
         self._keys = buzz_nostr.parse_private_key(self._private_key_raw)
         if not self._allowed_users:
-            # 逐一拒绝是故意的(不像兄弟姐妹一样，空授权
-            # 列表意味着“让所有”),所以这不可能是一次硬
-            # 失败，而是一个配置的连接频道，它静静地将每
-            # 条消息都降下，看起来就像一个中断的转发给操作
-            # 员。大声地说一次，它是唯一可以行动的地方。
+            # 逐一拒绝是故意的(不像兄弟姐妹一样，空授权列表意味着“让所有”),所以这不可能是一次硬失败，而是一个配置的连接通道，它静静地将每条消息都降下，看起来就像一个中断的转发给操作员。大声地说一次，
+            # 它是唯一可以行动的地方。
             logger.warning("[buzz] channels.buzz.allowed_users is empty: EVERY inbound chat message will be dropped (Buzz denies by default). Add member pubkeys (hex or npub) to enable the channel.")
         self._stop_complete = False
         self.bus.subscribe_outbound(self._on_outbound)
@@ -644,8 +608,7 @@ class BuzzChannel(Channel):
         except Exception:
             logger.warning("[buzz] failed to subscribe to channel %s; will retry", channel_id, exc_info=True)
             return
-        # 瞬间 CLOSED 重新打开活子，而同一频道的积压
-        # 页面可能仍然开放，并重新打开活子 REQ 取代行走:
+        # 瞬间 CLOSED 重新打开活子，而同一通道的积压页面可能仍然开放，并重新打开活子 REQ 取代行走:
         # 光标对这个窗口 REQ 没有任何意义，所以关
         # 闭孤页，而不是在接线器上留下一个有限度的订阅。
         if self._backlog_pages.get(channel_id) is not None:
@@ -814,11 +777,8 @@ class BuzzChannel(Channel):
         name = self._channel_meta.get(channel_id, {}).get("name") or "<unnamed>"
         logger.warning("[buzz] relay closed the chat subscription for channel %s (%s), so it is now UNLISTENED: %s", name, channel_id, reason or "<no reason>")
         if not _is_transient_close(reason):
-            # 被从频道删除，或未授权阅读:重新订阅将会在不再是我们频道的
-            # 频道上与接力相对抗。 元数据条目被故意被单独留置——下一
-            # 张发现口是关于会员身份的权威性，而
-            # ``_on_discovery_complete`` 已经记录了一个被忽略条目
-            # 的一- REQ -per-stale-channel成本。
+            # 被从通道删除，或未授权阅读:重新订阅将会在不再是我们通道的通道上与接力相对抗。 元数据条目被故意被单独留置——下一张发现口是关于会员身份的权威性，而
+            # ``_on_discovery_complete`` 已经记录了一个被忽略条目的一- REQ -per-stale-channel成本。
             logger.warning("[buzz] not re-subscribing to channel %s: the relay's reason says the subscription is no longer ours", channel_id)
             return
         attempt = self._claim_resubscribe_attempt(self._chat_sub_id(channel_id))
@@ -937,8 +897,7 @@ class BuzzChannel(Channel):
         oldest = self._page_oldest.get(sub_id)
         saturated = oldest is not None and self._page_seen.get(sub_id, 0) >= RELAY_HISTORY_LIMIT
         floor = self._backlog_floor.get(channel_id)
-        # 没有地板就意味着没有行走——见道克弦:首先连接和被拆的光
-        # 标没有东西可以停住，所以它们保持了最新的2000年行为。
+        # 没有地板就意味着没有行走——见文档字符串:首先连接和被拆的光标没有东西可以停住，所以它们保持了最新的2000年行为。
         if not saturated or floor is None or oldest <= floor:
             await self._finish_backlog_walk(channel_id, sub_id)
             return
@@ -1326,16 +1285,11 @@ class BuzzChannel(Channel):
         if ev.get("kind") == buzz_nostr.KIND_MEMBER_ADDED:
             known = channel_id in self._channel_meta
             logger.info("[buzz] added to channel %s; subscribing", channel_id)
-            # 订阅后首先不会丢失信件， 而同时元数据赶上，
-            # 然后重跑发现: 新频道的名称和类型( 它驱动
-            # DM 提及豁免) 仅由它的类型39000事件。
+            # 订阅后首先不会丢失信件， 而同时元数据赶上， 然后重跑发现: 新通道的名称和类型( 它驱动 DM 提及豁免) 仅由它的类型39000事件。
             await self._ensure_chat_subscription(channel_id)
             if not known:
-                # 发现者用自己的订阅代号重新发布了 REQ, 中
-                # 继答了每个存储的39000和新鲜 EOSE
-                # -- i.e, 一个全新的发现通道。一个频道的
-                # 44100, 我们持有的这个频道元数据已经没有
-                # 新的消息， 并且它再次运行的发现是如何爆炸的。
+                # 发现者用自己的订阅代号重新发布了 REQ, 中继答了每个存储的39000和新鲜 EOSE -- i.e, 一个全新的发现通道。一个通道的 44100,
+                # 我们持有的这个通道元数据已经没有新的消息， 并且它再次运行的发现是如何爆炸的。
                 # 会员通知乘以M+1 发现证，每通 ``since``
                 # (见 ``_membership_filter``
                 # )是最终停止爆炸的站。这是第二站，独立站。
@@ -1530,18 +1484,15 @@ class BuzzChannel(Channel):
         author = str(ev.get("pubkey", ""))
         channel_id_values = buzz_nostr.tag_values(ev, "h")
         if not channel_id_values or author == self._keys.pubkey_hex:
-            return  # 没有频道标签， 也没有我们自己的事件( 没有自重循环)
+            return  # 没有通道标签， 也没有我们自己的事件( 没有自重循环)
         channel_id = channel_id_values[0]
         created_at = int(ev.get("created_at", 0))
         text = str(ev.get("content", ""))
         event_id = str(ev.get("id", ""))
 
         # 丢弃已完整处理的连接器事件复制件。
-        # 重新订阅过滤器会在每次重联(包括 ``since``
-        # )上重放水印事件， 在长时间断开或光标删除
-        # 后， 中继器的默认积压也会回来。 管理器的输入去
-        # dupe只覆盖一个10分钟的处理窗口， 因此没有
-        # 这个中继重联将每个频道中最后一个消息重回。 匹配
+        # 重新订阅过滤器会在每次重联(包括 ``since`` )上重放水印事件， 在长时间断开或光标删除后， 中继器的默认积压也会回来。 管理器的输入去 dupe只覆盖一个10分钟的处理窗口，
+        # 因此没有这个中继重联将每个通道中最后一个消息重回。 匹配
         # 由 id 的确切事件，所以新事件——不管它的作者-选择
         # created_at ——都永远不会受到影响。
         # /connect 分支之前的座位:重播 /connect 否
@@ -1734,11 +1685,8 @@ class BuzzChannel(Channel):
             # 有 send() 路径会提前抛错，未
             # 执行末尾清理，导致
             # _stream_targets[key] 残留。
-            # 打电话来过 is_final=True。一旦中继
-            # 器恢复，下一次对话的发送()将随后 EDIT 而
-            # 不是开始发布新的信息，与这种方法本身的合同相矛盾。
-            # `finally` 清除每条道路上的账簿记录
-            # -- -- 成败 -- -- 但仍允许例外传播
+            # 调用来过 is_final=True。一旦中继器恢复，下一次对话的发送()将随后 EDIT 而不是开始发布新的信息，与这种方法本身的合同相矛盾。 `finally`
+            # 清除每条道路上的账簿记录 -- -- 成败 -- -- 但仍允许例外传播
             # (a) `finally` 块不会压制飞行中的例
             # 外，除非它本身返回/升起),所以
             # `Channel._on_outbound` 仍然完全如前记录故

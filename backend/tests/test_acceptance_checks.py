@@ -96,9 +96,7 @@ class TestCriteriaHygiene:
 
 
 class TestFileLeaves:
-    # 读者总是用沙盒-内生道 VIRTUAL 道)来称呼—
-    # —本地读道验证员接受道 /mnt/user-data/...
-    # 道),而不是主机道 PR 道审查发现).
+    # 读者总是用沙箱-内生道 VIRTUAL 道)来称呼— —本地读道验证员接受道 /mnt/user-data/... 道),而不是主机道 PR 道审查发现).
     def test_exists_holds_when_file_present(self):
         files = {"/mnt/user-data/outputs/report.md": "hello"}
         verdict = check_acceptance_criteria(["file:../outputs/report.md exists"], thread_data=THREAD_DATA, content_reader=_reader(files), size_prober=_prober(files))

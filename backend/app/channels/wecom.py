@@ -288,8 +288,7 @@ class WeComChannel(Channel):
                     try:
                         await asyncio.shield(drain_future)
                     except asyncio.CancelledError:
-                        # 呼叫取消仍然在传播，但只有在频
-                        # 道拥有的任务完成后才能进行清理。
+                        # 呼叫取消仍然在传播，但只有在通道拥有的任务完成后才能进行清理。
                         await drain_future
                         raise
             finally:

@@ -63,8 +63,7 @@ test("routes an IM-selected thread to its custom agent from search metadata", ()
   expect(
     pathOfThread({
       thread_id: "thread-456",
-      // 线索搜索结果不包括运行上下文。 因此， 频道
-      // 管理器既坚持其重启键， 也坚持此条条形路由键。
+      // 线索搜索结果不包括运行上下文。 因此， 通道管理器既坚持其重启键， 也坚持此条条形路由键。
       metadata: {
         channel_source: { type: "im_channel", provider: "telegram" },
         channel_agent_name: "coder",
@@ -185,8 +184,7 @@ test("ignores threads without valid IM channel source metadata", () => {
 });
 
 test("textOfMessage concatenates object and bare-string content parts", () => {
-  // Gemini'已敲定形状: 首个签名{类型:text}块+光弦
-  // 续作。 textOfMessage 加入单行消费者平("").
+  // Gemini'已敲定形状: 首个签名{类型:text}块+光字符串续作。 textOfMessage 加入单行消费者平("").
   const message = {
     id: "ai-1",
     type: "ai",

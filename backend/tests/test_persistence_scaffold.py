@@ -508,5 +508,5 @@ class TestPostgresSchemaInit:
         }
         names = [c[0] for c in calls.mock_calls]
         assert "execute" not in names  # 否 CREATE SCHEMA
-        assert "bootstrap_schema" in names  # 靴子还是会跑的
+        assert "bootstrap_schema" in names  # 初始化还是会跑的
         await engine_module.close_engine()

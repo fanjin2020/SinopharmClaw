@@ -234,9 +234,7 @@ class TestStateWritesCannotForgeServerOwnedMetadata:
             MESSAGE_CONTENT_KIND_KEY: "memory",
             MESSAGE_PRODUCER_KIND_KEY: "dynamic_context_memory",
             TOOL_TRANSFORMS_KEY: [{"kind": "sanitized", "by": "ToolResultSanitizationMiddleware", "version": "1"}],
-            # 呼叫者拥有的: ``hide_from_ui`` 存活下
-            # 来，因为三个前端发送者使用它纯粹是为了隐藏上下文消息，它
-            # 不能做的就是跳过输入的消毒，所以脱衣舞者用
+            # 调用方拥有的: ``hide_from_ui`` 存活下来，因为三个前端发送者使用它纯粹是为了隐藏上下文消息，它不能做的就是跳过输入的消毒，所以脱衣舞者用
             # UNTRUSTED_INPUT_KEY 来标记消息，而不是去掉标记。
             "hide_from_ui": True,
             "custom": "keep-me",
@@ -252,7 +250,7 @@ class TestStateWritesCannotForgeServerOwnedMetadata:
 
         assert not (PROVENANCE_KEYS & set(cleaned.additional_kwargs))
         assert "deerflow_tool_transforms" not in cleaned.additional_kwargs
-        # 呼叫者拥有的钥匙必须活下来——这些条纹是伪造的，而不是请求数据。
+        # 调用方拥有的钥匙必须活下来——这些条纹是伪造的，而不是请求数据。
         assert cleaned.additional_kwargs["hide_from_ui"] is True
         assert cleaned.additional_kwargs["custom"] == "keep-me"
         # ...但信息被标记了所以护栏仍然把它消毒。

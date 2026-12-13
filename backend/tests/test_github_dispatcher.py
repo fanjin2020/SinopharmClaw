@@ -105,10 +105,7 @@ async def test_fanout_redelivery_progresses_beyond_queue_sized_prefix(base_dir: 
         await asyncio.wait_for(bus.join_inbound(), timeout=1)
         assert len(handled) == 2
 
-        # 同样的交付id重排了已经获得的前缀，管理者去
-        # dupe快速地消耗了它。 调度在
-        # publish_inbound 中让工人在下次录取之前完成，
-        # 所以之前被饿死的后缀在这个重试中会到达队列。
+        # 同样的交付id重排了已经获得的前缀，管理者去 dupe快速地消耗了它。 调度在 publish_inbound 中让后台任务在下次受理之前完成， 所以之前被饿死的后缀在这个重试中会到达队列。
         result = await fanout_event(bus, "pull_request", "delivery-over-capacity", payload)
         await asyncio.wait_for(bus.join_inbound(), timeout=1)
 
@@ -119,8 +116,7 @@ async def test_fanout_redelivery_progresses_beyond_queue_sized_prefix(base_dir: 
 
 
 # ---------------------------------------------------------------------------
-# 瓶子跑道预防——每名特工自发出入口
-# ---------------------------------------------------------------------------
+# 瓶子跑道预防——每名智能体自发出入口 ---------------------------------------------------------------------------
 
 
 @pytest.mark.asyncio
@@ -418,8 +414,7 @@ async def test_pull_request_opened_fires_and_publishes(base_dir: Path) -> None:
     msg = messages[0]
     assert msg.channel_name == "github"
     assert msg.chat_id == "zhfeng/llm-gateway"
-    # topic_id 双对 PR 编号，带有智能体名字是这样
-    # ChannelStore 键按每名代理人分开会话同样的 PR.
+    # topic_id 双对 PR 编号，带有智能体名字是这样 ChannelStore 键按每名智能体分开会话同样的 PR.
     assert msg.topic_id == "7:reviewer"
     assert msg.user_id == "zhfeng"
     assert msg.owner_user_id == "default"
@@ -432,8 +427,7 @@ async def test_pull_request_opened_fires_and_publishes(base_dir: Path) -> None:
     assert gh["event"] == "pull_request"
     assert gh["delivery_id"] == "del-abc"
     # recursion_limit 默认为 None 当智能体还没设置一个;
-    # ChannelManager._resolve_run_params
-    # 回到了该情况下的频道默认值(250).
+    # ChannelManager._resolve_run_params 回到了该情况下的通道默认值(250).
     assert gh["recursion_limit"] is None
     # 定型会话id被浮出水面为 preferred_thread_id,
     # 因此管理者最早创造出的道路将 LangGraph 会话钉入了它。
@@ -1178,7 +1172,7 @@ async def test_dedupe_identity_stable_across_redelivery_and_distinct_per_agent(b
     redelivery = await _ids("del-1")
     second = await _ids("del-2")
 
-    # 一次性交货内的代理人:是不同的，因此两个智能体都没有被放弃。
+    # 一次性交货内的智能体:是不同的，因此两个智能体都没有被放弃。
     assert first["coder"] != first["reviewer"]
     # 重发同 GUID:每智能体一模一样(经理会去除去".
     assert redelivery == first

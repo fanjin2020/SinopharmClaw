@@ -53,7 +53,7 @@ async def test_worker_surfaces_stop_reason_from_loop_detection():
             tool_calls = [{"name": "bash", "args": {"command": "ls"}, "id": "c1", "type": "tool_call"}]
             for _ in range(2):
                 mw._apply({"messages": [AIMessage(content="", tool_calls=tool_calls)]}, runtime)
-            # 第三通电话——这里硬地停止起火。
+            # 第三通调用——这里硬地停止起火。
             mw._apply({"messages": [AIMessage(content="", tool_calls=tool_calls)]}, runtime)
 
             yield {"messages": [AIMessage(content="Done.")]}
@@ -76,9 +76,8 @@ async def test_worker_surfaces_stop_reason_from_loop_detection():
         config={},
     )
 
-    # 证明运行时物体身份: DummyAgent 俘获了工人读取的同
-    # 一种运行时物体。如果 LangGraph 合并创造了副本，工人就
-    # 会看到不同的上下文， stop_reason 将是 None.
+    # 证明运行时物体身份: DummyAgent 俘获了后台任务读取的同一种运行时物体。如果 LangGraph 合并创造了副本，后台任务就会看到不同的上下文， stop_reason 将是
+    # None.
     assert captured_runtime[0] is not None, "DummyAgent never captured runtime"
     runtime_ctx = captured_runtime[0].context
     assert isinstance(runtime_ctx, dict)
@@ -118,7 +117,7 @@ async def test_worker_surfaces_stop_reason_from_token_budget():
             assert runtime is not None, "LangGraph Runtime must be in configurable"
             captured_runtime[0] = runtime
 
-            # 以超过预算的象征性使用量为单一的 AIMessage 提供种子。
+            # 以超过预算的令牌使用量为单一的 AIMessage 提供种子。
             msg = AIMessage(
                 id="msg-budget",
                 content="hello",

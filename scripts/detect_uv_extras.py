@@ -87,11 +87,9 @@ _SECTION_RE = re.compile(r"^([A-Za-z_][\w-]*)\s*:\s*$")
 _INDENTED_SECTION_RE = re.compile(r"^\s+([A-Za-z_][\w-]*)\s*:\s*$")
 _KEY_RE = re.compile(r"^\s+([A-Za-z_][\w-]*)\s*:\s*(\S.*?)\s*$")
 _LIST_ITEM_KEY_RE = re.compile(r"^(\s*)-\s+([A-Za-z_][\w-]*)\s*:\s*(.*?)\s*$")
-# 模型列表项上的 `use:`,无论是第一键 `- use: X` 还是后一
-# 键 ` use: X`. 铅白空间是可选的，因为 `yaml.safe_dump`
-# (设置向导， config-upgrade.sh )写出未缩进
-# 的项目。 呼叫者将与模型本身的密钥缩进相匹配，所以一个 `use` 嵌入
-# 子映射 e.g. `when_thinking_enabled` 没有错。
+# 识别模型列表项中的 use 字段，兼容将其放在首行或后续行的写法。
+# 部分升级脚本不缩进列表项，因此不能强制要求行首有空格。
+# 调用方再结合当前模型的缩进层级，排除其他对象中的同名字段。
 # 给模型的提供方。
 _MODEL_USE_RE = re.compile(r"^\s*(?:-\s+)?use\s*:\s*(\S.*?)\s*$")
 # 序列项: 第一组是线段的缩进， 第2
@@ -366,7 +364,7 @@ def detect_from_config(path: Path) -> list[str]:
     if (nested_section_value(lines, "sandbox.ownership", "type") or "").lower() == "redis":
         extras.add("redis")
     connections_enabled = (section_value(lines, "channel_connections", "enabled") or "").lower() == "true"
-    # 只有频道提供方在后端/ pyproject.toml [ project.optional -依赖性]中带有额外内容，属于这里。保持此集同步。
+    # 只列出在 backend/pyproject.toml 的可选依赖中定义了附加包的通道。
     for provider in ("discord", "buzz"):
         legacy_enabled = (nested_section_value(lines, f"channels.{provider}", "enabled") or "").lower() == "true"
         browser_enabled = connections_enabled and (nested_section_value(lines, f"channel_connections.{provider}", "enabled") or "").lower() == "true"

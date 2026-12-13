@@ -290,6 +290,6 @@ def resolve_user_id(
         # 性层存储 ``user_id`` 作为 ``String(64)``
         # 和无线胶带无法捆绑生物质 UUID 对 a 的反对 VARCHAR
         # 列 (“类型”)UUID”不支持”)。此处为文档返回类型。
-        # 而不是把一个类型改变贯穿每个呼叫者。
+        # 而不是把一个类型改变贯穿每个调用方。
         return str(user.id)
     return value

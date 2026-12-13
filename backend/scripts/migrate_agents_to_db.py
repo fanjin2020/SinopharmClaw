@@ -79,8 +79,7 @@ def main() -> int:
         )
         return 0
 
-    # 确保方案存在( 通过相同方式创建两个定义表格)
-    # Alembic 靴子绑住网关运行)在同步商店写行前。
+    # 确保方案存在( 通过相同方式创建两个定义表格) Alembic 初始化绑住网关运行)在同步商店写行前。
     from deerflow.persistence.engine import init_engine_from_config
 
     asyncio.run(init_engine_from_config(config.database))

@@ -486,11 +486,9 @@ def _build_runtime_middlewares(
         tail.append(DanglingToolCallMiddleware())
     tail.append(LLMErrorHandlingMiddleware(app_config=app_config))
 
-    # ToolReceiptMiddleware 是最外层的 wrap_tool_call
-    # 层: 护卫， SandboxAudit, ReadBeforeWrite,
-    # 以及 ToolProgress 能够用自己的电话来电短路 ToolMessage,
-    # 以及 SandboxAudit 重新建立中度风险结果——内部接收层将错过
-    # 这些结果，并默默地将分类账相隔开。 deerflow_tool_meta 打开
+    # ToolReceiptMiddleware 是最外层的 wrap_tool_call 层: 护卫， SandboxAudit, ReadBeforeWrite, 以及
+    # ToolProgress 能够用自己的调用调用短路 ToolMessage, 以及 SandboxAudit 重新建立中度风险结果——内部接收层将错过这些结果，并默默地将分类账相隔开。
+    # deerflow_tool_meta 打开
     # 正常结果 ToolErrorHandling 在内部回路
     # 和自封短路消息上盖上。其余回倒到 message.status
     # (见 make_tool_receipt )。
@@ -513,11 +511,9 @@ def _build_runtime_middlewares(
 
     tail.append(SandboxAuditMiddleware())
 
-    # ReadBeforeWriteMiddleware 是最外层的写出门: 它会块写到
-    # 当前版本中模型没有读取的文件。 它必须坐到外面 ToolProgress 财务报告
-    # 和已审计财务报表 ToolErrorHandling 以便被封杀的写作立即返回，而
-    # 不消耗 ToolProgress 插槽。中间软件邮票 deerflow_tool_meta
-    # 关闭的 ToolMessage 自己是这样下游呼叫者得到一个很好的结果,
+    # ReadBeforeWriteMiddleware 是最外层的写出门: 它会块写到当前版本中模型没有读取的文件。 它必须坐到外面 ToolProgress 财务报告和已审计财务报表
+    # ToolErrorHandling 以便被封杀的写作立即返回，而不消耗 ToolProgress 插槽。中间软件邮票 deerflow_tool_meta 关闭的 ToolMessage
+    # 自己是这样下游调用方得到一个很好的结果,
     # wrap_model_call elides 死者请求数据被封杀的
     # 来自模式约束请求(配置-gated,状态未受影响)的被封杀的呼叫。
     if app_config.read_before_write.enabled:
@@ -672,11 +668,8 @@ def build_subagent_runtime_middlewares(
 
         assert_mcp_routing_before_deferred_filter(middlewares)
 
-    # LoopDetectionMiddleware -子智能体继承了今天
-    # 所有铅出行的卫士(参见#3875):没有循环检测，一个已退化子智能体
-    # 的工具回路运行不受限制，直到 ``max_turns``,每次转弯(所
-    # 报道的4.4M-托肯活化)重新延长上下文。 镜像前链，从而检测出并打
-    # 破了回路。 子智能体不允许 ``task``,所以只有工具回路运行。
+    # LoopDetectionMiddleware -子智能体继承了今天所有主出行的卫士(参见#3875):没有循环检测，一个已退化子智能体的工具回路运行不受限制，直到
+    # ``max_turns``,每次转弯(所报道的4.4M-托肯活化)重新延长上下文。 镜像前链，从而检测出并打破了回路。 子智能体不允许 ``task``,所以只有工具回路运行。
     # 高压可以在这里开火——没有递归-放逐路径可以让假阳性上。
     # 登记在 SafetyFinishReasonMiddleware 以前(名单中更早)。
     # LangChain 发送 after_model 钩入 REVERSE 登记令，所以
@@ -705,11 +698,8 @@ def build_subagent_runtime_middlewares(
     # 平行子智能体不能交叉污染，即使它们与上下文中的母体
     # thread_id / run_id 有共同关系。
     #
-    # 默认-上限耦合#3875 第3阶段审查:默认 ``max_tokens``
-    # 被重新与 ``summarization.enabled``
-    # 相并并并合——当收缩时为1M,当关闭时为2M。这
-    # ONLY 适用于默认。一个用户设置的预算(全球或每名代理人)总是
-    # 胜出，所以一个被固定值的部署从不会通过翻转总和切换而默地改变。
+    # 默认-上限耦合#3875 第3阶段审查:默认 ``max_tokens`` 被重新与 ``summarization.enabled`` 相并并并合——当收缩时为1M,当关闭时为2M。这
+    # ONLY 适用于默认。一个用户设置的预算(全球或每名智能体)总是胜出，所以一个被固定值的部署从不会通过翻转总和切换而默地改变。
     summarization_enabled = app_config.summarization.enabled
     if agent_name is not None:
         token_budget_config = app_config.subagents.get_token_budget_for(agent_name, summarization_enabled=summarization_enabled)
@@ -724,21 +714,15 @@ def build_subagent_runtime_middlewares(
 
     middlewares.extend(load_configured_extension_middlewares(app_config))
 
-    # 同样的提供方输出长的守护铅智能体使用。 A子智能体解答在
-    # 模型输出限下被切断的答案会以干净 ``completed``
-    # 的方式到达铅，而在该边界被截断的工具调用仍然会被
-    # 执行。 中件会掉出这样的工具调用并被曝光
-    # ``consume_stop_reason``,因此执行者会标出结果。
-    # ``model_length_capped``. 安全前注册，
-    # 如在铅链上，所以逆序 after_model 调度先运行安全。
+    # 同样的提供方输出长的守护主智能体使用。 A子智能体解答在模型输出限下被切断的答案会以干净 ``completed`` 的方式到达主，而在该边界被截断的工具调用仍然会被执行。
+    # 中件会掉出这样的工具调用并被曝光 ``consume_stop_reason``,因此执行者会标出结果。
+    # ``model_length_capped``. 安全前注册， 如在主链上，所以逆序 after_model 调度先运行安全。
     from deerflow.agents.middlewares.model_length_finish_reason_middleware import ModelLengthFinishReasonMiddleware
 
     middlewares.append(ModelLengthFinishReasonMiddleware())
 
-    # 同样提供方安全终结后守卫了铅智能体——子智能体同样被
-    # 被截取 tool_calls 以 finish_reason
-    # = content_filter 回还(和
-    # 朋友),坏的呼声会再通过任务工具结果向铅智能体回传。
+    # 同样提供方安全终结后守卫了主智能体——子智能体同样被被截取 tool_calls 以 finish_reason = content_filter
+    # 回还(和朋友),坏的呼声会再通过任务工具结果向主智能体回传。
     safety_config = app_config.safety_finish_reason
     if safety_config.enabled:
         from deerflow.agents.middlewares.safety_finish_reason_middleware import SafetyFinishReasonMiddleware
@@ -768,21 +752,13 @@ def build_subagent_runtime_middlewares(
         )
     )
 
-    # DeerFlowSummarizationMiddleware -
-    # 子智能体继承了今天铅上下文收缩#3875 第3阶段:深层研究子智能
-    # 体 ``max_turns`` 至150可以累积>一M 累计输入
-    # max_turns /出出/ token_budget 进行接触，
-    # 尽管第二阶段的预算现在封顶了病态尾巴。 Gate on SAME.
-    # ``app_config.summarization.enabled``
-    # 切换铅读取(每个维护者在#3875中的指导),所以一个单一的配置覆盖了两个链
-    # 条——没有单独的 ``subagents.summarization``
-    # 字段。 共享工厂在总和被禁用时返回 ``None``,因此在开关关闭时，这是
-    # 纯粹的不开放。 Trigger/keep/model/prompt 都来自
-    # 同样的 ``summarization``,
-    # 配置铅读取， 所以两个链子不能漂移。
-    #
-    # 位置与铅链不同:铅附件为总和 BEFORE,警卫为三分管(
-    # loop/token/security),此处为后附 AFTER。
+    # DeerFlowSummarizationMiddleware - 子智能体继承了今天主上下文收缩#3875 第3阶段:深层研究子智能体 ``max_turns`` 至150可以累积>一M
+    # 累计输入 max_turns /出出/ token_budget 进行接触， 尽管第二阶段的预算现在封顶了病态尾巴。 Gate on SAME.
+    # ``app_config.summarization.enabled`` 切换主读取(每个维护者在#3875中的指导),所以一个单一的配置覆盖了两个链条——没有单独的
+    # ``subagents.summarization`` 字段。 共享工厂在总和被禁用时返回 ``None``,因此在开关关闭时，这是纯粹的不开放。
+    # Trigger/keep/model/prompt 都来自
+    # 同样的 ``summarization``, 配置主读取， 所以两个链子不能漂移。
+    # 位置与主链不同:主附件为总和 BEFORE,警卫为三分管( loop/token/security),此处为后附 AFTER。
     # 这是良性的——收缩在 ``before_model`` 中
     # 而不论相对位置，而警卫中相器则在 ``after_model``
     # 中记账，但注意到是因为相对顺序不是一准确的镜像。
@@ -794,8 +770,7 @@ def build_subagent_runtime_middlewares(
     # ``thread_id``,所以不跳过钩子 a子智能体的内部转折会被写入。
     # 进入 PARENT 会话耐用记忆(#3875 第3阶段审查).
     #
-    # 中间软件通过 ``RemoveMessage(id=REMOVE_ALL_MESSAGES)``
-    # 改写历史，缩小了消息频道中跑;
+    # 中间软件通过 ``RemoveMessage(id=REMOVE_ALL_MESSAGES)`` 改写历史，缩小了消息通道中跑;
     # ``capture_new_step_messages`` 必须能
     # 容忍收缩(参见 ``step_events.py`` ),或者会放
     # 下收缩点后所捕获的步子。 它不会执行 ``consume_stop_reason``,
@@ -806,10 +781,8 @@ def build_subagent_runtime_middlewares(
         app_config=app_config,
         skip_memory_flush=True,
         archive_task_history=False,
-        # 子智能体's solved model 是虚模相通
-        # 的真理来源: 子智能体上下文/可配置不携带孩子模型
-        # (它继承了父母的),所以直接传承它就是使一个有区别的
-        # 模型子智能体用自己的模型来总结，而不是父母的模型。
+        # 子智能体's solved model 是虚模相通的真理来源: 子智能体上下文/可配置不携带子智能体模型
+        # (它继承了父智能体的),所以直接传承它就是使一个有区别的模型子智能体用自己的模型来总结，而不是父智能体的模型。
         run_model_name=model_name,
         extensions=resolved_extensions,
     )

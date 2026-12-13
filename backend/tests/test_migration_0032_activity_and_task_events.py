@@ -46,7 +46,7 @@ async def test_0032_remains_in_the_single_migration_chain():
     assert script.get_revision(DOCUMENT_SUMMARIES).down_revision == IDEMPOTENCY
     assert script.get_revision(CHANNEL_BINDINGS).down_revision == DOCUMENT_SUMMARIES
     assert script.get_revision(USER_DISABLED).down_revision == CHANNEL_BINDINGS
-    # alembic_version. version_num 为 VARCHAR (32.
+    # 迁移标识长度受 alembic_version.version_num 的 VARCHAR(32) 限制。
     assert len(REVISION) <= 32
 
 

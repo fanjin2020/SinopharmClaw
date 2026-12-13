@@ -317,10 +317,7 @@ describe("extractCitationSources", () => {
   });
 
   it("measures a quote escape against the list item the quote sat in", () => {
-    // 引文是列表项的一个孩子，项目比它
-    // 活用多，所以四列缩进仅超过项目内
-    // 容栏:引文是段落内容，而不是缩进的
-    // 代码块。验证时与语句-参数相对。
+    // 引文是列表项的一个子图，项目比它活用多，所以四列缩进仅超过项目内容栏:引文是段落内容，而不是缩进的代码块。验证时与语句-参数相对。
     const markdown = [
       "- item",
       "  > ```md",

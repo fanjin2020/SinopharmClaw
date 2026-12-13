@@ -55,7 +55,7 @@ async function readTrashAPIError(
       return { message: body.detail, detail: body.detail };
     }
   } catch {
-    // 呼叫者提供的信息。
+    // 调用方提供的信息。
   }
   return { message: fallback, detail: "" };
 }

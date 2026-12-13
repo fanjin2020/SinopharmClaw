@@ -346,11 +346,8 @@ def test_passthrough_still_injects_the_secrets_that_are_present():
 # ---------------------------------------------------------------------------
 # 非法信头值
 #
-# 无法以 HTTP 头值(读取一个令牌文件的一行新线， CR / LF,
-# 外出字符 ASCII )的方式移动的秘密必须在这里被拒绝，然后才
-# 能到达 HTTP 客户端。 在换行和白空格上h11将全部值变成其
-# LocalProtocolError 消息，
-# ToolErrorHandlingMiddleware 复制该消息成为可被模式显示的文本。
+# 无法以 HTTP 头值(读取一个令牌文件的一行新线， CR / LF, 外出字符 ASCII )的方式移动的密钥必须在这里被拒绝，然后才能到达 HTTP 客户端。
+# 在换行和白空格上h11将全部值变成其 LocalProtocolError 消息， ToolErrorHandlingMiddleware 复制该消息成为可被模式显示的文本。
 # ToolMessage,以及即时的秘密地盘，检查点，和痕迹——无
 # 论在哪里，这个模块都保证它永远不会去。 Non- ASCII 在
 # 更早的时候失败了，在httpx内部，只有信息中带有冒犯性的角色。

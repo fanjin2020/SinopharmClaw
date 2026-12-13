@@ -39,8 +39,7 @@ _BACKENDS_DIR = Path(__file__).parent / "backends"
 # 哨兵属性每个后端的 _init_ 曝光 (a BlobStore 子类).
 _STORE_CLASS_ATTR = "STORE_CLASS"
 
-# Singleton 实例 + 其构建的有效设置。 保留替换
-# 的存储， 直至重置， 这样已经持有一个的呼叫者就可以使用它。
+# Singleton 实例 + 其构建的有效设置。 保留替换的存储， 直至重置， 这样已经持有一个的调用方就可以使用它。
 _blob_store: BlobStore | None = None
 _blob_store_settings: tuple[str, dict[str, Any]] | None = None
 _retired_blob_stores: list[BlobStore] = []

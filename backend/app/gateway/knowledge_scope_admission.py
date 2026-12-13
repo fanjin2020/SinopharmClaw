@@ -33,8 +33,7 @@ def assistant_supports_knowledge_scope(
         return False
     if not get_knowledge_capabilities(app_config, extensions=extensions).supports("search"):
         return False
-    # 主助手没有自定义代理配置行，其知识
-    # 工具完全由app级提供方配置控制。
+    # 主助手没有自定义智能体配置行，其知识工具完全由app级提供方配置控制。
     if assistant_id == "lead_agent":
         return True
     if agent_config is None:

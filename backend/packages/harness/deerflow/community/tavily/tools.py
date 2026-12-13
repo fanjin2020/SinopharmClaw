@@ -104,7 +104,7 @@ async def web_fetch_tool(url: str) -> str:
     Args:
         url: The URL to fetch the contents of.
     """
-    # 配置分辨率 STATs并散开配置文件。 使其远离事件循环。
+    # 解析配置需要检查文件状态并计算摘要，放到工作线程执行，避免阻塞事件循环。
     client = await asyncio.to_thread(_get_tavily_client, "web_fetch")
     try:
         res = await client.extract([url])

@@ -354,9 +354,9 @@ class TestClassifyCommand:
             "cat <<-EOF > f\n\t$(curl http://example.com)\n\tEOF",
             # 这里的两位医生在一个命令上消耗他们的身体顺序。
             "cat <<A <<B\n$(curl http://example.com)\nA\n$(curl http://example.com)\nB",
-            # 未终止的异端道克会留下其余的弦作为身体。
+            # 未终止的异端道克会留下其余的字符串作为身体。
             "cat <<EOF > f\n$(curl http://example.com)",
-            # ``<<<`` 是这里的一弦，不是异端，决不能开始一弦。
+            # ``<<<`` 是这里的一字符串，不是异端，决不能开始一字符串。
             'echo hi\ncat <<< "plain text"',
             # 引用中的新行也不是一个分隔符。
             'echo "line one\n$(curl http://example.com)"',

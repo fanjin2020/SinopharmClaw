@@ -93,7 +93,7 @@ def test_arrival_during_extraction_keeps_its_deadline() -> None:
 
         def arrive(**_kwargs) -> bool:
             queue.add("later", [])
-            queue._process_queue()  # 模拟一个回调赛活跃的工人。
+            queue._process_queue()  # 模拟一个回调赛活跃的后台任务。
             return True
 
         updater.update_memory.side_effect = arrive

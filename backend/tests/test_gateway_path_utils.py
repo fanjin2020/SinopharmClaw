@@ -74,7 +74,7 @@ class TestResolveOutputsConfinedPath:
         assert resolved == target.resolve()
 
     def test_does_not_require_the_file_to_exist(self, thread_dirs) -> None:
-        # 存在是打电话者的决定(编辑404s,频道警告).
+        # 存在是调用者的决定(编辑404s,通道警告).
         outputs, _ = thread_dirs
 
         resolved = resolve_outputs_confined_path(THREAD_ID, "/mnt/user-data/outputs/missing.txt", user_id=USER_ID)

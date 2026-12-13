@@ -28,7 +28,7 @@ SECRET_KEY_RE = re.compile(
     r"|authorization|cookie|credential|(?<![a-zA-Z])dsn(?![a-zA-Z]))",
     re.IGNORECASE,
 )
-# 镜上裸字覆盖 env_policy.py * KEY * SECRET * TOKEN * PASS * CREDENTIAL * * DSN *沙盒-env 否定列表(后端/包装
+# 按沙箱环境变量策略识别可能包含密钥、令牌、凭据或连接串的字段。
 # /发作/发作/发作/发作/发作/发作/发作/发作/发作/发作/发作/发作/发作/发作/发作/发作/发作/发作/发作/发作/发作/发作/发作/发作) env_policy.py ):
 # 固定关键字允许列表错过了在不公开的密钥名下存储的密钥 e.g.
 # guardrails.provider.config,这是提供者特有的 kwargs 任
@@ -37,12 +37,8 @@ SECRET_KEY_RE = re.compile(
 # apikey", 但没有分隔符。 新的光键/pass/dsn 替代选项是:
 # 边框保护，所以它们只匹配它们自己被划定的符号，而不
 # 是一个仅从同个字母(键字，键盘)开始的不相干单词。
-# `pass` 仅排除了后端的"口"(口),而不是任何后端
-# 的字母: 排除任何后端的字母，也漏掉了真有秘密的名字，
-# 如密码/密码。 env_policy.py's *PASS
-# * 下弦匹配确实捕获到 -- `compass`/
-# `bypass` 不论看头，通过前字母的外观，将保留在外。
-#
+# 匹配 pass 时保留对 password 等敏感名称的覆盖。
+# 通过检查前一个字符避免把 compass 和 bypass 误判为密码字段。
 # 带有赤裸的证书的不敏感精确的密钥名称，没有区分出关键词的子字符串，镜像
 # env_policy.py 的无旗证书来源 GH_PAT /
 # GITHUB_PAT / REDIS_AUTH / REDISCLI_AUTH /

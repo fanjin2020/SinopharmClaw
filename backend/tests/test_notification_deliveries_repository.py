@@ -168,8 +168,7 @@ class TestNotificationDeliveryRepository:
         claimed = await racing_repo.claim_due_deliveries(now=datetime.now(UTC), limit=10)
 
         assert fired["done"] is True
-        # 这名工人只留下一行。竞争对手拥有的一行，即
-        # 使正当观点仍然看到，也绝不能在设定的结果中。
+        # 这名后台任务只留下一行。竞争对手拥有的一行，即使正当观点仍然看到，也绝不能在设定的结果中。
         assert len(claimed) == 1
 
     @pytest.mark.anyio

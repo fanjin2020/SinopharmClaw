@@ -25,8 +25,7 @@ from deerflow.persistence.base import Base
 
 #:最长提供方密钥(注册名为短。此为叶取出正厅).
 CHANNEL_LEASE_PROVIDER_LENGTH = 64
-#:最长的业主id. Matches ``runs.owner_worker_id``: 网
-#关使用: RunManager 工人id ``hostname:uuid`` 作为租赁业主。
+# :最长的业主id. Matches ``runs.owner_worker_id``: 网关使用: RunManager 工作进程id ``hostname:uuid`` 作为租赁业主。
 CHANNEL_LEASE_OWNER_LENGTH = 128
 
 

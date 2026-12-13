@@ -268,7 +268,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 def _make_session():
-    # 懒惰的进口所以纯正的规划路径永远不进口重的绳子
+    # 懒惰的导入所以纯正的规划路径永远不导入重的绳子
     # 无头一发从不使用 threads_meta 刻录器，所
     # 以跳过持久性(没有背景环/引擎/连接池只是为了丢弃它).
     from .session import open_session

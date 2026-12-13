@@ -26,7 +26,7 @@ _LEGACY_COLLIDING_IDENTITIES = (
     ("user-94361", "thread-94361"),
 )
 
-# QQ 线程数据挂载配置 QQ
+# 线程数据挂载配置
 
 
 @pytest.mark.parametrize(
@@ -1511,10 +1511,7 @@ async def test_acquire_async_cancellation_cancels_queued_reclaim_before_it_runs(
         assert allow_blocker.wait(timeout=2)
 
     def reuse(*_args, **_kwargs):
-        # 我们正在运行自有寿命周期执行器。 返回前先
-        # 排出这个工人背后的阻塞器 None; 重复使
-        # 用返回后立即启动 max_workers
-        # = 1), 并且事件循环能够提交温暖的回收。
+        # 我们正在运行自有寿命周期执行器。 返回前先排出这个工作进程背后的阻塞器 None; 重复使用返回后立即启动 max_workers = 1), 并且事件循环能够提交温暖的回收。
         original_submit(occupy_lifecycle_executor)
         return None
 
@@ -1857,7 +1854,7 @@ async def test_unknown_broker_probe_stops_creation_before_mounts(tmp_path, monke
     provider.reset()
 
 
-# QQ沙箱客户端拆解#2872.
+# 沙箱客户端拆解#2872.
 
 
 def _make_provider_with_active_sandbox(tmp_path, sandbox_id: str):
@@ -2702,15 +2699,12 @@ def test_probe_recovery_cannot_readmit_non_broker_generation(failure_recovery_li
         provider.release(info.sandbox_id)
         if source == "discovered":
             provider._warm_pool.clear()
-    # 检测出局:经过认证的非经纪人一代不断服役。 其自
-    # 己的证明比无法到达的部署级别探测器要高。 处决从未
-    # 运行过，因此这里没有任何东西削弱证书的放置保证。
+    # 检测出局:经过认证的非代理服务一代不断服役。 其自己的证明比无法到达的部署级别探测器要高。 处决从未运行过，因此这里没有任何东西削弱证书的放置保证。
     assert provider.acquire("thread-failure-recovery", user_id="alice") == info.sandbox_id
     assert provider.get(info.sandbox_id).lark_cli_broker is False
     shell.exec_command.assert_not_called()
     clock.now += lark_cli.LARK_BROKER_MODE_PROBE_RETRY_SECONDS + 1
-    # 被回收的探测器现在需要经纪人:每条再利用
-    # 路径必须取代被废弃的生成而不必重新使用。
+    # 被回收的探测器现在需要代理服务:每条再利用路径必须取代被废弃的生成而不必重新使用。
     assert provider.acquire("thread-failure-recovery", user_id="alice") == info.sandbox_id
     assert provider.get(info.sandbox_id).lark_cli_broker is True
     assert provider._sandbox_infos[info.sandbox_id].container_id == "broker-generation"
@@ -3006,8 +3000,7 @@ def test_destroy_reports_false_when_teardown_is_deferred(tmp_path):
 
     provider, sandbox, _ = _make_provider_with_active_sandbox(tmp_path, "sandbox-destroy-defer")
     manager = get_sandbox_lease_manager(provider)
-    # reserve_idle_teardown 是每个工人重
-    # 新进入，所以相竞争的保留必须来自另一个会话，以迫使推迟。
+    # reserve_idle_teardown 是每个后台任务重新进入，所以相竞争的保留必须来自另一个会话，以迫使推迟。
     hold = threading.Event()
     release = threading.Event()
 

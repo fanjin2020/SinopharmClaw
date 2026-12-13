@@ -81,8 +81,7 @@ class SubagentExecutionCapacity:
                     self._waiters.remove(waiter)
                 except ValueError:
                     # 一次发布会将时空点移出
-                    # 如果未来完成，这个呼叫者拥有
-                    # 该转移，必须在报告超时前发布。
+                    # 如果未来完成，这个调用方拥有该转移，必须在报告超时前发布。
                     if waiter.done() and not waiter.cancelled():
                         self._release_locked()
             if isinstance(exc, asyncio.CancelledError):

@@ -233,10 +233,7 @@ class ModelConfig(BaseModel):
         if "supports_reasoning_effort" in self.model_fields_set and self.supports_reasoning_effort != derived_effort:
             raise ValueError(f"supports_reasoning_effort={self.supports_reasoning_effort} contradicts the reasoning.effort contract; drop the legacy flag or fix the contract")
 
-        # 运营商提供的活页价值——剖面图本身和思
-        # 维模板——在呼叫者无所选择时被转发，因
-        # 此它们也必须满足合同要求。否则，尽管有
-        # 合同，一个离站价值仍然可以达到提供方。
+        # 运营商提供的活页价值——剖面图本身和思维模板——在调用方无所选择时被转发，因此它们也必须满足合同要求。否则，尽管有合同，一个离站价值仍然可以达到提供方。
         effort_path = contract.effort.path if contract.effort is not None else "reasoning_effort"
         sources: list[tuple[str, object]] = [
             ("profile-level", self.model_extra or {}),

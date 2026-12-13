@@ -176,7 +176,7 @@ async def web_search_tool(query: str, max_results: int | None = None) -> str:
     """
     # 配置解析可以读取文件。 使其远离事件循环。
     api_key, configured_max_results = await asyncio.to_thread(_resolve_tool_settings, "web_search")
-    # 荣誉呼叫者提供 max_results;只有在省略时才恢复到配置。
+    # 荣誉调用方提供 max_results;只有在省略时才恢复到配置。
     if max_results is None:
         max_results = configured_max_results
     count = _DEFAULT_MAX_RESULTS if max_results is None else _count_for_request(max_results)

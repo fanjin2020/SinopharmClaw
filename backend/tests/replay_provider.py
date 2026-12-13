@@ -311,11 +311,8 @@ class ReplayChatModel(BaseChatModel):
     def _caller_from_run_manager(self, run_manager: CallbackManagerForLLMRun | None) -> str:
         if run_manager is None:
             if len(self._run_callers) == 1:
-                # 一些async LangGraph 路径起火
-                # on_chat_model_start 与呼叫者元
-                # 数据一起，但引用模式执行时没有a run_manager。
-                # 当只有一个待启动事件时， 是当前调
-                # 用。 使用它来记录/重播时共享相同的呼叫者密钥。
+                # 一些async LangGraph 路径起火 on_chat_model_start 与调用方元数据一起，但引用模式执行时没有a run_manager。 当只有一个待启动事件时，
+                # 是当前调用。 使用它来记录/重播时共享相同的调用方密钥。
                 return self._run_callers.pop(next(iter(self._run_callers)))
             return _DEFAULT_CALLER
         run_id = str(getattr(run_manager, "run_id", ""))

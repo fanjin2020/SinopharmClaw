@@ -211,7 +211,7 @@ export type MockChannelProvider = {
 /** 由服务器产生的一个运行变化，报告模拟的 `/api/thread-activity`. */
 export type MockThreadActivityEntry = {
   thread_id: string;
-  /** 默认 `"schedule"`; `null` 是呼叫者自己的交互运行(从未列出). */
+  /** 默认 `"schedule"`; `null` 是调用方自己的交互运行(从未列出). */
   origin_kind?: "schedule" | "im_channel" | "github" | "extension" | null;
   status?: string;
 };
@@ -2250,9 +2250,8 @@ export function mockLangGraphAPI(
     return route.fallback();
   });
 
-  // URL 型搭载了查询字符串 e.g. `?limit=10&offset=0`,
-  // Playwright glob `*` 做 NOT,因此我们与一个挂起的正格子搭配到 `/runs`,
-  // 然后是 `?` 或倒弦接接接。这必须 NOT 相配到 `/runs/stream`.
+  // URL 型搭载了查询字符串 e.g. `?limit=10&offset=0`, Playwright glob `*` 做 NOT,因此我们与一个挂起的正格子搭配到 `/runs`,
+  // 然后是 `?` 或倒字符串接接接。这必须 NOT 相配到 `/runs/stream`.
   void page.route(/\/api\/langgraph\/threads\/[^/]+\/runs(\?|$)/, (route) => {
     if (route.request().method() === "GET") {
       const url = route.request().url();

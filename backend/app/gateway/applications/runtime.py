@@ -5,7 +5,7 @@ import re
 
 import sqlalchemy as sa
 
-from app.gateway.applications import catalog, execute
+from app.gateway.applications import analysis, catalog, execute, experiences, federation, periods, planner
 from app.gateway.data_sources import database
 from app.gateway.data_sources.payroll import business_access
 from deerflow.persistence.applications import app_sources, applications, company_ids, member_apps
@@ -43,7 +43,7 @@ async def _policy(db, uid, aid):
 def _visible(row, roles):
     if not roles:
         return False
-    if row["kind"] == "database":
+    if row["kind"] == "database" or (row["kind"] == "api" and (row["published"] or row["config"].get("require_dictionary"))):
         return bool(row["config"].get("builtin_hr") or row["permissions"])
     return "" in row["permissions"]
 
@@ -133,12 +133,16 @@ async def resolve_companies(db, text, scope):
     return ({uid: permitted[uid] for uid in sorted(selected)} if selected else permitted), remaining
 
 
-async def _choose(db, uid, aid, text, kind, personal):
+async def _choose(db, uid, aid, text, kind, personal, only=None):
     policy = await _policy(db, uid, aid)
     if not policy:
         return {"deny": NO_APP}
     roles, scope, sources = policy
-    # 先识别用户明确要求的应用。跨应用只提示切换，不向模型提供其他应用的字段或数据。
+    if not personal and not only:
+        joint = await federation.choose(db, uid, aid, text, policy)
+        if joint is not None:
+            return joint
+    # 未显式发布为联合指标的请求仍严格限定在本应用。
     domains = [(key, _match(text, [name, *words])) for key, name, words in await db.execute(sa.select(applications.c.id, applications.c.name, applications.c.keywords))]
     wanted = max((s for _, s in domains), default=0)
     if wanted and (aid, wanted) not in domains:
@@ -166,9 +170,23 @@ async def _choose(db, uid, aid, text, kind, personal):
         if not pay and not await business_access(db, uid):
             return {"deny": NO_ROLE}
         return None
+    learned = await experiences.expand(db, aid, text, sources, only)
+    if learned:
+        if "deny" in learned:
+            return learned
+        choice = await planner.choose(db, uid, learned["text"], sources, scope, resolve_companies, _match, learned["source"])
+        return choice or {"answer": "已审核词条对应的指标不可用，请管理员复核。"}
+    choice = await planner.choose(db, uid, text, sources, scope, resolve_companies, _match, only)
+    if choice is not None:
+        return choice
+    if only:
+        return {"answer": "未匹配本来源的已发布指标，请确认指标名称、别名和发布状态。"}
     candidates = []
     denied = 0
     for row in sources:
+        # 企业业务问题仅走数据库及授权接口。保留已有网页配置，禁止将网页摘录当作经营数据。
+        if row["kind"] == "web" or row["kind"] == "api" and (row["published"] or row["config"].get("require_dictionary")):
+            continue
         cfg = row["config"]
         rank = _match(text, [row["name"], *cfg.get("keywords", [])])
         if not _visible(row, roles):
@@ -212,7 +230,8 @@ async def _choose(db, uid, aid, text, kind, personal):
             return {"deny": NO_ROLE} if sources and not allowed else {"answer": "该应用还没有可匹配的已发布指标。请说明具体指标，或请管理员核对数据源与字段字典。"}
         if hr and kind != "chat" and not pay and not await business_access(db, uid):
             return {"deny": NO_ROLE}
-        return None if hr else {"general": True}
+        # 已授权应用的通用任务可以使用技能说明，不能把这种许可扩展为数据读取权限。
+        return None if hr else {"general": True, "allow_guidance": bool(roles) and kind == "chat"}
     options = [v for v in candidates if v[0] == best]
     if len(options) != 1:
         return {"answer": "匹配到多个已发布指标或来源，请补充数据源名称、业务表或字段别名。"}
@@ -243,8 +262,37 @@ async def complete_followup(db, uid, aid, text, context):
         return None
     roles, scope, sources = policy
     source = next((s for s in sources if s["id"] == context.get("source") and _visible(s, roles)), None)
+    if context.get("operation") == "联合指标":
+        from deerflow.persistence.intelligence import joint_rules
+
+        live = await db.scalar(sa.select(joint_rules.c.published).where(joint_rules.c.app_id == aid, joint_rules.c.id == context.get("source")))
+        if not live or live["rule"]["name"] != context.get("metric"):
+            return None
+        source = {"published": {"metrics": [live["rule"]]}}
     if not source:
         return None
+    if context.get("operation") in ("指标", "联合指标"):
+        names, _, _ = planner.matches(text, (source["published"] or {}).get("metrics", []))
+        if names or any(_fields(row, text) for row in sources):
+            return text
+        try:
+            period = periods.parse(text.replace("同比", "").replace("环比", ""))
+        except ValueError:
+            return text
+        selected = await resolve_companies(db, period.rest, scope)
+        if isinstance(selected, dict):
+            return text
+        words = [text, context["metric"]]
+        if not period.start:
+            words.append(context.get("period", ""))
+        if not re.search("按|各公司|每月|逐月|分月|合并|总计", text):
+            words.extend([context.get("group", ""), context.get("monthly", "")])
+        if period.rest == selected[1] and not re.search("全部公司|所有公司|全集团", text):
+            codes = set(context.get("codes", []))
+            if not codes <= {code for _, code, _ in scope}:
+                return None
+            words.extend(sorted(codes))
+        return " ".join(words)
     words = [text]
     resolved = await resolve_companies(db, text, scope)
     if isinstance(resolved, dict):
@@ -266,7 +314,22 @@ async def complete_followup(db, uid, aid, text, context):
     return " ".join(words)
 
 
-async def dispatch(uid, aid, text, kind, personal=None, context=None):
+async def trial(uid, aid, sid, body):
+    result = await dispatch(uid, aid, body.question, "data", only=sid, revision=body.revision)
+    return {"answer": (result or {}).get("answer") or (result or {}).get("deny") or "请输入已发布的指标名称。"}
+
+
+async def dispatch(uid, aid, text, kind, personal=None, context=None, *, only=None, revision=None, measurement=None):
+    import time
+
+    started = time.monotonic()
+    result = await _dispatch(uid, aid, text, kind, personal, context, only, revision, measurement)
+    if aid and not personal and not only and measurement is None and result and ("answer" in result or "deny" in result):
+        await experiences.observe(uid, aid, result, int((time.monotonic() - started) * 1000))
+    return result
+
+
+async def _dispatch(uid, aid, text, kind, personal, context, only, revision, measurement):
     if kind in {"rewrite", "export"} or (not personal and GENERAL.search(text) and kind == "chat"):
         return None
     try:
@@ -275,30 +338,56 @@ async def dispatch(uid, aid, text, kind, personal=None, context=None):
                 text = await complete_followup(db, uid, aid, text, context)
                 if not text:
                     return {"deny": "上轮查询条件已失效，请按当前权限重新提问。"}
-                decision = await _choose(db, uid, aid, text, kind, personal)
+                decision = await _choose(db, uid, aid, text, kind, personal, only)
                 if isinstance(decision, tuple):
-                    decision[0]["secret"] = await db.scalar(sa.select(app_sources.c.secret).where(app_sources.c.id == decision[0]["id"]))
+                    if only and decision[0]["revision"] != revision:
+                        return {"deny": "版本已更新，请刷新后试问。"}
+                    if not isinstance(decision[1], federation.JointPlan):
+                        decision[0]["secret"] = await db.scalar(sa.select(app_sources.c.secret).where(app_sources.c.id == decision[0]["id"]))
             if not isinstance(decision, tuple):
                 return decision
             row, fields, scope = decision
-            if fields:
+            joint = isinstance(fields, federation.JointPlan)
+            if joint:
+                summary = await federation.run(fields, scope, measurement)
+            elif isinstance(fields, planner.Plan):
+                summary = await analysis.run(row, fields, scope, measurement)
+            elif fields:
                 summary = await execute.query((row, *fields), text, scope)
             else:
                 summary = await execute.online(row, text, scope)
             # 慢查询完成后再次核对权限和发布版本，变更时丢弃在途结果。
             async with database._session_factory()() as db:
-                current = await _choose(db, uid, aid, text, kind, personal)
+                current = await _choose(db, uid, aid, text, kind, personal, only)
             if not isinstance(current, tuple) or current[0]["id"] != row["id"] or current[0]["revision"] != row["revision"] or current[1:] != decision[1:] or current[0]["columns"] != row["columns"]:
                 return {"deny": "查询期间数据权限或来源已变更，请重新提问。"}
-            export_allowed = not fields or all("export" in row["columns"].get((fields[0], name), set()) for name in fields[1:] if name)
-            metric = row["published"]["tables"][fields[0]]["fields"][fields[1]] if fields else None
-            operation = execute.metric_operation(text, metric) if metric else execute.operation(text)
-            context = dict(app=aid, source=row["id"], codes=row["target_codes"], metric=metric["label"] if metric else None, operation=operation)
+            if joint or isinstance(fields, planner.Plan):
+                export_allowed = fields.export
+                operation = "联合指标" if joint else "指标"
+                if joint:
+                    fields = fields.template
+                context = dict(
+                    app=aid,
+                    source=row["id"],
+                    codes=row["target_codes"],
+                    metric=row["name"] if joint else "、".join(fields.names),
+                    operation=operation,
+                    period=fields.period.token,
+                    group=("按" + fields.group if fields.group else ""),
+                    monthly="按月" if fields.monthly else "",
+                )
+            else:
+                export_allowed = not fields or all("export" in row["columns"].get((fields[0], name), set()) for name in fields[1:] if name)
+                metric = row["published"]["tables"][fields[0]]["fields"][fields[1]] if fields else None
+                operation = execute.metric_operation(text, metric) if metric else execute.operation(text)
+                context = dict(app=aid, source=row["id"], codes=row["target_codes"], metric=metric["label"] if metric else None, operation=operation)
             from app.gateway.organization.controls import audit
 
             async with database._session_factory().begin() as db:
                 await audit(db, "应用查询完成", row["id"], 账号=uid, 应用=aid, 版本=row["revision"], 指标=context["metric"], 统计=operation, 公司数=len(scope), 允许导出=export_allowed)
             return {"answer": summary, "category": "aggregate", "export_allowed": export_allowed, "query_context": context}
+    except TimeoutError:
+        return {"answer": "业务查询超时，未使用部分结果。请缩短期间或检查来源响应时间。"}
     except Exception as exc:
         import logging
 

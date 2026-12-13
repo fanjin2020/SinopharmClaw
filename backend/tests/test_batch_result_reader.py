@@ -243,7 +243,7 @@ async def test_failed_report_retry_and_cancel_states(env):
     before = await read(env.service, batch)
     failed = json.loads(before["content"])
     assert failed["status"] == "failed" and failed["error"] == "Worker failed"
-    assert failed["result"] is None  # 现行失败工人政策得以保留。
+    assert failed["result"] is None  # 现行失败后台任务政策得以保留。
     await env.repo.retry_item(batch, failed["id"], user_id="user-1")
     assert await read(env.service, batch, offset=1, expected_revision=before["revision"]) == {"status": "restart_required"}
     pending = json.loads((await read(env.service, batch))["content"])

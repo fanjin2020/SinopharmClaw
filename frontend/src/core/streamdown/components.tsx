@@ -64,8 +64,7 @@ export function SafeMessageResponse({
   const safeChildren = useSafeStreamdownChildren(children);
 
   // 将此包件保存在注册生成的 MessageResponse 组件外。
-  // 这部作品只记着儿童，而Stranstoin的动画生命周期
-  // 也需要 isAnimating /动画道具的改变才能产生。
+  // 这部作品只记着子组件，而Stranstoin的动画生命周期也需要 isAnimating /动画道具的改变才能产生。
   return (
     <ClipboardSafeStreamdown
       className={cn(

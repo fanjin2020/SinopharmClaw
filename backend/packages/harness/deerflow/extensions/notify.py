@@ -431,11 +431,8 @@ async def observe_system_model_call(
     try:
         response = await invoke()
     except asyncio.CancelledError as exc:
-        # 取消也是一条终端路径:中断/回滚承认和关闭都
-        # 取消了运行的任务，因此，一个用户发送后续中跑
-        # 会在这里例行结束一个目标或总称呼叫，已经花费了
-        # 提供方个令牌。等待观察者是不可靠的——重复取
-        # 消中断，等待其中任何一个命令运行之前——所以
+        # 取消也是一条终端路径:中断/回滚受理和关闭都取消了运行的任务，因此，一个用户发送后续中跑会在这里例行结束一个目标或总称呼叫，已经花费了提供方个令牌。等待观察者是不可靠的——重复取消中断，
+        # 等待其中任何一个命令运行之前——所以
         # 报告通过同样的非屏蔽提交记
         # 忆使用桥接，然后宣传取消没
         # 有被改变。没有注册通知的部
@@ -516,8 +513,7 @@ def dispatch_system_model_observation(
                     exc_info=True,
                 )
                 return False
-            # 注册是承认的一部分:关闭不能中止，
-            # 在允许的检查和插入之间进行快照。
+            # 注册是受理的一部分:关闭不能中止， 在允许的检查和插入之间进行快照。
             _pending_dispatches.add(future)
             submitted = True
         # 锁外注册是因为 add_done_callback

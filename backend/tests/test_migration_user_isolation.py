@@ -191,7 +191,7 @@ class TestMigrateAgents:
         assert report[0]["action"].startswith("conflict -> ")
         # 用户目的地必须不受干扰。
         assert (dest / "SOUL.md").read_text() == "preexisting"
-        # 遗留下来的土地被作为移民-冲突/代理人/的复制品。
+        # 遗留下来的土地被作为移民-冲突/智能体/的复制品。
         conflicts_dir = paths.base_dir / "migration-conflicts" / "agents" / "agent-a"
         assert (conflicts_dir / "SOUL.md").read_text() == "legacy soul"
 

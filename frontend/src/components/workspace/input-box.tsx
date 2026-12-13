@@ -1582,8 +1582,7 @@ export function InputBox({
       };
       const submit = () => onSubmit?.(message, submitOptions);
 
-      // 注意在初始模式自动选择效果被冲出会
-      // 话设置到存储/状态之前，不要提交。
+      // 注意在初始模式自动选择效果被写回会话设置到存储/状态之前，不要提交。
       if (resolvedModelName && context.model_name !== resolvedModelName) {
         onContextChange?.(
           {
@@ -2123,8 +2122,7 @@ export function InputBox({
     document.addEventListener("pointerdown", dismiss);
     return () => document.removeEventListener("pointerdown", dismiss);
   }, [showMentions, closeMentions]);
-  // 被否定的跑道:cancel角色看到一个被残疾的停止支付，
-  // 而不是一个被删除的——作曲家必须仍然显示一转正在飞行。
+  // 被否定的跑道:cancel角色看到一个被已禁用的停止支付， 而不是一个被删除的——作曲家必须仍然显示一转正在飞行。
   const stopDenied = status === "streaming" && !canStopStreaming;
   // 运行的镜像: 在发送侧创建。 当流
   // 出按钮时是停止的承受能力( 上面有),

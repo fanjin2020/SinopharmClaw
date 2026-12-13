@@ -64,8 +64,7 @@ async def test_interrupt_then_resume_discards_old_thread_delivery(monkeypatch):
             return result
         return original(callback, *args)
 
-    # 在工人取消检查后暂停真正的流动作， 但在
-    # Textual执行它召回 UI 会话之前。
+    # 在后台任务取消检查后暂停真正的流动作， 但在 Textual执行它召回 UI 会话之前。
     monkeypatch.setattr(app, "call_from_thread", paused_delivery)
     async with app.run_test() as pilot:
         try:

@@ -47,6 +47,12 @@ description: 按部署方式准备运行环境，配置数据存储、认证与�
 3. 更新前端时一并发布 `public/handbook`。生产构建通过 `scripts/build-search-index.mjs` 生成 Pagefind 索引，需同时发布搜索资源。
 4. 用非管理员账号回归。若需要回滚，先评估新旧数据库结构是否兼容，按同一时间点恢复版本、配置和数据，避免只替换前端文件。
 
+### 应用分析版本升级
+
+升级至 `0062_application_analysis` 前备份系统库。网关沿用 Alembic 升级链路，新建联合指标、问答诊断、已审核别名和质量用例四张表。升级后检查既有应用、登录和角色授权，再用测试账号验证正常查询、撤权、历史结果及导出。
+
+生产环境的 `SC_DATA_TARGETS` 需要按应用登记允许访问的主机和端口。API 只允许固定 HTTPS 地址，OAuth 令牌路径须在同一主机。分页从 1 开始，需指定总记录数字段。首次学习接口后网关会定期请求响应以核对结构，部署前请确认上游调用配额、敏感字段和数据返回量。
+
 ### 二次开发从哪里开始
 
 页面放在 `frontend/src/app`，可复用界面放在 `components`，请求与类型集中于 `core`。后端沿用网关路由、业务服务和运行时持久化的分层。新增人力字段时，同步核对来源类型、视图声明、授权、查询输出与测试数据。
@@ -79,6 +85,21 @@ description: 按部署方式准备运行环境，配置数据存储、认证与�
 | `POST /admin/organization/records/{kind}` | 新增记录。路径后附 `/{unit_id}` 即可用 GET、PATCH、DELETE 查看、修改或删除。 |
 | `GET /admin/database-sources`、`POST /admin/database-sources` | 获取连接列表、登记外部库 |
 
+### 联合分析与问答质量
+
+| 完整路径 | 用途 |
+| --- | --- |
+| `POST /api/v1/admin/applications/api-catalog` | 解析 OpenAPI 或 Swagger JSON，不连接文档中的服务器 |
+| `GET /api/v1/admin/applications/{aid}/joint` | 列出来源指标、入口角色和联合草稿 |
+| `POST /api/v1/admin/applications/{aid}/joint`、`PUT /api/v1/admin/applications/{aid}/joint/{key}` | 新建或编辑联合草稿 |
+| `POST /api/v1/admin/applications/{aid}/joint/{key}/{action}` | 按版本发布、停用或删除，操作名为 `publish`、`disable`、`remove` |
+| `POST /api/v1/analysis/feedback/{key}` | 当前登录用户对本人查询提交一次反馈 |
+| `GET /api/v1/admin/applications/{aid}/quality` | 查看问答诊断、反馈、已审核别名和本人质量用例 |
+| `POST /api/v1/admin/applications/{aid}/quality/review/{key}` | 审核建议 |
+| `POST /api/v1/admin/applications/{aid}/quality/terms/{key}/remove` | 撤回审核词条 |
+| `POST /api/v1/admin/applications/{aid}/quality/cases` | 新增脱敏问题、预期结果及允许的绝对误差 |
+| `POST /api/v1/admin/applications/{aid}/quality/cases/{key}/{action}` | 以本人权限复测或删除用例，操作名为 `run`、`remove` |
+
 ## 连接授权与智能体运行接口
 
 下表列出完整路径。系统库验证与保存为两个独立请求。授权接口提交的是目标账号的完整公司列表，调用方保存前应先读取并核对。
@@ -102,3 +123,9 @@ description: 按部署方式准备运行环境，配置数据存储、认证与�
 会话标识对应一段持续对话，运行标识对应某一次执行。排查时同时保留两者。网页收到流式事件后更新消息和产物。工具 `query_hr_database` 在受控运行中调用，不能把工具名称直接拼接为公共 HTTP 路径。
 
 网关启用接口文档时可查看 `/docs` 与 `/openapi.json`。产品中文手册使用 `/zh/docs`，这两个入口用途不同。完整请求结构以当前网关接口定义为准。
+
+## 启用应用内技能调度
+
+从 0061 升级时先备份系统库、配置和自定义技能目录，在副本上依次验证 0062 和 0063。目标版本为 `0063_intelligent_dispatch`，新增策略、训练样本、模型版本和调度事件四张表。内置模型在网关进程内计算，不要求部署 GPU、7B 模型或额外的训练服务。
+
+系统管理员登录 `/workspace/admin/routing`，确认能看到已分配的应用智能体与启用技能。分别用具备和缺少薪资权限的账号测试问答。若调度效果需要调整，可先恢复内置版本，或在策略设置中关闭本地调度。操作不会修改账号授权或业务表。

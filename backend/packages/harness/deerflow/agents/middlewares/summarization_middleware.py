@@ -164,9 +164,7 @@ class DeerFlowSummarizationMiddleware(SummarizationMiddleware):
         # sock *:它驱动母公司的代号计数器/ profile
         # 检查，并在候选者匹配其名称时逐代重复使用。 工厂
         # 将它锁定在活动运行模式上，即使配置了单独的即时生成模式。
-        # 直接构造(测试)使遗留的推论从所提供的名
-        # 称中保留，因此通过 ``model``
-        # 仍然为主，除非呼叫者选择一个明确的锚名。
+        # 直接构造(测试)使遗留的推论从所提供的名称中保留，因此通过 ``model`` 仍然为主，除非调用方选择一个明确的锚名。
         if anchor_model_name is _UNSET:
             self._anchor_model_name = configured_model_name or self._default_model_name()
         else:
@@ -599,7 +597,7 @@ class DeerFlowSummarizationMiddleware(SummarizationMiddleware):
         context = runtime.context if isinstance(runtime.context, Mapping) else {}
         is_subagent = context.get("is_subagent") is True
         agent = context.get("agent_id") if is_subagent else (_resolve_agent_name(runtime) or "lead_agent")
-        # 子智能体与父母共同会话仍然拥有单独处决。
+        # 子智能体与父会话共同会话仍然拥有单独处决。
         execution = context.get("sandbox_lease_owner_id") if is_subagent else None
         return canonical_hash([resolve_runtime_user_id(runtime), str(thread_id), agent, execution, messages[0].id, previous_summary, self.release_policy_parameters()])
 
@@ -1226,9 +1224,7 @@ def create_summarization_middleware(
 
     default_name = resolved_app_config.models[0].name if getattr(resolved_app_config, "models", None) else None
     # 母中件使用一个模型进行符数和剖面检索。
-    # 该所有者必须是接收下个铅/水下请求的模型，而不
-    # 是一个独立配置的即时生成器:对于活运行模式来说，
-    # 后者的一分之一的窗口可能危险地晚或不必要的早。
+    # 该所有者必须是接收下个主/水下请求的模型，而不是一个独立配置的即时生成器:对于活运行模式来说， 后者的一分之一的窗口可能危险地晚或不必要的早。
     profile_name = run_model_name or default_name
     anchor_model, anchor_name = _build_summary_model(
         [profile_name, default_name, None],

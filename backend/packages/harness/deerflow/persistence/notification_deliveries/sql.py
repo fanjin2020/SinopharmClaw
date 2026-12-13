@@ -29,8 +29,7 @@ from deerflow.persistence.notification_deliveries.model import NotificationDeliv
 logger = logging.getLogger(__name__)
 
 # 反射的指向后退基/顶:60s,120s,240s,480s,.
-# 被一个断了的频道撞倒了大约一小时内排出一
-# 个"故障" max_attempts=5.
+# 被一个断了的通道撞倒了大约一小时内排出一个"故障" max_attempts=5.
 _RETRY_BASE_SECONDS = 60
 _RETRY_MAX_SECONDS = 900
 

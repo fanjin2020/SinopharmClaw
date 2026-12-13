@@ -67,12 +67,11 @@ class TestAsyncContract:
         serializer = AcquireSerializer()
         with serializer.hold("k"):  # 安全无间断的获取
             waiter = asyncio.create_task(_hold_once(serializer, "k"))
-            await asyncio.sleep(0.05)  # 让服务员开始挡住工人
+            await asyncio.sleep(0.05)  # 让服务员开始挡住后台任务
             waiter.cancel()
             with pytest.raises(asyncio.CancelledError):
                 await waiter
-        # 工人在背景上获得现在的免费锁。其
-        # 已完成的回调必须释放并收回该入门。
+        # 后台任务在背景上获得现在的免费锁。其已完成的回调必须释放并收回该入门。
         async with serializer.hold_async("k"):
             pass
         await _wait_for_table_empty(serializer)
@@ -97,9 +96,7 @@ class TestAsyncContract:
         with pytest.raises(asyncio.CancelledError):
             await waiter
 
-        # 一旦发现取消，清理工作必须由收购工人自
-        # 己完成。 封锁这一循环会防止Asyncio
-        # Future召回公司隐藏锁漏。
+        # 一旦发现取消，清理工作必须由收购后台任务自己完成。 封锁这一循环会防止Asyncio Future召回公司隐藏锁漏。
         release_holder.set()
         deadline = time.monotonic() + 2
         while serializer._table and time.monotonic() < deadline:

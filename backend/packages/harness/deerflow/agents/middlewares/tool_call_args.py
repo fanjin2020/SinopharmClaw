@@ -153,7 +153,7 @@ def pair_tool_call_results(messages: Sequence[Any]) -> list[ToolCallOccurrence]:
     concurrently, in no fixed order.
     """
     occurrences: list[ToolCallOccurrence] = []
-    # 最近AIMessage的未回答的电话:id - > ``occurrences`` 中的位置。
+    # 最近AIMessage的未回答的调用:id - > ``occurrences`` 中的位置。
     open_calls: dict[str, deque[int]] = defaultdict(deque)
     for index, message in enumerate(messages):
         if isinstance(message, AIMessage):

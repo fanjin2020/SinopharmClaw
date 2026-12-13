@@ -93,8 +93,7 @@ _REMINDER_DATE_KEY = "reminder_date"
 _SUMMARY_MESSAGE_NAME = "summary"
 
 # ``INJECTED_USER_MESSAGE_ID_SUFFIX`` / ``strip_injected_user_message_id_suffix``
-# 定义在 ``deerflow.utils.messages``
-# 并重新出口到这里，在那里 ID现今的进口商继续工作
+# 定义在 ``deerflow.utils.messages`` 并重新出口到这里，在那里 ID现今的导入商继续工作
 __all__ = [
     "INJECTED_USER_MESSAGE_ID_SUFFIX",
     "DynamicContextMiddleware",
@@ -267,8 +266,7 @@ def _is_user_injection_target(message: object) -> bool:
     # " 是由先前的 _make_reminder_and_user_messages
     # 不得再次处理——这样做会导致无限制后缀增长(
     # id__user__user__user...)和鬼信息重审执行。
-    # 使用端口(不是下弦"入")可避免 false
-    # ID上出现正数，而正数恰好在中间含有"_用户".
+    # 使用端口(不是下字符串"入")可避免 false ID上出现正数，而正数恰好在中间含有"_用户".
     if message.id and str(message.id).endswith(INJECTED_USER_MESSAGE_ID_SUFFIX):
         return False
     return True
@@ -311,11 +309,9 @@ class SubagentDateContextMiddleware(AgentMiddleware):
 
     @override
     async def abefore_agent(self, state, runtime: Runtime) -> dict | None:
-        # _inject()可以解析 DEER_FLOW_DATE_TIMEZONE
-        # 至 ZoneInfo,它读取了冷藏地上 OS 区数据库(或tzdata turn)
-        # . SubagentDateContextMiddleware 运行在
-        # async 子智能体路径上，在那里，没有集合观察者必然先给这个分辨率取暖，所以
-        # 注射像 DynamicContextMiddleware 一样被卸载(见).
+        # _inject()可以解析 DEER_FLOW_DATE_TIMEZONE 至 ZoneInfo,它读取了冷藏地上 OS 区数据库(或tzdata turn) .
+        # SubagentDateContextMiddleware 运行在 async 子智能体路径上，在那里，没有集合观察者必然先给这个解析取暖，所以注射像
+        # DynamicContextMiddleware 一样被卸载(见).
         # #3402),以保持文件系统的工作脱离事件循环。
         try:
             return await asyncio.wait_for(
@@ -400,11 +396,8 @@ class DynamicContextMiddleware(AgentMiddleware):
         self._agent_name = agent_name
         self._app_config = app_config
         self._memory_enabled = memory_enabled
-        # 消息 ID 会议日程和议程 ``__memory``
-        # 阻断此实例在当前运行期间注入 ``before_agent``
-        # 请求时间日记选择信任一个未检查的选项
-        # ``__memory`` 信件只随附此信件 ID -
-        # 标记记忆既非检查站证明，也非自我制作的讯息不能伪造
+        # 消息 ID 会议日程和议程 ``__memory`` 阻断此实例在当前运行期间注入 ``before_agent`` 请求时间日记选择信任一个未检查的选项 ``__memory``
+        # 信件只随附此信件 ID - 标记记忆既非检查点证明，也非自我制作的讯息不能伪造
         # 运行记录记忆身份。
         self._injected_memory_message_id: str | None = None
 
@@ -625,14 +618,10 @@ class DynamicContextMiddleware(AgentMiddleware):
 
     @override
     async def abefore_agent(self, state, runtime: Runtime) -> dict | None:
-        # 选择退出清理是一次模拟所有权检
-        # 查，不能与定时日期/模拟注射工人
-        # 结合。 即使该工人出局，在下次
-        # 模式调用之前必须停止记忆的重复。
+        # 选择退出清理是一次模拟所有权检查，不能与定时日期/模拟注射后台任务结合。 即使该后台任务出局，在下次模式调用之前必须停止记忆的重复。
         memory_removals = self._disabled_memory_removals(list(state.get("messages", [])))
         # 温道只使用这个调用配置和已经装入的类。
-        # 冷发现/ 配置重装共享注射的受限工人， 超
-        # 时后再没有第二个执行者任务。 请保留此值 :
+        # 冷发现/ 配置重装共享注射的受限后台任务， 超时后再没有第二个执行者任务。 请保留此值 :
         # 晚工不能凌驾于另一跑步的超时政策之上
         read_failures_are_fatal = self._read_failures_are_fatal(allow_io=False)
 
@@ -661,8 +650,7 @@ class DynamicContextMiddleware(AgentMiddleware):
         except TimeoutError as exc:
             from deerflow.agents.memory import MemoryReadError
 
-            # 从未开始(或仍在解决政策)的工人，政策就无
-            # 人知晓。 失败时拒绝访问而不等待那个工人。
+            # 从未开始(或仍在解决政策)的后台任务，政策就无人知晓。 失败时拒绝访问而不等待那个后台任务。
             if read_failures_are_fatal is not False:
                 raise MemoryReadError("Required memory context retrieval timed out") from exc
             logger.warning(
@@ -851,7 +839,7 @@ class DynamicContextMiddleware(AgentMiddleware):
 
     @override
     async def awrap_model_call(self, request: ModelRequest, handler: Callable[[ModelRequest], Awaitable[ModelResponse]]) -> ModelCallResult:
-        # 纯入膜渲染:没有I/O,所以它停留在事件回路上。
+        # 纯入膜渲染:没有I/O,所以它停留在事件循环上。
         request, project_block, documents_block = self._assemble_project_request(request)
         request = self._assemble_client_request(request)
         request = self._assemble_language_request(request)

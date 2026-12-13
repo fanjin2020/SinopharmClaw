@@ -277,14 +277,14 @@ def test_blocked_tool_is_intercepted_without_calling_handler():
         call_count[0] += 1
         return error_msg
 
-    # 2通电话 + 警告 + 1 + 被封禁
+    # 2通调用 + 警告 + 1 + 被封禁
     for _ in range(3):
         mw.wrap_tool_call(req, handler)
 
     assert mw._phase_states["t1"]["web_search"].phase == "blocked"
     call_count_before = call_count[0]
 
-    # 下次电话应该被截取
+    # 下次调用应该被截取
     result = mw.wrap_tool_call(req, handler)
 
     assert call_count[0] == call_count_before
@@ -307,7 +307,7 @@ def test_recoverable_errors_stay_warned_indefinitely():
     def handler(_r):
         return error_msg
 
-    # 10个电话——远远超过门槛+升级
+    # 10个调用——远远超过门槛+升级
     for _ in range(10):
         mw.wrap_tool_call(req, handler)
 
@@ -437,7 +437,7 @@ def test_jaccard_near_duplicate_counts_as_problem():
     msg1 = _make_tool_message(words)
     mw.wrap_tool_call(req, lambda r: msg1)
 
-    # 第二通电话:内容完全相同(Jaccard = 1.0) → 近似重复 → 问题计数上升
+    # 第二通调用:内容完全相同(Jaccard = 1.0) → 近似重复 → 问题计数上升
     msg2 = _make_tool_message(words)
     mw.wrap_tool_call(req, lambda r: msg2)
 
@@ -572,8 +572,7 @@ def test_before_agent_preserves_current_run_hints():
     # * 当前的* 运行的提示不得被拆迁。
     mw = _make_mw(stagnation_threshold=2, warn_escalation_count=5)
     rt = _make_runtime(thread_id="t1", run_id="current-run")
-    # _queue_assessment 通过检查来防止奇幻条目
-    # _phase_states; 种子为会话所以下面的直通电话不是默默地被 L1 警卫。
+    # _queue_assessment 通过检查来防止奇幻条目 _phase_states; 种子为会话所以下面的直通调用不是默默地被 L1 警卫。
     mw._phase_states["t1"] = {}
     mw._queue_assessment(rt, "current hint")
 
@@ -934,7 +933,7 @@ def test_jaccard_near_dup_hint_is_specific_and_actionable():
     good_msg = _make_tool_message(words)
     mw.wrap_tool_call(req, lambda r: good_msg)
 
-    # 第二和第三通电话:内容完全相同 – 近似重复 → stagnation_threshold =2 → WARNED.
+    # 第二和第三通调用:内容完全相同 – 近似重复 → stagnation_threshold =2 → WARNED.
     dup_msg = _make_tool_message(words)
 
     def handler(_r):
@@ -975,8 +974,7 @@ def test_inject_hints_deduplicates_identical_hints():
     mw = _make_mw(stagnation_threshold=2, warn_escalation_count=5, inject_assessment=True)
     rt = _make_runtime()
 
-    # _queue_assessment 卫所防幽入。
-    # 种子会话因此下方的直通电话没有被 L1 卫所掉下。
+    # _queue_assessment 卫所防幽入。 种子会话因此下方的直通调用没有被 L1 卫所掉下。
     mw._phase_states["t1"] = {}
     # 手动排队两个相同的提示来模拟重复。
     mw._queue_assessment(rt, "[PROGRESS HINT] same hint text")
@@ -1268,7 +1266,7 @@ async def test_awrap_tool_call_blocked_intercepted_without_calling_handler():
         call_count[0] += 1
         return error_msg
 
-    # 3个电话:2 + 警告,1 + 被封锁
+    # 3个调用:2 + 警告,1 + 被封锁
     for _ in range(3):
         await mw.awrap_tool_call(req, handler)
 

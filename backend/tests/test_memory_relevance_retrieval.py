@@ -338,7 +338,7 @@ class TestRelevanceSearch:
 
         results = mgr.search("how do I add a database migration", top_k=5)
         assert results[0]["content"] == "Database migrations are handled with alembic"
-        assert len(results) == 2  # 范围中的每一件事实都相互竞争， 不仅仅是下弦匹配
+        assert len(results) == 2  # 范围中的每一件事实都相互竞争， 不仅仅是下字符串匹配
 
     def test_relevance_outweighs_confidence(self):
         facts = [

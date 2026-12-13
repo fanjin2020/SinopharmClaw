@@ -276,8 +276,8 @@ def main(argv: list[str] | None = None) -> int:
 
 
 # ---------------------------------------------------------------------------
-# 工人:生产-形状跑步+读相(单事件环)
-# ---------------------------------------------------------------------------
+# 后台任务:生产-形状跑步+读相(单事件环) ------------------------------------------------------------------
+# ---------
 
 import asyncio  # noqa: E402
 import hashlib  # noqa: E402
@@ -419,9 +419,8 @@ async def _run_phase(case: ProductionCase, saver: Any, timing: _TimingSaver, wor
 
     with patch("deerflow.agents.lead_agent.agent.create_chat_model", _fake_create_chat_model):
         graph = make_lead_agent({"configurable": {}})
-    # 附加定时的后起建筑保存器，镜像运行的工人 deerflow.runs.worker
-    # 以同样的方式分配 ``agent.checkpointer``,
-    # 所以每检查点写出流经 ``timing``.
+    # 附加定时的后起建筑保存器，镜像运行的后台任务 deerflow.runs.worker 以同样的方式分配 ``agent.checkpointer``, 所以每检查点写出流经
+    # ``timing``.
     graph.checkpointer = timing
 
     config: dict[str, Any] = {"configurable": {"thread_id": _thread_id(case)}}
@@ -556,9 +555,7 @@ async def _read_phase(case: ProductionCase, saver: Any, timing: _TimingSaver) ->
     # 工厂身份检查比较了可调用，所以一个稳定的包装实例。
     gateway_services.resolve_agent_factory = lambda assistant_id=None: _timed_factory
 
-    # 访问器图被编译为懒散地在第一次请求内并重
-    # 建了铅智能体，因此脚本模型必须被补入整
-    # 个读相，与_run_phase完全一样。
+    # 访问器图被编译为懒散地在第一次请求内并重建了主智能体，因此脚本模型必须被补入整个读相，与_run_phase完全一样。
     model = _ScriptedBenchModel(payload_bytes=case.payload_bytes)
 
     def _fake_create_chat_model(**kwargs: Any) -> Any:

@@ -580,7 +580,7 @@ async def test_personal_discovery_uses_personal_pool_domain_and_task_scope(monke
     assert pool.ensure_binding.call_args.kwargs == {"domain": "personal"}
     assert ownership_domains == ["personal"]
     assert connection_scopes == ["personal"]
-    # 被存储 OAuth 的代币由个人连接的所有人按键。
+    # 被存储 OAuth 的令牌由个人连接的所有人按键。
     assert oauth_owners == ["alice"]
     deployment_manager.assert_not_called()
 

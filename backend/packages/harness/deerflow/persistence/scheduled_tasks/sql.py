@@ -363,9 +363,7 @@ class ScheduledTaskRepository:
         async with self._sf() as session:
             quota_transition = False
             if updates.get("status") in LIVE_TASK_STATUSES:
-                # 只读出处， 没有 ORM 身份图快照。
-                # 在母锁之前先获取所有者 mutex,
-                # 从而创建并终止激活共享一个录取命令。
+                # 只读出处， 没有 ORM 身份图快照。 在母锁之前先获取所有者 mutex, 从而创建并终止激活共享一个受理命令。
                 origin = await session.scalar(select(ScheduledTaskRow.origin_thread_id).where(ScheduledTaskRow.id == task_id, ScheduledTaskRow.user_id == user_id))
                 if origin is not None:
                     await self._serialize_owner_quota(session, user_id)
@@ -403,9 +401,7 @@ class ScheduledTaskRepository:
                     raise ActiveScheduledTaskMutationConflict(active_status)
             for key, value in updates.items():
                 if hasattr(row, key):
-                    # 呼叫者以序列式 ``_row_to_dict`` 回
-                    # 传时间戳 PATCH 路由回传),再用一个间隔任务
-                    # ' ``next_run_at``,不变。绑定日期。
+                    # 调用方以序列式 ``_row_to_dict`` 回传时间戳 PATCH 路由回传),再用一个间隔任务 ' ``next_run_at``,不变。绑定日期。
                     setattr(row, key, _coerce_datetime(value) if key in _TIMESTAMP_KEYS else value)
             if moves_boundary:
                 row.unmet_streak_after_seq = row.last_occurrence_seq
@@ -601,10 +597,7 @@ class ScheduledTaskRepository:
                     await session.commit()
                     return True
             if protect_terminal and (row.status in TERMINAL_TASK_STATUSES or (occurrence is not None and occurrence.status in TERMINAL_RUN_STATUSES)):
-                # 快速运行可以在启动路径写入之前
-                # handle_run_completion 完成 `once`
-                # 任务。 Cron 父母即使在完成后仍然
-                # 可以继续运行，因此也保护终端发生状态/反应。
+                # 快速运行可以在启动路径写入之前 handle_run_completion 完成 `once` 任务。 Cron 父任务即使在完成后仍然可以继续运行，因此也保护终端发生状态/反应。
                 pass
             else:
                 # 一次关于任务的审判主持人暂停了， 保持暂停的理由。
@@ -626,7 +619,7 @@ class ScheduledTaskRepository:
             # 因此这里的租赁是较新的要求 e.g。
             # 传票人声称一项任务已经到期， 在此之前将提
             # 前进行。 清除它将会使该要求成为要求的。
-            # 被录取失败了只能"运行"
+            # 被受理失败了只能"运行"
             row.updated_at = datetime.now(UTC)
             await session.commit()
             return True
@@ -1070,10 +1063,8 @@ class ScheduledTaskRepository:
                 if candidate is not None and candidate.status in {"pending", "running"}:
                     if _lease_is_alive(candidate.lease_expires_at, now=now, grace_seconds=lease_grace_seconds):
                         continue
-                    # 运行接管将持续 RunRow 进行自身短数事务的
-                    # 预测。它的发生预测可能一直持续到
-                    # reconcile_active_runs 运行，因此，这一
-                    # 传票可以推迟家长，让下一次民意测验完成任务记账。
+                    # 运行接管将持续 RunRow 进行自身短数事务的预测。它的发生预测可能一直持续到 reconcile_active_runs 运行，因此，这一传票可以推迟父任务，
+                    # 让下一次民意测验完成任务记账。
                     claimed = await self._run_repository.claim_for_takeover(
                         candidate.run_id,
                         grace_seconds=lease_grace_seconds,
@@ -1099,9 +1090,7 @@ class ScheduledTaskRepository:
                 # 导致我们基于更旧的运行进行最终的筛选。
                 run_row = await self._fetch_latest_run(session, task.id)
                 if await self._has_active_occurrence(session, task.id):
-                    # 任何现场发生，无论是否顺序发生，都是最新入场
-                    # reconcile_active_runs,一旦其
-                    # 耐久跑道消失，下一通通过就结束了，父母就将结束。
+                    # 任何现场发生，无论是否顺序发生，都是最新入场 reconcile_active_runs,一旦其耐久跑道消失，下一通通过就结束了，父运行就将结束。
                     continue
                 if run_row is not None and not can_project(task, run_row):
                     # 与其它父母写作时相同的资格规则。

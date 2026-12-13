@@ -1,0 +1,344 @@
+"use client";
+
+import { ArrowRight, Route, Search } from "lucide-react";
+import { useState, useEffect } from "react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { directoryApi } from "@/core/organization/directory";
+
+import { Versions, Policy } from "./policy";
+import { SampleManager } from "./samples";
+import {
+  label,
+  percent,
+  statusNames,
+  versionName,
+  type State,
+  type Trial,
+  type Props,
+} from "./types";
+
+const tabs = [
+  "调度测试",
+  "能力目录",
+  "训练样本",
+  "模型版本",
+  "调度记录",
+  "策略设置",
+] as const;
+type Tab = (typeof tabs)[number];
+function Preview({
+  state,
+  correct,
+}: {
+  state: State;
+  correct: (id: string, skill: string, question: string) => void;
+}) {
+  const [text, input] = useState("");
+  const [result, render] = useState<Trial>();
+  const [error, fail] = useState("");
+  const [running, pending] = useState(false);
+  async function preview() {
+    pending(true);
+    fail("");
+    render(undefined);
+    try {
+      render(
+        await directoryApi<Trial>("dispatch/preview", "POST", {
+          question: text.trim(),
+        }),
+      );
+    } catch (e) {
+      fail(e instanceof Error ? e.message : "试问失败");
+    } finally {
+      pending(false);
+    }
+  }
+  return (
+    <section className="space-y-4">
+      <div>
+        <h2 className="font-semibold">试问一句，查看匹配路径</h2>
+        <p className="text-muted-foreground mt-1 text-xs">
+          按当前账号可用范围独立测试，忽略自动调度开关。不会访问外部数据、调用付费模型或写入聊天记录。
+        </p>
+      </div>
+      <form
+        className="flex flex-wrap gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void preview();
+        }}
+      >
+        <Input
+          className="min-w-48 flex-1"
+          aria-label="试问内容"
+          placeholder="例如，生成 2026 年上半年各公司薪酬报告"
+          value={text}
+          maxLength={2000}
+          disabled={running}
+          onChange={(e) => {
+            input(e.target.value);
+            render(undefined);
+          }}
+        />
+        <Button type="submit" disabled={!text.trim() || running}>
+          <Search />
+          {running ? "匹配中…" : "测试调度"}
+        </Button>
+      </form>
+      {error && (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      )}
+      {result && (
+        <div className="space-y-4 rounded-xl border p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span>{statusNames[result.state]}</span>
+            <ArrowRight size={16} />
+            <strong>{label(state, result.agent, result.skill)}</strong>
+            <span className="text-muted-foreground">
+              {percent(result.score)} 匹配分
+            </span>
+          </div>
+          <p className="text-muted-foreground text-xs">
+            {[
+              result.intent,
+              result.period,
+              result.company,
+              versionName(result.version),
+              "来源候选 " + result.sources.length + " 项",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          {result.candidates.map((c) => (
+            <div
+              key={c.id}
+              className="grid grid-cols-[minmax(5rem,1fr)_2fr_3rem] items-center gap-3"
+            >
+              <span className="truncate">{c.name}</span>
+              <div className="bg-muted h-2 overflow-hidden rounded-full">
+                <div
+                  className="h-full bg-teal-600"
+                  style={{ width: percent(c.score) }}
+                />
+              </div>
+              <span>{percent(c.score)}</span>
+            </div>
+          ))}
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => correct(result.agent, result.skill, text)}
+          >
+            标注正确去向
+          </Button>
+        </div>
+      )}
+      <p className="text-muted-foreground text-xs">
+        分数反映匹配程度。置信度不足时沿用原入口，技能难以区分时要求补充信息。手动选择的智能体和技能优先。
+      </p>
+    </section>
+  );
+}
+
+export function DispatchConsole() {
+  const [state, setState] = useState<State>();
+  const [tab, select] = useState<Tab>("调度测试");
+  const [error, fail] = useState("");
+  const [busy, pending] = useState(false);
+  const [prefill, fill] = useState({ agent_id: "", skill: "", question: "" });
+  function correct(agent_id: string, skill: string, question: string) {
+    fill({ agent_id, skill, question });
+    select("训练样本");
+  }
+  useEffect(() => {
+    const stop = new AbortController();
+    void directoryApi<State>("dispatch", "GET", undefined, stop.signal)
+      .then((s) => {
+        if (!stop.signal.aborted) setState(s);
+      })
+      .catch((e: unknown) => {
+        if (!stop.signal.aborted)
+          fail(e instanceof Error ? e.message : "加载失败");
+      });
+    return () => stop.abort();
+  }, []);
+  const save: Props["save"] = async (path, body, method = "POST") => {
+    if (busy) return false;
+    pending(true);
+    fail("");
+    try {
+      if (path) await directoryApi("dispatch/" + path, method, body);
+      setState(await directoryApi<State>("dispatch"));
+      if (path)
+        toast.success(
+          path === "train" ? "训练完成，请核对验证集结果后启用" : "配置已更新",
+        );
+      return true;
+    } catch (e) {
+      fail(e instanceof Error ? e.message : "操作失败，请刷新确认");
+      return false;
+    } finally {
+      pending(false);
+    }
+  };
+  return (
+    <div className="space-y-5 text-sm">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="flex items-center gap-2 text-xl font-semibold">
+            <Route size={22} />
+            智能调度中心
+          </h1>
+          <p className="text-muted-foreground mt-1">
+            按应用权限选择智能体，再选择本轮需要的技能
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          disabled={busy}
+          size="sm"
+          onClick={() => void save("")}
+        >
+          刷新
+        </Button>
+      </header>
+      {error && (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      )}
+      {state ? (
+        <>
+          <div className="bg-muted/40 grid grid-cols-2 gap-4 rounded-xl border p-4 md:grid-cols-4">
+            {[
+              ["自动调度", state.settings.enabled ? "已开启" : "已关闭"],
+              ["当前模型", versionName(state.active)],
+              [
+                "可用智能体 / 技能绑定",
+                state.agents.length +
+                  " / " +
+                  state.agents.reduce(
+                    (n, a) => n + Object.keys(a.skills).length,
+                    0,
+                  ),
+              ],
+              ["待审核样本", state.samples.filter((s) => !s.approved).length],
+            ].map(([title, value]) => (
+              <div key={title}>
+                <p className="text-muted-foreground text-xs">{title}</p>
+                <strong className="mt-1 block text-base">{value}</strong>
+              </div>
+            ))}
+          </div>
+          <nav
+            aria-label="调度功能"
+            className="flex flex-wrap gap-1 border-b pb-2"
+          >
+            {tabs.map((t) => (
+              <Button
+                disabled={busy}
+                key={t}
+                size="sm"
+                variant={tab === t ? "secondary" : "ghost"}
+                aria-pressed={tab === t}
+                onClick={() => {
+                  if (t === "训练样本")
+                    fill({ agent_id: "", skill: "", question: "" });
+                  select(t);
+                }}
+              >
+                {t}
+              </Button>
+            ))}
+          </nav>
+          {!state.agents.length && (
+            <p className="text-muted-foreground">
+              当前没有可调度的智能体。请核对应用成员、角色、智能体分配和自动调度设置。
+            </p>
+          )}
+          {tab === "调度测试" && <Preview state={state} correct={correct} />}
+          {tab === "能力目录" && (
+            <div className="grid gap-3 xl:grid-cols-2">
+              {state.agents.map((a) => (
+                <section className="space-y-2 rounded-xl border p-4" key={a.id}>
+                  <h3 className="font-semibold">{a.name}</h3>
+                  <p className="text-muted-foreground text-xs break-words">
+                    {a.description}
+                  </p>
+                  {Object.entries(a.skills).map(([name, desc]) => (
+                    <details key={name} className="border-t pt-2">
+                      <summary className="cursor-pointer break-all">
+                        {name}
+                      </summary>
+                      <p className="text-muted-foreground py-2">{desc}</p>
+                    </details>
+                  ))}
+                  {!Object.keys(a.skills).length && <p>未绑定可用技能</p>}
+                </section>
+              ))}
+            </div>
+          )}
+          {tab === "训练样本" && (
+            <SampleManager
+              state={state}
+              busy={busy}
+              save={save}
+              initial={prefill}
+            />
+          )}
+          {tab === "模型版本" && (
+            <Versions state={state} busy={busy} save={save} />
+          )}
+          {tab === "策略设置" && (
+            <Policy
+              key={state.revision}
+              state={state}
+              busy={busy}
+              save={save}
+            />
+          )}
+          {tab === "调度记录" && (
+            <section>
+              <p className="text-muted-foreground pb-3 text-xs">
+                最近 100
+                次分配。不保存原提问或回答，纠正时请填写脱敏后的代表问法。
+              </p>
+              {!state.events.length && <p>尚无调度记录</p>}
+              {state.events.map((e, i) => (
+                <div
+                  className="flex flex-wrap items-center justify-between gap-2 border-t py-3"
+                  key={i}
+                >
+                  <div>
+                    <strong>{label(state, e.agent_id, e.skill)}</strong>
+                    <p className="text-muted-foreground text-xs">
+                      {new Date(e.created_at).toLocaleString()} ·{" "}
+                      {versionName(e.version)}
+                    </p>
+                  </div>
+                  <span>
+                    {statusNames[e.state]} · {percent(e.score)}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => correct(e.agent_id, e.skill, "")}
+                  >
+                    纠正
+                  </Button>
+                </div>
+              ))}
+            </section>
+          )}
+        </>
+      ) : (
+        !error && <p role="status">正在加载可用能力…</p>
+      )}
+    </div>
+  );
+}

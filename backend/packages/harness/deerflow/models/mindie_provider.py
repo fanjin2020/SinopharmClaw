@@ -162,8 +162,7 @@ def _parse_xml_tool_call_to_dict(content: str) -> tuple[str, list[dict]]:
             key = html.unescape(param_match.group(1).strip())
             raw_value = html.unescape(param_match.group(2).strip())
 
-            # 试图将弦值去序列化为原生 Python
-            # 类型以满足下游 Pydantic 验证。
+            # 试图将字符串值去序列化为原生 Python 类型以满足下游 Pydantic 验证。
             parsed_value = raw_value
             if raw_value.startswith(("[", "{")) or raw_value in ("true", "false", "null") or _JSON_NUMBER_RE.fullmatch(raw_value):
                 try:

@@ -108,10 +108,8 @@ def build_context_headers_interceptor(extensions_config: ExtensionsConfig) -> An
         if context_headers is None or not context_headers.enabled or not context_headers.headers:
             continue
         if server_config.type not in ("sse", "http"):
-            # astdio服务器没有 HTTP 头:集合的stdio
-            # 路径向前重写头像调用元，从不给运输头像，因此证书不会去任
-            # 何地方，同时否认仍然为没有秘密的跑跑发射错误。
-            # Warn-and-skip matchs user_auth.
+            # astdio服务器没有 HTTP 头:集合的stdio 路径向前重写头像调用元，从不给运输头像，因此证书不会去任何地方，同时否认仍然为没有密钥的跑跑发射错误。 Warn-and-skip
+            # matchs user_auth.
             logger.warning(
                 "MCP server '%s' declares headers_from_context but uses the '%s' transport; request-scoped headers only apply to 'sse'/'http' servers — ignoring headers_from_context for this server",
                 server_name,
@@ -119,11 +117,8 @@ def build_context_headers_interceptor(extensions_config: ExtensionsConfig) -> An
             )
             continue
         if server_config.task_toolsets:
-            # 提交持久任务发生在智能体运行中，并带有请求的秘密。
-            # 后期状态/取消投票没有，因为任务运行时在结束很
-            # 久后就驱动了它们。 这些呼叫故意跳过这个拦截器(
-            # 见 McpTaskToolCaller ),所以
-            # 背景的一半使用配置凭据，包括 user_auth
+            # 提交持久任务发生在智能体运行中，并带有请求的密钥。 后期状态/取消投票没有，因为任务运行时在结束很久后就驱动了它们。 这些呼叫故意跳过这个拦截器( 见 McpTaskToolCaller
+            # ),所以背景的一半使用配置凭据，包括 user_auth
             # 由顽固的任务拥有者选择。
             logger.warning(
                 "MCP server '%s' declares both headers_from_context and task_toolsets; background task status/cancel polls run outside an Agent run and will use configured credentials instead of the per-request headers",
@@ -156,10 +151,7 @@ def build_context_headers_interceptor(extensions_config: ExtensionsConfig) -> An
             # 将全部值输入到其断线和白空格的例外信息中，
             # ToolErrorHandlingMiddleware 复制到
             # 一个可显示模式 ToolMessage 设置( P)
-            # 即时的秘密，即检查点和痕迹，无论在哪里，
-            # 这个模块都承诺永远不会去。无论怎样，总是
-            # 否认 on_missing钥匙在，所以回
-            # 到发现证将默默地管理这个租户的电话在共享
+            # 即时的密钥，即检查点和痕迹，无论在哪里， 这个模块都承诺永远不会去。无论怎样，总是否认 on_missing钥匙在，所以回到发现证将默默地管理这个租户的调用在共享
             # authority.
             reason = illegal_header_value_reason(value)
             if reason is not None:
@@ -189,9 +181,7 @@ def build_context_headers_interceptor(extensions_config: ExtensionsConfig) -> An
                 request.server_name,
                 missing_keys,
             )
-            # 只有配置的 *key names * 被浮出水面
-            # ——它们已经活在了配置文件中，因此这泄露了操作员没
-            # 有记录到的任何信息，同时告诉呼叫者确切发送什么。
+            # 只有配置的 *key names * 被浮出水面 ——它们已经活在了配置文件中，因此这泄露了操作员没有记录到的任何信息，同时告诉调用方确切发送什么。
             raise ToolException(f"MCP server '{request.server_name}' needs request-scoped credential(s) {missing_keys}. Send them in config.context.secrets, or set this server's headers_from_context.on_missing to 'passthrough'.")
 
         if not resolved:

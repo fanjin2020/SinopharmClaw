@@ -143,8 +143,7 @@ class SubagentRuntime:
         async with self._lifecycle_lock:
             if not self._batch_started:
                 return
-            # 立刻隐藏提交者，但保持这一生命周期操作
-            # 的活性，直到拥有的工人实际上完成停止。
+            # 立刻隐藏提交者，但保持这一生命周期操作的活性，直到拥有的后台任务实际上完成停止。
             self._batch_started = False
             stop_task = asyncio.create_task(service.stop(), name="subagent-runtime-batch-stop")
             cancellation: asyncio.CancelledError | None = None

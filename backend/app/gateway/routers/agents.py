@@ -48,9 +48,7 @@ AGENT_NAME_PATTERN = re.compile(r"^[A-Za-z0-9-]+$")
 
 ReasoningEffort = Literal["low", "medium", "high"]
 
-# 字段上带有自定义智能体的每代理模型行为(问题#4336)
-# ,由创建/更新请求机构及响应共享，因此三个被锁
-# 入了 ``model`` 取出剖面。上方取出休息层。
+# 以下字段控制单个智能体使用的模型和推理参数。
 _MODEL_BEHAVIOR_FIELDS = ("model", "model_settings", "thinking_enabled", "reasoning_effort")
 
 
@@ -458,9 +456,7 @@ async def check_agent_name(name: str, request: Request) -> dict:
     if assigned_agent_id(normalized):
         return {"available": False, "name": normalized}
 
-    # 可用性由活动后端定义，并保持与创建()冲突规则(文件:per-user
-    # 或legs dir;db: a rain)一致。 存在
-    # ()探测器是文件系统 IO / a DB 回程，所以不要绕行。
+    # 以当前启用的存储后端判断智能体是否存在，确保创建和查询规则一致。
     def _exists() -> bool:
         return get_agent_store().exists(normalized, user_id=user_id)
 
@@ -628,7 +624,7 @@ async def get_agent(name: str, request: Request) -> AgentResponse:
     can_manage = await _is_assignment_admin(request)
 
     def _get() -> AgentResponse:
-        # 工人线程:配置读取+ SOUL 读取必须远离事件循环。
+        # 在工作线程读取配置和 SOUL.md，避免磁盘访问阻塞异步请求。
         if assigned_agent_id(name):
             agent_cfg = load_runnable_agent_config(name, user_id=user_id)
             return _assigned_response(agent_cfg, request, {})
@@ -718,18 +714,11 @@ async def update_agent(name: str, body: AgentUpdateRequest, request: Request) ->
         raise HTTPException(status_code=500, detail="Failed to update agent")
 
     def _is_legacy_only_layout() -> bool:
-        # 进口商 DB 保留了遗留的源文件供回滚，
-        # 它们不说对活动定义 SQL 的所有权。
+        # 迁移至数据库后保留的旧文件用于回滚，不能据此判断当前智能体仍然存在。
         if not isinstance(get_agent_store(), FileAgentStore):
             return False
-        # 要求 config.yaml,而非赤裸的目录存在——一个
-        # 每个用户智能体目录只能包含 memory.json (在
-        # 这条路由被调用之前，首次用共享的遗产智能体写出).
-        # bare.sexist ()会错过这个案例，让这个倒入一个全
-        # 新的默默叉 config.yaml / SOUL.md.
-        # 输入只存储的目录，而不是屏蔽(镜像
-        # resolve_agent_dir 的守护，参见 #3390)
-        # 。存储分辨率和文件系统探测器都运行出事件循环。
+        # 检查具体配置文件，避免把仅存放个人记忆的目录误认为智能体。
+        # 创建时允许复用只有记忆文件的目录。
         paths = get_paths()
         agent_dir = paths.user_agent_dir(user_id, name)
         legacy_dir = paths.agent_dir(name)
@@ -745,9 +734,8 @@ async def update_agent(name: str, body: AgentUpdateRequest, request: Request) ->
         _validate_model_exists(body.model)
 
     try:
-        # 如果任何配置字段更改了使用 model_fields_set,
-        # 则更新配置，以区分"字段省略"和"明确设置为 null ".
-        # 这对技能至关重要，因为 None 意味着"继承全部"(不是"不改变").
+        # 仅更新请求中明确提供的字段，区分未提交与主动清空。
+        # 技能字段显式设为 None 表示继承全部已启用且授权的技能。
         fields_set = body.model_fields_set
         config_changed = bool(
             fields_set
@@ -777,7 +765,7 @@ async def update_agent(name: str, body: AgentUpdateRequest, request: Request) ->
             if "database_follow_up_context" in fields_set:
                 updated["database_follow_up_context"] = body.database_follow_up_context
 
-            # 技能: None =继承所有， []=无技能， ["a""b"]=白名单
+            # 传入空列表会禁用全部技能。非空列表只允许其中列出的技能。
             if "skills" in fields_set:
                 new_skills = body.skills
             else:
@@ -785,29 +773,21 @@ async def update_agent(name: str, body: AgentUpdateRequest, request: Request) ->
             if new_skills is not None:
                 updated["skills"] = new_skills
 
-            # allowed_subagents: None =全部， []=硬否定，列表=白名单。
+            # 子智能体清单同样区分默认继承、全部禁用与按名称授权。
             new_allowed_subagents = body.allowed_subagents if "allowed_subagents" in fields_set else agent_cfg.allowed_subagents
             if new_allowed_subagents is not None:
                 updated["allowed_subagents"] = new_allowed_subagents
 
-            # 型号 / model_settings / thinking_enabled / reasoning_effort:
-            # 使用明确设置的请求字段，否则保
-            # 留了现有的值(问题#4336)。
+            # 模型、采样参数、思考模式和推理强度按字段单独合并。
+            # 请求未提供的选项继续使用原值。
             _apply_model_behavior(updated, body, existing=agent_cfg)
 
-            # 向前推移每个顶级 AgentConfig 字段，这条路由不管
-            # 理(目前 ``github:``,加上未来添加到:类中的任何字
-            # 段: `AgentConfig`. ) 被套用
-            # ``update_agent`` 的工具使用相同的帮助器，因此操作员编辑了
-            # 从网络 UI 中智能体描述，不会默地将手写出的一个字段剥去。
-            # ``github:`` 装订——否
-            # 则，下一份 Webhook 交货无法
-            # 在登记处找到智能体，而且无声无息。
+            # 保留本接口没有编辑的其他配置，防止局部保存意外清除已有绑定。
+            # 例如丢失代码仓库绑定会导致后续事件无法定位目标智能体。
             for key, value in preserve_non_managed_fields(agent_cfg, new_tool_groups=new_tool_groups).items():
                 updated.setdefault(key, value)
 
-        # 坚持配置( 当更改) 和/或灵魂( 当提供) 脱离事件
-        # 循环。 无更改 PATCH 将不执行， 并重读当前状态。
+        # 在工作线程写入发生变化的配置和用户提交的 SOUL.md。
         if updated is not None or body.soul is not None:
 
             def _update_agent() -> None:
@@ -864,9 +844,7 @@ async def get_user_profile(request: Request) -> UserProfileResponse:
     _require_agents_api_enabled()
     user_id = get_effective_user_id()
 
-    # 路径分辨率 ``get_paths()`` 懒散地构建
-    # 绝对路径， Stat/ read 属于文件系统工作。
-    # 使它们与此路由器中的其他处理器一样， 远离事件循环。
+    # 解析绝对路径和检查文件状态都会访问磁盘，应在工作线程完成。
     def _read_profile() -> str | None:
         user_md_path = get_paths().user_md_file(user_id)
         if not user_md_path.exists():
@@ -909,9 +887,7 @@ async def update_user_profile(body: UserProfileUpdateRequest, request: Request) 
     def _write_profile() -> Path:
         user_md_path = get_paths().user_md_file(user_id)
         user_md_path.parent.mkdir(parents=True, exist_ok=True)
-        # 新行="将所提交的文本逐字记录。默认文本写作会将
-        # 其 LF 在Windows上变为 CRLF,因
-        # 此磁盘上的字节不再匹配这个端点接受并返回的内容。
+        # 按提交时的原始换行写入，防止 Windows 自动转换换行符后影响版本比较。
         user_md_path.write_text(body.content, encoding="utf-8", newline="")
         return user_md_path
 
@@ -947,8 +923,7 @@ async def delete_agent(name: str, request: Request) -> None:
     user_id = get_effective_user_id()
 
     try:
-        # 关闭事件回路:解析存储+取消_删除_取消-在成功
-        # get_agent_store /记忆管理器确实屏蔽了配置和 FS I/O).
+        # 删除前取消现有任务，成功后再次清理并发启动的任务，避免任务继续使用已删除的智能体。
         outcome = await run_drained_write("Delete agent", _delete_agent_with_memory_cancel, (), name, user_id)
     except Exception as e:
         logger.error(f"Failed to delete agent '{name}': {e}", exc_info=True)

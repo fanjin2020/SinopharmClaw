@@ -159,7 +159,7 @@ class SkillMutationRuntime:
 
     @contextmanager
     def writer(self, storage, names):
-        # 呼叫者已经拥有投影/用户的警卫，在一个工人身上。
+        # 调用方已经拥有投影/用户的警卫，在一个后台任务身上。
         self.ensure_readable(storage)
         for name in names:
             digest, enabled, exists = self.state(storage, name)

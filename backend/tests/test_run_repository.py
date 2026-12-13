@@ -986,8 +986,7 @@ class TestRunRepository:
 
         # 键盘重置解决通过终端行幂等性冲突，在清
         # 理了本地记录后，在对等点和所有者上解析。
-        # 追踪前会跑:重试键不会战胜已
-        # 经活跃在同一工人身上的另跑。
+        # 追踪前会跑:重试键不会战胜已经活跃在同一后台任务身上的另跑。
         for manager in (peer, owner):
             retried = await manager.create_or_reject("thread-T", user_id="user-1", idempotency_key="mcp-task:task-1:1:0")
             assert retried.run_id == first.run_id
@@ -1187,7 +1186,7 @@ class TestRunRepository:
 
         repo = await _make_repo(tmp_path)
 
-        # 种子是另一个工人拥有的活跑，租期仍然有效。
+        # 种子是另一个后台任务拥有的活跑，租期仍然有效。
         # 租赁值被存储为 ISO; SQLite 将其回读为
         # tz-naive date time——正是触发bug的形状。
         valid_lease = (datetime.now(UTC) + timedelta(seconds=30)).isoformat()

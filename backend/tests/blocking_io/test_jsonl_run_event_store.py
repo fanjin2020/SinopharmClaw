@@ -67,8 +67,7 @@ async def test_jsonl_run_event_store_async_api_does_not_block_event_loop(tmp_pat
     assert duplicate == singleton
 
     # 原文为: list_messages / list_events / list_messages_by_run / count_messages.
-    # list_events 既无，也无 event_types 过滤器， 这样
-    # 过滤分支会运行到后面 _read_run_events' 文件系统 IO.
+    # list_events 既无，也无 event_types 过滤器， 这样过滤分支会运行到后面 _read_run_events' 文件系统 I/O.
     assert isinstance(await store.list_messages("t1"), list)
     assert isinstance(await store.list_events("t1", "r1"), list)
     assert isinstance(await store.list_events("t1", "r1", event_types=["message"]), list)

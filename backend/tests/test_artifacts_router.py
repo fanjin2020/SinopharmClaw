@@ -1367,8 +1367,7 @@ def _capture_resolved_user_id(monkeypatch, tmp_path) -> dict:
 
 
 def test_get_artifact_scopes_to_trusted_owner_header(tmp_path, monkeypatch) -> None:
-    # 内部打电话者为业主代理，必须解决该业
-    # 主储存下的产物，而不是合成内部用户。
+    # 内部调用者为业主代理，必须解决该业主储存下的产物，而不是合成内部用户。
     seen = _capture_resolved_user_id(monkeypatch, tmp_path)
     request = _make_internal_request("owner-123")
 
@@ -1378,10 +1377,8 @@ def test_get_artifact_scopes_to_trusted_owner_header(tmp_path, monkeypatch) -> N
 
 
 def test_get_artifact_normalizes_raw_owner_id_from_trusted_header(tmp_path, monkeypatch) -> None:
-    # 被信任的"头"搭载了原始平台所有者ID(通道工人发送它未卫生。见
-    # ChannelManager. _owner_headers),同时运行文件活在
-    # make_safe_user_id 桶下——所以一个有外出字符的"生"
-    # ID[A-Za-z0-9_-]必须决心去正版的"活"桶，而不是生"活地".
+    # 被信任的"头"搭载了原始平台所有者ID(通道工作进程发送它未卫生。见 ChannelManager. _owner_headers),同时运行文件活在 make_safe_user_id
+    # 桶下——所以一个有外出字符的"生" ID[A-Za-z0-9_-]必须决心去正版的"活"桶，而不是生"活地".
     seen = _capture_resolved_user_id(monkeypatch, tmp_path)
     raw_owner = "ou_7d8a.6e6d@example:id"
     request = _make_internal_request(raw_owner)
@@ -1404,8 +1401,7 @@ def test_get_artifact_without_owner_header_falls_back_to_effective_user(tmp_path
 
 
 def test_get_artifact_ignores_owner_header_for_non_internal_caller(tmp_path, monkeypatch) -> None:
-    # 拥有者头头只信任内部呼叫者。携带它的
-    # 普通用户必须不能读取另一个用户的存储。
+    # 拥有者头头只信任内部调用方。携带它的普通用户必须不能读取另一个用户的存储。
     seen = _capture_resolved_user_id(monkeypatch, tmp_path)
     request = _make_internal_request("owner-123", system_role="user")
 

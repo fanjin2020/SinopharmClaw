@@ -598,10 +598,8 @@ class TestEnvPolicy:
             "POSTGRES_DSN",
             "CONN_STR",
             "GH_PAT",
-            # 连接字符串已经在上面被封堵的服务的密码 vars。 这些密码没有
-            # KEY/SECRET/TOKEN/PASSWORD/PASSWD 下弦和
-            # 被子 ``*PWD*`` / ``*AUTH*`` 模式将剥去良性黄
-            # 花(``PWD``, ``OLDPWD``),所以他们需要准确的条目。
+            # 连接字符串已经在上面被封堵的服务的密码 vars。 这些密码没有 KEY/SECRET/TOKEN/PASSWORD/PASSWD 下字符串和被子 ``*PWD*`` /
+            # ``*AUTH*`` 模式将剥去良性黄花(``PWD``, ``OLDPWD``),所以他们需要准确的条目。
             "MYSQL_PWD",  # 直接由 mysql / libmysql 客户端读取
             "REDISCLI_AUTH",  # 直接由 redis- cli 读取
             "REDIS_AUTH",
@@ -772,9 +770,7 @@ class TestRequiredSecretsParsing:
         from deerflow.skills.parser import parse_skill_file
         from deerflow.skills.types import SkillCategory
 
-        # 需要的重复是*在*可选的:仍需要保密，
-        # 否则，不须保密的呼叫者就永远不会得到
-        # 一个不保密的诊断(问题#7568)。
+        # 需要的重复是*在*可选的:仍需要保密， 否则，不须保密的调用方就永远不会得到一个不保密的诊断(问题#7568)。
         skill_file = self._write_skill(
             tmp_path,
             "name: erp-report\ndescription: d\nrequired-secrets:\n  - name: ERP_TOKEN\n    optional: true\n  - ERP_TOKEN\n  - name: OTHER_TOKEN\n    optional: true",
@@ -863,8 +859,7 @@ class TestSecretCarrier:
 
         config = build_run_config("thread-1", {"context": {"secrets": {"ERP_TOKEN": "v"}}}, None)
         assert config["context"]["secrets"] == {"ERP_TOKEN": "v"}
-        # 秘密永远不能被镜像成可塑(它留
-        # 下了读者和一些追踪后端的表面).
+        # 密钥永远不能被镜像成可塑(它留下了读者和一些追踪后端的表面).
         assert "secrets" not in config.get("configurable", {})
 
     def test_runtime_context_carries_secrets(self):
@@ -1031,7 +1026,7 @@ class TestActivationBindsSecrets:
         self._activate(tmp_path, monkeypatch, skill, context)
 
         injected = read_active_secrets(context)
-        assert injected == {"MEMOS_API_KEY": "caller-per-user-key"}  # 已输入呼叫者的值
+        assert injected == {"MEMOS_API_KEY": "caller-per-user-key"}  # 已输入调用方的值
 
         # 子进程内存获得呼叫器的值。主机的值被擦除。
         env = build_sandbox_env(injected)
@@ -1166,7 +1161,7 @@ class TestActivationBindsSecrets:
         )
         assert read_active_secrets(context) == {"ERP_TOKEN": "tok-1"}
 
-        # 转二:呼叫者省略 ERP_TOKEN ~ 先前的数值已清除，设置为空(不是 stale).
+        # 转二:调用方省略 ERP_TOKEN ~ 先前的数值已清除，设置为空(不是 stale).
         context2 = {"secrets": {}}
         mw_inst.wrap_model_call(
             ModelRequest(
@@ -1721,7 +1716,7 @@ class TestLeakSurfaces:
         config = {"context": {"secrets": {"ERP_TOKEN": _SECRET}}, "metadata": {}}
         meta.inject_langfuse_metadata(config, thread_id="t", user_id="u", model_name="m")
         assert _SECRET not in str(config["metadata"])
-        # 秘密从未被映射成可以想象的
+        # 密钥从未被映射成可以想象的
         assert _SECRET not in str(config.get("configurable", {}))
 
     def test_redact_helper_strips_secret_keys(self):
@@ -1747,9 +1742,7 @@ class TestLeakSurfaces:
         assert _SECRET not in str(redacted)
 
     def test_redact_config_secrets_strips_from_persisted_config(self):
-        # 运行记录的持久性+运行 API 与原始请求配置
-        # 相呼应。存储/处理的复制件不得携带秘密(验证器
-        # 阻断器),而用于驱动运行的活配置则保留了它们。
+        # 运行记录的持久性+运行 API 与原始请求配置相呼应。存储/处理的复制件不得携带密钥(验证器阻断器),而用于驱动运行的活配置则保留了它们。
         from deerflow.runtime.secret_context import SKILL_TOOL_POLICY_DECISION_CONTEXT_KEY, redact_config_secrets
 
         config = {
@@ -1779,7 +1772,7 @@ class TestLeakSurfaces:
         assert redacted["context"]["model_name"] == "m"
         assert "secrets" not in redacted["context"]
         assert SKILL_TOOL_POLICY_DECISION_CONTEXT_KEY not in redacted["context"]
-        # 原始内容未被触及( live config 仍然有秘密)。
+        # 原始内容未被触及( live config 仍然有密钥)。
         assert config["context"]["secrets"] == {
             "ERP_TOKEN": _SECRET,
             "nested": {"secondary": _SECRET},

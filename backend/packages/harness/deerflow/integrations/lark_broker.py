@@ -40,25 +40,20 @@ logger = logging.getLogger(__name__)
 
 # 环回线合同
 
-# 接通沙箱和经纪人侧车服务共享了Pod网络名片空间，因此
-# shim通过回回路到达经纪人。 接通端口被固定并注入到沙
-# 箱为 DEERFLOW_LARK_BROKER_URL.
+# 接通沙箱和代理服务侧车服务共享了Pod网络名片空间，因此 shim通过回回路到达代理服务。 接通端口被固定并注入到沙箱为 DEERFLOW_LARK_BROKER_URL.
 LARK_BROKER_DEFAULT_HOST = "127.0.0.1"
 LARK_BROKER_DEFAULT_PORT = 8788
 LARK_BROKER_URL_ENV = "DEERFLOW_LARK_BROKER_URL"
 LARK_BROKER_EXEC_PATH = "/v1/exec"
 LARK_BROKER_HEALTH_PATH = "/v1/health"
 
-# 守卫被打得如此地折腾沙箱无法让经纪人疲惫不堪
+# 守卫被打得如此地折腾沙箱无法让代理服务疲惫不堪
 LARK_BROKER_MAX_REQUEST_BYTES = 1 * 1024 * 1024
 LARK_BROKER_MAX_OUTPUT_BYTES = 4 * 1024 * 1024
 LARK_BROKER_DEFAULT_TIMEOUT_SECONDS = 120
 LARK_BROKER_MAX_CONCURRENCY = 8
-# 连接套接字超时。 Threading HTTPServer
-# 生成了 a 会话每条连接， 因此如果没有这个沙箱就可以宣布一个
-# 大内容- Length, 并且永远不发送尸体， 停车 a 会
-# 话。 将读取的读取的慢/ stuck 客户端锁定在会话中。 (
-# 仅循环， 所以这个只守护沙箱， 防止绑取自己的经纪人。 )
+# 连接套接字超时。 Threading HTTPServer 生成了 a 会话每条连接， 因此如果没有这个沙箱就可以宣布一个大内容- Length, 并且永远不发送尸体， 停车 a 会话。
+# 将读取的读取的慢/ stuck 客户端锁定在会话中。 ( 仅循环， 所以这个只守护沙箱， 防止绑取自己的代理服务。 )
 LARK_BROKER_SOCKET_TIMEOUT_SECONDS = 30
 
 # 下方的子命令拒绝列表可选 env knob( comma- septembered)。
@@ -87,9 +82,8 @@ LARK_BROKER_DENY_SUBCOMMANDS_ENV = "DEERFLOW_LARK_BROKER_DENY_SUBCOMMANDS"
 # 对兄弟的搜索会失败。 安装dir是一个稳定的，共享的上架，
 # 因此绝对路径在写它和读它时的沙箱的内装箱中都是有效的。
 #
-# 两本剧本都保存在这里，作为真实的单一出处，由经纪人图像所建的镜像通过
-# ``install_shim`` 来取出，与 ``LARK_CLI_SANDBOX_LAUNCHER_SCRIPT``
-# 图案A完全相同，因此图像副本永远不能从网关的出处漂移。
+# 两本剧本都保存在这里，作为真实的单一出处，由代理服务图像所建的镜像通过 ``install_shim`` 来取出，与
+# ``LARK_CLI_SANDBOX_LAUNCHER_SCRIPT`` 图案A完全相同，因此图像副本永远不能从网关的出处漂移。
 LARK_BROKER_PYTHON_ENV = "DEERFLOW_LARK_BROKER_PYTHON"
 LARK_CLI_BROKER_SHIM_FILENAME = "lark-cli-shim.py"
 _LARK_CLI_BROKER_SHIM_PATH_PLACEHOLDER = "@@LARK_CLI_BROKER_SHIM_PATH@@"
@@ -122,13 +116,10 @@ def render_launcher_script(shim_path: str) -> str:
     return LARK_CLI_BROKER_LAUNCHER_TEMPLATE.replace(_LARK_CLI_BROKER_SHIM_PATH_PLACEHOLDER, shim_path)
 
 
-# shim读取了 argv/stdin, POSTs 给经纪人， 并重放经纪人的
-# stdout/ stderr/ exit 代码。 在任何运输故障上， 它都响亮地和不0,
-# 所以经纪人的出局从来不像成功的 lark- cli 跑道。 它被上面的发射机引用为
-# ``<python> lark-cli-shim.py <args...>`` (所
-# 以它不依赖自己的 shebang 来解), 并且 stdin/ argv 直接通过。
-# 它作为一个独立的脚本运行在沙箱内部，所以它携带着
-# 自己的进口(包括选择/时间),故意复制这个模块的。
+# shim读取了 argv/stdin, POSTs 给代理服务， 并重放代理服务的 stdout/ stderr/ exit 代码。 在任何运输故障上， 它都响亮地和不0,
+# 所以代理服务的出局从来不像成功的 lark- cli 跑道。 它被上面的发射机引用为 ``<python> lark-cli-shim.py <args...>`` (所以它不依赖自己的
+# shebang 来解), 并且 stdin/ argv 直接通过。
+# 它作为一个独立的脚本运行在沙箱内部，所以它携带着自己的导入(包括选择/时间),故意复制这个模块的。
 LARK_CLI_BROKER_SHIM_SCRIPT = r'''#!/usr/bin/env python3
 """DeerFlow lark-cli broker shim (Pattern B). Forwards argv/stdin to the broker.
 
@@ -256,11 +247,8 @@ class BrokerConfig:
     timeout_seconds: int = LARK_BROKER_DEFAULT_TIMEOUT_SECONDS
     # 拒绝列表 ``lark-cli`` 代理商拒绝运行的子命令路
     # 径( 问题) #4338 每个条目都是空格命令路径， e.g.
-    # 配置显示或“ 自动令牌 ”, 与请求的非标记令牌相匹配(
-    # 见 ``_denied_subcommand`` )。
-    # 缩小命令表面可迅速插入智能体。 经纪人已经删除证书
-    # * 文件 *, 但完整命令表面仍然可以到达， 除非在此拒
-    # 绝设置一个秘密的倾销子命令。 默认情况下空出( 无行为)
+    # 配置显示或“ 自动令牌 ”, 与请求的非标记令牌相匹配( 见 ``_denied_subcommand`` )。 缩小命令表面可迅速插入智能体。 代理服务已经删除证书 * 文件 *,
+    # 但完整命令表面仍然可以到达， 除非在此拒绝设置一个密钥的倾销子命令。 默认情况下空出( 无行为)
     # change).
     deny_subcommands: tuple[tuple[str, ...], ...] = ()
 
@@ -480,7 +468,7 @@ def _write_text_atomically(path: str, content: str, *, mode: int) -> None:
     temporary = Path(temporary_name)
     try:
         handle = os.fdopen(fd, "w", encoding="utf-8")
-        fd = None  # 文件对象现在拥有描述符。
+        fd = None  # 文件描述符已交给文件对象，关闭文件时由它一并释放。
         with handle:
             handle.write(content)
             handle.flush()

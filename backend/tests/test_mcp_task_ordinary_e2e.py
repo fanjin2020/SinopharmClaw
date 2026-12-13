@@ -358,8 +358,7 @@ async def test_recovered_task_with_request_and_user_credentials(tmp_path, monkey
     finally:
         reset_current_user(user_token)
 
-    # 真实的图表提供了提交密件，当新来电者恢复
-    # SQL 任务时，它运行时和前缘身份就不再存在了。
+    # 真实的图表提供了提交密件，当新调用方恢复 SQL 任务时，它运行时和前缘身份就不再存在了。
     assert get_current_user() is None
     task_id = submitted["messages"][-1].content
     recovered_process = _service(repo, McpTaskToolCaller(config))

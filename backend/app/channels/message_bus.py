@@ -20,9 +20,8 @@ logger = logging.getLogger(__name__)
 DEFAULT_INBOUND_QUEUE_MAXSIZE = 1000
 
 PENDING_CLARIFICATION_METADATA_KEY = "pending_clarification"
-# 完整 ``human_input`` 请求数据(工具消息的艺术
-# ask_clarification ),附在最终出道后，使频道能够更富有
-# 的支付能力 e.g. Feischu 按钮卡),用于基于选项的澄清。
+# 完整 ``human_input`` 请求数据(工具消息的艺术 ask_clarification ),附在最终出道后，使通道能够更富有的支付能力 e.g. Feischu
+# 按钮卡),用于基于选项的澄清。
 HUMAN_INPUT_REQUEST_METADATA_KEY = "human_input_request"
 # 通道合成人输入答 e.g. 飞舒卡扣点击),在入境后进行，
 # 以便管理者将其附在人文信息" additional_kwargs

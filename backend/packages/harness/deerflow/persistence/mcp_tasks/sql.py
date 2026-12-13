@@ -322,10 +322,8 @@ class McpTaskRepository:
             stmt = stmt.where(McpTaskRow.id.not_in(exclude_task_ids))
         async with self._sf() as session:
             candidate_ids = list((await session.execute(stmt)).scalars())
-            # 原子弹围栏: ``with_for_update()``
-            # 是 SQLite 上的禁用，因此取消请求可
-            # 以在 SELECT 和要求之间执行。 它为取消工人清
-            # 除民意调查租约。写回租约将延缓远程取消，直到到期。
+            # 原子弹围栏: ``with_for_update()`` 是 SQLite 上的禁用，因此取消请求可以在 SELECT 和要求之间执行。 它为取消后台任务清除民意调查租约。
+            # 写回租约将延缓远程取消，直到到期。
             # 每个条件 UPDATE 重新检查索赔的前提，
             # 并跳过一行停止可索赔的条目。 LIMIT:
             # 这样的批次会回来的短( )SQLite
@@ -562,10 +560,7 @@ class McpTaskRepository:
                 row.cancel_requested_at = requested_at
                 if row.next_cancel_at is None:
                     row.next_cancel_at = requested_at
-                # 取消请求会给任何飞行中民意测验结果设
-                # 置栅栏，因此可以立即为取消合同的工人
-                # 发放选票。 重复申请必须保留现有的取消
-                # 合同，这样它就不会同时引发远程取消。
+                # 取消请求会给任何飞行中民意测验结果设置栅栏，因此可以立即为取消合同的后台任务发放选票。 重复申请必须保留现有的取消合同，这样它就不会同时引发远程取消。
                 row.lease_owner = None
                 row.lease_expires_at = None
                 row.lease_token = None
@@ -597,8 +592,7 @@ class McpTaskRepository:
             stmt = stmt.where(McpTaskRow.id.not_in(exclude_task_ids))
         async with self._sf() as session:
             if session.get_bind().dialect.name == "sqlite":
-                # SQLite 忽略了 FOR UPDATE. 在阅读
-                # 候选人之前保留其作者，因此两个工人不能归还同样的主张。
+                # SQLite 忽略了 FOR UPDATE. 在阅读候选人之前保留其作者，因此两个工作进程不能归还同样的主张。
                 await session.execute(text("BEGIN IMMEDIATE"))
             rows = list((await session.execute(stmt)).scalars())
             expires_at = now + timedelta(seconds=lease_seconds)

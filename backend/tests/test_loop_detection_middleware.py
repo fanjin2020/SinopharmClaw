@@ -404,7 +404,7 @@ class TestLoopDetection:
         runtime = _make_runtime()
         call = [_bash_call("ls")]
 
-        # 前两个相同的电话——没有警告
+        # 前两个相同的调用——没有警告
         for _ in range(2):
             result = mw._apply(_make_state(tool_calls=call), runtime)
             assert result is None
@@ -675,7 +675,7 @@ class TestLoopDetection:
         for _ in range(3):
             mw._apply(_make_state(tool_calls=call), runtime)
 
-        # 第四通电话触发了硬站
+        # 第四通调用触发了硬站
         result = mw._apply(_make_state(tool_calls=call), runtime)
         assert result is not None
         msgs = result["messages"]
@@ -711,7 +711,7 @@ class TestLoopDetection:
         runtime = _make_runtime()
         call = [_bash_call("ls")]
 
-        # 两个相同的电话交叉警告(2),但并不硬(10)。
+        # 两个相同的调用交叉警告(2),但并不硬(10)。
         mw._apply(_make_state(tool_calls=call), runtime)
         mw._apply(_make_state(tool_calls=call), runtime)
 
@@ -779,15 +779,15 @@ class TestLoopDetection:
         runtime = _make_runtime()
         call = [_bash_call("ls")]
 
-        # 填入两个相同的电话
+        # 填入两个相同的调用
         mw._apply(_make_state(tool_calls=call), runtime)
         mw._apply(_make_state(tool_calls=call), runtime)
 
-        # 把他们从窗户上推出来，用不同的电话
+        # 把他们从窗户上推出来，用不同的调用
         for i in range(5):
             mw._apply(_make_state(tool_calls=[_bash_call(f"other_{i}")]), runtime)
 
-        # 现在，最初的电话应该又是新鲜的，没有警告
+        # 现在，最初的调用应该又是新鲜的，没有警告
         result = mw._apply(_make_state(tool_calls=call), runtime)
         assert result is None
 
@@ -827,7 +827,7 @@ class TestLoopDetection:
 
         # 一次通话会话 A
         mw._apply(_make_state(tool_calls=call), runtime_a)
-        # 电话:会话B
+        # 调用:会话B
         mw._apply(_make_state(tool_calls=call), runtime_b)
 
         # 第二次呼叫会话 A —— 排队警告仅以线条- A 为主。
@@ -1832,7 +1832,7 @@ class TestToolFrequencyDetection:
             result = mw._apply(_make_state(tool_calls=[_bash_call(f"cmd_{i}")]), runtime)
             assert result is None, f"bash call {i} unexpectedly hard-stopped"
 
-        assert read_count == 8  # 超过 window_size 次)电话总数 read_file 次),无硬站
+        assert read_count == 8  # 超过 window_size 次)调用总数 read_file 次),无硬站
 
     def test_rapid_identical_tool_type_in_one_window_still_hard_stops(self):
         """The decay must not weaken the guard: ``window_size``+ rapid calls to the
@@ -1858,11 +1858,11 @@ class TestToolFrequencyDetection:
         mw = LoopDetectionMiddleware(tool_freq_warn=3, tool_freq_hard_limit=10)
         runtime = _make_runtime()
 
-        # 2 read_file 电话
+        # 2 read_file 调用
         for i in range(2):
             mw._apply(_make_state(tool_calls=[self._read_call(f"/file_{i}.py")]), runtime)
 
-        # 2个打响的电话——不应触发(bash计数=2 read_file 计数=2)
+        # 2个打响的调用——不应触发(bash计数=2 read_file 计数=2)
         for i in range(2):
             result = mw._apply(_make_state(tool_calls=[_bash_call(f"cmd_{i}")]), runtime)
             assert result is None
@@ -2006,7 +2006,7 @@ class TestToolFrequencyDetection:
         )
         runtime = _make_runtime()
 
-        # 10个点击电话——将打出全球 hard_limit =10,但点击超过100个
+        # 10个点击调用——将打出全球 hard_limit =10,但点击超过100个
         for i in range(10):
             result = mw._apply(_make_state(tool_calls=[_bash_call(f"cmd_{i}")]), runtime)
             assert result is None, f"unexpected trigger on call {i + 1}"

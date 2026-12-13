@@ -441,7 +441,7 @@ async def test_sql_sweep_leaves_the_row_being_recorded_to_the_upsert(tmp_path):
 
         record = await store.record_failure("stale-counter", max_attempts=5, lockout_seconds=60.0, now=T0)
         assert record == LoginThrottleRecord(fail_count=5, locked_at=T0, lock_duration=60.0)  # 4+1 达到阈值
-        assert await store.get("other-served-lock") is None  # 被同一个电话所打扫
+        assert await store.get("other-served-lock") is None  # 被同一个调用所打扫
     finally:
         await engine.dispose()
 
@@ -634,7 +634,7 @@ async def test_postgres_sweep_keeps_a_lock_extended_by_a_concurrent_check():
             await engine.dispose()
 
 
-# QQ 检查( ): 读取快照和写出快照之间的比较和设置缺失 QQ
+# 检查( ): 读取快照和写出快照之间的比较和设置缺失
 
 
 class _RacingSession:

@@ -264,7 +264,7 @@ class RunRecord:
     created_at: str = ""
     updated_at: str = ""
     task: asyncio.Task | None = field(default=None, repr=False)
-    # 如果一个被允许的运行曾经被传递到不止一条工人路径，则会进行序列化启动。
+    # 如果一个被允许的运行曾经被传递到不止一条后台任务路径，则会进行序列化启动。
     start_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
     abort_event: asyncio.Event = field(default_factory=asyncio.Event, repr=False)
     abort_action: str = "interrupt"
@@ -286,19 +286,15 @@ class RunRecord:
     finalizing: bool = False
     owner_worker_id: str | None = None
     lease_expires_at: str | None = None
-    # 工艺-局部围栏信号。一旦安装完毕，该工人不
-    # 得进一步进行可持久运行/线程的确定，因为其
-    # 租赁所有权已知已丧失，或无法在到期前确认。
+    # 工艺-局部围栏信号。一旦安装完毕，该后台任务不得进一步进行可持久运行/线程的确定，因为其租赁所有权已知已丧失，或无法在到期前确认。
     ownership_lost: bool = False
     stop_reason: str | None = None
     goal_verdict: dict[str, Any] | None = None
     human_input_request: dict[str, Any] | None = None
     terminal_status_persisted: bool = True
-    # 工人们设定的预定目标的进程-地方最终目标障碍。
+    # 后台任务们设定的预定目标的进程-地方最终目标障碍。
     scheduled_goal_cleanup_pending: bool = False
-    # 工艺-局部更新障碍:工人在记忆阶段将其终点
-    # 站地位升级，并在最后敲定时才承诺，因此，耐用
-    # 行仍然活动，其租约必须持续续延，直至完成。
+    # 工艺-局部更新障碍:后台任务在记忆阶段将其终点站地位升级，并在最后敲定时才承诺，因此，耐用行仍然活动，其租约必须持续续延，直至完成。
     terminal_commit_pending: bool = False
     # 中断 ACK 并不授权完成未完成的回滚。
     rollback_finalization_pending: bool = False
@@ -306,8 +302,8 @@ class RunRecord:
     terminal_status_revision: int = field(default=0, repr=False)
     idempotency_key: str | None = None
     idempotency_request: dict[str, Any] | None = None
-    # True 仅收复现有幂等入院的来电者;
-    # 电话员不能把第二个工人拖到持久运行。
+    # True 仅收复现有幂等入院的调用方;
+    # 调用员不能把第二个后台任务拖到持久运行。
     idempotency_reused: bool = False
     evidence_origin: str = "unknown"
     evidence_agent_id: str | None = None
@@ -605,9 +601,7 @@ class RunManager:
                     continue
                 if record.ownership_lost:
                     continue
-                # 错误写作者可能已经承认了，而这个旧的承
-                # 认正在等待答复。 尽管这一说法也做出了承
-                # 诺，但不要在最后结果之后重新开始取消。
+                # 错误写作者可能已经受理了，而这个旧的受理正在等待答复。 尽管这一说法也做出了承诺，但不要在最后结果之后重新开始取消。
                 if record.terminal_commit_proof is not None and record.terminal_commit_proof.status != RunStatus.interrupted:
                     continue
                 task_active = record.task is not None and not record.task.done()
@@ -690,9 +684,7 @@ class RunManager:
                 record.run_id,
                 lambda: self._store.update_status(record.run_id, status.value, error=error, stop_reason=stop_reason, **({"goal_verdict": record.goal_verdict} if record.goal_verdict is not None else {})),
             )
-            # 保存下面的遗留的单个工人恢复，但只有明确
-            # 的写法才能授权新的终端事件。匹配行或遗留
-            # 的 None 返回不会将承诺归罪于我们。
+            # 保存下面的遗留的单个后台任务恢复，但只有明确的写法才能授权新的终端事件。匹配行或遗留的 None 返回不会将承诺归罪于我们。
             if terminal and updated is True and not record.store_only:
                 self._acknowledge_terminal(record, outcome, staged_revision)
             if updated is False:
@@ -1653,9 +1645,7 @@ class RunManager:
             )
             return CancelOutcome.requested, winning_action
 
-        # 完成可能赢得了呼叫者阅读和被守望取消
-        # UPDATE 之间的比赛。 重读后 API 报
-        # 告说，准确的终端结果而不是声称请求被接受。
+        # 完成可能赢得了调用方阅读和被守望取消 UPDATE 之间的比赛。 重读后 API 报告说，准确的终端结果而不是声称请求被接受。
         try:
             fresh = await self._store.get(run_id)
         except Exception:
@@ -1744,8 +1734,7 @@ class RunManager:
             A :class:`CancelOutcome` enum describing what happened.
         """
         # ------------------------------------------------------------------
-        # 地方道——这个工人拥有"跑入记忆".
-        # ------------------------------------------------------------------
+        # 地方道——这个后台任务拥有"跑入记忆". ------------------------------------------------------------------
         async with self._lock:
             record = self._runs.get(run_id)
             if record is not None:
@@ -1789,12 +1778,10 @@ class RunManager:
                 record.terminal_status_persisted = self._store is None
                 record.updated_at = _now_iso()
 
-        # 锁外坚持不懈所以店里电话不会阻止其他的变异
+        # 锁外坚持不懈所以店里调用不会阻止其他的变异
         if record is not None:
             if record.scheduled_goal_cleanup_pending:
-                # 工人必须移除预定目标， 才能释放真正
-                # 的持久槽。 中止/ 请求状态已经记录
-                # 了取消。 普通运行会保持即时持久性。
+                # 后台任务必须移除预定目标， 才能释放真正的持久槽。 中止/ 请求状态已经记录了取消。 普通运行会保持即时持久性。
                 return CancelOutcome.cancelled
             persisted = await self._persist_status(record, RunStatus.interrupted)
             async with self._lock:
@@ -1865,11 +1852,8 @@ class RunManager:
                     run_id,
                     grace_seconds=grace_seconds,
                     error=take_over_msg,
-                    # 假设业主已经死亡，因此跨工人消费者唯一
-                    # 的活性边缘是耐用行。 将收购标记为定期
-                    # 孤儿康复。没有这个停止的理由 SSE
-                    # / `wait` 用户在心跳上永远活
-                    # 过崩溃的业主循环(他们的回退要求它).
+                    # 假设业主已经死亡，因此跨后台任务消费者唯一的活性边缘是耐用行。 将收购标记为定期孤儿康复。没有这个停止的理由 SSE / `wait`
+                    # 用户在心跳上永远活过崩溃的业主循环(他们的回退要求它).
                     stop_reason=ORPHAN_RECOVERY_STOP_REASON,
                 ),
             )
@@ -1893,9 +1877,7 @@ class RunManager:
 
         # 条件 UPDATE 匹配 0行。有两个原因:
         #   (a) 业主续签租约继续提出取消申请。
-        #   (b) 排到我们读到索赔之间(运行完成，或
-        #       另一名工人已经接管) —— not_cancellable
-        #       或 taken_over。
+        # (b) 排到我们读到索赔之间(运行完成，或另一名后台任务已经接管) —— not_cancellable 或 taken_over。
         # 复读以分相。
         try:
             fresh = await self._store.get(run_id)
@@ -1978,9 +1960,7 @@ class RunManager:
         )
         active_statuses = (RunStatus.pending.value, RunStatus.running.value)
         if stored is not None and stored.get("status") in active_statuses:
-            # `_persist_status` 是刻意地最好
-            # 的。这一补偿路径需要严格的第二次尝试 CAS,因
-            # 为打听者从未收到记录，而且返回后工人也不能附加。
+            # `_persist_status` 是刻意地最好的。这一补偿路径需要严格的第二次尝试 CAS,因为打听者从未收到记录，而且返回后后台任务也不能附加。
             # 端口过渡胜出 CAS,保留在下。
             if self.heartbeat_enabled:
                 await self._persist_status(record, RunStatus.interrupted)
@@ -2104,13 +2084,9 @@ class RunManager:
                     return existing
 
             def reuse_idempotent_run(conflict: RunIdempotencyConflict) -> RunRecord:
-                # 本地保存的这把钥匙的记录已经返回上面，
-                # 所以相冲突的行属于同行或该工人清理过的
-                # 跑步。 返回只存储的控件而不登记: 这里
-                # 没有任何记录可以最终完成或清理， 因此
-                # 注册的复制件会保持其录入时间状态， 拒绝
-                # 后期的会话录取，并阴影持久行为得
-                # 到(),取消(),以及孤儿调节。
+                # 本地保存的这把钥匙的记录已经返回上面， 所以相冲突的行属于同行或该后台任务清理过的跑步。 返回只存储的控件而不登记: 这里没有任何记录可以最终完成或清理，
+                # 因此注册的复制件会保持其录入时间状态， 拒绝
+                # 后期的会话受理，并阴影持久行为得到(),取消(),以及孤儿调节。
                 existing = self._record_from_store(conflict.existing)
                 if existing.thread_id != thread_id or existing.user_id != user_id:
                     raise RunIdempotencyKeyMismatch("Run idempotency key resolved to a different thread or user") from conflict
@@ -2209,9 +2185,7 @@ class RunManager:
                         create_kwargs["evidence_agent_id"] = evidence_agent_id
                     if idempotency_request is not None:
                         create_kwargs["idempotency_request"] = idempotency_request
-                    # 中断/倒转:在一事务中插入储存方索赔+。如果另一个工人在我
-                    # 们 SELECT FOR UPDATE 和 INSERT 之
-                    # 间与我们竞争，则在 IntegrityError 上重试。
+                    # 中断/倒转:在一事务中插入储存方索赔+。如果另一个后台任务在我们 SELECT FOR UPDATE 和 INSERT 之间与我们竞争，则在 IntegrityError 上重试。
                     max_retries = 3
                     for attempt in range(max_retries):
                         try:
@@ -2232,10 +2206,7 @@ class RunManager:
                             if is_unique and attempt + 1 < max_retries:
                                 continue
                             if is_unique:
-                                # 重复了独特的违法行为——表面为
-                                # ConflictError,以与拒绝分支的合
-                                # 同相匹配(409,不是500),同样的根
-                                # 本原因:另一个工人为此赢得了比赛会话。
+                                # 重复了独特的违法行为——表面为 ConflictError,以与拒绝分支的合同相匹配(409,不是500),同样的根本原因:另一个后台任务为此赢得了比赛会话。
                                 raise ConflictError(f"Thread {thread_id} already has an active run") from exc
                             raise
                     # ``create_thread_operation_atomic``
@@ -2264,13 +2235,9 @@ class RunManager:
                     r.updated_at = now
                     interrupted_records.append(r)
 
-        # 锁外: 本地取消运行时持续中断状
-        # 态。 存储侧请求行已经定稿。 此
-        # 时取消发生在替换被允许后， 关闭
-        # 到向呼叫者传播取消之前的新运行。
+        # 锁外: 本地取消运行时持续中断状态。 存储侧请求行已经定稿。 此时取消发生在替换被允许后， 关闭到向调用方传播取消之前的新运行。
         try:
-            # 保留录取取消边界，而不重复
-            # 原子已经承认的终端写法事务。
+            # 保留受理取消边界，而不重复原子已经受理的终端写法事务。
             await asyncio.sleep(0)
             for interrupted_record in interrupted_records:
                 persisted = await self._persist_status(
@@ -2619,7 +2586,7 @@ class RunManager:
         self._clear_lease_deadline(record.run_id)
         record.ownership_lost = True
         record.terminal_status_persisted = False
-        # 被围的工人不得让同级可恢复的行活。
+        # 被围的后台任务不得让同级可恢复的行活。
         record.terminal_commit_pending = False
         record.abort_event.set()
         record.status = RunStatus.error
@@ -2711,11 +2678,8 @@ class RunManager:
             except Exception:
                 logger.warning("Heartbeat renewal cycle failed", exc_info=True)
 
-            # 每3个周期调和(=每个周期)
-            # lease_seconds) 启动对账(在
-            # langgraph_runtime包括初步扫荡。定期通
-            # 行证将接收在重新启动之间到期的孤儿——
-            # e.g工人 A 碰撞，在租约到期前开始替换,
+            # 每3个周期调和(=每个周期) lease_seconds) 启动对账(在 langgraph_runtime包括初步扫荡。定期通行证将接收在重新启动之间到期的孤儿—— e.g后台任务 A
+            # 碰撞，在租约到期前开始替换,
             # 启动传球跳过仍然有效的租赁。
             if cycle % 3 == 0:
                 self._schedule_orphan_reconciliation()
@@ -2809,8 +2773,7 @@ class RunManager:
                 self._supervise_lease_task(self._lease_checks, record.run_id, task)
             checks.append(task)
         if wait and checks:
-            # 取消周期不得拆分或取消另一个呼叫者仍然
-            # 拥有的每个运行的决定。关闭会排出登记。
+            # 取消周期不得拆分或取消另一个调用方仍然拥有的每个运行的决定。关闭会排出登记。
             await asyncio.wait(checks)
 
     def _rollback_retry_authorized(self, record: RunRecord, *, initial_allow_interrupted: bool) -> bool:
@@ -3045,10 +3008,7 @@ class RunManager:
 
         async with self._lock:
             inflight = [record for record in self._runs.values() if record.status in (RunStatus.pending, RunStatus.running) and record.task is not None and not record.task.done()]
-            # 最终工人仍然拥有最终决定权，包括持久承
-            # 诺(hoks, END )和日记/沙盒清
-            # 理之后。 等待他们而不取消，资源撕毁不
-            # 能超过在这个排水口预算范围内解决的工人。
+            # 最终工作进程仍然拥有最终决定权，包括持久承诺(hoks, END )和日记/沙箱清理之后。 等待他们而不取消，资源撕毁不能超过在这个排水口预算范围内解决的工作进程。
             finalizing = [record for record in self._runs.values() if record.status not in (RunStatus.pending, RunStatus.running) and record.task is not None and not record.task.done()]
             finalizing_ids = {record.run_id for record in finalizing}
             for record in inflight:

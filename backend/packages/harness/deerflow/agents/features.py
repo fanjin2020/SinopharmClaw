@@ -29,7 +29,7 @@ class RuntimeFeatures:
 
     sandbox: bool | AgentMiddleware = True
     memory: bool | AgentMiddleware = False
-    # 明确记忆为直通 create_deerflow_agent (地貌=.)的来电者配置。
+    # 明确记忆为直通 create_deerflow_agent (地貌=.)的调用方配置。
     # 领跑特派员 AppConfig 人)出道 resolved_app_config 人). 相传直接出道。
     memory_config: MemoryConfig | None = None
     summarization: Literal[False] | AgentMiddleware = False

@@ -399,7 +399,7 @@ async def test_subgraph_invocation_preserves_user_id_in_runtime(tmp_path: Path):
 
     auth_uid = "deadbeef-0000-1111-2222-333344445555"
 
-    # 内图:与靴子的流相同
+    # 内图:与初始化的流相同
     inner_model = FakeToolCallingModel(
         responses=[
             AIMessage(
@@ -451,8 +451,7 @@ async def test_subgraph_invocation_preserves_user_id_in_runtime(tmp_path: Path):
 
 
 # ---------------------------------------------------------------------------
-# L6:同步工具路径通 ContextThreadPoolExecutor 互联网档案馆的存檔，存档日期2013-12-21.
-# ---------------------------------------------------------------------------
+# L6:同步工具路径通 ContextThreadPoolExecutor
 
 
 def test_sync_tool_dispatch_through_thread_pool_uses_runtime_context(tmp_path: Path):

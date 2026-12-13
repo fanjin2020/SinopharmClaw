@@ -279,7 +279,7 @@ def test_first_run_records_exact_effective_memory():
 
     memory_message = result["messages"][1]
     assert memory_message.content == context.strip()
-    journal.record_memory_context.assert_not_called()  # 还没有给模特儿打电话
+    journal.record_memory_context.assert_not_called()  # 还没有给模特儿调用
 
     _drive_first_model_call(mw, add_messages(state["messages"], result["messages"]), runtime)
 
@@ -954,9 +954,8 @@ def test_no_recursive_id_swap_in_full_middleware_flow():
         ]
     }
 
-    # 第二通电话: _last_injected_date 返回 None (没
-    # 有解析日期),所以 _inject 输入先旋转路径， 必须通过端点跳过
-    # msg-1_ user (")__user") 后卫，再注射入msg-2.
+    # 第二通调用: _last_injected_date 返回 None (没有解析日期),所以 _inject 输入先旋转路径， 必须通过端点跳过 msg-1_ user
+    # (")__user") 后卫，再注射入msg-2.
     with mock.patch("deerflow.agents.middlewares.dynamic_context_middleware.datetime") as mock_dt, mock.patch("deerflow.agents.lead_agent.prompt._get_memory_context", return_value=""):
         mock_dt.now.return_value.strftime.return_value = "2026-05-08, Friday"
         result_v2 = mw.before_agent(state_v2, _fake_runtime())

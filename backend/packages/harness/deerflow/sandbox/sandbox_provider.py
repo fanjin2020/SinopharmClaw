@@ -162,11 +162,8 @@ class SandboxProvider(ABC):
 
 
 _default_sandbox_provider: SandboxProvider | None = None
-# 守护每一次读写 `_default_sandbox_provider`.
-# 单通从一个以上的 OS 线程 e.g. 主事件
-# 回路和运行自有回路的飞舒频道线程可以到达，因此，光验时创建
-# 可以双回初始化提供方，不同步的重设/下沉赛车可以手接呼叫者
-# `None` 或被撕破的例。 下方每个访问全球的通道都使用。
+# 守护每一次读写 `_default_sandbox_provider`. 单通从一个以上的 OS 线程 e.g. 主事件循环和运行自有回路的飞舒通道线程可以到达，因此，
+# 光验时创建可以双回初始化提供方，不同步的重设/下沉赛车可以手接调用方 `None` 或被撕破的例。 下方每个访问全球的通道都使用。
 # ,包括读出后返回 `get_sandbox_provider()` 的锁。
 #
 # 锁只看守参考交换机提供方回调( N)`__init__`, `reset()`,

@@ -128,9 +128,7 @@ def _split_markdown_table_row(row: str) -> list[str]:
     for this reason; doing so is out of scope here — this helper is
     intentionally not a general Markdown parser.
     """
-    # ``(?<!\\)`` 检查的只是前面的一个字符，
-    # 因此 ``\\|`` 的第二次回击被误认为是出逃
-    # 回击并保持了管子整体。 见上文道克弦中的边界注。
+    # ``(?<!\\)`` 检查的只是前面的一个字符， 因此 ``\\|`` 的第二次回击被误认为是出逃回击并保持了管子整体。 见上文文档字符串中的边界注。
     cells = re.split(r"(?<!\\)\|", row.strip())
     if cells and cells[0] == "":
         cells.pop(0)
@@ -266,8 +264,7 @@ class DingTalkChannel(Channel):
         self._card_repliers.clear()
         self._card_track_ids.clear()
         if self._thread:
-            # 其回路停止后会话退出。因为一个接通了 SDK 的电
-            # 话仍然可以用上预算，所以将连接子从事件回路中退出。
+            # 其回路停止后会话退出。因为一个接通了 SDK 的调用仍然可以用上预算，所以将连接子从事件循环中退出。
             thread = self._thread
             await asyncio.to_thread(thread.join, timeout=DINGTALK_STOP_TIMEOUT_SECONDS)
             if thread.is_alive():
@@ -651,8 +648,7 @@ class DingTalkChannel(Channel):
             else:
                 msg_type = InboundMessageType.CHAT
 
-            # P2P: topic_id = None (单曲会话，每名用户，如Telegram私人聊天) 组: topic_id
-            # = msg_id (每条新消息会开启一新话题，如飞书等) 互联网档案馆的存檔，存档日期2013-10-21.
+            # P2P: topic_id = None (单曲会话，每名用户，如Telegram私人聊天) 组: topic_id = msg_id (每条新消息会开启一新话题，如飞书等)
             topic_id: str | None = msg_id if conversation_type == _CONVERSATION_TYPE_GROUP else None
 
             # chat_id 用于组别 conversation_id, sender_staff_id 用于 P2P
@@ -838,8 +834,7 @@ class DingTalkChannel(Channel):
             # 文件超限或传输错误。
             # _download_by_code 已记
             # 录具体原因，空字节数据也进入此分支。
-            # 接受关卡而不是默默地消失( Wechat
-            # 频道的呼叫器和管理员的读者使用相同的形状).
+            # 接受关卡而不是默默地消失( Wechat 通道的呼叫器和管理员的读者使用相同的形状).
             logger.warning("[DingTalk] inbound file download returned no content, skipping: file=%s", filename or "(unnamed)")
             return ""
 
@@ -862,10 +857,8 @@ class DingTalkChannel(Channel):
             safe_filename = fallback_name
 
         def _persist() -> Path:
-            # 目录准备，独有性主张，和写作屏蔽了文件
-            # 系统 IO ——整个序列都远离事件循环。
-            # 独家创作也保护了出版
-            # 商在这个频道实例锁外。
+            # 目录准备，独有性主张，和写作屏蔽了文件系统 I/O ——整个序列都远离事件循环。
+            # 独家创作也保护了出版商在这个通道实例锁外。
             paths.ensure_thread_dirs(thread_id, user_id=effective_user_id)
             uploads_dir = paths.sandbox_uploads_dir(thread_id, user_id=effective_user_id).resolve()
             with self._file_write_lock:
@@ -879,9 +872,7 @@ class DingTalkChannel(Channel):
 
         try:
             resolved_target = await asyncio.to_thread(_persist)
-            # root-write上传为0o600,非root沙箱无法在
-            # 绑定挂载上读取会话 dir;Grant group/其他
-            # 读取方式如频道管理器的入行文件路径和 HTTP 上传路径。
+            # root-write上传为0o600,非root沙箱无法在绑定挂载上读取会话 dir;Grant group/其他读取方式如通道管理器的入行文件路径和 HTTP 上传路径。
             await asyncio.to_thread(apply_upload_sandbox_permits, resolved_target, stat.S_IRGRP | stat.S_IROTH)
         except (OSError, UnsafeUploadPathError):
             logger.exception("[DingTalk] failed to persist downloaded file: %s", safe_filename)
@@ -907,9 +898,7 @@ class DingTalkChannel(Channel):
                 logger.warning("[DingTalk] sandbox not found after acquire, dropping attachment: %s", virtual_path)
                 return ""
         except Exception:
-            # 与沙盒-is-None分支相同的失败模式:字节从未达
-            # 到智能体's沙箱，因此虚拟路径会读作一无所有。
-            # Mirror Feischu并表面显示一个失败的负载标记。
+            # 与沙箱-is-None分支相同的失败模式:字节从未达到智能体's沙箱，因此虚拟路径会读作一无所有。 Mirror Feischu并表面显示一个失败的负载标记。
             logger.exception("[DingTalk] failed to sync downloaded file into non-local sandbox: %s", virtual_path)
             return ""
 
@@ -923,9 +912,7 @@ class DingTalkChannel(Channel):
         2. ``GET downloadUrl`` -> binary content
         """
         try:
-            # 托肯收购会留在尝试中:管理者在没有尝试的情况下等待
-            # receive_file,因此在这里逃出一个象征性的失
-            # 败会中止整个聊天转会而不是贬低到一个失败的负载标记。
+            # 托肯收购会留在尝试中:管理者在没有尝试的情况下等待 receive_file,因此在这里逃出一个令牌的失败会中止整个聊天转会而不是贬低到一个失败的负载标记。
             token = await self._get_access_token()
             async with httpx.AsyncClient(timeout=httpx.Timeout(30.0)) as client:
                 response = await client.post(

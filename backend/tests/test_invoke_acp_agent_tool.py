@@ -206,8 +206,7 @@ async def test_invoke_acp_agent_uses_fixed_acp_workspace(monkeypatch, tmp_path):
     """ACP agent uses {base_dir}/acp-workspace/ when no thread_id is available (no config)."""
     from deerflow.config import paths as paths_module
 
-    # 一个空 PATH 目录使所配置的命令无法解析，所
-    # 以下面的产卵断言检查了配置而不是主机 PATH.
+    # 一个空 PATH 目录使所配置的命令无法解析，所以下面的创建断言检查了配置而不是主机 PATH.
     monkeypatch.setenv("PATH", str(tmp_path / "empty-bin"))
     monkeypatch.setattr(paths_module, "get_paths", lambda: paths_module.Paths(base_dir=tmp_path))
 
@@ -857,8 +856,7 @@ def test_get_available_tools_uses_explicit_app_config_for_acp_agents(monkeypatch
     assert "invoke_acp_agent" in [tool.name for tool in tools]
 
 
-# 一个真实的 ACP 子进程可以在任何协议阶段停止响应。 保持
-# SDK 的传输和清理完好，这样这些测试检测出漏出的儿童过程。
+# 一个真实的 ACP 子进程可以在任何协议阶段停止响应。 保持 SDK 的传输和清理完好，这样这些测试检测出漏出的子进程过程。
 _ACP_AGENT_SCRIPT = """\
 import asyncio
 import sys

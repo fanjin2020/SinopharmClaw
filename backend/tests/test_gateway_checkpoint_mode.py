@@ -182,7 +182,7 @@ def test_full_mode_gateway_rejects_delta_thread_with_409(_stub_app_config, monke
         lambda assistant_id=None: lambda config: full_graph,
     )
 
-    # 通过三角洲图进行播种，所以检查点会携带三角洲标记。
+    # 通过增量图进行播种，所以检查点会携带增量标记。
     delta_graph = _build_reply_graph("delta", checkpointer)
     config: dict[str, Any] = {"configurable": {"thread_id": _THREAD_ID}}
     inject_checkpoint_mode(config, "delta")
@@ -292,8 +292,7 @@ def test_full_mode_state_reads_degrade_to_raw_checkpointer_when_factory_fails(_s
             ("ai", "answer-3", "a3"),
         ]
 
-        # 倒闭的大门仍然适用于已退化的路径:一三角洲检
-        # 查点是精确的409,从未默默地作为局部状态。
+        # 倒闭的大门仍然适用于已退化的路径:一增量检查点是精确的409,从未默默地作为局部状态。
         delta_graph = _build_reply_graph("delta", checkpointer)
         delta_config: dict[str, Any] = {"configurable": {"thread_id": "thread-degraded-delta"}}
         inject_checkpoint_mode(delta_config, "delta")

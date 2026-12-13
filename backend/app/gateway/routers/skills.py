@@ -167,25 +167,10 @@ class SkillRollbackRequest(BaseModel):
     history_index: int = Field(default=-1, description="History entry index to restore from, defaulting to the latest change.")
 
 
-# 自定义技能突变(编辑、删除、回滚)每个步骤跨越三
-# 个步骤——读取被替换的内容，写出新内容，附加历史
-# 条目。这些步骤绝不能在两个请求之间相互间留有:一
-# 个请求读取其前身，丢失了 CPU,后来写出默默地
-# 覆盖了胜者的修订，同时记录了历史中被遗忘的前身,
-# 运行每个突变的步子在一个工人-线程函
-# 数内并不使它们成为关键部分——两个请
-# 求都可以在他们自己的工人内部——所以合
-# 作突变路径共享一个锁环环绕整个序列。
-#
-# 锁定范围为自有用户存储:关键部分包括
-# write_custom_skill 的投影重
-# 建，复制用户的整个技能树(包括一个大链接包)
-# 并等待用户的投影锁。因此，全过程锁定会排队
-# 其他用户的编辑、回滚和删除后一个用户的慢速
-# 文件系统的工作，尽管它们的技能树、历史和投影根
-# 是脱节的。 user_id 字符串，而不是每个
-# 存储实例一个锁——当热重装配置或后期请求构建出
-# 一个新存储对象时，每个用户保持一个单一的锁定。
+# 编辑、删除和回滚都需要先读取旧版本、更新文件，再写入历史。这三步必须串行执行。
+# 否则并发编辑可能覆盖尚未归档的版本，导致管理员无法回滚。
+# 按技能所有者隔离写锁，避免同一账号的两次变更交错执行。
+# 不同账号的技能目录与历史相互独立，可以并行访问各自的文件。
 _custom_skill_mutation_locks: dict[str, threading.Lock] = {}
 _custom_skill_mutation_locks_guard = threading.Lock()
 
@@ -272,9 +257,7 @@ async def _scan_static_skill_markdown_or_raise(skill_name: str, content: str, *,
         with tempfile.TemporaryDirectory() as tmp:
             skill_dir = Path(tmp) / skill_name
             skill_dir.mkdir(parents=True)
-            # 静态扫描必须看到调用者提交的字节:在
-            # Windows上一个默认的文本写存储 CRLF,
-            # 因此扫描会判断从未到达技能文件的文本。
+            # 静态扫描和安装必须使用同一份原始字节，避免 Windows 文本模式自动转换换行符。
             (skill_dir / SKILL_MD_FILE).write_text(content, encoding="utf-8", newline="")
             return enforce_static_scan(skill_dir, skill_name=skill_name, app_config=app_config)
 
@@ -413,14 +396,10 @@ async def _parse_skill_archive_form(request: Request) -> FormData:
 
 async def _install_skill_archive(archive_path: Path, config: AppConfig) -> SkillInstallResponse:
     async def _persist_install() -> SkillInstallResponse:
-        # 冷的用户扫描存储可以解决工程根并构建
-        # 构造的绝对路径:屏蔽文件系统 IO.
+        # 首次构造个人技能目录会解析项目根目录并访问磁盘，应移出事件循环。
         storage = await asyncio.to_thread(_get_user_skill_storage, config)
         result = await storage.ainstall_skill_from_archive(archive_path)
-        # 安装、 快速缓存更新和共享重置标记作为已耗
-        # 尽的单元: 被取消的呼叫者不得将刚安装的技
-        # 能从此或任何对等方网关进程的技能缓存中遗漏
-        # ( 或仍然在其中的 still one)。
+        # 安装成功后刷新本地提示缓存，再发布共享的失效标记，避免其他实例继续展示旧技能。
         user_id = get_effective_user_id()
         await refresh_user_skills_system_prompt_cache_async(user_id)
         await _publish_skills_cache_reset(user_id)
@@ -429,10 +408,8 @@ async def _install_skill_archive(archive_path: Path, config: AppConfig) -> Skill
     try:
         return await await_drained(_drain_skill_mutation("install", _persist_install))
     except SkillCacheResetPublishError as e:
-        # 技能安装了。 只有交叉replica 出版物失败。
-        # 并不是OSError,所以它无论如何会到达
-        # 下面的通用500;明确的条款将合同贴在
-        # 404/400绘图旁边，并记录安装本身成功。
+        # 技能已经安装成功。这里只是通知其他实例刷新缓存失败，重试时不应重复安装。
+        # 单独处理这类异常，避免把服务端错误归为客户端上传失败。
         logger.error("Skill installed but the shared cache reset could not be published", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Failed to install skill: {str(e)}") from e
     except FileNotFoundError as e:
@@ -586,8 +563,7 @@ async def upload_and_install_skill(
     except MultiPartException as e:
         raise HTTPException(status_code=400, detail=e.message) from e
     finally:
-        # 在关闭前丢弃。 SpooledTemporaryFile.
-        # lose可以在冲出时起动，这将掩盖安装结果并跳过丢弃物。
+        # 先清除待处理状态再关闭临时文件，避免关闭异常阻断清理工作。
         if temporary_path is not None:
             await asyncio.to_thread(cleanup_failed_atomic_write, temporary_path)
         if form is not None:
@@ -736,9 +712,7 @@ async def _read_custom_skill_response(skill_name: str, config: AppConfig) -> Cus
         skill_name = skill_name.replace("\r\n", "").replace("\n", "")
 
         def _load_response_parts() -> tuple[Skill | None, str | None]:
-            # 工人线程: load_skills 走行每条技能目录并
-            # read_custom_skill 打开 SKILL.md
-            # -以所安装技能数量为比例的屏蔽文件系统 IO #5747.
+            # 列出技能和读取自定义文件都要访问磁盘，交给工作线程执行。
             storage = _get_user_skill_storage(config)
             skills = storage.load_skills(enabled_only=False)
             skill = next((s for s in skills if s.name == skill_name and s.category == SkillCategory.CUSTOM), None)
@@ -764,10 +738,7 @@ async def update_custom_skill(skill_name: str, body: CustomSkillUpdateRequest, r
         skill_name = skill_name.replace("\r\n", "").replace("\n", "")
 
         def _check_editable_content() -> SkillStorage:
-            # 工人线程:存储构造，可编辑性探测器，以及前
-            # 事验证(通过临时目录将草稿来回回)正在屏蔽
-            # 文件系统 IO ——在扫描前同样适用规则
-            # rollback_custom_skill.
+            # 在工作线程中定位存储、确认可编辑性并检查 Markdown 文件头，避免阻塞事件循环。
             storage = _get_user_skill_storage(config)
             storage.ensure_custom_skill_is_editable(skill_name)
             storage.validate_skill_markdown_content(skill_name, body.content)
@@ -781,15 +752,9 @@ async def update_custom_skill(skill_name: str, body: CustomSkillUpdateRequest, r
 
         async def _persist_edit() -> None:
             def _write_and_record() -> None:
-                # 写作及其历史条目必须一起解决，而即时
-                # 缓存不能停留在它们后面:一个被取消的呼
-                # 叫者排出整个突变尾巴而不是切去中序。
-                # 读取 → 写出 ~ 附加序列运行在自有
-                # 用户的变异锁下，所以同时编辑不能在前读和
-                # 写之间降落: prev_content
-                # 必须记录这个变异实际覆盖的内容，或者被
-                # 覆盖的修改默默地从历史链中跳出并成为。
-                # 由回滚而出不可通。
+                # 文件内容和历史记录必须对应同一次变更，两步结束后再释放写锁。
+                # 在所有者的写锁内读取当前内容、更新文件并追加历史，避免并发写入使版本错位。
+                # 遗漏被覆盖的版本会导致后续回滚失败。
                 with _custom_skill_mutation(storage):
                     prev_content = storage.read_custom_skill(skill_name)
                     storage.write_custom_skill(skill_name, SKILL_MD_FILE, body.content)
@@ -871,20 +836,14 @@ async def get_custom_skill_history(skill_name: str, request: Request, config: Ap
     await require_admin_user(request, detail=_ADMIN_REQUIRED_DETAIL)
     try:
         skill_name = skill_name.replace("\r\n", "").replace("\n", "")
-        # 错误的名称是客户端错误( 400, 如删除和回滚回答 )。 在此
-        # 验证它， 而不是用全处理器 ``except ValueError``:
-        # 腐败的历史文件会生成 ``json.JSONDecodeError``
-        # 或 ``UnicodeDecodeError``,
-        # 两者都是 ValueErrors, 并且必须保留500。
+        # 名称格式错误返回 400，格式正确但不存在的技能按未找到处理。
         try:
             SkillStorage.validate_skill_name(skill_name)
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e))
 
         def _read_history() -> list[dict] | None:
-            # 工人线程:存储构造，存在探测器，所读的历
-            # 史文件都是屏蔽文件系统 IO,必须远离事
-            # 件回路。 None 向呼叫者信号404.
+            # 在工作线程中定位技能、检查文件是否存在并读取历史记录。
             storage = _get_user_skill_storage(config)
             if not storage.custom_skill_exists(skill_name) and not storage.get_skill_history_file(skill_name).exists():
                 return None
@@ -907,9 +866,7 @@ async def rollback_custom_skill(skill_name: str, body: SkillRollbackRequest, req
     try:
 
         def _read_rollback_history() -> tuple[SkillStorage, list[dict] | None]:
-            # 工人线程:存储构造，存在探针，所读的历史文件正在屏蔽必
-            # 须远离事件回路的文件系统 IO ——上面适用的是同一条规
-            # 则 get_custom_skill_history.
+            # 文件系统访问在工作线程内完成。没有找到目标时返回 None，由接口转换为 404。
             storage = _get_user_skill_storage(config)
             if not storage.custom_skill_exists(skill_name) and not storage.get_skill_history_file(skill_name).exists():
                 return storage, None
@@ -930,13 +887,12 @@ async def rollback_custom_skill(skill_name: str, body: SkillRollbackRequest, req
         from deerflow.skills.mutations.guard import read_optional_text
 
         def _read_current_content() -> str | None:
-            # 叫做"脱落",在变异的批判部分内写作。
-            # 保值管理-业主准备并投影-锁定录取。
+            # 写操作在同一临界区内调用此函数，避免读取到尚未写完的版本。
+            # 访问文件前检查所有者目录是否就绪，并遵守跨进程读写锁。
             return read_optional_text(storage, storage.get_custom_skill_file(skill_name))
 
         if scan.decision == "block":
-            # 被封锁的路径覆盖了无一文，因此条目纯
-            # 粹是信息化的，在这里提早读取是安全的。
+            # 被阻止的操作没有改动原文件，这条历史只用于说明原因。
             blocked_entry = {
                 "action": "rollback",
                 "author": "human",
@@ -952,13 +908,8 @@ async def rollback_custom_skill(skill_name: str, body: SkillRollbackRequest, req
 
         async def _persist_rollback() -> None:
             def _restore_and_record() -> None:
-                # 恢复写入及其历史条目必须一起和解， 快速缓存必
-                # 须反映恢复的内容， 在取消的调用器解风之前。
-                # 已读 ^ 写入 → 附加序列运行在自有用户的
-                # 变异锁下( 与编辑路径相同的合同): 记录
-                # prev_content 必须是本次回滚的内容
-                # 实际覆盖，它要求任何同时发生的突变
-                # 都不能在前一个读取和写取之间着陆。
+                # 回滚写入和对应历史必须一起完成，避免恢复内容与版本记录不一致。
+                # 只有在锁内读取即将覆盖的内容，才能准确记录回滚前的版本。
                 with _custom_skill_mutation(storage):
                     current_content = _read_current_content()
                     storage.write_custom_skill(skill_name, SKILL_MD_FILE, target_content)
@@ -990,9 +941,7 @@ async def rollback_custom_skill(skill_name: str, body: SkillRollbackRequest, req
     except FileNotFoundError as e:
         raise HTTPException(status_code=404, detail=str(e))
     except (json.JSONDecodeError, UnicodeDecodeError) as e:
-        # 一个腐败(malform JSON 或非- UTF -8))
-        # 的历史文件是服务器的过错，不是坏的要求。两者都是
-        # ValueErrors,所以必须在下面的400个绘图之前被捕获。
+        # 历史文件 JSON 损坏或编码无效属于服务端故障，不能当作不存在历史记录。
         logger.error("Failed to roll back custom skill %s: %s", skill_name, e, exc_info=True)
         raise HTTPException(status_code=500, detail=f"Failed to roll back custom skill: {str(e)}")
     except ValueError as e:
@@ -1127,11 +1076,7 @@ async def get_skill(skill_name: str, request: Request, config: AppConfig = Depen
         if skill is None:
             raise HTTPException(status_code=404, detail=f"Skill '{skill_name}' not found")
 
-        # 可见度过滤器:呼叫者角色可能看不到的一种技能与不
-        # 存在的技巧是无法区分的。 与 ``get_model``
-        # (执行 ``model:use``
-        # 和403s)不同，这一层只列出可见度——404保
-        # 持了细节表面不会成为被过滤列表被关闭的存在预言。
+        # 列出技能前按当前账号的发现权限过滤，避免通过名称泄露不可见的技能。
         visible_skills = await _filter_visible_skills(request, config, [skill])
         if not visible_skills:
             raise HTTPException(status_code=404, detail=f"Skill '{skill_name}' not found")
@@ -1178,11 +1123,7 @@ def _write_extensions_skill_state(
 
     with managed_global_state_write(storage, skill_name), projection_update:
         with extensions_config_write_lock, extensions_config_file_lock(config_path):
-            # 投影锁是跨进程，但单通缓存不是。 因此，
-            # 现有的文件会在锁下重新读取， 原始文件，
-            # 所以 $VAR 占位符不会作为解密而被坚
-            # 持。 一个新的文件只从缓存技能状态开始:
-            # 缓存模型持有解析的值， 绝不能被序列化。
+            # 文件锁可跨进程生效，但每个进程仍有自己的目录缓存，变更后需要通知其他实例。
             if config_path.exists():
                 raw_config = read_raw_extensions_config(config_path)
             else:
@@ -1205,18 +1146,15 @@ def _write_extensions_skill_state(
     description=("Update a skill's enabled status (admin only). Public skills persist to the shared extensions_config.json; custom/legacy skills persist to per-user storage when available, otherwise to the shared configuration."),
 )
 async def update_skill(skill_name: str, body: SkillUpdateRequest, request: Request, config: AppConfig = Depends(get_config)) -> SkillResponse:
-    # 保持技能切换只管理，包括用户范围自定义/遗留技能。
-    # 公共状态使用共享 extensions_config.json;
-    # 风俗/遗产状态在有可用时使用每个用户存储，否则会回落到共享配置。
-    # 公用切换清除所有用户的缓存。自定义/遗留只刷新调用者，
-    # 甚至在共享配置回退中(其他用户的缓存状态可能已经停止).
+    # 修改启用状态前检查当前调用方的管理权限。
+    # 内置技能使用共享配置，自定义和旧版技能使用个人状态文件。
+    # 切换内置技能后刷新所有用户的目录，个人技能只刷新对应所有者的目录。
     await require_admin_user(request, detail=_ADMIN_REQUIRED_DETAIL)
     try:
         skill_name = skill_name.replace("\r\n", "").replace("\n", "")
 
         def _load_storage_and_skills() -> tuple[SkillStorage, list[Skill]]:
-            # 工人线程:存储构造和技
-            # 能计数都走过文件系统。
+            # 创建存储对象和列出技能都要扫描文件系统，放在工作线程中执行。
             storage = _get_user_skill_storage(config)
             return storage, storage.load_skills(enabled_only=False)
 
@@ -1227,9 +1165,8 @@ async def update_skill(skill_name: str, body: SkillUpdateRequest, request: Reque
             raise HTTPException(status_code=404, detail=f"Skill '{skill_name}' not found")
 
         async def _persist_state() -> None:
-            # PUBLIC 技能 ~ 全球 extensions_config.json (共享状态).
-            # CUSTOM / LEGACY 技能 → per-user
-            # _skill_states.json(同化状态),这样两个同名自定义技能的用户就可以独立切换。
+            # 内置技能的全局开关写入 extensions_config.json。
+            # 自定义和旧版技能的开关保存在每个用户各自的 _skill_states.json 中。
             if skill.category == SkillCategory.PUBLIC:
                 await asyncio.to_thread(
                     _write_extensions_skill_state,
@@ -1239,15 +1176,14 @@ async def update_skill(skill_name: str, body: SkillUpdateRequest, request: Reque
                     rebuild_public_projection=True,
                 )
             else:
-                # CUSTOM / LEGACY:写出每个用户状态
+                # 只更新当前用户的个人技能状态。
                 from deerflow.skills.storage.user_scoped_skill_storage import UserScopedSkillStorage
 
                 if isinstance(storage, UserScopedSkillStorage):
                     await asyncio.to_thread(storage.set_skill_enabled_state, skill_name, body.enabled)
                 else:
-                    # 回退用于非用户范围储存(实际上不太可能):
-                    # 和 PUBLIC 分行相同共享文件
-                    # RMW,没有公开投影重建这种非公有技能。
+                    # 没有按用户隔离的旧存储实现仍使用共享配置文件。
+                    # 读取和更新共享文件时持有同一把锁，防止覆盖其他并发操作。
                     await asyncio.to_thread(
                         _write_extensions_skill_state,
                         storage,
@@ -1256,19 +1192,10 @@ async def update_skill(skill_name: str, body: SkillUpdateRequest, request: Reque
                         rebuild_public_projection=False,
                     )
 
-            # PUBLIC 使状态能够活在全局 extensions_config.json
-            # 并影响每个用户，因此 ALL 用户的快缓存必须
-            # 被作废。 CUSTOM / LEGACY 仅将呼叫者的快取，包
-            # 括上面的非用户范围回退，其他用户的条目可以停留在被停止的状态下。
-            # 状态写入，其缓存无效和共享重置标记(同域:为
-            # PUBLIC,呼叫者为 CUSTOM /
-            # LEGACY ) 以一个被耗尽的单位结算:被取消
-            # 的呼叫者不得离开此或为前个启用服务的同级进程。
+            # 内置技能的启用状态由全局扩展配置统一管理。
+            # 将状态写入、清理缓存和发布更新通知作为同一次变更处理。
             if skill.category == SkillCategory.PUBLIC:
-                # clear_skills_system_prompt_cache
-                # 是同步。运行在工人线程中以避免阻塞
-                # 事件回路。 内部的锁很便宜，但Aync放出也保持了
-                # 测试模拟表面的一致性(测试补补丁了Aync变体).
+                # 清理系统提示词缓存是同步操作，在工作线程中完成。
                 await asyncio.to_thread(clear_skills_system_prompt_cache)
                 await _publish_skills_cache_reset(None)
             else:

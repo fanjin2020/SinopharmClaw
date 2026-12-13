@@ -109,7 +109,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
     useState<SettingsSection>(defaultSection);
 
   useEffect(() => {
-    // 打开对话框时， 确保活动部分遵循呼叫者的意向。
+    // 打开对话框时， 确保活动部分遵循调用方的意向。
     // 这样可以让像"About"这样的触发器直接打开该页面上的对话。
     if (dialogProps.open) {
       setActiveSection(defaultSection);

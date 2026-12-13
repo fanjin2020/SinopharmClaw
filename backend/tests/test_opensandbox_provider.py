@@ -328,8 +328,7 @@ def test_create_passes_connection_lifetime_scope_and_environment(monkeypatch: py
             "ready_timeout": 18,
             "sandbox_timeout": 7200,
             "use_server_proxy": True,
-            # 已经于 AppConfig 载出时间解决。
-            # 从美元开始的值是秘密本身，而不是另一个参考。
+            # 已经于 AppConfig 载出时间解决。 从美元开始的值是密钥本身，而不是另一个参考。
             "environment": {"BASE": "1", "TOKEN": "$2b$12$resolved-secret"},
         },
     )

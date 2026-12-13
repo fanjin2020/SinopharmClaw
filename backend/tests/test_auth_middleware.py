@@ -565,7 +565,7 @@ def test_protected_post_with_non_ascii_internal_auth_header_returns_401(client):
     assert res.status_code == 401
 
 
-# 方法矩阵 : PUT/DELETE/PATCH 也保护了 QQ
+# 方法矩阵 : PUT/DELETE/PATCH 也保护了
 
 
 def test_protected_put_no_cookie(client):
@@ -597,7 +597,7 @@ def test_delete_with_junk_cookie_rejected(client):
     assert res.status_code == 401
 
 
-# QQ 失败关闭:未知的未来终点QQ
+# 失败关闭:未知的未来终点
 
 
 def test_unknown_endpoint_no_cookie_returns_401(client):

@@ -56,7 +56,7 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
 
-# QQ 配置( 所有可调取环境变量) QQ
+# 可通过环境变量覆盖以下配置。
 
 K8S_NAMESPACE = os.environ.get("K8S_NAMESPACE", "deer-flow")
 SANDBOX_IMAGE = os.environ.get(
@@ -70,29 +70,23 @@ SANDBOX_IMAGE = os.environ.get(
 LARK_CLI_INIT_IMAGE = os.environ.get("LARK_CLI_INIT_IMAGE", "")
 LARK_CLI_RUNTIME_CONTAINER_PATH = "/mnt/integrations/lark-cli/runtime"
 LARK_CLI_RUNTIME_VOLUME_NAME = "lark-cli-runtime"
-# 选择“ lark-cli 经纪人”图像( Pattern B, issue
-# #4338 )。 当设定时， 沙箱 Pods 请求经纪人获得一个内置容器，
-# 将 shim + 长期持有凭据的经纪人侧车服务， 而不是将平版图配置
-# / 锁/ 数据证书 ders 安装到沙箱容器中。 空 QQ 经纪人(
-# Patern A/ 遗留行为)。 当两者同时存在时， 中间商都取代了模式 A。
+# 设置 LARK_CLI_BROKER_IMAGE 后，在沙箱 Pod 内启动独立的代理容器。
+# 该容器持有长期凭据。沙箱容器无需直接挂载账号配置、锁文件或数据目录。
+# 启用代理模式后优先采用上述挂载方案。
 # 已经设定。
 LARK_CLI_BROKER_IMAGE = os.environ.get("LARK_CLI_BROKER_IMAGE", "")
-# 机能可读标记附在云克提供-配置冲突
-# 反应(409/503)上，告诉网
-# 关公司放弃其缓存的经纪人能力观察。
+# 网关收到带有此标记的 409 或 503 响应时，应刷新已缓存的代理能力信息。
 # deerflow.integrations.lark_cli.PROVISIONER_CAPABILITY_REFRESH_HEADER.
 CAPABILITY_REFRESH_HEADER = "X-DeerFlow-Capability-Refresh"
 # 用于改变云雀经纪机能力的标记值。 保持同步
 # deerflow.integrations.lark_cli.PROVISIONER_CAPABILITY_REFRESH_LARK_BROKER.
 CAPABILITY_REFRESH_LARK_BROKER = "lark-broker"
-# 可选逗号分隔的lark-cli子命令拒绝列表已转发到经纪人侧车
-# 服务( 问题 #4338 )。 空 QQ 没有任何子命令被屏蔽。
-# 请参见经纪人 README 的“ 子命令拒绝列表” 部分。
+# 可选的禁用子命令列表以逗号分隔，空值表示不另行禁用。
 LARK_CLI_BROKER_DENY_SUBCOMMANDS = os.environ.get("DEERFLOW_LARK_BROKER_DENY_SUBCOMMANDS", "")
 LARK_CLI_CONFIG_CONTAINER_PATH = "/mnt/integrations/lark-cli/config"
 LARK_CLI_LOCKS_CONTAINER_PATH = f"{LARK_CLI_CONFIG_CONTAINER_PATH}/locks"
 LARK_CLI_DATA_CONTAINER_PATH = "/mnt/integrations/lark-cli/data"
-# 经纪人侧车服务读出每个用户凭据(仅侧车道)的地方。
+# 代理容器读取各用户凭据的挂载目录。
 LARK_BROKER_SIDECAR_CONFIG_PATH = "/var/lark/config"
 LARK_BROKER_SIDECAR_LOCKS_PATH = f"{LARK_BROKER_SIDECAR_CONFIG_PATH}/locks"
 LARK_BROKER_SIDECAR_DATA_PATH = "/var/lark/data"
@@ -518,14 +512,10 @@ class CreateSandboxRequest(BaseModel):
     # 置时，通过一个内装容器+ emptyDir 提供沙箱lark-cli
     # 运行时，而不是运行时 hostPath / PVC 额外上载。
     provision_lark_cli_runtime: bool = False
-    # 当 true (和 LARK_CLI_BROKER_IMAGE
-    # ),提供一款云克-cli 经纪人侧车服务 (
-    # 原版B, 发售) #4338: 吸气声入地沙箱转发至侧
-    # 车服务，它持有凭据 ——所以将平话配置/数据挂入侧车服
-    # 务唯一，从来没有沙箱取代了运行时二进制 + 证书挂载。
+    # 启用代理镜像时，沙箱通过代理容器调用 lark-cli。
+    # 账号配置和数据只挂载到代理容器，避免沙箱直接接触凭据。
     provision_lark_cli_broker: bool = False
-    # 新的网关规模来自其全流程子智能体容量。 None
-    # 使老网关和定制服务员的呼叫者能够正常工作。
+    # 新网关按进程级子智能体容量传入此值，旧版网关和自定义调用方可以省略。
     max_shell_sessions: int | None = Field(default=None, gt=0)
 
 
@@ -713,7 +703,7 @@ def _build_volumes(
                 )
             )
 
-    # QQ 用户数据卷 QQ
+    # 用户数据卷。
 
     if USERDATA_PVC_NAME:
         userdata_vol = k8s_client.V1Volume(
@@ -751,7 +741,7 @@ def _build_volumes(
                 empty_dir=k8s_client.V1EmptyDirVolumeSource(),
             )
         )
-    # 模式B:配置/锁/数据卷只交给经纪人侧车服务。
+    # 代理模式下，配置、锁文件和数据卷都只挂载到代理容器。
     if _lark_cli_broker_enabled(provision_lark_cli_broker):
         credential_mounts = _lark_broker_credential_mounts(
             validated_extra_mounts,
@@ -767,7 +757,7 @@ def _build_volumes(
                 continue
             if USERDATA_PVC_NAME:
                 # 经纪公司凭据在用户数据上使用自己的 subPaths;
-                # 只有经纪人集装箱收到这些挂载。
+                # 这些目录不挂载到沙箱容器。
                 continue
             volumes.append(
                 k8s_client.V1Volume(
@@ -963,8 +953,7 @@ def _build_lark_cli_broker_sidecars(
         k8s_client.V1EnvVar(name="LARKSUITE_CLI_CONFIG_DIR", value=LARK_BROKER_SIDECAR_CONFIG_PATH),
         k8s_client.V1EnvVar(name="LARKSUITE_CLI_DATA_DIR", value=LARK_BROKER_SIDECAR_DATA_PATH),
     ]
-    # 转发可选的子命令拒绝列表， 以便经纪人拒绝密件跳出子命令(
-    # 问题 #4338 ); 当未设置 QQ 任何被封禁时省略。
+    # 有禁止执行的子命令时才将列表传给代理服务。
     if LARK_CLI_BROKER_DENY_SUBCOMMANDS:
         broker_env.append(
             k8s_client.V1EnvVar(
@@ -1210,11 +1199,8 @@ def _sandbox_response(
             detail="Existing sandbox shell capacity is below the requested value; replacement must be coordinated by the Gateway",
         )
     if required_broker is not None and broker is not required_broker:
-        # 建造后的冲突幂等通过与建造前验证相同的
-        # 409处理达到网关再造，证明漂移，后造的
-        # 验证，所以它们也必须携带能力再造标记——
-        # 否则一个经纪人-模式部署的改变就活在了
-        # 网关缓存 TTL 之外，而不是再作试验。
+        # 创建后发现能力配置冲突时，和创建前一样返回 409 并提示网关刷新能力缓存。
+        # 这样网关可以及时重新探测，避免继续使用已经过期的配置。
         raise HTTPException(
             status_code=409,
             detail="Existing sandbox has an incompatible Lark broker mode; replacement must be coordinated by the Gateway",
@@ -1222,9 +1208,7 @@ def _sandbox_response(
         )
     metadata = getattr(pod, "metadata", None)
     status = "Terminating" if getattr(metadata, "deletion_timestamp", None) else pod.status.phase or "Unknown"
-    # 只有协调请求(根据要求创建)拒绝终止Pod;状态
-    # /get/列表呼叫者通过不要求，并将该阶段读作数
-    # 据——在这里提出将无法使整个车队列出终止Pod(
+    # 按需求创建沙箱时拒绝正在终止的 Pod。查询和列表接口仍应返回其当前状态。
     # HTTPExcuseion逃脱其较窄的捕获条款)。
     if (required_capacity is not None or required_broker is not None) and status == "Terminating":
         raise HTTPException(status_code=409, detail="Existing sandbox is still terminating")
@@ -1292,7 +1276,7 @@ def create_sandbox(req: CreateSandboxRequest):
         max_shell_sessions,
     )
 
-    # QQ快道:沙箱已经存在 QQ
+    # 已有沙箱时复用现有资源。
     existing_url = _sandbox_access_url(sandbox_id, tolerate_read_errors=True)
     if existing_url:
         try:
@@ -1308,7 +1292,7 @@ def create_sandbox(req: CreateSandboxRequest):
             if not isinstance(exc, ApiException) or exc.status != 404:
                 raise HTTPException(status_code=500, detail=f"Could not verify existing sandbox shell capacity: {exc}") from exc
 
-    # QQ 创建 Pod QQ
+    # 创建 Pod。
     try:
         core_v1.create_namespaced_pod(
             K8S_NAMESPACE,
@@ -1328,7 +1312,7 @@ def create_sandbox(req: CreateSandboxRequest):
         if exc.status != 409:  # 409 = AlreadyExists
             raise HTTPException(status_code=500, detail=f"Pod creation failed: {exc.reason}")
 
-    # QQ 创建服务QQ
+    # 创建服务。
     try:
         core_v1.create_namespaced_service(K8S_NAMESPACE, _build_service(sandbox_id))
         logger.info(f"Created Service {_svc_name(sandbox_id)}")

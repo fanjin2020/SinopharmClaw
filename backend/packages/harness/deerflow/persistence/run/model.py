@@ -51,11 +51,10 @@ class RunRow(Base):
     # 后续行动协会
     follow_up_to_run_id: Mapped[str | None] = mapped_column(String(64))
 
-    # 多工人经营所有权
+    # 多进程经营所有权
     owner_worker_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    # 一家非拥有工人的工人记录这里的取消。
-    # 业主在续租时消费它。 第一个动作获胜。
+    # 一家非拥有后台任务的后台任务记录这里的取消。 业主在续租时消费它。 第一个动作获胜。
     cancel_action: Mapped[str | None] = mapped_column(String(20), nullable=True)
     cancel_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
@@ -83,10 +82,8 @@ class RunRow(Base):
         Index("ix_runs_user_change_seq", "user_id", "change_seq", "run_id"),
         # 每行更改时钟:未读检查求取会话最新更改。
         Index("ix_runs_thread_change_seq", "thread_id", "change_seq"),
-        # 跨进程原子性保证: 最多一个待处理/运行运行 / 会话。 必须生活在
-        # ORM ``__table_args__`` (不仅仅是迁移),
-        # 因为空- DB 靴子路径运行 ``create_all`` +
-        # ``stamp head`` ), 并且永远不执行同样定义这个指数的迁移。
+        # 跨进程原子性保证: 最多一个待处理/运行运行 / 会话。 必须生活在 ORM ``__table_args__`` (不仅仅是迁移), 因为空- DB 初始化路径运行
+        # ``create_all`` + ``stamp head`` ), 并且永远不执行同样定义这个指数的迁移。
         Index(
             "uq_runs_thread_active",
             "thread_id",

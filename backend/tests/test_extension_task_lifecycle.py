@@ -531,10 +531,7 @@ async def test_second_real_stop_cancellation_finishes_all_observers_and_cleanup(
 
 @pytest.mark.asyncio
 async def test_contributor_raising_cancellederror_cannot_interrupt_run_cleanup():
-    # 失败开放是由起源决定的，而不是基类:让
-    # CancelledError 逃脱的出资者不能跳过
-    # 其继任者，并且不能到达工人的被推迟中断路径，
-    # 这样一来，否则就结束了以取消的方式成功的运行。
+    # 失败开放是由起源决定的，而不是基类:让 CancelledError 逃脱的出资者不能跳过其继任者，并且不能到达后台任务的被推迟中断路径， 这样一来，否则就结束了以取消的方式成功的运行。
     class _Rogue:
         async def on_task_stop(self, app_store, task_store, info, outcome):
             raise asyncio.CancelledError()

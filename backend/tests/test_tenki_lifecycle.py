@@ -293,7 +293,7 @@ async def test_cancelled_async_acquire_still_owns_late_creation(provider, monkey
     finally:
         release.set()
         assert await asyncio.to_thread(finished.wait, 5)
-        # 在测试夹具重试前加入已经开始的 SDK 工人。
+        # 在测试夹具重试前加入已经开始的 SDK 后台任务。
         await asyncio.to_thread(provider._acquire_serializer.executor.shutdown, wait=True)
     provider.shutdown()
     assert remote.closed

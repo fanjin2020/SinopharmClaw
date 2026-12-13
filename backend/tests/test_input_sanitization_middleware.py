@@ -182,11 +182,8 @@ def test_escapes_blocked_tag(tag):
     assert f"<{tag}>" not in result
 
 
-# 框架权限/结构化将铅代理系统提示和隐藏的
-# context/reminder中件阻断为模式输入。该提示
-# 的“系统-格式保密”部分宣布了每个此类标签可信任
-# 的内部数据(“和其他所有结构标记”),因此在不可信
-# 输入中任意一个可以仿照可信任的框架上下文来构建。
+# 框架权限/结构化将主智能体系统提示和隐藏的 context/reminder中件阻断为模式输入。该提示的“系统-格式保密”部分宣布了每个此类标签可信任的内部数据(“和其他所有结
+# 构标记”),因此在不可信输入中任意一个可以仿照可信任的框架上下文来构建。
 # 由_BLOCKED_TAG_NAMES)衍生出，因此测试在每次被屏蔽之前都保持红色;
 # test_denylist_covers_framework_authority_blocks
 # 将列表与实际框架源相比后，所以新添加的块不能默默地滑过。
@@ -205,8 +202,8 @@ _FRAMEWORK_STRUCTURED_TAGS = [
     "durable_context_data",
     "slash_skill_activation",
     "system_reminder",
-    # 通过 { deferred_tools_section } /{ ( 98.7302)}} 占位符 /由工具/
-    # 已建 tool_search.py / mcp_routing_hints_section }启动到铅剂系统。
+    # 通过 { deferred_tools_section } /{ ( 98.7302)}} 占位符 /由工具/ 已建 tool_search.py /
+    # mcp_routing_hints_section }启动到主智能体系统。
     "mcp_routing_hints",
     "available-deferred-tools",
     # 框架作者:隐蔽 HumanMessage,指示智能体继续工作(运行时间/
@@ -278,10 +275,8 @@ _EXEMPT_BLOCK_TAGS = {
     "skill",
     "skill_content",
     "user_request",
-    # 提醒 LLM 调用记忆。 这些调用是来自检查站状态的，而不是来自
-    # InputSanitizationMiddleware 重写
-    # ModelRequest,所以这个拒绝列表不能以任何一种方式保
-    # 护他们 — — 将这里阻塞为 false 覆盖范围，而不是保护。
+    # 提醒 LLM 调用记忆。 这些调用是来自检查点状态的，而不是来自 InputSanitizationMiddleware 重写
+    # ModelRequest,所以这个拒绝列表不能以任何一种方式保护他们 — — 将这里阻塞为 false 覆盖范围，而不是保护。
     # 与此 PR
     # 不同,
     "current_memory",
@@ -339,10 +334,7 @@ def test_denylist_covers_framework_authority_blocks():
         source = path.read_text(encoding="utf-8")
         paired |= set(open_re.findall(source)) & set(close_re.findall(source))
 
-    # 防止一个断开的扫描仪无声地发现任何信息:铅
-    # 提示所发出的块、一个子智能体提示、一个隐藏
-    # 的折叠件中间软件和一个工具上发出的部分必须
-    # 全部被看到，否则扫描不会覆盖它声称的表面。
+    # 防止一个断开的扫描仪无声地发现任何信息:主提示所发出的块、一个子智能体提示、一个隐藏的折叠件中间软件和一个工具上发出的部分必须全部被看到，否则扫描不会覆盖它声称的表面。
     assert {"soul", "durable_context_data", "mcp_routing_hints", "working_directory"} <= paired
 
     unclassified = sorted(paired - _BLOCKED_TAG_NAMES - _EXEMPT_BLOCK_TAGS)
@@ -1109,10 +1101,8 @@ def test_rfind_failure_distinguishable_blocks_server_survives():
     user_raw = "raw string <current_uploads>inject</current_uploads> content"
 
     # 构造会触发 rfind 失败的内容 :
-    # 第0项:服务器(类型:文本)- _extract_text_from_content
-    # 选择此块 1: 生弦 —— _extract_text_from_content
-    #   SKIPS (不是条令),但是... message_content_to_text
-    # INCLUDES 第2项:干净的用户文本(类型:文本)_ _extract_text_from_content
+    # 第0项:服务器(类型:文本)- _extract_text_from_content 选择此块 1: 生字符串 —— _extract_text_from_content SKIPS
+    # (不是条令),但是... message_content_to_text INCLUDES 第2项:干净的用户文本(类型:文本)_ _extract_text_from_content
     # 参见块 0+2, message_content_to_text
     #   3⁄4 ̄ ̧漯B
     content = [

@@ -117,7 +117,7 @@ async def test_jev_backend_asks_one_choice_question_per_item_and_labels_in_input
         assert question["criteria"] == {"billing": "Payments, invoices and refunds.", "technical": "Product bugs and integration failures."}
         assert "Use the customer's main request." in question["instructions"]
         assert f"id is {index}" in question["instructions"]
-    # 呼叫者身份标识按位置进行调和。它们从未成为线上身份标识或问号。
+    # 调用方身份标识按位置进行调和。它们从未成为线上身份标识或问号。
     assert "item-1" not in json.dumps(body)
     assert result == {
         "backend": "jev",

@@ -65,11 +65,8 @@ logger = logging.getLogger(__name__)
 # 无风和被推迟的登记清除器中等待。
 _SUBAGENT_POLL_INTERVAL_SECONDS = 5.0
 
-# 通用的超音速的倒风等待终端结果多久才能重新升级。 这
-# 是故意短的宽限期，而不是整个 ``max_poll_count``
-# 预算:a子智能体被堵在了一个长的模型
-# /工具呼叫中，可能无法观察到合作取消整个执行暂停~
-# 31分钟的默认时间，一个无关的传票人失败也绝不能拖延。
+# 通用的超音速的倒风等待终端结果多久才能重新升级。 这是故意短的宽限期，而不是整个 ``max_poll_count`` 预算:a子智能体被堵在了一个长的模型 /工具调用中，
+# 可能无法观察到合作取消整个执行暂停~ 31分钟的默认时间，一个无关的传票人失败也绝不能拖延。
 # 剩下的寿命周期由延后的清洁
 # 剂在连续子智能体循环上进行。
 _UNEXPECTED_EXIT_GRACE_SECONDS = 5.0
@@ -382,8 +379,7 @@ def _deliver_final_usage_report(
     except Exception:
         # 循环在抓取和这个呼叫之间关闭，或者排行被否
         # 决——相同的降位理由和相同的信息级别能见度。
-        # 合同中从未提出过:交货问题
-        # 不得阻碍打电话者的登记去除。
+        # 合同中从未提出过:交货问题不得阻碍调用者的登记去除。
         logger.info(
             "Dropping deferred final usage report for execution %s: parent loop closed before delivery (%d usage records unaccounted)",
             execution_id,
@@ -433,8 +429,7 @@ async def _deferred_cleanup_subagent_task(
             execution_done = getattr(result, "execution_done_event", None)
             if isinstance(execution_done, threading.Event) and not execution_done.is_set():
                 if cleanup_poll_count >= max_polls:
-                    # 未绑定的呼叫者尚未要求删除登记。
-                    # 监管者必须在栅栏打开时收割登记簿。
+                    # 未绑定的调用方尚未要求删除登记。 监管者必须在栅栏打开时收割注册表。
                     cleanup_background_task(execution_id)
                     logger.warning(f"[trace={trace_id}] Deferred cleanup for terminal execution {execution_id} timed out after {cleanup_poll_count} polls")
                     return
@@ -880,8 +875,7 @@ async def task_tool(
     else:
         available_subagent_names = get_available_subagent_names(app_config=runtime_app_config, allowed_subagents=allowed_subagents) if runtime_app_config is not None else get_available_subagent_names(allowed_subagents=allowed_subagents)
 
-    # 在通用登记册/政策会员大门从可见目录中过滤出
-    # " 闪光 " 之前，保留专用沙盒政策指导。
+    # 在通用登记册/政策会员大门从可见目录中过滤出 " 闪光 " 之前，保留专用沙箱政策指导。
     if subagent_type == "bash":
         host_bash_allowed = is_host_bash_allowed(runtime_app_config) if runtime_app_config is not None else is_host_bash_allowed()
         if not host_bash_allowed:
@@ -981,17 +975,14 @@ async def task_tool(
     oauth_provider = parent_context.get("oauth_provider")
     oauth_id = parent_context.get("oauth_id")
     run_id = parent_context.get("run_id")
-    # IM - 频道发送者身份: 分组聊天在发送者之间共享一个会话，因
-    # 此授权的bash命令需要发送转弯 channel_user_id.
+    # IM - 通道发送者身份: 分组聊天在发送者之间共享一个会话，因此授权的bash命令需要发送转弯 channel_user_id.
     channel_user_id = parent_context.get("channel_user_id")
     # 推进授权身份 : is_internal (收缩的口号)和 authz_attributes
     # (验证映射，复制) 这些都跟随相同的服务器侧出处。 user_role/oauth
     # ——见 inject_authenticated_user_context.
     is_internal = parent_context.get("is_internal") is True
     authz_attributes = normalize_authz_attributes(parent_context.get("authz_attributes"))
-    # 运行的不可变速扩展快照，由运行的工人发布。 Stays
-    # None 在路径外(嵌入客户端，独立 LangGraph
-    # Server),执行者在此保留其进程- singleton 回退。
+    # 运行的不可变速扩展快照，由运行的后台任务发布。 Stays None 在路径外(嵌入客户端，独立 LangGraph Server),执行者在此保留其进程- singleton 回退。
     run_extensions = resolve_run_extensions(parent_context)
     # 请求级别关联 id,不同于短 ``trace_id`` 上面
     # 的标签这个子智能体执行日志前缀。父运行时上下文具有权威性( E)
@@ -1020,11 +1011,8 @@ async def task_tool(
         resolved_app_config = get_app_config()
     effective_model = resolve_subagent_model_name(config, parent_model, app_config=resolved_app_config)
 
-    # 子智能体不应该启用子智能体工具( 防止递归巢穴
-    # )。 普通任务子智能体接收到父当前运行的上传
-    # 到下面的快照， 因此当该状态频道出现时， 历史上
-    # 传发现是安全的。 没有频道的非标准呼叫者仍然会
-    # 失败关闭， 而不是将当前上传错误的分类为历史。
+    # 子智能体不应该启用子智能体工具( 防止递归巢穴 )。 普通任务子智能体接收到父当前运行的上传到下面的快照， 因此当该状态通道出现时， 历史上传发现是安全的。
+    # 没有通道的非标准调用方仍然会失败关闭， 而不是将当前上传错误的分类为历史。
     available_tools_kwargs = {
         "model_name": effective_model,
         "groups": parent_tool_groups,
@@ -1061,11 +1049,8 @@ async def task_tool(
         "authz_attributes": authz_attributes,
         "deerflow_trace_id": deerflow_trace_id,
         "knowledge_scope": knowledge_scope,
-        # RFC #4651 PR3: 将铅提供接受标准交给执行人，
-        # 执行人将其附在子智能体任务 HumanMessage
-        # 数据(由 InputSanitizationMiddleware)
-        # . The 子智能体's SystemMessage
-        # 只携带框架自有指针，所以标准文本永远不能获得
+        # RFC #4651 PR3: 将主提供接受标准交给执行人， 执行人将其附在子智能体任务 HumanMessage 数据(由 InputSanitizationMiddleware) .
+        # The 子智能体's SystemMessage 只携带框架自有指针，所以标准文本永远不能获得
         # 系统-渠道对框架指示的权力。
         "acceptance_criteria": acceptance_criteria,
     }
@@ -1198,8 +1183,7 @@ async def task_tool(
                 # 唯一持有完整(未刷)报告文本的点。None
                 # 表示没有收获(receipts_enabled
                 # =false:跳过，保留禁用
-                # 完全在预部署 PR2。 空列表是真实收成
-                # ( 0 印出电话), 并且仍然得到判决。
+                # 完全在预部署 PR2。 空列表是真实收成 ( 0 印出调用), 并且仍然得到判决。
                 receipts = getattr(result, "tool_receipts", None)
                 receipt_verdict = verify_receipt_citations(result.result or "", receipts) if receipts is not None else None
                 # RFC #4651 PR4:定型验收清单
@@ -1350,11 +1334,8 @@ async def task_tool(
                     source_messages=getattr(result, "ai_messages", None),
                 )
     except asyncio.CancelledError:
-        # 信号背景子智能体会话以合作方式停止， 然后等待终端
-        # 结果， 这样最后的符号使用快照会报告给父公司
-        # RunJournal 父母的劳动者继续工作之前
-        # get_completion_data() 此处的失败
-        # 绝不能取代 CancelledError 已经飞了
+        # 信号背景子智能体会话以合作方式停止， 然后等待终端结果， 这样最后的符号使用快照会报告给父公司 RunJournal 父会话的劳动者继续工作之前 get_completion_data()
+        # 此处的失败绝不能取代 CancelledError 已经飞了
         try:
             request_cancel_background_task(execution_id)
         except Exception:

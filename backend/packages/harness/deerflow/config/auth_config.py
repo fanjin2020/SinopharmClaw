@@ -27,7 +27,7 @@ class OIDCProviderConfig(BaseModel):
         description="How the client authenticates at the token endpoint",
     )
 
-    # 用户提供 QQ
+    # 用户提供
     auto_create_users: bool = Field(
         default=True,
         description="Automatically create a DeerFlow user on first SSO login",

@@ -631,11 +631,8 @@ def apply_upload_sandbox_permits(file_path: os.PathLike[str] | str, extra_mode_b
     if hasattr(os, "O_NOFOLLOW") and hasattr(os, "fchmod"):
         open_flags = os.O_RDONLY | os.O_NOFOLLOW
         if hasattr(os, "O_NONBLOCK"):
-            # 上传目录是可被沙盒- writable的，所以沙箱可
-            # 以在打开前将正写文件交换为 FIFO. 没有
-            # O_NONBLOCK a O_RDONLY 打开在 FIFO
-            # 内核上等待写作的块上(下面的fstat正写文件检
-            # 查之前),挂入并占用网关文件 - IO 执行器会话,
+            # 上传目录是可被沙箱- writable的，所以沙箱可以在打开前将正写文件交换为 FIFO. 没有 O_NONBLOCK a O_RDONLY 打开在 FIFO
+            # 内核上等待写作的块上(下面的fstat正写文件检查之前),挂入并占用网关文件 - IO 执行器会话,
             # 粗体取消不能中断。 O_NONBLOCK 立即返回。
             # S_ISREG 检查然后跳过非常规的inode。
             open_flags |= os.O_NONBLOCK
@@ -658,9 +655,7 @@ def apply_upload_sandbox_permits(file_path: os.PathLike[str] | str, extra_mode_b
             os.close(fd)
         return
 
-    # Windows / 平台不使用 O_NOFOLLOW +
-    # fchmod:保留lstat-guarded chmod 回
-    # 退。 期望替换的比赛是无操作的。许可错误必须仍然到达呼叫者。
+    # Windows / 平台不使用 O_NOFOLLOW + fchmod:保留lstat-guarded chmod 回退。 期望替换的比赛是无操作的。许可错误必须仍然到达调用方。
     try:
         os.chmod(file_path, stat.S_IMODE(file_stat.st_mode) | extra_mode_bits)
     except OSError as exc:

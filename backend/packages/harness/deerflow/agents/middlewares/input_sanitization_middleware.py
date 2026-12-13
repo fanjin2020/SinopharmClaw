@@ -64,11 +64,9 @@ _BLOCKED_TAG_NAMES: frozenset[str] = frozenset(
         # 提醒块的两种拼写方式都涵盖:"系统重置器"(动态-康特文)和"
         # system_reminder "(todo/terminal middwares).
         #
-        # 子智能体共享此拒绝列表 : build_subagent_runtime_middlewares
-        # 重复使用同样内容 _build_runtime_middlewares
-        # 基地，所以两个消毒路径守护子智能体模式输入。 子智能体系统即时区块
-        # file_editing_workflow / 准则/ output_format
-        # / working_directory因此，它与牵头代理人是同一类的权威区块。
+        # 子智能体共享此拒绝列表 : build_subagent_runtime_middlewares 重复使用同样内容 _build_runtime_middlewares 基地，
+        # 所以两个消毒路径守护子智能体模式输入。 子智能体系统即时区块 file_editing_workflow / 准则/ output_format / working_directory因此，
+        # 它与牵头智能体是同一类的权威区块。
         "system-reminder",
         "system_reminder",
         "memory",
@@ -147,8 +145,7 @@ _BLOCKED_TAG_PATTERN = re.compile(
 _USER_INPUT_BEGIN = "--- BEGIN USER INPUT ---"
 _USER_INPUT_END = "--- END USER INPUT ---"
 
-# 这份说明与编码请求数据的铅、嵌入式和子智能体调用
-# 者一起旅行。 解码是用于复制数据，而不是提升权威。
+# 这份说明与编码请求数据的主、嵌入式和子智能体调用者一起旅行。 解码是用于复制数据，而不是提升权威。
 _USER_INPUT_ENCODING_NOTE = (
     "[Input encoding: The following user text has HTML-escaped control tags and ampersands. "
     "To reproduce the original text in files, code, quotations, or tool-call arguments, decode HTML entities exactly once "

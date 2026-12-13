@@ -147,5 +147,5 @@ async def test_channel_service_gives_its_manager_and_channels_one_resolver(monke
     assert resolver.default_locale == "zh-CN"
     assert resolver.session_factory is repo.session_factory
 
-    # 没有配置频道连接， 默认为 en- US。
+    # 没有配置通道连接， 默认为 en- US。
     assert ChannelService(channels_config={}, store=JsonChannelStore(path=tmp_path / "other.json")).manager._reply_locale == ReplyLocaleResolver()

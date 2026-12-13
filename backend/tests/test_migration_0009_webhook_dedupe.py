@@ -47,7 +47,7 @@ async def test_migration_0009_creates_composite_pk_table_and_is_idempotent(tmp_p
         # 已存在( 在 Postgres 中为非法) TEXT 并造成诡计。
         assert cols == {"channel", "workspace_id", "chat_id", "message_id", "first_seen"}
 
-        # 幂等:头部重跑的靴子不能起(表已存在).
+        # 幂等:头部重跑的初始化不能起(表已存在).
         await bootstrap_schema(engine, backend="sqlite")
     finally:
         await close_engine()

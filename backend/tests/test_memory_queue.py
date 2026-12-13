@@ -254,10 +254,7 @@ def test_process_queue_forwards_trace_id_to_updater() -> None:
 
 # ---------------------------------------------------------------------------
 # shutdown_flush / flush_sync (高丽-下行排水口)——审查结转。
-# 队列是守护进程-时器+内膜缓冲器，因此进程退出
-# 时待处理的任何物品都会丢失。 flush_sync
-# 排出在困难的超时， 首先加入飞行中工人所以
-# 背景是防抖已经从队列中拔出的时间器也没有丢失。
+# 队列是守护进程-时器+内膜缓冲器，因此进程退出时待处理的任何物品都会丢失。 flush_sync 排出在困难的超时， 首先加入飞行中后台任务所以背景是防抖已经从队列中拔出的时间器也没有丢失。
 # ---------------------------------------------------------------------------
 
 _QUEUE_MODULE = "deerflow.agents.memory.backends.deermem.deermem.core.queue"
@@ -336,7 +333,7 @@ def _run_inflight_worker(queue: MemoryUpdateQueue, release: threading.Event) -> 
 
     thread = threading.Thread(target=_inflight, name="fake-inflight-worker", daemon=True)
     thread.start()
-    # 等待假工人声称_processing.
+    # 等待假后台任务声称_processing.
     while not queue.is_processing:
         time.sleep(0.005)
     return thread
@@ -497,7 +494,7 @@ def test_cancel_by_agent_does_not_touch_in_flight_batch() -> None:
     removed = queue.cancel_by_agent("bob", user_id="u1")
     assert removed == 1
     assert queue.pending_count == 0
-    # 模拟工人完成已启动的上下文。
+    # 模拟后台任务完成已启动的上下文。
     mock_updater.update_memory(
         messages=in_flight[0].messages,
         thread_id=in_flight[0].thread_id,

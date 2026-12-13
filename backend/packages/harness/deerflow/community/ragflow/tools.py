@@ -429,9 +429,7 @@ def _merge_group_results(results: list[dict[str, Any]], *, page_size: int) -> di
     merged_chunks: list[Mapping[str, Any]] = []
     max_group_size = max((len(chunks) for chunks in chunk_groups), default=0)
     hide_cross_group_scores = len(results) > 1
-    # 不同嵌入空间的相近性分数没有在全球校正。
-    # 保留每个供应商排名的列表， 并互出相等的
-    # 级别位置， 而不是比较模型中的原始分数。
+    # 不同嵌入空间的相近性分数没有在全球校正。 保留每个提供方排名的列表， 并互出相等的级别位置， 而不是比较模型中的原始分数。
     for rank in range(max_group_size):
         for chunks in chunk_groups:
             if rank < len(chunks):
@@ -531,7 +529,7 @@ async def knowledge_search(
         if resolved_scope["mode"] == "disabled":
             return "Error: Knowledge search is disabled for this turn."
 
-    # 配置分辨率 STATs并散开配置文件。 使其远离事件循环。
+    # 解析配置需要检查文件状态并计算摘要，放到工作线程执行，避免阻塞事件循环。
     settings, error = await asyncio.to_thread(_settings_or_error)
     if settings is None:
         return error or "Error: Invalid RAGFlow settings for knowledge_search; check config.yaml."

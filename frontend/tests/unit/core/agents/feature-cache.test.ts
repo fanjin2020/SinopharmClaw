@@ -13,8 +13,7 @@ describe("resolveAgentsApiEnabled", () => {
   });
 
   test("falls back to the cached value when live is unknown (sticky)", () => {
-    // 残疾人在 /api/features 停业期间继续留
-    // 在残疾人身边，因此403起暴风雨#3757不再出现。
+    // 禁用人在 /api/features 停业期间继续留在禁用人身边，因此403起暴风雨#3757不再出现。
     expect(resolveAgentsApiEnabled(undefined, false)).toBe(false);
     expect(resolveAgentsApiEnabled(undefined, true)).toBe(true);
   });

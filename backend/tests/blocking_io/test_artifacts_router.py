@@ -58,8 +58,7 @@ async def _seed(tmp_path: Path, monkeypatch, thread_id: str, virtual_path: str) 
     import deerflow.config.paths as paths_mod
 
     monkeypatch.setattr(paths_mod, "_paths", None)
-    # 测试侧路径分辨率也触及文件系统 `.resolve()`;
-    # 卸下后，这个种子帮助器不会自己出动出闸。
+    # 测试侧路径解析也触及文件系统 `.resolve()`; 卸下后，这个种子帮助器不会自己出动出闸。
     target = await asyncio.to_thread(resolve_thread_virtual_path, thread_id, virtual_path)
     await asyncio.to_thread(target.parent.mkdir, parents=True, exist_ok=True)
     return target

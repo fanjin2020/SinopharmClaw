@@ -114,8 +114,7 @@ def test_result_io_failure_is_terminal_for_local_and_foreign_polls(monkeypatch, 
         lark_cli.complete_lark_auth("alice", None, generation=generation, device_code="code-A", wait_timeout_seconds=5)
     assert injected.is_set(), "failure injection was not reached"
 
-    # 新鲜工人没有注册登记簿。共享终端收据必
-    # 须拒绝这一代码，而不必开始第二次登录。
+    # 新鲜后台任务没有注册注册表。共享终端收据必须拒绝这一代码，而不必开始第二次登录。
     with lark_cli._LARK_LOGIN_RUNS_LOCK:
         run = lark_cli._LARK_LOGIN_RUNS.pop(("alice", generation))
     run.thread.join(5)
@@ -152,7 +151,7 @@ def test_lost_result_and_fallback_are_bounded_without_redeeming_again(monkeypatc
         lark_cli._LARK_LOGIN_RUNS.pop(("alice", generation))
 
     # 存储恢复，但结果或故障收据都没有将其送入磁盘。
-    # 新工人可以等待出版恩典，然后必须拒绝旧守则。
+    # 新后台任务可以等待出版恩典，然后必须拒绝旧守则。
     clock = [lark_cli.time.time()]
     monkeypatch.setattr(lark_cli, "time", SimpleNamespace(time=lambda: clock[0], monotonic=lark_cli.time.monotonic, sleep=lark_cli.time.sleep))
     with pytest.raises(TimeoutError):

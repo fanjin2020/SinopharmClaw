@@ -44,7 +44,7 @@ async def test_concurrent_acquire_async_stays_off_event_loop(tmp_path: Path, mon
         provider.acquire_async("thread-anchor", user_id="u-anchor"),
         provider.acquire_async("thread-anchor", user_id="u-anchor"),
     )
-    assert first == second  # 相同的范围序列化，二次呼叫者再用
+    assert first == second  # 相同的范围序列化，二次调用方再用
     provider.shutdown()
 
 

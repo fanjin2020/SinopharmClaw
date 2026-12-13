@@ -159,10 +159,7 @@ async def invoke_plugin_action(request: Request, namespace: str, action_name: st
         raise HTTPException(503, "Plugin settings unavailable.") from exc
     if settings["enabled"] is not True:
         raise HTTPException(403, "Plugin disabled by administrator.")
-    # 行动解决后授权(因此目标是一个被主机验证的已
-    # 宣布名称，未知动作保留了404个),并在被流
-    # 出后(因此被拒绝的呼叫者不能消耗输入预算或到
-    # 达处理器),否提供方决定发生在授权被禁用时。
+    # 行动解决后授权(因此目标是一个被主机验证的已宣布名称，未知动作保留了404个),并在被流出后(因此被拒绝的调用方不能消耗输入预算或到达处理器),否提供方决定发生在授权被禁用时。
     from app.gateway.authz import authorize_plugin_action_for_request
 
     await authorize_plugin_action_for_request(request, namespace=namespace, action_name=action_name)

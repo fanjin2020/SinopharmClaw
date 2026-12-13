@@ -32,7 +32,7 @@ async def client(monkeypatch):
         return request.state.auth.user
 
     monkeypatch.setattr(scheduled_tasks, "get_optional_user_from_request", user_from_request)
-    # 预览必须保持可用，没有任务数据库，会话商店或工人。
+    # 预览必须保持可用，没有任务数据库，会话商店或后台任务。
     for name in ("get_scheduled_task_repo", "get_scheduled_task_run_repo", "get_thread_store", "get_scheduled_task_service", "get_config"):
         monkeypatch.setattr(scheduled_tasks, name, Mock(side_effect=AssertionError(f"Preview accessed {name}")))
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as session:

@@ -284,9 +284,8 @@ def _router_routes(router: Any) -> list[_RouteClaim]:
             raise TypeError("contributed WebSocket routes are not supported until the host can apply authentication and Origin checks")
         if not isinstance(route, Route):
             raise TypeError(f"contributed router contains an unsupported route item: {type(route).__name__}")
-        # FastAPI.include_router () 使用转换器的注册
-        # 在包含的时间重建从 ``route.path`` 的每一个路由。 飞
-        # 行前必须投射相同的语义， 而不是路由器对象所编译的更古老的正则克克。
+        # FastAPI.include_router () 使用转换器的注册在包含的时间重建从 ``route.path`` 的每一个路由。 飞行前必须投射相同的语义，
+        # 而不是路由对象所编译的更古老的正则克克。
         claim = _route_claim(route, recompile=True)
         if claim is not None:
             enters_public_exact_path = any(_claim_can_enter_exact_path(claim, public_path) for public_path in _HOST_PUBLIC_EXACT_PATHS)

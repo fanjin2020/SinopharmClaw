@@ -39,11 +39,9 @@ PAT_ALLOWED_SCOPES: frozenset[str] = frozenset(
     }
 )
 
-# 故意的 NOT 内 PAT_ALLOWED_SCOPES: 路由权限 "
-# 记忆:已读),"记忆: write,"(写作).智能体:已读),以及“智
-# 能体:write"存在于authz(他们守护内存/代理路由器)中，但
-# PAT只停留在线程/运行的生命周期上—— _PAT_ROUTE_RULES
-# 默认识别内存/代理路由 PAT 呼叫者，无论范围，所以承认这些范围不会
+# 故意的 NOT 内 PAT_ALLOWED_SCOPES: 路由权限 " 记忆:已读),"记忆: write,"(写作).
+# 智能体:已读),以及“智能体:write"存在于authz(他们守护内存/代理路由器)中，但 PAT只停留在线程/运行的生命周期上—— _PAT_ROUTE_RULES
+# 默认识别内存/代理路由 PAT 调用方，无论范围，所以承认这些范围不会
 # 开放给 PATs 是必须改变所有三种产品的决定:这一
 # 套_PAT_ROUTE_RULES和 API 文件。
 
@@ -227,9 +225,7 @@ async def authenticate_pat(app: Any, authorization: str | None) -> tuple[Any, fr
         # 要一个 FK 级联),该指使还是死了。
         raise HTTPException(status_code=401, detail="Invalid token")
     if getattr(user, "disabled", False):
-        # 运算器-残疾账户#3462相差3:在账户被
-        # 暂停时，该符号在磁盘上仍然有效但解决不了任何
-        # 问题。同名通称401使判断不能充当甲骨文。
+        # 运算器-禁用账户#3462相差3:在账户被暂停时，该符号在磁盘上仍然有效但解决不了任何问题。同名通称401使判断不能充当甲骨文。
         raise HTTPException(status_code=401, detail="Invalid token")
     await pat_repo.touch_last_used(str(record["id"]))
     return user, frozenset(record.get("scopes") or ())

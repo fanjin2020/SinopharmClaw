@@ -265,7 +265,7 @@ def test_render_truncates_unbounded_error_text():
 @pytest.mark.parametrize("prefix", ["sk-", "sk-proj-", "sk-svcacct-", "sk-admin-", "sk-ant-api03-"])
 @pytest.mark.asyncio
 async def test_delivery_scrubs_sk_bearer_tokens(prefix):
-    # 合成凭据，没有秘密任务提供a 回退。
+    # 合成凭据，没有密钥任务提供a 回退。
     secret = prefix + "A1b2_C3d4-E5f6_G7h8-I9j0" * 3
     summary = f"Authorization: Bearer {secret}; Repeated: {secret}"
     safe_summary = "Authorization: Bearer [redacted]; Repeated: [redacted]"
@@ -312,8 +312,8 @@ async def test_run_once_marks_failed_when_channel_is_not_running():
     delivery_id, error, count_attempt = repo.failed[0]
     assert delivery_id == "delivery-1"
     assert "wecom" in error
-    # 无法运行的频道不能烧掉重试预算 :
-    # 排队在平地的长后退，直到频道恢复。
+    # 无法运行的通道不能烧掉重试预算 :
+    # 排队在平地的长后退，直到通道恢复。
     assert count_attempt is False
 
 
@@ -423,9 +423,7 @@ async def test_run_once_parks_when_connection_lookup_returns_an_unexpected_shape
 
 @pytest.mark.asyncio
 async def test_run_once_drops_a_disconnected_target_even_while_the_channel_is_down():
-    # 断开 a提供方取消连接并一起停止频道。
-    # 绑定检查先行， 因此该行将最终
-    # 确定， 而不是停放在频道下行后一天。
+    # 断开 a提供方取消连接并一起停止通道。 绑定检查先行， 因此该行将最终确定， 而不是停放在通道下行后一天。
     repo = FakeDeliveryRepo([_delivery_row()])
     worker = _make_worker(repo, FakeChannel(running=False), resolve_connections=lambda owner: [_connection(status="revoked")])
 
@@ -1026,8 +1024,7 @@ async def test_wecom_send_notification_propagates_deterministic_errors():
 
 @pytest.mark.asyncio
 async def test_binding_check_reads_the_real_connection_repository_shape(tmp_path):
-    # 工人在命令上匹配真正的寄存器发出。
-    # 否则，将默默地使每一次发送都失败。
+    # 后台任务在命令上匹配真正的寄存器发出。 否则，将默默地使每一次发送都失败。
     from deerflow.persistence.channel_connections import ChannelConnectionRepository
     from deerflow.persistence.engine import close_engine, get_session_factory, init_engine
 

@@ -98,8 +98,7 @@ function buildFixtureMessages(): FeedMessage[] {
     id: "t-turn-30",
     tool_call_id: "call-turn-30",
     name: "web_search",
-    // web_search 步骤使解析出搜索结果项目，
-    // 所以请求数据是 JSON -弦数组，真实工具生成。
+    // web_search 步骤使解析出搜索结果项目， 所以请求数据是 JSON -字符串数组，真实工具生成。
     content: JSON.stringify([
       { url: "https://example.test/turn-30", title: "tool-30 result payload" },
     ]),
@@ -343,8 +342,7 @@ test.describe("Thread message ordering", () => {
         },
         { event: "end", data: {} },
       ];
-      // 持续回馈会由新转弯增长所以完成历史的回
-      // 溯观察它， 反映真正的后端的日记冲出。
+      // 持续回馈会由新转弯增长所以完成历史的回溯观察它， 反映真正的后端的日记写回。
       const base = rows.length;
       const newTurn: FeedMessage[] = [serverHuman, answer];
       rows.push(

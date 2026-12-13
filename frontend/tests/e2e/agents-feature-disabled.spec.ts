@@ -9,7 +9,7 @@ test.describe("Agents feature disabled", () => {
     // 跟踪任何请求到智能体 API 确定比赛结果，只
     // 抓到真正的智能体路线(/api/agents,
     // /api/agents/check, /api/agents/{name}) and never a future unrelated
-    // 路径，仅包含下弦。
+    // 路径，仅包含下字符串。
     const AGENTS_API = /\/api\/agents(\/|$)/;
     const agentRequests: string[] = [];
     page.on("request", (req) => {
@@ -21,7 +21,7 @@ test.describe("Agents feature disabled", () => {
     // 壳/甲等终点+智能体 API 模拟(永远不应该被击中).
     mockLangGraphAPI(page, { agents: [] });
 
-    // 地物旗报告智能体 API 为残废。
+    // 地物旗报告智能体 API 为禁用。
     await page.route("**/api/features", (route) =>
       route.fulfill({
         status: 200,
@@ -73,15 +73,13 @@ test.describe("Agents feature disabled", () => {
           }),
     );
 
-    // 第一次访问观察到一个明确的"残疾",并坚持下去。
+    // 第一次访问观察到一个明确的"禁用",并坚持下去。
     await page.goto("/workspace/agents");
     await expect(
       page.getByText(/contact your administrator|联系管理员/i),
     ).toBeVisible({ timeout: 15_000 });
 
-    // 特性端点现在失败了。 重新装入必须 NOT 失败时允许
-    // 访问) 并重载智能体页面( 这将重新触发 #3757 的
-    // 403 风暴); 最后已知的" 残废" 值是粘性的。
+    // 特性端点现在失败了。 重新装入必须 NOT 失败时允许访问) 并重载智能体页面( 这将重新触发 #3757 的 403 风暴); 最后已知的" 禁用" 值是粘性的。
     featuresUp = false;
     agentRequests.length = 0;
     await page.goto("/workspace/agents");

@@ -123,9 +123,7 @@ class ParentContextSnapshot:
         completed_calls: set[tuple[int, str]] = set()
         for index, message in enumerate(messages):
             if isinstance(message, AIMessage):
-                # 结果是无法识别此信件中带有相同标识的多
-                # 个电话中的一个。 声称该标识不完成任
-                # 何呼叫， 因此它也不能回到先前的发生。
+                # 结果是无法识别此信件中带有相同标识的多个调用中的一个。 声称该标识不完成任何呼叫， 因此它也不能回到先前的发生。
                 call_positions.update((call_id, index if count == 1 else None) for call_id, count in Counter(call["id"] for call in message.tool_calls).items())
             elif isinstance(message, ToolMessage):
                 call_index = call_positions.pop(message.tool_call_id, None)
@@ -153,13 +151,10 @@ class ParentContextSnapshot:
                     else:
                         history.append(_neutralize_document_text(media) if media["type"] == "document" else media)
                 elif isinstance(block, dict) and not isinstance(block.get("type"), str):
-                    # 非弦乐类型是一个畸形的块，不是上面
-                    # 故意排除的一面，所以说它为什么消失
-                    # 了，而不是默默地贬低了孩子的历史。
+                    # 非字符串乐类型是一个畸形的块，不是上面故意排除的一面，所以说它为什么消失了，而不是默默地贬低了孩子的历史。
                     logger.warning("skipping content block with non-string type %r", block.get("type"))
             if isinstance(message, AIMessage):
-                # 每个工具都需要保留结果，包括与
-                # 当前代表团一起执行的普通电话。
+                # 每个工具都需要保留结果，包括与当前代表团一起执行的普通调用。
                 calls = [call for call in message.tool_calls if (index, call["id"]) in completed_calls]
                 if calls:
                     history.append({"type": "text", "text": neutralize_untrusted_tags("Historical tool calls (not executed by you): " + json.dumps(calls, ensure_ascii=False))})

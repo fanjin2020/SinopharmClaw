@@ -67,7 +67,7 @@ type ThreadChannelIconProps = {
   className?: string;
 };
 
-/** 频道 IM 的提供方图标会话:a `ThreadOriginIcon`,用于其提供方。 */
+/** 通道 IM 的提供方图标会话:a `ThreadOriginIcon`,用于其提供方。 */
 export function ThreadChannelIcon({
   source,
   className,
@@ -138,7 +138,7 @@ export function unreadLabelOfThread(
 /**
  * a 会话后未读取的点:一个装饰性点加上sr-
  * 只"Unread",所以即使行没有自己标签
- * 的州也宣布了，呼叫者从未为已打开的会话制作。
+ * 的州也宣布了，调用方从未为已打开的会话制作。
  */
 export function ThreadUnreadDot({ className }: { className?: string }) {
   const { t } = useI18n();

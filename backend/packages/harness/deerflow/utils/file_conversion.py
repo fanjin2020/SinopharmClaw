@@ -156,17 +156,12 @@ async def convert_file_to_markdown(file_path: Path, output_path: Path | None = N
     """
     try:
         pdf_converter = _get_pdf_converter()
-        # 压缩大小无法预测解析成本 e.g. 一个小
-        # XLSX 可以包含许多单元格。总是卸载，并排出整个取
-        # 消，所以呼叫者保留其源头直到转换器完成阅读为止。
+        # 压缩大小无法预测解析成本 e.g. 一个小 XLSX 可以包含许多单元格。总是卸载，并排出整个取消，所以调用方保留其源头直到转换器完成阅读为止。
         text = await await_drained(asyncio.to_thread(_do_convert, file_path, pdf_converter))
 
         md_path = output_path if output_path is not None else file_path.with_suffix(".md")
-        # 将回写排出到呼叫者取消: run_file_io 等
-        # 待 run_in_executor,因此在工人仍在写
-        # 作时，平地等待会松动，将部分输出留到呼叫者的范围去
-        # 绊倒。 await_drained 只有在工人完成后
-        # 才能送出取消，所以下面的清理会看到一个已解决的文件。
+        # 将回写排出到调用方取消: run_file_io 等待 run_in_executor,因此在后台任务仍在写作时，平地等待会松动，将部分输出留到调用方的范围去绊倒。
+        # await_drained 只有在后台任务完成后才能送出取消，所以下面的清理会看到一个已解决的文件。
         try:
             await await_drained(run_file_io(md_path.write_text, text, encoding="utf-8"))
         except asyncio.CancelledError:

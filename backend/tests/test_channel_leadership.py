@@ -214,7 +214,7 @@ async def test_release_is_fenced_by_epoch_and_best_effort():
     repo.fail.add("release")
     await lead.release("discord")  # 错误被记录，而不是升起。行自行过期
     assert lead.has_record("discord") is False
-    await lead.release("slack")  # 没有任何保留:没有电话
+    await lead.release("slack")  # 没有任何保留:没有调用
     assert ("release",) in repo.calls
 
 

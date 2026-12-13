@@ -1516,9 +1516,7 @@ def _call_shell_may_be_true(node: ast.Call) -> bool:
             # 作为关键词 AST 中表示为 ``arg is None``.
             # 映射的内容(以及它是否携带了 ``shell`` 密钥)通过静态
             # 分析是无法知道的，因此这个失败关闭了与变量/表达外壳=值相同的。
-            # 精心设计，记录的过度块:一个无害的克瓦格-外包装，
-            # 没有 ``shell`` 键，也存在块，因为替代
-            # 物(检查已解开的绘图内容)一般不可能静态地进行。
+            # 精心设计，记录的过度块:一个无害的关键字参数-外包装， 没有 ``shell`` 键，也存在块，因为替代物(检查已解开的绘图内容)一般不可能静态地进行。
             return True
         if keyword.arg == "shell":
             return not (isinstance(keyword.value, ast.Constant) and keyword.value.value is False)
@@ -1687,11 +1685,8 @@ def _walk_client_scope(node: ast.AST, scope: _ClientScope, inherited: _ClientSco
         _drop_client_bindings(scope, set(_client_assignment_target_names(node.target)))
         return
     if isinstance(node, ast.TypeAlias):
-        # PEP 695: 价值为 `type X = ...` 被粗略评价
-        # -- -- 从不进口，只在以后进入时使用 `X.__value__`。
-        # 为无法发生的汇行报告而走去，并硬地屏蔽一个良性文件，同样的理由
-        # 说明没有被行走(见 _client_scope_prelude。它
-        # 绑定的名称在此无效而不是降入，因此跳过值不能留下一个被打乱的手柄。
+        # PEP 695: 价值为 `type X = ...` 被粗略评价 -- -- 从不导入，只在以后进入时使用 `X.__value__`。 为无法发生的汇行报告而走去，
+        # 并硬地屏蔽一个良性文件，同样的理由说明没有被行走(见 _client_scope_prelude。它绑定的名称在此无效而不是降入，因此跳过值不能留下一个被打乱的手柄。
         _drop_client_bindings(scope, set(_client_assignment_target_names(node.name)))
         return
     if isinstance(node, _PYTHON_BRANCHING_NODES):

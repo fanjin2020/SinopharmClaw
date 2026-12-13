@@ -81,8 +81,7 @@ class TestGetTiktokenEncoding:
         assert isinstance(cached, tuple)
         assert cached[0] is None
 
-        # 第二通电话必须 NOT 重新尝试 get_encoding
-        # (避免在受限制的环境中重新封锁网络下载——见#3429).
+        # 第二通调用必须 NOT 重新尝试 get_encoding (避免在受限制的环境中重新封锁网络下载——见#3429).
         result2 = _get_tiktoken_encoding("bogus_encoding")
         assert result2 is None
         assert get_encoding.call_count == 1
@@ -150,9 +149,7 @@ class TestGetTiktokenEncoding:
         try:
             assert started.wait(timeout=1), "slow get_encoding did not start"
 
-            # 虽然第一个电话仍然被阻断，但第二个电
-            # 话应该看到飞行中的哨兵，然后立即退
-            # 后，而不是开始另一个潜在的长网下载。
+            # 虽然第一个调用仍然被阻断，但第二个调用应该看到飞行中的哨兵，然后立即退后，而不是开始另一个潜在的长网下载。
             assert _get_tiktoken_encoding("slow_encoding") is None
             assert get_encoding.call_count == 1
         finally:

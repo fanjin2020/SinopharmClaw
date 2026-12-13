@@ -300,8 +300,7 @@ def _native_tool_graph(tmp_path, monkeypatch, *, receipts):
     (tmp_path / "workspace/input.txt").write_text("Stable input contents.\n", encoding="utf-8")
     sandbox = LocalSandbox("local", path_mappings=[PathMapping("/mnt/user-data/workspace", str(tmp_path / "workspace"))])
     monkeypatch.setattr("deerflow.sandbox.local.local_sandbox.build_sandbox_env", lambda _injected: {"PATH": os.defpath})
-    # 仅限执行政策和测试沙箱。工具、其实际结果、
-    # 正常化、收货印章和工人决定都属于本地。
+    # 仅限执行政策和测试沙箱。工具、其实际结果、 正常化、收货印章和后台任务决定都属于本地。
     monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
 
     async def initialized(_runtime):

@@ -78,7 +78,7 @@ class _FakeRepo:
         if user is None:
             raise UserNotFoundError(f"User {user_id} no longer exists")
         if user.system_role == "admin" and system_role != "admin":
-            # 仅活动管理员(残疾管理员不能认证).
+            # 仅活动管理员(禁用管理员不能认证).
             active = sum(1 for u in self.users.values() if u.system_role == "admin" and not getattr(u, "disabled", False))
             if active <= 1:
                 raise LastAdminRemainsError("cannot demote the last remaining admin")

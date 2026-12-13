@@ -18,7 +18,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-# 打破循环进口的模块名称模拟的 (与 test_subagent_executor.py 相同)
+# 打破循环导入的模块名称模拟的 (与 test_subagent_executor.py 相同)
 _MOCKED_MODULE_NAMES = [
     "deerflow.agents",
     "deerflow.agents.thread_state",

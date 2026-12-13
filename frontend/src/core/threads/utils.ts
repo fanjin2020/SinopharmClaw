@@ -86,7 +86,7 @@ export function textOfMessage(message: Message) {
 }
 
 /**
- * 电话会话其标题，或 `untitledLabel` 当它没有。 UI 呼叫者通
+ * 调用会话其标题，或 `untitledLabel` 当它没有。 UI 调用方通
  * 过本地化 `t.pages.untitled`;导出文件名时保留了英文默认值。
  */
 export function titleOfThread(thread: AgentThread, untitledLabel = "Untitled") {
@@ -122,7 +122,7 @@ export function sortPinnedThreads<T extends Pick<AgentThread, "metadata">>(
 
 /**
  * 英文回退名称为:提供方，没有本地化
- * `threads.origin.providers.*` 条目(和没有翻译的来电者).
+ * `threads.origin.providers.*` 条目(和没有翻译的调用方).
  */
 const CHANNEL_PROVIDER_LABELS: Record<string, string> = {
   buzz: "Buzz",

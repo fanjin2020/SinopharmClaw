@@ -41,9 +41,7 @@ IGNORED_DIR_NAMES = {
 SEVERITY_ORDER = {"INFO": 0, "WARN": 1, "FAIL": 2}
 SCHEMA_VERSION = 1
 
-# 稳定的机器可读执行域。 保持这些值独立于类别名称:
-# 类别解释发生的情况， 而 boundary_kind
-# 则告诉以后的饥饿测试: 哪个工人领域发现会消耗。
+# 稳定的机器可读执行域。 保持这些值独立于类别名称: 类别解释发生的情况， 而 boundary_kind 则告诉以后的饥饿测试: 哪个后台任务领域发现会消耗。
 ASYNCIO_DEFAULT_EXECUTOR = "asyncio_default_executor"
 DEDICATED_EXECUTOR = "dedicated_executor"
 ANYIO_WORKER_THREAD = "anyio_worker_thread"

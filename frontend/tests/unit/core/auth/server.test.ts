@@ -251,7 +251,7 @@ describe("getServerSideUser — account_disabled contract", () => {
   });
 });
 
-// 电子邮件合同 QQ
+// 电子邮件合同
 
 // 每个地址都是一个后端的 EmailStr 登记册，并返回
 // /auth/me as shown (IDN domains come back in Unicode).

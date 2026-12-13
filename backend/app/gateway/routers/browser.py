@@ -247,10 +247,7 @@ async def browser_stream(websocket: WebSocket, thread_id: ThreadId) -> None:
 
     thread_store = getattr(websocket.app.state, "thread_store", None)
     if thread_store is None:
-        # 失败时拒绝访问:直播流驱动一个真实的浏览器(
-        # cookies, 登录页面), 因此如果所有
-        # 权商店无法解决， 我们必须拒绝， 而不是让任
-        # 何经过认证的呼叫者附加在任何会话保留会话上。
+        # 失败时拒绝访问:直播流驱动一个真实的浏览器( cookies, 登录页面), 因此如果所有权商店无法解决， 我们必须拒绝， 而不是让任何经过认证的调用方附加在任何会话保留会话上。
         await websocket.close(code=4404)
         return
     # 浏览器控制比普通的遗留行访问更为严格: NULL

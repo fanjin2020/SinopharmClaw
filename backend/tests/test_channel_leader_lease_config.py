@@ -87,7 +87,7 @@ def test_non_mapping_block_is_refused():
 def test_from_app_config_reads_model_extra_and_tolerates_doubles():
     app_config = SimpleNamespace(model_extra={"channels": {"leader_lease": {"enabled": True}}})
     assert channel_leader_lease_from_app_config(app_config).enabled is True
-    # SimpleNamespace 没有 model_extra,和 AppConfig - 类似物体没有频道部分。
+    # SimpleNamespace 没有 model_extra,和 AppConfig - 类似物体没有通道部分。
     assert channel_leader_lease_from_app_config(SimpleNamespace()) == ChannelLeaderLeaseConfig()
     assert channel_leader_lease_from_app_config(SimpleNamespace(model_extra={})) == ChannelLeaderLeaseConfig()
     assert channel_leader_lease_from_app_config(SimpleNamespace(model_extra=None)) == ChannelLeaderLeaseConfig()

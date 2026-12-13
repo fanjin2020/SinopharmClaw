@@ -153,7 +153,7 @@ class SkillCatalog:
         if not query:
             return []
 
-        # 准确选择 QQ
+        # 准确选择
         if query.startswith("select:"):
             wanted = {n.strip() for n in query[7:].split(",")}
             return [s for s in self.skills if s.name in wanted]
@@ -173,5 +173,5 @@ class SkillCatalog:
                 return _rank_by_intent(candidates, parts[1], include_unmatched=True)
             return [entry.skill for entry in candidates[:MAX_RESULTS]]
 
-        # QQ 自由文本意图搜索QQ
+        # 自由文本意图搜索
         return _rank_by_intent(self._search_index, query)

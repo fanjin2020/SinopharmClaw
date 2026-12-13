@@ -152,7 +152,7 @@ class HonchoMemoryManager(MemoryManager):
     def _user_peer(self, user_id: str) -> str:
         return self._config.user_peer_overrides.get(user_id) or _stable_id(user_id)
 
-    # QQ回想政策门 get_context /搜索 / get_memory QQ
+    # 回想政策门 get_context /搜索 / get_memory
     def _read_or_fallback(self, fallback: Any, fn: Any) -> Any:
         """Single ``failure_policy.read`` gate for every recall path, mirroring
         mem0's helper of the same name: fail-open (default) logs and returns
@@ -306,7 +306,7 @@ class HonchoMemoryManager(MemoryManager):
         """Release the HTTP client (gateway shutdown hook)."""
         self._client.close()
 
-    # QQ 自动卸载( 屏蔽- io 闸门: 永不运行 httpx 在事件循环中) @ @ info
+    # 自动卸载( 屏蔽- io 闸门: 永不运行 httpx 在事件循环中) @ @ info
     async def aadd(
         self,
         thread_id: str,

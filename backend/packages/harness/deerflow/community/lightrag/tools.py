@@ -130,7 +130,7 @@ async def _search(query: str, *, with_sources: bool = False) -> str | tuple[str,
     if not query:
         return "Error: query must not be empty."
 
-    # 配置分辨率 STATs并散开配置文件。 使其远离事件循环。
+    # 解析配置需要检查文件状态并计算摘要，放到工作线程执行，避免阻塞事件循环。
     settings, error = await asyncio.to_thread(_settings_or_error)
     if settings is None:
         return error or "Error: Invalid LightRAG settings for knowledge_search; check config.yaml."

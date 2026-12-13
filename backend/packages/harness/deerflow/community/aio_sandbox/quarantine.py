@@ -21,12 +21,9 @@ class SandboxQuarantine:
 
     @staticmethod
     def _key(value: str) -> str:
-        # 分泌到16个六分位元件(64位). 隔离巢有3个散列元件(镜，
-        # 沙箱id,容器id); 三个全64-char SHA
-        # -256个六分位元件超过Windows' 260-char
-        # MAX_PATH 当根活在一条长道下，失败的记录创造与
-        # ENOENT. 64个位元件远超非对抗性沙盒/容器ID需要的，以及
-        # 匹配本模块其它部分的沙盒命名会议。
+        # 分泌到16个六分位元件(64位). 隔离巢有3个散列元件(镜， 沙箱id,容器id); 三个全64-char SHA -256个六分位元件超过Windows' 260-char
+        # MAX_PATH 当根活在一条长道下，失败的记录创造与 ENOENT. 64个位元件远超非对抗性沙箱/容器ID需要的，以及
+        # 匹配本模块其它部分的沙箱命名会议。
         return hashlib.sha256(value.encode("utf-8")).hexdigest()[:16]
 
     def _directory(self, info: SandboxInfo) -> Path:

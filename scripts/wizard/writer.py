@@ -73,7 +73,7 @@ def write_env_file(env_path: Path, pairs: dict[str, str]) -> None:
     env_path.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
 
 
-# ── config.yaml 帮助者 QQ
+# 读写 config.yaml 的辅助函数。
 
 def _yaml_dump(data: Any) -> str:
     return yaml.safe_dump(data, default_flow_style=False, allow_unicode=True, sort_keys=False)

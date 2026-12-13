@@ -142,8 +142,7 @@ const ChatBoxContent: React.FC<ChatBoxProps> = ({
   const browserViewOpen = browserEnabled && (browserView?.open ?? false);
 
   const [autoSelectFirstArtifact, setAutoSelectFirstArtifact] = useState(true);
-  // 重新开放的会话价值为 `artifacts` (见
-  // collectThreadArtifactPaths );从 present_files 电话中收回。
+  // 重新开放的会话价值为 `artifacts` (见 collectThreadArtifactPaths );从 present_files 调用中收回。
   const stateArtifacts = thread.values.artifacts;
   const threadArtifactPaths = useMemo(
     () =>
@@ -484,9 +483,7 @@ const ChatBoxContent: React.FC<ChatBoxProps> = ({
       onLayoutChanged={handlePanelGroupLayoutChanged}
       className={cn(
         "[container-type:inline-size] size-full min-h-0",
-        // 大小的弹性项是库中自有的 `[data-panel]`
-        // 元素，而不是孩子 `className`
-        // 登陆，所以开放/接近的过渡必须从这里解决。
+        // 大小的弹性项是库中自有的 `[data-panel]` 元素，而不是子类 `className` 登陆，所以开放/接近的过渡必须从这里解决。
         animatingRightPanel &&
           "[&>[data-panel]]:transition-[flex-grow] [&>[data-panel]]:duration-[280ms] [&>[data-panel]]:ease-out motion-reduce:[&>[data-panel]]:transition-none",
       )}

@@ -297,10 +297,8 @@ async def resolve_route_permissions(user: User, *, is_internal: bool) -> list[st
         logger.warning("Failed to resolve authorization provider for Gateway routes", exc_info=True)
         return [] if config.fail_closed else list(_ALL_PERMISSIONS)
 
-    # 与阶段一B的工具路径相适应:内部呼叫者 IM 频道工作人员调度器
-    # 有 system_role ="内部",这并非真实角色 RBAC.
-    # 照着 default_role,照出 inject_authenticated_user_context,
-    # 即为没有确定主人的内部呼叫者提供 user_role。
+    # 与阶段一B的工具路径相适应:内部调用方 IM 通道工作人员调度器有 system_role ="内部",这并非真实角色 RBAC.
+    # 照着 default_role,照出 inject_authenticated_user_context, 即为没有确定主人的内部调用方提供 user_role。
     from app.gateway.internal_auth import INTERNAL_SYSTEM_ROLE
 
     user_role = getattr(user, "system_role", None)
@@ -418,7 +416,7 @@ def authorize_model_use(user: User, model_name: str | None, *, is_internal: bool
     """
     if model_name is None:
         if not app_config.models:
-            return  # 呼叫者现有的无型号处理方式仍然具有权威性。
+            return  # 调用方现有的无型号处理方式仍然具有权威性。
         model_name = app_config.models[0].name
     detail = f"Model '{model_name}' is not available for your role"
     try:
@@ -524,11 +522,8 @@ def authorize_sandbox_for_request(
 
 # -- --插件资源授权 -- -- —— —— —— —— —— —— —— —— —— —— —— ——
 #
-# 插件请求路径故意做到 NOT 重新使用路径提供方
-# 上面缓存: 缓存是同步的， 构造在调用时内置会话
-# 和仅在配置身份上的密钥，所以一个命中无法证明实
-# 例属于呼叫者的事件循环。 提供方可能是环亚基(它
-# 的) ``__init__``,所以此缓存密钥在
+# 插件请求路径故意做到 NOT 重新使用路径提供方上面缓存: 缓存是同步的， 构造在调用时内置会话和仅在配置身份上的密钥，所以一个命中无法证明实例属于调用方的事件循环。
+# 提供方可能是环亚基(它的) ``__init__``,所以此缓存密钥在
 # ``(config signature, loop key)``,
 # 并且从不将一个循环所建的实例交给同步调用器或不同的循环。
 
@@ -842,9 +837,7 @@ async def try_acquire_sandbox_for_request(
             release_on_last=release_on_last,
         )
     except SandboxClientUnavailableError as error:
-        # 管理器已经调和了此获取， 但没有绑定
-        # 我们的持有人。 请保存呼叫者的缺失客户
-        # 端错误路径， 并避免请求第二次发布。
+        # 管理器已经调和了此获取， 但没有绑定我们的持有人。 请保存调用方的缺失客户端错误路径， 并避免请求第二次发布。
         return SandboxRequestLease(
             sandbox=None,
             sandbox_id=error.sandbox_id,
@@ -1062,13 +1055,9 @@ def require_permission(
                     require_existing=require_existing,
                 )
                 if not allowed and getattr(auth.user, "system_role", None) == INTERNAL_SYSTEM_ROLE:
-                    # 受信任的内部呼叫者(频道工作人员)也为X- DeerFlow
-                    # -Owner-User-Id所携带的连接所有人行事。
-                    # 检查范围是该所有者，而不是绕过它。泄露的内部
-                    # 信使不能允许交叉用户会话进入。只有在
-                    # ``auth`` 证明呼叫者持有内部信使(镜像
-                    # get_trusted_internal_owner_user_id
-                    # )之后，才尊重信使。
+                    # 受信任的内部调用方(通道工作人员)也为X- DeerFlow -Owner-User-Id所携带的连接所有人行事。
+                    # 检查范围是该所有者，而不是绕过它。泄露的内部信使不能允许交叉用户会话进入。只有在 ``auth`` 证明调用方持有内部信使(镜像
+                    # get_trusted_internal_owner_user_id )之后，才尊重信使。
                     # 中相相器被打出 ``request.state.user``.
                     header_owner = (request.headers.get(INTERNAL_OWNER_USER_ID_HEADER_NAME) or "").strip()
                     if header_owner:

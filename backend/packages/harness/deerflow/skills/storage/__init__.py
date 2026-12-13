@@ -73,8 +73,7 @@ def get_or_new_skill_storage(**kwargs) -> SkillStorage:
     if skills_path is not None:
         if app_config is not None:
             return _make_storage(app_config.skills, app_config=app_config, host_path=str(skills_path), **kwargs)
-        # 编号 app_config:使用默认值 SkillsConfig,因此当呼
-        # 叫者已经提供了明确的主机路径时，我们就不需要读取 config.yaml.
+        # 编号 app_config:使用默认值 SkillsConfig,因此当调用方已经提供了明确的主机路径时，我们就不需要读取 config.yaml.
         from deerflow.config.skills_config import SkillsConfig
 
         return _make_storage(SkillsConfig(), host_path=str(skills_path), **kwargs)

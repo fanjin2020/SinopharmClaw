@@ -120,8 +120,7 @@ def test_install_skill_archive_runs_security_scan(monkeypatch, tmp_path):
     from deerflow.config.paths import Paths
 
     paths = Paths(base_dir=tmp_path)
-    # 猴帕克路径 BEFORE 正在构建 UserScopedSkillStorage, 因为
-    # _init_打电话 get_paths () 来解决_user_custom_root.
+    # 猴帕克路径 BEFORE 正在构建 UserScopedSkillStorage, 因为 _init_调用 get_paths () 来解决_user_custom_root.
     monkeypatch.setattr("deerflow.config.paths.get_paths", lambda: paths)
     monkeypatch.setattr("deerflow.config.paths._paths", None)
 
@@ -1245,9 +1244,7 @@ def test_public_skill_toggle_rebuilds_projection_before_response(monkeypatch, tm
     monkeypatch.setattr("deerflow.config.paths._paths", None)
     monkeypatch.setattr(skills_router, "get_effective_user_id", lambda: "default")
     monkeypatch.setattr(skills_router, "clear_skills_system_prompt_cache", lambda: None)
-    # 模拟另一名工人在这位工人缓存了更旧的快照
-    # 后更新了文件。 公众切换必须在读取修改-
-    # 写入之前从磁盘上重新装入跨进程投影锁。
+    # 模拟另一名后台任务在这位后台任务缓存了更旧的快照后更新了文件。 公众切换必须在读取修改- 写入之前从磁盘上重新装入跨进程投影锁。
     set_extensions_config(ExtensionsConfig(skills={"public-skill": SkillStateConfig(enabled=True)}))
 
     storage = UserScopedSkillStorage("default", host_path=str(skills_root), app_config=config)
@@ -1500,8 +1497,7 @@ class TestMultiUserSkillIsolation:
                 use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage",
             ),
             skill_evolution=SimpleNamespace(enabled=True, moderation_model_name=None),
-            # 与_setup_two_user_env相同的外形笔记: list_skills
-            # 即使残疾时也是 config.authorization.fail_closed.
+            # 与_setup_two_user_env相同的外形笔记: list_skills 即使禁用时也是 config.authorization.fail_closed.
             authorization=AuthorizationConfig(enabled=False),
         )
         monkeypatch.setattr(skills_router, "_get_user_skill_storage", lambda cfg: alice_storage)
@@ -1592,8 +1588,7 @@ async def test_update_custom_skill_drains_mutation_tail_across_cancellation(monk
     from deerflow.config.paths import Paths
 
     config = _make_drain_test_config(skills_root)
-    # 补丁路径 BEFORE 正在构建 UserScopedSkillStorage:
-    # __init_打电话 get_paths () 解决用户自定义根。
+    # 补丁路径 BEFORE 正在构建 UserScopedSkillStorage: __init_调用 get_paths () 解决用户自定义根。
     monkeypatch.setattr("deerflow.config.get_app_config", lambda: config)
     monkeypatch.setattr("deerflow.config.paths.get_paths", lambda: Paths(base_dir=tmp_path))
     monkeypatch.setattr("deerflow.config.paths._paths", None)
@@ -1668,8 +1663,7 @@ async def test_delete_custom_skill_drains_mutation_tail_across_cancellation(monk
     from deerflow.config.paths import Paths
 
     config = _make_drain_test_config(skills_root)
-    # 补丁路径 BEFORE 正在构建 UserScopedSkillStorage:
-    # __init_打电话 get_paths () 解决用户自定义根。
+    # 补丁路径 BEFORE 正在构建 UserScopedSkillStorage: __init_调用 get_paths () 解决用户自定义根。
     monkeypatch.setattr("deerflow.config.get_app_config", lambda: config)
     monkeypatch.setattr("deerflow.config.paths.get_paths", lambda: Paths(base_dir=tmp_path))
     monkeypatch.setattr("deerflow.config.paths._paths", None)

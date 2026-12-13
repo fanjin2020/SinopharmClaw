@@ -42,9 +42,7 @@ class _LoopThread:
         try:
             return future.result(timeout)
         except TimeoutError:
-            # 桥梁的最后期限不得在呼叫者放弃后 DB
-            # 等待工程的到来。 皮管 TimeoutError
-            # 已经完成了未来，应该保持不变。
+            # 桥梁的最后期限不得在调用方放弃后 DB 等待工程的到来。 皮管 TimeoutError 已经完成了未来，应该保持不变。
             if not future.done():
                 future.cancel()
             raise

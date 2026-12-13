@@ -27,7 +27,7 @@ from app.gateway.csrf_middleware import (
     should_check_csrf,
 )
 
-# 设置 QQ
+# 设置
 
 _TEST_SECRET = "test-secret-for-auth-type-system-tests-min32"
 
@@ -124,7 +124,7 @@ def test_csrf_checks_post_to_protected():
     assert should_check_csrf(req) is True
 
 
-# QQ 结构化错误反应格式QQ
+# 结构化错误反应格式
 
 
 def test_auth_error_response_has_code_and_message():
@@ -147,7 +147,7 @@ def test_auth_error_response_all_codes_serializable():
         assert d["code"] == code.value
 
 
-# ── decode_token 呼叫模式 QQ
+# ── decode_token 呼叫模式
 
 
 def test_decode_token_expired_maps_to_token_expired_code():
@@ -193,7 +193,7 @@ def test_decode_token_malformed_maps_to_token_invalid_code():
     assert code == AuthErrorCode.TOKEN_INVALID
 
 
-# QQ 登录响应格式QQ
+# 登录响应格式
 
 
 def test_login_response_model_has_no_access_token():
@@ -227,7 +227,7 @@ def test_auth_config_token_expiry_used_in_login_response():
     assert resp.expires_in == expected_seconds
 
 
-# QQ UserResponse 类型保存 QQ
+# UserResponse 类型保存
 
 
 def test_user_response_system_role_literal():
@@ -628,7 +628,7 @@ def test_api_register_duplicate_returns_structured_400():
     assert body["detail"]["code"] == "email_already_exists"
 
 
-# QQ Cookie 安全: HTTP vs HTTPS QQ
+# Cookie 安全: HTTP vs HTTPS
 
 
 def _unique_email(prefix: str) -> str:

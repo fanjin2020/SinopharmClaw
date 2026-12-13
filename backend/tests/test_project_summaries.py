@@ -257,15 +257,13 @@ class TestGenerator:
 
         monkeypatch.setattr(summaries, "run_oneshot_llm_detailed", dispatch)
         generator = SummaryGenerator(session_factory=sf, paths=None, app_config=_app_config(summary_concurrency=1))
-        generator._timeout = 0.2  # 缩短呼叫方等待测试
+        generator._timeout = 0.2  # 缩短调用方等待测试
         await generator.start()
         row = await docs.get("doc-1", user_id="u1")
         generator.enqueue(document_id="doc-1", project_id=row["project_id"], user_id="u1")
         generator.enqueue(document_id="doc-1", project_id=row["project_id"], user_id="u1")
 
-        # 第一次工作时间结束其等待时间。工人必须保
-        # 持时间档，直到提供方电话实际完成，因此
-        # 第二次工作不能在第一次工作被阻断时开始。
+        # 第一次工作时间结束其等待时间。后台任务必须保持时间档，直到提供方调用实际完成，因此第二次工作不能在第一次工作被阻断时开始。
         await asyncio.sleep(0.5)
         assert not second_started.is_set()
         blocker.set()
@@ -292,7 +290,7 @@ class TestGenerator:
         await generator.start()
         row = await docs.get("doc-1", user_id="u1")
         assert generator.enqueue(document_id="doc-1", project_id=row["project_id"], user_id="u1") is True  # in-flight
-        # 让单身工人来接第一份工作
+        # 让单身后台任务来接第一份工作
         await asyncio.sleep(0.1)
         assert generator.enqueue(document_id="doc-1", project_id=row["project_id"], user_id="u1") is True  # queued
         assert generator.enqueue(document_id="doc-1", project_id=row["project_id"], user_id="u1") is False  # dropped
@@ -344,8 +342,7 @@ class TestGenerator:
         await _drain(generator)
         await generator.stop()
 
-        # 工人们在寿命的空格上奔跑。如果
-        # 没有明确的约束，那将是"默认".
+        # 工作进程们在寿命的空格上奔跑。如果没有明确的约束，那将是"默认".
         assert seen == ["u1"]
 
     async def test_worker_cancellation_cancels_the_shielded_model_task(self, repos, text_file, monkeypatch):
@@ -373,9 +370,7 @@ class TestGenerator:
         generator.enqueue(document_id="doc-1", project_id=row["project_id"], user_id="u1")
         await asyncio.wait_for(model_started.wait(), 2)
 
-        # stop()在宽限期预算后取消工人。
-        # 被保护的孩子必须取消并与之和解——
-        # 在停止()返回后绝不离开运行的轨道。
+        # stop()在宽限期预算后取消后台任务。 被保护的子运行必须取消并与之和解—— 在停止()返回后绝不离开运行的轨道。
         await generator.stop()
         assert model_cancelled.is_set()
         assert all(task.done() for task in workers)

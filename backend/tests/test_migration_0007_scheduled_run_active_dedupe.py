@@ -58,8 +58,7 @@ def _seed_pre_0007_with_duplicates(db_path: Path) -> None:
             # 只放下部分独有的索引——它缺失
             # 是允许重复活行存在的最初因素。
             conn.execute(sa.text("DROP INDEX IF EXISTS uq_scheduled_task_run_active"))
-            # 印花在0006 所以靴子拉链取出版本分支并运行
-            # ``alembic upgrade head`` (这就是执行0007.upplate ()).
+            # 印花在0006 所以初始化拉链取出版本分支并运行 ``alembic upgrade head`` (这就是执行0007.upplate ()).
             conn.execute(sa.text("CREATE TABLE IF NOT EXISTS alembic_version (version_num VARCHAR(32) NOT NULL)"))
             conn.execute(sa.text("DELETE FROM alembic_version"))
             conn.execute(sa.text("INSERT INTO alembic_version (version_num) VALUES ('0006_agents')"))

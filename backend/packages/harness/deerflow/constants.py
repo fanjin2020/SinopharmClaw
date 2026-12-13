@@ -11,8 +11,7 @@ DEFAULT_SKILLS_CONTAINER_PATH = "/mnt/skills"
 # 以措辞不能与守护符同步出错。
 WRITE_ELISION_PLACEHOLDER_TEMPLATE = "[content elided: {chars} chars; this write_file call succeeded and the file was read or modified again afterwards, so the on-disk file is the current version; call read_file on its path to see it]"
 
-# 仅主机/ 每运行的能力。 保持此依赖性: 运行时
-# 工人在导入此密钥时， 不得初始化工具/ 洗手包。
+# 仅主机/ 每运行的能力。 保持此依赖性: 运行时后台任务在导入此密钥时， 不得初始化工具/ 洗手包。
 CONVERSATION_READER_CONTEXT_KEY = "__conversation_reader"
 HR_DATABASE_READER_KEY = "__hr_database_reader"
 CONVERSATION_TOOL_USE = "deerflow.tools.conversation:read_conversation"
@@ -49,8 +48,7 @@ MCP_INTERNAL_DIRNAME = ".mcp"
 # 会话和背景任务呼叫) 导入此选项， 而不是将后缀本身组合起来。 在此将进程临
 # 时目录( 与其 cwd ) 固定在其中， 使工具写入 ``os.tmpdir()``
 # / ``tempfile.gettempdir()`` 内地。
-# 挂载的用户数据树，其输出由沙盒/艺术 API
-# 所可解析出——而不是在无法到达的主机临时路径上。
+# 挂载的用户数据树，其输出由沙箱/艺术 API 所可解析出——而不是在无法到达的主机临时路径上。
 MCP_TMP_SUBDIR = f"{MCP_INTERNAL_DIRNAME}/tmp"
 
 # 默认超时( 秒) 用于 MCP 服务器的启动: 工具发现(

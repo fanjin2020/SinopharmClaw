@@ -68,7 +68,7 @@ def _config(tmp_path: Path, port: int = 0) -> BrokerConfig:
     )
 
 
-# ── run_lark_cli (正在处理，没有服务器) QQ
+# ── run_lark_cli (正在处理，没有服务器)
 
 
 @_skip_windows
@@ -80,7 +80,7 @@ def test_run_lark_cli_forwards_argv_stdin_and_credential_env(tmp_path: Path) -> 
     payload = json.loads(result.stdout.decode())
     assert payload["argv"] == ["auth", "status", "--json"]
     assert payload["stdin"] == "piped-input"
-    # 经纪人，而不是打电话的人，拥有证书之路。
+    # 代理服务，而不是调用的人，拥有证书之路。
     assert payload["config_dir"] == "/broker/only/config"
     assert payload["data_dir"] == "/broker/only/data"
     assert result.stderr == b"ERR:auth status --json\n"
@@ -108,7 +108,7 @@ def test_run_lark_cli_missing_binary_returns_127(tmp_path: Path) -> None:
     assert result.exit_code == 127
 
 
-# QQ HTTP 服务器 QQ
+# HTTP 服务器
 
 
 @pytest.fixture
@@ -185,8 +185,7 @@ def test_exec_endpoint_logs_never_include_argument_values(broker_server, caplog,
 @_skip_windows
 def test_exec_endpoint_ignores_client_supplied_credential_paths(broker_server) -> None:
     host, port = broker_server
-    # 即使恶意客户试图走私类似嵌入的齿轮，经纪人也会
-    # 自行设定证书的齿轮。齿轮会报告经纪人拥有的值。
+    # 即使恶意客户试图走私类似嵌入的齿轮，代理服务也会自行设定证书的齿轮。齿轮会报告代理服务拥有的值。
     status, body = _post_exec(host, port, {"args": ["whoami"]})
     assert status == 200
     payload = json.loads(base64.b64decode(body["stdout_b64"]).decode())
@@ -573,7 +572,7 @@ def test_launcher_fails_loudly_without_python(tmp_path: Path) -> None:
     assert b"Python 3 interpreter" in completed.stderr
 
 
-# QQ cwd 不转发( 只命令表面， 不沙箱文件 I/O) QQ
+# cwd 不转发( 只命令表面， 不沙箱文件 I/O)
 
 
 def test_exec_payload_omits_cwd(tmp_path: Path) -> None:
@@ -632,10 +631,8 @@ def test_denied_subcommand_matches_through_leading_flags(tmp_path: Path) -> None
     ],
 )
 def test_denied_subcommand_matches_through_separate_option_values(tmp_path: Path, args: list[str]) -> None:
-    # ``--profile`` 是拉克-克利的根值旗。 对于上面的每个形
-    # 状， lark-cli 1. 0. 65 运行 ``config show``。
-    # 经纪人无法分辨哪个选项取出一个值， 因此， 传递作为自
-    # 己标志的值绝不能隐藏被否定的路径， 无论是在路径之前还是其标志之间。
+    # ``--profile`` 是拉克-克利的根值旗。 对于上面的每个形状， lark-cli 1. 0. 65 运行 ``config show``。 代理服务无法分辨哪个选项取出一个值，
+    # 因此， 传递作为自己标志的值绝不能隐藏被否定的路径， 无论是在路径之前还是其标志之间。
     config = BrokerConfig(
         lark_cli_path=_fake_lark_cli(tmp_path),
         config_dir="c",

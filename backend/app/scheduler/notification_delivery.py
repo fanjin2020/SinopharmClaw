@@ -32,9 +32,8 @@ __all__ = ["NotificationDeliveryWorker", "redact_egress_text", "render_notificat
 
 logger = logging.getLogger(__name__)
 
-# 将 a提供方名称 e.g. "wecom" 确定为运行中的频道实例，或者当频
-# 道没有配置/运行时 None. Sync或async callables同时被
-# 接受 ``ChannelService.get_channel`` 为同步。
+# 将 a提供方名称 e.g. "wecom" 确定为运行中的通道实例，或者当通道没有配置/运行时 None. Sync或async callables同时被接受
+# ``ChannelService.get_channel`` 为同步。
 ChannelResolver = Callable[[str], Any]
 
 # 解析运行的最后回复， 键为
@@ -43,10 +42,8 @@ ChannelResolver = Callable[[str], Any]
 # 同步或同步调用都被接受。 失败发送通知时没有结果行。
 SummaryResolver = Callable[[str, str | None], Any]
 
-# 列出一个所有者的频道连接 ``ChannelConnectionRepository.list_connections``,
-# 每个频道的指令与 ``provider``,
-# ``external_account_id`` 和 ``status``.
-# Sync或async调用功能都被接受，工人使用它来确认发送时，发送的目标仍然被束缚。
+# 列出一个所有者的通道连接 ``ChannelConnectionRepository.list_connections``, 每个通道的指令与 ``provider``,
+# ``external_account_id`` 和 ``status``. Sync或async调用功能都被接受，后台任务使用它来确认发送时，发送的目标仍然被束缚。
 ConnectionResolver = Callable[[str], Any]
 
 # 返回提供方,或 None 不受限制，在以下
@@ -61,9 +58,8 @@ ExcludedProvidersResolver = Callable[[], Any]
 # 态书在几秒钟内完成，重置太急切地会双向发送活分娩。
 _STALE_SENDING_TIMEOUT_SECONDS = 600
 
-# 匹配网关 ``_SHUTDOWN_HOOK_TIMEOUT_SECONDS``:
-# 这个工人坐在外部 IM I/O)前面，所以没有
-# 限制的加入会拖住整个寿命关闭路径，而加入的通道服务是用来保护的。
+# 匹配网关 ``_SHUTDOWN_HOOK_TIMEOUT_SECONDS``: 这个工作进程坐在外部 IM I/O)前面，所以没有限制的加入会拖住整个寿命关闭路径，
+# 而加入的通道服务是用来保护的。
 _STOP_TIMEOUT_SECONDS = 5.0
 
 
@@ -363,11 +359,7 @@ class NotificationDeliveryWorker:
             )
             return
         if self._resolve_connections is not None or target_type == "group":
-            # 交付时重新检查绑定， 之前任何其
-            # 它: 目标自排队以来就断开， 绝
-            # 对不能接受推力， 无论排队等待了多
-            # 久， 也不得停放一天， 频道也停
-            # 了( 断接提供方取消连接并停止)
+            # 交付时重新检查绑定， 之前任何其它: 目标自排队以来就断开， 绝对不能接受推力， 无论排队等待了多久， 也不得停放一天， 通道也停了( 断接提供方取消连接并停止)
             # )。查找失败会停放，所以瞬间存
             # 储错误既不会下降也不会发送行。
             still_connected = await self._target_still_connected(delivery)
@@ -386,16 +378,12 @@ class NotificationDeliveryWorker:
             return
         if not await self._check_human_input_pending(delivery):
             return
-        # 发送时重检查频道活性，而非排队时间:
-        # 该频道在发箱行被写入后可能已被禁
-        # 用或断开，行在返回时仍可重新试取。
+        # 发送时重检查通道活性，而非排队时间: 该通道在发箱行被写入后可能已被禁用或断开，行在返回时仍可重新试取。
         channel = self._resolve_channel(provider)
         if inspect.isawaitable(channel):
             channel = await channel
         if channel is None or not getattr(channel, "is_running", True):
-            # 频道停播并非送货
-            # 的错:停放排行而不
-            # 消耗其重试预算,
+            # 通道停播并非送货的错:停放排行而不消耗其重试预算,
             await self._delivery_repo.mark_failed(delivery_id, claim_token=delivery.get("claim_token"), error=f"channel '{provider}' is not running", count_attempt=False)
             return
         enriched = delivery

@@ -93,7 +93,7 @@ def test_concurrent_externalizations_do_not_share_temporary_files(tmp_path, monk
             assert first_ready.wait(timeout=10)
             second_path = mw._externalize(second_content, **kwargs)
         finally:
-            # 总是释放工人，包括当第二次呼叫失败时。
+            # 总是释放后台任务，包括当第二次呼叫失败时。
             release_first.set()
         first_path = first.result(timeout=10)
 
@@ -132,7 +132,7 @@ def test_temporary_file_creation_failure_preserves_existing_output(tmp_path, mon
 @pytest.mark.skipif(os.name == "nt", reason="POSIX permission bits are not available on Windows")
 @pytest.mark.parametrize("mask", [0o022, 0o002, 0o077], ids=["other-readable", "group-writable", "private"])
 def test_published_output_respects_umask(tmp_path, mask):
-    # 设定 umask 只在孩子身上。 它是一个全过程， 并且不能与其他测试比赛。
+    # 设定 umask 只在子进程身上。 它是一个全过程， 并且不能与其他测试比赛。
     script = """
 import json
 import os

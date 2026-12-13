@@ -240,7 +240,7 @@ async def test_recovery_lookup_prefers_the_highest_sequence_whenever_one_exists(
     first, second = occurrence_factories
     await _create_task(first)
     now = datetime(2026, 7, 15, 12, 0, tzinfo=UTC)
-    # 后期的序列会携带更早的呼叫者时钟:序列仍然会取胜。
+    # 后期的序列会携带更早的调用方时钟:序列仍然会取胜。
     with patch("deerflow.persistence.scheduled_task_runs.sql.datetime") as clock:
         clock.now.return_value = now + timedelta(seconds=30)
         await _create_run(first, "older-sequenced")

@@ -293,7 +293,7 @@ class McpTaskService:
         except asyncio.CancelledError:
             self._observe_batch_release_task(state, task, ordinary=True, action=action)
             if state.ordinary_release_terminal and not asyncio.current_task().cancelling():
-                # 发行本身取消， 且打电话者不会取消:
+                # 发行本身取消， 且调用者不会取消:
                 # 一次消耗一次，然后返回，不重新提升。
                 return
             raise
@@ -773,7 +773,7 @@ class McpTaskService:
                 completion = asyncio.gather(*children, return_exceptions=True)
                 completion.add_done_callback(lambda _: self._active_control_calls.discard(task_id))
                 if detach_cleanup:
-                    # 所有权的丧失可能发生而不取消电话。
+                    # 所有权的丧失可能发生而不取消调用。
                     # 保持不合作的孩子们拥有，而不阻碍扫描。
                     await self._drain_cancellation_task(
                         completion,

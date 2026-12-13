@@ -1074,14 +1074,10 @@ async def wait_run(
         request,
         idempotency_key=_scope_http_run_idempotency_key(request, thread_id, idempotency_key),
     )
-    # 等待前抓取: create_or_reject 变换了共
-    # 享缓存记录的旗 idempotency_reused,
-    # 所以重叠的重试不得改变这个请求的检查站-vs-状态决定。
+    # 等待前抓取: create_or_reject 变换了共享缓存记录的旗 idempotency_reused, 所以重叠的重试不得改变这个请求的检查点-vs-状态决定。
     reused = bool(getattr(record, "idempotency_reused", False))
 
-    # 重新使用/水分记录没有本地任务。 当这名工人
-    # 能够观察时， 等待桥上。 否则， 返回永久
-    # 状态， 而不是将偶然存在的检查点进行序列化。
+    # 重新使用/水分记录没有本地任务。 当这名后台任务能够观察时， 等待桥上。 否则， 返回永久状态， 而不是将偶然存在的检查点进行序列化。
     if getattr(record, "store_only", False) and not getattr(bridge, "supports_cross_process", False):
         record = await _refresh_store_backed_run(run_mgr, record)
         return serialize_wait_run_status(record)
@@ -1310,8 +1306,7 @@ async def cancel_run(
 
     outcome = await run_mgr.cancel(run_id, action=action)
 
-    # 成功路径——跑步被当地取消，长期要求
-    # 现场业主，或者从死去的工人手中接任。
+    # 成功路径——跑步被当地取消，长期要求现场业主，或者从死去的后台任务手中接任。
     if outcome in (
         CancelOutcome.cancelled,
         CancelOutcome.requested,
@@ -1409,10 +1404,7 @@ async def _stream_existing_run(
     if action is not None:
         outcome = await run_mgr.cancel(run_id, action=action)
         if outcome == CancelOutcome.taken_over:
-            # 跑步是另一工人身上的，现在店里标有
-            # ``error``. 当地没有溪流可以
-            # 排水——立即返回，这样客户就不会挂在
-            # SSE 订阅上，这名工人永远不能服务。
+            # 跑步是另一后台任务身上的，现在店里标有 ``error``. 当地没有溪流可以排水——立即返回，这样客户就不会挂在 SSE 订阅上，这名后台任务永远不能服务。
             return Response(status_code=202)
         if outcome not in (CancelOutcome.cancelled, CancelOutcome.requested):
             if outcome == CancelOutcome.lease_valid_elsewhere:

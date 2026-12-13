@@ -902,8 +902,7 @@ class TestSessionManager:
             manager.get_session("thread-a")
 
     async def test_get_session_rejects_worker_count_from_the_uvicorn_fallback(self, monkeypatch):
-        # 后端/ Dockerfile和脚本/ serve.sh 开始乌维克纳的无 --
-        # -- 工人，所以 WEB_CONCURRENCY 才是真正决定这里过程计数的。
+        # 后端/ Dockerfile和脚本/ serve.sh 开始乌维克纳的无 -- -- 工作进程，所以 WEB_CONCURRENCY 才是真正决定这里过程计数的。
         monkeypatch.delenv("GATEWAY_WORKERS", raising=False)
         monkeypatch.setenv("WEB_CONCURRENCY", "2")
         manager = BrowserSessionManager()

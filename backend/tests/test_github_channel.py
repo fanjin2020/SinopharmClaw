@@ -34,7 +34,7 @@ def test_github_channel_capabilities_non_streaming() -> None:
 def test_github_channel_does_not_import_writeback() -> None:
     """The ``writeback`` module has been deleted — confirm the channel does
     not re-import it under any name."""
-    # 检查频道内旧模块路径和任何 httpx 用途
+    # 检查通道内旧模块路径和任何 httpx 用途
     assert "app.gateway.github.writeback" not in dir(github_channel_module)
 
 

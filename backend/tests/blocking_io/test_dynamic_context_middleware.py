@@ -215,8 +215,7 @@ async def test_abefore_agent_returns_none_on_timeout(
     journal.record_memory_context.assert_not_called()
     release.set()
     assert await asyncio.to_thread(finished.wait, 1)
-    # 后期工人的幻相 ``__memory`` 从
-    # 未入住:后来的集会仍然找不到任何可以主张的。
+    # 后期后台任务的幻相 ``__memory`` 从未入住:后来的集会仍然找不到任何可以主张的。
     _drive_model_call(mw, state["messages"], runtime)
     journal.record_memory_context.assert_not_called()
 
@@ -325,7 +324,7 @@ async def test_abefore_agent_policy_resolution_failure_does_not_replace_timeout(
         def delayed_policy(*, allow_io=True):
             if not allow_io:
                 return None
-            # 10分钟后，继续练习冷冻工人的解冻策略。
+            # 10分钟后，继续练习冷冻后台任务的解冻策略。
             threading.Event().wait(0.05)
             return original_policy(allow_io=allow_io)
 
@@ -349,8 +348,8 @@ async def test_abefore_agent_policy_resolution_failure_does_not_replace_timeout(
             with pytest.raises(MemoryReadError) as exc_info:
                 await mw.abefore_agent(state, runtime)
         finally:
-            # 工人只有在冷政策解决后才能达到 self._inject.
-            # 保持安装模拟，直到工人出站，包括超时。
+            # 后台任务只有在冷政策解决后才能达到 self._inject.
+            # 保持安装模拟，直到后台任务出站，包括超时。
             release.set()
             assert await asyncio.to_thread(finished.wait, 1)
 
@@ -469,7 +468,7 @@ async def test_timeout_does_not_wait_for_saturated_executor(monkeypatch, read_po
                     assert isinstance(exc_info.value.__cause__, TimeoutError)
                 else:
                     assert await asyncio.wait_for(call, 0.25) is None
-                assert not finished.is_set()  # 要求是在工人面前提出的
+                assert not finished.is_set()  # 要求是在后台任务面前提出的
                 assert inject.call_count == (0 if already_saturated else 1)
     finally:
         release.set()

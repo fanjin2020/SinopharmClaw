@@ -1,0 +1,205 @@
+"""按已确认的关联路径先聚合再组合。基础指标使用同一只读连接，缺少基期或分母时不补零。"""
+
+import operator
+from datetime import timedelta
+from decimal import Decimal, localcontext
+
+import sqlalchemy as sa
+
+from app.gateway.applications import catalog, execute, metrics, periods
+
+OPS = {"=": operator.eq, "!=": operator.ne, ">": operator.gt, "<": operator.lt, ">=": operator.ge, "<=": operator.le}
+
+
+def statement(row, m, period, group, dim, scope, schema):
+    pub = row["published"]
+    tables = pub["tables"]
+    fields = tables[m.table]["fields"]
+    snapshot = m.time_mode in ("期初在职", "期末在职")
+    instant = None
+    if snapshot:
+        instant = period.last if m.time_mode == "期末在职" else periods.first(period.start) - timedelta(days=1)
+    movement = (periods.first(period.start), period.last) if m.time_mode == "变动事件" else None
+    metadata, main, expr, conditions, company = execute.bound_source(row, m.table, scope, schema, as_of=instant, movement=movement)
+    system = row["config"]["connection"] == "system-hr"
+    salary = system and m.table == "payroll_records"
+    if period.start and not snapshot and not movement:
+        date = main.c[m.time_key]
+        field = fields[m.time_key]
+        if m.time_mode == "年月" or (m.time_mode == "自动" and field["numeric"]):
+            start, end = period.start, period.end
+            if not field["numeric"]:
+                start, end = str(start), str(end)
+        else:
+            start, end = periods.first(period.start), periods.first(period.end)
+            if not any(x in field["type"].upper() for x in ("DATE", "TIME")):
+                start, end = start.isoformat(), end.isoformat()
+        conditions.extend([date >= start, date < end])
+    used = [fields[m.field], *(fields[c.field] for c in m.filters)]
+    if period.start and m.time_key:
+        used.append(fields[m.time_key])
+    for c in m.filters:
+        value = Decimal(c.value) if fields[c.field]["numeric"] else c.value
+        conditions.append(OPS[c.op](main.c[c.field], value))
+    key = main.c[m.field]
+    op = m.operation
+    if op == "记录数":
+        metric = sa.func.count()
+    elif op == "去重数":
+        metric = sa.func.count(sa.distinct(key))
+    else:
+        metric = {"合计": sa.func.sum, "平均值": sa.func.avg, "最大值": sa.func.max, "最小值": sa.func.min, "非空数": sa.func.count}[op](key)
+    dimension = None
+    if group == "公司":
+        dimension = company
+    elif dim:
+        t, col, edge = dim
+        if edge:
+            target = sa.Table(t, metadata, *(sa.Column(k) for k in tables[t]["fields"]), schema=schema)
+            origin = next(obj for obj in metadata.tables.values() if obj.name == edge["left"])
+            expr = expr.join(target, sa.and_(origin.c[edge["column"]] == target.c[edge["target"]], target.c[tables[t]["company_key"]] == company))
+        used.append(tables[t]["fields"][col])
+        dimension = next(obj.c[col] for obj in metadata.tables.values() if obj.name == t)
+    columns = [dimension, metric] if dimension is not None else [metric]
+    stmt = sa.select(*columns).select_from(expr).where(*conditions)
+    if dimension is not None:
+        stmt = stmt.group_by(dimension)
+    minimum = max(f.get("minimum", 1) for f in used)
+    # 汇总空集不能充当已知零值。系统人力及薪酬始终按不同员工人数核验披露阈值。
+    sample = sa.func.count() if op == "记录数" else sa.func.count(key)
+    if system and "personnel_records" in metadata.tables:
+        person = metadata.tables["personnel_records"].c.psncode
+        sample = sa.func.count(sa.distinct(person if op == "记录数" else sa.case((key.is_not(None), person))))
+    stmt = stmt.having(sample >= minimum)
+    cents = salary and op in ("合计", "平均值", "最大值", "最小值")
+    return stmt.limit(10001), cents
+
+
+async def aggregate(conn, schema, row, m, period, group, dim, scope):
+    stmt, cents = statement(row, m, period, group, dim, scope, schema)
+    result = (await conn.execute(stmt)).all()
+    if len(result) > 10000:
+        raise ValueError("分组超过一万，请缩小查询范围")
+    out = {}
+    for record in result:
+        k = record[0] if group else ""
+        if group == "公司":
+            k = scope.get(str(k), str(k))
+            if k not in scope.values():
+                raise ValueError("公司编码与授权目录不一致")
+        if k in out:
+            raise ValueError("分组编码不唯一，请核对来源映射")
+        v = record[-1]
+        out[k] = None if v is None else Decimal(str(v)) / (100 if cents else 1)
+    return out
+
+
+def fmt(value):
+    if value is None:
+        return "不可计算"
+    return f"{value:,.4f}".rstrip("0").rstrip(".")
+
+
+def windows(plan):
+    return plan.period.months() if plan.monthly else [plan.period]
+
+
+async def collect(row, plan, scope):
+    """按期间和维度产出结构化结果。联合分析仅接收授权汇总值，不传递明细、模型文本或查询语句。"""
+    from contextlib import AsyncExitStack
+
+    from starlette.concurrency import run_in_threadpool
+
+    from app.gateway.applications import api_catalog, api_metrics
+
+    graph = metrics.Graph(row["published"]["metrics"])
+    periods_to_read = windows(plan)
+    output = {}
+    external = api_catalog.translate(row, scope)
+    codes = {value: scope[k] for k, value in external.items()}
+    async with AsyncExitStack() as stack:
+        if row["kind"] == "api":
+            records = api_metrics.restrict(row, scope, await api_catalog.fetch_rows(row))
+        else:
+            conn, schema = await stack.enter_async_context(catalog.connection(row))
+        for period in [*periods_to_read, *(p.baseline() for p in periods_to_read if p.comparison)]:
+            pair = (period.start, period.end)
+            if pair in output:
+                continue
+            data = {}
+            for key in plan.required:
+                m = graph.items[key]
+                if row["kind"] == "api":
+                    groups = await run_in_threadpool(api_metrics.aggregate, records, row, m, period, plan.group, plan.dimensions[key])
+                else:
+                    groups = await aggregate(conn, schema, row, m, period, plan.group, plan.dimensions[key], external)
+                    if plan.group == "公司":
+                        groups = {codes[k]: v for k, v in groups.items()}
+                data[key] = groups
+            keys = set().union(*(set(v) for v in data.values()))
+            if plan.group == "公司":
+                keys.update(scope.values())
+            elif not plan.group:
+                keys.add("")
+            if len(keys) * len(plan.names) > 10000:
+                raise ValueError("结果分组过多，请缩小范围")
+            output[pair] = {name: {k: graph.value(name, {ref: g.get(k) for ref, g in data.items()}) for k in keys} for name in plan.names}
+    return output
+
+
+async def run(row, plan, scope, measurement=None):
+    data = await collect(row, plan, scope)
+    return render(row, plan, scope, data, measurement)
+
+
+def render(row, plan, scope, results, measurement=None):
+    graph = metrics.Graph(row["published"]["metrics"])
+    lines = []
+    for current in windows(plan):
+        data = results[(current.start, current.end)]
+        base_period = current.baseline() if current.comparison else None
+        baseline = results[(base_period.start, base_period.end)] if base_period else {}
+        keys = set().union(*(set(v) for v in data.values()), *(set(v) for v in baseline.values()))
+        if plan.group == "公司":
+            keys.update(scope.values())
+        elif not plan.group:
+            keys.add("")
+        if len(lines) + len(keys) * len(plan.names) > 10000:
+            raise ValueError("分组或指标过多，未生成截断结果，请缩小范围")
+        for key in sorted(keys, key=str):
+            present = {k: v.get(key) for k, v in data.items()}
+            previous = {k: v.get(key) for k, v in baseline.items()}
+            for name in plan.names:
+                value = present.get(name)
+                if plan.threshold and (value is None or not OPS[plan.threshold[0]](value, plan.threshold[1])):
+                    continue
+                if measurement is not None:
+                    measurement.setdefault("values", []).append(value)
+                label = graph.items[name]
+                parts = [current.label]
+                if plan.group:
+                    parts.append(execute._safe(str(key) if key is not None else "未记录"))
+                parts.append(execute._safe(name))
+                unit = execute._safe(label.unit)
+                parts.append(fmt(value) + unit if value is not None else "不可计算")
+                if current.comparison:
+                    base = previous.get(name)
+                    parts.extend([current.baseline().label, fmt(base) + unit if base is not None else "不可计算"])
+                    with localcontext() as ctx:
+                        ctx.prec = 38
+                        parts.append(fmt((value - base) / base * 100) + "%" if value is not None and base is not None and base > 0 else "无可比基期")
+                lines.append("| " + " | ".join(parts) + " |")
+    header = ["期间"] + ([execute._safe(plan.group)] if plan.group else []) + ["指标", "结果"]
+    if plan.period.comparison:
+        header += ["基期", "基期值", plan.period.comparison + "变化率"]
+    rules = [f"{execute._safe(name)} = {execute._safe(graph.items[name].formula)}" for name in plan.names if graph.items[name].formula]
+    output = [f"**{execute._safe(row['name'])}** · 授权范围内 {len(scope)} 家公司 · {plan.period.label}", ""]
+    if lines:
+        output += ["| " + " | ".join(header) + " |", "| " + " | ".join(["---"] * len(header)) + " |", *lines]
+    else:
+        output.append("没有符合条件且允许披露的数据。")
+    if rules:
+        output += ["", "计算口径  " + "、".join(rules)]
+    if any("不可计算" in line for line in lines):
+        output += ["", "缺少记录、样本不足或分母为零时不推算。"]
+    return "\n".join(output)

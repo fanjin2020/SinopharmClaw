@@ -23,6 +23,10 @@ SinopharmClaw 是基于 DeerFlow v2.2.0 的企业智能体工作台。使用者�
 
 安装到个人技能库不会自动绑定智能体。普通智能体选择“使用全部已启用能力”时，使用者沿用自己的技能库。明确勾选的自定义技能以只读正文参与对话，不共享创建者的文件目录、脚本、密钥或数据权限。
 
+## 智能体与技能调度
+
+系统管理员可在「管理后台 → 智能体管理 → 智能调度中心」试问、标注业务问题、训练、验证和启用版本。通用入口自动选择应用内有权使用的智能体，指定智能体内每轮重新匹配一个可用技能。内置示例在本机计算分类向量，无需单独启动模型服务。详情见[操作与验收](docs/INTELLIGENT_DISPATCH_ZH.md)和[注释校核说明](docs/COMMENT_REVIEW_ZH.md)。
+
 ## 中文产品文档
 
 启动后从首页「文档」进入 `/zh/docs`。可直接阅读[中文文档首页](frontend/src/content/zh/index.mdx)、[架构与数据模型](frontend/src/content/zh/application/index.mdx)、[组织和账号授权](frontend/src/content/zh/application/quick-start.mdx)与[人力统计规则](frontend/src/content/zh/application/configuration.mdx)，也可下载[完整 Word 手册](frontend/public/handbook/SinopharmClaw-zh.docx)。英文技术资料仍可从 `/en/docs` 访问。

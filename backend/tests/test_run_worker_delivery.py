@@ -850,8 +850,7 @@ async def test_delivery_write_failure_preserves_real_durable_terminal_status():
         config={},
     )
 
-    # 收货中断不得让租赁回收重新写出真正的成功，因为它是
-    # 一个错误。 在进行限定的复票后，保留工人的真实结果。
+    # 收货中断不得让租赁回收重新写出真正的成功，因为它是一个错误。 在进行限定的复票后，保留后台任务的真实结果。
     assert event_store.attempts > 1
     assert record.status == RunStatus.success
     assert (await run_store.get(record.run_id))["status"] == "success"

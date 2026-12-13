@@ -229,8 +229,7 @@ class CodexChatModel(BaseChatModel):
                 if msg.content:
                     content = self._normalize_content(msg.content)
                     input_items.append({"role": "assistant", "content": content})
-                # 电话停在 ``invalid_tool_calls`` 上，但
-                # DanglingToolCallMiddleware 用占位符 ToolMessage 回答。
+                # 调用停在 ``invalid_tool_calls`` 上，但 DanglingToolCallMiddleware 用占位符 ToolMessage 回答。
                 # 答复中反对 function_call_output,
                 # 除非请求中也列有 function_call 项目。
                 #
@@ -239,7 +238,7 @@ class CodexChatModel(BaseChatModel):
                 # 以一个呼叫缺失要么被丢掉，而不是作为无效的系统项目进行序列化。
                 # 丢弃一个不能使占位者孤儿 ToolMessage:中间的软件薄荷在
                 # 序列化之前就为这些呼叫而合成了一个代号和一个回退名称，所以是一个
-                # 电话里仍然找不到他们也没有占位符可以搭配
+                # 调用里仍然找不到他们也没有占位符可以搭配
                 for tc in [*msg.tool_calls, *(msg.invalid_tool_calls or [])]:
                     name = tc.get("name")
                     call_id = tc.get("id")
@@ -290,7 +289,7 @@ class CodexChatModel(BaseChatModel):
                 "description": fn.get("description", ""),
                 "parameters": fn.get("parameters", {}),
             }
-            # 严格观察并不等于呼叫者明确 False.
+            # 严格观察并不等于调用方明确 False.
             if fn.get("strict") is not None:
                 converted["strict"] = fn["strict"]
             responses_tools.append(converted)

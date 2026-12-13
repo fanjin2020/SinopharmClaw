@@ -133,8 +133,7 @@ class Workflows(Cluster, Recovery, Lifecycle, Artifacts):
                     fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
                     store = Store(path)
                     store.interrupt_unfinished()
-                # 将工人代码和引擎版本纳入保守的回放相容
-                # 性后卫。升级后永远不会默不作声地回放。
+                # 将工作进程代码和引擎版本纳入兼容性检查，防止升级后直接重放旧流程。
                 from importlib.metadata import version
 
                 signature = hashlib.sha256()
@@ -177,8 +176,7 @@ class Workflows(Cluster, Recovery, Lifecycle, Artifacts):
                 entry["suspending"] = entry["record"]["status"] != "cancelling"
                 entry["cancel"].set()
             workers = list(self.workers.values())
-        # 等待 launch_lock 的录取人数见不见。
-        # 承诺的录取通过工人出版物锁住锁，并列入上文。
+        # 等待启动锁的请求在关闭时会被拒绝。已受理的任务持锁至工作进程登记完成。
         if self.admissions:
             await asyncio.gather(*list(self.admissions), return_exceptions=True)
         if workers:
@@ -300,8 +298,7 @@ class Workflows(Cluster, Recovery, Lifecycle, Artifacts):
             "logs": [],
             "result": None,
         }
-        # SQLite 会话幸存的呼叫者取消。 通过承诺 AND
-        # 主管出版物保留服务自有的任务，只屏蔽了呼叫者的等待。
+        # 取消调用方的等待不会停止 SQLite 线程。由服务持有任务，直到提交和登记都完成。
         admission = asyncio.create_task(self.admit(owner, record, context))
         self.admissions.add(admission)
         admission.add_done_callback(self.admission_finished)
@@ -322,7 +319,7 @@ class Workflows(Cluster, Recovery, Lifecycle, Artifacts):
             self.owner(context)
             request_id, fingerprint = record["request_id"], record["fingerprint"]
             current = [e for e in self.entries.values() if e["owner"] == owner]
-            # 能力承认在持续之前就已经发生，但匹配的重复却绕过它。
+            # 新请求在持久化前检查能力，已受理的重复请求沿用原结果。
             retry = await asyncio.to_thread(self.store.by_request, owner, request_id)
             if retry:
                 if retry["fingerprint"] != fingerprint:
@@ -612,8 +609,7 @@ class Workflows(Cluster, Recovery, Lifecycle, Artifacts):
                 response["value"] = self.step_result(row)
         except TimeoutError:
             if row and row["run_id"] is not None:
-                # 录取是已知的。 最后清理会中断/观察跟踪
-                # 运行， 只有在清理失败时才会升级为和解。
+                # 请求已确认受理，清理时中断并检查运行状态。仅在清理失败时转入状态核对。
                 row["status"] = "failed"
                 entry["fault"] = "Child observation timed out; interrupting tracked run"
             else:
@@ -775,8 +771,7 @@ class Workflows(Cluster, Recovery, Lifecycle, Artifacts):
                         encoded(outcome["value"], 12000)
                         final_state.update(status="completed", result=outcome["value"])
                         break
-                    # 正在等待回复时， Poll 取消/ 错误/ 工人退出。 闲置的工人
-                    # 只能对响应进行进步， 所以请在这里等待， 而不是发送空框( 回合)。
+                    # 等待响应期间检查取消、异常和工作进程退出信号。没有响应时不发送空帧。
                     if entry["tasks"]:
                         while True:
                             finished, _ = await asyncio.wait(

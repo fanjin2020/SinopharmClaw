@@ -330,9 +330,7 @@ class MemoryRunStore(RunStore):
                     entry["runs"] += 1
             else:
                 # 回退，指在每款模式会计登陆前所写的行:
-                # 将整个运行归为它的单曲
-                # ``model_name``。 保留旧数据的遗留
-                # 的仅铅行为，而不是默不作声地放弃它。
+                # 将整个运行归为它的单曲 ``model_name``。 保留旧数据的遗留的仅主行为，而不是默不作声地放弃它。
                 model = r.get("model_name") or "unknown"
                 entry = by_model.setdefault(model, {"tokens": 0, "runs": 0})
                 entry["tokens"] += r.get("total_tokens", 0)
@@ -351,8 +349,7 @@ class MemoryRunStore(RunStore):
         }
 
     # ------------------------------------------------------------------
-    # 多工人经营所有权方法
-    # ------------------------------------------------------------------
+    # 多进程经营所有权方法 ------------------------------------------------------------------
 
     @staticmethod
     def _live_owner(run, owner_worker_id) -> bool:
@@ -558,11 +555,8 @@ class MemoryRunStore(RunStore):
                     raise ConflictError(f"Thread {thread_id} already has an active run")
 
         # 中断/回滚:飞行中的索赔。
-        # 双通所以记忆路径映射 SQL 商店的交易
-        # 语义学——如果任何候选人是另一个工人的活
-        # 体经营，我们必须提高 ConflictError
-        # WITHOUT 已经改变之前的
-        # 候选人。 SQL 在那里，有沸腾的沸腾,
+        # 双通所以记忆路径映射 SQL 商店的交易语义学——如果任何候选人是另一个后台任务的活体经营，我们必须提高 ConflictError WITHOUT 已经改变之前的候选人。 SQL 在那里，
+        # 有沸腾的沸腾,
         # 整个事务回。
         claimed = []
         change_seq: int | None = None
@@ -586,10 +580,7 @@ class MemoryRunStore(RunStore):
                             lease_dt = lease_dt.replace(tzinfo=UTC)
                         lease_expired = lease_dt < cutoff
                         if lease_dt >= cutoff and r.get("owner_worker_id") != owner_worker_id:
-                            # 由另一个工人拥有的活性运行 — — 不能打断，
-                            # 部分独特的指数无论如何都会拒绝 INSERT.
-                            # Surface as ConflictError,
-                            # 所以呼叫者会得到干净的信号。
+                            # 由另一个后台任务拥有的活性运行 — — 不能打断， 部分独特的指数无论如何都会拒绝 INSERT. Surface as ConflictError, 所以调用方会得到干净的信号。
                             # 在任何突变之前提高， 这样商店就不会被破坏。
                             raise ConflictError(f"Thread {thread_id} already has an active run owned by another worker")
                     except (ValueError, TypeError):
@@ -641,6 +632,5 @@ class MemoryRunStore(RunStore):
         new_row["change_seq"] = change_seq
         self._runs[run_id] = new_row
         self._index_run(run_id, thread_id)
-        # 当后任作者在呼叫者等待收到结果时，
-        # 在记忆行中变异时，承诺承认不得改变。
+        # 当后任作者在调用方等待收到结果时， 在记忆行中变异时，承诺承认不得改变。
         return copy.deepcopy(new_row), copy.deepcopy(claimed)

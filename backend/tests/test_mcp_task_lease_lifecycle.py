@@ -108,8 +108,7 @@ async def test_cancel_snapshot_discard_is_logged_without_changing_peer_or_retry_
     async def apply_after_ownership_check(*args, **kwargs):
         nonlocal peer
         if reclaimed:
-            # 在_require_control_lease之后的持久性边界
-            # 上暂停，然后让另一名工人在真正的栅栏前重新开垦 UPDATE.
+            # 在_require_control_lease之后的持久性边界上暂停，然后让另一名后台任务在真正的栅栏前重新开垦 UPDATE.
             Clock.current += timedelta(seconds=6)
             await repo.claim_cancel_requests(now=Clock.current, lease_owner="peer", lease_seconds=5, limit=1)
             peer = await read_task(repo)

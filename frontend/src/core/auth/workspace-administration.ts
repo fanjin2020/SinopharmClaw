@@ -15,6 +15,7 @@ export const ADMIN_PAGES = {
   applications: "/workspace/admin/applications",
   tokens: "/workspace/admin/tokens",
   context: "/workspace/admin/context",
+  routing: "/workspace/admin/routing",
 } as const;
 
 export function canManageWorkspace(user: User | null | undefined) {

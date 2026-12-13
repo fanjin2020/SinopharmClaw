@@ -132,8 +132,7 @@ def test_content_filter_with_tool_calls_does_not_invoke_tool_node():
 
     # 用户介绍说明附后。
     assert "safety-related signal" in final_ai.content
-    # 原作部分文本被保留(我们不会丢弃用户在
-    # 流中已经看到的东西——见中件多克弦).
+    # 原作部分文本被保留(我们不会丢弃用户在流中已经看到的东西——见中件多克字符串).
     assert "Weekly Politics" in final_ai.content
 
     # 保留 response_metadata 上 finish_reason

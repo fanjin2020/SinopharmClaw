@@ -26,7 +26,7 @@ def load_selected_env_file() -> bool:
         if not selected or not path.is_file():
             raise ValueError("Expected a regular file")
         # 在解析解码失败之前读取完整， 无法部分装入内存。
-        # utf-8-sig 消耗了一头铅 BOM (Notepad / PowerShell - 已写入文件):
+        # utf-8-sig 消耗了一头主 BOM (Notepad / PowerShell - 已写入文件):
         # plain utf-8 保留了 U+ FEFF, Dotenv 然
         # 后在 a BOM - 前置键下将第一个变量解析为没有消费者读取的。
         contents = path.read_text(encoding="utf-8-sig")

@@ -34,9 +34,7 @@ _MODEL_METADATA_FIELDS: frozenset[str] = frozenset(
         # 运行时间/ UI 元数据用于上下文指示器大
         # 小。 提供方客户端不接受这个模型构建者论证。
         "context_window",
-        # 仅演示元数据(由控制台成本显示所消耗)
-        # ——绝对不能到达提供方客户端，该客户端会
-        # 将未知的克瓦格转发到完成请求请求数据。
+        # 仅演示元数据(由控制台成本显示所消耗) ——绝对不能到达提供方客户端，该客户端会将未知的关键字参数转发到完成请求请求数据。
         "pricing",
         "request_admission",
     }
@@ -371,7 +369,7 @@ def _warn_unknown_model_settings(model_class, model_name: str, model_settings_fr
         alias = getattr(field, "alias", None)
         if alias:
             valid_names.add(alias)
-    # 工厂注射的标准克瓦格或 OpenAI 客户接受超出申报的字段。
+    # 工厂注射的标准关键字参数或 OpenAI 客户接受超出申报的字段。
     valid_names |= {
         "model",
         "model_kwargs",
@@ -619,10 +617,7 @@ def create_chat_model(name: str | None = None, thinking_enabled: bool = False, *
         logger.info("Model '%s': reasoning request adjusted by its capability contract (%s)", name, ", ".join(resolved_reasoning.adjustments))
     requested_reasoning_effort = resolved_reasoning.reasoning_effort
     if contract.source == "legacy":
-        # 没有 ``reasoning:`` 块的配置
-        # 保存了由呼叫者生动思维旗所驱动的历史请求数据
-        # 路径。与合同前工厂的唯一变化是其模板被深层地
-        # (参见函数多克弦)所取代而不再取代整个设置。
+        # 没有 ``reasoning:`` 块的配置保存了由调用方生动思维旗所驱动的历史请求数据路径。与合同前工厂的唯一变化是其模板被深层地 (参见函数多克字符串)所取代而不再取代整个设置。
         _apply_legacy_thinking_settings(
             model_settings_from_config,
             model_config,
@@ -688,8 +683,7 @@ def create_chat_model(name: str | None = None, thinking_enabled: bool = False, *
     # 解决阈值[" max_input_tokens ] " 为第三方
     # OpenAI兼容模型工作，其 SDK 船舶没有自己的剖面图#3103.
     # ``profile`` 是一个只元数据 BaseChatModel 字段。
-    # (不包括) = True, 并且从未达到提供方请求请求数据。
-    # 呼叫者或 model_overrides 的清晰描述从未被打乱。
+    # (不包括) = True, 并且从未达到提供方请求请求数据。 调用方或 model_overrides 的清晰描述从未被打乱。
     translate_context_window = bool(model_config.context_window) and "profile" not in kwargs and "profile" not in model_settings_from_config
 
     if model_config.request_admission is not None:

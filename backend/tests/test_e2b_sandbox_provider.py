@@ -4390,8 +4390,7 @@ def test_download_file_streaming_raises_efbig_before_full_buffering():
         def __next__(self) -> bytes:
             if self.closed:
                 raise StopIteration
-            # ield至 ``cap + a bit`` ——
-            # 在实际缓冲记忆中的所有情况之前，呼叫者必须中止。
+            # ield至 ``cap + a bit`` —— 在实际缓冲记忆中的所有情况之前，调用方必须中止。
             if self.bytes_yielded > cap + 4 * len(self._chunk):
                 raise StopIteration
             self.bytes_yielded += len(self._chunk)
@@ -4479,11 +4478,8 @@ def test_sync_outputs_to_host_skips_oversize_files(monkeypatch, tmp_path):
 # 这些测试不能引用真正的grep 二进制(命令远程运行在 e2b 内部) VM
 # 通过模拟的 ``client.commands.run``故他们以生的给养
 # 代替生的给养。 stdout 真正的宽度 ``--include=*.js``
-# grep会实际上返回(从每个目录中匹配，而不只是预期的),并
-# 断言 ``E2BSandbox.grep`` 通过
-# ``path_matches`` -同一个帮助者 ``glob()``
-# 已经使用-在开发此测试夹具时，它缩小到呼叫者真正的目录范
-# 围，这与实证上对一个真实的 GNU grep二进制完全一样。
+# grep会实际上返回(从每个目录中匹配，而不只是预期的),并断言 ``E2BSandbox.grep`` 通过 ``path_matches`` -同一个帮助者 ``glob()``
+# 已经使用-在开发此测试夹具时，它缩小到调用方真正的目录范围，这与实证上对一个真实的 GNU grep二进制完全一样。
 # ──────────────────────────────────────────────────────────────────────────────
 
 
@@ -6605,8 +6601,7 @@ def test_reconcile_renewal_cannot_overwrite_concurrent_release(monkeypatch, thre
         renewing = executor.submit(provider._reconcile_remote_sandboxes)
         try:
             assert renewal_started.wait(5)
-            # 一个被封 VM 不得持有全供应商的国锁
-            # 或阻止不同的 VM 生命周期操作完成。
+            # 一个被封 VM 不得持有全提供方的国锁或阻止不同的 VM 生命周期操作完成。
             executor.submit(provider.release, "sb-unrelated").result(timeout=5)
             releasing = executor.submit(release)
             assert release_reached.wait(5)

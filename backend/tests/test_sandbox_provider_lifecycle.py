@@ -117,7 +117,7 @@ def test_get_sandbox_provider_installs_one_singleton_under_concurrent_access(mon
         thread.join()
 
     try:
-        # 每个来电者都看到一个安装的单通，无论哪个候选人获胜。
+        # 每个调用方都看到一个安装的单通，无论哪个候选人获胜。
         assert len({id(provider) for provider in providers}) == 1
         installed = sandbox_provider.get_sandbox_provider()
         assert all(p is installed for p in providers)
@@ -282,7 +282,7 @@ def test_losing_cold_start_racer_shuts_down_its_orphan(monkeypatch):
 
     try:
         winner = sandbox_provider.get_sandbox_provider()
-        # 完全安装了一个实例，并返回到每个呼叫者手中。
+        # 完全安装了一个实例，并返回到每个调用方手中。
         assert len({id(p) for p in providers}) == 1
         assert all(p is winner for p in providers)
         # 赢家永远没有被撕裂...

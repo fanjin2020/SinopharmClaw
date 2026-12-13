@@ -92,8 +92,7 @@ def test_same_path_waiters_do_not_starve_the_holder_or_unrelated_work(tmp_path, 
         finally:
             return_read_result.set()
             if tasks[0] not in completed:
-                # 只有在失败实施时，才能使用这个逃生舱。
-                # 空余工人会排出循环，从而无法将破损推倒。
+                # 只有在失败实施时，才能使用这个逃生舱。 空余后台任务会排出循环，从而无法将破损推倒。
                 pool._max_workers += 1
                 pool._adjust_thread_count()
             results = await asyncio.wait_for(asyncio.gather(*tasks), 5)

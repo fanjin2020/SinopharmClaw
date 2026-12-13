@@ -247,8 +247,7 @@ async def test_queued_user_profile_write_runs_despite_cancellation(_agent_env, t
     loop.set_default_executor(executor)
     try:
         jam = asyncio.create_task(asyncio.to_thread(_block))
-        # 投票时不碰执行者:它只有一个工人，而被阻止者占
-        # 据——一个执行者基于等待的等待会在这里陷入僵局。
+        # 投票时不碰执行者:它只有一个后台任务，而被阻止者占据——一个执行者基于等待的等待会在这里陷入僵局。
         for _ in range(100):
             if blocker_started.is_set():
                 break

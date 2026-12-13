@@ -60,8 +60,7 @@ class DbRunEventStore(RunEventStore):
         if lock is None:
             lock = asyncio.Lock()
             self._write_locks[thread_id] = lock
-        # 删除后的新呼叫者使会话再次活化。 重置当
-        # 前一代， 这样正常的活线注册寿命是稳定的。
+        # 删除后的新调用方使会话再次活化。 重置当前一代， 这样正常的活线注册寿命是稳定的。
         self._write_lock_pins[thread_id] = lock
         return lock
 
@@ -540,11 +539,8 @@ class DbRunEventStore(RunEventStore):
         # ,不是一 JSON 列，因此无法在 SQL 中预测身份字段——
         # 匹配行在此被解码。 ``content`` 列载有完整的工具输出，
         # 一个没有在消息中被通缉的身份(一条信息仍然流出)会击败早期的。
-        # 出口在下面，所以没有预过滤器 a `/state`/`/history`
-        # 读取长会话每条消息行都支付一个完整的取回和去除代码。
-        # LIKE 预过滤器将成本保持在内 SQL: 只有包含通缉的ID
-        # 作为生底弦的行会被取出( ) :false 阳性值由
-        # ``message_identity``; ID 预过滤器无法表示返回
+        # 出口在下面，所以没有预过滤器 a `/state`/`/history` 读取长会话每条消息行都支付一个完整的取回和去除代码。 LIKE 预过滤器将成本保持在内 SQL:
+        # 只有包含通缉的ID 作为生底字符串的行会被取出( ) :false 阳性值由 ``message_identity``; ID 预过滤器无法表示返回
         # 完全扫描。
         stmt = select(RunEventRow.seq, RunEventRow.content).where(RunEventRow.thread_id == thread_id, RunEventRow.category == "message").order_by(RunEventRow.seq)
         if resolved_user_id is not None:
@@ -617,9 +613,7 @@ class DbRunEventStore(RunEventStore):
             # asyncio.Lock.release ()在排队
             # 的服务员恢复前清除 ``locked()``,因此
             # 解锁的检查可以观察接线窗口并分出一会话到两个锁代。
-            # 持枪者/候车者让旧世代活到倒水。
-            # 因此，后来的呼叫者解决了同一种
-            # 锁而不是用一款新鲜的锁来赛跑。
+            # 持枪者/候车者让旧世代活到倒水。 因此，后来的调用方解决了同一种锁而不是用一款新鲜的锁来赛跑。
             self._write_lock_pins.pop(thread_id, None)
         return count
 

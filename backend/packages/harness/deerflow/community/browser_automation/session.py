@@ -137,10 +137,8 @@ _DEFAULT_MAX_SESSIONS = 32
 _DEFAULT_IDLE_TIMEOUT_S = 30 * 60.0
 
 
-# ``GATEWAY_WORKERS`` 是被记载的克诺克和一扇多克的前起为
-# ``--workers``, ``backend/Dockerfile`` 和 ``scripts/serve.sh``
-# 开始乌维克，完全没有工人的计数，乌维克克然后从 ``WEB_CONCURRENCY``
-# 取出计数。 两者必须读取，否则这个门在它现有的拒绝部署中都保持惰性。
+# ``GATEWAY_WORKERS`` 是被记载的克诺克和一扇多克的前起为 ``--workers``, ``backend/Dockerfile`` 和 ``scripts/serve.
+# sh`` 开始乌维克，完全没有工作进程的计数，乌维克克然后从 ``WEB_CONCURRENCY`` 取出计数。 两者必须读取，否则这个门在它现有的拒绝部署中都保持惰性。
 # ``app/gateway/routers/channel_connections.py``
 # 读取同一种两种拼法，将空白值视为未同同一种，但在不可平分
 # 的输入上却刻意有不同:该路由将其解决为0并拒绝，而这一道则倒入下一种拼法并保
@@ -312,11 +310,8 @@ class BrowserSession:
         self._headless = headless
         self._timeout_ms = timeout_ms
         self._viewport = viewport
-        # 选择 SSRF 浏览器请求边界时应用的守护符。 它返回一个错误字符串来
-        # 阻断 a URL (redirect/ popup/ supressure)
-        # 或 None 允许它。 明确导航 URL 由呼叫者筛选， 但
-        # Playwright 遵循重定向并发布子资源/ popreservation
-        # 请求， 绕过该单项检查—— 所以我们也验证了每一个请求的页面。
+        # 选择 SSRF 浏览器请求边界时应用的守护符。 它返回一个错误字符串来阻断 a URL (redirect/ popup/ supressure) 或 None 允许它。 明确导航 URL
+        # 由调用方筛选， 但 Playwright 遵循重定向并发布子资源/ popreservation 请求， 绕过该单项检查—— 所以我们也验证了每一个请求的页面。
         # 捕捉到一个公众 URL 30x
         # 重定向到一个私人或云元数据主机。
         self._url_guard = url_guard

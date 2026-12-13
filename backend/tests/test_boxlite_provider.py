@@ -54,7 +54,7 @@ class _FakeBox:
         if len(argv) >= 3 and argv[0] == "sh" and argv[1] == "-lc" and argv[2] == "echo ok":
             return type("_FakeResult", (), {"stdout": "ok\n", "stderr": "", "exit_code": 0})()
         if len(argv) >= 3 and argv[0] == "sh" and argv[1] == "-lc" and "__SC_SEARCH_STATUS__:" in argv[2]:
-            # 搜索运行后发现一无所获(参见沙盒/ remote_search.py.
+            # 搜索运行后发现一无所获(参见沙箱/ remote_search.py.
             return type("_FakeResult", (), {"stdout": "\n__SC_SEARCH_STATUS__:1\n", "stderr": "", "exit_code": 0})()
         return _FakeResult()
 
@@ -566,7 +566,7 @@ async def test_acquire_async_propagates_request_trace_context(monkeypatch):
     original = BoxliteProvider._acquire_scope_locked
 
     def spy(self, key, sandbox_id):
-        # 运行在执行器工人线程内部，在被复制的上下文下。
+        # 运行在执行器工作线程内部，在被复制的上下文下。
         seen.append(get_current_trace_id())
         return original(self, key, sandbox_id)
 
@@ -578,8 +578,7 @@ async def test_acquire_async_propagates_request_trace_context(monkeypatch):
         assert sid
         assert seen == ["trace-boxlite-5089"]
     finally:
-        # _fake_run 用途 asyncio.run,无法在此
-        # 测试事件循环中运行线程关闭一个工人线程因此，框关闭()完成。
+        # _fake_run 用途 asyncio.run,无法在此测试事件循环中运行线程关闭一个工作线程因此，框关闭()完成。
         await asyncio.to_thread(provider.shutdown)
 
 

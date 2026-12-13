@@ -273,8 +273,7 @@ class ProjectDocumentRepository:
                 await session.commit()
                 return self._row_to_dict(existing)
             if place_file is not None:
-                # 排水:取消等待安置工人，而不是在
-                # 飞行中文件系统工作上释放项目锁。
+                # 排水:取消等待安置后台任务，而不是在飞行中文件系统工作上释放项目锁。
                 await await_drained(place_file())
             now = datetime.now(UTC)
             row = ProjectDocumentRow(
@@ -536,8 +535,7 @@ class ProjectDocumentRepository:
                 await session.rollback()
                 return None
             row = self._row_to_dict(locked)
-            # 排水:取消的发布在文档锁定
-            # 出风前完成工人(§6.3).
+            # 排水:取消的发布在文档锁定出风前完成后台任务(§6.3).
             result = await await_drained(publish(row))
             await session.commit()
             return row, result
@@ -748,8 +746,7 @@ class ProjectDocumentRepository:
                     return False
             if remove_files is not None:
                 try:
-                    # 排水:取消等待出行工人，因此行锁
-                    # 只有在文件系统工作完成后才被放出。
+                    # 排水:取消等待出行后台任务，因此行锁只有在文件系统工作完成后才被放出。
                     await await_drained(remove_files(self._row_to_dict(locked)))
                 except Exception:
                     # 文件系统的工作不能回滚，但行是:

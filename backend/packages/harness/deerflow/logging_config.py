@@ -28,11 +28,8 @@ _TRACE_FILTER_NAME = "deerflow_trace_context_filter"
 # 不仅仅是路径和查询。 ``rest`` 只能是权威的可选 URL (
 # ``scheme://user:pass@host`` -没有路径)
 # 仍然在重写。 赤裸的无证书源通过 as-is。
-# ``rest`` 将引出作为闭合标记，只在边界上——后面是白空，收尾后括
-# 号，或弦尾——所以用周围的通俗或格式本身的引出(urlib3's
-# ``Incremented Retry for (url='…')`` )来包
-# 裹的URL保持了收尾的出声，而 URL ``/path'quoted'?token=…``
-# )中的引出 EMBEDDED 被消耗了，并且被取出。
+# ``rest`` 将引出作为闭合标记，只在边界上——后面是白空，收尾后括号，或字符串尾——所以用周围的通俗或格式本身的引出(urlib3's ``Incremented Retry for
+# (url='…')`` )来包裹的URL保持了收尾的出声，而 URL ``/path'quoted'?token=…`` )中的引出 EMBEDDED 被消耗了，并且被取出。
 # 之后的一切都保持编辑
 _URL_REDACT_RE = re.compile(r"(?P<scheme>[a-zA-Z][a-zA-Z0-9+.-]*://)(?P<userinfo>[^/?#\s@]*@)?(?P<host>[^/?#\s]+)(?P<rest>[/?#](?:[^\s'\"]|['\"](?!$|\s|\)))*)?")
 
@@ -47,11 +44,8 @@ _URL_REDACT_RE = re.compile(r"(?P<scheme>[a-zA-Z][a-zA-Z0-9+.-]*://)(?P<userinfo
 # —立即被引用 ``METHOD target HTTP/x.x``
 # 的行重写为: 被崩溃的目标被重写为
 # ``/<redacted>`` 的子方案+主机。
-# HTTP 方法为对大小写敏感的符号，呼叫者可能会将小
-# 写自定义方法传递到urlib3. 目标可能包含空格，
-# 原因相同 ``Redirecting`` 槽可能:在
-# 递归重定向框上是生值 ``Location``,其语
-# 法允许内地空间，而白空限制目标类让所签名路径活下来。
+# HTTP 方法为对大小写敏感的符号，调用方可能会将小写自定义方法传递到urlib3. 目标可能包含空格， 原因相同 ``Redirecting`` 槽可能:在递归重定向框上是生值
+# ``Location``,其语法允许内地空间，而白空限制目标类让所签名路径活下来。
 # 仍然停留在关闭的引号， 所以通过保持线性时间。
 _URLLIB3_REQUEST_LINE_RE = re.compile(r'(?P<scheme>[a-zA-Z][a-zA-Z0-9+.-]*://)(?P<userinfo>[^/?#\s"@]*@)?(?P<host>[^/?#\s"]+) "(?P<method>[A-Za-z]+) (?P<target>/[^"]*) (?P<version>HTTP/[0-9.]+)"')
 
@@ -71,11 +65,8 @@ _URLLIB3_REQUEST_LINE_RE = re.compile(r'(?P<scheme>[a-zA-Z][a-zA-Z0-9+.-]*://)(?
 #   connectionpool.py:869,** WARNING **,
 #   所以它通过网关的根 INFO 而不启用 DEBUG;贪婪的前缀组将分出
 #   后钉入到最后后缀 ``': `` 上，所以含有引文的误差回转不能转移。
-# 后入-目标形状都取出一个会跑到消息末端而不是第一个空间的目标，
-# 因为 ``url`` 是呼叫者的原始请求目标，在递归方向
-# 框上，生 ``Location`` 字段值
-# connectionpool.py:923-925——其语法承认内部空间，
-# 与 ``Redirecting`` 的槽(圆13)完全相同。
+# 后入-目标形状都取出一个会跑到消息末端而不是第一个空间的目标， 因为 ``url`` 是调用方的原始请求目标，在递归方向框上，生 ``Location`` 字段值
+# connectionpool.py:923-925——其语法承认内部空间， 与 ``Redirecting`` 的槽(圆13)完全相同。
 # 目标左起 ``Retry: /download a file.pdf?sig=...``,
 # 而同一在 WARNING 行上签的标的未被删除，
 # 而两个已经取出松散尾巴的兄弟姐妹通过它被重新编辑。目标仍必须先从
@@ -379,11 +370,8 @@ class UrlRedactionFilter(logging.Filter):
         return True
 
 
-# 过滤器类在格式化信件之上是通用的，因此它为任何 HTTP
-# 客户端库服务，其记录嵌入了完整的URL。如果必须
-# ATTACHED,则每个库不同，因为日志上的
-# logging.Filter 只运行通过该精确日志发送的记
-# 录——它不是由儿童日志继承的，从不看到被传播的记录:
+# 过滤器类在格式化信件之上是通用的，因此它为任何 HTTP 客户端库服务，其记录嵌入了完整的URL。如果必须 ATTACHED,则每个库不同，因为日志上的 logging.Filter
+# 只运行通过该精确日志发送的记录——它不是由子类日志继承的，从不看到被传播的记录:
 # - httpx通过光 ``httpx`` 的日志器发出，因此一个日志器过滤器可以工作。
 # - urlib3 通过儿童(``urllib3.poolmanager`` 日志
 #   ``Redirecting <url> -> <url>`` 时间 INFO, ``urllib3.connectionpool``

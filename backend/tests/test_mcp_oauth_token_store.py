@@ -390,7 +390,7 @@ def test_fingerprint_follows_the_token_chain_identity_not_the_client_secret():
     fingerprint = oauth_config_fingerprint(base)
     for field, value in {"token_url": "https://other.example.invalid/token", "client_id": "other", "scope": "read", "audience": "api", "refresh_token": "other-seed"}.items():
         assert oauth_config_fingerprint(base.model_copy(update={field: value})) != fingerprint, field
-    # 旋转客户端的秘密使所发行的刷新托肯链有效。
+    # 旋转客户端的密钥使所发行的刷新托肯链有效。
     assert oauth_config_fingerprint(base.model_copy(update={"client_secret": "rotated"})) == fingerprint
     assert "refresh-0" not in fingerprint
 
@@ -628,7 +628,7 @@ async def test_a_missed_rotation_reaches_peers_while_the_access_token_is_still_v
     assert await a.get_authorization_header(SERVER) == "Bearer access-1"
     assert _rows(session_factory)[0].refresh_token_enc is None, "the first write failed"
 
-    # 下一个电话，仍然在符号的生平之内，存储了旋转。
+    # 下一个调用，仍然在符号的生平之内，存储了旋转。
     assert await a.get_authorization_header(SERVER) == "Bearer access-1"
     _expire_access_tokens()
     assert await _replica(session_factory, cipher).get_authorization_header(SERVER) == "Bearer access-2"

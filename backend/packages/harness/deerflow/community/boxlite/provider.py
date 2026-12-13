@@ -378,7 +378,7 @@ class BoxliteProvider(WarmPoolLifecycleMixin[BoxliteBox], SandboxProvider):
 
         return adopted
 
-    # 获得/释放 QQ
+    # 获得/释放
 
     def acquire(self, thread_id: str | None = None, *, user_id: str | None = None) -> str:
         with self._acquire_condition:

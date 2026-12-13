@@ -94,7 +94,7 @@ class ToolReceipt(TypedDict):
     id: str  # 显示 id, 由 extract_tool_receipts ("r1". ) 指定。
     tool_call_id: str
     tool_name: str
-    status: str  # 成功 QQ 出错 QQ partial_success (出自 deerflow_tool_meta )
+    status: str  # 成功 或 出错 或 partial_success (出自 deerflow_tool_meta )
     args_sha256: str
     output_sha256: str
     output_bytes: int

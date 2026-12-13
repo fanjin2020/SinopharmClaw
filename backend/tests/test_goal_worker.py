@@ -544,9 +544,7 @@ async def test_goal_worker_stands_down_when_no_progress_repeats(monkeypatch):
         reason="The same work remains.",
         evidence_summary="No new verification evidence.",
     )
-    # 将前期评估与 SAME 可见的助理证据进行种子，
-    # 工人将重新计算，因此，无进展断路器承认了这一停滞
-    # 的转折，尽管评价人员可能重新表述其自由文字理由。
+    # 将前期评估与 SAME 可见的助理证据进行种子， 后台任务将重新计算，因此，无进展断路器承认了这一停滞的转折，尽管评价人员可能重新表述其自由文字理由。
     evidence_signature = latest_visible_assistant_signature(messages)
     await write_thread_goal(
         checkpointer,
@@ -1313,9 +1311,8 @@ async def test_persist_goal_evaluation_does_not_regress_continuation_count_on_ra
     )
     await write_thread_goal(checkpointer, thread_id, bumped_goal)
 
-    # 现在打电话 _persist_goal_evaluation 与
-    # continuation_count=2 计算出 Stale 状态(旧数为 1),警
-    # 卫应探测到 current_count=2并写出最大值(2,2+1)=3.
+    # 现在调用 _persist_goal_evaluation 与 continuation_count=2 计算出 Stale 状态(旧数为 1),警卫应探测到
+    # current_count=2并写出最大值(2,2+1)=3.
     bridge = _CollectingBridge()
     result = await worker._persist_goal_evaluation(
         bridge=bridge,

@@ -66,9 +66,8 @@ class GitHubAgentMatch:
 # 商店的不透明更改符-同名符- 注册仍然有效， 跳过重载。
 _Registry = dict[tuple[str, str], list[GitHubAgentMatch]]
 _cache: tuple[Hashable, _Registry] | None = None
-# 绳锁(不是Ayncio): build_github_agent_registry
-# 是从调度器 asyncio.to_thread
-# 中被引用的，所以锁被获得在工人上线程。 平原锁在这里是右原始。
+# 绳锁(不是Ayncio): build_github_agent_registry 是从调度器 asyncio.to_thread 中被引用的，所以锁被获得在工作线程上线程。
+# 平原锁在这里是右原始。
 _cache_lock = threading.Lock()
 
 

@@ -77,8 +77,7 @@ def test_source_hashes_are_computed_on_content_directly_not_a_stringified_copy()
     hashes = middleware._freeze_compaction_sources([a, b])
     assert hashes[0] == hashes[1]
     assert hashes[0] == canonical_hash(a.content)
-    # 命令上的str()会使插入顺序，
-    # 因此这个守护者的预弦表不会匹配。
+    # 命令上的str()会使插入顺序， 因此这个守护者的预字符串表不会匹配。
     assert str(a.content) != str(b.content)
 
 

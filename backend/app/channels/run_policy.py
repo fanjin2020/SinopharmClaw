@@ -122,9 +122,7 @@ class ChannelRunPolicy:
             raise ValueError(f"Unknown channel interaction mode: {self.interaction_mode!r}")
 
 
-# 频道名称 – 策略。 本地图所没有的频道会通过策略默认
-# (一个没有证书管道的交互式 IM 频道)——这是之前每个
-# IM 频道 GitHub 的频道在收件时间 Webhook
+# 通道名称 – 策略。 本地图所没有的通道会通过策略默认 (一个没有证书管道的交互式 IM 通道)——这是之前每个 IM 通道 GitHub 的通道在收件时间 Webhook
 # 注册的入站(参见"Spack-import").
 # ``app.gateway.github.run_policy``).
 CHANNEL_RUN_POLICY: dict[str, ChannelRunPolicy] = {}

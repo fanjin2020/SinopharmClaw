@@ -2,11 +2,11 @@
 
 import asyncio
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.exc import IntegrityError
 
-from app.gateway.applications import catalog, execute, service
-from app.gateway.applications.contracts import Application, Knowledge, Source, Version
+from app.gateway.applications import api_catalog, catalog, execute, service
+from app.gateway.applications.contracts import Advice, Application, Inspection, Knowledge, Source, Trial, Version
 from app.gateway.data_sources import database
 from app.gateway.routers.database_sources import require_database_source_admin
 from app.gateway.sensitive_input import SensitiveInputRoute
@@ -83,11 +83,8 @@ async def verify_source(aid: str, sid: str):
         if row["kind"] == "database":
             result = await catalog.discover(row)
             return {"message": f"结构可读，识别到 {len(result['tables'])} 张业务表或视图。上线前还需核对公司映射及统计口径。"}
-        body = await execute._fetch(row)
-        if not body:
-            raise ValueError("来源返回空内容")
         if row["kind"] == "api":
-            rows = execute.api_rows(row["config"], body)
+            rows = await api_catalog.fetch_rows(row)
             for field in ("value_field", "group_field"):
                 key = row["config"].get(field)
                 if key and any(key not in item for item in rows):
@@ -95,9 +92,22 @@ async def verify_source(aid: str, sid: str):
             if not rows:
                 raise ValueError("接口可连接，但暂无样本供字段验证")
             return {"message": "接口结构和公司编码字段通过检查，请在上线前核对公司映射和业务总数。"}
+        if not await execute._fetch(row):
+            raise ValueError("来源返回空内容")
         return {"message": "网页可访问，未保存响应正文"}
 
     return await _run(check())
+
+
+@router.post("/api-catalog")
+async def import_api(body: dict):
+    import json
+
+    from starlette.concurrency import run_in_threadpool
+
+    if len(json.dumps(body, ensure_ascii=False).encode()) > 2_000_000:
+        raise HTTPException(422, "请按业务域拆分文档，单次最大 2 MB")
+    return await _run(run_in_threadpool(api_catalog.parse_spec, body))
 
 
 @router.post("/{aid}/sources/{sid}/learn")
@@ -109,7 +119,30 @@ async def learn_source(aid: str, sid: str):
 async def draft(aid: str, sid: str):
     async with database._session_factory()() as db:
         row = await service.source_row(db, aid, sid)
-        return {**(row["draft"] or {}), "revision": row["revision"]}
+        return service.describe(row["draft"], row["revision"])
+
+
+@router.post("/{aid}/sources/{sid}/advice")
+async def suggestions(aid: str, sid: str, body: Advice):
+    return await _run(service.suggest(aid, sid, body))
+
+
+@router.post("/{aid}/sources/{sid}/inspect")
+async def inspect_rules(aid: str, sid: str, body: Inspection):
+    return await _run(service.inspect_rules(aid, sid, body))
+
+
+@router.put("/{aid}/sources/{sid}/draft")
+async def save_draft(aid: str, sid: str, body: Knowledge):
+    return await _run(service.save_draft(aid, sid, body))
+
+
+@router.post("/{aid}/sources/{sid}/trial")
+async def trial(request: Request, aid: str, sid: str, body: Trial):
+    from app.gateway.applications import runtime
+
+    # 试问只针对已发布版本，使用当前登录人自己的授权。不得使用应用创建者的权限。
+    return await _run(runtime.trial(str(request.state.user.id), aid, sid, body))
 
 
 @router.put("/{aid}/sources/{sid}/knowledge")

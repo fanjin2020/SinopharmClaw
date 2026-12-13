@@ -116,8 +116,7 @@ async def _release_when_terminal(execution_id: str, *, poll_seconds: float, max_
             cleanup_background_task(execution_id)
             return
         if loop.time() >= deadline:
-            # 取消是合作的，所以跑步可以忽略它，工人
-            # 持有这个ID的唯一副本，租约也随之而去。
+            # 取消是合作的，所以跑步可以忽略它，后台任务持有这个ID的唯一副本，租约也随之而去。
             logger.warning("Abandoned batch execution %s still %s after %.0fs; removing it from the registry", execution_id, result.status.value, max_wait_seconds)
             force_cleanup_background_task(execution_id)
             return
@@ -157,7 +156,7 @@ class SubagentBatchService:
         self._runtime_config = runtime_config
         self._app_config = app_config
         self._execution_capacity = execution_capacity
-        # 有一名工人拥有一代人，包括回收的耐用物品。
+        # 有一名后台任务拥有一代人，包括回收的耐用物品。
         # 在可序列号 execution_spec 中从未坚持此 Python 天体。
         self._extensions = extensions if extensions is not None else get_loaded_extensions()
         self._lease_owner = f"{socket.gethostname()}:{uuid.uuid4().hex}"
@@ -185,17 +184,12 @@ class SubagentBatchService:
     async def stop(self) -> None:
         cleanup_task = getattr(self, "_stop_cleanup_task", None)
         if cleanup_task is None:
-            # 栅栏在取自有工作快照之前启动( )。
-            # 所有停止呼叫者随后加入这个清理世代， 而
-            # 不是发布相互竞争的取消和清除对方状态。
+            # 栅栏在取自有工作快照之前启动( )。 所有停止调用方随后加入这个清理世代， 而不是发布相互竞争的取消和清除对方状态。
             self._stopping = True
             self._stop.set()
             poller = self._poller
 
-            # 在第一次等待前发布每次自有工作取消。
-            # 网关将停止取消的钩子包裹在一个最后期限
-            # 内。 如果粉笔手的撕裂速度缓慢， 取消这
-            # 个呼叫者不得阻止请求本地/ 物品取消。
+            # 在第一次等待前发布每次自有工作取消。 网关将停止取消的钩子包裹在一个最后期限内。 如果粉笔手的撕裂速度缓慢， 取消这个调用方不得阻止请求本地/ 物品取消。
             execution_ids = list(self._execution_ids.values())
             for execution_id in execution_ids:
                 request_cancel_background_task(execution_id)
@@ -281,9 +275,7 @@ class SubagentBatchService:
         total = len(request.items)
         if total < 1 or total > self._config.max_items_per_batch:
             raise ValueError(f"Batch item count must be between 1 and {self._config.max_items_per_batch}")
-        # `or` 会读出一个"unset"的明文0,取而代之的
-        # 是所配置的默认，并将呼叫者值从下方的射程守卫中隐藏起来
-        # ——一个负数已经在那里失败了，所以0是不对称的大小写。
+        # `or` 会读出一个"unset"的明文0,取而代之的是所配置的默认，并将调用方值从下方的射程守卫中隐藏起来 ——一个负数已经在那里失败了，所以0是不对称的大小写。
         max_live = self._config.default_max_live_items if request.max_live_items is None else request.max_live_items
         max_running = self._config.default_max_running_items if request.max_running_items is None else request.max_running_items
         if not 1 <= max_live <= self._config.max_live_items_per_batch:
@@ -387,9 +379,7 @@ class SubagentBatchService:
         for item_id, execution_id in list(self._execution_ids.items()):
             if self._item_batches.get(item_id) == batch_id:
                 request_cancel_background_task(execution_id)
-        # 正常的ID不是前缀。更新的回路在 lease_seconds
-        # /3. 内观察到了持久取消。 保持取消的持久
-        # 性是让另一个工人安全拥有 HTTP 控制请求的原因。
+        # 正常的ID不是前缀。更新的回路在 lease_seconds /3. 内观察到了持久取消。 保持取消的持久性是让另一个后台任务安全拥有 HTTP 控制请求的原因。
         return batch
 
     async def _execute_item(self, item: dict[str, Any], *, lease_owner: str) -> None:
@@ -430,11 +420,8 @@ class SubagentBatchService:
                 app_config=app_config,
                 extensions=self._extensions,
             )
-            # 发射前的更新耐用状态: cancel_batch
-            # 可能已经将该项目终止(或其租约可能已经丢失),
-            # 而装配在工人线程中被封锁——民意调查循环的检查只
-            # 在 execute_async ()后开始),所
-            # 以没有这种检查的发射将运行已经取消的用户的工作。
+            # 发射前的更新耐用状态: cancel_batch 可能已经将该项目终止(或其租约可能已经丢失), 而装配在工作线程中被封锁——民意调查循环的检查只在 execute_async
+            # ()后开始),所以没有这种检查的发射将运行已经取消的用户的工作。
             if not await lease.renew():
                 logger.info(
                     "Durable batch item %s cancelled or lease lost during tool assembly; skipping launch",
@@ -554,8 +541,7 @@ class SubagentBatchService:
                 result_artifact=result_artifact,
             )
         except asyncio.CancelledError:
-            # 耐用租赁到期， 另一名工
-            # 人会收回相同的稳定钥匙。
+            # 耐用租赁到期， 另一名后台任务会收回相同的稳定钥匙。
             raise
         except Exception as exc:
             logger.exception(

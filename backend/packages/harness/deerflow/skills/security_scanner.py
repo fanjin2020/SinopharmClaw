@@ -135,11 +135,8 @@ async def scan_skill_content(
         model = create_chat_model(name=model_name, **model_kwargs) if model_name else create_chat_model(**model_kwargs)
         invoke_config: dict[str, Any] = {"run_name": "security_agent"}
         if attach_tracing:
-            # 独立呼叫者拥有微量根，因此他们必须注入自己的Langfuse归属—
-            # —已经在此附加了模型级回调 attach_tracing 默认),
-            # 镜像 oneshot_llm. run_oneshot_llm
-            # / MemoryUpdater /目标评价员(见后端/
-            # AGENTS.md 中追踪系统 INVARIANT )的另外一半独立模式。
+            # 独立调用方拥有微量根，因此他们必须注入自己的Langfuse归属— —已经在此附加了模型级回调 attach_tracing 默认), 镜像 oneshot_llm.
+            # run_oneshot_llm / MemoryUpdater /目标评价员(见后端/ AGENTS.md 中追踪系统 INVARIANT )的另外一半独立模式。
             # 书法中书法家通过 attach_tracing = False:
             # 图根已经解除会话/用户归属，所以此处的注射充其量是惰性的，
             # 与有记载的分法不同。 thread_id = None,因

@@ -230,11 +230,8 @@ class TestBuildPatchedMessagesPatching:
         assert patched[1].status == "error"
 
     def test_raw_fallback_is_skipped_when_invalid_view_carries_the_same_call(self):
-        # 生下来的 additional_kwargs 请求数据是一个回退
-        # 同一电话的序列化。 提供方只有当 BOTH 结构视图为空(参见
-        # _normalize_tool_call_ids。在收集的时候
-        # invalid_tool_calls 非空的计算两次， 并发出两
-        # 次 ToolMessages 一个代号的重复代号形状很严格提供方
+        # 生下来的 additional_kwargs 请求数据是一个回退同一调用的序列化。 提供方只有当 BOTH 结构视图为空(参见 _normalize_tool_call_ids。
+        # 在收集的时候 invalid_tool_calls 非空的计算两次， 并发出两次 ToolMessages 一个代号的重复代号形状很严格提供方
         # 与 HTTP )400拒绝。
         mw = DanglingToolCallMiddleware()
         msgs = [

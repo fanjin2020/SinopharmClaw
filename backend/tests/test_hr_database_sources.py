@@ -200,12 +200,16 @@ async def hr_data(tmp_path, monkeypatch):
     from deerflow.persistence.agents.model import AgentRow
     from deerflow.persistence.applications import TABLES, app_users
     from deerflow.persistence.governance import TABLES as controls
+    from deerflow.persistence.intelligence import TABLES as intelligence
+    from deerflow.persistence.intelligence_router import TABLES as dispatch_tables
     from deerflow.persistence.organization.business import business_roles, employee_accounts, user_business_roles
     from deerflow.persistence.organization.payroll import payroll_records
     from deerflow.persistence.organization.role_scope import role_apps, role_resources
 
     tables = [
         *controls,
+        *intelligence,
+        *dispatch_tables,
         *TABLES,
         role_apps,
         role_resources,

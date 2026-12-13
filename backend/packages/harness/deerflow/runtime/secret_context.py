@@ -20,8 +20,7 @@ from deerflow_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
 
 from deerflow.trace_context import DEERFLOW_TRACE_METADATA_KEY
 
-# 保存了运行上下文的子密钥， 包含呼叫者提供的请
-# 求范围的秘密。 真实来源为 * 可能接受的技能。
+# 保存了运行上下文的子密钥， 包含调用方提供的请求范围的密钥。 真实来源为 * 可能接受的技能。
 SECRETS_CONTEXT_KEY = "secrets"
 
 # 保留子键为当前激活的技能解密( 绑定点 A)。 由技能激活中
@@ -177,17 +176,14 @@ _SECRETS_BINDING_AUDIT_KEY = "__skill_secrets_binding_audit"
 # 本次运行中已经发射的最新斜线活化的识别，因此提醒注入，技能
 # 盘读取，以及 ``activate`` 审计事件，一旦每
 # 个用户斜线命令发生，而不是在工具回路的每个模型调取上发生。
-# 提醒只被注入到每个调用模式请求中，并且从未被写回到图态，因此扫描
-# ``request.messages`` 无法在2th.Nth模式调用中检
-# 测到之前激活的信号——运行上下文是唯一存活的信号(mirroring
-# ``_SLASH_SECRET_SOURCE_KEY`` ). 持有
-# 消息id/内容摘要并加上它所产生的活化(技能内容，从不秘密值),所以。
+# 提醒只被注入到每个调用模式请求中，并且从未被写回到图态，因此扫描 ``request.messages`` 无法在2th.
+# Nth模式调用中检测到之前激活的信号——运行上下文是唯一存活的信号(mirroring ``_SLASH_SECRET_SOURCE_KEY`` ).
+# 持有消息id/内容摘要并加上它所产生的活化(技能内容，从不密钥值),所以。
 # 激活调用重试可以重放相同的提醒。
 # 以下列出， 以保持编辑后卫的完整。
 _SLASH_SKILL_ACTIVATION_RUN_KEY = "__slash_skill_activation_run"
 
-# 运行的文本密钥，其值是请求范围的秘密，必须在上下文映
-# 射被串行到任何可观察到的地方(追踪、日志)之前被剥去。
+# 运行的文本密钥，其值是请求范围的密钥，必须在上下文映射被串行到任何可观察到的地方(追踪、日志)之前被剥去。
 REDACTED_CONTEXT_KEYS = frozenset(
     {
         SECRETS_CONTEXT_KEY,

@@ -87,8 +87,7 @@ logger = logging.getLogger(__name__)
 # 间耗尽已经启动的工作，而不是将其从被撕毁中解开。
 _SHUTDOWN_HOOK_TIMEOUT_SECONDS = 5.0
 
-# 检索索引是衍生状态， 因此关闭仅等待它的启动
-# 重建。 光子记忆冲洗会保留它的全部配置预算。
+# 检索索引是衍生状态， 因此关闭仅等待它的启动重建。 光子记忆刷新会保留它的全部配置预算。
 _RETRIEVAL_WARM_SHUTDOWN_TIMEOUT_SECONDS = 1.0
 
 
@@ -375,11 +374,8 @@ async def _shutdown_startup_trash_sweep(app: FastAPI) -> None:
     try:
         await asyncio.wait_for(asyncio.shield(task), timeout=_SHUTDOWN_HOOK_TIMEOUT_SECONDS)
     except TimeoutError:
-        # 取消会阻止以后的扫荡阶段开始，但执行器支持的调节
-        # 在 ``CancelledError`` 完成
-        # 这项工作之前就已经开始了。 因此，最后的等待可能
-        # 超过优雅的完成预算。解开该工人将重新出现拆解/
-        # 文件拆解重叠。 A ``cancel()``,即
+        # 取消会阻止以后的扫荡阶段开始，但执行器支持的调节在 ``CancelledError`` 完成这项工作之前就已经开始了。 因此，最后的等待可能超过优雅的完成预算。
+        # 解开该后台任务将重新出现拆解/ 文件拆解重叠。 A ``cancel()``,即
         # 返回 False,是指在最后期限射击和这个呼
         # 叫之间完成的窗口内扫描——报告作为晚结束它。
         cancelled = task.cancel()
@@ -562,8 +558,7 @@ async def _start_scheduled_task_notification_delivery(app: FastAPI, startup_conf
             delivery_repo=notification_repo,
             resolve_channel=channel_service.get_channel,
             resolve_run_summary=resolve_run_summary,
-            # 交付可跑到排队后一日。工人重新检
-            # 查目标仍然是主人的关联身份之一。
+            # 交付可跑到排队后一日。后台任务重新检查目标仍然是主人的关联身份之一。
             # 两个寄存器都来自同会话工厂，所
             # 以无论何时发箱都存在连接寄存器。
             resolve_connections=connection_repo.list_connections,
@@ -637,11 +632,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 @asynccontextmanager
 async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # 启动时装入配置并检查必要的环境变量。
-    # `startup_config` 是一个本地快照，只用于一发的靴子夹工作(
-    # 博客级别， langgraph_runtime 引擎、频道。请求时配置解析
-    # 总是通过路径 `get_app_config()` 内
-    # `app/gateway/deps.py::get_config()` 这么说 `config.yaml`
-    # 编辑变得可见而不重新启动进程。我们故意这样做 NOT 缓存此
+    # `startup_config` 是一个本地快照，只用于一发的初始化夹工作( 博客级别， langgraph_runtime 引擎、通道。请求时配置解析总是通过路径
+    # `get_app_config()` 内 `app/gateway/deps.py::get_config()` 这么说 `config.yaml` 编辑变得可见而不重新启动进程。
+    # 我们故意这样做 NOT 缓存此
     # 简况 `app.state`,以保持合同可执行性。
     try:
         startup_config = get_app_config()
@@ -745,7 +738,7 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     async with personal_mcp_authority(), mcp_oauth_token_persistence(startup_config), _runtime_with_mcp_pool_shutdown(app, startup_config):
         logger.info("LangGraph runtime initialised")
 
-        # 检查管理员的靴子状态， 并在管理员存在后迁移孤儿会话。
+        # 检查管理员的初始化状态， 并在管理员存在后迁移孤儿会话。
         # 一定要运行 AFTER langgraph_runtime 所以，我们... app.state.store 可供会话迁移
         await _ensure_admin_user(app)
 
@@ -756,13 +749,11 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         # 是可用的。每个用户的对齐会逐行进行，因此被安排为背
         # 景任务:网关准备状态永远不会等待，任务本身记录了失败，关
         # 闭后，飞行中扫描就会得到一笔有限度的优雅预算，然后取消;
-        # 已经启动的文件工人排水，在运行时被拆掉之前。
+        # 已经启动的文件后台任务排水，在运行时被拆掉之前。
         app.state.startup_trash_sweep_task = asyncio.create_task(_run_startup_trash_sweep(app, startup_config))
 
         # 最佳效果每文档摘要生成。
-        # 工人只在 projects.summaries_enabled
-        # 是 true 时才开始。写道的队列是非常规的。需要会话工厂和
-        # 路径，两者都准备在 langgraph_runtime 之后。
+        # 工作进程只在 projects.summaries_enabled 是 true 时才开始。写道的队列是非常规的。需要会话工厂和路径，两者都准备在 langgraph_runtime 之后。
         try:
             from deerflow.config.paths import get_paths
             from deerflow.persistence.engine import get_session_factory
@@ -784,7 +775,7 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
         # 排行通知出柜的正则侧(出#4254.
         # 仅需要耐用桌，所以用调度器接通;
-        # 送货员在频道服务结束后开始，再往下走。
+        # 送货员在通道服务结束后开始，再往下走。
         notification_connection_repo = scheduled_notification_repo = None
         try:
             notification_connection_repo, scheduled_notification_repo = _scheduled_task_notification_repos(startup_config, credentials_cipher)
@@ -820,9 +811,7 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             if startup_config.scheduler.enabled:
                 raise
 
-        # 启动 IM 频道服务只有在调度器恢复成功后才
-        # 能启动，因此一个已失效的关闭调度器启动无法在寿
-        # 命到达正常关闭边界之前将频道拥有的任务搁浅。
+        # 启动 IM 通道服务只有在调度器恢复成功后才能启动，因此一个已失效的关闭调度器启动无法在寿命到达正常关闭边界之前将通道拥有的任务搁浅。
         try:
             from app.channels.service import start_channel_service
 
@@ -839,9 +828,7 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
                 startup_config,
                 get_stream_bridge=lambda: getattr(app.state, "stream_bridge", None),
                 credentials_cipher=credentials_cipher,
-                # channels.leader_lease:汽车
-                # 遵循相同的多流程信号，使用的起动门。租赁所有人是
-                # 这个实例运行的工人id,所以租赁和运行日志排行。
+                # channels.leader_lease:汽车遵循相同的多流程信号，使用的起动门。租赁所有人是这个实例运行的后台任务id,所以租赁和运行日志排行。
                 multi_process=multi_process_deployment(startup_config),
                 lease_owner_id=getattr(getattr(app.state, "run_manager", None), "worker_id", None),
             )
@@ -850,8 +837,7 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             logger.exception("No IM channels configured or channel service failed to start")
 
         # 预定运行的通知箱的交付方(问题#4254).
-        # 其开始于这里，而不是旁边的调度器:调度器
-        # 在频道服务开始之前，交付需要运行该服务。
+        # 其开始于这里，而不是旁边的调度器:调度器在通道服务开始之前，交付需要运行该服务。
         try:
             await _start_scheduled_task_notification_delivery(app, startup_config, scheduled_notification_repo, notification_connection_repo)
         except Exception:
@@ -937,13 +923,16 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
                 app.state.subagent_batches_available = True
 
         from app.gateway.applications.service import watch_catalogs
+        from app.gateway.dispatching.manager import watch as watch_dispatch
 
+        trainer = asyncio.create_task(watch_dispatch(), name="dispatch-training")
         monitor = asyncio.create_task(watch_catalogs(), name="application-catalogs")
         try:
             yield
         finally:
             monitor.cancel()
-            await asyncio.gather(monitor, return_exceptions=True)
+            trainer.cancel()
+            await asyncio.gather(monitor, trainer, return_exceptions=True)
 
         await _shutdown_startup_trash_sweep(app)
         try:
@@ -961,9 +950,7 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         except Exception:
             logger.exception("Failed to close OIDC service")
 
-        # 停止通知发送人员 BEFORE 的频道服务:
-        # 它通过运行的频道发送，因此让频道先死，就
-        # 会把每一次航班发送都变成虚假的故障/倒闭。
+        # 停止通知发送人员 BEFORE 的通道服务: 它通过运行的通道发送，因此让通道先死，就会把每一次航班发送都变成虚假的故障/倒闭。
         if getattr(app.state, "notification_delivery_worker", None) is not None:
             try:
                 await asyncio.wait_for(
@@ -978,7 +965,7 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             except Exception:
                 logger.exception("Failed to stop notification delivery worker")
 
-        # 关闭时停止频道服务(限制以防止工人被吊死)
+        # 关闭时停止通道服务(限制以防止后台任务被吊死)
         try:
             from app.channels.service import stop_channel_service
 
@@ -1031,19 +1018,13 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         except Exception:
             logger.exception("Failed to close browser sessions")
 
-        # 在工人出厂前排出记忆后端的待更新缓冲器(最佳-优等，有
-        # 限度). IM 通道和调度器已经在上面被停止了，因此排出
-        # 时没有新的 IM /时间表更新到达。 LangGraph
-        # 运行时/飞行中 HTTP 请求仍然可以完成记忆在狭窄
-        # 窗口中被放入的活塞，但任何附加内容都可能在此之后得到。
+        # 在后台任务出厂前排出记忆后端的待更新缓冲器(最佳-优等，有限度). IM 通道和调度器已经在上面被停止了，因此排出时没有新的 IM /时间表更新到达。 LangGraph 运行时/飞行中
+        # HTTP 请求仍然可以完成记忆在狭窄窗口中被放入的活塞，但任何附加内容都可能在此之后得到。
         # 排水管复制缓冲器只重置出防抖
         # 计时器(最优，与今天相同)。
         #
-        # 没有主机级待发/处理后卫: ``shutdown_flush``
-        # 短路在真正闲置的缓冲器上(立即返回 True )
-        # ,所以无条件称其为便宜，并将机上工人赛跑完全留在后端
-        # (缓冲器所在)——主机不能"忘记",那个案例是a
-        # ``pending_count > 0`` -only的后卫。
+        # 没有主机级待发/处理后卫: ``shutdown_flush`` 短路在真正闲置的缓冲器上(立即返回 True ) ,所以无条件称其为便宜，并将机上后台任务赛跑完全留在后端
+        # (缓冲器所在)——主机不能"忘记",那个案例是a ``pending_count > 0`` -only的后卫。
         # 将(在原件上审查第6号 PR )
         #
         # K8s 提醒: ``shutdown_flush_timeout_seconds``
@@ -1052,10 +1033,8 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         # -温候 + 配置/后端分辨率 + 此排出 + 后端关闭 + 缓冲), 设置
         # 在网关 Helm 部署上 -- -- 或 K8s SIGKILLL 排出
         # 中空飞行和这种修复的损失静静地重新被引入
-        # 后端关闭没有主机超时:超时必须快速或
-        # 内部限定，因为取消也等待着那个工人。
-        # 检索指数取自cononical 记忆文件，
-        # 因此它的等待被独立封顶，从不消耗冲出的预算。
+        # 后端关闭没有主机超时:超时必须快速或内部限定，因为取消也等待着那个后台任务。
+        # 检索指数取自cononical 记忆文件， 因此它的等待被独立封顶，从不消耗写回的预算。
         retrieval_warm_finished = True
         if retrieval_warm_task is not None and not retrieval_warm_task.done():
             try:
@@ -1071,20 +1050,15 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
                 logger.warning("Memory retrieval index rebuild is still running; leaving its connection open during shutdown")
 
         try:
-            # 工人记忆停工会话，并可以触发脱落的系统模型回
-            # 调。 在冲水前停止接受这些回调，同时将等待的
-            # 任务钩的已注册回调保持到 langgraph_runtime
-            # 排水管和子智能体运行为止。
+            # 工作线程记忆停工会话，并可以触发脱落的系统模型回调。 在冲水前停止接受这些回调，同时将等待的任务钩的已注册回调保持到 langgraph_runtime 排水管和子智能体运行为止。
             from deerflow.extensions.notify import suspend_extension_system_observations
 
             suspend_extension_system_observations()
         except Exception:
             logger.debug("Failed to suspend extension system observations (non-fatal)", exc_info=True)
 
-        # ``asyncio.to_thread`` 取消
-        # 只解开等待器。 工人继续运行。 将解析 + 冲+
-        # 关闭作为一次自有的关闭操作， 寿命取消不能关闭
-        # 飞行中冲出或返回的后端， 而任何工人都是在直播。
+        # ``asyncio.to_thread`` 取消只解开等待器。 后台任务继续运行。 将解析 + 冲+ 关闭作为一次自有的关闭操作， 寿命取消不能关闭飞行中写回或返回的后端，
+        # 而任何后台任务都是在直播。
         await await_drained(
             _shutdown_memory_backend(
                 retrieval_warm_finished=retrieval_warm_finished,
@@ -1342,8 +1316,7 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
     app.include_router(console.router)
 
     # 行政用户管理(名单+角色分配。 RFC )#4063/#3462)2个缺口。
-    # 只有在启用了认证时才注册——表面没有意义
-    # (而守卫无法到达),没有经过认证的呼叫者。
+    # 只有在启用了认证时才注册——表面没有意义 (而守卫无法到达),没有经过认证的调用方。
     from app.gateway.routers import admin_users, applications, business_roles, management, organization
 
     app.include_router(admin_users.router)
@@ -1352,6 +1325,13 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
     app.include_router(organization.router)
     app.include_router(database_sources.router)
     app.include_router(applications.router)
+    from app.gateway.routers import application_intelligence
+
+    app.include_router(application_intelligence.router)
+    app.include_router(application_intelligence.personal)
+    from app.gateway.routers import intelligent_dispatch
+
+    app.include_router(intelligent_dispatch.router)
 
     # MCP API 安装在 /api/mcp
     app.include_router(capabilities.router)
@@ -1413,7 +1393,7 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
     # 输入抛光 API 安装在 /api/input-polish
     app.include_router(input_polish.router)
 
-    # 用户-显示器 IM 频道连接 API 安装于 /api/channels
+    # 用户-显示器 IM 通道连接 API 安装于 /api/channels
     app.include_router(channel_connections.router)
 
     # 通道 API 安装于 /api/channels
@@ -1442,9 +1422,7 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
     # 中间软件(见 auth_middleware._PUBLIC_PATH_PREFIXES和 (中文
     # (简体) ). csrf_middleware.should_check_csrf);真实性通过
     # X-Hub-Signature-256强制实施。 HMAC 反对 GITHUB_WEBHOOK_SECRET.
-    # 包括此路由器的过境进口 app.gateway.github,该登记
-    # GitHub 频道的 ChannelRunPolicy 作为一种导入副作用。
-    #
+    # 包括此路由器的过境导入 app.gateway.github,该登记 GitHub 通道的 ChannelRunPolicy 作为一种导入副作用。
     # 失败关闭: 只有当一个 Webhook 密件配置完毕( 或者
     # 当设置了 DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS
     # = 1 dev opt-
@@ -1490,10 +1468,8 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
         response.status_code = status_code
         return payload
 
-    # 扩展路径是故意的最后一个: FastAPI/Starlette
-    # 发送按注册顺序，因此每个主机路径(包括有条件的
-    # 路径和 /health ) 都保持优先。 定数阴影被拒绝，
-    # 并带有一个归属性诊断， 而无关的扩展路由器仍然挂载。
+    # 扩展路径是故意的最后一个: FastAPI/Starlette 发送按注册顺序，因此每个主机路径(包括有条件的路径和 /health ) 都保持优先。 定数阴影被拒绝，
+    # 并带有一个归属性诊断， 而无关的扩展路由仍然挂载。
     from deerflow.extensions.gateway import include_contributed_routers
 
     record_runtime_diagnostics(include_contributed_routers(app, loaded_extensions))

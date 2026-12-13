@@ -133,7 +133,7 @@ def test_a_line_longer_than_max_chars_is_pointed_at_bash_not_at_a_read(tmp_path,
     assert "cut inside line 2 of 302 lines" in result
     assert "Continue with start_line" not in result and "Read that line whole" not in result
     assert "cut -c" in result
-    # 号码 read_file 的电话可以回那条线，所以击打是唯一诚实的指针。
+    # 号码 read_file 的调用可以回那条线，所以击打是唯一诚实的指针。
     assert "... [truncated:" in _read(runtime, start_line=2, end_line=2)
 
 

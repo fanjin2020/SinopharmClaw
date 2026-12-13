@@ -107,8 +107,7 @@ def test_load_prompt_messages_returns_system_user() -> None:
 
 
 def test_load_prompt_messages_system_byte_stable_across_vars() -> None:
-    # 系统消息没有变量 - > 使字节- 等同， 不管每声调的
-    # vars (前缀- cache 友好， 镜像铅智能体的静态系统)。
+    # 系统消息没有变量 - > 使字节- 等同， 不管每声调的 vars (前缀- cache 友好， 镜像主智能体的静态系统)。
     vars_a = {
         "current_memory": "AAA",
         "conversation": "AAA",

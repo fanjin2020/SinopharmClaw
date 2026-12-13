@@ -188,10 +188,7 @@ async def list_models(
 
     user = await get_optional_user_from_request(request)
     if user is not None:
-        # 内部频道称认证为属于 default_role
-        # 的合成主机。当它们携带一个可信任
-        # 的绑定主机时，过滤出所有者的角色，这样列
-        # 表就与运行中接收该账户的哪些内容相匹配。
+        # 内部通道称认证为属于 default_role 的合成主机。当它们携带一个可信任的绑定主机时，过滤出所有者的角色，这样列表就与运行中接收该账户的哪些内容相匹配。
         owner = await _resolve_bound_owner_for_model_list(request)
         principal_user = owner if owner is not None else user
         try:

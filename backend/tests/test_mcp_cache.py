@@ -94,8 +94,7 @@ def cache_globals():
     ):
         if hasattr(cache_module, name):
             setattr(cache_module, name, None)
-    # threading.Lock 横跨线程是安全的，并且不与
-    # 事件回路相接，因此每次测试都会得到新的协调状态来进行隔离。
+    # threading.Lock 横跨线程是安全的，并且不与事件循环相接，因此每次测试都会得到新的协调状态来进行隔离。
     cache_module._init_lock = threading.RLock()
     cache_module._init_condition = threading.Condition(cache_module._init_lock)
     cache_module._initializing_generation = None
@@ -554,8 +553,7 @@ def test_config_change_during_initialization_reconciles_in_place_for_same_server
         async def __aexit__(self, *_exc) -> None:
             return None
 
-    # 池子必须真实(其捆绑的时代已经就位),因
-    # 此只取而代之的是产卵运输 ``npx``.
+    # 池子必须真实(其捆绑的时代已经就位),因此只取而代之的是创建运输 ``npx``.
     monkeypatch.setattr("langchain_mcp_adapters.sessions.create_session", FakeSessionCm)
 
     real_reset_session_pool = session_pool_module.reset_session_pool

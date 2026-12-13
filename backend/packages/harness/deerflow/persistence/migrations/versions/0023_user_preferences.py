@@ -10,7 +10,7 @@ depends_on = None
 
 
 def upgrade() -> None:
-    # 遗留物靴子和 create_all 基于恢复的药具可能已经有表格。
+    # 遗留物初始化和 create_all 基于恢复的药具可能已经有表格。
     if sa.inspect(op.get_bind()).has_table("user_preferences"):
         return
     op.create_table(

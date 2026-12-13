@@ -76,8 +76,7 @@ def _neutralize_content(content: object) -> object:
       mirrors ``ToolOutputBudgetMiddleware._message_text``, which already
       anticipates ``str`` items inside a content list.
     """
-    # 被导入了懒惰，因此即使测试会给输入-卫生化模块打上分文，
-    # 也可以装入这个模块，并反射出代码库的延后-进口样式。
+    # 被导入了懒惰，因此即使测试会给输入-卫生化模块打上分文， 也可以装入这个模块，并反射出代码库的延后-导入样式。
     from deerflow.agents.middlewares.input_sanitization_middleware import neutralize_untrusted_tags
 
     if isinstance(content, str):

@@ -223,7 +223,7 @@ class TestShelfDelivery:
             assert len(_transient(assembled)) == 1
             content = _transient(assembled)[0].content
             assert content.count("<documents") == 1
-        # 来电者留言列表从未变异:状态/检查点保持干净。
+        # 调用方留言列表从未变异:状态/检查点保持干净。
         assert _transient(original) == []
 
     def test_reassembling_a_decorated_request_replaces_its_own_transient(self):

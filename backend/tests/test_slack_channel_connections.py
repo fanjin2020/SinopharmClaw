@@ -318,8 +318,7 @@ def test_slack_stop_closes_socket_client_off_the_event_loop():
 
         stop_task = asyncio.create_task(channel.stop())
         assert await asyncio.to_thread(socket_client.close_started.wait, 2)
-        # 关闭()被挡在工人线程中，所以
-        # 循环一直运行并停止()仍在等待。
+        # 关闭()被挡在工作线程中，所以循环一直运行并停止()仍在等待。
         assert not stop_task.done()
         # 执行器中仍然排队的连接不
         # 能重开正在关闭的客户端。
@@ -351,9 +350,7 @@ def test_slack_stop_retried_after_cancellation_awaits_the_same_close():
         with pytest.raises(asyncio.CancelledError):
             await first_stop
 
-        # 重试网关在同一频道上重复已取消的关闭。
-        # 重试必须等待工人仍在运行的关闭，
-        # 而不是提前返回或开始第二次关闭。
+        # 重试网关在同一通道上重复已取消的关闭。 重试必须等待工作进程仍在运行的关闭， 而不是提前返回或开始第二次关闭。
         retry = asyncio.create_task(channel.stop())
         await asyncio.sleep(0.05)
         assert not retry.done()

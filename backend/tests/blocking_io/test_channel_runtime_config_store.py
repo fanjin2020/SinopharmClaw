@@ -46,8 +46,7 @@ from deerflow.config.credentials_key import CredentialsCipher
 from deerflow.persistence.base import Base
 from deerflow.persistence.channel_runtime_configs import ChannelRuntimeConfigRow, SqlChannelRuntimeConfigRepository
 
-# 预导入:处理器会懒然地导入此模块。导入的文件 IO
-# 必须在收集时间发生，而不是在门下的事件回路上。
+# 预导入:处理器会懒然地导入此模块。导入的文件 IO 必须在收集时间发生，而不是在门下的事件循环上。
 importlib.import_module("app.channels.service")
 
 pytestmark = pytest.mark.asyncio

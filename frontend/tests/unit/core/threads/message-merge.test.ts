@@ -919,10 +919,8 @@ test("buildVisibleHistoryMessages attaches run_id to each content message (#3779
   expect((result[0] as { run_id?: string }).run_id).toBe("run-1");
 });
 
-// 退缩覆盖率 #3825: 上下文摘要后， 后端会发出
-// RemoveMessage(ALL+ 摘要+保留，以及
-// onUpdateEvent 将删除的信息保存到当前流中转桥。
-// 桥只填补了日记冲出/补出空格，并且从未变异犬科历史页面。
+// 退缩覆盖率 #3825: 上下文摘要后， 后端会发出 RemoveMessage(ALL+ 摘要+保留，以及 onUpdateEvent 将删除的信息保存到当前流中转桥。
+// 桥只填补了日记写回/补出空格，并且从未变异犬科历史页面。
 
 const summarizationHuman1 = {
   id: "human-1",
@@ -2259,10 +2257,8 @@ test("reconnected turn order only moves steps of the sandwiched run in multi-tur
 });
 
 test("reconnected turn order moves live-only steps before any history loads", () => {
-  // 重新连接之后， 历史页面还没有登陆: 每条直播信息
-  // 都缺少 run_id. A run_id - 人类
-  // 以下的低阶证明直播溪流已经过了转弯起跑期， 因此
-  // run_id - 人类之上的低阶属于同一重接跑道。
+  // 重新连接之后， 历史页面还没有登陆: 每条直播信息都缺少 run_id. A run_id - 人类以下的低阶证明直播溪流已经过了转弯启动期， 因此 run_id -
+  // 人类之上的低阶属于同一重接跑道。
   const earlyStep = {
     id: "live-early",
     type: "ai",

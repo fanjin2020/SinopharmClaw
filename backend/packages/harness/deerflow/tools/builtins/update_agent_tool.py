@@ -46,11 +46,8 @@ logger = logging.getLogger(__name__)
 
 _NULLISH_STRINGS = frozenset({"null", "none", "undefined"})
 
-# 通道，其输入信息来自不可靠的外部评论家(任何人在 a GitHub 仓
-# 库等) ). 铅剂厂已经为这些频道的运行而放弃了这个工具(见
-# ``_WEBHOOK_CHANNELS`` in
-# ``deerflow.agents.lead_agent.agent`` ); 此集是工具内镜像，所
-# 以一个自定义工厂不能默默地重新连接 ``update_agent``。
+# 通道，其输入信息来自不可靠的外部评论家(任何人在 a GitHub 仓库等) ). 主智能体厂已经为这些通道的运行而放弃了这个工具(见 ``_WEBHOOK_CHANNELS`` in
+# ``deerflow.agents.lead_agent.agent`` ); 此集是工具内镜像，所以一个自定义工厂不能默默地重新连接 ``update_agent``。
 # 揭露自拍超过一 Webhook.
 _UNTRUSTED_CHANNELS: frozenset[str] = frozenset({"github"})
 
@@ -119,11 +116,8 @@ def update_agent(
     def _err(message: str) -> Command:
         return Command(update={"messages": [ToolMessage(content=f"Error: {message}", tool_call_id=tool_call_id, status="error")]})
 
-    # 防御深度——铅剂厂已经从网络上关闭了这个工具(见
-    # ``_WEBHOOK_CHANNELS`` 内
-    # ``deerflow.agents.lead_agent.agent``。同一
-    # 频道集在此镜像，所以未来的代码路径可以重新连接工具而无需通
-    # 过 ``_make_lead_agent`` (海关工厂,
+    # 防御深度——主智能体厂已经从网络上关闭了这个工具(见 ``_WEBHOOK_CHANNELS`` 内 ``deerflow.agents.lead_agent.agent``。
+    # 同一通道集在此镜像，所以未来的代码路径可以重新连接工具而无需通过 ``_make_lead_agent`` (海关工厂,
     # ) 默默地接受从 a Webhook
     # 中路由的不可信自定义请求。
     if channel_name in _UNTRUSTED_CHANNELS:
@@ -162,8 +156,7 @@ def update_agent(
     if model is not None and get_app_config().get_model_config(model) is None:
         return _err(f"Unknown model '{model}'. Pass a model name that exists in config.yaml's models section.")
 
-    # SQL 定义已经由所有者范围确定。进口商保
-    # 留其备有文件的资料来源，以便回滚#6743。
+    # SQL 定义已经由所有者范围确定。导入商保留其备有文件的资料来源，以便回滚#6743。
     if isinstance(get_agent_store(), FileAgentStore):
         paths = get_paths()
         agent_dir = paths.user_agent_dir(user_id, agent_name)

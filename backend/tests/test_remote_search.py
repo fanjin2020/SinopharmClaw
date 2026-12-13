@@ -82,9 +82,7 @@ def test_parse_failure_without_output_raises(tool: str, status: int) -> None:
 
 @pytest.mark.parametrize(("tool", "status"), [("grep", 2), ("find", 1)])
 def test_parse_error_after_partial_output_still_raises(tool: str, status: int) -> None:
-    # 一个无法读取的文件或子目录会留下结果不完整，
-    # 而呼叫者没有部分结果的通道:它不能作为完
-    # 整的搜索通过，错误必须告诉智能体如何恢复。
+    # 一个无法读取的文件或子目录会留下结果不完整， 而调用方没有部分结果的通道:它不能作为完整的搜索通过，错误必须告诉智能体如何恢复。
     with pytest.raises(OSError, match=f"exited with code {status}") as info:
         parse_remote_search_output(f"/dir/a.py\n\n__SC_SEARCH_STATUS__:{status}\n", "/dir", tool=tool, limit=450)
     assert "could not be read" in str(info.value)

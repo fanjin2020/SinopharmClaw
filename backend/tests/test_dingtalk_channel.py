@@ -1867,7 +1867,7 @@ class TestCardMode:
                 track = await channel._create_and_deliver_card("Working on it...", chatbot_message=incoming)
                 assert track
 
-                # 流更新前刷新已过期的频道符。
+                # 流更新前刷新已过期的通道符。
                 channel._token_expires_at = 0.0
                 api.body = {"accessToken": "tok-2", "expireIn": 7200}
                 await channel._stream_update_card(track, "done", is_finalize=True)

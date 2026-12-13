@@ -155,7 +155,7 @@ class TestDefaultDetectorSet:
         assert names == {"openai_compatible_content_filter", "openai_responses_content_filter", "anthropic_refusal", "gemini_safety"}
 
     def test_default_set_returns_fresh_list(self):
-        # 呼叫者突变不得影响后继呼叫。
+        # 调用方突变不得影响后继呼叫。
         first = default_detectors()
         first.clear()
         second = default_detectors()

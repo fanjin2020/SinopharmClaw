@@ -298,14 +298,11 @@ async def test_postgres_round_trip_shape_pruned_by_default(saver_env: _SaverEnv)
         # aput 需要父链接的完整可配置(包含名称空间).
         return {"configurable": {"thread_id": thread_id, "checkpoint_ns": "", "checkpoint_id": parent_id}}
 
-    # 控制:一个 NEW 频道版本在原为逐字记录的克隆上——一个客户端
-    # ``update_state`` 可以产生这个，运行时写作机不能。
+    # 控制:一个 NEW 通道版本在原为逐字记录的克隆上——一个客户端 ``update_state`` 可以产生这个，运行时写作机不能。
     control = copy.deepcopy(dict(head.checkpoint))
     control.update(_new_checkpoint_marker())
     control["channel_versions"] = dict(control["channel_versions"])
-    # 版本值没有真实的频道会携带。分类器将
-    # 版本被冻结的套件与母版本进行比较，
-    # 所以任何严格不同的套件都是关键所在。
+    # 版本值没有真实的通道会携带。分类器将版本被冻结的套件与母版本进行比较， 所以任何严格不同的套件都是关键所在。
     control["channel_versions"]["_control"] = "__control_version__"
     control_id = control["id"]
     control_meta = _pg_round_trip_meta(head.metadata)
@@ -863,7 +860,7 @@ async def test_admission_retention_checks_only_a_proven_metadata_leaf(
         if shape == "changed-versions":
             versions["messages"] = "different-version"
         else:
-            # 等同的版本值集不能证明频道地图完全相同。
+            # 等同的版本值集不能证明通道地图完全相同。
             versions["renamed-messages"] = versions.pop("messages")
         await saver_env.saver.aput(head.parent_config, checkpoint, head.metadata, {})
     elif shape in {"missing-parent", "no-parent-link"}:

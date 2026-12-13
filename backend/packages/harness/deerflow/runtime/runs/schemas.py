@@ -2,7 +2,7 @@
 
 from enum import StrEnum
 
-# 由网关承认和 RunManager 共享。数值仍然是线条格式字符串。
+# 由网关受理和 RunManager 共享。数值仍然是线条格式字符串。
 EVIDENCE_ORIGINS = frozenset({"interactive", "scheduled", "extension_evaluation", "unknown"})
 
 

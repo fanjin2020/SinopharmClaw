@@ -3,7 +3,7 @@ export type ModelThinkingMode = "unsupported" | "optional" | "required";
 export interface ModelReasoningEffortCapabilities {
   /** 接受提供方自身词汇中的工作值，以显示顺序排列。 */
   values: string[];
-  /** 努力网关适用于打电话者不选择一个。 */
+  /** 努力网关适用于调用者不选择一个。 */
   default: string | null;
   /** SinopharmClaw 通用值(最小/低/中/高)-> 提供方。 */
   aliases: Record<string, string>;

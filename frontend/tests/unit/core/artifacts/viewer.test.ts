@@ -220,7 +220,7 @@ describe("requiresAuthenticatedViewer", () => {
   });
 
   test("gates a mock target the public demo route does not serve", () => {
-    // `mock=true` 是呼叫者提供，所以许可者必须是权威。
+    // `mock=true` 是调用方提供，所以许可者必须是权威。
     expect(
       requiresAuthenticatedViewer({
         filepath: "/mnt/user-data/outputs/private-notes.md",

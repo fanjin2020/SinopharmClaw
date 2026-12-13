@@ -232,9 +232,7 @@ async def test_scheduler_does_not_reclaim_its_still_initializing_item(repository
     tasks = list(service._executions.values())
     try:
         assert await asyncio.to_thread(started.wait, 3)
-        # 将调度器逻辑索赔钟提前过其租
-        # 约，而真正的集合-集合工人仍然
-        # 拥有初始化。测试没有私人锁。
+        # 将调度器逻辑索赔钟提前过其租约，而真正的集合-集合后台任务仍然拥有初始化。测试没有私人锁。
         await service.run_once(now=now + timedelta(seconds=11))
         item = (await repository.list_items("batch-lease-test", user_id="user-1"))[0]
         assert item["status"] == "leased", "live initialization must not exhaust its retry budget"
@@ -369,7 +367,7 @@ async def test_lost_heartbeat_cancels_execution_before_a_long_poll_interval(repo
     task = next(iter(service._executions.values()))
     try:
         await asyncio.wait_for(running.wait(), 3)
-        # 另一名工人处理控制请求。没有本地取消快捷键。
+        # 另一名后台任务处理控制请求。没有本地取消快捷键。
         await repository.cancel_batch("batch-lease-test", user_id="user-1")
         await asyncio.wait_for(cancelled.wait(), 8)
         await asyncio.wait_for(task, 4)

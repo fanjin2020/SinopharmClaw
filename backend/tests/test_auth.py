@@ -198,7 +198,7 @@ def test_auth_context_require_user_returns_user():
     assert returned == user
 
 
-# ── get_auth_context 帮助者 QQ
+# ── get_auth_context 帮助者
 
 
 def test_get_auth_context_not_set():
@@ -366,7 +366,7 @@ def test_require_permission_internal_role_without_header_is_scoped_to_internal_u
 # 弱 JWT 秘密警告。
 
 
-# QQ 用户模型字段QQ
+# 用户模型字段
 
 
 def test_user_model_has_needs_setup_default_false():
@@ -465,7 +465,7 @@ def test_user_repository_lists_registered_user_ids(tmp_path, second_created_delt
             assert await repo.list_user_ids() == []
             created_at = datetime(2026, 1, 1, tzinfo=UTC)
             # 相对插入顺序的反向存储 UUID 字符串顺序， 所以两个键都排序。
-            # 平分 ID 的接合断是用词法来表示。相克 UUID 弦能保存 UUID 整数顺序。
+            # 平分 ID 的接合断是用词法来表示。相克 UUID 字符串能保存 UUID 整数顺序。
             await repo.create_user(User(id=UUID(int=2), email="first@test.com", password_hash="hash", created_at=created_at))
             await repo.create_user(User(id=UUID(int=1), email="second@test.com", password_hash="hash", created_at=created_at + second_created_delta))
 
@@ -713,7 +713,7 @@ def test_is_uniqueness_violation_distinguishes_unique_from_not_null_and_check():
 
     from app.gateway.auth.repositories.sqlite import _is_uniqueness_violation
 
-    # 邮编:23505 unique_violation vs 23502( not_null_violation.
+    # PostgreSQL:23505 unique_violation vs 23502( not_null_violation.
     assert _is_uniqueness_violation(_pg_integrity_error("ix_users_email", sqlstate="23505")) is True
     assert _is_uniqueness_violation(_pg_integrity_error("x", sqlstate="23502")) is False
     # SQLite 消息表。
@@ -1810,7 +1810,7 @@ def test_login_local_lockout_follows_the_shared_database_across_replicas(tmp_pat
             asyncio.run(engine.dispose())
 
 
-# QQ 客户端 IP 提取QQ
+# 客户端 IP 提取
 
 
 @pytest.mark.asyncio
@@ -2203,7 +2203,7 @@ def test_missing_jwt_secret_generates_ephemeral(monkeypatch, caplog):
     config_module._auth_config = None
 
 
-# 登录时自动重置 QQ
+# 登录时自动重置
 
 
 def test_authenticate_auto_rehashes_legacy_hash():

@@ -797,7 +797,7 @@ describe("inline <think> tag splitting", () => {
 
   test.each([
     "```prefix <think>sample</think>```",
-    // 线起跑时一无所有三后卫会开始围成一圈
+    // 线启动时一无所有三后卫会开始围成一圈
     "Use ```prefix\n<think>sample</think>\ntail ```",
   ])(
     "recognizes multi-backtick inline code before real reasoning: %s",
@@ -1707,8 +1707,7 @@ test("keeps streaming assistant hidden when a hidden control message follows it"
 describe("multi-part content with bare-string continuations", () => {
   // Gemini 流出第一个内容块作为{类型:"text"}
   // 带有思维签名的对象，然后将续作三角形作为平面字符串来发出。
-  // LangChain 's Python merge_content 将这些保留为
-  // 赤弦元素，因此最终完成的信息内容是 [{:"text",.}".rest...".
+  // LangChain 's Python merge_content 将这些保留为赤字符串元素，因此最终完成的信息内容是 [{:"text",.}".rest...".
   const geminiMessage = {
     id: "ai-1",
     type: "ai",

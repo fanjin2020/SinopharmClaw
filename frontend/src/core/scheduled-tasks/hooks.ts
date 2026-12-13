@@ -250,7 +250,7 @@ export function usePauseScheduledTask() {
 export function useResumeScheduledTask({
   toastOnError = true,
 }: {
-  /** False 当呼叫者处理错误本身 e.g. `limits_exhausted` 打开更新对话框时。 */
+  /** False 当调用方处理错误本身 e.g. `limits_exhausted` 打开更新对话框时。 */
   toastOnError?: boolean;
 } = {}) {
   const queryClient = useQueryClient();

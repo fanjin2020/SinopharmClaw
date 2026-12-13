@@ -453,7 +453,7 @@ def test_scheduled_run_creation_requires_thread_write_and_runs_create(monkeypatc
     assert response.json() == {"detail": f"Permission denied: {denied_permission}"}
 
 
-# QQ提供方缓存测试QQ
+# 提供方缓存测试
 
 
 class TestRouteProviderCache:

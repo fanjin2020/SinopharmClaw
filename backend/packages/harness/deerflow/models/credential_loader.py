@@ -26,15 +26,10 @@ logger = logging.getLogger(__name__)
 # 需要的β 信头，编码 Claude 代号 OAuth
 OAUTH_ANTHROPIC_BETAS = "oauth-2025-04-20,claude-code-20250219,interleaved-thinking-2025-05-14"
 
-# 描述符的接发只能排出一次: 管道回取 EOF 和文件保留其高级的
-# 抵消。 Every ClaudeChatModel incent
-# loads 凭据， 所以从描述符读取的秘密会保留到过程的寿命。
-#
-# 密钥是描述符号码，而不是其身份: 当进程开始时，
-# 交接符是固定的， 所以数字表示进程寿命的一
-# 个秘密。 这样在描述符关闭后， 符号仍然可用，
-# 但不会读取一个在回收后的数字上放置的秘密。
-# 任何移交进程内新秘密的， 都必须清除此缓存。
+# 描述符的接发只能排出一次: 管道回取 EOF 和文件保留其高级的抵消。 Every ClaudeChatModel incent loads 凭据，
+# 所以从描述符读取的密钥会保留到过程的寿命。
+# 密钥是描述符号码，而不是其身份: 当进程开始时， 交接符是固定的， 所以数字表示进程寿命的一个密钥。 这样在描述符关闭后， 符号仍然可用， 但不会读取一个在回收后的数字上放置的密钥。
+# 任何移交进程内新密钥的， 都必须清除此缓存。
 _fd_secret_cache: dict[tuple[str, int], str] = {}
 _fd_secret_lock = threading.Lock()
 

@@ -25,7 +25,7 @@ class MutationWorkers:
         cancelled = threading.Event()
 
         def check():
-            # 入院/锁舱复试期间打电话，从此以后 PREPARED 就不再打。
+            # 入院/锁舱复试期间调用，从此以后 PREPARED 就不再打。
             if cancelled.is_set():
                 raise HostCapabilityError("CANCELLED")
 

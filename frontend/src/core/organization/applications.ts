@@ -22,6 +22,15 @@ export interface Source {
   value_field?: string;
   group_field?: string;
   total_field?: string;
+  company_map?: Record<string, string>;
+  api_labels?: Record<string, string>;
+  method?: "GET" | "POST";
+  readonly_post?: boolean;
+  page_param?: string;
+  size_param?: string;
+  page_size?: number;
+  client_id?: string;
+  token_path?: string;
 }
 export interface Application {
   id: string;
@@ -66,18 +75,58 @@ export interface BusinessTable {
   fields: Record<string, BusinessField>;
 }
 export interface Relation {
+  origin?: string;
   left: string;
   column: string;
   right: string;
   target: string;
   enabled: boolean;
 }
+export interface BusinessMetric {
+  name: string;
+  aliases?: string;
+  definition?: string;
+  unit?: string;
+  table?: string;
+  field?: string;
+  time_key?: string;
+  time_mode?: string;
+  operation?: string;
+  formula?: string;
+  filters?: { field: string; op: string; value: string }[];
+}
+export interface Suggestions {
+  label: string;
+  fields: Record<
+    string,
+    {
+      label: string;
+      definition?: string;
+      aliases?: string;
+      sensitive?: boolean;
+      category?: string;
+      evidence: string;
+    }
+  >;
+  metrics?: BusinessMetric[];
+}
 export interface Knowledge {
   revision: number;
   scanned_at: string;
+  changes?: Partial<Record<"added" | "removed" | "changed", string[]>>;
   tables: Record<string, BusinessTable>;
   relations: Relation[];
+  insights?: { tables: Record<string, Suggestions>; relations: Relation[] };
+  metrics?: BusinessMetric[];
+  editions?: { version: number; at: string; metrics: BusinessMetric[] }[];
+  saved_at?: string;
 }
+export const knowledgePayload = (draft: Knowledge) => ({
+  revision: draft.revision,
+  tables: draft.tables,
+  relations: draft.relations,
+  metrics: draft.metrics ?? [],
+});
 export interface EditorProps {
   app: Application;
   refresh: () => Promise<void>;

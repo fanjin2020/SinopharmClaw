@@ -172,11 +172,8 @@ def load_extensions(specs: Sequence[ExtensionSpec]) -> tuple[LoadedExtensions, l
 
     for spec in specs:
         if spec.table_prefix:
-            # 无条件注册 -- -- 即使是残疾或后发型
-            # -- -- 因为数据库中可能已经存在它从先前运行
-            # 起的名字的表格。 排除它们从 alembic
-            # 的观点中被排除是安全的方向。 这个守护者面临的
-            # 风险是主动提出放弃这些表格，而不是登记一个前缀
+            # 无条件注册 -- -- 即使是禁用或后发型 -- -- 因为数据库中可能已经存在它从先前运行起的名字的表格。 排除它们从 alembic 的观点中被排除是安全的方向。
+            # 这个守护者面临的风险是主动提出放弃这些表格，而不是登记一个前缀
             # 太多了，我还没说完呢
             #
             # 与主机表名称相拼的前缀不是每扩展失败
@@ -273,8 +270,7 @@ def load_extensions(specs: Sequence[ExtensionSpec]) -> tuple[LoadedExtensions, l
     if specs:
         logger.info("Extensions loaded: %d/%d (%s)", len(loaded_sources), len(specs), ", ".join(loaded_sources) or "none")
     else:
-        # 调试，而不是信息:没有配置插件是几乎每个
-        # 部署的默认状态，无条件的行会是纯靴子噪声。
+        # 调试，而不是信息:没有配置插件是几乎每个部署的默认状态，无条件的行会是纯启动噪声。
         logger.debug("No extensions configured")
 
     return registry.build(), diagnostics

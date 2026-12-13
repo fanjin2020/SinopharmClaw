@@ -32,9 +32,7 @@ _SIGPIPE = 141
 # 完整搜索状态。 grep: 0=匹配， 1=无匹
 # 配， 其他所有失败， 即使打印结果之后也是如此。
 _OK_STATUSES: dict[str, tuple[int, ...]] = {"grep": (0, 1, _SIGPIPE), "find": (0, _SIGPIPE)}
-# grep 2 / find 1 通常指一个无法读取的
-# 文件或子目录。 打印的结果随后是不完整的， 呼叫者没有
-# 部分结果的通道， 因此错误告诉智能体来缩小搜索范围。
+# grep 2 / find 1 通常指一个无法读取的文件或子目录。 打印的结果随后是不完整的， 调用方没有部分结果的通道， 因此错误告诉智能体来缩小搜索范围。
 _READ_ERROR_STATUS: dict[str, int] = {"grep": 2, "find": 1}
 
 
@@ -78,8 +76,7 @@ def parse_remote_search_output(stdout: str | None, root: str, *, tool: SearchToo
         OSError: The search did not complete (missing binary, unreadable
             root or subtree, invalid invocation) or its status was lost.
     """
-    # 仅在"\n"上拆分: 拆分线( ) 也会在 Linux
-    # 文件名中合法字符上拆分。 呼叫者会保留自己的每行处理。
+    # 仅在"\n"上拆分: 拆分线( ) 也会在 Linux 文件名中合法字符上拆分。 调用方会保留自己的每行处理。
     lines = (stdout or "").split("\n")
     if lines and lines[-1] == "":
         lines.pop()

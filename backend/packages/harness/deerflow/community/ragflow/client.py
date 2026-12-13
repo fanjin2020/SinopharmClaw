@@ -116,11 +116,8 @@ class RAGFlowClient:
             if not dataset_id:
                 raise ValueError("dataset_id must not be empty")
 
-            # RAGFlow的单数 `id` 过滤器返回一个无
-            # 法访问或缺失数据集的通用 DATA_ERROR
-            # 代码，这与几个提供方故障是分不开的。它 `ids`
-            # 过滤器返回一个无法访问的 ID 成功空列
-            # 表，允许呼叫者只将结果归为缺失绑定，同时保留所有
+            # RAGFlow的单数 `id` 过滤器返回一个无法访问或缺失数据集的通用 DATA_ERROR 代码，这与几个提供方故障是分不开的。它 `ids` 过滤器返回一个无法访问的 ID
+            # 成功空列表，允许调用方只将结果归为缺失绑定，同时保留所有
             # 真实 API 错误。
             payload = await self._request("GET", "/datasets", params={"ids": dataset_id})
             data = payload.get("data")

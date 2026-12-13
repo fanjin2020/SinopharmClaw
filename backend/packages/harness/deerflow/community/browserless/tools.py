@@ -304,7 +304,7 @@ async def web_fetch_tool(url: str) -> str:
         url: The URL to fetch the contents of.
     """
     try:
-        # 配置分辨率 STATs并散开配置文件。 使其远离事件循环。
+        # 解析配置需要检查文件状态并计算摘要，放到工作线程执行，避免阻塞事件循环。
         cfg = await asyncio.to_thread(_get_tool_config, "web_fetch") or {}
         allow_private_addresses = _as_bool(cfg.get("allow_private_addresses"), False)
         url_error = await asyncio.to_thread(
@@ -380,7 +380,7 @@ async def web_capture_tool(
         viewport_height: Optional viewport height in pixels.
     """
     try:
-        # 配置分辨率 STATs并散开配置文件。 使其远离事件循环。
+        # 解析配置需要检查文件状态并计算摘要，放到工作线程执行，避免阻塞事件循环。
         cfg = await asyncio.to_thread(_get_tool_config, "web_capture") or {}
         allow_private_addresses = _as_bool(cfg.get("allow_private_addresses"), False)
 

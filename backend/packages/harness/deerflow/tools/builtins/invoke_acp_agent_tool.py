@@ -349,7 +349,7 @@ def build_invoke_acp_agent_tool(agents: dict) -> BaseTool:
             # 重新解决将重写一个以美元开头的秘密。
             agent_env = dict(agent_config.env)
         # 决心反对 PATH,智能体子进程将看到，而不是网关's:
-        # 编号 SDK 合并 agent_env 以在产卵时继承的环境为重
+        # 编号 SDK 合并 agent_env 以在创建时继承的环境为重
         cmd = await asyncio.to_thread(_resolve_agent_command, agent_config.command, _agent_path(agent_env))
         args = agent_config.args or []
         physical_cwd = await asyncio.to_thread(_get_work_dir, thread_id)

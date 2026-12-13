@@ -93,9 +93,7 @@ def upgrade() -> None:
     safe_add_column("runs", sa.Column("owner_worker_id", sa.String(length=128), nullable=True))
     safe_add_column("runs", sa.Column("lease_expires_at", sa.DateTime(timezone=True), nullable=True))
 
-    # 幂等指数创建:遗留的靴子路径运行 create_all
-    # (在升级头部前从 ORM -table_args_)
-    # 创建出指数，因此当指数已经存在时，迁移决不能失败。
+    # 幂等指数创建:遗留的初始化路径运行 create_all (在升级头部前从 ORM -table_args_) 创建出指数，因此当指数已经存在时，迁移决不能失败。
     insp = sa.inspect(op.get_bind())
     existing = {ix["name"] for ix in insp.get_indexes("runs")}
     if "ix_runs_lease" not in existing:

@@ -558,7 +558,7 @@ async def test_once_recovery_uses_occurrence_order_despite_clock_skew(tmp_path, 
     try:
         await _create_once_task(task_repo)
         await _set_task_running(task_repo, "task-once-1")
-        # 练习普通寄存器插入。只有工人的时钟会改变。
+        # 练习普通寄存器插入。只有后台任务的时钟会改变。
         # 降序 UUID 不得断取相好而取取取旧相。
         with patch("deerflow.persistence.scheduled_task_runs.sql.datetime") as clock:
             clock.now.return_value = _NOW + timedelta(seconds=older_clock_ahead_seconds)
