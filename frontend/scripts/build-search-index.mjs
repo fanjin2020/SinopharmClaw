@@ -1,10 +1,6 @@
 #!/usr/bin/env node
 
-// 构建 Nextra 的“ 搜索” 文档所加载的页脚索引
-// /_pagefind/. The root layout renders a fixed <html lang>, so the Pagefind
-// CLI 将每一页作为英文索引，并留下中文文本的未分部分。
-// 将每个页面的lang从它的/{lang}/路由前缀中重写
-// 出，所以Pagefind每个语言写一个正确的符号化索引。
+// 根据文档路由设置索引语言，避免根布局的默认语言影响中文搜索。
 
 import { readdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
@@ -40,6 +36,24 @@ export function withHtmlLang(html, locale) {
   );
 }
 
+const words = new Intl.Segmenter("zh-CN", { granularity: "word" });
+
+function indexChineseTitle(html) {
+  // Pagefind 查询端使用浏览器的分词器。构建端可能把“轻量”合成一个词，
+  // 使按“轻、量”搜索的用户漏掉整篇文档。只给索引副本的纯文本标题补充分词边界。
+  return html.replace(/<h1\b([^>]*)>([^<]+)<\/h1>/i, (match, attrs, title) => {
+    if (/data-pagefind-meta|data-doc-title/i.test(attrs)) return match;
+    const segmented = title.replace(/\p{Script=Han}{2,}/gu, (text) =>
+      Array.from(words.segment(text), (part) => part.segment).join("\u200b"),
+    );
+    if (segmented === title) return match;
+
+    // 结果列表仍显示原始标题，复制标题时不会带入零宽分隔符。
+    const label = title.replaceAll('"', "&quot;");
+    return `<h1${attrs} data-pagefind-meta="title[data-doc-title]" data-doc-title="${label}">${segmented}</h1>`;
+  });
+}
+
 export async function buildSearchIndex({
   siteDir = SITE_DIR,
   outputDir = OUTPUT_DIR,
@@ -53,17 +67,19 @@ export async function buildSearchIndex({
       const sourcePath = path.relative(siteDir, file);
       const html = await readFile(file, "utf8");
       const locale = localeForPage(sourcePath);
+      const url = "/" + sourcePath.split(path.sep).join("/");
+      const content = locale ? withHtmlLang(html, locale) : html;
       const result = await index.addHTMLFile({
-        // Pagefind从 sourcePath 网站获得结果 URL。
-        url: `/${sourcePath.split(path.sep).join("/")}`,
-        content: locale ? withHtmlLang(html, locale) : html,
+        url,
+        content: url.startsWith("/zh/docs/")
+          ? indexChineseTitle(content)
+          : content,
       });
       if (result.errors.length) throw new Error(result.errors.join("\n"));
       pages += 1;
     }
 
-    // 页面查找从不删除旧的内容覆盖的碎片。 重建此生成
-    // 的目录， 从而删除页面， 而以前的构建不会累积。
+    // 所有页面索引成功后再清理旧分片，避免已删除的页面继续出现在搜索中。
     await rm(outputDir, { recursive: true, force: true });
     const written = await index.writeFiles({ outputPath: outputDir });
     if (written.errors.length) throw new Error(written.errors.join("\n"));

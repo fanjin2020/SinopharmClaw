@@ -46,7 +46,7 @@ beforeEach(async () => {
   api.addHTMLFile.mockReset().mockResolvedValue({ errors: [] });
   api.writeFiles.mockReset().mockImplementation(async ({ outputPath }) => {
     await mkdir(outputPath, { recursive: true });
-    // 和Pagefind一样，只写出新的散列资产。留下前个文件。
+    // 模拟 Pagefind 只写入当前索引文件的行为，旧文件由构建脚本清理。
     await writeFile(
       path.join(outputPath, `fragment-${api.writeFiles.mock.calls.length}`),
       "indexed content",
@@ -99,6 +99,49 @@ describe("docs search index", () => {
       url: "/zh/docs/sandbox.html",
       content: '<html lang="zh-CN" class="theme"><body>沙箱</body></html>',
     });
+  });
+
+  it("中文文档按查询端的分词建立标题索引，原始标题和网页内容不变", async () => {
+    const title = "轻量级智能调度";
+    const folder = path.join(siteDir, "zh", "docs");
+    const file = path.join(folder, "routing.html");
+    const html =
+      '<html lang="en"><body><h1 class="docs">轻量级智能调度</h1><p>轻量级智能调度</p></body></html>';
+    await mkdir(folder, { recursive: true });
+    await writeFile(file, html);
+    await buildSearchIndex({ siteDir, outputDir });
+
+    const words = new Intl.Segmenter("zh-CN", { granularity: "word" });
+    const indexed = Array.from(words.segment(title), (part) => part.segment);
+    const content = api.addHTMLFile.mock.calls[0]?.[0].content as string;
+    expect(content).toContain('data-pagefind-meta="title[data-doc-title]"');
+    expect(content).toContain('data-doc-title="轻量级智能调度"');
+    expect(content).toContain(indexed.join("\u200b") + "</h1>");
+    expect(content).toContain("<p>轻量级智能调度</p>");
+    expect(await readFile(file, "utf8")).toBe(html);
+  });
+
+  it("保留英文文档、非文档页面和带子标签的标题", async () => {
+    const folder = path.join(siteDir, "zh", "docs");
+    await mkdir(folder, { recursive: true });
+    await writeFile(
+      path.join(folder, "rich.html"),
+      "<h1>应用 <code>API</code></h1>",
+    );
+    await writeFile(
+      path.join(siteDir, "zh", "login.html"),
+      "<h1>国药云智</h1>",
+    );
+    await writeFile(
+      path.join(siteDir, "en", "docs", "start.html"),
+      "<h1>使用指南</h1>",
+    );
+    await buildSearchIndex({ siteDir, outputDir });
+
+    expect(api.addHTMLFile).toHaveBeenCalledTimes(3);
+    for (const [page] of api.addHTMLFile.mock.calls) {
+      expect(page.content).not.toContain("data-doc-title");
+    }
   });
 
   it("uses one tokenizer per supported route language", () => {
