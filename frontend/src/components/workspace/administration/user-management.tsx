@@ -85,10 +85,6 @@ function UserAccountList({ viewerId }: { viewerId: string }) {
       await updateUserAccount(target.id, { disabled: !target.disabled });
       await client.invalidateQueries({ queryKey: ["admin-users"] });
     } catch (err) {
-      // 网关自己详细文本(尤其是最后的活出-admin
-      // 409)是最可操作的信息。其他任何信息(网络故
-      // 障，一个畸形的200个机构失败了schema)则
-      // 会倒回本地化副本而不再是一个生来例外的blob.
       setError(
         err instanceof GatewayApiError && err.message
           ? err.message
@@ -141,9 +137,6 @@ function UserAccountList({ viewerId }: { viewerId: string }) {
         </div>
         {users.isLoading && <p role="status">{text.loading}</p>}
         {(users.error ?? error) && (
-          // 一个区域，一个判定:一个失败的列表加载比一个 stale
-          // togging 错误要高。在一次成功的回放上反应
-          // -平分 `users.error`,因此横幅无法堆叠。
           <div role="alert" className="text-sm text-red-500">
             <p>{users.error ? text.failed : error}</p>
           </div>
@@ -200,14 +193,36 @@ function UserAccountList({ viewerId }: { viewerId: string }) {
                               ? "包含下级"
                               : "仅本公司"}
                         </p>
-                        <p className="text-primary mt-1">
-                          {account.role_ids.length
-                            ? directory.data?.roles
-                                .filter((r) => account.role_ids.includes(r.id))
-                                .map((r) => r.name)
-                                .join(" / ")
-                            : "无业务角色"}
-                        </p>
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {directory.data?.applications
+                            ?.filter(
+                              (app) =>
+                                account.app_ids?.includes(app.id) ||
+                                account.inherited_app_ids?.includes(app.id),
+                            )
+                            .map((app) => (
+                              <span
+                                key={app.id}
+                                className="bg-muted rounded-md px-2 py-1 text-xs"
+                              >
+                                <b>{app.name}</b> ·{" "}
+                                {directory.data?.roles
+                                  .filter(
+                                    (r) =>
+                                      r.app_id === app.id &&
+                                      account.role_ids.includes(r.id),
+                                  )
+                                  .map((r) => r.name)
+                                  .join("、") || "未分配业务角色"}
+                              </span>
+                            ))}
+                          {!account.app_ids?.length &&
+                            !account.inherited_app_ids?.length && (
+                              <span className="text-muted-foreground text-xs">
+                                未直接分配应用
+                              </span>
+                            )}
+                        </div>
                       </div>
                     ) : (
                       <span className="text-muted-foreground text-xs">

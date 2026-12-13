@@ -7,6 +7,7 @@ from sqlalchemy import and_, distinct, func, select
 from deerflow.persistence.organization.business import business_roles, employee_accounts, user_business_roles
 from deerflow.persistence.organization.payroll import DEDUCTIONS, MONEY, payroll_records
 from deerflow.persistence.organization.personnel import personnel_records
+from deerflow.persistence.organization.role_scope import assigned_roles
 from deerflow.persistence.user.model import UserRow
 
 
@@ -15,7 +16,9 @@ async def business_access(session, user_id: str, *, payroll: bool = False) -> bo
     a, links, roles = employee_accounts.c, user_business_roles.c, business_roles.c
     valid = select(UserRow.id).where(UserRow.id == user_id, UserRow.disabled.is_(False))
     bound = select(a.user_id).where(a.user_id == user_id).exists()
-    access = select(links.user_id).join(business_roles, roles.id == links.role_id).where(links.user_id == user_id, (roles.payroll_access if payroll else roles.people_access).is_(True)).exists()
+    access = (
+        select(links.user_id).join(business_roles, roles.id == links.role_id).where(links.user_id == user_id, links.role_id.in_(assigned_roles(user_id, "hr")), (roles.payroll_access if payroll else roles.people_access).is_(True)).exists()
+    )
     condition = access
     if payroll:
         valid = valid.where(bound | (UserRow.system_role == "admin"))

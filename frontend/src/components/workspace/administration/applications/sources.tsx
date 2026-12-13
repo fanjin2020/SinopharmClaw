@@ -63,10 +63,6 @@ export function Sources(props: EditorProps) {
       setBusy("");
     }
   }
-  if (editor)
-    return (
-      <SourceEditor {...props} {...editor} close={() => open(undefined)} />
-    );
   if (knowledge)
     return (
       <KnowledgeEditor
@@ -77,6 +73,9 @@ export function Sources(props: EditorProps) {
     );
   return (
     <div className="space-y-6">
+      {editor && (
+        <SourceEditor {...props} {...editor} close={() => open(undefined)} />
+      )}
       <p className="text-muted-foreground text-sm">
         数据库只学习结构，不采集样本。新字段需确认后发布，学到的外键仅作为候选。网页和接口按问题关键词实时读取。
       </p>

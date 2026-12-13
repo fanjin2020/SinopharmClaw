@@ -16,14 +16,11 @@ import {
 } from "@/core/organization/applications";
 import { directoryApi } from "@/core/organization/directory";
 
-import { RoleOptions } from "./role-options";
-
 const style = "bg-background min-w-0 rounded-md border p-2 text-sm";
 export function KnowledgeEditor({
   app,
   source,
   initial,
-  roles,
   refresh,
   close,
 }: EditorProps & { source: Source; initial: Knowledge; close: () => void }) {
@@ -63,7 +60,7 @@ export function KnowledgeEditor({
         relations: draft.relations,
       });
       await refresh();
-      toast.success("字段字典和权限规则已发布");
+      toast.success("字段字典已发布，请在角色管理中分配业务表");
       close();
     } catch (e) {
       setError(e instanceof Error ? e.message : "无法发布");
@@ -182,12 +179,6 @@ export function KnowledgeEditor({
                 />{" "}
                 启用此表
               </label>
-              <span>可查角色（必选）</span>
-              <RoleOptions
-                roles={roles}
-                value={active.role_ids}
-                onChange={(role_ids) => patch({ role_ids })}
-              />
             </div>
           </div>
           <div className="flex items-center justify-between gap-3">
@@ -391,7 +382,7 @@ export function KnowledgeEditor({
         )}
         <div className="flex items-center justify-between gap-3">
           <p className="text-muted-foreground text-xs">
-            审核后发布本来源全部已勾选的表、字段及关联。请先核对字段口径、角色和公司限制。
+            审核后发布本来源全部已勾选的表、字段及关联。请核对字段含义和公司映射。业务表访问权由角色管理统一配置。
           </p>
           <Button disabled={pending} onClick={() => void publish()}>
             确认并发布

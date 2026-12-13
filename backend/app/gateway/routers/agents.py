@@ -970,7 +970,7 @@ async def delete_agent(name: str, request: Request) -> None:
     logger.info(f"Deleted agent '{name}'")
 
 
-def _delete_agent_with_memory_cancel(name: str, user_id: str | None) -> AgentDeleteOutcome:
+def _delete_agent_with_memory_cancel(name: str, user_id: str | None, expected_id: str | None = None) -> AgentDeleteOutcome:
     """Cancel buffered memory, delete the agent, then cancel again on success.
 
     Runs entirely in a worker thread so blocking store/memory/config I/O stays
@@ -980,7 +980,14 @@ def _delete_agent_with_memory_cancel(name: str, user_id: str | None) -> AgentDel
     """
     store = get_agent_store()
     _cancel_pending_memory_for_agent(name, user_id)
-    outcome = store.delete(name, user_id=user_id)
+    if expected_id:
+        from deerflow.persistence.agents.sql import SqlAgentStore
+
+        if not isinstance(store, SqlAgentStore):
+            return "missing"
+        outcome = store.delete(name, user_id=user_id, expected_id=expected_id)
+    else:
+        outcome = store.delete(name, user_id=user_id)
     if outcome == "deleted":
         _cancel_pending_memory_for_agent(name, user_id)
     return outcome

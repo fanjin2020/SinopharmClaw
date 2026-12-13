@@ -34,7 +34,14 @@ rs.mock("@/core/organization/directory", () => ({
           active: true,
         },
       ],
-      roles: [{ id: "hr", name: "人事" }],
+      applications: [
+        { id: "hr", name: "人力资源系统", enabled: true },
+        { id: "fin", name: "财务系统", enabled: true },
+      ],
+      roles: [
+        { id: "hr", app_id: "hr", name: "人事" },
+        { id: "budget", app_id: "fin", name: "预算" },
+      ],
       accounts: {},
     },
   }),
@@ -186,6 +193,12 @@ test("the admin creates a local account and the directory refreshes", async () =
   fireEvent.change(dialog.getByLabelText(/绑定员工/), {
     target: { value: "8" },
   });
+  expect(dialog.queryByLabelText("人事")).toBeNull();
+  fireEvent.click(dialog.getByLabelText("人力资源系统"));
+  expect(dialog.queryByLabelText("预算")).toBeNull();
+  fireEvent.click(dialog.getByLabelText("财务系统"));
+  fireEvent.click(dialog.getByLabelText("预算"));
+  fireEvent.click(dialog.getByLabelText("财务系统"));
   fireEvent.click(dialog.getByLabelText("人事"));
   fireEvent.click(dialog.getByRole("button", { name: text.add }));
   await screen.findByText(created.email);
@@ -197,6 +210,7 @@ test("the admin creates a local account and the directory refreshes", async () =
       company_id: "c1",
       record_id: 8,
       include_descendants: false,
+      app_ids: ["hr"],
       role_ids: ["hr"],
     },
   });
@@ -230,6 +244,12 @@ test("a duplicate email keeps the form open and shows the translated error", asy
   fireEvent.change(dialog.getByLabelText(/绑定员工/), {
     target: { value: "8" },
   });
+  expect(dialog.queryByLabelText("人事")).toBeNull();
+  fireEvent.click(dialog.getByLabelText("人力资源系统"));
+  expect(dialog.queryByLabelText("预算")).toBeNull();
+  fireEvent.click(dialog.getByLabelText("财务系统"));
+  fireEvent.click(dialog.getByLabelText("预算"));
+  fireEvent.click(dialog.getByLabelText("财务系统"));
   fireEvent.click(dialog.getByLabelText("人事"));
   fireEvent.click(dialog.getByRole("button", { name: text.add }));
   expect((await dialog.findByRole("alert")).textContent).toBe(text.emailExists);

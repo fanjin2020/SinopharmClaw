@@ -5,6 +5,13 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/core/auth/AuthProvider";
 import {
@@ -20,12 +27,11 @@ import {
 } from "@/core/organization/applications";
 import { directoryApi } from "@/core/organization/directory";
 
-import { RoleOptions } from "./role-options";
+import { DatabaseCatalog, engines } from "./database-catalog";
 
 export function SourceEditor({
   app,
   source,
-  roles,
   kind,
   refresh,
   close,
@@ -39,10 +45,12 @@ export function SourceEditor({
   const [connection, setConnection] = useState(
     source?.connection ?? "postgresql",
   );
-  const [grants, setGrants] = useState(source?.role_ids ?? []);
+
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const own = kind === "database" && connection === "postgresql";
+  const engine = engines.find((x) => x.id === connection);
+  const own = kind === "database" && !!engine;
+  const profile = source?.connection === connection ? source : undefined;
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (pending) return;
@@ -54,7 +62,6 @@ export function SourceEditor({
     const record = {
       name: read("name"),
       keywords: splitWords(read("keywords")),
-      role_ids: grants,
       enabled: data.has("enabled"),
       kind,
       revision: source?.revision ?? 0,
@@ -99,203 +106,230 @@ export function SourceEditor({
     }
   }
   return (
-    <form className="space-y-4 rounded-xl border p-4 text-sm" onSubmit={save}>
-      <h3 className="font-semibold">
-        {source ? "编辑" : "新增"}
-        {kinds[kind]} · {app.name}
-      </h3>
-      <div className="grid gap-3 md:grid-cols-2">
-        <label>
-          来源名称
-          <Input
-            required
-            maxLength={100}
-            name="name"
-            defaultValue={source?.name}
-          />
-        </label>
-        <label>
-          问答关键词
-          <Input
-            name="keywords"
-            placeholder="用逗号分隔"
-            required={kind !== "database"}
-            defaultValue={source?.keywords.join("，")}
-          />
-        </label>
-        {kind === "database" ? (
-          <>
-            <label className="flex flex-col gap-1">
-              连接
-              <select
-                className="bg-background rounded-md border p-2"
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !pending) close();
+      }}
+    >
+      <DialogContent
+        showCloseButton={!pending}
+        className="max-h-[92dvh] overflow-y-auto sm:max-w-3xl"
+      >
+        <DialogHeader>
+          <DialogTitle>
+            {source ? "编辑" : "新增"}
+            {kinds[kind]}
+          </DialogTitle>
+          <DialogDescription>
+            {app.name} · 连接负责取数，账号和业务权限在用户权限管理中维护。
+          </DialogDescription>
+        </DialogHeader>
+        <form className="space-y-4 text-sm" onSubmit={save}>
+          {kind === "database" && (
+            <>
+              <DatabaseCatalog
                 value={connection}
-                onChange={(e) => setConnection(e.target.value)}
-              >
-                <option value="postgresql">新增 PostgreSQL 只读连接</option>
-                {db.data
-                  ?.filter((x) => x.registered)
-                  .map((x) => (
-                    <option key={x.id} value={x.id}>
-                      {x.kind === "system"
-                        ? "系统人力库 · " + x.engine
-                        : x.name}
-                    </option>
-                  ))}
-              </select>
+                change={setConnection}
+                registered={(db.data ?? [])
+                  .filter((x) => x.registered)
+                  .map((x) => ({
+                    id: x.id,
+                    name:
+                      x.kind === "system"
+                        ? "系统人力库 · " + (x.engine ?? "SQLite")
+                        : x.name,
+                  }))}
+              />
+              {db.isError && (
+                <p role="alert" className="text-destructive">
+                  无法读取已登记连接
+                </p>
+              )}
+            </>
+          )}
+          <div className="grid gap-3 md:grid-cols-2">
+            <label>
+              来源名称
+              <Input
+                required
+                maxLength={100}
+                name="name"
+                defaultValue={source?.name}
+              />
             </label>
             <label>
-              可学习的表或视图
+              问答关键词
               <Input
-                name="tables"
-                required={own}
-                placeholder={
-                  own ? "例如 balance, account" : "留空使用已登记的业务表"
-                }
-                defaultValue={source?.tables?.join("，")}
+                name="keywords"
+                placeholder="用逗号分隔"
+                required={kind !== "database"}
+                defaultValue={source?.keywords.join("，")}
               />
             </label>
-            {own && (
+            {kind === "database" ? (
               <>
                 <label>
-                  主机
-                  <Input required name="host" defaultValue={source?.host} />
-                </label>
-                <label>
-                  端口
+                  可学习的表或视图
                   <Input
-                    name="port"
-                    type="number"
-                    required
-                    min={1}
-                    max={65535}
-                    defaultValue={source?.port ?? 5432}
+                    key={connection}
+                    name="tables"
+                    required={own}
+                    placeholder={
+                      own ? "例如 balance, account" : "留空使用已登记的业务表"
+                    }
+                    defaultValue={profile?.tables?.join("，")}
                   />
                 </label>
-                <label>
-                  数据库
-                  <Input
-                    name="database"
-                    required
-                    defaultValue={source?.database}
-                  />
-                </label>
-                <label>
-                  模式
-                  <Input
-                    name="db_schema"
-                    required
-                    defaultValue={source?.db_schema ?? "public"}
-                  />
-                </label>
-                <label>
-                  只读账号
-                  <Input
-                    name="username"
-                    required
-                    autoComplete="off"
-                    defaultValue={source?.username}
-                  />
-                </label>
+                {own && (
+                  <div className="contents" key={connection}>
+                    <label>
+                      主机
+                      <Input
+                        required
+                        name="host"
+                        defaultValue={profile?.host}
+                      />
+                    </label>
+                    <label>
+                      端口
+                      <Input
+                        name="port"
+                        type="number"
+                        required
+                        min={1}
+                        max={65535}
+                        defaultValue={profile?.port ?? engine.port}
+                      />
+                    </label>
+                    {connection !== "dameng" && (
+                      <label>
+                        {connection === "oracle" ? "服务名" : "数据库"}
+                        <Input
+                          name="database"
+                          required
+                          defaultValue={profile?.database}
+                        />
+                      </label>
+                    )}
+                    {connection !== "mysql" && (
+                      <label>
+                        模式
+                        <Input
+                          name="db_schema"
+                          required
+                          defaultValue={profile?.db_schema ?? engine.schema}
+                        />
+                      </label>
+                    )}
+                    <label>
+                      只读账号
+                      <Input
+                        name="username"
+                        required
+                        autoComplete="off"
+                        defaultValue={profile?.username}
+                      />
+                    </label>
+                  </div>
+                )}
               </>
-            )}
-          </>
-        ) : (
-          <>
-            <label className="md:col-span-2">
-              固定 HTTPS 地址
-              <Input
-                name="url"
-                required
-                type="url"
-                placeholder="不含密钥、查询参数或锚点"
-                defaultValue={source?.url}
-              />
-            </label>
-            {kind === "api" && (
+            ) : (
               <>
-                <label>
-                  结果数组路径
+                <label className="md:col-span-2">
+                  固定 HTTPS 地址
                   <Input
-                    name="path"
-                    placeholder="如 data.rows，根数组留空"
-                    defaultValue={source?.path}
-                  />
-                </label>
-                <label>
-                  公司编码字段
-                  <Input
-                    name="company_field"
+                    name="url"
                     required
-                    placeholder="company_code"
-                    defaultValue={source?.company_field}
+                    type="url"
+                    placeholder="不含密钥、查询参数或锚点"
+                    defaultValue={source?.url}
                   />
                 </label>
-                <label>
-                  数值字段
-                  <Input
-                    name="value_field"
-                    placeholder="如 amount，留空只计数"
-                    defaultValue={source?.value_field}
-                  />
-                </label>
+                {kind === "api" && (
+                  <>
+                    <label>
+                      结果数组路径
+                      <Input
+                        name="path"
+                        placeholder="如 data.rows，根数组留空"
+                        defaultValue={source?.path}
+                      />
+                    </label>
+                    <label>
+                      公司编码字段
+                      <Input
+                        name="company_field"
+                        required
+                        placeholder="company_code"
+                        defaultValue={source?.company_field}
+                      />
+                    </label>
+                    <label>
+                      数值字段
+                      <Input
+                        name="value_field"
+                        placeholder="如 amount，留空只计数"
+                        defaultValue={source?.value_field}
+                      />
+                    </label>
+                  </>
+                )}
               </>
             )}
-          </>
-        )}
-        {(own || kind === "api") && (
-          <label>
-            {own ? "数据库密码" : "Bearer 令牌（可选）"}
-            <Input
-              name="secret"
-              type="password"
-              autoComplete="new-password"
-              required={own && !source?.has_secret}
-              placeholder={source?.has_secret ? "留空保留已加密凭据" : ""}
-            />
+            {(own || kind === "api") && (
+              <label key={connection}>
+                {own ? "数据库密码" : "Bearer 令牌（可选）"}
+                <Input
+                  name="secret"
+                  type="password"
+                  autoComplete="new-password"
+                  required={own && !profile?.has_secret}
+                  placeholder={profile?.has_secret ? "留空保留已加密凭据" : ""}
+                />
+              </label>
+            )}
+            {kind === "api" && source?.has_secret && (
+              <label>
+                <input type="checkbox" name="clear_secret" /> 清除原令牌
+              </label>
+            )}
+          </div>
+          <p className="text-muted-foreground text-xs">
+            {kind === "web"
+              ? "仅连接公开静态网页。匹配关键词后读取网页摘录，不用于受公司范围限制的资料。"
+              : kind === "api"
+                ? "按需请求公开网络上的 HTTPS GET 接口，按公司编码过滤本次返回的 JSON 数组后统计，不回显明细。"
+                : "数据库连接通过只读事务访问。更换目标后请重新学习并审核字段。"}
+          </p>
+          <label className="block">
+            <input
+              type="checkbox"
+              name="enabled"
+              defaultChecked={source?.enabled ?? true}
+            />{" "}
+            启用此来源
           </label>
-        )}
-        {kind === "api" && source?.has_secret && (
-          <label>
-            <input type="checkbox" name="clear_secret" /> 清除原令牌
-          </label>
-        )}
-      </div>
-      <p className="text-muted-foreground text-xs">
-        {kind === "web"
-          ? "仅连接公开静态网页。匹配关键词后读取网页摘录，不用于受公司范围限制的资料。"
-          : kind === "api"
-            ? "按需请求公开网络上的 HTTPS GET 接口，按公司编码过滤本次返回的 JSON 数组后统计，不回显明细。"
-            : "数据库连接通过只读事务访问。更换目标后请重新学习并审核字段。"}
-      </p>
-      <p>来源角色（不选时应用成员可使用，业务表权限仍单独校验）</p>
-      <RoleOptions roles={roles} value={grants} onChange={setGrants} />
-      <label className="block">
-        <input
-          type="checkbox"
-          name="enabled"
-          defaultChecked={source?.enabled ?? true}
-        />{" "}
-        启用此来源
-      </label>
-      {error && (
-        <p role="alert" className="text-destructive">
-          {error}
-        </p>
-      )}
-      <div className="flex justify-end gap-2">
-        <Button
-          type="button"
-          disabled={pending}
-          variant="outline"
-          onClick={close}
-        >
-          取消
-        </Button>
-        <Button type="submit" disabled={pending}>
-          保存连接
-        </Button>
-      </div>
-    </form>
+          {error && (
+            <p role="alert" className="text-destructive">
+              {error}
+            </p>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              disabled={pending}
+              variant="outline"
+              onClick={close}
+            >
+              取消
+            </Button>
+            <Button type="submit" disabled={pending}>
+              保存连接
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

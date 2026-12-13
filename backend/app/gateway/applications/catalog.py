@@ -6,6 +6,8 @@ from datetime import UTC, datetime
 import sqlalchemy as sa
 from starlette.concurrency import run_in_threadpool
 
+from app.gateway.applications.connectors import independent
+from app.gateway.applications.contracts import EXTERNAL_DATABASES
 from app.gateway.data_sources import database
 from app.gateway.data_sources.query import PERSONNEL_FIELD_LABELS
 from deerflow.config.credentials_key import get_credentials_cipher
@@ -26,10 +28,11 @@ async def connection(row):
         async with database._session_factory()() as db, db.begin():
             yield await db.connection(), None
         return
-    if cfg["connection"] == "postgresql":
-        profile = database.DatabaseConnection(name=row["name"], host=cfg["host"], database=cfg["database"], port=cfg["port"], username=cfg["username"], password=await credential(row), db_schema=cfg["db_schema"])
-    else:
-        _, profile = await database.load_external_source(cfg["connection"])
+    if cfg["connection"] in EXTERNAL_DATABASES:
+        async with independent(cfg, row["name"], await credential(row)) as handle:
+            yield handle
+        return
+    _, profile = await database.load_external_source(cfg["connection"])
     async with database.external_read_connection(profile) as conn:
         yield conn, profile.db_schema
 
@@ -66,7 +69,7 @@ def _scan(conn, names, schema, previous, system):
         scope = old.get("company_key", suggested)
         if scope not in fields:
             scope = ""
-        tables[name] = dict(fields=fields, enabled=old.get("enabled", False), label=old.get("label", name), role_ids=old.get("role_ids", []), company_key=scope, mode=old.get("mode", "code" if "code" in scope else "id"))
+        tables[name] = dict(fields=fields, enabled=old.get("enabled", False), label=old.get("label", name), company_key=scope, mode=old.get("mode", "code" if "code" in scope else "id"))
         for fk in inspector.get_foreign_keys(name, schema=schema):
             target = fk["referred_table"]
             if target in names and fk.get("referred_schema") in (None, schema) and len(fk["constrained_columns"]) == 1:
@@ -153,14 +156,12 @@ def review(draft, body):
             raise ValueError("字段清单不匹配")
         key = change.get("company_key", "")
         mode = change.get("mode")
-        roles = change.get("role_ids")
+        table.pop("role_ids", None)
         if (key and key not in table["fields"]) or mode not in ("id", "code"):
             raise ValueError("公司过滤规则不完整")
-        if not isinstance(roles, list) or any(not isinstance(r, str) for r in roles):
-            raise ValueError("角色配置错误")
-        table.update(company_key=key, mode=mode, role_ids=roles, label=str(change.get("label", "")).strip()[:100], enabled=change.get("enabled") is True)
-        if table["enabled"] and (not roles or not table["label"]):
-            raise ValueError("每张发布表必须确认名称和角色")
+        table.update(company_key=key, mode=mode, label=str(change.get("label", "")).strip()[:100], enabled=change.get("enabled") is True)
+        if table["enabled"] and not table["label"]:
+            raise ValueError("每张发布表必须确认名称")
         for col, field in table["fields"].items():
             item = change["fields"][col]
             if not isinstance(item, dict):

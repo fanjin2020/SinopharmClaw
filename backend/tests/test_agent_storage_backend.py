@@ -21,12 +21,10 @@ from deerflow.config.database_config import DatabaseConfig
 from deerflow.config.extensions_config import reset_extensions_config
 from deerflow.persistence.agents import get_agent_store, make_agent_store
 from deerflow.persistence.agents.file import FileAgentStore
-from deerflow.persistence.agents.model import AgentRow
 from deerflow.persistence.agents.sql import SqlAgentStore
 from deerflow.persistence.base import Base
 from deerflow.persistence.managed_subagents.base import ManagedSubagentDefinition
 from deerflow.persistence.managed_subagents.file import FileManagedSubagentStore
-from deerflow.persistence.managed_subagents.model import ManagedSubagentRow
 from deerflow.persistence.managed_subagents.sql import SqlManagedSubagentStore
 from deerflow.tools.builtins.update_agent_tool import update_agent
 
@@ -114,7 +112,9 @@ def _patch_importer(monkeypatch, cfg):
     # alembic 靴子， 也创建 sqlite 目录)。
     pathlib.Path(cfg.database.sqlite_dir).mkdir(parents=True, exist_ok=True)
     engine = create_engine(cfg.database.app_sync_sqlalchemy_url)
-    Base.metadata.create_all(engine, tables=[AgentRow.__table__, ManagedSubagentRow.__table__])
+    import deerflow.persistence.models  # noqa: F401
+
+    Base.metadata.create_all(engine)
     engine.dispose()
 
     monkeypatch.setattr(importer, "get_app_config", lambda: cfg)
@@ -295,8 +295,13 @@ def test_file_create_race_maps_file_exists_to_agent_exists(tmp_path, monkeypatch
 
     monkeypatch.setattr(paths_module, "_paths", None)
 
+    original = pathlib.Path.mkdir
+
     def _racing_mkdir(self, *args, **kwargs):
-        raise FileExistsError(str(self))
+        # 模拟同名智能体并发创建，父目录本身仍可正常建立。
+        if self.name == "racy":
+            raise FileExistsError(str(self))
+        return original(self, *args, **kwargs)
 
     monkeypatch.setattr(pathlib.Path, "mkdir", _racing_mkdir)
 

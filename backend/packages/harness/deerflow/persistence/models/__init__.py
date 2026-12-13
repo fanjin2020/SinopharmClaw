@@ -42,6 +42,7 @@ from deerflow.persistence.organization.details import company_details, departmen
 from deerflow.persistence.organization.model import OrganizationUnitRow
 from deerflow.persistence.organization.payroll import payroll_records
 from deerflow.persistence.organization.personnel import personnel_records
+from deerflow.persistence.organization.role_scope import role_apps, role_resources
 from deerflow.persistence.personal_access_tokens.model import PersonalAccessTokenRow
 from deerflow.persistence.projects.model import ProjectDocumentRow, ProjectRow
 from deerflow.persistence.run.model import RunChangeClockRow, RunRow
@@ -61,6 +62,8 @@ __all__ = [
     "AgentRow",
     "agent_account_grants",
     "application_tables",
+    "role_apps",
+    "role_resources",
     "ChannelConnectionRow",
     "ChannelConversationRow",
     "ChannelCredentialRow",

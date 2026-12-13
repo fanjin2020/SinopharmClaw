@@ -20,12 +20,14 @@ import {
 } from "@/core/organization/directory";
 
 import { AdministrationHeading } from "./administration-heading";
+import { RoleOptions } from "./applications/role-options";
 
 export function RoleManagement() {
   const { user } = useAuth();
   const viewer = user?.id ?? "";
   const { data, error, isLoading } = useDirectory(viewer);
   const client = useQueryClient();
+  const [filter, setFilter] = useState("");
   const [role, setRole] = useState<Role | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
@@ -56,10 +58,13 @@ export function RoleManagement() {
         description="业务角色决定可查的数据类型。公司授权决定范围，多角色取并集。业务角色不能授予系统管理权限。"
         actions={
           <Button
+            disabled={!data?.applications.length}
             onClick={() => {
               setFailure("");
               setRole({
                 id: "",
+                app_id: filter || (data?.applications[0]?.id ?? ""),
+                resources: [],
                 name: "",
                 people_access: false,
                 payroll_access: false,
@@ -77,47 +82,83 @@ export function RoleManagement() {
           {failure}
         </p>
       )}
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border p-2">
+        <Button
+          variant={!filter ? "secondary" : "ghost"}
+          size="sm"
+          onClick={() => setFilter("")}
+        >
+          全部应用
+        </Button>
+        {data?.applications.map((app) => (
+          <Button
+            key={app.id}
+            variant={app.id === filter ? "secondary" : "ghost"}
+            size="sm"
+            onClick={() => setFilter(app.id)}
+          >
+            {app.name}
+          </Button>
+        ))}
+      </div>
+      {data && !data.roles.some((r) => !filter || r.app_id === filter) && (
+        <p className="text-muted-foreground p-5 text-center text-sm">
+          此应用还没有业务角色
+        </p>
+      )}
       <div className="grid gap-4 md:grid-cols-2">
-        {data?.roles.map((r) => {
-          const count = Object.values(data.accounts).filter((x) =>
-            x.role_ids.includes(r.id),
-          ).length;
-          return (
-            <section className="space-y-4 rounded-xl border p-5" key={r.id}>
-              <div className="flex justify-between">
-                <strong>{r.name}</strong>
-                <span className="text-muted-foreground text-sm">
-                  {count} 个账号
-                </span>
-              </div>
-              <p className="text-muted-foreground text-sm">
-                {[r.people_access && "人员查询", r.payroll_access && "薪资汇总"]
-                  .filter(Boolean)
-                  .join(" · ") || "暂无人员或薪资查询权限"}
-              </p>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setFailure("");
-                    setRole(r);
-                  }}
-                >
-                  修改
-                </Button>
-                <Button
-                  disabled={busy || count > 0}
-                  title={count ? "请先移除账号绑定" : "删除角色"}
-                  onClick={() => void save(r, true)}
-                  variant="ghost"
-                  className="text-destructive"
-                >
-                  删除
-                </Button>
-              </div>
-            </section>
-          );
-        })}
+        {data?.roles
+          .filter((r) => !filter || r.app_id === filter)
+          .map((r) => {
+            const count = Object.values(data.accounts).filter((x) =>
+              x.role_ids.includes(r.id),
+            ).length;
+            return (
+              <section className="space-y-4 rounded-xl border p-5" key={r.id}>
+                <div className="flex justify-between">
+                  <div>
+                    <p className="mb-1 text-xs font-medium text-teal-700 dark:text-teal-300">
+                      {data.applications.find((a) => a.id === r.app_id)?.name}
+                    </p>
+                    <strong>{r.name}</strong>
+                  </div>
+                  <span className="text-muted-foreground text-sm">
+                    {count} 个账号
+                  </span>
+                </div>
+                <p className="text-muted-foreground text-sm">
+                  {[
+                    r.people_access && "人员查询",
+                    r.payroll_access && "薪资汇总",
+                    r.resources.length > 0 &&
+                      r.resources.length + " 项业务数据",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ") || "未授予业务数据权限"}
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setFailure("");
+                      setRole(r);
+                    }}
+                  >
+                    修改
+                  </Button>
+                  <Button
+                    disabled={busy || count > 0}
+                    title={count ? "请先移除账号绑定" : "删除角色"}
+                    onClick={() => void save(r, true)}
+                    variant="ghost"
+                    className="text-destructive"
+                  >
+                    删除
+                  </Button>
+                </div>
+              </section>
+            );
+          })}
       </div>
       {role && (
         <Dialog
@@ -126,7 +167,7 @@ export function RoleManagement() {
             if (!v && !busy) setRole(null);
           }}
         >
-          <DialogContent>
+          <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
             <DialogHeader>
               <DialogTitle>{role.id ? "修改角色" : "新增角色"}</DialogTitle>
               <DialogDescription>
@@ -148,32 +189,44 @@ export function RoleManagement() {
                 value={role.name}
                 onChange={(e) => setRole({ ...role, name: e.target.value })}
               />
-              <label className="flex gap-2">
-                <input
-                  type="checkbox"
-                  checked={role.people_access}
+              <label className="block text-sm font-medium">
+                所属应用
+                <select
+                  aria-label="所属应用"
+                  className="bg-background mt-2 w-full rounded-md border p-2"
+                  required
+                  disabled={!!role.id}
+                  value={role.app_id}
                   onChange={(e) =>
-                    setRole({ ...role, people_access: e.target.checked })
+                    setRole({
+                      ...role,
+                      app_id: e.target.value,
+                      resources: [],
+                      people_access: false,
+                      payroll_access: false,
+                    })
                   }
-                />
-                人员明细与人员统计
+                >
+                  <option value="">请选择应用</option>
+                  {data?.applications.map((app) => (
+                    <option key={app.id} value={app.id}>
+                      {app.name}
+                    </option>
+                  ))}
+                </select>
               </label>
-              <label className="flex gap-2">
-                <input
-                  type="checkbox"
-                  checked={role.payroll_access}
-                  onChange={(e) =>
-                    setRole({ ...role, payroll_access: e.target.checked })
-                  }
-                />
-                薪资汇总与分析
-              </label>
+              {data && role.app_id && (
+                <RoleOptions directory={data} role={role} onChange={setRole} />
+              )}
               {failure && (
                 <p role="alert" className="text-destructive">
                   {failure}
                 </p>
               )}
-              <Button type="submit" disabled={busy || !role.name.trim()}>
+              <Button
+                type="submit"
+                disabled={busy || !role.name.trim() || !role.app_id}
+              >
                 保存
               </Button>
             </form>

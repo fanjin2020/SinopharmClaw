@@ -62,16 +62,15 @@ export function CreateUserDialog({
         company_id: typeof company === "string" ? company : "",
         record_id: Number(form.get("record_id")),
         include_descendants: form.has("include_descendants"),
+        app_ids: form
+          .getAll("app_ids")
+          .filter((item): item is string => typeof item === "string"),
         role_ids: form
           .getAll("role_ids")
           .filter((item): item is string => typeof item === "string"),
       };
-      if (
-        !assignment.company_id ||
-        !assignment.record_id ||
-        !assignment.role_ids.length
-      ) {
-        setError("请选择公司、员工和业务角色");
+      if (!assignment.company_id || !assignment.record_id) {
+        setError("请选择公司和有效员工");
         return;
       }
       if (target)
@@ -106,13 +105,13 @@ export function CreateUserDialog({
       }}
     >
       <DialogContent
-        className="max-h-[88vh] overflow-y-auto"
+        className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl"
         showCloseButton={!pending}
       >
         <DialogHeader>
           <DialogTitle>{target ? "修改账号" : text.add}</DialogTitle>
           <DialogDescription>
-            账号必须绑定一名有效员工。系统角色与业务角色分别管理。
+            先绑定任职员工，再为每个应用勾选业务角色。未授予角色时无法查询应用数据。
           </DialogDescription>
         </DialogHeader>
         <form className="space-y-4" onSubmit={submit}>

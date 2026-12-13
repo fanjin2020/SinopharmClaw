@@ -357,6 +357,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ### Admin user management
 
+先选应用再选角色，继承与直接授权分开。用量先汇总再分页。业务数据只在角色管理授权。
+
 应用与智能体分配复用 AudienceEditor。公司数据范围只在用户管理维护。来源密钥不得回填，字段草稿须独立审核发布。
 
 `/workspace/admin/users` 通过 `core/auth/admin-users.ts` 请求 `/api/v1/admin/users`。开户提交邮箱、初始密码与员工绑定，成功后刷新。身份问答由网关读取本轮登录账号的绑定。菜单和页面执行一致的管理员范围与静态模式检查。用 `userSchema` 校验整表，缺省 disabled 视为启用。PATCH 仅传变更的 system_role、disabled。显示最后一名管理员的 409 原因。旧 users/account 设置链接转到独立页面。

@@ -55,7 +55,10 @@ def aggregate(plan, text, scope, schema):
     t = tables[anchor]
     values = list(scope.keys() if t["mode"] == "id" else scope.values())
     scope_field = end.c[t["company_key"]]
-    conditions = [sa.cast(scope_field, sa.String).in_(values)]
+    # Oracle 的单个 IN 列表有长度限制，集团范围分组绑定参数。
+    from itertools import batched
+
+    conditions = [sa.or_(*(sa.cast(scope_field, sa.String(255)).in_(batch) for batch in batched(values, 900))) if values else sa.false()]
     if row["config"]["connection"] == "system-hr":
         # 不能通过修改公司键使系统表绕过有效主职和组织归属校验。
         if "personnel_records" in metadata.tables:

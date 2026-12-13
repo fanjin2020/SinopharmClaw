@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import and_, delete, insert, or_, select
 
+from app.gateway.organization.role_policy import account_apps, role_directory
 from deerflow.persistence.organization.access import organization_user_grants as grants
 from deerflow.persistence.organization.business import business_roles as roles
 from deerflow.persistence.organization.business import employee_accounts as bindings
@@ -23,14 +24,8 @@ class EmployeeAssignment(BaseModel):
     company_id: UUID
     record_id: int = Field(gt=0)
     include_descendants: bool = False
-    role_ids: list[str] = Field(min_length=1, max_length=32)
-
-
-class BusinessRole(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    name: str = Field(min_length=1, max_length=60)
-    people_access: bool = False
-    payroll_access: bool = False
+    role_ids: list[str] = Field(max_length=128)
+    app_ids: list[str] | None = Field(default=None, max_length=128)
 
 
 def active_employees(company_id):
@@ -64,35 +59,36 @@ async def bind_employee(session, user_id: str, assignment: EmployeeAssignment):
     await session.execute(delete(links).where(links.c.user_id == uid))
     await session.execute(delete(bindings).where(bindings.c.user_id == uid))
     await session.execute(insert(bindings).values(user_id=uid, record_id=employee.record_id, psncode=employee.psncode))
-    await session.execute(insert(links), [{"user_id": uid, "role_id": key} for key in sorted(selected)])
+    if selected:
+        await session.execute(insert(links), [{"user_id": uid, "role_id": key} for key in sorted(selected)])
     drop = delete(grants).where(grants.c.user_id == uid)
     if previous == employee.record_id:
         drop = drop.where(grants.c.company_unit_id == cid)
     await session.execute(drop)
     await session.execute(insert(grants).values(user_id=uid, company_unit_id=cid, include_descendants=assignment.include_descendants))
+    await account_apps(session, uid, assignment.app_ids, selected)
 
 
 async def directory(session):
     """批量读取账号摘要，员工候选单独按公司检索，避免加载全员明细。"""
     units = (await session.execute(select(Unit.id, Unit.kind, Unit.name, Unit.code, Unit.set_id, Unit.parent_id, Unit.company_id, Unit.active).order_by(Unit.code, Unit.name))).mappings().all()
-    catalog = (await session.execute(select(roles).order_by(roles.c.name))).mappings().all()
     p = people.c
     b = bindings.c
     stmt = select(b.user_id, b.record_id, b.psncode, p.psnname, p.deptname, p.company_unit_id.label("company_id"), grants.c.include_descendants).select_from(
         bindings.join(people, p.record_id == b.record_id).outerjoin(grants, and_(b.user_id == grants.c.user_id, p.company_unit_id == grants.c.company_unit_id))
     )
-    accounts = {item["user_id"]: {**item, "role_ids": []} for item in (await session.execute(stmt)).mappings()}
+    accounts = {item["user_id"]: {**item, "role_ids": [], "app_ids": []} for item in (await session.execute(stmt)).mappings()}
     # 存量账号没有员工记录。只有单一公司授权时才可预填，避免把多公司中的任意一家当成所属公司。
     pending = {}
     for uid, company, includes in await session.execute(select(grants.c.user_id, grants.c.company_unit_id, grants.c.include_descendants)):
         if uid not in accounts:
             pending[uid] = (company, includes) if uid not in pending else ("", False)
     for uid, (company, includes) in pending.items():
-        accounts[uid] = {"user_id": uid, "company_id": company, "include_descendants": includes, "record_id": None, "role_ids": []}
+        accounts[uid] = {"user_id": uid, "company_id": company, "include_descendants": includes, "record_id": None, "role_ids": [], "app_ids": []}
     for uid, role in await session.execute(select(links)):
         if uid in accounts:
             accounts[uid]["role_ids"].append(role)
-    return {"units": units, "roles": catalog, "accounts": accounts}
+    return {"units": units, "accounts": accounts, **await role_directory(session, accounts)}
 
 
 async def remove_account(session, uid: str):

@@ -2,8 +2,11 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { DatabaseIcon } from "lucide-react";
+import Link from "next/link";
 
+import { Button } from "@/components/ui/button";
 import { useAuth } from "@/core/auth/AuthProvider";
+import { ADMIN_PAGES } from "@/core/auth/workspace-administration";
 import {
   DATABASE_SOURCE_QUERY_KEY,
   formatDatabaseSourceName,
@@ -39,6 +42,9 @@ export function DatabaseSourceGallery({ query }: { query: string }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2">
+        <Button asChild variant="outline">
+          <Link href={ADMIN_PAGES.applications}>应用数据库连接</Link>
+        </Button>
         <DatabaseSourceDialog systemSource={systemSource} />
       </div>
       {sources.error && (

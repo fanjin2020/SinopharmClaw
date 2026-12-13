@@ -5,6 +5,12 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  UsageGroups,
+  type UsageView,
+  type UsageGroup,
+  type UsageFilter,
+} from "@/components/workspace/administration/usage-groups";
 import { useAuth } from "@/core/auth/AuthProvider";
 import { directoryApi } from "@/core/organization/directory";
 
@@ -56,22 +62,41 @@ const size = 50;
 export default function TokenUsage() {
   const { user } = useAuth();
   const [filters, setFilters] = useState({ q: "", start: "", end: "" });
+  const [view, setView] = useState<UsageView>("company");
+  const [scope, setScope] = useState<UsageFilter>({});
   const [offset, setOffset] = useState(0);
+  function select(next: UsageView, filter?: UsageFilter) {
+    setView(next);
+    setScope(
+      filter
+        ? {
+            ...scope,
+            ...filter,
+            label: [scope.label, filter.label].filter(Boolean).join(" / "),
+          }
+        : {},
+    );
+    setOffset(0);
+  }
   const query = useQuery({
-    queryKey: ["admin-usage", user?.id, filters, offset],
+    queryKey: ["admin-usage", user?.id, filters, offset, view, scope],
     queryFn: ({ signal }) => {
       const params = new URLSearchParams({
         offset: String(offset),
         limit: String(size),
+        group_by: view,
+        ...(scope.company_id !== undefined
+          ? { company_id: scope.company_id }
+          : {}),
+        ...(scope.user_id !== undefined ? { user_id: scope.user_id } : {}),
       });
       for (const [key, value] of Object.entries(filters))
         if (value) params.set(key, value);
-      return directoryApi<{ summary: Totals; items: Entry[] }>(
-        "token-usage?" + params.toString(),
-        "GET",
-        undefined,
-        signal,
-      );
+      return directoryApi<{
+        summary: Totals;
+        items: Entry[] | UsageGroup[];
+        total: number;
+      }>("token-usage?" + params.toString(), "GET", undefined, signal);
     },
     retry: false,
     refetchOnWindowFocus: "always",
@@ -80,11 +105,37 @@ export default function TokenUsage() {
   return (
     <section className="space-y-5">
       <header>
-        <h1 className="text-xl font-semibold">Token 管理</h1>
+        <h1 className="text-xl font-semibold">用量统计</h1>
         <p className="text-muted-foreground mt-1 text-sm">
           按每次运行归集模型用量，时间为北京时间。历史记录未采集的登录地址和任职信息保留为空。模型未返回用量时，不能据此认定实际消耗为零。
         </p>
       </header>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="bg-muted inline-flex rounded-lg p-1">
+          {(
+            [
+              ["company", "按公司"],
+              ["account", "按账号"],
+              ["detail", "运行明细"],
+            ] as const
+          ).map(([key, title]) => (
+            <Button
+              key={key}
+              size="sm"
+              variant={view === key ? "default" : "ghost"}
+              aria-pressed={view === key}
+              onClick={() => select(key)}
+            >
+              {title}
+            </Button>
+          ))}
+        </div>
+        {scope.label && (
+          <Button variant="outline" size="sm" onClick={() => select(view)}>
+            {scope.label} · 清除范围
+          </Button>
+        )}
+      </div>
       <form
         className="flex flex-wrap items-end gap-3"
         onSubmit={(event) => {
@@ -152,86 +203,97 @@ export default function TokenUsage() {
                 </div>
               ))}
             </div>
-            <div className="overflow-x-auto rounded-xl border">
-              <table className="w-full text-left text-sm whitespace-nowrap">
-                <thead className="bg-muted/50">
-                  <tr>
-                    {[
-                      "使用时间 / 状态",
-                      "公司 / 编码",
-                      "姓名 / 账号",
-                      "登录 IP / 登录时间",
-                      "模型 / 调用次数",
-                      "输入",
-                      "输出",
-                      "合计",
-                    ].map((label) => (
-                      <th className="px-3 py-3 font-medium" key={label}>
-                        {label}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.items.map((item) => (
-                    <tr
-                      className="[&_small]:text-muted-foreground border-t text-xs tabular-nums [&_small]:mt-1 [&_small]:block [&_small]:text-xs [&>td]:px-3 [&>td]:py-3"
-                      key={item.run_id}
-                    >
-                      <td title={item.run_id}>
-                        {dateTime(item.created_at)}
-                        <small>
-                          {states[item.status] ?? item.status}
-                          {item.historical ? " · 历史记录" : ""}
-                        </small>
-                      </td>
-                      <td>
-                        {item.company_name ?? "未记录"}
-                        <small>{item.company_code}</small>
-                      </td>
-                      <td>
-                        {item.employee_name ?? "未记录"} {item.employee_code}
-                        <small>{item.account_label ?? item.user_id}</small>
-                      </td>
-                      <td>
-                        {item.login_ip ?? "未记录"}
-                        <small>{dateTime(item.login_at)}</small>
-                      </td>
-                      <td>
-                        {item.model_name ?? "默认模型"}
-                        <small>{item.llm_call_count} 次</small>
-                        {Object.keys(item.token_usage_by_model ?? {}).length >
-                          0 && (
-                          <details className="mt-1">
-                            <summary className="cursor-pointer">按模型</summary>
-                            {Object.entries(item.token_usage_by_model).map(
-                              ([name, value]) => (
-                                <div key={name}>
-                                  {name} · 输入 {value.input_tokens ?? "—"} ·
-                                  输出 {value.output_tokens ?? "—"}
-                                </div>
-                              ),
-                            )}
-                          </details>
-                        )}
-                      </td>
-                      <td>{count.format(item.total_input_tokens)}</td>
-                      <td>{count.format(item.total_output_tokens)}</td>
-                      <td className="font-semibold">
-                        {count.format(item.total_tokens)}
-                      </td>
+            {view !== "detail" ? (
+              <UsageGroups
+                view={view}
+                rows={data.items as UsageGroup[]}
+                total={data.summary.total_tokens}
+                onSelect={select}
+              />
+            ) : (
+              <div className="overflow-x-auto rounded-xl border">
+                <table className="w-full text-left text-sm whitespace-nowrap">
+                  <thead className="bg-muted/50">
+                    <tr>
+                      {[
+                        "使用时间 / 状态",
+                        "公司 / 编码",
+                        "姓名 / 账号",
+                        "登录 IP / 登录时间",
+                        "模型 / 调用次数",
+                        "输入",
+                        "输出",
+                        "合计",
+                      ].map((label) => (
+                        <th className="px-3 py-3 font-medium" key={label}>
+                          {label}
+                        </th>
+                      ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-              {!data.items.length && (
-                <p className="text-muted-foreground py-12 text-center text-sm">
-                  此范围暂无用量记录
-                </p>
-              )}
-            </div>
+                  </thead>
+                  <tbody>
+                    {(data.items as Entry[]).map((item) => (
+                      <tr
+                        className="[&_small]:text-muted-foreground border-t text-xs tabular-nums [&_small]:mt-1 [&_small]:block [&_small]:text-xs [&>td]:px-3 [&>td]:py-3"
+                        key={item.run_id}
+                      >
+                        <td title={item.run_id}>
+                          {dateTime(item.created_at)}
+                          <small>
+                            {states[item.status] ?? item.status}
+                            {item.historical ? " · 历史记录" : ""}
+                          </small>
+                        </td>
+                        <td>
+                          {item.company_name ?? "未记录"}
+                          <small>{item.company_code}</small>
+                        </td>
+                        <td>
+                          {item.employee_name ?? "未记录"} {item.employee_code}
+                          <small>{item.account_label ?? item.user_id}</small>
+                        </td>
+                        <td>
+                          {item.login_ip ?? "未记录"}
+                          <small>{dateTime(item.login_at)}</small>
+                        </td>
+                        <td>
+                          {item.model_name ?? "默认模型"}
+                          <small>{item.llm_call_count} 次</small>
+                          {Object.keys(item.token_usage_by_model ?? {}).length >
+                            0 && (
+                            <details className="mt-1">
+                              <summary className="cursor-pointer">
+                                按模型
+                              </summary>
+                              {Object.entries(item.token_usage_by_model).map(
+                                ([name, value]) => (
+                                  <div key={name}>
+                                    {name} · 输入 {value.input_tokens ?? "—"} ·
+                                    输出 {value.output_tokens ?? "—"}
+                                  </div>
+                                ),
+                              )}
+                            </details>
+                          )}
+                        </td>
+                        <td>{count.format(item.total_input_tokens)}</td>
+                        <td>{count.format(item.total_output_tokens)}</td>
+                        <td className="font-semibold">
+                          {count.format(item.total_tokens)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {!data.items.length && (
+                  <p className="text-muted-foreground py-12 text-center text-sm">
+                    此范围暂无用量记录
+                  </p>
+                )}
+              </div>
+            )}
             <footer className="flex items-center justify-end gap-3 text-sm">
-              第 {offset / size + 1} 页，共 {data.summary.records} 条
+              第 {offset / size + 1} 页，共 {data.total} 条
               <Button
                 variant="outline"
                 disabled={!offset}
@@ -241,7 +303,7 @@ export default function TokenUsage() {
               </Button>
               <Button
                 variant="outline"
-                disabled={offset + size >= data.summary.records}
+                disabled={offset + size >= data.total}
                 onClick={() => setOffset(offset + size)}
               >
                 下一页

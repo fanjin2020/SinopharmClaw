@@ -4,14 +4,16 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import EmailStr
-from sqlalchemy import delete, func, insert, or_, select, update
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from app.gateway.auth.repositories.sqlite import SQLiteUserRepository
 from app.gateway.deps import get_user_repository, require_admin_user
-from app.gateway.organization.accounts import BusinessRole, EmployeeAssignment, active_employees, bind_employee, directory, links, people, roles
-from app.gateway.organization.management import check_account, check_assignment, managed_companies, managed_users, regional, require_manager, set_account_role
+from app.gateway.organization.accounts import EmployeeAssignment, active_employees, bind_employee, directory, links, people, roles
+from app.gateway.organization.management import check_account, check_assignment, grantable_roles, managed_companies, managed_users, regional, require_manager, set_account_role
+from app.gateway.organization.role_policy import BusinessRole, resources, save_role
 from app.gateway.routers.auth import require_session_source
+from deerflow.persistence.applications import member_apps
 from deerflow.persistence.user.model import UserRow
 
 
@@ -38,7 +40,15 @@ async def list_directory(request: Request, repo: SQLiteUserRepository = Depends(
             users = set(await session.scalars(managed_users(uid)))
             result["units"] = [dict(unit, parent_id=unit["parent_id"] if unit["parent_id"] in companies else None) for unit in result["units"] if unit["id"] in companies]
             result["accounts"] = {key: value for key, value in result["accounts"].items() if key in users}
-            result["grantable_roles"] = list(await session.scalars(select(links.c.role_id).where(links.c.user_id == uid)))
+            result["grantable_roles"] = list(await session.scalars(grantable_roles(uid)))
+            allowed = set(await session.scalars(member_apps(uid)))
+            result["grantable_apps"] = sorted(allowed)
+            visible = allowed | {app for account in result["accounts"].values() for app in account["app_ids"] + account["inherited_app_ids"]}
+            result["applications"] = [a for a in result["applications"] if a["id"] in visible]
+            known = set(result["grantable_roles"]) | {role for account in result["accounts"].values() for role in account["role_ids"]}
+            result["roles"] = [{**r, "resources": []} for r in result["roles"] if r["id"] in known]
+        else:
+            result["resources"] = await resources(session)
         return result
 
 
@@ -91,7 +101,7 @@ async def create_role(body: BusinessRole, repo: SQLiteUserRepository = Depends(g
     key = str(uuid4())
     try:
         async with repo._sf.begin() as session:
-            await session.execute(insert(roles).values(id=key, **body.model_dump()))
+            await save_role(session, key, body, create=True)
     except IntegrityError:
         raise HTTPException(409, "角色名称已存在") from None
     return {"id": key}
@@ -101,9 +111,7 @@ async def create_role(body: BusinessRole, repo: SQLiteUserRepository = Depends(g
 async def update_role(key: str, body: BusinessRole, repo: SQLiteUserRepository = Depends(get_user_repository)):
     try:
         async with repo._sf.begin() as session:
-            result = await session.execute(update(roles).where(roles.c.id == key).values(**body.model_dump()))
-            if not result.rowcount:
-                raise HTTPException(404, "角色不存在")
+            await save_role(session, key, body)
     except IntegrityError:
         raise HTTPException(409, "角色名称已存在") from None
     return {"success": True}

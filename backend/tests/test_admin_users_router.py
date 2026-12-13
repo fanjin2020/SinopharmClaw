@@ -154,7 +154,7 @@ def test_admin_creates_local_user_without_switching_session(monkeypatch, tmp_pat
             )
 
     asyncio.run(prepare())
-    body["assignment"] = {"company_id": company, "record_id": 91, "include_descendants": True, "role_ids": ["hr"]}
+    body["assignment"] = {"company_id": company, "record_id": 91, "include_descendants": True, "role_ids": ["hr"], "app_ids": ["hr"]}
     response = client.post("/api/v1/admin/users", json=body)
 
     assert response.status_code == 201

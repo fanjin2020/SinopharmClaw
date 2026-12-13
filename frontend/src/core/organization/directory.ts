@@ -16,7 +16,11 @@ export type Unit = {
   active: boolean;
   set_id: string | null;
 };
+export type Permission = { source_id: string; table_key: string };
+export type ApplicationOption = { id: string; name: string; enabled: boolean };
 export type Role = {
+  app_id: string;
+  resources: Permission[];
   id: string;
   name: string;
   people_access: boolean;
@@ -35,9 +39,14 @@ export type Assignment = {
   record_id: number;
   include_descendants: boolean;
   role_ids: string[];
+  app_ids: string[];
+  inherited_app_ids?: string[];
 };
 export type Directory = {
   grantable_roles?: string[];
+  grantable_apps?: string[];
+  applications: ApplicationOption[];
+  resources?: (Permission & { name: string; app_id: string })[];
   units: Unit[];
   roles: Role[];
   accounts: Record<
@@ -81,6 +90,8 @@ export async function refreshDirectory(client: QueryClient, viewerId: string) {
       ["admin-users"],
       [ORGANIZATION_QUERY_KEY, viewerId],
       ["agents"],
+      ["system-applications"],
+      ["managed-agents"],
       ["employee-search"],
       ["data-sources"],
     ].map((queryKey) => client.invalidateQueries({ queryKey })),

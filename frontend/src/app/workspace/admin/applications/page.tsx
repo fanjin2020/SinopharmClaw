@@ -10,12 +10,13 @@ import { Input } from "@/components/ui/input";
 import { Sources } from "@/components/workspace/administration/applications/sources";
 import { AudienceEditor } from "@/components/workspace/administration/audience-editor";
 import { useAuth } from "@/core/auth/AuthProvider";
+import { ORGANIZATION_QUERY_KEY } from "@/core/organization/api";
 import {
   splitWords,
   type Application,
   type ManagedAgent,
 } from "@/core/organization/applications";
-import { directoryApi, useDirectory } from "@/core/organization/directory";
+import { directoryApi } from "@/core/organization/directory";
 
 const blank: Application = {
   id: "",
@@ -50,7 +51,7 @@ export default function ApplicationPage() {
     enabled: admin,
     retry: false,
   });
-  const directory = useDirectory(admin ? user.id : "");
+
   const agents = useQuery({
     queryKey: ["application-agents", user?.id],
     queryFn: ({ signal }) =>
@@ -62,9 +63,14 @@ export default function ApplicationPage() {
   const app = draft ?? list.find((x) => x.id === id) ?? list[0];
   async function refresh() {
     await Promise.all(
-      ["agents", "agent-assignments", "system-applications"].map((key) =>
-        client.invalidateQueries({ queryKey: [key] }),
-      ),
+      [
+        "agents",
+        "agent-assignments",
+        "system-applications",
+        "managed-agents",
+        "application-agents",
+        ORGANIZATION_QUERY_KEY,
+      ].map((key) => client.invalidateQueries({ queryKey: [key] })),
     );
   }
   function open(item: Application) {
@@ -128,7 +134,7 @@ export default function ApplicationPage() {
         <div>
           <h1 className="text-xl font-semibold">系统应用管理</h1>
           <p className="text-muted-foreground mt-1 text-sm">
-            先配置应用成员，再分配智能体。账号能查哪些公司，统一在用户管理设置。
+            配置应用、成员、智能体和数据源。在角色管理中授权业务数据，再到用户管理为账号分配应用与角色。
           </p>
         </div>
         <Button disabled={busy} onClick={() => open(blank)}>
@@ -392,12 +398,7 @@ export default function ApplicationPage() {
             </div>
           )}
           {tab === "sources" && (
-            <Sources
-              key={app.id}
-              app={app}
-              roles={directory.data?.roles ?? []}
-              refresh={refresh}
-            />
+            <Sources key={app.id} app={app} refresh={refresh} />
           )}
           {error && (
             <p role="alert" className="text-destructive text-sm">

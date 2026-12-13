@@ -125,7 +125,7 @@ def test_default_never_reenables_agent_knowledge_tools(tool_groups):
 def self_update_context(request, agent_home, tmp_path):
     from sqlalchemy import create_engine
 
-    from deerflow.persistence.agents import AgentRow, get_agent_store
+    from deerflow.persistence.agents import get_agent_store
     from deerflow.persistence.base import Base
 
     app = AppConfig.model_validate(
@@ -139,7 +139,10 @@ def self_update_context(request, agent_home, tmp_path):
     )
     if request.param == "db":
         engine = create_engine(app.database.app_sync_sqlalchemy_url)
-        Base.metadata.create_all(engine, tables=[AgentRow.__table__])
+        # 知识范围更新会核对应用成员资格，需同时创建授权表。
+        import deerflow.persistence.models  # noqa: F401
+
+        Base.metadata.create_all(engine)
         engine.dispose()
     runtime = ToolRuntime(state={}, context={"agent_name": "researcher", "user_id": "alice"}, config={}, stream_writer=lambda _: None, tools=[], tool_call_id="update-1", store=None)
     push_current_app_config(app)

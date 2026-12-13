@@ -30,11 +30,13 @@ class Application(Strict):
     selections: dict[str, Recipients] = {}
 
 
+EXTERNAL_DATABASES = frozenset({"postgresql", "oracle", "mysql", "dameng", "vastbase"})
+
+
 class Source(Strict):
     name: Name
     kind: Literal["database", "web", "api"]
     connection: str = ""
-    role_ids: Keys = []
     keywords: Keys = []
     enabled: bool = True
     revision: int = 0
@@ -44,7 +46,7 @@ class Source(Strict):
     path: str = Field("", max_length=256)
     company_field: str = Field("", max_length=128)
     value_field: str = Field("", max_length=128)
-    host: str = Field("", max_length=255)
+    host: str = Field("", max_length=255, pattern=r"^[A-Za-z0-9:._-]*$")
     port: int = Field(5432, ge=1, le=65535)
     username: str = Field("", max_length=255)
     database: str = Field("", max_length=255)
@@ -55,8 +57,12 @@ class Source(Strict):
     def validate_source(self):
         if self.kind == "database":
             if not self.connection:
-                raise ValueError("请选择已有连接或填写 PostgreSQL 参数")
-            if self.connection == "postgresql" and not all([self.host, self.username, self.database, self.db_schema, self.tables]):
+                raise ValueError("请选择数据库类型或已登记连接")
+            if self.connection == "dameng":
+                self.database = self.db_schema
+            if self.connection == "mysql":
+                self.db_schema = self.database
+            if self.connection in EXTERNAL_DATABASES and not all([self.host, self.username, self.database, self.db_schema, self.tables]):
                 raise ValueError("请填写数据库信息和准许学习的表或视图")
         else:
             import httpx

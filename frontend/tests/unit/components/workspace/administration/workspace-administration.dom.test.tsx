@@ -61,6 +61,14 @@ afterEach(() => {
 
 test("administration exposes four individual pages and marks the current one", () => {
   render(<AdministrationLayout>Administration content</AdministrationLayout>);
+  for (const title of [
+    "系统组织管理",
+    "应用管理",
+    "智能体管理",
+    "用户权限管理",
+    "用量统计",
+  ])
+    expect(screen.getByRole("heading", { name: title })).toBeTruthy();
   for (const [label, route] of [
     [enUS.administration.organization.title, ADMIN_PAGES.organization],
     [enUS.administration.directory.companies, ADMIN_PAGES.companies],

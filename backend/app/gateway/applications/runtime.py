@@ -9,8 +9,9 @@ from app.gateway.applications import catalog, execute
 from app.gateway.data_sources import database
 from app.gateway.data_sources.payroll import business_access
 from deerflow.persistence.applications import app_sources, applications, company_ids, member_apps
-from deerflow.persistence.organization.business import business_roles, user_business_roles
+from deerflow.persistence.organization.business import business_roles
 from deerflow.persistence.organization.model import OrganizationUnitRow as Unit
+from deerflow.persistence.organization.role_scope import assigned_roles, role_apps, role_resources
 
 NO_APP = "当前账号或智能体没有该应用的使用权限。"
 NO_ROLE = "当前账号没有该业务的角色权限。"
@@ -22,16 +23,23 @@ LIMITED = re.compile(r"去年|今年|上月|上个|本月|本年|今年|昨天|�
 async def _policy(db, uid, aid):
     if not aid or not await db.scalar(member_apps(uid).where(applications.c.id == aid)):
         return None
-    links = user_business_roles.c
-    roles = set(await db.scalars(sa.select(links.role_id).where(links.user_id == uid)))
+    roles = set(await db.scalars(assigned_roles(uid, aid)))
     scope = list((await db.execute(sa.select(Unit.id, Unit.code, Unit.name).where(Unit.id.in_(company_ids(uid))))).all())
     sources = (await db.execute(sa.select(app_sources).where(app_sources.c.app_id == aid, app_sources.c.enabled.is_(True)))).mappings().all()
-    return roles, scope, sources
+    # 权限独立存放，连接的配置和字典均不参与授权。所有多跳关联表逐一检查。
+    r = role_resources.c
+    permissions = {}
+    for sid, key in await db.execute(sa.select(r.source_id, r.table_key).where(r.role_id.in_(roles))):
+        permissions.setdefault(sid, set()).add(key)
+    return roles, scope, [{**row, "permissions": permissions.get(row["id"], set())} for row in sources]
 
 
 def _visible(row, roles):
-    required = set(row["config"].get("role_ids", []))
-    return not required or bool(required & roles)
+    if not roles:
+        return False
+    if row["kind"] == "database":
+        return bool(row["config"].get("builtin_hr") or row["permissions"])
+    return "" in row["permissions"]
 
 
 async def hr_sources(uid, aid):
@@ -99,9 +107,11 @@ async def _choose(db, uid, aid, text, kind, personal):
         return {"deny": "当前账号没有公司数据权限。"}
     # 明确点名某业务角色时，在模型调用前校验。通用方法提问由上层处理。
     if kind != "chat":
-        for role, name in await db.execute(sa.select(business_roles.c.id, business_roles.c.name)):
+        for role, name in await db.execute(sa.select(business_roles.c.id, business_roles.c.name).join(role_apps).where(role_apps.c.app_id == aid)):
             if role not in ("hr", "payroll") and name and name in text and not (name == "绩效" and "绩效工资" in text) and role not in roles:
                 return {"deny": NO_ROLE}
+    if not roles and (personal or kind != "chat" or wanted):
+        return {"deny": NO_ROLE}
     allowed = [r for r in sources if _visible(r, roles)]
     hr = any(r["config"].get("builtin_hr") for r in allowed)
     pay = personal == "pay" or bool(SALARY.search(text))
@@ -131,7 +141,7 @@ async def _choose(db, uid, aid, text, kind, personal):
             _, path = catalog.scope_path(tables, pub["relations"], table)
             chain = [table, *[edge["right"] for edge in path]]
             score += rank + _match(text, [tables[table]["label"]])
-            if any(not roles.intersection(tables[t]["role_ids"]) for t in chain):
+            if not set(chain) <= row["permissions"]:
                 denied = max(denied, score)
                 continue
             if cfg["connection"] == "system-hr":

@@ -5,6 +5,7 @@ from sqlalchemy import and_, select
 
 from app.gateway.deps import require_admin_user
 from app.gateway.routers.auth import require_session_source
+from deerflow.persistence.applications import app_users, member_apps
 from deerflow.persistence.organization.access import organization_user_grants as grants
 from deerflow.persistence.organization.business import employee_accounts as bindings
 from deerflow.persistence.organization.business import user_business_roles as links
@@ -70,12 +71,22 @@ async def check_assignment(session, uid, assignment, target=None):
         raise HTTPException(403, "不能超出本人的公司或下级授权")
     if assignment.system_role not in (None, "user"):
         raise HTTPException(403, "只有系统管理员可以设置管理员身份")
-    # 只能转授自己已有的业务角色，编辑时允许原样保留目标账号已有的其他角色。
-    allowed = set(await session.scalars(select(links.c.role_id).where(links.c.user_id == uid)))
-    if target:
-        allowed.update(await session.scalars(select(links.c.role_id).where(links.c.user_id == target)))
-    if not set(assignment.role_ids) <= allowed:
-        raise HTTPException(403, "不能分配超出本人权限的业务角色")
+    if assignment.app_ids is not None:
+        allowed_apps = set(await session.scalars(member_apps(uid)))
+        current = set(await session.scalars(select(app_users.c.app_id).where(app_users.c.user_id == target))) if target else set()
+        if (set(assignment.app_ids) ^ current) - allowed_apps:
+            raise HTTPException(403, "不能调整本人范围外的应用")
+    # 只能转授自己当前有权使用的应用角色。不能借修改其他信息增删范围外角色。
+    allowed = set(await session.scalars(grantable_roles(uid)))
+    existing = set(await session.scalars(select(links.c.role_id).where(links.c.user_id == target))) if target else set()
+    if (set(assignment.role_ids) ^ existing) - allowed:
+        raise HTTPException(403, "不能调整超出本人权限的业务角色")
+
+
+def grantable_roles(uid):
+    from deerflow.persistence.organization.role_scope import role_apps
+
+    return select(links.c.role_id).join(role_apps, role_apps.c.role_id == links.c.role_id).where(links.c.user_id == uid, role_apps.c.app_id.in_(member_apps(uid)))
 
 
 async def set_account_role(session, row, role):

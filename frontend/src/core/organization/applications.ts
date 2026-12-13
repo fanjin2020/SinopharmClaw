@@ -1,5 +1,3 @@
-import type { Role } from "./directory";
-
 export type SourceKind = "database" | "web" | "api";
 export interface Source {
   id: string;
@@ -8,7 +6,6 @@ export interface Source {
   revision: number;
   enabled: boolean;
   connection: string;
-  role_ids: string[];
   keywords: string[];
   has_secret: boolean;
   has_draft: boolean;
@@ -55,7 +52,6 @@ export interface BusinessTable {
   enabled: boolean;
   mode: "code" | "id";
   company_key: string;
-  role_ids: string[];
   fields: Record<string, BusinessField>;
 }
 export interface Relation {
@@ -73,7 +69,6 @@ export interface Knowledge {
 }
 export interface EditorProps {
   app: Application;
-  roles: Role[];
   refresh: () => Promise<void>;
 }
 export const kinds = {

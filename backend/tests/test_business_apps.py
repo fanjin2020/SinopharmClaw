@@ -19,6 +19,16 @@ from deerflow.persistence.organization.access import organization_user_grants
 hr_data = hr_fixtures.hr_data
 
 
+async def grant_resources(sf, aid, sid, users, tables=("",)):
+    from app.gateway.organization.role_policy import BusinessRole, Resource, save_role
+    from deerflow.persistence.organization.business import user_business_roles
+
+    async with sf.begin() as db:
+        role = str(uuid4())
+        await save_role(db, role, BusinessRole(name="测试业务角色", app_id=aid, resources=[Resource(source_id=sid, table_key=name) for name in tables]), create=True)
+        await db.execute(user_business_roles.insert(), [dict(user_id=user, role_id=role) for user in users])
+
+
 async def setup(data):
     users, companies, sf = data
     async with sf.begin() as session:
@@ -54,7 +64,7 @@ async def test_dynamic_company_and_direct_access(hr_data, tmp_path):
 async def test_discovery_and_publication(hr_data):
     users, companies, sf = await setup(hr_data)
     app = await service.save_app(Application(name="人力系统", user_ids=[users["branch"]]))
-    source = await service.save_source(app["id"], Source(name="职工库", kind="database", connection="system-hr", role_ids=["hr"]))
+    source = await service.save_source(app["id"], Source(name="职工库", kind="database", connection="system-hr"))
     draft = await service.learn(app["id"], source["id"])
     assert "personnel_records" in draft["tables"] and "users" not in draft["tables"]
     assert draft["tables"]["personnel_records"]["fields"]["psnname"]["enabled"] is False
@@ -71,7 +81,7 @@ async def test_incremental_knowledge_and_automatic_query(hr_data):
     users, companies, sf = await setup(hr_data)
     uid = users["branch"]
     aid = (await service.save_app(Application(name="人力系统", user_ids=[uid, users["admin"]])))["id"]
-    sid = (await service.save_source(aid, Source(kind="database", name="人员数据", role_ids=["hr"], connection="system-hr")))["id"]
+    sid = (await service.save_source(aid, Source(kind="database", name="人员数据", connection="system-hr")))["id"]
     await service.learn(aid, sid)
     async with sf.begin() as db:
         await db.execute(sa.text("ALTER TABLE personnel_records ADD COLUMN test_budget INTEGER"))
@@ -79,10 +89,12 @@ async def test_incremental_knowledge_and_automatic_query(hr_data):
     draft = await service.learn(aid, sid)
     t = draft["tables"]["personnel_records"]
     assert not t["fields"]["test_budget"]["enabled"]
-    t.update(enabled=True, role_ids=["hr"])
+    t.update(enabled=True)
     t["fields"]["test_budget"].update(label="年度预算", aliases="测试费用", enabled=True)
     body = Knowledge(**{k: draft[k] for k in ["tables", "relations", "revision"]})
     await service.publish(aid, sid, body)
+    assert "deny" in await runtime.dispatch(uid, aid, "测试费用合计", "data")
+    await grant_resources(sf, aid, sid, [uid], ["personnel_records"])
     answer = await runtime.dispatch(uid, aid, "测试费用合计", "data")
     assert "150" in answer["answer"] and "300" not in answer["answer"]
     assert "deny" in await runtime.dispatch(users["ungranted"], aid, "测试费用合计", "data")
@@ -200,10 +212,10 @@ async def test_200_fields_two_hop_scope_and_drift(hr_data, monkeypatch):
     monkeypatch.setattr(catalog, "connection", local)
     draft = await service.learn(aid, sid)
     assert len(draft["tables"]["receivables"]["fields"]) == 207
-    assert (await service.listing())[0]["sources"][0]["published"] is False
+    assert next(x for x in await service.listing() if x["id"] != "hr")["sources"][0]["published"] is False
     assert "70" not in str(await runtime.dispatch(uid, aid, "应收金额合计", "data"))
     for t in draft["tables"].values():
-        t.update(enabled=True, role_ids=["hr"])
+        t.update(enabled=True)
     for r in draft["relations"]:
         r["enabled"] = True
     metrics = draft["tables"]["receivables"]["fields"]
@@ -211,6 +223,7 @@ async def test_200_fields_two_hop_scope_and_drift(hr_data, monkeypatch):
     metrics["region"].update(enabled=True, label="销售大区")
     settings = Knowledge(**{k: draft[k] for k in ("tables", "revision", "relations")})
     await service.publish(aid, sid, settings)
+    await grant_resources(sf, aid, sid, [uid, users["admin"]], list(schema.tables))
     result = await runtime.dispatch(uid, aid, "按销售大区统计赊销余额合计", "data")
     assert "70" in result["answer"] and "北区" in result["answer"] and "东区" not in result["answer"]
     assert "120" in (await runtime.dispatch(users["admin"], aid, "应收金额合计", "data"))["answer"]
@@ -220,7 +233,7 @@ async def test_200_fields_two_hop_scope_and_drift(hr_data, monkeypatch):
         await db.execute(sa.text("ALTER TABLE receivables RENAME COLUMN metric_204 TO old_metric"))
     new = await service.learn(aid, sid)
     assert not new["tables"]["receivables"]["fields"]["old_metric"]["enabled"]
-    assert not (await service.listing())[0]["sources"][0]["published"]
+    assert not next(x for x in await service.listing() if x["id"] != "hr")["sources"][0]["published"]
 
 
 @pytest.mark.asyncio
@@ -238,16 +251,16 @@ async def test_admin_assignment_and_role_change(hr_data):
         db.add(AgentRow(id=agent, user_id=users["admin"], name="dept", config={}))
     body = Application(name="人力资源", user_ids=[uid], agents={agent: False}, selections={agent: Recipients(user_ids=[uid], company_ids=[companies["61003"]])})
     key = (await service.save_app(body))["id"]
-    record = (await service.listing())[0]
+    record = next(x for x in await service.listing() if x["id"] != "hr")
     assert record["selections"][agent] == {"user_ids": [uid], "company_ids": [companies["61003"]]}
     with pytest.raises(HTTPException):
         await service.save_app(body, key)
-    await service.save_source(key, Source(kind="api", name="培训", url="https://example.org/courses", company_field="co", role_ids=["training"], keywords=["课时"]))
+    await service.save_source(key, Source(kind="api", name="培训", url="https://example.org/courses", company_field="co", keywords=["课时"]))
     assert "deny" in await runtime.dispatch(uid, key, "课时合计", "data")
     async with sf.begin() as db:
         await db.execute(sa.delete(user_business_roles).where(user_business_roles.c.user_id == uid))
     assert "deny" in await runtime.dispatch(uid, key, "培训总课时", "data")
-    assert "secret" not in (await service.listing())[0]["sources"][0]
+    assert "secret" not in next(x for x in await service.listing() if x["id"] != "hr")["sources"][0]
 
 
 @pytest.mark.asyncio
@@ -295,9 +308,11 @@ async def test_application_api_is_admin_only_and_hides_secrets(hr_data, monkeypa
         result = await client.post(target, headers=admin, json=body)
         assert result.status_code == 200
         listing = await client.get(root, headers=admin)
-        assert "demo-token" not in listing.text and listing.json()[0]["sources"][0]["has_secret"]
+        assert "demo-token" not in listing.text and next(item for item in listing.json() if item["id"] == aid)["sources"][0]["has_secret"]
         assert "no-store" in listing.headers["cache-control"]
         assert (await client.post(target, headers=admin, json={**body, "url": "http://localhost/rows"})).status_code == 422
+        assert "deny" in await runtime.dispatch(uid, aid, "欠款合计", "data")
+        await grant_resources(sf, aid, result.json()["id"], [uid])
         answer = await runtime.dispatch(uid, aid, "欠款合计", "data")
         assert "8.00" in answer["answer"] and "120" not in answer["answer"]
         assert (await client.post(target + "/" + result.json()["id"] + "/remove", headers=member, json={"revision": 1})).status_code == 403
@@ -310,7 +325,7 @@ async def test_automatic_refresh_creates_draft_without_publishing(hr_data):
     aid = (await service.save_app(Application(name="人力系统", user_ids=[users["branch"]])))["id"]
     await service.save_source(aid, Source(kind="database", connection="system-hr", name="员工"))
     await service.refresh_catalogs()
-    entry = (await service.listing())[0]["sources"][0]
+    entry = next(x for x in await service.listing() if x["id"] != "hr")["sources"][0]
     assert entry["has_draft"] and not entry["published"]
     await service.refresh_catalogs()
-    assert (await service.listing())[0]["sources"][0]["revision"] == entry["revision"]
+    assert next(x for x in await service.listing() if x["id"] != "hr")["sources"][0]["revision"] == entry["revision"]

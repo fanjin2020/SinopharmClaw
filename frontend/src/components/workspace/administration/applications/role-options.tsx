@@ -1,33 +1,74 @@
-import type { Role } from "@/core/organization/directory";
+import type { Directory, Role } from "@/core/organization/directory";
 
 export function RoleOptions({
-  roles,
-  value,
+  directory,
+  role,
   onChange,
 }: {
-  roles: Role[];
-  value: string[];
-  onChange: (ids: string[]) => void;
+  directory: Directory;
+  role: Role;
+  onChange: (role: Role) => void;
 }) {
+  const items =
+    directory.resources?.filter((item) => item.app_id === role.app_id) ?? [];
   return (
-    <div className="flex flex-wrap gap-3 text-sm">
-      {roles.map((role) => (
-        <label key={role.id} className="flex items-center gap-1.5">
-          <input
-            type="checkbox"
-            checked={value.includes(role.id)}
-            onChange={(e) =>
-              onChange(
-                e.target.checked
-                  ? [...value, role.id]
-                  : value.filter((x) => x !== role.id),
-              )
-            }
-          />
-          {role.name}
-        </label>
-      ))}
-      {!roles.length && <span>请先在角色管理中添加业务角色</span>}
-    </div>
+    <fieldset className="space-y-2 rounded-xl border p-4 text-sm">
+      <legend className="px-1 font-semibold">可用业务数据</legend>
+      {role.app_id === "hr" && (
+        <>
+          <label className="flex gap-2">
+            <input
+              type="checkbox"
+              checked={role.people_access}
+              onChange={(e) =>
+                onChange({ ...role, people_access: e.target.checked })
+              }
+            />
+            人员明细与人员统计
+          </label>
+          <label className="flex gap-2">
+            <input
+              type="checkbox"
+              checked={role.payroll_access}
+              onChange={(e) =>
+                onChange({ ...role, payroll_access: e.target.checked })
+              }
+            />
+            薪资汇总与分析
+          </label>
+        </>
+      )}
+      {items.map(({ source_id, table_key, name }) => {
+        const match = (r: Role["resources"][number]) =>
+          r.source_id === source_id && r.table_key === table_key;
+        return (
+          <label key={source_id + "/" + table_key} className="flex gap-2">
+            <input
+              type="checkbox"
+              checked={role.resources.some(match)}
+              onChange={(e) =>
+                onChange({
+                  ...role,
+                  resources: e.target.checked
+                    ? [...role.resources, { source_id, table_key }]
+                    : role.resources.filter((v) => !match(v)),
+                })
+              }
+            />
+            <span>
+              {name}
+              {table_key && (
+                <small className="text-muted-foreground ml-2">
+                  {table_key}
+                </small>
+              )}
+            </span>
+          </label>
+        );
+      })}
+      <p className="text-muted-foreground text-xs leading-5">
+        这里只列出本应用已发布的业务表、网页和接口。涉及多表关联时，请同时授权关联路径上的表。公司范围沿用用户管理的配置。
+      </p>
+    </fieldset>
   );
 }

@@ -1,7 +1,8 @@
 """管理后台的公司范围智能体维护和 Token 用量，所有读取、保存都重新核对权限。"""
 
 from datetime import UTC, date, datetime, time, timedelta
-from uuid import UUID
+from typing import Literal
+from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -11,9 +12,13 @@ from sqlalchemy import func, select
 from app.gateway.auth.repositories.sqlite import SQLiteUserRepository
 from app.gateway.deps import get_user_repository
 from app.gateway.organization.management import managed_companies, managed_users, regional
-from app.gateway.routers.agents import _require_agents_api_enabled
-from app.gateway.routers.business_roles import _guard
+from app.gateway.persistent_writes import run_drained_write
+from app.gateway.routers.agents import _delete_agent_with_memory_cancel, _require_agents_api_enabled, _require_owned_agent_name
+from app.gateway.routers.business_roles import _guard, _role_guard
+from deerflow.config.agents_config import AgentDisplayName
+from deerflow.persistence.agents.grants import AgentGrantStore, InvalidGrantAccounts
 from deerflow.persistence.agents.model import AgentRow
+from deerflow.persistence.applications import app_agents, applications
 from deerflow.persistence.organization.administration import usage
 from deerflow.persistence.user.model import UserRow
 
@@ -22,7 +27,12 @@ BEIJING = ZoneInfo("Asia/Shanghai")
 
 
 def _agents(request):
-    statement = select(AgentRow, UserRow.email).join(UserRow, UserRow.id == AgentRow.user_id)
+    statement = (
+        select(AgentRow, UserRow.email, app_agents.c.app_id, applications.c.name, app_agents.c.all_members)
+        .join(UserRow, UserRow.id == AgentRow.user_id)
+        .outerjoin(app_agents, app_agents.c.agent_id == AgentRow.id)
+        .outerjoin(applications, applications.c.id == app_agents.c.app_id)
+    )
     if uid := regional(request):
         statement = statement.where(AgentRow.user_id.in_(managed_users(uid)))
     return statement
@@ -34,27 +44,127 @@ async def list_managed_agents(request: Request, repo: SQLiteUserRepository = Dep
     async with repo._sf() as session:
         rows = await session.execute(_agents(request).order_by(UserRow.email, AgentRow.name))
         return [
-            {"id": row.id, "owner": email, "display_name": row.config.get("display_name") or row.name, "description": row.config.get("description") or "", "soul": row.soul or "", "updated_at": row.updated_at.isoformat()}
-            for row, email in rows
+            {
+                "id": row.id,
+                "app_id": app_id,
+                "app_name": app_name,
+                "all_members": all_members,
+                "follow_up": row.config.get("database_follow_up_context", True),
+                "owner": email,
+                "display_name": row.config.get("display_name") or row.name,
+                "description": row.config.get("description") or "",
+                "soul": row.soul or "",
+                "updated_at": row.updated_at.isoformat(),
+            }
+            for row, email, app_id, app_name, all_members in rows
         ]
 
 
-class AgentEdit(BaseModel):
+class AgentBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    display_name: str = Field(min_length=1, max_length=120)
+    display_name: AgentDisplayName = Field(min_length=1)
     description: str = Field(max_length=4000)
     soul: str = Field(max_length=100000)
+    follow_up: bool = True
+
+
+class AgentEdit(AgentBody):
     updated_at: str
+
+
+class NewAgent(AgentBody):
+    app_id: str = Field(min_length=1, max_length=36)
+
+
+class GrantBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    app_id: str
+    revision: int
+    user_ids: list[UUID]
+    company_ids: list[UUID]
+    all_members: bool = False
+
+
+def _settings(body):
+    if not body.display_name.strip():
+        raise HTTPException(422, "请填写智能体名称")
+    return dict(display_name=body.display_name.strip(), description=body.description.strip(), database_follow_up_context=body.follow_up)
+
+
+@router.post("/agents", status_code=201, dependencies=[Depends(_role_guard)])
+async def new_agent(request: Request, body: NewAgent, repo: SQLiteUserRepository = Depends(get_user_repository)):
+    _require_agents_api_enabled()
+    uid = str(request.state.user.id)
+    key = uuid4().hex
+    name = "sc-" + key
+    config = _settings(body)
+    async with repo._sf.begin() as session:
+        # 同一事务创建智能体并归入应用。默认指定名单为空，绝不自动发布给全员。
+        await _bump(session, body.app_id)
+        session.add(AgentRow(id=key, name=name, user_id=uid, config=config, soul=body.soul))
+        await session.flush()
+        await session.execute(app_agents.insert().values(agent_id=key, app_id=body.app_id, all_members=False))
+    return {"id": key}
+
+
+async def _bump(db, aid, revision=None):
+    a = applications.c
+    stmt = applications.update().where(a.id == aid)
+    if revision is not None:
+        stmt = stmt.where(a.revision == revision)
+    if not (await db.execute(stmt.values(revision=a.revision + 1))).rowcount:
+        raise HTTPException(409, "应用不存在或已修改，请刷新")
+
+
+@router.put("/agents/{agent_id}/grants", dependencies=[Depends(_role_guard)])
+async def grant_agent(agent_id: UUID, body: GrantBody, repo: SQLiteUserRepository = Depends(get_user_repository)):
+    _require_agents_api_enabled()
+    async with repo._sf.begin() as db:
+        await _bump(db, body.app_id, body.revision)
+        agent = await db.scalar(select(AgentRow).where(AgentRow.id.in_([str(agent_id), agent_id.hex])).with_for_update())
+        if not agent:
+            raise HTTPException(404, "找不到智能体")
+        link = app_agents.c
+        old = await db.scalar(select(link.app_id).where(link.agent_id == agent.id))
+        if old and old != body.app_id:
+            raise HTTPException(409, "智能体已属于其他应用")
+        if old:
+            await db.execute(app_agents.update().where(link.agent_id == agent.id).values(all_members=body.all_members))
+        else:
+            await db.execute(app_agents.insert().values(agent_id=agent.id, app_id=body.app_id, all_members=body.all_members))
+        try:
+            users = sorted({str(v) for v in body.user_ids} - {agent.user_id})
+            await db.run_sync(AgentGrantStore.write_lists, agent.id, users, {str(v) for v in body.company_ids})
+        except InvalidGrantAccounts as exc:
+            raise HTTPException(422, str(exc)) from None
+    return {"success": True}
+
+
+@router.delete("/agents/{agent_id}", dependencies=[Depends(_role_guard)])
+async def delete_managed_agent(request: Request, agent_id: UUID, updated_at: str, repo: SQLiteUserRepository = Depends(get_user_repository)):
+    _require_agents_api_enabled()
+    async with repo._sf() as session:
+        record = (await session.execute(_agents(request).where(AgentRow.id.in_([str(agent_id), agent_id.hex])))).first()
+        if not record:
+            raise HTTPException(404, "智能体已不存在")
+        agent = record[0]
+        if agent.updated_at.isoformat() != updated_at:
+            raise HTTPException(409, "智能体已被修改，请重新确认")
+        _require_owned_agent_name(agent.name)
+        owner, name = agent.user_id, agent.name
+    # 与原智能体删除功能共用记忆清理。按稳定主键复核，防止同名重建时误删。
+    result = await run_drained_write("删除后台智能体", _delete_agent_with_memory_cancel, (), name, owner, agent.id)
+    if result != "deleted":
+        raise HTTPException(409, "智能体已变化，请刷新后再试")
+    return {"success": True}
 
 
 @router.put("/agents/{agent_id}")
 async def edit_managed_agent(request: Request, agent_id: UUID, body: AgentEdit, repo: SQLiteUserRepository = Depends(get_user_repository)):
     _require_agents_api_enabled()
-    if not body.display_name.strip():
-        raise HTTPException(422, "智能体名称不能为空")
     async with repo._sf.begin() as session:
         await repo._serialize_account_role_mutation(session)
-        result = await session.execute(_agents(request).where(AgentRow.id.in_([str(agent_id), agent_id.hex])).with_for_update())
+        result = await session.execute(_agents(request).where(AgentRow.id.in_([str(agent_id), agent_id.hex])).with_for_update(of=AgentRow))
         pair = result.first()
         if not pair:
             raise HTTPException(404, "智能体不存在或不在管理范围")
@@ -62,7 +172,7 @@ async def edit_managed_agent(request: Request, agent_id: UUID, body: AgentEdit, 
         if row.updated_at.isoformat() != body.updated_at:
             raise HTTPException(409, "智能体已被修改，请重新打开")
         # 管理接口不接受创建者、工具、密钥、数据源及账号授权字段。
-        row.config = {**row.config, "display_name": body.display_name.strip(), "description": body.description.strip()}
+        row.config = {**row.config, **_settings(body)}
         row.soul = body.soul
     return {"success": True}
 
@@ -73,7 +183,16 @@ def _utc(value: date):
 
 @router.get("/token-usage")
 async def token_usage(
-    request: Request, q: str = Query("", max_length=120), start: date | None = None, end: date | None = None, offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200), repo: SQLiteUserRepository = Depends(get_user_repository)
+    request: Request,
+    group_by: Literal["company", "account", "detail"] = "detail",
+    company_id: str | None = None,
+    user_id: str | None = None,
+    q: str = Query("", max_length=120),
+    start: date | None = None,
+    end: date | None = None,
+    offset: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=200),
+    repo: SQLiteUserRepository = Depends(get_user_repository),
 ):
     if end == date.max or (start and end and end < start):
         raise HTTPException(422, "请核对日期区间")
@@ -83,6 +202,9 @@ async def token_usage(
         # 使用发生时的公司快照，历史未知归属的记录仅系统管理员可见。
         scope = managed_companies(uid)
         where.append(t.company_id.in_(select(scope.c.id)))
+    for key, col in [(company_id, t.company_id), (user_id, t.user_id)]:
+        if key is not None:
+            where.append(col == key if key else col.is_(None))
     if start:
         where.append(t.created_at >= _utc(start))
     if end:
@@ -101,6 +223,19 @@ async def token_usage(
     details = select(usage, account.label("account_label")).select_from(source).where(*where).order_by(t.created_at.desc(), t.run_id.desc()).offset(offset).limit(limit)
     async with repo._sf() as session:
         totals = (await session.execute(summary)).mappings().one()
+        if group_by != "detail":
+            # 必须在公司和时间过滤之后、分页之前聚合，未采集归属的历史记录单独成组。
+            by_company = group_by == "company"
+            key = t.company_id if by_company else t.user_id
+            names = (
+                [func.max(t.company_name).label("company_name"), func.max(t.company_code).label("company_code")]
+                if by_company
+                else [func.max(account).label("account_label"), func.max(t.employee_name).label("employee_name"), func.count(func.distinct(t.company_id)).label("companies")]
+            )
+            groups = summary.add_columns(key, *names, func.max(t.created_at).label("last_used")).group_by(key).subquery()
+            total = await session.scalar(select(func.count()).select_from(groups))
+            page = select(groups).order_by(groups.c.total_tokens.desc(), groups.c[key.name]).offset(offset).limit(limit)
+            return {"summary": totals, "items": (await session.execute(page)).mappings().all(), "total": total}
         records = (await session.execute(details)).mappings().all()
         items = []
         for record in records:
@@ -110,4 +245,4 @@ async def token_usage(
                 if d:
                     entry[key] = (d if d.tzinfo else d.replace(tzinfo=UTC)).astimezone(BEIJING).isoformat()
             items.append(entry)
-        return {"summary": totals, "items": items}
+        return {"summary": totals, "items": items, "total": totals["records"]}

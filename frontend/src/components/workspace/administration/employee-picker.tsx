@@ -9,6 +9,8 @@ import {
   type Directory,
 } from "@/core/organization/directory";
 
+import { AccountApplications } from "./account-applications";
+
 export function EmployeePicker({
   directory,
   initial,
@@ -113,27 +115,7 @@ export function EmployeePicker({
           ? "员工查询失败，请重试。"
           : "仅显示前 40 条匹配结果。更换员工会重置原账号的公司范围。"}
       </p>
-      <fieldset className="flex flex-wrap gap-3">
-        <legend className="mb-1">业务角色（必选，可多选）</legend>
-        {directory.roles
-          .filter(
-            (role) =>
-              !directory.grantable_roles ||
-              directory.grantable_roles.includes(role.id) ||
-              initial?.role_ids.includes(role.id),
-          )
-          .map((r) => (
-            <label key={r.id} className="flex items-center gap-1">
-              <input
-                type="checkbox"
-                name="role_ids"
-                value={r.id}
-                defaultChecked={initial?.role_ids.includes(r.id) ?? false}
-              />
-              {r.name}
-            </label>
-          ))}
-      </fieldset>
+      <AccountApplications directory={directory} initial={initial} />
     </div>
   );
 }

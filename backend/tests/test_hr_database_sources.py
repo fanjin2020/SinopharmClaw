@@ -197,10 +197,17 @@ async def hr_data(tmp_path, monkeypatch):
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'hr.db'}")
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     monkeypatch.setattr(database, "get_session_factory", lambda: sessions)
+    from deerflow.persistence.agents.model import AgentRow
+    from deerflow.persistence.applications import TABLES, app_users
     from deerflow.persistence.organization.business import business_roles, employee_accounts, user_business_roles
     from deerflow.persistence.organization.payroll import payroll_records
+    from deerflow.persistence.organization.role_scope import role_apps, role_resources
 
     tables = [
+        *TABLES,
+        role_apps,
+        role_resources,
+        AgentRow.__table__,
         business_roles,
         employee_accounts,
         user_business_roles,
@@ -279,6 +286,7 @@ async def hr_data(tmp_path, monkeypatch):
                 rid = await session.scalar(select(personnel_records.c.record_id).where(personnel_records.c.psncode == code))
                 await session.execute(employee_accounts.insert().values(user_id=str(users[name].id), record_id=rid, psncode=code))
                 await session.execute(user_business_roles.insert().values(user_id=str(users[name].id), role_id="hr"))
+                await session.execute(app_users.insert().values(app_id="hr", user_id=str(users[name].id)))
         for user, code, include in (("admin", "61001", True), ("branch", "61003", False)):
             await save_account_grants(
                 str(users[user].id),

@@ -42,6 +42,8 @@ user-facing behavior and the relevant `AGENTS.md` for development changes.
 
 ### 账号授权与数据库智能体
 
+- 账号同时具备应用成员资格和该应用的角色才能查数据。角色管理独占资源授权，连接和字段字典不提供来源角色。回归执行 test_console_access.py，覆盖公司继承、分级管理员、跨应用拒绝、智能体维护与用量聚合。
+
 - 系统应用成员资格优先于智能体名单。公司分配不裁剪数据范围。任何新来源都要在网关校验角色和公司。变更后运行 test_business_apps.py 和 test_agent_account_grants.py。
 
 - 本人档案使用现有受限读取器和系统人力库。固定使用本轮登录账号、绑定的人员编码与记录主键及当前有效主职，不能按对话中的姓名或员工编码替换。模型只可选择 my_profile 概览，不能提交 section 或 month。本人月薪仅在明确本人问题和薪资授权同时满足时直答，禁止将结果自动作为后续模型输入。

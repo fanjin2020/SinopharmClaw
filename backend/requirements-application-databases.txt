@@ -1,0 +1,14 @@
+# 仅应用外接数据库时安装。可按目标库选择驱动，系统自带 SQLite 无须安装。
+# PostgreSQL 和开放相同连接协议的海量实例
+asyncpg==0.32.0
+# MySQL
+aiomysql==0.3.2
+PyMySQL==1.2.4
+# Oracle
+oracledb==26.2.0
+# 达梦，使用与 SQLAlchemy 2 配套的异步驱动
+dmSQLAlchemy==2.0.17
+dmAsync==1.0.0
+# 达梦异步连接池需显式安装此依赖
+async-timeout==5.0.1
+dmPython==2.6.1

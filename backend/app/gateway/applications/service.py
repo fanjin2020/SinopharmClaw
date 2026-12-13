@@ -11,15 +11,15 @@ from fastapi import HTTPException
 from starlette.concurrency import run_in_threadpool
 
 from app.gateway.applications import catalog
-from app.gateway.applications.contracts import Application, Knowledge, Source
+from app.gateway.applications.contracts import EXTERNAL_DATABASES, Application, Knowledge, Source
 from app.gateway.data_sources import database
 from deerflow.config.credentials_key import get_credentials_cipher
 from deerflow.persistence.agents.access_model import agent_account_grants
 from deerflow.persistence.agents.grants import AgentGrantStore
 from deerflow.persistence.agents.model import AgentRow
 from deerflow.persistence.applications import agent_companies, app_agents, app_companies, app_sources, app_users, applications, member_apps
-from deerflow.persistence.organization.business import business_roles
 from deerflow.persistence.organization.model import OrganizationUnitRow
+from deerflow.persistence.organization.role_scope import role_resources
 from deerflow.persistence.user.model import UserRow
 
 
@@ -51,6 +51,7 @@ async def listing():
                 continue
             config = dict(row["config"])
             config.pop("builtin_hr", None)
+            config.pop("role_ids", None)
             apps[row["app_id"]]["sources"].append({**config, **{k: row[k] for k in ("name", "id", "revision", "enabled", "kind")}, "has_secret": bool(row["secret"]), "has_draft": bool(row["draft"]), "published": bool(row["published"])})
         return list(apps.values())
 
@@ -113,18 +114,17 @@ async def _update(db, aid, sid, revision, **values):
 async def save_source(aid, body: Source, sid=None):
     key = sid or str(uuid4())
     config = body.model_dump(exclude={"kind", "name", "secret", "clear_secret", "enabled", "revision"})
-    if body.kind == "database" and body.connection != "postgresql":
+    if body.kind == "database" and body.connection not in EXTERNAL_DATABASES:
         await database.check_database_sources([body.connection])
     token = body.secret.get_secret_value() if body.secret else ""
     secret = await run_in_threadpool(lambda: get_credentials_cipher().encrypt_text(token)) if token else None
     async with database._session_factory()() as db, db.begin():
         if not await db.scalar(sa.select(applications.c.id).where(applications.c.id == aid)):
             raise ValueError("应用不存在")
-        await _check(db, business_roles.c.id, body.role_ids)
         old = await source_row(db, aid, sid) if sid else None
         previous = old["config"] if old else {}
         if previous.get("builtin_hr"):
-            # 首次升级的内置连接只存了必要信息。编辑名称或角色时不清空已审核字典。
+            # 首次升级的内置连接只存了必要信息。编辑名称或关键词时不清空已审核字典。
             defaults = Source(name=old["name"], kind="database", connection=previous["connection"])
             previous = {**defaults.model_dump(include=set(config)), **previous}
         if old and body.kind != old["kind"]:
@@ -135,14 +135,15 @@ async def save_source(aid, body: Source, sid=None):
             if not same:
                 raise ValueError("目标变更请重新输入密钥或明确清除密钥")
             secret = old["secret"]
-        if body.kind == "database" and body.connection == "postgresql" and not secret:
+        if body.kind == "database" and body.connection in EXTERNAL_DATABASES and not secret:
             raise ValueError("请填写数据库密码")
-        if body.kind == "database" and body.connection != "postgresql" and aid == "hr" and (not body.tables or previous.get("builtin_hr")):
+        if body.kind == "database" and body.connection not in EXTERNAL_DATABASES and aid == "hr" and (not body.tables or previous.get("builtin_hr")):
             config["builtin_hr"] = True
         values = dict(kind=body.kind, config=config, name=body.name, secret=secret, enabled=body.enabled)
         if sid:
             if any(previous.get(k) != config.get(k) for k in set(config) | set(previous) if k not in {"role_ids", "keywords"}) or token or body.clear_secret:
                 values.update(draft=None, published=None)
+                await db.execute(role_resources.delete().where(role_resources.c.source_id == sid))
             await _update(db, aid, sid, body.revision, **values)
         else:
             await db.execute(app_sources.insert().values(id=key, app_id=aid, **values))
@@ -160,6 +161,7 @@ async def learn(aid, sid, *, automatic=False):
         updates = {"draft": draft}
         if row["published"] and not catalog.compatible(row["published"], draft):
             updates["published"] = None
+            await db.execute(role_resources.delete().where(role_resources.c.source_id == sid))
         await _update(db, aid, sid, row["revision"], **updates)
     return {**draft, "revision": row["revision"] + 1}
 
@@ -170,7 +172,9 @@ async def publish(aid, sid, body: Knowledge):
         if not row["draft"] or body.revision != row["revision"]:
             conflict()
         checked = catalog.review(row["draft"], body)
-        await _check(db, business_roles.c.id, {role for t in checked["tables"].values() for role in t["role_ids"]})
+        # 取消发布的表不保留旧许可，重新开放前需由角色管理员复核。
+        enabled = [name for name, t in checked["tables"].items() if t["enabled"]]
+        await db.execute(role_resources.delete().where(role_resources.c.source_id == sid, role_resources.c.table_key.not_in(enabled)))
         await _update(db, aid, sid, body.revision, draft=checked, published=checked)
         return {"revision": body.revision + 1}
 
