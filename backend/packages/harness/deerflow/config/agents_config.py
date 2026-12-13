@@ -226,6 +226,7 @@ class AgentConfig(BaseModel):
 
     # 由分配授权查询填入，用于定位智能体创建者选定的技能，不参与配置序列化。
     _assigned_owner_id: str | None = PrivateAttr(default=None)
+    _application_id: str | None = PrivateAttr(default=None)
 
     name: str
     display_name: AgentDisplayName | None = None
@@ -429,7 +430,18 @@ def load_runnable_agent_config(name: str | None, *, user_id: str | None = None) 
     if agent_id:
         config, _ = _load_assigned_definition(agent_id, user_id)
         return config
-    return load_agent_config(name, user_id=user_id)
+    config = load_agent_config(name, user_id=user_id)
+    if config and name:
+        from deerflow.persistence.agents import get_agent_grant_store
+
+        store = get_agent_grant_store()
+        if store:
+            bindings = store.owner_apps(user_id or get_effective_user_id())
+            if name in bindings:
+                if not bindings[name]:
+                    raise AssignedAgentUnavailable("当前账号没有该系统应用的使用权限")
+                return store.for_app(config, bindings[name])
+    return config
 
 
 def load_runnable_agent_soul(name: str | None, *, user_id: str | None = None) -> str | None:

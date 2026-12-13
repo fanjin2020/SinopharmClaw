@@ -20,6 +20,8 @@ import {
   directoryApi,
 } from "@/core/organization/directory";
 
+import { CompanyPermissionsDialog } from "../capabilities/company-permissions-dialog";
+
 import { AdministrationHeading } from "./administration-heading";
 import { CompanyTree } from "./company-tree";
 import { CreateUserDialog } from "./create-user-dialog";
@@ -42,6 +44,7 @@ export function UserManagement() {
 }
 
 function UserAccountList({ viewerId }: { viewerId: string }) {
+  const { user } = useAuth();
   const { t } = useI18n();
   const text = t.administration.users;
   const client = useQueryClient();
@@ -115,7 +118,7 @@ function UserAccountList({ viewerId }: { viewerId: string }) {
             {directory.data?.units.find((x) => x.id === company)?.name}
           </h3>
         )}
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             onClick={() => {
               setTarget(undefined);
@@ -124,6 +127,7 @@ function UserAccountList({ viewerId }: { viewerId: string }) {
           >
             {text.add}
           </Button>
+          {user?.system_role === "admin" && <CompanyPermissionsDialog />}
           <Button
             variant="outline"
             disabled={users.isFetching}

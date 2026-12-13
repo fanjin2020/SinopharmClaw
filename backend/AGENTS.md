@@ -42,6 +42,8 @@ user-facing behavior and the relevant `AGENTS.md` for development changes.
 
 ### 账号授权与数据库智能体
 
+- 系统应用成员资格优先于智能体名单。公司分配不裁剪数据范围。任何新来源都要在网关校验角色和公司。变更后运行 test_business_apps.py 和 test_agent_account_grants.py。
+
 - 本人档案使用现有受限读取器和系统人力库。固定使用本轮登录账号、绑定的人员编码与记录主键及当前有效主职，不能按对话中的姓名或员工编码替换。模型只可选择 my_profile 概览，不能提交 section 或 month。本人月薪仅在明确本人问题和薪资授权同时满足时直答，禁止将结果自动作为后续模型输入。
 - 调整本人问答后运行 test_employee_questions.py、test_hr_database_sources.py 和 test_hr_routing.py，核对撤权、同名员工、无权限的下级公司及切换话题。
 - 账号角色和启停状态的组合变更通过 `update_account_access` 一次提交。在同一事务内检查是否还有其他在用管理员。

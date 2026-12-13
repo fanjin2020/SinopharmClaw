@@ -2102,8 +2102,25 @@ def _prepare_hr_database_reader(agent_reference: str, user_id: str):
         options = getattr(agent, "database_capabilities", None)
         if options is not None and not options.data_query:
             return {"error": "当前智能体已关闭数据查询"}
-        return await query_hr_database(user_id, getattr(agent, "database_source_ids", []), query)
+        from app.gateway.applications.runtime import hr_sources
 
+        sources = await hr_sources(user_id, getattr(agent, "_application_id", None))
+        if not sources:
+            return {"error": "当前智能体未获授权使用此应用的人力查询，请检查应用归属、成员和角色。"}
+        return await query_hr_database(user_id, sources, query)
+
+    async def route(text, kind, personal):
+        from app.gateway.applications.runtime import NO_APP, dispatch
+
+        try:
+            agent = await _load_scope_agent_config(assistant_id=agent_reference, user_id=user_id)
+        except HTTPException:
+            return {"deny": NO_APP}
+        if not agent or not agent.database_capabilities.data_query:
+            return {"deny": "智能体已关闭数据查询。"}
+        return await dispatch(user_id, getattr(agent, "_application_id", None), text, kind, personal)
+
+    read.application_route = route
     return read
 
 

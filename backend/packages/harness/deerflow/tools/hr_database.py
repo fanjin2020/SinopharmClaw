@@ -358,9 +358,9 @@ class HRDatabaseHistoryMiddleware(AgentMiddleware):
         policy = self._capabilities
         lines = ["我是国药云智的智能助手。"]
         if policy.data_query and tools:
-            lines.append("我可以在您获授权的范围内查询公司、部门和人员，按条件做统计分析。")
+            lines.append("我可以按当前应用、业务角色和公司权限查询已发布的指标，支持计数、分布、合计和平均值。")
             if self._reader:
-                lines.append("绑定系统人力库后，您可以问“介绍我的个人基本信息”“我的学历呢”或“我的同事有多少人”。薪酬查询还需薪资角色。")
+                lines.append("在人力应用中，您可以问“介绍我的个人基本信息”“我的学历呢”或“我的同事有多少人”。薪酬查询还需薪资角色。")
         if policy.general_chat:
             lines.append("我也可以解释业务口径、回答一般问题和改写文字。")
         if self._skill_documents:
@@ -600,11 +600,46 @@ class HRDatabaseHistoryMiddleware(AgentMiddleware):
         current, turn, data = prepared
         return self._finish(handler(current), turn, data)
 
+    async def _general_only(self, request, handler, text, reason):
+        """没有应用权限时仅发送当前问题，不携带技能、历史答案、工具或业务元数据。"""
+        notice = (reason + " 本次未查询企业数据。") if reason else ""
+        if not self._capabilities.general_chat:
+            return self._reply(notice or "此智能体已关闭普通问答。")
+        instruction = "仅回答一般知识，不能查询或推断内部数据，不得虚构实际数值、员工资料或下载链接。若问题需要企业数据，只说明通用方法和所需条件。"
+        model = request.model
+        if isinstance(model, BaseChatModel):
+            model = model.model_copy(update={"disable_streaming": True})
+        try:
+            answer = await handler(request.override(model=model, tools=[], messages=[HumanMessage(content=text)], system_message=SystemMessage(content=instruction)))
+        except Exception:
+            if notice:
+                return self._reply(notice)
+            raise
+        if isinstance(answer, ModelResponse) and answer.result:
+            msg = answer.result[-1]
+            if isinstance(msg, AIMessage) and msg.text and not msg.tool_calls and not msg.invalid_tool_calls:
+                content = (notice + "\n\n以下为通用说明。\n\n" if notice else "") + msg.text
+                return ModelResponse(result=[msg.model_copy(update={"content": content})])
+        return self._reply(notice or "当前无法提供通用回答。")
+
     @override
     async def awrap_model_call(self, request: ModelRequest, handler: Callable[[ModelRequest], Awaitable[ModelResponse]]) -> ModelCallResult:
         prepared = self._prepare(request)
         if isinstance(prepared, ModelResponse):
             return prepared
+        # 路由器只来自网关在本轮注入的受信读取器。任何工具调用仍须再次授权。
+        route = getattr(self._reader, "__dict__", {}).get("application_route")
+        if route and self._capabilities.data_query and request.tools:
+            last = next(i for i in range(len(request.messages) - 1, -1, -1) if is_real_user_message(request.messages[i]))
+            if not any(isinstance(m, (AIMessage, ToolMessage)) for m in request.messages[last + 1 :]):
+                msg = request.messages[last]
+                text = get_original_user_content_text(msg.content, msg.additional_kwargs)
+                section = prepared.section if isinstance(prepared, HRDatabaseQuery) else None
+                decision = await route(text, "personal" if section else prepared[1].kind, section)
+                if decision:
+                    if "answer" in decision:
+                        return ModelResponse(result=[AIMessage(content=decision["answer"], additional_kwargs={"personal_profile": True})])
+                    return await self._general_only(request, handler, text, decision.get("deny"))
         if isinstance(prepared, HRDatabaseQuery):
             result = await self._reader(prepared)
             return ModelResponse(result=[AIMessage(content=render_personal(result), additional_kwargs={"personal_profile": True})])

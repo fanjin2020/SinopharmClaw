@@ -107,6 +107,8 @@ class AgentAccountSelection(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     user_ids: list[UUID]
+    company_ids: list[UUID] | None = None
+    all_members: bool | None = None
 
 
 class AgentCreateRequest(BaseModel):
@@ -397,7 +399,12 @@ async def list_agents(request: Request) -> AgentsListResponse:
         # 文件和数据库读取放到工作线程，避免阻塞网关。
         agents = list_custom_agents(user_id=user_id)
         grants = get_agent_grant_store()
-        responses = [_agent_config_to_response(agent, include_soul=True, user_id=user_id, can_assign=can_manage and grants is not None) for agent in agents]
+        bindings = grants.owner_apps(user_id) if grants else {}
+        responses = [
+            _agent_config_to_response(grants.for_app(agent, bindings.get(agent.name)) if grants else agent, include_soul=True, user_id=user_id, can_assign=can_manage and grants is not None)
+            for agent in agents
+            if agent.name not in bindings or bindings[agent.name]
+        ]
         if grants is not None:
             catalogs: dict[str, dict[str, Skill]] = {}
             responses.extend(_assigned_response(agent, request, catalogs) for agent in grants.list_assigned(user_id))
@@ -475,30 +482,33 @@ def _grant_store() -> AgentGrantStore:
     return store
 
 
-@router.get("/agents/{name}/assignments", response_model=AgentAccountSelection, summary="查看智能体分配名单")
+@router.get("/agents/{name}/assignments", response_model=AgentAccountSelection, response_model_exclude_none=True, summary="查看智能体分配名单")
 @require_permission("agents", "read")
 async def get_agent_assignments(name: str, request: Request) -> AgentAccountSelection:
     await _require_grant_manager(request, name)
     owner_id = get_effective_user_id()
 
-    def _read() -> list[str]:
-        return _grant_store().recipients(owner_id, name)
+    def _read():
+        return _grant_store().selection(owner_id, name)
 
     try:
         accounts = await asyncio.to_thread(_read)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from None
-    return AgentAccountSelection(user_ids=accounts)
+    return AgentAccountSelection(**accounts)
 
 
-@router.put("/agents/{name}/assignments", response_model=AgentAccountSelection, summary="保存智能体分配名单")
+@router.put("/agents/{name}/assignments", response_model=AgentAccountSelection, response_model_exclude_none=True, summary="保存智能体分配名单")
 @require_permission("agents", "write")
 async def set_agent_assignments(name: str, body: AgentAccountSelection, request: Request) -> AgentAccountSelection:
     await _require_grant_manager(request, name)
     owner_id = get_effective_user_id()
 
-    def _save() -> list[str]:
-        return _grant_store().replace_recipients(owner_id, name, {str(user_id) for user_id in body.user_ids})
+    def _save():
+        store = _grant_store()
+        companies = {str(cid) for cid in body.company_ids} if body.company_ids is not None else None
+        store.replace_recipients(owner_id, name, {str(uid) for uid in body.user_ids}, companies, body.all_members)
+        return store.selection(owner_id, name)
 
     try:
         accounts = await run_drained_write("保存智能体分配名单", _save, (FileNotFoundError, InvalidGrantAccounts, HTTPException))
@@ -506,7 +516,7 @@ async def set_agent_assignments(name: str, body: AgentAccountSelection, request:
         raise HTTPException(status_code=404, detail=str(exc)) from None
     except InvalidGrantAccounts as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
-    return AgentAccountSelection(user_ids=accounts)
+    return AgentAccountSelection(**accounts)
 
 
 @router.post(
@@ -622,7 +632,7 @@ async def get_agent(name: str, request: Request) -> AgentResponse:
         if assigned_agent_id(name):
             agent_cfg = load_runnable_agent_config(name, user_id=user_id)
             return _assigned_response(agent_cfg, request, {})
-        agent_cfg = load_agent_config(name, user_id=user_id)
+        agent_cfg = load_runnable_agent_config(name, user_id=user_id)
         can_assign = can_manage and get_agent_grant_store() is not None
         return _agent_config_to_response(agent_cfg, include_soul=True, user_id=user_id, can_assign=can_assign)
 
@@ -697,14 +707,7 @@ async def update_agent(name: str, body: AgentUpdateRequest, request: Request) ->
     name = _normalize_agent_name(name)
     user_id = get_effective_user_id()
     if "database_source_ids" in body.model_fields_set:
-        from app.gateway.data_sources.database import DatabaseSourceError, check_database_sources
-        from app.gateway.routers.database_sources import require_database_source_admin
-
-        await require_database_source_admin(request)
-        try:
-            await check_database_sources(body.database_source_ids or [])
-        except DatabaseSourceError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from None
+        raise HTTPException(status_code=422, detail="数据源已由系统应用管理统一维护，请在管理后台关联应用。")
 
     try:
         agent_cfg = await asyncio.to_thread(load_agent_config, name, user_id=user_id)
@@ -769,8 +772,6 @@ async def update_agent(name: str, body: AgentUpdateRequest, request: Request) ->
 
             if "mcp_plugins" in fields_set:
                 updated["mcp_plugins"] = body.mcp_plugins
-            if "database_source_ids" in fields_set:
-                updated["database_source_ids"] = list(dict.fromkeys(body.database_source_ids or []))
             if "database_capabilities" in fields_set:
                 updated["database_capabilities"] = body.database_capabilities.model_dump()
             if "database_follow_up_context" in fields_set:

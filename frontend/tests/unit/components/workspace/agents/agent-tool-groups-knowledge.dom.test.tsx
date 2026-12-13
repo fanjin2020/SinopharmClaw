@@ -100,18 +100,15 @@ async function saveRequest() {
 }
 
 describe("数据库智能体的对话上下文", () => {
-  it("重新绑定数据源时同步提交当前显示的追问选项", async () => {
+  it("系统管理员从智能体进入应用管理，不能直接改数据库", async () => {
     rs.mocked(useAuth).mockReturnValue({
       user: { id: "admin", system_role: "admin" },
     } as ReturnType<typeof useAuth>);
     renderSettings({ ...agent, database_source_ids: [] });
-    fireEvent.click(
-      await screen.findByRole("checkbox", { name: "人力数据库" }),
-    );
-    expect(await saveRequest()).toMatchObject({
-      database_source_ids: ["system-hr"],
-      database_follow_up_context: true,
-    });
+    const link = await screen.findByRole("link", { name: "配置应用与数据源" });
+    expect(link.getAttribute("href")).toBe("/workspace/admin/applications");
+    expect(screen.queryByRole("checkbox", { name: "人力数据库" })).toBeNull();
+    expect(await saveRequest()).not.toHaveProperty("database_source_ids");
   });
 
   it("按智能体保存调度与导出选项，不改动现有绑定", async () => {

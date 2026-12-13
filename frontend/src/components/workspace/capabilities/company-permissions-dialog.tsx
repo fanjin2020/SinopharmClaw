@@ -101,6 +101,8 @@ function CompanyGrantEditor({ accountId }: { accountId: string }) {
     mutationFn: (next: CompanyGrant[]) => saveCompanyGrants(accountId, next),
     onSuccess: (next) => {
       cache.setQueryData(queryKey, next);
+      void cache.invalidateQueries({ queryKey: ["agents"] });
+      void cache.invalidateQueries({ queryKey: ["organization"] });
       setEdits(null);
       toast.success(t.dataSources.grantsSaved);
     },

@@ -11,7 +11,6 @@ import {
 } from "@/core/data-sources/api";
 import { useI18n } from "@/core/i18n/hooks";
 
-import { CompanyPermissionsDialog } from "./company-permissions-dialog";
 import { DatabaseSourceDialog } from "./database-source-dialog";
 
 export function DatabaseSourceGallery({ query }: { query: string }) {
@@ -41,7 +40,6 @@ export function DatabaseSourceGallery({ query }: { query: string }) {
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2">
         <DatabaseSourceDialog systemSource={systemSource} />
-        <CompanyPermissionsDialog />
       </div>
       {sources.error && (
         <p role="alert" className="text-destructive text-sm">

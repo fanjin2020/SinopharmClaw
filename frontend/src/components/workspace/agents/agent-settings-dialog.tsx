@@ -120,9 +120,7 @@ export function AgentSettingsDialog({
     agent.mcp_plugins ?? null,
   );
   const [skills, setSkills] = useState<string[] | null>(agent.skills ?? null);
-  const [databaseSources, setDatabaseSources] = useState(
-    initialSelections.databaseSources,
-  );
+  const databaseSources = initialSelections.databaseSources;
   const [capabilities, setCapabilities] = useState(
     initialSelections.capabilities,
   );
@@ -261,12 +259,6 @@ export function AgentSettingsDialog({
             mcp_plugins: plugins,
           }),
           ...(!sameSelection(skills, initialSelections.skills) && { skills }),
-          ...(!sameSelection(
-            databaseSources,
-            initialSelections.databaseSources,
-          ) && {
-            database_source_ids: databaseSources,
-          }),
           ...(databaseSources.length > 0 &&
             (initialSelections.databaseSources.length === 0 ||
               databaseFollowUpContext !==
@@ -325,10 +317,7 @@ export function AgentSettingsDialog({
         </DialogHeader>
 
         <div className="min-h-0 min-w-0 space-y-4 overflow-y-auto overscroll-contain px-1 py-1">
-          <AgentDatabaseSources
-            value={databaseSources}
-            onChange={setDatabaseSources}
-          />
+          <AgentDatabaseSources value={databaseSources} />
           {databaseSources.length > 0 && (
             <fieldset className="space-y-2 rounded-md border p-3">
               <legend className="px-1 text-sm font-medium">

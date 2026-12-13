@@ -12,6 +12,7 @@ export const ADMIN_PAGES = {
   users: "/workspace/admin/users",
   roles: "/workspace/admin/roles",
   agents: "/workspace/admin/agents",
+  applications: "/workspace/admin/applications",
   tokens: "/workspace/admin/tokens",
   context: "/workspace/admin/context",
 } as const;

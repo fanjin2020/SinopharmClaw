@@ -151,28 +151,32 @@ export async function deleteAgent(name: string): Promise<void> {
   if (!res.ok) throw new Error(`Failed to delete agent: ${res.statusText}`);
 }
 
+export type AgentAudience = {
+  user_ids: string[];
+  company_ids?: string[];
+  all_members?: boolean;
+};
 async function requestAgentAssignments(
   name: string,
   init: RequestInit,
-): Promise<string[]> {
+): Promise<AgentAudience> {
   const res = await fetch(
     `${getBackendBaseURL()}/api/agents/${encodeURIComponent(name)}/assignments`,
     init,
   );
   if (!res.ok) await throwGatewayApiError(res, "智能体分配请求失败");
-  const result = (await res.json()) as { user_ids: string[] };
-  return result.user_ids;
+  return (await res.json()) as AgentAudience;
 }
 
 export function loadAgentAssignments(name: string, signal?: AbortSignal) {
   return requestAgentAssignments(name, { signal });
 }
 
-export function saveAgentAssignments(name: string, userIds: string[]) {
+export function saveAgentAssignments(name: string, audience: AgentAudience) {
   return requestAgentAssignments(name, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ user_ids: userIds }),
+    body: JSON.stringify(audience),
   });
 }
 

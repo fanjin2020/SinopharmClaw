@@ -119,7 +119,11 @@ export function CompanyTree({
         onChange={(e) => setQuery(e.target.value)}
         placeholder="名称或编码"
       />
-      <button className="my-2 text-sm font-medium" onClick={() => onSelect("")}>
+      <button
+        type="button"
+        className="my-2 text-sm font-medium"
+        onClick={() => onSelect("")}
+      >
         全部组织
       </button>
       {query.trim() && !matches.size ? (

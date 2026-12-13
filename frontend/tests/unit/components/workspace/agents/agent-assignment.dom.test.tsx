@@ -17,6 +17,33 @@ rs.mock("@/core/agents", () => ({
   loadAgentAssignments: rs.fn(),
   saveAgentAssignments: rs.fn(),
 }));
+rs.mock("@/core/organization/directory", () => ({
+  useDirectory: () => ({
+    data: {
+      units: [
+        {
+          id: "a",
+          kind: "company",
+          name: "北方公司",
+          code: "10",
+          active: true,
+        },
+        {
+          id: "b",
+          parent_id: "a",
+          kind: "company",
+          name: "华东公司",
+          code: "11",
+          active: true,
+        },
+      ],
+      accounts: {
+        lead: { company_id: "b", psnname: "张华" },
+        sibling: { company_id: "a" },
+      },
+    },
+  }),
+}));
 rs.mock("@/core/auth/admin-users", () => ({ loadAdminUsers: rs.fn() }));
 rs.mock("@/core/auth/AuthProvider", () => ({
   useAuth: () => ({ user: { id: "owner" } }),
@@ -39,8 +66,8 @@ test("按邮箱查找账号后可以替换智能体分配名单", async () => {
   };
   const other = { ...member, id: "other", email: "other@example.com" };
   rs.mocked(loadAdminUsers).mockResolvedValue([owner, member, other]);
-  rs.mocked(loadAgentAssignments).mockResolvedValue([other.id]);
-  rs.mocked(saveAgentAssignments).mockResolvedValue([member.id]);
+  rs.mocked(loadAgentAssignments).mockResolvedValue({ user_ids: [other.id] });
+  rs.mocked(saveAgentAssignments).mockResolvedValue({ user_ids: [member.id] });
   const onClose = rs.fn();
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -62,7 +89,7 @@ test("按邮箱查找账号后可以替换智能体分配名单", async () => {
   const dialog = within(await screen.findByRole("dialog"));
   const search = await dialog.findByRole("searchbox", { name: text.search });
   expect(dialog.queryByRole("checkbox", { name: owner.email })).toBeNull();
-  const previouslyAssigned = dialog.getByRole("checkbox", {
+  const previouslyAssigned = await dialog.findByRole("checkbox", {
     name: other.email,
   });
   expect(previouslyAssigned).toHaveProperty("checked", true);
@@ -72,5 +99,60 @@ test("按邮箱查找账号后可以替换智能体分配名单", async () => {
   fireEvent.click(dialog.getByRole("checkbox", { name: member.email }));
   fireEvent.click(dialog.getByRole("button", { name: enUS.common.save }));
   await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
-  expect(saveAgentAssignments).toHaveBeenCalledWith("hr", [member.id]);
+  expect(saveAgentAssignments).toHaveBeenCalledWith("hr", {
+    user_ids: [member.id],
+  });
+});
+
+test("按公司树批量选中当前公司的分级管理员，保留独立账号和公司两种授权", async () => {
+  rs.mocked(loadAdminUsers).mockResolvedValue(
+    ["lead", "sibling", "member"].map((id) => ({
+      id,
+      email: id + "@example.com",
+      system_role: id === "member" ? "user" : "regional_admin",
+      needs_setup: false,
+    })),
+  );
+  rs.mocked(loadAgentAssignments).mockResolvedValue({
+    user_ids: ["member"],
+    all_members: false,
+  });
+  rs.mocked(saveAgentAssignments).mockResolvedValue({
+    user_ids: ["member", "lead"],
+    company_ids: ["b"],
+    all_members: false,
+  });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const close = rs.fn();
+  render(
+    <QueryClientProvider client={client}>
+      <AgentAssignmentDialog
+        agent={{
+          name: "hr",
+          description: "",
+          model: null,
+          tool_groups: [],
+          skills: [],
+        }}
+        onClose={close}
+      />
+    </QueryClientProvider>,
+  );
+  const panel = within(await screen.findByRole("dialog"));
+  fireEvent.click(await panel.findByRole("button", { name: "华东公司" }));
+  fireEvent.click(
+    await panel.findByRole("button", { name: "批量选管理员（1）" }),
+  );
+  fireEvent.click(
+    panel.getByRole("checkbox", { name: /动态授权给有 华东公司/ }),
+  );
+  fireEvent.click(panel.getByRole("button", { name: enUS.common.save }));
+  await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+  expect(saveAgentAssignments).toHaveBeenLastCalledWith("hr", {
+    user_ids: ["member", "lead"],
+    company_ids: ["b"],
+    all_members: false,
+  });
 });

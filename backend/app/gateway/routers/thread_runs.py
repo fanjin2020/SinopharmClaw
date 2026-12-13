@@ -1559,7 +1559,11 @@ async def export_answer_report(thread_id: ThreadId, request: Request, message_id
     profile = None
     # 三种导出共用已授权回答的同一份快照，不因切换文件格式而重新查库。
     if agent and agent.database_source_ids and agent.database_capabilities.data_query:
-        profile = await _answer_profile(get_run_event_store(request), thread_id, row, user_id, agent.database_source_ids)
+        from app.gateway.applications.runtime import hr_sources
+
+        aid = getattr(agent, "_application_id", None)
+        sources = await hr_sources(str(user_id), aid) if aid else agent.database_source_ids
+        profile = await _answer_profile(get_run_event_store(request), thread_id, row, user_id, sources)
     try:
         payload = await asyncio.to_thread(render_report, content, format, profile=profile)
     except ValueError as exc:

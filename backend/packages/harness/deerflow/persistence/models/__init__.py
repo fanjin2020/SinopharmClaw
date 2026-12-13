@@ -16,6 +16,7 @@ there is no matching entity directory.
 
 from deerflow.persistence.agents.access_model import agent_account_grants
 from deerflow.persistence.agents.model import AgentRow
+from deerflow.persistence.applications import TABLES as application_tables
 from deerflow.persistence.channel_connections.model import (
     ChannelConnectionRow,
     ChannelConversationRow,
@@ -59,6 +60,7 @@ __all__ = [
     "ExtensionExecutionLeaseRow",
     "AgentRow",
     "agent_account_grants",
+    "application_tables",
     "ChannelConnectionRow",
     "ChannelConversationRow",
     "ChannelCredentialRow",

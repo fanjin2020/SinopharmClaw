@@ -936,7 +936,14 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
                 set_subagent_batch_submitter(batch_service)
                 app.state.subagent_batches_available = True
 
-        yield
+        from app.gateway.applications.service import watch_catalogs
+
+        monitor = asyncio.create_task(watch_catalogs(), name="application-catalogs")
+        try:
+            yield
+        finally:
+            monitor.cancel()
+            await asyncio.gather(monitor, return_exceptions=True)
 
         await _shutdown_startup_trash_sweep(app)
         try:
@@ -1337,13 +1344,14 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
     # 行政用户管理(名单+角色分配。 RFC )#4063/#3462)2个缺口。
     # 只有在启用了认证时才注册——表面没有意义
     # (而守卫无法到达),没有经过认证的呼叫者。
-    from app.gateway.routers import admin_users, business_roles, management, organization
+    from app.gateway.routers import admin_users, applications, business_roles, management, organization
 
     app.include_router(admin_users.router)
     app.include_router(business_roles.router)
     app.include_router(management.router)
     app.include_router(organization.router)
     app.include_router(database_sources.router)
+    app.include_router(applications.router)
 
     # MCP API 安装在 /api/mcp
     app.include_router(capabilities.router)

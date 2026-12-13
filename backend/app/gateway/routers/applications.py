@@ -1,0 +1,102 @@
+"""系统管理员配置应用，应用成员只通过当前智能体使用受限读取器。"""
+
+import asyncio
+
+from fastapi import APIRouter, Depends, HTTPException, Response
+from sqlalchemy.exc import IntegrityError
+
+from app.gateway.applications import catalog, execute, service
+from app.gateway.applications.contracts import Application, Knowledge, Source, Version
+from app.gateway.data_sources import database
+from app.gateway.routers.database_sources import require_database_source_admin
+from app.gateway.sensitive_input import SensitiveInputRoute
+from deerflow.persistence.applications import app_sources
+
+
+async def _private(response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+
+
+router = APIRouter(prefix="/api/v1/admin/applications", tags=["系统应用管理"], dependencies=[Depends(require_database_source_admin), Depends(_private)], route_class=SensitiveInputRoute)
+
+
+async def _run(operation):
+    try:
+        async with asyncio.timeout(30):
+            return await operation
+    except HTTPException:
+        raise
+    except IntegrityError:
+        raise HTTPException(409, "名称已使用，或智能体已经属于其他应用") from None
+    except (ValueError, database.DatabaseSourceError) as exc:
+        message = str(exc) if type(exc) in (ValueError, database.DatabaseSourceError) and len(str(exc)) <= 90 else "请检查连接或字段配置"
+        raise HTTPException(422, message) from None
+    except Exception:
+        # 驱动异常可能包含主机、连接串或响应文本，不能返回给客户端。
+        raise HTTPException(422, "操作失败，请核查数据源、只读权限和配置版本。") from None
+
+
+@router.get("")
+async def list_apps():
+    return await _run(service.listing())
+
+
+@router.post("")
+async def create_app(body: Application):
+    return await _run(service.save_app(body))
+
+
+@router.put("/{aid}")
+async def update_app(aid: str, body: Application):
+    return await _run(service.save_app(body, aid))
+
+
+@router.post("/{aid}/sources")
+async def create_source(aid: str, body: Source):
+    return await _run(service.save_source(aid, body))
+
+
+@router.put("/{aid}/sources/{sid}")
+async def update_source(aid: str, sid: str, body: Source):
+    return await _run(service.save_source(aid, body, sid))
+
+
+@router.post("/{aid}/sources/{sid}/remove")
+async def remove_source(aid: str, sid: str, body: Version):
+    async with database._session_factory()() as db, db.begin():
+        if not (await db.execute(app_sources.delete().where(app_sources.c.app_id == aid, app_sources.c.id == sid, app_sources.c.revision == body.revision))).rowcount:
+            service.conflict()
+    return {"removed": True}
+
+
+@router.post("/{aid}/sources/{sid}/verify")
+async def verify_source(aid: str, sid: str):
+    async with database._session_factory()() as db:
+        row = await service.source_row(db, aid, sid)
+
+    async def check():
+        if row["kind"] == "database":
+            result = await catalog.discover(row)
+            return {"message": f"连接成功，识别到 {len(result['tables'])} 张业务表或视图"}
+        if not await execute._fetch(row):
+            raise ValueError("来源返回空内容")
+        return {"message": "连接成功，未保存响应正文"}
+
+    return await _run(check())
+
+
+@router.post("/{aid}/sources/{sid}/learn")
+async def learn_source(aid: str, sid: str):
+    return await _run(service.learn(aid, sid))
+
+
+@router.get("/{aid}/sources/{sid}/knowledge")
+async def draft(aid: str, sid: str):
+    async with database._session_factory()() as db:
+        row = await service.source_row(db, aid, sid)
+        return {**(row["draft"] or {}), "revision": row["revision"]}
+
+
+@router.put("/{aid}/sources/{sid}/knowledge")
+async def publish(aid: str, sid: str, body: Knowledge):
+    return await _run(service.publish(aid, sid, body))

@@ -2,6 +2,7 @@
 
 import {
   Building2,
+  PanelsTopLeft,
   Network,
   UsersRound,
   Workflow,
@@ -50,6 +51,11 @@ export function AdministrationLayout({
     },
     { href: ADMIN_PAGES.users, label: text.users.title, icon: UsersRound },
     { href: ADMIN_PAGES.roles, label: "角色管理", icon: ShieldCheck },
+    {
+      href: ADMIN_PAGES.applications,
+      label: "系统应用管理",
+      icon: PanelsTopLeft,
+    },
     { href: ADMIN_PAGES.agents, label: "智能体管理", icon: Bot },
     { href: ADMIN_PAGES.tokens, label: "Token 管理", icon: ChartColumn },
     { href: ADMIN_PAGES.context, label: "聊天上下文", icon: MessagesSquare },
