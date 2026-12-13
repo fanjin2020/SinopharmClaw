@@ -1202,6 +1202,10 @@ async def _require_run_visible_to_scope(run_id: str, thread_id: str, request: Re
     state = getattr(request, "state", None)
     user = getattr(state, "user", None)
     if getattr(user, "system_role", None) != INTERNAL_SYSTEM_ROLE:
+        from app.gateway.organization.result_scope import authorize_history
+
+        if request.method == "GET":
+            await authorize_history(thread_id, getattr(user, "id", None), run_id=run_id)
         return
     if await _thread_ownership_established(request, thread_id):
         return
@@ -1551,8 +1555,13 @@ async def export_answer_report(thread_id: ThreadId, request: Request, message_id
         raise HTTPException(status_code=409, detail="仅支持导出已完成的回答")
     # 分享的智能体需要按使用者身份重新解析，撤销分配或关闭格式后，旧链接也应失效。
     agent = await _load_scope_agent_config(assistant_id=record.assistant_id, user_id=user_id or record.user_id)
+    from app.gateway.organization.result_scope import authorize_history
+
+    await authorize_history(thread_id, user_id or record.user_id, run_id=run_id, required=bool((user_id or record.user_id) and agent and agent.database_source_ids))
     if agent and agent.database_source_ids and format not in agent.database_capabilities.export_formats:
         raise HTTPException(status_code=403, detail="智能体未开放此格式")
+    if _message_additional_kwargs(row["content"]).get("export_allowed") is False:
+        raise HTTPException(403, "当前指标未获得导出权限")
     content = visible_text(_message_content(row["content"]))
     if not content or _message_additional_kwargs(row["content"]).get("report_download"):
         raise HTTPException(status_code=422, detail="此回答没有可导出正文")
@@ -1571,6 +1580,8 @@ async def export_answer_report(thread_id: ThreadId, request: Request, message_id
     except Exception as exc:
         logger.warning("报告生成失败，格式=%s，异常类型=%s", format, type(exc).__name__)
         raise HTTPException(status_code=500, detail="文件生成失败，请检查字体和文件组件") from exc
+    # 生成大文件期间也可能被撤权，发送字节前再次核验同一份原始业务范围。
+    await authorize_history(thread_id, user_id or record.user_id, run_id=run_id, required=bool((user_id or record.user_id) and agent and agent.database_source_ids), export=True)
     return Response(
         content=payload,
         media_type=MEDIA_TYPES[format],
@@ -1598,6 +1609,9 @@ async def list_thread_messages(
     # 运行的查询，事件存储扫描和转弯注射进行范围测算。
     user_id = await _run_scope_user_id(request, thread_id)
     run_mgr = get_run_manager(request)
+    from app.gateway.organization.result_scope import authorize_history
+
+    await authorize_history(thread_id, user_id)
     hidden_run_ids = await _default_history_hidden_run_ids(run_mgr, thread_id, user_id=user_id)
     messages, _ = await _scan_visible_thread_messages(
         thread_id,
@@ -1735,6 +1749,9 @@ async def list_thread_messages_page(
         raise HTTPException(status_code=422, detail="after_seq is not supported by this backward-only endpoint")
 
     user_id = await _run_scope_user_id(request, thread_id)
+    from app.gateway.organization.result_scope import authorize_history
+
+    await authorize_history(thread_id, user_id)
     rows, has_more = await _scan_thread_message_page(
         thread_id,
         limit=limit,

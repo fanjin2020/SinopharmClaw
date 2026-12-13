@@ -970,7 +970,7 @@ async def delete_agent(name: str, request: Request) -> None:
     logger.info(f"Deleted agent '{name}'")
 
 
-def _delete_agent_with_memory_cancel(name: str, user_id: str | None, expected_id: str | None = None) -> AgentDeleteOutcome:
+def _delete_agent_with_memory_cancel(name: str, user_id: str | None, expected_id: str | None = None, expected_time=None) -> AgentDeleteOutcome:
     """Cancel buffered memory, delete the agent, then cancel again on success.
 
     Runs entirely in a worker thread so blocking store/memory/config I/O stays
@@ -985,7 +985,7 @@ def _delete_agent_with_memory_cancel(name: str, user_id: str | None, expected_id
 
         if not isinstance(store, SqlAgentStore):
             return "missing"
-        outcome = store.delete(name, user_id=user_id, expected_id=expected_id)
+        outcome = store.delete(name, user_id=user_id, expected_id=expected_id, expected_time=expected_time)
     else:
         outcome = store.delete(name, user_id=user_id)
     if outcome == "deleted":

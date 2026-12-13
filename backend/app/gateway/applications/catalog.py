@@ -8,6 +8,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.gateway.applications.connectors import independent
 from app.gateway.applications.contracts import EXTERNAL_DATABASES
+from app.gateway.applications.targets import check_target
 from app.gateway.data_sources import database
 from app.gateway.data_sources.query import PERSONNEL_FIELD_LABELS
 from deerflow.config.credentials_key import get_credentials_cipher
@@ -29,10 +30,12 @@ async def connection(row):
             yield await db.connection(), None
         return
     if cfg["connection"] in EXTERNAL_DATABASES:
+        check_target(row["app_id"], cfg)
         async with independent(cfg, row["name"], await credential(row)) as handle:
             yield handle
         return
     _, profile = await database.load_external_source(cfg["connection"])
+    check_target(row["app_id"], dict(host=profile.host, port=profile.port, tls=profile.tls))
     async with database.external_read_connection(profile) as conn:
         yield conn, profile.db_schema
 
@@ -61,7 +64,7 @@ def _scan(conn, names, schema, previous, system):
             label = PERSONNEL_FIELD_LABELS.get(key, key) if system and name == "personnel_records" else key
             f = dict(type=dtype, numeric=isinstance(c["type"], (sa.Integer, sa.Numeric, sa.Float)), unique=key in unique, label=(c.get("comment") or label)[:100], aliases="", enabled=False)
             if prev.get("type") == dtype:
-                f.update({k: prev[k] for k in ("label", "aliases", "enabled")})
+                f.update({k: prev[k] for k in ("label", "aliases", "enabled", "definition", "unit", "owner", "sensitive", "minimum", "calculation", "time_key", "grain", "example") if k in prev})
             fields[key] = f
         suggested = next((k for k in ("company_unit_id", "company_code", "company_id", "org_code") if k in fields), "")
         if system and name == "organization_units":
@@ -74,6 +77,8 @@ def _scan(conn, names, schema, previous, system):
             target = fk["referred_table"]
             if target in names and fk.get("referred_schema") in (None, schema) and len(fk["constrained_columns"]) == 1:
                 links.add((name, fk["constrained_columns"][0], target, fk["referred_columns"][0]))
+    observed = set(links)
+    previous_kind = {_edges(r): r.get("origin", "manual") for r in previous.get("relations", [])}
     prior = {_edges(r): r["enabled"] for r in previous.get("relations", [])}
     # 仅生成候选，同名列或者来源库的外键本身不构成上线许可。
     if system and {"personnel_records", "organization_units"} <= names:
@@ -89,7 +94,11 @@ def _scan(conn, names, schema, previous, system):
     for a, x, b, y in sorted(links | prior.keys()):
         if x not in tables.get(a, {}).get("fields", {}) or not tables.get(b, {}).get("fields", {}).get(y, {}).get("unique"):
             continue
-        rel.append(dict(left=a, column=x, right=b, target=y, enabled=prior.get((a, x, b, y), False)))
+        edge = (a, x, b, y)
+        if previous_kind.get(edge) == "foreign" and edge not in observed:
+            continue
+        origin = "foreign" if edge in observed else ("suggested" if edge in links else "manual")
+        rel.append(dict(left=a, column=x, right=b, target=y, origin=origin, enabled=prior.get(edge, False)))
     return dict(tables=tables, relations=rel, scanned_at=datetime.now(UTC).isoformat())
 
 
@@ -114,8 +123,27 @@ async def discover(row):
         return await conn.run_sync(_scan, names, schema, row["draft"] or {}, system)
 
 
+def fresh_enough(row):
+    """外库发布字典须定期复核，超过三次日检周期不得继续沿用。"""
+    if row["kind"] != "database" or row["config"].get("connection") == "system-hr" or not row["published"]:
+        return True
+    from datetime import timedelta
+
+    try:
+        checked = datetime.fromisoformat(row["published"]["scanned_at"])
+        return timedelta() <= datetime.now(UTC) - checked <= timedelta(hours=72)
+    except (TypeError, ValueError, KeyError):
+        return False
+
+
 def compatible(published, fresh):
+    current = {_edges(r) for r in fresh.get("relations", []) if r.get("enabled")}
+    if any(r.get("enabled") and _edges(r) not in current for r in published.get("relations", [])):
+        return False
     for name, t in published["tables"].items():
+        candidate = fresh["tables"].get(name, {})
+        if t.get("enabled") and any(candidate.get(k) != t.get(k) for k in ("company_key", "mode")):
+            return False
         fields = fresh["tables"].get(name, {}).get("fields", {})
         for key, old in t["fields"].items():
             if key not in fields or any(fields[key][k] != old[k] for k in ("type", "unique")):
@@ -167,6 +195,17 @@ def review(draft, body):
             if not isinstance(item, dict):
                 raise ValueError("字段配置错误")
             field.update(label=str(item.get("label", "")).strip()[:100], aliases=str(item.get("aliases", "")).strip()[:300], enabled=item.get("enabled") is True)
+            for attr, limit in (("definition", 500), ("unit", 50), ("owner", 80), ("grain", 100), ("example", 200), ("time_key", 255)):
+                field[attr] = str(item.get(attr, "")).strip()[:limit]
+            field["sensitive"] = item.get("sensitive") is True
+            minimum = item.get("minimum", 1)
+            if type(minimum) is not int or not 1 <= minimum <= 10000:
+                raise ValueError("最小样本数应为 1 至 10000 的整数")
+            field["minimum"] = max(2 if field["sensitive"] else 1, minimum)
+            calc = item.get("calculation", "自动")
+            if calc not in ("自动", "记录数", "非空数", "去重数", "合计", "平均值", "分布", "最大值", "最小值") or field["time_key"] and field["time_key"] not in table["fields"]:
+                raise ValueError("请核对指标口径和时间字段")
+            field["calculation"] = calc
             if field["enabled"] and not field["label"]:
                 raise ValueError("请确认启用字段的业务含义")
     rel = []
@@ -178,7 +217,8 @@ def review(draft, body):
         if (a, x, b, y) in seen:
             raise ValueError("该关联已存在")
         seen.add((a, x, b, y))
-        rel.append(dict(left=a, column=x, right=b, target=y, enabled=item.get("enabled") is True))
+        origin = next((r.get("origin", "manual") for r in draft["relations"] if _edges(r) == (a, x, b, y)), "manual")
+        rel.append(dict(left=a, column=x, right=b, target=y, origin=origin, enabled=item.get("enabled") is True))
     data["relations"] = rel
     active = False
     for name, t in tables.items():

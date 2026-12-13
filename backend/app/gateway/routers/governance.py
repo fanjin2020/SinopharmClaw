@@ -1,0 +1,154 @@
+"""有效权限、变更审计和费用结算。仅挂载在管理后台的管理员会话路由下。"""
+
+from uuid import UUID
+
+import sqlalchemy as sa
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from sqlalchemy.exc import IntegrityError
+
+from app.gateway.auth.repositories.sqlite import SQLiteUserRepository
+from app.gateway.deps import get_user_repository
+from app.gateway.organization import billing
+from app.gateway.organization.controls import audit, operator
+from app.gateway.organization.management import check_account, managed_companies, regional
+from app.gateway.routers.business_roles import _role_guard
+from deerflow.persistence.agents.access_model import agent_account_grants
+from deerflow.persistence.agents.model import AgentRow
+from deerflow.persistence.applications import agent_companies, app_agents, app_companies, app_users, applications, company_ids, member_apps
+from deerflow.persistence.governance import audit_events, calls, prices, statements
+from deerflow.persistence.organization.business import business_roles
+from deerflow.persistence.organization.employment import employment_ok
+from deerflow.persistence.organization.model import OrganizationUnitRow as Unit
+from deerflow.persistence.organization.role_scope import assigned_roles
+from deerflow.persistence.user.model import UserRow
+
+router = APIRouter()
+system = [Depends(_role_guard)]
+
+
+@router.get("/organization-impact/{unit_id}", dependencies=system)
+async def organization_impact(unit_id: UUID, active: bool, parent: str = Query("", max_length=255), repo: SQLiteUserRepository = Depends(get_user_repository)):
+    from app.gateway.organization.impact import preview
+
+    async with repo._sf() as db:
+        return await preview(db, str(unit_id), parent.strip(), active)
+
+
+@router.get("/effective/{user_id}")
+async def effective(user_id: UUID, request: Request, repo: SQLiteUserRepository = Depends(get_user_repository)):
+    uid = str(user_id)
+    manager = regional(request)
+    async with repo._sf() as db:
+        await check_account(db, manager, uid)
+        row = await db.get(UserRow, uid)
+        if not row:
+            raise HTTPException(404, "账号不存在")
+        active = not row.disabled and bool(await db.scalar(sa.select(employment_ok(uid))))
+        scope = company_ids(uid)
+        allowed = member_apps(uid)
+        if manager:
+            tree = managed_companies(manager)
+            scope = scope.where(scope.selected_columns.id.in_(sa.select(tree.c.id)))
+            allowed = allowed.where(applications.c.id.in_(member_apps(manager)))
+        companies = (await db.execute(sa.select(Unit.code, Unit.name).where(Unit.id.in_(scope)).order_by(Unit.code))).mappings().all()
+        items = []
+        if active:
+            for aid, name in await db.execute(sa.select(applications.c.id, applications.c.name).where(applications.c.id.in_(allowed)).order_by(applications.c.name)):
+                direct = await db.scalar(sa.select(app_users.c.app_id).where(app_users.c.app_id == aid, app_users.c.user_id == uid))
+                inherited = await db.scalar(sa.select(app_companies.c.app_id).where(app_companies.c.app_id == aid, app_companies.c.company_unit_id.in_(scope)).limit(1))
+                if not direct and not inherited:
+                    continue
+                roles = list(await db.scalars(sa.select(business_roles.c.name).where(business_roles.c.id.in_(assigned_roles(uid, aid)))))
+                link = app_agents.c
+                assigned = sa.select(agent_account_grants.c.agent_id).where(agent_account_grants.c.user_id == uid)
+                grouped = sa.select(agent_companies.c.agent_id).where(agent_companies.c.company_unit_id.in_(scope))
+                agents = (
+                    sa.select(AgentRow.name, AgentRow.config)
+                    .join(app_agents, link.agent_id == AgentRow.id)
+                    .where(link.app_id == aid, sa.or_(AgentRow.user_id == uid, link.all_members.is_(True), AgentRow.id.in_(assigned), AgentRow.id.in_(grouped)))
+                )
+                if manager:
+                    from app.gateway.organization.management import managed_users
+
+                    agents = agents.where(AgentRow.user_id.in_(managed_users(manager)))
+                metrics = []
+                if not manager:
+                    # 显示经逐跳表授权与列用途过滤的结果。不为解释权限而执行任何业务查询。
+                    from app.gateway.applications import catalog, runtime
+                    from app.gateway.data_sources.payroll import business_access
+
+                    _, _, sources = await runtime._policy(db, uid, aid)
+                    # 按应用只复核一次人事、薪酬角色，不随字段数量重复查库。
+                    people_allowed = await business_access(db, uid) if aid == "hr" else None
+                    salary_allowed = await business_access(db, uid, payroll=True) if aid == "hr" else None
+                    for src in sources:
+                        pub = src.get("published") or {}
+                        if not pub or not catalog.fresh_enough(src):
+                            continue
+                        for (table, col), actions in sorted(src["columns"].items()):
+                            item = pub["tables"].get(table, {})
+                            field = item.get("fields", {}).get(col, {})
+                            if not actions or not item.get("enabled") or not field.get("enabled"):
+                                continue
+                            _, path = catalog.scope_path(pub["tables"], pub["relations"], table)
+                            chain = {table, *[edge["right"] for edge in path]}
+                            if not chain <= src["permissions"]:
+                                continue
+                            if src["config"].get("connection") == "system-hr":
+                                if people_allowed is None:
+                                    people_allowed = await business_access(db, uid)
+                                    salary_allowed = await business_access(db, uid, payroll=True)
+                                if "personnel_records" in chain and not people_allowed:
+                                    continue
+                                if "payroll_records" in chain and not salary_allowed:
+                                    continue
+                            metrics.append(dict(source=src["name"], name=field["label"], actions=sorted(actions), minimum=field.get("minimum", 1)))
+                items.append(
+                    dict(app=name, metrics=metrics, source="直接与公司继承" if direct and inherited else "直接授权" if direct else "公司继承", roles=roles, agents=[cfg.get("display_name") or key for key, cfg in await db.execute(agents)])
+                )
+        return dict(active=active, companies=companies if active else [], applications=items, partial=bool(manager))
+
+
+@router.get("/audit", dependencies=system)
+async def events(q: str = Query("", max_length=100), offset: int = Query(0, ge=0), repo: SQLiteUserRepository = Depends(get_user_repository)):
+    a = audit_events.c
+    stmt = sa.select(audit_events).order_by(a.created_at.desc(), a.id.desc()).offset(offset).limit(50)
+    if q.strip():
+        stmt = stmt.where(sa.or_(*(x.contains(q.strip(), autoescape=True) for x in (a.actor, a.target, a.action))))
+    async with repo._sf() as db:
+        return (await db.execute(stmt)).mappings().all()
+
+
+@router.get("/billing/calls/{run_id}", dependencies=system)
+async def model_calls(run_id: str, repo: SQLiteUserRepository = Depends(get_user_repository)):
+    async with repo._sf() as db:
+        return (await db.execute(sa.select(calls).where(calls.c.run_id == run_id).order_by(calls.c.created_at))).mappings().all()
+
+
+@router.get("/billing", dependencies=system)
+async def monthly(month: str = Query(pattern=billing.MONTH), repo: SQLiteUserRepository = Depends(get_user_repository)):
+    async with repo._sf() as db:
+        return await billing.statement(db, month)
+
+
+@router.post("/billing/prices", dependencies=system)
+async def set_price(body: billing.Tariff, repo: SQLiteUserRepository = Depends(get_user_repository)):
+    try:
+        async with repo._sf.begin() as db:
+            await repo._serialize_account_role_mutation(db)
+            if await db.scalar(sa.select(statements.c.month).where(statements.c.month >= body.month).limit(1)):
+                raise HTTPException(409, "不能更改已关账月份或之前的费率")
+            await db.execute(prices.insert().values(**body.model_dump()))
+            await audit(db, "登记费率", body.model, 费率=body.model_dump(mode="json"))
+    except IntegrityError:
+        raise HTTPException(409, "该模型当月已登记费率，请勿重复录入") from None
+    return {"success": True}
+
+
+@router.post("/billing/close", dependencies=system)
+async def settle(month: str = Query(pattern=billing.MONTH), repo: SQLiteUserRepository = Depends(get_user_repository)):
+    async with repo._sf.begin() as db:
+        await repo._serialize_account_role_mutation(db)
+        report = await billing.close_month(db, month, operator.get())
+        await audit(db, "月度关账", month, 金额=report["total"], 运行数=report["records"])
+        return report

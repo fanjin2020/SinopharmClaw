@@ -39,6 +39,10 @@ export function CreateUserDialog({
   const { user } = useAuth();
   const emailId = useId();
   const passwordId = useId();
+  // 锁定打开弹框时的授权与版本，后台刷新不能替用户确认并发修改。
+  const [initial] = useState(() =>
+    target ? directory.accounts[target.id] : undefined,
+  );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -57,11 +61,17 @@ export function CreateUserDialog({
     try {
       const company = form.get("company_id");
       const role = form.get("system_role");
+      const validUntil = form.get("valid_until");
       const assignment = {
         ...(typeof role === "string" ? { system_role: role } : {}),
         company_id: typeof company === "string" ? company : "",
         record_id: Number(form.get("record_id")),
-        include_descendants: form.has("include_descendants"),
+        include_descendants: form.get("scope_action") === "tree",
+        scope_action: form.get("scope_action") ?? "keep",
+        ...(typeof validUntil === "string" && validUntil
+          ? { valid_until: validUntil }
+          : {}),
+        revision: initial?.revision ?? 0,
         app_ids: form
           .getAll("app_ids")
           .filter((item): item is string => typeof item === "string"),
@@ -179,7 +189,7 @@ export function CreateUserDialog({
             )}
             <EmployeePicker
               directory={directory}
-              initial={target ? directory.accounts[target.id] : undefined}
+              initial={initial}
               companyId={companyId}
             />
           </fieldset>

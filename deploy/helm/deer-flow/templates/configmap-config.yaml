@@ -7,4 +7,13 @@ metadata:
     {{- include "deer-flow.labels" . | nindent 4 }}
 data:
   config.yaml: |
+{{- if .Values.production.enabled }}
+{{- $config := fromYaml .Values.config }}
+{{- if hasKey $config "Error" }}{{ fail "生产配置不是有效的 YAML" }}{{ end }}
+{{- if not $config.sandbox }}{{ fail "生产环境必须明确配置沙箱" }}{{ end }}
+{{- $_ := set $config.sandbox "image" (include "sc.image" (dict "root" . "name" "sandbox")) }}
+{{- if $config.sandbox.allow_host_bash }}{{ fail "生产环境禁止启用宿主命令" }}{{ end }}
+{{ toYaml $config | indent 4 }}
+{{- else }}
 {{ .Values.config | default "" | indent 4 }}
+{{- end }}

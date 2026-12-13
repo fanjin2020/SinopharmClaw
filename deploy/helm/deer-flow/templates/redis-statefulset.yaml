@@ -37,7 +37,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: redis
-          image: "{{ .Values.redis.image.repository }}:{{ .Values.redis.image.tag }}"
+          image: {{ if .Values.production.enabled }}{{ include "sc.image" (dict "root" . "name" "redis") | quote }}{{ else }}"{{ .Values.redis.image.repository }}:{{ .Values.redis.image.tag }}"{{ end }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           securityContext:
             allowPrivilegeEscalation: false

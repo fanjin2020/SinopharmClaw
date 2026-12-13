@@ -210,6 +210,8 @@ test("the admin creates a local account and the directory refreshes", async () =
       company_id: "c1",
       record_id: 8,
       include_descendants: false,
+      scope_action: "company",
+      revision: 0,
       app_ids: ["hr"],
       role_ids: ["hr"],
     },

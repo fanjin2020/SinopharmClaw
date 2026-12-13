@@ -120,29 +120,19 @@ def test_register_rejected_before_the_account_is_created(client):
     assert resp.status_code == 201
 
 
-def test_registration_defaults_to_allowed():
-    """The default must stay True — this change is meant to add an opt-in, not flip behaviour.
-
-    Flipping the default would silently close self-registration on every existing
-    deployment that never sets the key.
-    """
-    assert LocalAuthConfig().allow_registration is True
-    assert AuthAppConfig().local.allow_registration is True
+def test_registration_closed_by_default():
+    assert LocalAuthConfig().allow_registration is False
+    assert AuthAppConfig().local.allow_registration is False
 
 
-def test_gate_falls_back_to_open_when_config_is_absent(monkeypatch):
-    """No config.yaml → the pre-gate default (open), not a 500.
-
-    Bare-app contexts never load a config file. Before this gate, /register and
-    /setup-status did not read the app config at all; the fallback keeps that true.
-    """
+def test_gate_closed_when_config_is_absent(monkeypatch):
     from app.gateway.routers import auth as auth_router
 
     def _raise() -> None:
         raise FileNotFoundError("`config.yaml` file not found in the project root")
 
     monkeypatch.setattr("deerflow.config.app_config.get_app_config", _raise)
-    assert auth_router._local_registration_enabled() is True
+    assert auth_router._local_registration_enabled() is False
 
 
 @pytest.mark.parametrize("allowed", [True, False])

@@ -6,6 +6,10 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
+  BillingPanel,
+  CallDetail,
+} from "@/components/workspace/administration/billing-panel";
+import {
   UsageGroups,
   type UsageView,
   type UsageGroup,
@@ -110,6 +114,7 @@ export default function TokenUsage() {
           按每次运行归集模型用量，时间为北京时间。历史记录未采集的登录地址和任职信息保留为空。模型未返回用量时，不能据此认定实际消耗为零。
         </p>
       </header>
+      {user?.system_role === "admin" && <BillingPanel viewer={user.id} />}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="bg-muted inline-flex rounded-lg p-1">
           {(
@@ -258,6 +263,9 @@ export default function TokenUsage() {
                         </td>
                         <td>
                           {item.model_name ?? "默认模型"}
+                          {user?.system_role === "admin" && (
+                            <CallDetail id={item.run_id} viewer={user.id} />
+                          )}
                           <small>{item.llm_call_count} 次</small>
                           {Object.keys(item.token_usage_by_model ?? {}).length >
                             0 && (

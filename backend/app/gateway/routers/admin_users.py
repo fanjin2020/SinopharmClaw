@@ -18,7 +18,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import IntegrityError
 
@@ -85,7 +85,10 @@ async def create_user_account(request: Request, body: CreateUserAccount, reposit
             await check_assignment(session, regional(request), body.assignment)
             await repository._insert_user(session, user)
             try:
-                await bind_employee(session, str(user.id), body.assignment)
+                from app.gateway.organization.controls import actor
+
+                await actor(request)
+                await bind_employee(session, str(user.id), body.assignment, creating=True)
             except ValueError as exc:
                 raise HTTPException(422, str(exc)) from None
     except IntegrityError:
@@ -102,9 +105,18 @@ router.add_api_route("", create_user_account, methods=["POST"], status_code=stat
 
 
 @router.get("")
-async def list_users(request: Request, repository: SQLiteUserRepository = Depends(get_user_repository)) -> list[UserResponse]:
+async def list_users(request: Request, repository: SQLiteUserRepository = Depends(get_user_repository), company: str = "", offset: int = Query(0, ge=0), limit: int | None = Query(None, ge=1, le=201)) -> list[UserResponse]:
     """List all users with their system role (admin-only)."""
     await require_manager(request, detail="admin user listing requires an admin credential")
+    if isinstance(limit, int):
+        from sqlalchemy import select
+
+        from app.gateway.organization.accounts import page_users
+
+        ids = page_users(regional(request), company, offset, limit)
+        async with repository._sf() as db:
+            rows = await db.scalars(select(UserRow).where(UserRow.id.in_(ids.subquery().select())).order_by(UserRow.created_at, UserRow.id))
+            return [_to_response(row) for row in rows]
     if uid := regional(request):
         from sqlalchemy import select
 
@@ -132,6 +144,9 @@ async def update_user_account(
     so a deployment cannot lock itself out of management.
     """
     await require_manager(request, detail="account updates require an admin credential")
+    from app.gateway.organization.controls import actor, advance, audit
+
+    await actor(request)
 
     if update.system_role is None and update.disabled is None:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="nothing to update: provide system_role and/or disabled")
@@ -148,6 +163,8 @@ async def update_user_account(
             if row.disabled != update.disabled:
                 row.disabled = update.disabled
                 row.token_version += 1
+                await advance(session, "user/" + str(user_id))
+                await audit(session, "账号启停", user_id, 停用=update.disabled)
             return _to_response(row)
     if update.system_role is not None:
         assignable = assignable_role_names()
@@ -179,7 +196,11 @@ async def delete_user_account(request: Request, user_id: UUID, repository: SQLit
         async with repository._sf.begin() as session:
             await repository._serialize_account_role_mutation(session)
             await check_account(session, regional(request), str(user_id))
+            from app.gateway.organization.controls import actor, audit
+
+            await actor(request)
             await remove_account(session, str(user_id))
+            await audit(session, "删除用户", str(user_id))
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from None
     except IntegrityError:

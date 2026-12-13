@@ -59,8 +59,11 @@ async function request(
   return response.json();
 }
 
-export const loadAdminUsers = (signal?: AbortSignal): Promise<AdminUser[]> =>
-  request("", "GET", undefined, signal).then((data) =>
+export const loadAdminUsers = (
+  signal?: AbortSignal,
+  params = "",
+): Promise<AdminUser[]> =>
+  request(params, "GET", undefined, signal).then((data) =>
     adminUserArraySchema.parse(data),
   );
 

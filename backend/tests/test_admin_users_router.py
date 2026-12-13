@@ -174,9 +174,14 @@ def test_admin_creates_local_user_without_switching_session(monkeypatch, tmp_pat
     assert client.get(prefix + "/employees", params={"company_id": company, "q": "TEST"}).json()[0]["psncode"] == "TEST91"
     role = {"name": "薪资复核", "payroll_access": True}
     key = client.post(prefix + "/roles", json=role).json()["id"]
+    current = client.get(prefix).json()
+    role["revision"] = next(r["revision"] for r in current["roles"] if r["id"] == key)
     assert client.put(prefix + "/roles/" + key, json={**role, "name": "薪资审阅"}).status_code == 200
+    assert client.put(prefix + "/roles/" + key, json=role).status_code == 409
     edit = {"email": "changed@example.com", **body["assignment"], "role_ids": [key]}
+    edit["revision"] = current["accounts"][str(new_user.id)]["revision"]
     assert client.put(prefix + f"/accounts/{new_user.id}", json=edit).status_code == 200
+    assert client.put(prefix + f"/accounts/{new_user.id}", json=edit).status_code == 409
     assert client.delete(prefix + "/roles/" + key).status_code == 409
     assert client.get(prefix).json()["accounts"][str(new_user.id)]["role_ids"] == [key]
     target = f"/api/v1/admin/users/{new_user.id}"
@@ -184,7 +189,7 @@ def test_admin_creates_local_user_without_switching_session(monkeypatch, tmp_pat
     assert client.patch(target, json={"disabled": True}).status_code == 200
     assert client.delete(target).status_code == 200
     assert asyncio.run(repo.get_user_by_id(str(new_user.id))) is None
-    assert client.delete(prefix + "/roles/" + key).status_code == 200
+    assert client.delete(prefix + "/roles/" + key, params={"revision": role["revision"] + 1}).status_code == 200
 
 
 def test_admin_create_user_rejects_bad_input_without_echoing_password(monkeypatch):

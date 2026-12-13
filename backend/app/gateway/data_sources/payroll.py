@@ -5,6 +5,7 @@ from decimal import Decimal
 from sqlalchemy import and_, distinct, func, select
 
 from deerflow.persistence.organization.business import business_roles, employee_accounts, user_business_roles
+from deerflow.persistence.organization.employment import employment_ok
 from deerflow.persistence.organization.payroll import DEDUCTIONS, MONEY, payroll_records
 from deerflow.persistence.organization.personnel import personnel_records
 from deerflow.persistence.organization.role_scope import assigned_roles
@@ -14,7 +15,7 @@ from deerflow.persistence.user.model import UserRow
 async def business_access(session, user_id: str, *, payroll: bool = False) -> bool:
     """存量账号沿用已有人员访问权。薪酬还要求绑定员工，仅显式授权的管理员可在待绑定时访问。"""
     a, links, roles = employee_accounts.c, user_business_roles.c, business_roles.c
-    valid = select(UserRow.id).where(UserRow.id == user_id, UserRow.disabled.is_(False))
+    valid = select(UserRow.id).where(UserRow.id == user_id, UserRow.disabled.is_(False), employment_ok(user_id))
     bound = select(a.user_id).where(a.user_id == user_id).exists()
     access = (
         select(links.user_id).join(business_roles, roles.id == links.role_id).where(links.user_id == user_id, links.role_id.in_(assigned_roles(user_id, "hr")), (roles.payroll_access if payroll else roles.people_access).is_(True)).exists()

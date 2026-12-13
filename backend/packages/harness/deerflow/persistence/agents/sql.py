@@ -205,12 +205,14 @@ class SqlAgentStore(AgentStore):
         if soul is not None:
             row.soul = soul
 
-    def delete(self, name: str, *, user_id: str | None = None, expected_id: str | None = None) -> AgentDeleteOutcome:
+    def delete(self, name: str, *, user_id: str | None = None, expected_id: str | None = None, expected_time: datetime | None = None) -> AgentDeleteOutcome:
         effective_user = user_id or get_effective_user_id()
         with self._Session() as session:
             stmt = delete(AgentRow).where(AgentRow.user_id == effective_user, AgentRow.name == name.lower())
             if expected_id is not None:
                 stmt = stmt.where(AgentRow.id == expected_id)
+            if expected_time is not None:
+                stmt = stmt.where(AgentRow.updated_at == expected_time)
             result = session.execute(stmt)
             session.commit()
             row_deleted = result.rowcount > 0

@@ -213,8 +213,12 @@ def _prepare_owner_bound_conversation_reader(
             source = await thread_store.get(thread_id, user_id=user_id)
             if source is None or source.get("user_id") != user_id:
                 return None
+            from app.gateway.organization.result_scope import authorize_history
+
+            await authorize_history(thread_id, user_id)
             rows, has_more = await read_visible_message_page(event_store=event_store, run_manager=run_manager, thread_id=thread_id, user_id=user_id, **scan)
-            # 存储收益后重新检查所有者( 包括读取时删除);
+            await authorize_history(thread_id, user_id)
+            # 读取后再次检查归属，避免与删除及撤权并发。
             # 已过时的本地事件种子不得重开被删除的源。
             source = await thread_store.get(thread_id, user_id=user_id)
             if source is None or source.get("user_id") != user_id:

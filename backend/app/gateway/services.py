@@ -2087,7 +2087,7 @@ async def _load_scope_agent_config(
         ) from exc
 
 
-def _prepare_hr_database_reader(agent_reference: str, user_id: str):
+def _prepare_hr_database_reader(agent_reference: str, user_id: str, thread_id: str | None = None):
     """为实际使用账号绑定查询，并在每次取数前复核账号和智能体。"""
     from app.gateway.data_sources.query import query_hr_database
 
@@ -2107,9 +2107,17 @@ def _prepare_hr_database_reader(agent_reference: str, user_id: str):
         sources = await hr_sources(user_id, getattr(agent, "_application_id", None))
         if not sources:
             return {"error": "当前智能体未获授权使用此应用的人力查询，请检查应用归属、成员和角色。"}
-        return await query_hr_database(user_id, sources, query)
+        result = await query_hr_database(user_id, sources, query)
+        if thread_id:
+            from app.gateway.organization.result_scope import authorize_history
 
-    async def route(text, kind, personal):
+            try:
+                await authorize_history(thread_id, user_id, required=True)
+            except HTTPException:
+                return {"error": "查询期间权限已变化，请新建会话重试。"}
+        return result
+
+    async def route(text, kind, personal, context=None):
         from app.gateway.applications.runtime import NO_APP, dispatch
 
         try:
@@ -2118,9 +2126,18 @@ def _prepare_hr_database_reader(agent_reference: str, user_id: str):
             return {"deny": NO_APP}
         if not agent or not agent.database_capabilities.data_query:
             return {"deny": "智能体已关闭数据查询。"}
-        return await dispatch(user_id, getattr(agent, "_application_id", None), text, kind, personal)
+        result = await dispatch(user_id, getattr(agent, "_application_id", None), text, kind, personal, context=context)
+        if thread_id and result and result.get("category") == "aggregate":
+            from app.gateway.organization.result_scope import authorize_history
+
+            try:
+                await authorize_history(thread_id, user_id, required=True)
+            except HTTPException:
+                return {"deny": "查询期间权限已变化，请新建会话重试。"}
+        return result
 
     read.application_route = route
+    read.follow_up_route = route
     return read
 
 
@@ -2469,10 +2486,16 @@ async def start_run(
                 config["recursion_limit"] = min(preferences.run_max_steps, _resolve_max_recursion_limit())
             run_ctx = replace(run_ctx, browser_preferences=preferences)
 
-        if getattr(agent_config, "database_source_ids", None):
-            data_actor = internal_owner_user or user
-            if data_actor is not None and str(data_actor.id) != AUTH_DISABLED_USER_ID:
-                run_ctx = replace(run_ctx, hr_database_reader=_prepare_hr_database_reader(scope_assistant_id, str(data_actor.id)))
+        guarded_actor = None
+        data_actor = internal_owner_user or user
+        if data_actor is not None and str(data_actor.id) != AUTH_DISABLED_USER_ID:
+            from app.gateway.organization.result_scope import authorize_history
+
+            # 关闭查询工具后仍须核对旧业务会话，防止历史上下文被继续利用。
+            await authorize_history(thread_id, str(data_actor.id))
+            if getattr(agent_config, "database_source_ids", None) and getattr(getattr(agent_config, "database_capabilities", None), "data_query", True):
+                guarded_actor = str(data_actor.id)
+                run_ctx = replace(run_ctx, hr_database_reader=_prepare_hr_database_reader(scope_assistant_id, guarded_actor, thread_id))
 
         if scheduled_task_runtime is not None:
             run_ctx = replace(run_ctx, scheduled_task_runtime=dict(scheduled_task_runtime))
@@ -2792,6 +2815,10 @@ async def start_run(
 
                 worker = run_after_metadata(record)
                 try:
+                    if guarded_actor:
+                        from app.gateway.organization.result_scope import freeze
+
+                        await freeze(record.run_id, thread_id, guarded_actor, scope_assistant_id, getattr(agent_config, "_application_id", None))
                     # 溪地租借在持久入住之前已经建立。
                     # 保留进入任务窗口的窗
                     # 口等待取消不能拖一排

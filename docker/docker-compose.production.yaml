@@ -1,0 +1,22 @@
+# 生产专用覆盖。发布前使用校验程序检查合并后的配置，禁止现场构建替换已核验镜像。
+services:
+  gateway:
+    image: "${SC_GATEWAY_IMAGE:?请提供网关镜像及摘要}"
+    build: !reset null
+    environment:
+      SC_PRODUCTION: "1"
+      SC_DATA_TARGETS: "${SC_DATA_TARGETS:?请提供应用目标列表}"
+    security_opt: ["no-new-privileges:true"]
+  frontend:
+    image: "${SC_FRONTEND_IMAGE:?请提供前端镜像及摘要}"
+    build: !reset null
+    security_opt: ["no-new-privileges:true"]
+  provisioner:
+    image: "${SC_PROVISIONER_IMAGE:?请提供调度镜像及摘要}"
+    build: !reset null
+    environment:
+      SANDBOX_IMAGE: "${SC_SANDBOX_IMAGE:?请提供沙箱镜像及摘要}"
+  redis:
+    image: "${SC_REDIS_IMAGE:?请提供缓存镜像及摘要}"
+  nginx:
+    image: "${SC_NGINX_IMAGE:?请提供代理镜像及摘要}"

@@ -7,6 +7,7 @@ import sqlalchemy as sa
 
 from deerflow.persistence.base import Base
 from deerflow.persistence.organization.business import employee_accounts
+from deerflow.persistence.organization.employment import current_job, employment_ok
 from deerflow.persistence.organization.model import OrganizationUnitRow
 from deerflow.persistence.organization.personnel import personnel_records
 from deerflow.persistence.user.model import UserRow
@@ -70,7 +71,7 @@ def account_profile(uid: str):
             c.c.active,
             u.c.disabled,
         )
-        .select_from(u.outerjoin(b, b.c.user_id == u.c.id).outerjoin(p, sa.and_(p.c.record_id == b.c.record_id, p.c.psncode == b.c.psncode)).outerjoin(c, sa.and_(c.c.id == p.c.company_unit_id, c.c.kind == "company")))
+        .select_from(u.outerjoin(b, b.c.user_id == u.c.id).outerjoin(p, sa.and_(p.c.psncode == b.c.psncode, current_job(p.c), employment_ok(uid))).outerjoin(c, sa.and_(c.c.id == p.c.company_unit_id, c.c.kind == "company")))
         .where(u.c.id == uid)
     )
 

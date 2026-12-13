@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, MessagesSquare, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -54,6 +55,21 @@ export default function ManagedAgents() {
         .toLowerCase()
         .includes(q.trim().toLowerCase()),
   );
+  async function openEditor(entry: AgentEntry) {
+    try {
+      const latest = await directoryApi<
+        Pick<AgentEntry, "updated_at" | "soul" | "versions">
+      >("agents/" + entry.id + "/editor");
+      if (latest.updated_at !== entry.updated_at) {
+        await refresh();
+        toast.error("智能体已更新，请重新打开");
+        return;
+      }
+      setAction({ mode: "edit", entry: { ...entry, ...latest } });
+    } catch {
+      toast.error("无法读取指令，请检查权限后重试");
+    }
+  }
   async function refresh() {
     if (action?.mode === "remove" || action?.mode === "create") {
       choose({});
@@ -174,7 +190,7 @@ export default function ManagedAgents() {
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => setAction({ mode: "edit", entry: item })}
+                      onClick={() => void openEditor(item)}
                     >
                       修改
                     </Button>

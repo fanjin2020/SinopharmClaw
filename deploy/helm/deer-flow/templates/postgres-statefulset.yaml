@@ -33,7 +33,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: postgres
-          image: "{{ .Values.postgresql.image.repository }}:{{ .Values.postgresql.image.tag }}"
+          image: {{ if .Values.production.enabled }}{{ include "sc.image" (dict "root" . "name" "postgres") | quote }}{{ else }}"{{ .Values.postgresql.image.repository }}:{{ .Values.postgresql.image.tag }}"{{ end }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           securityContext:
             allowPrivilegeEscalation: false

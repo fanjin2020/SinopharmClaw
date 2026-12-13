@@ -52,7 +52,7 @@ spec:
             - name: K8S_NAMESPACE
               value: {{ include "deer-flow.namespace" . | quote }}
             - name: SANDBOX_IMAGE
-              value: {{ .Values.provisioner.sandboxImage | quote }}
+              value: {{ if .Values.production.enabled }}{{ include "sc.image" (dict "root" . "name" "sandbox") | quote }}{{ else }}{{ .Values.provisioner.sandboxImage | quote }}{{ end }}
             # Shared secret the gateway sends as X-API-Key. verify_api_key in
             # docker/provisioner/app.py answers 401 to every /api/* request
             # while this is empty or mismatched, so a provisioner without it

@@ -27,6 +27,9 @@ router = APIRouter(prefix="/api/v1/admin/database-sources", tags=["数据库数�
 async def require_database_source_admin(request: Request) -> None:
     await require_admin_user(request, detail="只有系统管理员可管理数据库数据源")
     require_session_source(request)
+    from app.gateway.organization.controls import actor
+
+    await actor(request)
 
 
 @router.get("", response_model=list[DatabaseSourceSummary])
@@ -86,7 +89,7 @@ async def get_user_database_authorization(user_id: UUID, request: Request) -> Ac
 async def update_user_database_authorization(user_id: UUID, body: AccountGrants, request: Request) -> AccountGrants:
     await require_database_source_admin(request)
     try:
-        return await save_account_grants(str(user_id), body)
+        return await save_account_grants(str(user_id), body.model_copy(update={"revision": body.revision or 0}))
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from None
     except ValueError as exc:

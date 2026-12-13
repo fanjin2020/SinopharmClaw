@@ -99,7 +99,7 @@ class LocalAuthConfig(BaseModel):
     """Configuration for the built-in email/password authentication provider."""
 
     allow_registration: bool = Field(
-        default=True,
+        default=False,
         description=(
             "Allow visitors to self-register a local account via POST /api/v1/auth/register. "
             "Set to false when accounts are provisioned exclusively through SSO — the OIDC "

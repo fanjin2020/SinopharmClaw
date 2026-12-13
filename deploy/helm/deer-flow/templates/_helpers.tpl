@@ -41,22 +41,38 @@ imagePullSecrets:
      当 `image.registry` 为空时，省略前缀，因此参考为 `deer-flow-gateway:latest`
      (local-image模式， imagePullPolicy: Never). */}}
 {{- define "deer-flow.gatewayImage" -}}
+{{- if .Values.production.enabled -}}
+{{- include "sc.image" (dict "root" . "name" "gateway") -}}
+{{- else -}}
 {{- if .Values.image.registry -}}{{- printf "%s/%s:%s" .Values.image.registry .Values.image.gatewayImage .Values.image.tag -}}
 {{- else -}}{{- printf "%s:%s" .Values.image.gatewayImage .Values.image.tag -}}{{- end -}}
 {{- end -}}
+{{- end -}}
 
 {{- define "deer-flow.frontendImage" -}}
+{{- if .Values.production.enabled -}}
+{{- include "sc.image" (dict "root" . "name" "frontend") -}}
+{{- else -}}
 {{- if .Values.image.registry -}}{{- printf "%s/%s:%s" .Values.image.registry .Values.image.frontendImage .Values.image.tag -}}
 {{- else -}}{{- printf "%s:%s" .Values.image.frontendImage .Values.image.tag -}}{{- end -}}
 {{- end -}}
+{{- end -}}
 
 {{- define "deer-flow.provisionerImage" -}}
+{{- if .Values.production.enabled -}}
+{{- include "sc.image" (dict "root" . "name" "provisioner") -}}
+{{- else -}}
 {{- if .Values.image.registry -}}{{- printf "%s/%s:%s" .Values.image.registry .Values.image.provisionerImage .Values.image.tag -}}
 {{- else -}}{{- printf "%s:%s" .Values.image.provisionerImage .Values.image.tag -}}{{- end -}}
 {{- end -}}
+{{- end -}}
 
 {{- define "deer-flow.nginxImage" -}}
+{{- if .Values.production.enabled -}}
+{{- include "sc.image" (dict "root" . "name" "nginx") -}}
+{{- else -}}
 {{- printf "%s:%s" .Values.nginx.image.repository .Values.nginx.image.tag -}}
+{{- end -}}
 {{- end -}}
 
 {{/* PVC. 鹿流家目录名称。 */}}
@@ -256,4 +272,13 @@ redis-cli ping
 {{- $s = replace "]" "%5D" $s -}}
 {{- $s = replace " " "%20" $s -}}
 {{- $s -}}
+{{- end -}}
+
+{{/* 生产环境绝不回退到可变标签。 */}}
+{{- define "sc.image" -}}
+{{- $ref := (index .root.Values.production.images .name | default "") -}}
+{{- if not (regexMatch "^[^[:space:]@]+@sha256:[a-f0-9]{64}$" $ref) -}}
+{{- fail (printf "请为 production.images.%s 指定镜像及 SHA256 摘要" .name) -}}
+{{- end -}}
+{{- $ref -}}
 {{- end -}}

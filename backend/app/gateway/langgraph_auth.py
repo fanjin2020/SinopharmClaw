@@ -282,9 +282,7 @@ async def authenticate(request):
             status_code=401,
             detail="User not found",
         )
-    # 与其他 JWT 判决相同， 包括账户暂
-    # 停， 因此这里拒绝一个残疾用户的仍有效饼
-    # 干， 正好是网关依赖 HTTP 拒绝。
+    # 与网关共用会话校验，停用或令牌版本变化都需重新登录。
     from app.gateway.auth.errors import AuthErrorCode
     from app.gateway.deps import validate_resolved_session_user
 
@@ -292,7 +290,7 @@ async def authenticate(request):
     if failure is not None:
         raise Auth.exceptions.HTTPException(
             status_code=401,
-            detail="Token revoked (password changed)" if failure is AuthErrorCode.TOKEN_INVALID else "Account disabled",
+            detail="Session revoked, please sign in again" if failure is AuthErrorCode.TOKEN_INVALID else "Account disabled",
         )
 
     return payload.sub

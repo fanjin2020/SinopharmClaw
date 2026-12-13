@@ -25,7 +25,7 @@ from app.gateway.data_sources.database import (
 from app.gateway.data_sources.employee_profile import read_employee_profile
 from app.gateway.data_sources.payroll import business_access, payroll_summary
 from app.gateway.data_sources.profile import personnel_profile
-from deerflow.persistence.organization.access import organization_user_grants
+from deerflow.persistence.organization.access import grant_active, organization_user_grants
 from deerflow.persistence.organization.personnel import personnel_records
 from deerflow.tools.hr_database import HRDatabaseQuery, HRFieldFilter
 
@@ -149,7 +149,7 @@ def _authorized_companies(user_id: str, request: HRDatabaseQuery):
     org = ORGANIZATION_UNITS
     grants = organization_user_grants
     permissions = _company_tree(
-        select(org.c.id, grants.c.include_descendants).join(grants, grants.c.company_unit_id == org.c.id).where(grants.c.user_id == user_id, org.c.kind == "company", org.c.active.is_(True)),
+        select(org.c.id, grants.c.include_descendants).join(grants, grants.c.company_unit_id == org.c.id).where(grant_active(), grants.c.user_id == user_id, org.c.kind == "company", org.c.active.is_(True)),
         "company_permissions",
     )
     result = select(org.c.id, org.c.code).where(org.c.id.in_(select(permissions.c.id)))
@@ -367,6 +367,7 @@ async def query_hr_database(user_id: str, source_ids: list[str], request: HRData
 
 
 async def _read(user_id: str, source_ids: list[str], request: HRDatabaseQuery) -> dict:
+    from deerflow.persistence.organization.employment import employment_ok
     from deerflow.persistence.organization.role_scope import assigned_roles
 
     # 旧会话和导入的智能体可能还保留失效绑定，每次取数都以当前登记状态为准。
@@ -392,7 +393,7 @@ async def _read(user_id: str, source_ids: list[str], request: HRDatabaseQuery) -
     source = matches[0]
     limits = _authorized_companies(user_id, request)
     async with _session_factory()() as session, session.begin():
-        if not await session.scalar(assigned_roles(user_id, "hr").limit(1)):
+        if not await session.scalar(select(employment_ok(user_id))) or not await session.scalar(assigned_roles(user_id, "hr").limit(1)):
             raise DataScopeError("当前账号没有人力应用或业务角色查询权限")
         salary = request.action == "payroll" or request.section == "pay"
         if request.action not in {"companies", "departments", "schema"} and not await business_access(session, user_id, payroll=salary):
@@ -414,7 +415,10 @@ async def _read(user_id: str, source_ids: list[str], request: HRDatabaseQuery) -
         codes = (await session.execute(limits)).scalars(index=1).all()
     if not codes:
         raise DataScopeError("当前账号没有该公司范围的人力数据查询权限")
+    from app.gateway.data_sources.database import check_hr_target
+
     _, profile = await load_external_source(source.id)
+    check_hr_target(profile)
     org, people = source_tables(profile)
     scope = org.c.code.in_(set(codes))
     async with external_read_connection(profile) as connection:

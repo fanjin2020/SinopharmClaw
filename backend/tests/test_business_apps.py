@@ -20,12 +20,14 @@ hr_data = hr_fixtures.hr_data
 
 
 async def grant_resources(sf, aid, sid, users, tables=("",)):
-    from app.gateway.organization.role_policy import BusinessRole, Resource, save_role
+    from app.gateway.organization.role_policy import BusinessRole, Resource, resources, save_role
     from deerflow.persistence.organization.business import user_business_roles
 
     async with sf.begin() as db:
         role = str(uuid4())
-        await save_role(db, role, BusinessRole(name="测试业务角色", app_id=aid, resources=[Resource(source_id=sid, table_key=name) for name in tables]), create=True)
+        columns = {x["table_key"]: x.get("columns", {}) for x in await resources(db, aid) if x["source_id"] == sid}
+        grants = [Resource(source_id=sid, table_key=name, permissions={field: ["aggregate", "group"] for field, meta in columns[name].items() if not meta["sensitive"]}) for name in tables]
+        await save_role(db, role, BusinessRole(name="测试业务角色", app_id=aid, resources=grants), create=True)
         await db.execute(user_business_roles.insert(), [dict(user_id=user, role_id=role) for user in users])
 
 

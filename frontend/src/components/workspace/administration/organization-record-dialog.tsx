@@ -23,6 +23,7 @@ import {
   type OrganizationRecord,
   type OrganizationSourceField,
 } from "@/core/organization/api";
+import { directoryApi } from "@/core/organization/directory";
 
 import { OrganizationRecordFields } from "./organization-record-fields";
 
@@ -181,6 +182,29 @@ function RecordForm({
     setPending(true);
     setError("");
     try {
+      if (
+        kind === "company" &&
+        action.mode === "edit" &&
+        ("spg_org_parent" in payload || "eff_status" in payload)
+      ) {
+        const params = new URLSearchParams({
+          parent: values.spg_org_parent ?? "",
+          active: String(values.eff_status === "A"),
+        });
+        const impact = await directoryApi<{
+          companies: number;
+          accounts: number;
+          direct: number;
+          added: number;
+          removed: number;
+        }>("organization-impact/" + action.id + "?" + params.toString());
+        if (
+          !window.confirm(
+            `涉及 ${impact.companies} 家公司、${impact.accounts} 个已绑定账号，${impact.direct} 个账号在此范围有直接授权。按上级继承路径估计，新增涉及 ${impact.added} 个账号，移除涉及 ${impact.removed} 个账号。其他授权可能重叠，确认保存？`,
+          )
+        )
+          return;
+      }
       await saveOrganizationRecord(
         kind,
         payload,

@@ -9,7 +9,9 @@ from app.gateway.applications import catalog, execute
 from app.gateway.data_sources import database
 from app.gateway.data_sources.payroll import business_access
 from deerflow.persistence.applications import app_sources, applications, company_ids, member_apps
+from deerflow.persistence.governance import fields as field_grants
 from deerflow.persistence.organization.business import business_roles
+from deerflow.persistence.organization.employment import employment_ok
 from deerflow.persistence.organization.model import OrganizationUnitRow as Unit
 from deerflow.persistence.organization.role_scope import assigned_roles, role_apps, role_resources
 
@@ -21,17 +23,21 @@ LIMITED = re.compile(r"去年|今年|上月|上个|本月|本年|今年|昨天|�
 
 
 async def _policy(db, uid, aid):
-    if not aid or not await db.scalar(member_apps(uid).where(applications.c.id == aid)):
+    if not aid or not await db.scalar(sa.select(employment_ok(uid))) or not await db.scalar(member_apps(uid).where(applications.c.id == aid)):
         return None
     roles = set(await db.scalars(assigned_roles(uid, aid)))
     scope = list((await db.execute(sa.select(Unit.id, Unit.code, Unit.name).where(Unit.id.in_(company_ids(uid))))).all())
-    sources = (await db.execute(sa.select(app_sources).where(app_sources.c.app_id == aid, app_sources.c.enabled.is_(True)))).mappings().all()
+    sources = (await db.execute(sa.select(*(c for c in app_sources.c if c.name not in ("draft", "secret"))).where(app_sources.c.app_id == aid, app_sources.c.enabled.is_(True)))).mappings().all()
     # 权限独立存放，连接的配置和字典均不参与授权。所有多跳关联表逐一检查。
     r = role_resources.c
     permissions = {}
     for sid, key in await db.execute(sa.select(r.source_id, r.table_key).where(r.role_id.in_(roles))):
         permissions.setdefault(sid, set()).add(key)
-    return roles, scope, [{**row, "permissions": permissions.get(row["id"], set())} for row in sources]
+    available = {}
+    for sid, table, granted in await db.execute(sa.select(field_grants.c.source_id, field_grants.c.table_key, field_grants.c.permissions).where(field_grants.c.role_id.in_(roles))):
+        for name, actions in granted.items():
+            available.setdefault(sid, {}).setdefault((table, name), set()).update(actions)
+    return roles, scope, [{**row, "permissions": permissions.get(row["id"], set()), "columns": available.get(row["id"], {})} for row in sources]
 
 
 def _visible(row, roles):
@@ -90,6 +96,43 @@ def _fields(row, text):
     return results
 
 
+async def resolve_companies(db, text, scope):
+    """只按组织主数据中的完整名称、正式简称或编码匹配。重名、部分越权都不返回部分合计。"""
+    from deerflow.persistence.organization.details import company_details
+
+    if re.search(r"\d{5,}\s*(?:元|万|人|笔|单)|(?:工号|员工编码|单号)\s*\d+", text):
+        return {"answer": "请指定公司和可用的筛选字段，不能将金额或单号作为公司编码。"}
+    permitted = {uid: code for uid, code, _ in scope}
+    names = {}
+    query = (
+        sa.select(Unit.id, Unit.code, Unit.name, company_details.c.descrshort, company_details.c.company, company_details.c.sp_ifc_field02)
+        .outerjoin(company_details, company_details.c.unit_id == Unit.id)
+        .where(Unit.kind == "company", Unit.active.is_(True))
+    )
+    for uid, code, name, alias, short, credit in await db.execute(query):
+        for term in (code, name, alias, short, credit):
+            if term and term in text and (len(term) > 1 or term == code):
+                names.setdefault(term, set()).add(uid)
+    remaining = text
+    selected = set()
+    for term in sorted(names, key=len, reverse=True):
+        pattern = re.escape(term)
+        if term.isascii():
+            pattern = r"(?<![A-Za-z0-9])" + pattern + r"(?![A-Za-z0-9])"
+        remaining, hits = re.subn(pattern, " ", remaining)
+        if not hits:
+            continue
+        if len(names[term]) != 1:
+            return {"answer": "公司名称或简称不唯一，请单独使用公司编码。"}
+        selected.update(names[term])
+    if selected - set(permitted) or re.search(r"(?<![A-Za-z0-9])\d{5,}(?![A-Za-z0-9])", remaining):
+        return {"deny": "指定的公司不在授权范围内或无法确认。"}
+    residual = re.sub(r"全部公司|所有公司|全集团|各公司|按公司|二级公司|公司编码|公司代码", "", remaining)
+    if re.search(r"公司|分部|子企业|集团总部|分院|工厂", residual) or (not selected and re.search(r"公司编码|公司代码", text)):
+        return {"answer": "未能唯一确定指定公司，请填写已授权的完整公司名称或编码。"}
+    return ({uid: permitted[uid] for uid in sorted(selected)} if selected else permitted), remaining
+
+
 async def _choose(db, uid, aid, text, kind, personal):
     policy = await _policy(db, uid, aid)
     if not policy:
@@ -135,12 +178,21 @@ async def _choose(db, uid, aid, text, kind, personal):
             if rank:
                 candidates.append((rank, row, None))
             continue
+        if not catalog.fresh_enough(row):
+            if rank or _fields(row, text):
+                return {"answer": "该外库已超过 72 小时未核验结构，请管理员重新学习并核对关联。"}
+            continue
         for table, field, group, score in _fields(row, text):
             pub = row["published"]
             tables = pub["tables"]
             _, path = catalog.scope_path(tables, pub["relations"], table)
             chain = [table, *[edge["right"] for edge in path]]
             score += rank + _match(text, [tables[table]["label"]])
+            op = execute.metric_operation(text, tables[table]["fields"][field])
+            required = "group" if op == "分布" else "aggregate"
+            if required not in row["columns"].get((table, field), set()) or (group and "group" not in row["columns"].get((table, group), set())):
+                denied = max(denied, score)
+                continue
             if not set(chain) <= row["permissions"]:
                 denied = max(denied, score)
                 continue
@@ -167,16 +219,13 @@ async def _choose(db, uid, aid, text, kind, personal):
     _, row, fields = options[0]
     if not scope:
         return {"deny": "当前账号没有公司数据权限。"}
-    if row["kind"] != "web" and LIMITED.search(text):
+    resolved = await resolve_companies(db, text, scope)
+    if isinstance(resolved, dict):
+        return resolved
+    limited_scope, remaining = resolved
+    row["target_codes"] = sorted(set(limited_scope.values())) if text != remaining else []
+    if row["kind"] != "web" and LIMITED.search(remaining):
         return {"answer": "该指标暂不支持当前时间或筛选条件，请先选择已按该口径发布的视图。未使用全量数据代替。"}
-    # 识别明确指定的公司。无法确认的公司不能退化为全量统计。
-    codes = set(re.findall(r"(?<!\d)\d{5,}(?!\d)", text))
-    if codes and not codes.issubset({code for _, code, _ in scope}):
-        return {"deny": "指定的公司不在授权范围内。"}
-    subset = {k: code for k, code, name in scope if code in codes or name in text or (len(code) >= 3 and code in text)}
-    if not subset and re.search(r"公司编码|公司代码|有限公司", text):
-        return {"answer": "无法确定指定公司，请提供已授权的公司编码。"}
-    limited_scope = subset or {k: code for k, code, _ in scope}
     if row["kind"] == "api" or fields and any(t["enabled"] and t["mode"] == "code" for t in row["published"]["tables"].values()):
         # 外部系统只传公司编码时，一个编码必须唯一对应一家在用公司。
         ambiguous = sa.select(Unit.code).where(Unit.kind == "company", Unit.active.is_(True), Unit.code.in_(list(limited_scope.values()))).group_by(Unit.code).having(sa.func.count() > 1).limit(1)
@@ -185,13 +234,50 @@ async def _choose(db, uid, aid, text, kind, personal):
     return row, fields, limited_scope
 
 
-async def dispatch(uid, aid, text, kind, personal=None):
+async def complete_followup(db, uid, aid, text, context):
+    """仅补入上轮已确认的指标、操作与明确选定的公司。管理端重新发布后按新字典再匹配。"""
+    if not context or context.get("app") != aid:
+        return text
+    policy = await _policy(db, uid, aid)
+    if not policy:
+        return None
+    roles, scope, sources = policy
+    source = next((s for s in sources if s["id"] == context.get("source") and _visible(s, roles)), None)
+    if not source:
+        return None
+    words = [text]
+    resolved = await resolve_companies(db, text, scope)
+    if isinstance(resolved, dict):
+        return text
+    if text == resolved[1] and not re.search(r"全集团|全部公司|所有公司|各公司", text):
+        codes = set(context.get("codes", []))
+        if not codes <= {code for _, code, _ in scope}:
+            return None
+        words.extend(sorted(codes))
+    if not any(_fields(row, text) for row in sources):
+        words.append(source["name"])
+        if source["kind"] == "database":
+            field = context.get("metric")
+            if not field:
+                return None
+            words.append(field)
+    if execute.operation(text) == "分布" and not re.search("分布|分组|占比", text):
+        words.append(context.get("operation", ""))
+    return " ".join(words)
+
+
+async def dispatch(uid, aid, text, kind, personal=None, context=None):
     if kind in {"rewrite", "export"} or (not personal and GENERAL.search(text) and kind == "chat"):
         return None
     try:
         async with asyncio.timeout(15):
             async with database._session_factory()() as db:
+                text = await complete_followup(db, uid, aid, text, context)
+                if not text:
+                    return {"deny": "上轮查询条件已失效，请按当前权限重新提问。"}
                 decision = await _choose(db, uid, aid, text, kind, personal)
+                if isinstance(decision, tuple):
+                    decision[0]["secret"] = await db.scalar(sa.select(app_sources.c.secret).where(app_sources.c.id == decision[0]["id"]))
             if not isinstance(decision, tuple):
                 return decision
             row, fields, scope = decision
@@ -202,9 +288,17 @@ async def dispatch(uid, aid, text, kind, personal=None):
             # 慢查询完成后再次核对权限和发布版本，变更时丢弃在途结果。
             async with database._session_factory()() as db:
                 current = await _choose(db, uid, aid, text, kind, personal)
-            if not isinstance(current, tuple) or current[0]["id"] != row["id"] or current[0]["revision"] != row["revision"] or current[1:] != decision[1:]:
+            if not isinstance(current, tuple) or current[0]["id"] != row["id"] or current[0]["revision"] != row["revision"] or current[1:] != decision[1:] or current[0]["columns"] != row["columns"]:
                 return {"deny": "查询期间数据权限或来源已变更，请重新提问。"}
-            return {"answer": summary}
+            export_allowed = not fields or all("export" in row["columns"].get((fields[0], name), set()) for name in fields[1:] if name)
+            metric = row["published"]["tables"][fields[0]]["fields"][fields[1]] if fields else None
+            operation = execute.metric_operation(text, metric) if metric else execute.operation(text)
+            context = dict(app=aid, source=row["id"], codes=row["target_codes"], metric=metric["label"] if metric else None, operation=operation)
+            from app.gateway.organization.controls import audit
+
+            async with database._session_factory().begin() as db:
+                await audit(db, "应用查询完成", row["id"], 账号=uid, 应用=aid, 版本=row["revision"], 指标=context["metric"], 统计=operation, 公司数=len(scope), 允许导出=export_allowed)
+            return {"answer": summary, "category": "aggregate", "export_allowed": export_allowed, "query_context": context}
     except Exception as exc:
         import logging
 

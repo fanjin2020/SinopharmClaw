@@ -220,9 +220,19 @@ async def external_read_connection(profile: DatabaseConnection) -> AsyncIterator
         await engine.dispose()
 
 
+def check_hr_target(profile: DatabaseConnection):
+    from app.gateway.applications.targets import check_target
+
+    try:
+        check_target("hr", dict(host=profile.host, port=profile.port, tls=profile.tls))
+    except ValueError as exc:
+        raise DatabaseSourceError(str(exc)) from None
+
+
 async def register_database_source(profile: DatabaseConnection) -> DatabaseSourceSummary:
     if profile.organization_view == profile.personnel_view:
         raise DatabaseSourceError("组织视图和人员视图需要分别填写")
+    check_hr_target(profile)
     org, people = source_tables(profile)
     try:
         async with asyncio.timeout(16):

@@ -39,7 +39,9 @@ export function RoleManagement() {
     try {
       const { id, ...body } = r;
       await directoryApi(
-        "directory/roles" + (id ? "/" + encodeURIComponent(id) : ""),
+        "directory/roles" +
+          (id ? "/" + encodeURIComponent(id) : "") +
+          (remove ? "?revision=" + String(r.revision ?? 0) : ""),
         remove ? "DELETE" : id ? "PUT" : "POST",
         remove ? undefined : body,
       );

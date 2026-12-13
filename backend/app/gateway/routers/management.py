@@ -8,21 +8,27 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
+from sqlalchemy.orm import defer
 
 from app.gateway.auth.repositories.sqlite import SQLiteUserRepository
 from app.gateway.deps import get_user_repository
+from app.gateway.organization import releases
+from app.gateway.organization.controls import audit
 from app.gateway.organization.management import managed_companies, managed_users, regional
 from app.gateway.persistent_writes import run_drained_write
 from app.gateway.routers.agents import _delete_agent_with_memory_cancel, _require_agents_api_enabled, _require_owned_agent_name
 from app.gateway.routers.business_roles import _guard, _role_guard
+from app.gateway.routers.governance import router as governance_router
 from deerflow.config.agents_config import AgentDisplayName
 from deerflow.persistence.agents.grants import AgentGrantStore, InvalidGrantAccounts
 from deerflow.persistence.agents.model import AgentRow
 from deerflow.persistence.applications import app_agents, applications
+from deerflow.persistence.governance import versions
 from deerflow.persistence.organization.administration import usage
 from deerflow.persistence.user.model import UserRow
 
 router = APIRouter(prefix="/api/v1/admin", tags=["admin-users"], dependencies=[Depends(_guard)])
+router.include_router(governance_router)
 BEIJING = ZoneInfo("Asia/Shanghai")
 
 
@@ -42,7 +48,7 @@ def _agents(request):
 async def list_managed_agents(request: Request, repo: SQLiteUserRepository = Depends(get_user_repository)):
     _require_agents_api_enabled()
     async with repo._sf() as session:
-        rows = await session.execute(_agents(request).order_by(UserRow.email, AgentRow.name))
+        rows = await session.execute(_agents(request).options(defer(AgentRow.soul)).order_by(UserRow.email, AgentRow.name))
         return [
             {
                 "id": row.id,
@@ -53,7 +59,6 @@ async def list_managed_agents(request: Request, repo: SQLiteUserRepository = Dep
                 "owner": email,
                 "display_name": row.config.get("display_name") or row.name,
                 "description": row.config.get("description") or "",
-                "soul": row.soul or "",
                 "updated_at": row.updated_at.isoformat(),
             }
             for row, email, app_id, app_name, all_members in rows
@@ -70,6 +75,7 @@ class AgentBody(BaseModel):
 
 class AgentEdit(AgentBody):
     updated_at: str
+    draft: bool = False
 
 
 class NewAgent(AgentBody):
@@ -135,6 +141,7 @@ async def grant_agent(agent_id: UUID, body: GrantBody, repo: SQLiteUserRepositor
         try:
             users = sorted({str(v) for v in body.user_ids} - {agent.user_id})
             await db.run_sync(AgentGrantStore.write_lists, agent.id, users, {str(v) for v in body.company_ids})
+            await audit(db, "分配智能体", agent.id, 应用=body.app_id, 全员=body.all_members, 账号=users, 公司=sorted(str(c) for c in body.company_ids))
         except InvalidGrantAccounts as exc:
             raise HTTPException(422, str(exc)) from None
     return {"success": True}
@@ -153,7 +160,7 @@ async def delete_managed_agent(request: Request, agent_id: UUID, updated_at: str
         _require_owned_agent_name(agent.name)
         owner, name = agent.user_id, agent.name
     # 与原智能体删除功能共用记忆清理。按稳定主键复核，防止同名重建时误删。
-    result = await run_drained_write("删除后台智能体", _delete_agent_with_memory_cancel, (), name, owner, agent.id)
+    result = await run_drained_write("删除后台智能体", _delete_agent_with_memory_cancel, (), name, owner, agent.id, agent.updated_at)
     if result != "deleted":
         raise HTTPException(409, "智能体已变化，请刷新后再试")
     return {"success": True}
@@ -172,9 +179,46 @@ async def edit_managed_agent(request: Request, agent_id: UUID, body: AgentEdit, 
         if row.updated_at.isoformat() != body.updated_at:
             raise HTTPException(409, "智能体已被修改，请重新打开")
         # 管理接口不接受创建者、工具、密钥、数据源及账号授权字段。
-        row.config = {**row.config, **_settings(body)}
-        row.soul = body.soul
-    return {"success": True}
+        selected = await releases.audience(session, row.id)
+        review = bool(body.draft or (regional(request) and (selected["all_members"] or selected["users"] or selected["companies"])))
+        await releases.publish(session, row, {**releases.snapshot(row), "settings": _settings(body), "soul": body.soul}, draft=review)
+    return {"success": True, "pending": review}
+
+
+@router.get("/agents/{agent_id}/editor")
+async def editor(agent_id: UUID, request: Request, repo: SQLiteUserRepository = Depends(get_user_repository)):
+    _require_agents_api_enabled()
+    async with repo._sf() as db:
+        row = await db.scalar(_agents(request).where(AgentRow.id.in_([str(agent_id), agent_id.hex])))
+        if not row:
+            raise HTTPException(404, "找不到智能体")
+        history = []
+        if not regional(request):
+            for v in (await db.execute(select(versions).where(versions.c.agent_id == row.id).order_by(versions.c.created_at.desc()).limit(30))).mappings():
+                history.append(dict(id=v["id"], status=v["status"], actor=v["actor"], created_at=v["created_at"], title=v["snapshot"]["settings"].get("display_name")))
+        return dict(soul=row.soul, updated_at=row.updated_at.isoformat(), versions=history)
+
+
+@router.get("/agents/{agent_id}/versions/{key}", dependencies=[Depends(_role_guard)])
+async def preview_version(agent_id: UUID, key: UUID, repo: SQLiteUserRepository = Depends(get_user_repository)):
+    _require_agents_api_enabled()
+    async with repo._sf() as db:
+        v = await db.scalar(select(versions.c.snapshot).where(versions.c.id == str(key), versions.c.agent_id.in_([str(agent_id), agent_id.hex])))
+        if not v:
+            raise HTTPException(404, "版本不存在")
+        return v
+
+
+@router.post("/agents/{agent_id}/versions/{key}", dependencies=[Depends(_role_guard)])
+async def release_agent(agent_id: UUID, key: UUID, updated_at: str, request: Request, repo: SQLiteUserRepository = Depends(get_user_repository)):
+    _require_agents_api_enabled()
+    async with repo._sf.begin() as db:
+        await repo._serialize_account_role_mutation(db)
+        row = await db.scalar(_agents(request).where(AgentRow.id.in_([str(agent_id), agent_id.hex])).with_for_update(of=AgentRow))
+        if not row or row.updated_at.isoformat() != updated_at:
+            raise HTTPException(409, "版本已变化，请刷新")
+        await releases.apply_version(db, row, str(key))
+        return {"success": True}
 
 
 def _utc(value: date):
@@ -227,14 +271,14 @@ async def token_usage(
             # 必须在公司和时间过滤之后、分页之前聚合，未采集归属的历史记录单独成组。
             by_company = group_by == "company"
             key = t.company_id if by_company else t.user_id
-            names = (
-                [func.max(t.company_name).label("company_name"), func.max(t.company_code).label("company_code")]
-                if by_company
-                else [func.max(account).label("account_label"), func.max(t.employee_name).label("employee_name"), func.count(func.distinct(t.company_id)).label("companies")]
-            )
+            # 同一行提取名称、编码，避免改名或调动后各字段分别取最大值。
+            rank = func.row_number().over(partition_by=key, order_by=(t.created_at.desc(), t.run_id.desc())).label("n")
+            latest = select(key.label("subject"), t.company_name, t.company_code, account.label("account_label"), t.employee_name, rank).select_from(source).where(*where).subquery()
+            names = [] if by_company else [func.count(func.distinct(t.company_id)).label("companies")]
             groups = summary.add_columns(key, *names, func.max(t.created_at).label("last_used")).group_by(key).subquery()
             total = await session.scalar(select(func.count()).select_from(groups))
-            page = select(groups).order_by(groups.c.total_tokens.desc(), groups.c[key.name]).offset(offset).limit(limit)
+            labels = [latest.c.company_name, latest.c.company_code] if by_company else [latest.c.account_label, latest.c.employee_name]
+            page = select(groups, *labels).join(latest, latest.c.subject.is_not_distinct_from(groups.c[key.name])).where(latest.c.n == 1).order_by(groups.c.total_tokens.desc(), groups.c[key.name]).offset(offset).limit(limit)
             return {"summary": totals, "items": (await session.execute(page)).mappings().all(), "total": total}
         records = (await session.execute(details)).mappings().all()
         items = []

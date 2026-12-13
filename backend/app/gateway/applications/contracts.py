@@ -46,6 +46,8 @@ class Source(Strict):
     path: str = Field("", max_length=256)
     company_field: str = Field("", max_length=128)
     value_field: str = Field("", max_length=128)
+    group_field: str = Field("", max_length=128)
+    total_field: str = Field("", max_length=128)
     host: str = Field("", max_length=255, pattern=r"^[A-Za-z0-9:._-]*$")
     port: int = Field(5432, ge=1, le=65535)
     username: str = Field("", max_length=255)

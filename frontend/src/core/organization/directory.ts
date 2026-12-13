@@ -16,9 +16,15 @@ export type Unit = {
   active: boolean;
   set_id: string | null;
 };
-export type Permission = { source_id: string; table_key: string };
+export type Permission = {
+  source_id: string;
+  table_key: string;
+  permissions?: Record<string, string[]>;
+  columns?: Record<string, { label: string; sensitive: boolean }>;
+};
 export type ApplicationOption = { id: string; name: string; enabled: boolean };
 export type Role = {
+  revision?: number;
   app_id: string;
   resources: Permission[];
   id: string;
@@ -34,10 +40,12 @@ export type Employee = {
   postname?: string | null;
 };
 export type Assignment = {
+  revision?: number;
   system_role?: string;
   company_id: string;
   record_id: number;
-  include_descendants: boolean;
+  include_descendants: boolean | null;
+  valid_until?: string | null;
   role_ids: string[];
   app_ids: string[];
   inherited_app_ids?: string[];
@@ -75,11 +83,11 @@ export async function directoryApi<T>(
   if (!res.ok) await throwGatewayApiError(res, "操作失败，请核对输入及权限");
   return (await res.json()) as T;
 }
-export function useDirectory(viewerId: string) {
+export function useDirectory(viewerId: string, params = "") {
   return useQuery({
-    queryKey: [ORGANIZATION_QUERY_KEY, viewerId, "business-directory"],
+    queryKey: [ORGANIZATION_QUERY_KEY, viewerId, "business-directory", params],
     queryFn: ({ signal }) =>
-      directoryApi<Directory>("directory", "GET", undefined, signal),
+      directoryApi<Directory>("directory" + params, "GET", undefined, signal),
     enabled: !!viewerId,
     retry: false,
   });

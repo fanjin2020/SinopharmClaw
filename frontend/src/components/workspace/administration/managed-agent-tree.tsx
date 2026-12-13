@@ -12,7 +12,13 @@ export type AgentEntry = ManagedAgent & {
   app_id: string | null;
   app_name: string | null;
   description: string;
-  soul: string;
+  soul?: string;
+  versions?: {
+    id: string;
+    status: string;
+    created_at: string;
+    title?: string;
+  }[];
   updated_at: string;
   follow_up: boolean;
   all_members: boolean | null;
@@ -30,6 +36,13 @@ export function ManagedAgentTree({
   value: AgentChoice;
   choose: (v: AgentChoice) => void;
 }) {
+  const byApp = new Map<string, AgentEntry[]>();
+  for (const row of rows) {
+    const key = row.app_id ?? "";
+    const bucket = byApp.get(key) ?? [];
+    bucket.push(row);
+    byApp.set(key, bucket);
+  }
   const groups = new Map(apps.map((app) => [app.id, app.name]));
   for (const row of rows)
     if (row.app_id && row.app_name) groups.set(row.app_id, row.app_name);
@@ -52,7 +65,7 @@ export function ManagedAgentTree({
         全部智能体<span className="ml-auto text-xs">{rows.length}</span>
       </button>
       {[...groups].map(([key, name]) => {
-        const items = rows.filter((a) => (a.app_id ?? "") === key);
+        const items = byApp.get(key) ?? [];
         return (
           <details
             className="group mt-1"

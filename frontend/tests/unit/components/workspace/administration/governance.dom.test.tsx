@@ -1,0 +1,89 @@
+import { afterEach, expect, test, rs } from "@rstest/core";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+
+import { RoleOptions } from "@/components/workspace/administration/applications/role-options";
+import { AuditPanel } from "@/components/workspace/administration/audit-panel";
+import { EffectiveAccess } from "@/components/workspace/administration/effective-access";
+import { directoryApi } from "@/core/organization/directory";
+
+rs.mock("@/core/organization/directory", () => ({ directoryApi: rs.fn() }));
+afterEach(() => {
+  cleanup();
+  rs.clearAllMocks();
+});
+
+test("字段使用方式独立选择，勾选汇总不会赋予导出", () => {
+  const change = rs.fn();
+  const resource = { source_id: "src", table_key: "people" };
+  render(
+    <RoleOptions
+      directory={{
+        resources: [
+          {
+            ...resource,
+            name: "人员视图",
+            app_id: "hr",
+            columns: { job: { label: "岗位", sensitive: false } },
+          },
+        ],
+        roles: [],
+        applications: [],
+        accounts: {},
+        units: [],
+      }}
+      role={{
+        name: "统计",
+        app_id: "hr",
+        id: "one",
+        resources: [{ ...resource, permissions: {} }],
+        people_access: false,
+        payroll_access: false,
+      }}
+      onChange={change}
+    />,
+  );
+  fireEvent.click(screen.getByLabelText("汇总"));
+  expect(change).toHaveBeenCalledWith(
+    expect.objectContaining({
+      resources: [{ ...resource, permissions: { job: ["aggregate"] } }],
+    }),
+  );
+});
+
+test("打开有效权限才读取本账号授权，关闭的账号没有公司数据", async () => {
+  rs.mocked(directoryApi).mockResolvedValueOnce({
+    active: false,
+    companies: [],
+    applications: [],
+  });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <EffectiveAccess viewer="viewer" uid="employee" account="test" />
+    </QueryClientProvider>,
+  );
+  expect(directoryApi).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("有效权限"));
+  expect(await screen.findByText("账号已停用或任职已失效")).toBeTruthy();
+});
+
+test("审计页可按记录展开差异", async () => {
+  rs.mocked(directoryApi).mockResolvedValueOnce([
+    {
+      id: "e1",
+      created_at: "2026-12-13T00:00:00Z",
+      actor: "one",
+      action: "公司范围变更",
+      target: "two",
+      changes: { 撤销公司: "61003" },
+    },
+  ]);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AuditPanel viewer="viewer" />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByText("安全审计"));
+  expect(await screen.findByText("公司范围变更")).toBeTruthy();
+  expect(screen.getByText(/61003/)).toBeTruthy();
+});

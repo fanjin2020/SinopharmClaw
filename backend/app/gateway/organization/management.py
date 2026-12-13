@@ -6,9 +6,11 @@ from sqlalchemy import and_, select
 from app.gateway.deps import require_admin_user
 from app.gateway.routers.auth import require_session_source
 from deerflow.persistence.applications import app_users, member_apps
+from deerflow.persistence.organization.access import grant_active
 from deerflow.persistence.organization.access import organization_user_grants as grants
 from deerflow.persistence.organization.business import employee_accounts as bindings
 from deerflow.persistence.organization.business import user_business_roles as links
+from deerflow.persistence.organization.employment import employment_ok
 from deerflow.persistence.organization.model import OrganizationUnitRow
 from deerflow.persistence.organization.personnel import personnel_records as people
 from deerflow.persistence.user.model import UserRow
@@ -32,18 +34,18 @@ def managed_companies(uid: str):
     # 分级管理根节点只取本人绑定公司的授权，其他业务查询授权不能扩张管理范围。
     u = OrganizationUnitRow.__table__
     roots = (
-        select(u.c.id, grants.c.include_descendants)
+        select(u.c.id, grants.c.include_descendants, grants.c.valid_until)
         .select_from(
             u.join(grants, grants.c.company_unit_id == u.c.id)
             .join(bindings, bindings.c.user_id == grants.c.user_id)
             .join(people, and_(people.c.record_id == bindings.c.record_id, people.c.psncode == bindings.c.psncode, people.c.company_unit_id == u.c.id))
             .join(UserRow, UserRow.id == bindings.c.user_id)
         )
-        .where(UserRow.id == uid, UserRow.disabled.is_(False), UserRow.system_role == REGIONAL, u.c.active.is_(True), u.c.kind == "company", people.c.effstatus == "有效", people.c.ismainjob == "主职")
+        .where(grant_active(), UserRow.id == uid, UserRow.disabled.is_(False), UserRow.system_role == REGIONAL, u.c.active.is_(True), u.c.kind == "company", employment_ok(uid))
     )
     tree = roots.cte("managed_company", recursive=True)
     child = u.alias("managed_child")
-    tree = tree.union(select(child.c.id, tree.c.include_descendants).join(tree, child.c.parent_id == tree.c.id).where(tree.c.include_descendants.is_(True), child.c.kind == "company", child.c.active.is_(True)))
+    tree = tree.union(select(child.c.id, tree.c.include_descendants, tree.c.valid_until).join(tree, child.c.parent_id == tree.c.id).where(tree.c.include_descendants.is_(True), child.c.kind == "company", child.c.active.is_(True)))
     return tree
 
 
@@ -53,7 +55,7 @@ def managed_users(uid: str):
         select(UserRow.id)
         .join(bindings, UserRow.id == bindings.c.user_id)
         .join(people, and_(people.c.record_id == bindings.c.record_id, people.c.psncode == bindings.c.psncode))
-        .where(UserRow.system_role == "user", UserRow.id != uid, people.c.company_unit_id.in_(select(tree.c.id)))
+        .where(UserRow.system_role == "user", UserRow.id != uid, employment_ok(UserRow.id), people.c.company_unit_id.in_(select(tree.c.id)))
     )
 
 
@@ -67,8 +69,10 @@ async def check_assignment(session, uid, assignment, target=None):
         return
     tree = managed_companies(uid)
     row = (await session.execute(select(tree).where(tree.c.id == str(assignment.company_id)))).first()
-    if row is None or (assignment.include_descendants and not row.include_descendants):
+    if row is None or ((assignment.scope_action == "tree" or assignment.include_descendants) and not row.include_descendants and (not target or assignment.scope_action != "keep")):
         raise HTTPException(403, "不能超出本人的公司或下级授权")
+    if row.valid_until and (assignment.scope_action in ("company", "tree") or (not target and assignment.scope_action == "keep")) and (not assignment.valid_until or assignment.valid_until > row.valid_until):
+        raise HTTPException(403, "公司授权期限不能超过分级管理员自身截止日")
     if assignment.system_role not in (None, "user"):
         raise HTTPException(403, "只有系统管理员可以设置管理员身份")
     if assignment.app_ids is not None:

@@ -325,10 +325,18 @@ class SQLiteUserRepository(UserRepository):
                         raise LastAdminRemainsError("cannot demote the last remaining admin")
                     raise LastActiveAdminError("cannot disable the last remaining active admin")
 
+            before = (row.system_role, row.disabled)
             if system_role is not None:
                 row.system_role = system_role
             if disabled is not None:
                 row.disabled = disabled
+            if before != (row.system_role, row.disabled):
+                from app.gateway.organization.controls import advance, audit, operator
+
+                row.token_version += 1
+                if operator.get() != "system":
+                    await advance(session, "user/" + str(user_id))
+                    await audit(session, "账号身份或状态变更", user_id, 原身份=before[0], 现身份=row.system_role, 停用=row.disabled)
             await session.commit()
             return self._row_to_user(row)
 

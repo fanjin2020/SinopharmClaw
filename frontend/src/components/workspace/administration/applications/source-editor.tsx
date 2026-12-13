@@ -83,11 +83,24 @@ export function SourceEditor({
             path: read("path"),
             company_field: read("company_field"),
             value_field: read("value_field"),
+            group_field: read("group_field"),
+            total_field: read("total_field"),
           }
         : {}),
       ...(data.get("secret") ? { secret: data.get("secret") } : {}),
       clear_secret: data.has("clear_secret"),
     };
+    if (
+      source &&
+      (record.clear_secret ||
+        record.secret ||
+        (source.host ?? "") !== (record.host ?? "") ||
+        (source.url ?? "") !== ("url" in record ? record.url : "")) &&
+      !window.confirm(
+        "同库同账号改密将先验证后切换。更换连接目标、API 令牌或清除凭据需重新审核受影响的资源与角色，确认继续？",
+      )
+    )
+      return;
     setPending(true);
     setError("");
     try {
@@ -271,6 +284,22 @@ export function SourceEditor({
                         name="value_field"
                         placeholder="如 amount，留空只计数"
                         defaultValue={source?.value_field}
+                      />
+                    </label>
+                    <label>
+                      分布维度
+                      <Input
+                        name="group_field"
+                        placeholder="如 category"
+                        defaultValue={source?.group_field}
+                      />
+                    </label>
+                    <label>
+                      总记录数字段
+                      <Input
+                        name="total_field"
+                        placeholder="如 total，用于核对分页完整性"
+                        defaultValue={source?.total_field}
                       />
                     </label>
                   </>

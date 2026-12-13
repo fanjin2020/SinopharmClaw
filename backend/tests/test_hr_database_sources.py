@@ -199,11 +199,13 @@ async def hr_data(tmp_path, monkeypatch):
     monkeypatch.setattr(database, "get_session_factory", lambda: sessions)
     from deerflow.persistence.agents.model import AgentRow
     from deerflow.persistence.applications import TABLES, app_users
+    from deerflow.persistence.governance import TABLES as controls
     from deerflow.persistence.organization.business import business_roles, employee_accounts, user_business_roles
     from deerflow.persistence.organization.payroll import payroll_records
     from deerflow.persistence.organization.role_scope import role_apps, role_resources
 
     tables = [
+        *controls,
         *TABLES,
         role_apps,
         role_resources,
@@ -467,7 +469,7 @@ async def test_frontend_grant_endpoint_is_admin_only(hr_data):
         return await call_next(request)
 
     target = f"{PREFIX}/authorization/users/{users['branch'].id}"
-    data = {"grants": [{"company_unit_id": company_ids["61004"], "include_descendants": False}]}
+    data = {"grants": [{"company_unit_id": company_ids["61004"], "include_descendants": False, "valid_until": None}]}
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         branch = {"x-test-role": "branch"}
         admin = {"x-test-role": "admin"}
@@ -502,7 +504,11 @@ async def test_frontend_grant_endpoint_is_admin_only(hr_data):
             assert (await session.scalars(select(hr_system_database_sources.c.id))).all() == [SYSTEM]
         assert (await client.put(target, headers=branch, json=data)).status_code == 403
         assert len((await client.get(f"{PREFIX}/authorization/companies", headers=admin)).json()) == 4
-        assert (await client.put(target, headers=admin, json=data)).json() == data
+        version = (await client.get(target, headers=admin)).json()["revision"]
+        stale = {**data, "revision": version}
+        data["revision"] = version + 1
+        assert (await client.put(target, headers=admin, json=stale)).json() == data
+        assert (await client.put(target, headers=admin, json=stale)).status_code == 409
         assert (await client.get(target, headers=admin)).json() == data
         assert (await client.put(target, headers=admin, json={"grants": data["grants"] * 2})).status_code == 422
         assert (await client.put(target, headers=admin, json={"grants": [{"company_unit_id": str(uuid4())}]})).status_code == 422

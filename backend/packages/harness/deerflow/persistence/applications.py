@@ -3,7 +3,7 @@
 import sqlalchemy as sa
 
 from deerflow.persistence.base import Base
-from deerflow.persistence.organization.access import organization_user_grants
+from deerflow.persistence.organization.access import grant_active, organization_user_grants
 from deerflow.persistence.organization.model import OrganizationUnitRow
 from deerflow.persistence.user.model import UserRow
 
@@ -60,7 +60,7 @@ def company_ids(uid: str):
     """仅展开授权包含的在用子公司，递归去重以容忍组织数据中的环。"""
     u = OrganizationUnitRow.__table__
     g = organization_user_grants.c
-    root = sa.select(u.c.id, g.include_descendants).join(organization_user_grants, g.company_unit_id == u.c.id).where(g.user_id == uid, u.c.kind == "company", u.c.active.is_(True))
+    root = sa.select(u.c.id, g.include_descendants).join(organization_user_grants, g.company_unit_id == u.c.id).where(grant_active(), g.user_id == uid, u.c.kind == "company", u.c.active.is_(True))
     tree = root.cte(recursive=True)
     child = u.alias()
     tree = tree.union(sa.select(child.c.id, tree.c.include_descendants).join(tree, child.c.parent_id == tree.c.id).where(tree.c.include_descendants.is_(True), child.c.kind == "company", child.c.active.is_(True)))

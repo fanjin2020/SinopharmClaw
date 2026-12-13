@@ -3,7 +3,7 @@
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import and_, distinct, func, select
+from sqlalchemy import distinct, func, select
 
 from deerflow.persistence.organization.business import employee_accounts
 from deerflow.persistence.organization.payroll import payroll_records
@@ -28,7 +28,8 @@ _GROUPS = {
 async def read_employee_profile(connection, records, uid, section: str, today: date, month: int | None) -> dict:
     p = records.c
     b = employee_accounts.c
-    bound = records.join(employee_accounts, and_(b.record_id == p.record_id, b.psncode == p.psncode))
+    # 调用处已复核原公司并过滤当前有效主职，同公司换岗后继续按人员编码定位。
+    bound = records.join(employee_accounts, b.psncode == p.psncode)
     groups = list(_GROUPS) if section == "overview" else [section]
     columns = {key: label for group in groups for key, label in _GROUPS.get(group, {}).items()}
     if section == "identity":

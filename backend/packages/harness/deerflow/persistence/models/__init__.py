@@ -28,6 +28,7 @@ from deerflow.persistence.channel_runtime_configs.model import ChannelRuntimeCon
 from deerflow.persistence.channel_thread_bindings.model import ChannelThreadBindingRow
 from deerflow.persistence.extension_leases.model import ExtensionExecutionLeaseRow
 from deerflow.persistence.feedback.model import FeedbackRow
+from deerflow.persistence.governance import TABLES as governance_tables
 from deerflow.persistence.login_throttle.model import LoginThrottleRow
 from deerflow.persistence.managed_subagents.model import ManagedSubagentRow
 from deerflow.persistence.mcp_oauth_tokens.model import McpOAuthTokenRow
@@ -62,6 +63,7 @@ __all__ = [
     "AgentRow",
     "agent_account_grants",
     "application_tables",
+    "governance_tables",
     "role_apps",
     "role_resources",
     "ChannelConnectionRow",

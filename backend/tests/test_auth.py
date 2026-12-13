@@ -1803,8 +1803,11 @@ def test_login_local_lockout_follows_the_shared_database_across_replicas(tmp_pat
     finally:
         login_throttle.reset_login_throttle_store()
         reset_app_config()
+        # 在异步引擎关闭完成后再退出测试，避免 SQLite 工作线程向已关闭的事件循环回调。
+        import asyncio
+
         for engine in engines:
-            engine.sync_engine.dispose()
+            asyncio.run(engine.dispose())
 
 
 # QQ 客户端 IP 提取QQ

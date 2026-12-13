@@ -388,6 +388,7 @@ class RunJournal(BaseCallbackHandler):
 
         # 名牌累积器
         self._tokens_by_model: dict[str, dict[str, int]] = {}
+        self._billing_events: dict[str, dict] = {}
 
         # 地德普: LangChain 可能为同型 run_id 多次起火 on_llm_end
         self._counted_llm_run_ids: set[str] = set()
@@ -681,6 +682,7 @@ class RunJournal(BaseCallbackHandler):
                     if isinstance(response_metadata, Mapping):
                         per_call_model = response_metadata.get("model_name") or response_metadata.get("model")
                     self._record_model_usage(per_call_model, input_tk, output_tk, total_tk, self._extract_cache_read(usage_dict))
+                    self._capture_call(str(rid), per_call_model, input_tk, output_tk, self._extract_cache_read(usage_dict))
 
                     should_schedule_progress = True
 
@@ -1403,6 +1405,27 @@ class RunJournal(BaseCallbackHandler):
         # themselves.
         return "lead_agent"
 
+    def _capture_call(self, event, model, inputs, outputs, cache):
+        import hashlib
+        from datetime import UTC, datetime
+
+        key = hashlib.sha256(f"{self.run_id}/{event}".encode()).hexdigest()
+        self._billing_events[key] = dict(id=key, run_id=self.run_id, model=str(model or "unknown")[:256], input_tokens=int(inputs or 0), output_tokens=int(outputs or 0), cache_tokens=int(cache or 0), created_at=datetime.now(UTC))
+
+    async def _save_billing_events(self):
+        if not self._billing_events:
+            return
+        from deerflow.persistence.governance import store_calls
+
+        try:
+            batch = dict(self._billing_events)
+            await store_calls(list(batch.values()))
+            for key in batch:
+                self._billing_events.pop(key, None)
+        except Exception as exc:
+            # 明细写入失败由月度对账显式列为待核实，不中止用户会话。
+            logger.warning("调用明细未落账，需对账，类型=%s", type(exc).__name__)
+
     def _record_model_usage(
         self,
         model_name: str | None,
@@ -1508,6 +1531,7 @@ class RunJournal(BaseCallbackHandler):
 
             cache_read_tk = record.get("cache_read_tokens", 0) or 0
             self._record_model_usage(record.get("model_name"), input_tk, output_tk, total_tk, int(cache_read_tk))
+            self._capture_call("ext/" + str(source_id), record.get("model_name"), input_tk, output_tk, cache_read_tk)
 
             self._schedule_progress_flush()
 
@@ -1667,6 +1691,7 @@ class RunJournal(BaseCallbackHandler):
             if self._closed:
                 return
             await self._flush_locked()
+            await self._save_billing_events()
 
     async def _flush_locked(self) -> None:
         """Drain the buffer to quiescence while the operation lock is held.
@@ -1851,6 +1876,7 @@ class RunJournal(BaseCallbackHandler):
                     return
                 await self._stop_evidence_producers()
                 await self._flush_locked()
+                await self._save_billing_events()
                 self._detach_runtime_dependencies()
             return
 

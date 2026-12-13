@@ -1,4 +1,9 @@
-# DeerFlow Helm 图表值
+# 国药云智部署参数。生产部署必须提供各组件含摘要的完整镜像名。
+production:
+  enabled: false
+  dataTargets: {}
+  dmTlsVerified: false
+  images: {}
 #
 # 复制到 my-values.yaml,编辑，并安装有:
 #   helm install deer-flow deploy/helm/deer-flow -n deer-flow --create-namespace -f my-values.yaml

@@ -62,6 +62,61 @@ export function ManagedAgentDialog({
     all_members: row ? (app?.agents[row.id] ?? false) : false,
   }));
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<{
+    id: string;
+    audience?: {
+      app?: string;
+      all_members: boolean;
+      users: string[];
+      companies: string[];
+    };
+    skills?: string[] | null;
+    tools?: string[] | null;
+    soul: string;
+    settings: {
+      display_name?: string;
+      description?: string;
+      database_follow_up_context?: boolean;
+    };
+  }>();
+  const [draft, setDraft] = useState(false);
+  async function version(id: string, publish = false) {
+    if (!row) return;
+    setBusy(true);
+    setError("");
+    const path = "agents/" + row.id + "/versions/" + id;
+    try {
+      if (!publish) {
+        const data = await directoryApi<{
+          soul: string;
+          settings: {
+            display_name?: string;
+            description?: string;
+            database_follow_up_context?: boolean;
+          };
+        }>(path);
+        setPreview({ ...data, id });
+        return;
+      }
+      if (
+        !window.confirm(
+          "将此版本的工作指令、名称和对话设置发布到当前受众，保留现有权限。确认继续？",
+        )
+      )
+        return;
+      await directoryApi(
+        path + "?updated_at=" + encodeURIComponent(row.updated_at),
+        "POST",
+      );
+      await refresh();
+      toast.success("已发布");
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "操作失败");
+    } finally {
+      setBusy(false);
+    }
+  }
   const [error, setError] = useState("");
   const input = mode === "create" || mode === "edit";
   async function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -72,17 +127,25 @@ export function ManagedAgentDialog({
     setBusy(true);
     setError("");
     try {
+      let pending = false;
       if (input) {
         const title = data.get("display_name");
         if (typeof title !== "string" || !title.trim())
           throw new Error("请填写智能体名称");
-        await directoryApi(path, row ? "PUT" : "POST", {
-          display_name: title.trim(),
-          description: data.get("description"),
-          soul: data.get("soul"),
-          follow_up: data.has("follow_up"),
-          ...(row ? { updated_at: row.updated_at } : { app_id: appId }),
-        });
+        const saved = await directoryApi<{ pending?: boolean }>(
+          path,
+          row ? "PUT" : "POST",
+          {
+            display_name: title.trim(),
+            description: data.get("description"),
+            soul: data.get("soul"),
+            follow_up: data.has("follow_up"),
+            ...(row
+              ? { updated_at: row.updated_at, draft }
+              : { app_id: appId }),
+          },
+        );
+        pending = !!saved.pending;
       } else if (mode === "grant" && app) {
         await directoryApi(path + "/grants", "PUT", {
           app_id: app.id,
@@ -102,7 +165,9 @@ export function ManagedAgentDialog({
         throw new Error("请先选择应用");
       }
       await refresh();
-      toast.success(labels[mode] + "成功");
+      toast.success(
+        pending ? "草稿已提交，待系统管理员审核发布" : labels[mode] + "成功",
+      );
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "保存失败，请刷新后重试");
@@ -211,6 +276,98 @@ export function ManagedAgentDialog({
                   </span>
                 </label>
               </>
+            )}
+            {mode === "edit" && row && (
+              <div className="grid gap-3 rounded-lg border p-3 text-sm">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={draft}
+                    onChange={(e) => setDraft(e.target.checked)}
+                  />{" "}
+                  保存为待审核草稿
+                </label>
+                <small className="text-muted-foreground">
+                  分级管理员修改已共享的智能体时自动提交审核。恢复历史版本不会恢复旧名单、工具或技能权限。
+                </small>
+                {!!row.versions?.length && (
+                  <details>
+                    <summary className="cursor-pointer">
+                      审核与版本记录（最近 {row.versions.length} 条）
+                    </summary>
+                    <div className="max-h-72 overflow-auto">
+                      {row.versions.map((v) => (
+                        <div key={v.id} className="border-b py-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span>
+                              {v.status} · {v.title} ·{" "}
+                              {new Date(v.created_at).toLocaleString("zh-CN")}
+                            </span>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={busy}
+                              onClick={() => void version(v.id)}
+                            >
+                              查看版本
+                            </Button>
+                          </div>
+                          {preview?.id === v.id && (
+                            <div className="bg-muted my-2 space-y-2 rounded p-3">
+                              <p>
+                                {preview.settings.display_name} ·{" "}
+                                {preview.settings.description}
+                              </p>
+                              <p>
+                                连续追问{" "}
+                                {preview.settings.database_follow_up_context ===
+                                false
+                                  ? "关"
+                                  : "开"}
+                              </p>
+                              {preview.audience && (
+                                <p>
+                                  版本受众　
+                                  {preview.audience.all_members
+                                    ? "应用全员"
+                                    : `指定 ${preview.audience.users.length} 个账号、${preview.audience.companies.length} 家公司`}
+                                </p>
+                              )}
+                              <p>
+                                技能　
+                                {preview.skills?.length
+                                  ? preview.skills.join("、")
+                                  : "未单独指定"}
+                              </p>
+                              <p>
+                                工具组　
+                                {preview.tools?.length
+                                  ? preview.tools.join("、")
+                                  : "未单独指定"}
+                              </p>
+                              <pre className="whitespace-pre-wrap">
+                                {preview.soul}
+                              </pre>
+                              {v.status !== "已批准" && (
+                                <Button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => void version(v.id, true)}
+                                >
+                                  {v.status === "待审核"
+                                    ? "批准发布"
+                                    : "恢复此版本"}
+                                </Button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                )}
+              </div>
             )}
             {mode === "grant" && app && (
               <>

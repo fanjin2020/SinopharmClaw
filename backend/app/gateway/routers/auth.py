@@ -465,30 +465,16 @@ async def login_local(
 
 
 def _local_registration_enabled() -> bool:
-    """Whether visitors may self-register a local account.
-
-    Local registration bypasses the OIDC provisioning policy entirely
-    (allowed_email_domains, require_verified_email, auto_create_users are only
-    enforced in the SSO callback), so SSO-provisioned deployments need a way to
-    close this path.
-
-    ``config.yaml`` is absent in bare-app contexts that never load it (tests build the
-    gateway without one). Registration was unconditionally open before this gate existed,
-    so an absent config file falls back to that same default rather than turning these two
-    endpoints into a hard dependency on the file. Only ``FileNotFoundError`` is caught:
-    a malformed config must not silently re-open a closed deployment, so it propagates.
-
-    ``/register`` reads this fresh on every request (``get_app_config`` reloads on file
-    change); ``/setup-status`` may serve it up to 60s stale via its per-IP result cache.
-    Both are unauthenticated and ``get_app_config`` stats and re-hashes the config
-    files on every call, so they run this through ``asyncio.to_thread``.
-    """
+    """默认关闭本地自助注册。显式开启时仍只创建普通账号，不授予企业数据权限。"""
     from deerflow.config.app_config import get_app_config
 
+    if os.getenv("SC_PRODUCTION") == "1":
+        return False
     try:
         return get_app_config().auth.local.allow_registration
     except FileNotFoundError:
-        return True
+        # 企业环境缺少配置时不创建未绑定员工的本地账号。
+        return False
 
 
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
@@ -1128,7 +1114,14 @@ async def oauth_callback(
 
     user = result["user"]
 
-    # QQ 问题 DeerFlow 会) QQ
+    # 生产单点登录只认可管理员已核验的当前主职，未匹配账号留在用户管理待绑定。
+    if os.getenv("SC_PRODUCTION") == "1":
+        from app.gateway.data_sources import database
+        from deerflow.persistence.organization.employment import verified_employee
+
+        async with database._session_factory()() as db:
+            if not await verified_employee(db, str(user.id)):
+                return RedirectResponse(url=_build_error_redirect(oidc_config.frontend_base_url, "sso_not_allowed"), status_code=status.HTTP_302_FOUND)
     token = create_access_token(str(user.id), token_version=user.token_version, login_ip=await _get_client_ip(request))
 
     # 如果未来的州作家将这个目标充斥在内

@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from app.gateway.auth.repositories.sqlite import SQLiteUserRepository
 from app.gateway.deps import get_user_repository, require_admin_user
 from app.gateway.organization.accounts import EmployeeAssignment, active_employees, bind_employee, directory, links, people, roles
+from app.gateway.organization.controls import actor, advance, audit
 from app.gateway.organization.management import check_account, check_assignment, grantable_roles, managed_companies, managed_users, regional, require_manager, set_account_role
 from app.gateway.organization.role_policy import BusinessRole, resources, save_role
 from app.gateway.routers.auth import require_session_source
@@ -20,6 +21,7 @@ from deerflow.persistence.user.model import UserRow
 async def _guard(request: Request, response: Response):
     await require_manager(request, detail="需要管理员身份")
     require_session_source(request)
+    await actor(request)
     response.headers["Cache-Control"] = "private, no-store"
 
 
@@ -31,10 +33,14 @@ router = APIRouter(prefix="/api/v1/admin/directory", tags=["admin-users"], depen
 
 
 @router.get("")
-async def list_directory(request: Request, repo: SQLiteUserRepository = Depends(get_user_repository)):
+async def list_directory(request: Request, repo: SQLiteUserRepository = Depends(get_user_repository), company: str = "", offset: int = Query(0, ge=0), limit: int | None = Query(None, ge=1, le=201)):
     async with repo._sf() as session:
-        result = await directory(session)
-        if uid := regional(request):
+        uid = regional(request)
+        from app.gateway.organization.accounts import page_users
+
+        page = page_users(uid, company, offset, limit).subquery().select() if isinstance(limit, int) else (managed_users(uid) if uid else None)
+        result = await directory(session, managed=page, tree=managed_companies(uid) if uid else None)
+        if uid:
             tree = managed_companies(uid)
             companies = set(await session.scalars(select(tree.c.id)))
             users = set(await session.scalars(managed_users(uid)))
@@ -48,7 +54,7 @@ async def list_directory(request: Request, repo: SQLiteUserRepository = Depends(
             known = set(result["grantable_roles"]) | {role for account in result["accounts"].values() for role in account["role_ids"]}
             result["roles"] = [{**r, "resources": []} for r in result["roles"] if r["id"] in known]
         else:
-            result["resources"] = await resources(session)
+            result["resources"] = [] if isinstance(limit, int) else await resources(session)
         return result
 
 
@@ -118,12 +124,17 @@ async def update_role(key: str, body: BusinessRole, repo: SQLiteUserRepository =
 
 
 @router.delete("/roles/{key}", dependencies=[Depends(_role_guard)])
-async def remove_role(key: str, repo: SQLiteUserRepository = Depends(get_user_repository)):
+async def remove_role(key: str, revision: int = Query(0, ge=0), repo: SQLiteUserRepository = Depends(get_user_repository)):
     async with repo._sf.begin() as session:
         await repo._serialize_account_role_mutation(session)
         if not await session.scalar(select(roles.c.id).where(roles.c.id == key).with_for_update()):
             raise HTTPException(404, "角色不存在")
         if await session.scalar(select(links.c.user_id).where(links.c.role_id == key).limit(1)):
             raise HTTPException(409, "仍有账号使用此角色，请先调整账号角色")
+        await advance(session, "role/" + key, revision)
+        from deerflow.persistence.governance import fields
+
+        await session.execute(delete(fields).where(fields.c.role_id == key))
+        await audit(session, "删除业务角色", key)
         await session.execute(delete(roles).where(roles.c.id == key))
     return {"success": True}

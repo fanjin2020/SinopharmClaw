@@ -22,10 +22,24 @@ def _safe(value):
 
 
 def operation(text):
+    if re.search("去重|不重复", text):
+        return "去重数"
+    if re.search("非空|有值|已填写", text):
+        return "非空数"
     for terms, op in [("平均|均值", "平均值"), ("最高|最大", "最大值"), ("最低|最小", "最小值"), ("合计|总额|总和|求和|累计", "合计"), ("多少条|条数|数量|计数|记录数", "计数")]:
         if re.search(terms, text):
             return op
     return "分布"
+
+
+def metric_operation(text, field):
+    op = operation(text)
+    preferred = field.get("calculation", "自动")
+    if op == "分布" and preferred != "自动" and not re.search(r"分布|占比|分组", text):
+        op = "计数" if preferred == "记录数" else preferred
+    if op == "最大值" and "最高学历" in text and not field["numeric"]:
+        return "分布"
+    return op
 
 
 def aggregate(plan, text, scope, schema):
@@ -35,10 +49,8 @@ def aggregate(plan, text, scope, schema):
     anchor, path = catalog.scope_path(tables, pub["relations"], table)
     attrs = tables[table]["fields"]
     numeric = attrs[col]["numeric"]
-    op = operation(text)
-    if op == "最大值" and "最高学历" in text and not numeric:
-        op = "分布"
-    if op not in ("计数", "分布") and not numeric:
+    op = metric_operation(text, attrs[col])
+    if op not in ("计数", "非空数", "去重数", "分布") and not numeric:
         raise ValueError("该指标不是数值字段，请选择计数或分布")
     metadata = sa.MetaData()
 
@@ -75,20 +87,28 @@ def aggregate(plan, text, scope, schema):
             raise ValueError("薪酬必须通过任职记录关联公司")
     key = main.c[col]
     metrics = {"计数": sa.func.count, "平均值": sa.func.avg, "最大值": sa.func.max, "最小值": sa.func.min, "合计": sa.func.sum}
-    metric = metrics.get(op, sa.func.count)(key) if op != "分布" else sa.func.count()
+    metric = sa.func.count() if op in ("计数", "分布") else sa.func.count(sa.distinct(key)) if op == "去重数" else metrics.get(op, sa.func.count)(key)
     if row["config"]["connection"] == "system-hr" and table == "payroll_records":
         from deerflow.persistence.organization.payroll import MONEY
 
         if op == "分布" or group or col not in MONEY:
             raise ValueError("系统薪酬仅支持已授权的金额汇总")
-        if op != "计数":
+        if op not in ("计数", "非空数", "去重数"):
             metric = metric / 100
     group = col if op == "分布" else group
+    minimum = max(attrs[col].get("minimum", 1), attrs[group].get("minimum", 1) if group else 1)
     if group:
         dimension = main.c[group]
-        stmt = sa.select(dimension, metric).select_from(expr).where(*conditions).group_by(dimension).order_by(metric.desc(), dimension).limit(51)
+        stmt = sa.select(dimension, metric).select_from(expr).where(*conditions).group_by(dimension).order_by(metric.desc(), dimension).limit(10001)
     else:
         stmt = sa.select(metric).select_from(expr).where(*conditions)
+    if minimum > 1:
+        sample = sa.func.count(key if op not in ("计数", "分布") else sa.literal(1))
+        if row["config"]["connection"] == "system-hr" and "personnel_records" in metadata.tables:
+            # 同一员工的多月薪资只能贡献一个样本，金额为空时不计入披露人数。
+            person = metadata.tables["personnel_records"].c.psncode
+            sample = sa.func.count(sa.distinct(person if op in ("计数", "分布") else sa.case((key.is_not(None), person))))
+        stmt = stmt.having(sample >= minimum)
     return stmt, op, group
 
 
@@ -106,17 +126,23 @@ async def query(plan, text, scope):
     async with catalog.connection(row) as (conn, schema):
         stmt, op, group = aggregate(plan, text, scope, schema)
         result = (await conn.execute(stmt)).all()
+    if len(result) > 10000:
+        return "分组超过一万，未生成不完整报表。请缩小范围。"
     label = fields[col]["label"]
+    unit = fields[col].get("unit", "") if op in ("合计", "平均值", "最大值", "最小值") else ""
+    minimum = max(fields[col].get("minimum", 1), fields[group].get("minimum", 1) if group else 1)
     prefix = f"**{_safe(label)}{op}** · {_safe(row['name'])} · 授权范围内 {len(scope)} 家公司"
+    if unit:
+        prefix += " · 单位 " + _safe(unit)
+    if minimum > 1:
+        prefix += f" · 少于 {minimum} 条有效样本的结果已隐藏"
     if not group:
-        return f"{prefix}\n\n{number(result[0][0])}"
+        return prefix + ("\n\n" + number(result[0][0]) if result else "\n\n未达到披露条件。")
     heading = _safe(fields[group]["label"])
     lines = [prefix, "", f"| {heading} | {'记录数' if op == '分布' else op} |", "| --- | ---: |"]
-    lines.extend(f"| {_safe(k) if k is not None else '未记录'} | {number(value)} |" for k, value in result[:50])
+    lines.extend(f"| {_safe(k) if k is not None else '未记录'} | {number(value)} |" for k, value in result)
     if not result:
         lines.append("没有符合条件的数据。")
-    if len(result) > 50:
-        lines.append("\n仅显示前 50 组，请缩小查询范围。")
     return "\n".join(lines)
 
 
@@ -141,6 +167,9 @@ class _Text(HTMLParser):
 
 async def _fetch(row):
     cfg = row["config"]
+    from app.gateway.applications.targets import check_target
+
+    check_target(row["app_id"], cfg)
     headers = {"Accept-Encoding": "identity"}
     if row["secret"] and row["kind"] == "api":
         headers["Authorization"] = "Bearer " + await catalog.credential(row)
@@ -169,32 +198,60 @@ def _project(row, body, scope, text):
             return "该网页中未找到匹配内容。"
         lines = page.lines[hits[0] : hits[0] + 6]
         return f"**网页摘录 · {_safe(row['name'])}**\n\n" + "\n\n".join("> " + _safe(line) for line in lines)[:1600]
+    return project_api(row, api_rows(cfg, body), scope, text)
+
+
+def api_rows(cfg, body):
     payload = json.loads(body)
-    if cfg["path"]:
+    root = payload
+    if cfg.get("path"):
         for part in cfg["path"].split("."):
             if not isinstance(payload, dict):
                 raise ValueError("接口路径不是对象")
             payload = payload.get(part)
-    if not isinstance(payload, list) or any(not isinstance(v, dict) or cfg["company_field"] not in v for v in payload):
+    if not isinstance(payload, list) or any(not isinstance(v, dict) or cfg["company_field"] not in v or v[cfg["company_field"]] in ("", None) for v in payload):
         raise ValueError("接口返回值缺少公司编码")
+    if isinstance(root, dict):
+        total = root.get(cfg.get("total_field") or "total")
+        if root.get("has_more") or root.get("next") or (total is not None and str(total) != str(len(payload))) or (cfg.get("total_field") and total is None):
+            raise ValueError("接口结果存在未读取的分页，禁止使用部分数据统计")
+    return payload
+
+
+def project_api(row, payload, scope, text):
+    from collections import Counter
+
+    cfg = row["config"]
     codes = set(scope.values())
     items = [x for x in payload if str(x[cfg["company_field"]]) in codes]
     field = cfg.get("value_field")
     op = operation(text)
-    if op in ("分布", "计数"):
-        return f"**{_safe(row['name'])}** · 本次接口返回的授权记录共 {len(items)} 条。"
+    prefix = f"**{_safe(row['name'])}** · 本次接口返回的授权记录共 {len(items)} 条。"
+    if op == "计数":
+        return prefix
+    if op == "分布":
+        dim = cfg.get("group_field")
+        if not dim:
+            return prefix + "尚未配置分组字段，无法展示分布。"
+        counts = Counter(str(x[dim]) if x[dim] is not None else "未记录" for x in items)
+        if len(counts) > 10000:
+            raise ValueError("分组超出上限")
+        return prefix + "\n\n| 分组 | 记录数 |\n| --- | ---: |\n" + "\n".join(f"| {_safe(k)} | {n} |" for k, n in counts.most_common())
     if not field:
         raise ValueError("未指定接口数值字段")
     try:
-        nums = [Decimal(str(x[field])) for x in items]
+        values = [x[field] for x in items if x[field] is not None]
+        if op in ("非空数", "去重数"):
+            return prefix + f" {_safe(field)}{op}为 " + str(len(values) if op == "非空数" else len(set(values)))
+        nums = [Decimal(str(x)) for x in values]
         if any(not x.is_finite() or abs(x.adjusted()) > 40 for x in nums):
             raise ValueError
-    except (KeyError, ValueError, InvalidOperation):
+    except (KeyError, ValueError, InvalidOperation, TypeError):
         raise ValueError("接口数值字段异常") from None
     if not nums:
-        return "授权范围内无匹配记录。"
+        return "授权范围内无有效数值。"
     v = {"合计": sum, "最大值": max, "最小值": min, "平均值": lambda n: sum(n) / len(n)}[op](nums)
-    return f"**{_safe(row['name'])}** · 授权范围内本次返回 {len(items)} 条，{_safe(field)}{op}为 {number(v)}。"
+    return f"{prefix} {_safe(field)}{op}为 {number(v)}，有效 {len(values)} 条。"
 
 
 async def online(row, text, scope):

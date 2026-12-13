@@ -63,7 +63,12 @@ async def update_source(aid: str, sid: str, body: Source):
 
 @router.post("/{aid}/sources/{sid}/remove")
 async def remove_source(aid: str, sid: str, body: Version):
+    from app.gateway.organization.controls import audit
+    from deerflow.persistence.governance import fields
+
     async with database._session_factory()() as db, db.begin():
+        await db.execute(fields.delete().where(fields.c.source_id == sid))
+        await audit(db, "删除数据源", sid, 应用=aid)
         if not (await db.execute(app_sources.delete().where(app_sources.c.app_id == aid, app_sources.c.id == sid, app_sources.c.revision == body.revision))).rowcount:
             service.conflict()
     return {"removed": True}
@@ -77,10 +82,20 @@ async def verify_source(aid: str, sid: str):
     async def check():
         if row["kind"] == "database":
             result = await catalog.discover(row)
-            return {"message": f"连接成功，识别到 {len(result['tables'])} 张业务表或视图"}
-        if not await execute._fetch(row):
+            return {"message": f"结构可读，识别到 {len(result['tables'])} 张业务表或视图。上线前还需核对公司映射及统计口径。"}
+        body = await execute._fetch(row)
+        if not body:
             raise ValueError("来源返回空内容")
-        return {"message": "连接成功，未保存响应正文"}
+        if row["kind"] == "api":
+            rows = execute.api_rows(row["config"], body)
+            for field in ("value_field", "group_field"):
+                key = row["config"].get(field)
+                if key and any(key not in item for item in rows):
+                    raise ValueError("结果缺少已配置的数值或分组字段")
+            if not rows:
+                raise ValueError("接口可连接，但暂无样本供字段验证")
+            return {"message": "接口结构和公司编码字段通过检查，请在上线前核对公司映射和业务总数。"}
+        return {"message": "网页可访问，未保存响应正文"}
 
     return await _run(check())
 

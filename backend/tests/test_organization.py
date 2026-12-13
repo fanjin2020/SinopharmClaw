@@ -324,9 +324,9 @@ async def test_organization_grants_store_user_and_company_identity(org_repositor
         await catalog.session.execute(sa.insert(organization_user_grants), {"user_id": second, "company_unit_id": by_code["00003"]})
     async with org_repository.write() as catalog:
         query = sa.select(organization_user_grants)
-        assert set((await catalog.session.execute(query)).tuples()) == {(first, by_code["00001"], True), (second, by_code["00003"], False)}
+        assert set((await catalog.session.execute(query)).tuples()) == {(first, by_code["00001"], True, None), (second, by_code["00003"], False, None)}
         await catalog.session.execute(sa.delete(UserRow).where(UserRow.id == first))
-        assert (await catalog.session.execute(query)).one() == (second, by_code["00003"], False)
+        assert (await catalog.session.execute(query)).one() == (second, by_code["00003"], False, None)
 
 
 @pytest.mark.asyncio
@@ -356,7 +356,8 @@ async def test_upgrade_existing_database_preserves_user_and_thread(tmp_path, par
             assert any(index["name"] == "ix_organization_units_kind_code" and index["column_names"] == ["kind", "code"] for index in indexes)
             personnel_indexes = await connection.run_sync(lambda conn: sa.inspect(conn).get_indexes("personnel_records"))
             assert any(index["name"] == "ix_personnel_records_movement_date" and index["column_names"] == ["ismainjob", "trnsevent", "begindate"] for index in personnel_indexes)
-            assert (await connection.execute(sa.text("SELECT version_num FROM alembic_version"))).scalar_one() == "0060_role_scope"
+            assert (await connection.execute(sa.text("SELECT version_num FROM alembic_version"))).scalar_one() == "0061_enterprise_controls"
+            assert "valid_until" in await connection.run_sync(lambda conn: {col["name"] for col in sa.inspect(conn).get_columns("organization_user_grants")})
             assert await connection.run_sync(lambda conn: sa.inspect(conn).has_table("hr_database_sources"))
             assert await connection.run_sync(lambda conn: sa.inspect(conn).has_table("hr_system_database_sources"))
             registration = await connection.scalar(sa.text("SELECT id FROM hr_system_database_sources"))

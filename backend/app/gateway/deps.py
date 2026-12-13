@@ -1387,7 +1387,7 @@ async def get_current_user_from_request(request: Request):
     if error is not None:
         raise HTTPException(
             status_code=401,
-            detail=AuthErrorResponse(code=error, message="Account disabled" if error is AuthErrorCode.ACCOUNT_DISABLED else "Token revoked (password changed)").model_dump(),
+            detail=AuthErrorResponse(code=error, message="Account disabled" if error is AuthErrorCode.ACCOUNT_DISABLED else "Session revoked, please sign in again").model_dump(),
         )
 
     # 仅在签名、账号状态及会话版本都校验通过后记录来源，旧会话不补造登录地址。
@@ -1406,10 +1406,11 @@ def validate_resolved_session_user(user, payload) -> AuthErrorCode | None:
     Returns the failure code, or ``None`` when the session is valid —
     callers map it to their own exception surface.
     """
-    if user.token_version != payload.ver:
-        return AuthErrorCode.TOKEN_INVALID
+    # 停用会同时推进令牌版本，优先提示账号状态；重新启用后旧令牌仍然失效。
     if getattr(user, "disabled", False):
         return AuthErrorCode.ACCOUNT_DISABLED
+    if user.token_version != payload.ver:
+        return AuthErrorCode.TOKEN_INVALID
     return None
 
 

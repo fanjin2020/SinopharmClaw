@@ -23,8 +23,10 @@ import {
 import { CompanyPermissionsDialog } from "../capabilities/company-permissions-dialog";
 
 import { AdministrationHeading } from "./administration-heading";
+import { AuditPanel } from "./audit-panel";
 import { CompanyTree } from "./company-tree";
 import { CreateUserDialog } from "./create-user-dialog";
+import { EffectiveAccess } from "./effective-access";
 
 export function UserManagement() {
   const { user } = useAuth();
@@ -48,13 +50,21 @@ function UserAccountList({ viewerId }: { viewerId: string }) {
   const { t } = useI18n();
   const text = t.administration.users;
   const client = useQueryClient();
+  const [company, setCompany] = useState("");
+  const [offset, page] = useState(0);
+  const params =
+    "?" +
+    new URLSearchParams({
+      company,
+      offset: String(offset),
+      limit: "51",
+    }).toString();
   const users = useQuery({
-    queryKey: ["admin-users", viewerId],
-    queryFn: ({ signal }) => loadAdminUsers(signal),
+    queryKey: ["admin-users", viewerId, params],
+    queryFn: ({ signal }) => loadAdminUsers(signal, params),
   });
   const [pending, setPending] = useState(false);
-  const directory = useDirectory(viewerId);
-  const [company, setCompany] = useState("");
+  const directory = useDirectory(viewerId, params);
   const [target, setTarget] = useState<AdminUser>();
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,7 +93,7 @@ function UserAccountList({ viewerId }: { viewerId: string }) {
     setError(null);
     try {
       await updateUserAccount(target.id, { disabled: !target.disabled });
-      await client.invalidateQueries({ queryKey: ["admin-users"] });
+      await refreshDirectory(client, viewerId);
     } catch (err) {
       setError(
         err instanceof GatewayApiError && err.message
@@ -104,7 +114,10 @@ function UserAccountList({ viewerId }: { viewerId: string }) {
           <CompanyTree
             units={directory.data?.units ?? []}
             selected={company}
-            onSelect={setCompany}
+            onSelect={(key) => {
+              setCompany(key);
+              page(0);
+            }}
           />
         )}
       </div>
@@ -123,7 +136,12 @@ function UserAccountList({ viewerId }: { viewerId: string }) {
           >
             {text.add}
           </Button>
-          {user?.system_role === "admin" && <CompanyPermissionsDialog />}
+          {user?.system_role === "admin" && (
+            <>
+              <CompanyPermissionsDialog />
+              <AuditPanel viewer={viewerId} />
+            </>
+          )}
           <Button
             variant="outline"
             disabled={users.isFetching}
@@ -144,7 +162,8 @@ function UserAccountList({ viewerId }: { viewerId: string }) {
         {users.data?.length === 0 && <p>{text.empty}</p>}
         <ul className="space-y-3">
           {users.data
-            ?.filter(
+            ?.slice(0, 50)
+            .filter(
               (row) =>
                 !company ||
                 directory.data?.accounts[row.id]?.company_id === company,
@@ -178,7 +197,9 @@ function UserAccountList({ viewerId }: { viewerId: string }) {
                                 account.psncode,
                                 account.deptname,
                               ].join(" · ")
-                            : "待绑定员工"}
+                            : row.oauth_provider
+                              ? "单点登录待核验，请绑定员工"
+                              : "待绑定员工"}
                         </p>
                         <p>
                           {
@@ -192,6 +213,9 @@ function UserAccountList({ viewerId }: { viewerId: string }) {
                             : account.include_descendants
                               ? "包含下级"
                               : "仅本公司"}
+                          {account.valid_until && (
+                            <> · 截止 {account.valid_until}</>
+                          )}
                         </p>
                         <div className="mt-2 flex flex-wrap gap-1.5">
                           {directory.data?.applications
@@ -231,6 +255,11 @@ function UserAccountList({ viewerId }: { viewerId: string }) {
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
+                    <EffectiveAccess
+                      uid={row.id}
+                      account={row.email}
+                      viewer={viewerId}
+                    />
                     <Button
                       variant="outline"
                       disabled={pending || !directory.data}
@@ -266,6 +295,23 @@ function UserAccountList({ viewerId }: { viewerId: string }) {
               );
             })}
         </ul>
+        {(offset > 0 || (users.data?.length ?? 0) > 50) && (
+          <nav className="flex items-center justify-between gap-2">
+            <Button
+              disabled={!offset}
+              onClick={() => page(Math.max(0, offset - 50))}
+            >
+              上一页
+            </Button>
+            <span className="text-sm">第 {offset / 50 + 1} 页</span>
+            <Button
+              disabled={(users.data?.length ?? 0) <= 50}
+              onClick={() => page(offset + 50)}
+            >
+              下一页
+            </Button>
+          </nav>
+        )}
         {company &&
           !users.data?.some(
             (row) => directory.data?.accounts[row.id]?.company_id === company,

@@ -205,6 +205,7 @@ export function KnowledgeEditor({
                     "原字段 / 类型",
                     "业务含义",
                     "问答别名（逗号分隔）",
+                    "指标口径与披露规则",
                   ].map((t) => (
                     <th key={t} className="p-2 font-medium">
                       {t}
@@ -251,6 +252,107 @@ export function KnowledgeEditor({
                             field(k, x, { aliases: e.target.value })
                           }
                         />
+                      </td>
+                      <td>
+                        <details className="min-w-40">
+                          <summary className="cursor-pointer">
+                            {x.calculation ?? "自动"} ·{" "}
+                            {x.sensitive ? "敏感" : "普通"}
+                          </summary>
+                          <div className="mt-2 grid min-w-60 gap-2 text-xs">
+                            <label>
+                              统计口径
+                              <select
+                                className="bg-background w-full rounded border p-1"
+                                value={x.calculation ?? "自动"}
+                                onChange={(e) =>
+                                  field(k, x, { calculation: e.target.value })
+                                }
+                              >
+                                {options([
+                                  "自动",
+                                  "记录数",
+                                  "非空数",
+                                  "去重数",
+                                  "合计",
+                                  "平均值",
+                                  "分布",
+                                  "最大值",
+                                  "最小值",
+                                ])}
+                              </select>
+                            </label>
+                            {(
+                              [
+                                "definition",
+                                "unit",
+                                "owner",
+                                "grain",
+                                "example",
+                              ] as const
+                            ).map((attr) => (
+                              <label key={attr}>
+                                {
+                                  {
+                                    definition: "业务定义",
+                                    unit: "单位",
+                                    owner: "负责人",
+                                    grain: "统计粒度",
+                                    example: "标准问题样例",
+                                  }[attr]
+                                }
+                                <Input
+                                  value={x[attr] ?? ""}
+                                  onChange={(e) =>
+                                    field(k, x, { [attr]: e.target.value })
+                                  }
+                                />
+                              </label>
+                            ))}
+                            <label>
+                              时间字段
+                              <select
+                                value={x.time_key ?? ""}
+                                className="bg-background w-full rounded border p-1"
+                                onChange={(e) =>
+                                  field(k, x, { time_key: e.target.value })
+                                }
+                              >
+                                <option value="">未指定</option>
+                                {options(Object.keys(active.fields))}
+                              </select>
+                            </label>
+                            <label>
+                              <input
+                                type="checkbox"
+                                checked={x.sensitive ?? false}
+                                onChange={(e) =>
+                                  field(k, x, {
+                                    sensitive: e.target.checked,
+                                    minimum: e.target.checked
+                                      ? Math.max(2, x.minimum ?? 5)
+                                      : x.minimum,
+                                  })
+                                }
+                              />{" "}
+                              敏感指标
+                            </label>
+                            <label>
+                              最小样本量
+                              <Input
+                                type="number"
+                                min={x.sensitive ? 2 : 1}
+                                max={10000}
+                                value={x.minimum ?? 1}
+                                onChange={(e) =>
+                                  field(k, x, {
+                                    minimum: Number(e.target.value),
+                                  })
+                                }
+                              />
+                            </label>
+                          </div>
+                        </details>
                       </td>
                     </tr>
                   ))}

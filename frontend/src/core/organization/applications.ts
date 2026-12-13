@@ -20,6 +20,8 @@ export interface Source {
   path?: string;
   company_field?: string;
   value_field?: string;
+  group_field?: string;
+  total_field?: string;
 }
 export interface Application {
   id: string;
@@ -40,6 +42,15 @@ export interface ManagedAgent {
   owner: string;
 }
 export interface BusinessField {
+  definition?: string;
+  owner?: string;
+  unit?: string;
+  grain?: string;
+  example?: string;
+  time_key?: string;
+  minimum?: number;
+  sensitive?: boolean;
+  calculation?: string;
   type: string;
   label: string;
   enabled: boolean;

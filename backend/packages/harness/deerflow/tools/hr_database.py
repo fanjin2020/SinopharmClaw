@@ -349,7 +349,7 @@ class HRDatabaseHistoryMiddleware(AgentMiddleware):
         end = last
         for index, question in self._prior_questions(messages, last):
             answer = last_answer(messages[index + 1 : end]) if self._capabilities.report_history else None
-            private = answer and answer.additional_kwargs.get("personal_profile")
+            private = answer and (answer.additional_kwargs.get("personal_profile") or answer.additional_kwargs.get("export_allowed") is False)
             turns.append((question, visible_text(answer.content)[:2500] if answer and not private else ""))
             end = index
         return turns
@@ -537,6 +537,8 @@ class HRDatabaseHistoryMiddleware(AgentMiddleware):
                 return self._reply("没有定位到要导出的回答。请在对应回答下方选择导出格式，或明确引用那一条回答。")
             return self._reply("按原回答导出，保留原统计日期和数字。\n\n" + links, download=True)
 
+        if source is not None and source.additional_kwargs.get("export_allowed") is False:
+            return self._reply("该指标仅允许在当前回答内查看，请重新查询需要的统计口径。")
         if source is not None and source.additional_kwargs.get("personal_profile") and not has_quote:
             return self._reply("本人资料不会自动送给模型改写。请明确选择要处理的内容，或直接查询最新档案。")
         previous = visible_text(source.content) if source is not None and not has_quote else ""
@@ -635,10 +637,27 @@ class HRDatabaseHistoryMiddleware(AgentMiddleware):
                 msg = request.messages[last]
                 text = get_original_user_content_text(msg.content, msg.additional_kwargs)
                 section = prepared.section if isinstance(prepared, HRDatabaseQuery) else None
-                decision = await route(text, "personal" if section else prepared[1].kind, section)
+                context = None
+                if not section and prepared[1].kind in ("data", "supplement") and _FOLLOW_UP_REFERENCE.search(text):
+                    prior = next(self._prior_questions(request.messages, last), None)
+                    previous = last_answer(request.messages[prior[0] + 1 : last]) if prior else None
+                    if previous and previous.additional_kwargs.get("business_kind") == "aggregate":
+                        context = previous.additional_kwargs.get("query_context")
+                follow = getattr(self._reader, "__dict__", {}).get("follow_up_route")
+                if follow and isinstance(context, dict):
+                    decision = await follow(text, prepared[1].kind, section, context)
+                else:
+                    decision = await route(text, "personal" if section else prepared[1].kind, section)
                 if decision:
                     if "answer" in decision:
-                        return ModelResponse(result=[AIMessage(content=decision["answer"], additional_kwargs={"personal_profile": True})])
+                        return ModelResponse(
+                            result=[
+                                AIMessage(
+                                    content=decision["answer"],
+                                    additional_kwargs={"business_kind": decision.get("category", "clarification"), "export_allowed": decision.get("export_allowed", True), "query_context": decision.get("query_context")},
+                                )
+                            ]
+                        )
                     return await self._general_only(request, handler, text, decision.get("deny"))
         if isinstance(prepared, HRDatabaseQuery):
             result = await self._reader(prepared)

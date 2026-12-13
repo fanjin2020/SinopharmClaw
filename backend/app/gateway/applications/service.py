@@ -10,14 +10,16 @@ import sqlalchemy as sa
 from fastapi import HTTPException
 from starlette.concurrency import run_in_threadpool
 
-from app.gateway.applications import catalog
+from app.gateway.applications import catalog, execute
 from app.gateway.applications.contracts import EXTERNAL_DATABASES, Application, Knowledge, Source
 from app.gateway.data_sources import database
+from app.gateway.organization.controls import advance_many, audit
 from deerflow.config.credentials_key import get_credentials_cipher
 from deerflow.persistence.agents.access_model import agent_account_grants
 from deerflow.persistence.agents.grants import AgentGrantStore
 from deerflow.persistence.agents.model import AgentRow
 from deerflow.persistence.applications import agent_companies, app_agents, app_companies, app_sources, app_users, applications, member_apps
+from deerflow.persistence.governance import fields as column_grants
 from deerflow.persistence.organization.model import OrganizationUnitRow
 from deerflow.persistence.organization.role_scope import role_resources
 from deerflow.persistence.user.model import UserRow
@@ -77,6 +79,26 @@ async def save_app(body: Application, aid=None):
         await _check(db, AgentRow.id, body.agents)
         if not set(body.selections) <= set(body.agents):
             raise ValueError("分配名单只能修改本应用的智能体")
+        old_agents = set(await db.scalars(sa.select(app_agents.c.agent_id).where(app_agents.c.app_id == key)))
+        previous_users = set(await db.scalars(sa.select(app_users.c.user_id).where(app_users.c.app_id == key)))
+        previous_companies = set(await db.scalars(sa.select(app_companies.c.company_unit_id).where(app_companies.c.app_id == key)))
+        await advance_many(db, ["user/" + uid for uid in users ^ previous_users])
+        # 移除关联前在同一事务清空两类名单，避免落入个人分享的兼容分支。
+        for removed in sorted(old_agents - set(body.agents)):
+            await db.scalar(sa.select(AgentRow.id).where(AgentRow.id == removed).with_for_update())
+            await db.run_sync(AgentGrantStore.write_lists, removed, [], set())
+        await audit(
+            db,
+            "应用授权变更",
+            key,
+            移除智能体=sorted(old_agents - set(body.agents)),
+            新增智能体=sorted(set(body.agents) - old_agents),
+            新增用户=sorted(users - previous_users),
+            撤销用户=sorted(previous_users - users),
+            新增公司=sorted(companies - previous_companies),
+            撤销公司=sorted(previous_companies - companies),
+            启用=body.enabled,
+        )
         for agent, selection in body.selections.items():
             owner = await db.scalar(sa.select(AgentRow.user_id).where(AgentRow.id == agent).with_for_update())
             recipients = sorted({str(x) for x in selection.user_ids} - {owner})
@@ -127,6 +149,9 @@ async def save_source(aid, body: Source, sid=None):
             # 首次升级的内置连接只存了必要信息。编辑名称或关键词时不清空已审核字典。
             defaults = Source(name=old["name"], kind="database", connection=previous["connection"])
             previous = {**defaults.model_dump(include=set(config)), **previous}
+        # 新增可选字段为空时保持旧数据源语义。
+        if old:
+            previous = {"group_field": "", "total_field": "", **previous}
         if old and body.kind != old["kind"]:
             raise ValueError("更换来源类型请新建连接")
         # 变更目标地址不能继续使用旧密钥，防止误把凭证发送到别处。
@@ -140,13 +165,34 @@ async def save_source(aid, body: Source, sid=None):
         if body.kind == "database" and body.connection not in EXTERNAL_DATABASES and aid == "hr" and (not body.tables or previous.get("builtin_hr")):
             config["builtin_hr"] = True
         values = dict(kind=body.kind, config=config, name=body.name, secret=secret, enabled=body.enabled)
+        if token and body.clear_secret:
+            raise ValueError("不能同时填写新凭据并清除凭据")
         if sid:
-            if any(previous.get(k) != config.get(k) for k in set(config) | set(previous) if k not in {"role_ids", "keywords"}) or token or body.clear_secret:
+            changed = any(previous.get(k) != config.get(k) for k in set(config) | set(previous) if k not in {"role_ids", "keywords"})
+            if token and not changed and old["secret"]:
+                # 同一个数据库主体必须先用新口令核对已批准的表结构。校验错误整笔回滚。
+                candidate = {**old, **values}
+                if body.kind == "database" and body.connection in EXTERNAL_DATABASES:
+                    fresh = await catalog.discover(candidate)
+                    if old["published"] and not catalog.compatible(old["published"], fresh):
+                        raise ValueError("目标库结构或关联已变化，未切换凭据")
+                elif body.kind == "api":
+                    execute.api_rows(config, await execute._fetch(candidate))
+                    # 不透明令牌无法证明仍属原主体，保留资源清单以供重新审核。
+                    changed = True
+                else:
+                    raise ValueError("该来源不支持设置口令")
+            if changed or body.clear_secret:
+                previous_roles = [list(r) for r in await db.execute(sa.select(role_resources.c.role_id, role_resources.c.table_key).where(role_resources.c.source_id == sid))]
+                await advance_many(db, ["role/" + role for role, _ in previous_roles])
+                await audit(db, "来源变更待复核", sid, 原资源=previous_roles, 应用=aid)
+                await db.execute(column_grants.delete().where(column_grants.c.source_id == sid))
                 values.update(draft=None, published=None)
                 await db.execute(role_resources.delete().where(role_resources.c.source_id == sid))
             await _update(db, aid, sid, body.revision, **values)
         else:
             await db.execute(app_sources.insert().values(id=key, app_id=aid, **values))
+        await audit(db, "维护数据源", key, 应用=aid, 类型=body.kind, 轮换凭据=bool(token), 启用=body.enabled)
     return {"id": key}
 
 
@@ -161,7 +207,13 @@ async def learn(aid, sid, *, automatic=False):
         updates = {"draft": draft}
         if row["published"] and not catalog.compatible(row["published"], draft):
             updates["published"] = None
+            await db.execute(column_grants.delete().where(column_grants.c.source_id == sid))
+            await advance_many(db, ["role/" + r for r in await db.scalars(sa.select(role_resources.c.role_id).where(role_resources.c.source_id == sid))])
+            await audit(db, "结构变更暂停发布", sid, 应用=aid)
             await db.execute(role_resources.delete().where(role_resources.c.source_id == sid))
+        elif row["published"]:
+            # 扫描只更新核验时间，新增字段和关联仍需显式发布。
+            updates["published"] = {**row["published"], "scanned_at": draft["scanned_at"]}
         await _update(db, aid, sid, row["revision"], **updates)
     return {**draft, "revision": row["revision"] + 1}
 
@@ -174,7 +226,30 @@ async def publish(aid, sid, body: Knowledge):
         checked = catalog.review(row["draft"], body)
         # 取消发布的表不保留旧许可，重新开放前需由角色管理员复核。
         enabled = [name for name, t in checked["tables"].items() if t["enabled"]]
+        await advance_many(db, ["role/" + r for r in await db.scalars(sa.select(role_resources.c.role_id).where(role_resources.c.source_id == sid))])
         await db.execute(role_resources.delete().where(role_resources.c.source_id == sid, role_resources.c.table_key.not_in(enabled)))
+        # 字段取消发布、含义或敏感度变化时立即回收原用途，重新启用仍然需要逐列授权。
+        old_tables = (row["published"] or {}).get("tables", {})
+        for grant in (await db.execute(sa.select(column_grants).where(column_grants.c.source_id == sid))).mappings():
+            name = grant["table_key"]
+            prior = old_tables.get(name, {}).get("fields", {})
+            new = checked["tables"].get(name, {}).get("fields", {})
+
+            def path_signature(data):
+                if not data or not data["tables"].get(name, {}).get("enabled"):
+                    return None
+                anchor, edges = catalog.scope_path(data["tables"], data["relations"], name)
+                root = data["tables"][anchor]
+                return anchor, root.get("mode"), root.get("company_key"), [catalog._edges(e) for e in edges]
+
+            same_scope = path_signature(checked) == path_signature(row["published"])
+            kept = {c: ops for c, ops in grant["permissions"].items() if same_scope and c in new and new[c]["enabled"] and new[c] == prior.get(c)}
+            where = (column_grants.c.source_id == sid) & (column_grants.c.role_id == grant["role_id"]) & (column_grants.c.table_key == name)
+            if name not in enabled:
+                await db.execute(column_grants.delete().where(where))
+            elif kept != grant["permissions"]:
+                await db.execute(column_grants.update().where(where).values(permissions=kept))
+        await audit(db, "发布指标字典", sid, 版本=body.revision + 1, 应用=aid, 表=enabled)
         await _update(db, aid, sid, body.revision, draft=checked, published=checked)
         return {"revision": body.revision + 1}
 
