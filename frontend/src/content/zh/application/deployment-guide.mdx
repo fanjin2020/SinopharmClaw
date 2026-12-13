@@ -49,7 +49,7 @@ description: 按部署方式准备运行环境，配置数据存储、认证与�
 
 ### 应用分析版本升级
 
-升级至 `0062_application_analysis` 前备份系统库。网关沿用 Alembic 升级链路，新建联合指标、问答诊断、已审核别名和质量用例四张表。升级后检查既有应用、登录和角色授权，再用测试账号验证正常查询、撤权、历史结果及导出。
+从 0061 升级前先备份系统库。第一步迁移为 `0062_application_analysis`，随后迁移至 `0063_intelligent_dispatch`。前者新增联合指标、问答诊断、已审核别名和质量用例四张表，后者新增四张调度表。升级后检查既有应用、登录和角色授权，再用测试账号验证正常查询、撤权、历史结果及导出。
 
 生产环境的 `SC_DATA_TARGETS` 需要按应用登记允许访问的主机和端口。API 只允许固定 HTTPS 地址，OAuth 令牌路径须在同一主机。分页从 1 开始，需指定总记录数字段。首次学习接口后网关会定期请求响应以核对结构，部署前请确认上游调用配额、敏感字段和数据返回量。
 
@@ -64,6 +64,9 @@ description: 按部署方式准备运行环境，配置数据存储、认证与�
 | 页面路径 | 功能 |
 | --- | --- |
 | `/workspace/account`、`/workspace/admin/users` | 个人账号、管理后台用户管理 |
+| `/workspace/admin/applications`、`/workspace/admin/roles` | 系统应用、数据源与业务角色 |
+| `/workspace/admin/agents`、`/workspace/admin/context` | 智能体目录、授权与聊天上下文 |
+| `/workspace/admin/routing`、`/workspace/admin/tokens` | 智能调度中心与用量统计 |
 | `/workspace/admin/organization` | 组织树与批量导入 |
 | `/workspace/admin/companies`、`/workspace/admin/departments` | 公司名录、部门名录与来源字段维护 |
 | `/workspace/capabilities`、`/workspace/agents` | 能力中心、智能体列表与创建入口 |
@@ -84,6 +87,19 @@ description: 按部署方式准备运行环境，配置数据存储、认证与�
 | `GET /admin/organization/fields/{kind}` | 获取表单字段定义 |
 | `POST /admin/organization/records/{kind}` | 新增记录。路径后附 `/{unit_id}` 即可用 GET、PATCH、DELETE 查看、修改或删除。 |
 | `GET /admin/database-sources`、`POST /admin/database-sources` | 获取连接列表、登记外部库 |
+
+### 应用来源与知识管理
+
+下表路径统一加上前缀 `/api/v1/admin/applications`，其中 `aid` 是应用标识，`sid` 是来源标识。人力专用连接接口仍单独列出。
+
+| 后缀和方法 | 用途 |
+| --- | --- |
+| 根路径 GET、POST | 列出应用、新建应用 |
+| `POST /{aid}/sources` | 新增应用来源 |
+| `POST /{aid}/sources/{sid}/verify` | 验证已登记来源 |
+| `POST /{aid}/sources/{sid}/learn` | 学习来源结构 |
+| `GET /{aid}/sources/{sid}/knowledge` | 读取知识、字段与指标配置 |
+| `POST /{aid}/sources/{sid}/advice` | 请求模型分析当前页的元数据 |
 
 ### 联合分析与问答质量
 
@@ -129,3 +145,32 @@ description: 按部署方式准备运行环境，配置数据存储、认证与�
 从 0061 升级时先备份系统库、配置和自定义技能目录，在副本上依次验证 0062 和 0063。目标版本为 `0063_intelligent_dispatch`，新增策略、训练样本、模型版本和调度事件四张表。内置模型在网关进程内计算，不要求部署 GPU、7B 模型或额外的训练服务。
 
 系统管理员登录 `/workspace/admin/routing`，确认能看到已分配的应用智能体与启用技能。分别用具备和缺少薪资权限的账号测试问答。若调度效果需要调整，可先恢复内置版本，或在策略设置中关闭本地调度。操作不会修改账号授权或业务表。
+
+### 调度中心接口
+
+管理接口统一以 `/api/v1/admin/dispatch` 开头，需要系统管理员的网页登录会话。写入沿用现有的会话校验。编辑或启用时提交最新版本号，遇到冲突先刷新再比较。
+
+| 请求 | 行为 |
+| --- | --- |
+| 根路径 GET | 读取策略、候选目录、样本、模型版本和最近事件 |
+| `POST /preview` | 按当前管理员的可用目录试问，不执行数据查询 |
+| `PUT /policy` | 保存策略和当前修订号 |
+| `POST /generate` | 从候选目录生成待审核问法 |
+| `POST /samples`、`PUT /samples/{key}` | 新增或修改样本，修改后需要重新审核 |
+| `POST /samples/{key}/{action}` | `approve` 审核通过，`remove` 删除 |
+| `POST /train` | 用审核后的训练集拟合候选版本，以留出的验证集计算效果 |
+| `POST /activate` | 启用指定版本，空的 `model_id` 恢复内置模型 |
+
+### 从问题追到代码
+
+前端入口在 `frontend/src/app/workspace/admin/routing`。网关的 `services.py` 在组装运行上下文前调用调度逻辑。以下文件都位于 `backend/app/gateway` 下。
+
+| 文件 | 检查内容 |
+| --- | --- |
+| `dispatching/runtime.py` | 应用成员、角色、智能体和技能候选，追问继承及记录写入 |
+| `dispatching/engine.py`、`dispatching/starter.py` | 中文特征、评分、阈值和内置示例 |
+| `dispatching/manager.py` | 样本审核、版本评估、定时训练和回退 |
+| `routers/intelligent_dispatch.py` | 管理员接口及参数校验 |
+| `applications/runtime.py` | 来源选择、指标匹配、联合计算与权限复核 |
+
+部署后按[调度验收步骤](/docs/application/intelligent-dispatch#用两种账号验证同一个问题)验证权限。操作记录和知识表的用途见[系统架构与数据模型](/docs/application)。

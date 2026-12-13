@@ -76,6 +76,55 @@ describe("documentation content links", () => {
     }
   });
 
+  it("调度、数据知识和部署章节可从中文手册直接找到", () => {
+    const directory = join(CONTENT_ROOT, "zh", "application");
+    const read = (name: string) => readFileSync(join(directory, name), "utf8");
+    const menu = read("_meta.ts");
+    const home = read("../index.mdx");
+    for (const name of ["intelligent-dispatch", "business-metrics"]) {
+      expect(menu).toContain('"' + name + '"');
+      expect(home).toContain("/docs/application/" + name);
+      expect(read("index.mdx")).toContain("/docs/application/" + name);
+    }
+    const routing = read("intelligent-dispatch.mdx");
+    for (const title of [
+      "调度测试",
+      "能力目录",
+      "训练样本",
+      "模型版本",
+      "调度记录",
+      "策略设置",
+    ]) {
+      expect(routing).toContain(title);
+    }
+    expect(routing).toContain("/handbook/dispatch.png");
+    expect(read("deployment-guide.mdx")).toContain("/api/v1/admin/dispatch");
+    const usage = read("agents-and-threads.mdx");
+    expect(usage).toContain("500 轮");
+    expect(usage).not.toContain("最多回看同一会话六轮");
+  });
+
+  it("中文手册的章节锚点与正文标题一致", () => {
+    const directory = join(CONTENT_ROOT, "zh", "application");
+    const pages = findMdxFiles(directory);
+    const sources = new Map(
+      pages.map((path) => [
+        routeForMdx(path, "zh").replace(/^\/zh/, ""),
+        readFileSync(path, "utf8"),
+      ]),
+    );
+    for (const source of sources.values()) {
+      for (const { href } of extractLinks(source)) {
+        const [route, title] = href.split("#");
+        if (!route?.startsWith("/docs/application") || !title) continue;
+        expect(sources.get(route)?.split(/\r?\n/), href).toContain("## " + title);
+      }
+    }
+    expect(
+      sources.get("/docs/application/operations-and-troubleshooting"),
+    ).toContain("/docs/application/configuration#人员快照和期间变动怎样计算");
+  });
+
   it("only links to documentation routes backed by MDX pages", () => {
     const mdxFiles = DOC_LANGUAGES.flatMap((lang) =>
       findMdxFiles(join(CONTENT_ROOT, lang)),

@@ -7,7 +7,7 @@ description: 了解前端、网关、运行时和持久化如何配合，查找�
 
 ## 一次提问经过哪些组件
 
-员工提问“东区各部门有多少人？”时，先由模型识别意图并选择可用工具。人力工具将公司、日期和分组转成结构化条件，网关用当前登录身份核验范围、查询数据库，再把统计结果送回模型组织回答。
+员工问“东区各部门有多少人”时，网关先核对登录账号可以使用的应用、角色和智能体。符合自动调度条件的网页提问会在本地匹配智能体和技能。应用再根据已发布的指标或人力查询工具核实公司、日期和人员口径。已校验的指标可以直接返回，需要组织成报告的任务再由对话模型处理。
 
 ![图 1　从浏览器到业务数据的系统架构](/handbook/architecture.png)
 
@@ -16,8 +16,15 @@ description: 了解前端、网关、运行时和持久化如何配合，查找�
 | 统一入口 | 按路径转发页面、接口和流式响应 | `docker` 下的代理配置 |
 | 网页前端 | 展示工作区、管理后台、能力中心与文档，发起请求并订阅结果 | `frontend/src/app` 与 `frontend/src/core` |
 | 网关 | 解析身份，检查资源权限，管理组织、连接、会话与运行 | `backend/app/gateway` |
+| 轻量级调度模型 | 计算候选分数，在可用范围内选择智能体与绑定技能。训练、验证和版本启用分别管理 | `backend/app/gateway/dispatching` |
+| 业务查询 | 识别已发布的口径，按角色、公司和字段用途校验数据库或 API 查询 | `backend/app/gateway/applications` |
 | 运行时 | 装配模型、提示、技能和工具，执行步骤并产生事件 | `backend/packages/harness/deerflow` |
 | 持久化 | 保存账号、组织、智能体配置和运行状态，关联文件与产物 | 运行时的 `persistence` 目录 |
+
+### 两条相互独立的检查路径
+
+- [轻量级智能调度](/docs/application/intelligent-dispatch)决定由谁处理、参考哪份技能说明。用户明确指定智能体时，匹配范围限于该智能体。
+- [数据字典与联合指标](/docs/application/business-metrics)决定统计哪些记录、沿哪条公司路径过滤、如何对齐多个数据源。即使匹配成功，缺少角色或公司授权时仍会拒绝相应查询。
 
 ### 怎样追踪一次请求
 
@@ -25,20 +32,37 @@ description: 了解前端、网关、运行时和持久化如何配合，查找�
 
 ## 账号、组织和人员如何关联
 
-一个账号可以使用多个智能体，也可以获得多家公司的查询权。这两组多对多关系分别保存。下图箭头从被引用的记录指向使用该标识的记录。
+一个应用可以包含多个智能体和多个来源。账号通过个人或公司获得应用资格，在应用内按角色取得业务权限。智能体使用权、公司数据范围和本人任职绑定分别管理。
 
 ![图 2　智能体分配、公司授权与任职记录的关联](/handbook/relations.png)
 
 | 表名 | 关键标识与作用 |
 | --- | --- |
 | `users`、`agents` | 应用账号和数据库模式的智能体各有独立标识。账号邮箱用于登录或查找。 |
-| `agent_account_grants` | 联合主键为 `agent_id`、`user_id`，记录智能体的分配名单。 |
+| `system_applications`、`application_users`、`application_companies` | 系统应用及账号、公司两种成员来源。 |
+| `application_agents`、`agent_account_grants`、`agent_company_grants` | 记录所属应用、是否对全员开放、指定账号及指定公司。 |
+| `employee_accounts`、`user_business_roles` | 账号绑定的任职身份与账号拥有的业务角色分别存放。 |
 | `organization_units` | `id` 为节点主键。`kind` 区分公司和部门，`parent_id` 指向上级，`company_id` 表示所属公司。 |
 | `organization_company_details`、`organization_department_details` | 两张详情表通过 `unit_id` 对应节点，分别保存公司、部门的来源字段。 |
 | `organization_user_grants` | `user_id` 与 `company_unit_id` 构成联合主键。`include_descendants` 决定是否展开下级公司。 |
 | `personnel_records` | `record_id` 唯一标识任职记录。同一个 `psncode` 可以有多条记录，公司和部门标识均要匹配。 |
-| `hr_database_sources` | 保存外部连接登记。智能体配置中的 `database_source_ids` 选择可用连接，系统库使用标识 `system-hr`。 |
+| `payroll_records` | 按任职记录关联人员。普通月薪和年终奖分别统计。 |
+| `application_sources` | 保存应用来源、配置及字典版本。外部编码需映射到平台公司。 |
+| `sc_joint_rules`、`sc_reviewed_terms` | 分别保存跨来源计算规则与已审核的业务别名。 |
+| `sc_query_observations`、`sc_quality_cases` | 记录问答诊断和用于复测的业务用例。 |
 
 ### 身份与归属如何区分
 
 给账号授权东区，表示它能查询东区数据。若要回答“我在哪家公司任职”，还需要可验证的账号与人员编码对应关系。仅凭授权公司、姓名或邮箱推测任职单位，会把兼管范围误当成人事归属。
+
+
+## 调度配置、训练样本和记录如何保存
+
+| 表名 | 业务含义 |
+| --- | --- |
+| `sc_dispatch_policy` | 全局开关、阈值、当前版本和定时训练设置人。初次使用没有配置记录时采用内置策略。 |
+| `sc_dispatch_samples` | 管理员录入的脱敏问法、应用、目标智能体、可选技能、审核状态和是否为验证样本。 |
+| `sc_dispatch_models` | 每个版本的分类权重、目标标签、训练指纹和验证摘要。更改样本不会改写已启用版本。 |
+| `sc_dispatch_events` | 以运行标识关联账号、会话、所选智能体、技能、匹配分、版本与有限的期间和公司条件。此表不保存原始问题和答案。 |
+
+以同一会话的两轮对话为例，第一轮匹配人员结构，第二轮改为薪酬报告。会话标识相同，但每轮运行有不同的标识。排查第二轮时应核对该轮实际选择、当时可用的角色和对应的查询结果。后台展示最近 100 条可见调度记录，六小时追问窗口不会自动删除历史事件。

@@ -5,13 +5,14 @@ description: 面向业务人员、管理员、开发和运维团队的功能设�
 
 # SinopharmClaw 中文产品文档
 
-SinopharmClaw 把对话、智能体和业务数据放在同一工作区。以集团人力问答为例，管理员只需维护一个智能体，集团和子公司员工用各自的账号提问，网关按发起人的公司授权取数。员工可以在回答中核对统计日期、范围和人数。
+国药云智（SinopharmClaw）为不同公司的员工提供统一问答入口。登录账号决定哪些应用和数据可用，轻量级调度模型根据本轮问题匹配智能体和技能。业务系统通过数据库或只读 API 提供可核对的数据。
 
-**2026 年 12 月 12 日版**　<a href="/handbook/SinopharmClaw-zh.docx" download>下载完整中文手册（Word）</a> · <a href="/handbook/architecture.png" target="_blank" rel="noreferrer">查看系统架构图</a>
+**2026 年 12 月 14 日版**　<a href="/handbook/SinopharmClaw-zh.docx" download>下载完整中文手册（Word）</a>　<a href="/handbook/architecture.png" target="_blank" rel="noreferrer">查看系统架构图</a>
 
-## 企业管理与薪酬统计
+## 本版新增内容
 
-在[组织接入与账号授权](/docs/application/quick-start)中按公司绑定员工，分配人事或薪资等业务角色。打开[智能体与技能指南](/docs/application/agents-and-threads)了解内置技能的移除和恢复、个人技能加密以及模拟薪酬报告。
+- [轻量级智能调度](/docs/application/intelligent-dispatch)提供从试问到发布的操作步骤，解释为什么相同智能体在不同账号下能使用的技能会变化。
+- [数据字典与联合指标](/docs/application/business-metrics)以财务库和订单接口为例，说明如何审核字段、计算每单营业额和纠正业务别名。
 
 ## 从你的任务开始
 
@@ -19,18 +20,20 @@ SinopharmClaw 把对话、智能体和业务数据放在同一工作区。以集
 | --- | --- | --- |
 | 了解系统怎样运行 | [系统架构与数据模型](/docs/application) | 找到请求经过的服务和关联表 |
 | 为集团和子公司开户 | [组织接入与账号授权](/docs/application/quick-start) | 两个账号看到各自的公司范围 |
+| 接入多个业务系统 | [数据字典与联合指标](/docs/application/business-metrics) | 试算并复核跨来源的业务指标 |
 | 处理文件和周期性任务 | [工作区、项目与定时任务](/docs/application/workspace-usage) | 找到对话、项目资料和执行记录 |
 | 创建可复用的问答助手 | [智能体、技能与运行机制](/docs/application/agents-and-threads) | 确认技能生效、工具可用、历史可控 |
+| 让同一智能体按问题切换技能 | [轻量级智能调度](/docs/application/intelligent-dispatch) | 校准匹配结果并验证权限 |
 | 核对人员名单和报表 | [人力数据源与统计报表](/docs/application/configuration) | 确认字段、去重规则和零人数组织 |
 | 搭建环境或对接系统 | [部署、配置与接口](/docs/application/deployment-guide) | 找到配置项、路由和请求方法 |
 | 排查失败并验收 | [故障排查与上线验收](/docs/application/operations-and-troubleshooting) | 按可复现的步骤核对预期结果 |
 
 ## 第一次使用人力问答
 
-1. 管理员在「管理后台」维护组织并开通账号，在「能力中心 → 数据源」保存连接，给目标账号设置公司范围。
-2. 创建智能体，绑定已保存的连接，再通过「分配权限」选择使用者。若有报告模板，还要启用对应技能，并在该智能体设置中明确勾选。
-3. 使用者进入「智能体」，先问“我有权查询哪些公司？”，确认公司编码后再问“截至 2026 年 6 月 30 日，各公司有效主职人数是多少？请保留零人数公司。”
-4. 对照本轮工具结果核对总数和分页。只有字段清单时，仍需查询实际人数才能出报告。
+1. 管理员先在「管理后台」建立组织与应用，进入「系统应用管理 → 数据源与知识」登记来源并验证。按来源类型审核字段、公司映射和可用指标。
+2. 在「角色管理」设置应用内的数据权限，在「用户管理」绑定员工、分配应用和角色、指定公司范围。在「智能体管理」把人力智能体分配给有权使用的公司或账号。
+3. 创建者启用并绑定人力报告技能。系统管理员可用「智能调度中心」试问，再由实际账号在工作台查询“截至 2026 年 6 月 30 日，各公司有效主职人数是多少？”
+4. 核对统计日期、公司范围、去重口径和结果总数。只有字段清单时，还需要查询实际人数才能出报告。
 
 ![图 1　从浏览器到业务数据的系统架构](/handbook/architecture.png)
 
