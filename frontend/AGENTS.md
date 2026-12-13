@@ -4,15 +4,13 @@
 
 报告预览复用单条回答的 PDF 下载接口。展示条件不代替网关鉴权，关闭或切换回答时释放临时地址。改动后运行 `answer-export-actions.dom.test.tsx`。
 
-DeerFlow frontend guidance source of truth; `CLAUDE.md` imports `@AGENTS.md`.
-
 ## Project Overview
 
-公开首页固定使用中文导航，文档语言由路由决定。中文产品手册以 `src/content/zh/index.mdx` 和 `src/content/zh/application` 为正文来源，图和 Word 下载文件放在 `public/handbook`。修改章节时同步核对两种版本，保持中英文文档的同名路由可切换。
+公开首页固定中文导航。手册源文件为 `src/content/zh/index.mdx` 及 `src/content/zh/application`，图片和 Word 文件放在 `public/handbook`。修改后同步核对在线和下载版本及中英文路由。
 
-组织批量导入保留原始 JSON 字符串，避免 JavaScript 数字精度影响来源标识。组织详情重新打开时读取最新记录。智能体设置以打开时的绑定为比较基准，避免后台刷新覆盖其他管理员的修改。升级 Nextra 后，复核主题的 `children` 校验和 `pnpm-workspace.yaml` 中的兼容补丁。
+组织导入保留原始 JSON 以防数字精度丢失，详情重新打开时读最新记录。智能体设置按打开时的绑定比较，防止覆盖并发修改。升级 Nextra 后检查主题的 `children` 校验和 `pnpm-workspace.yaml` 补丁。
 
-DeerFlow's Next.js 16 frontend provides thread-based AI conversations with streaming responses, artifacts, skills, and tools through a LangGraph backend.
+工作台用 LangGraph SDK 支持会话、流式响应、产物、技能和工具。
 
 **Stack**: Next.js 16, React 19, TypeScript 5.8, Tailwind CSS 4, pnpm 10.26.2. Requires Node.js 22+ and pnpm 10.26.2+.
 
@@ -28,18 +26,12 @@ docs builds after changes.
 
 ## Commands
 
-Run from `frontend/`; host pnpm calls use `../scripts/pnpm.py`.
+在 frontend 目录用 `../scripts/pnpm.py` 调用 pnpm。
 
-- `pnpm dev`: Webpack development server; `pnpm build` / `pnpm start`: production build/server.
-- `pnpm check`: ESLint + TypeScript (required before committing); `pnpm lint` / `pnpm typecheck`: individual checks; `pnpm lint:fix`: ESLint fixes.
-- `pnpm format` / `pnpm format:write`: Prettier check/write.
-- `pnpm test`: Rstest unit tests; `pnpm test:e2e`: Playwright Chromium E2E tests.
-
-Unit tests under `tests/unit/` mirror `src/`; import source via `@/`.
-
-Webpack is the default development bundler. Use `DEER_FLOW_DEV_BUNDLER=turbo` with `pnpm dev` to opt in to Turbopack when diagnosing a local Next.js bundler issue.
-
-On Windows `pnpm dev` binds `127.0.0.1` by default because Hyper-V/winnat excluded port ranges can reject Next's default `0.0.0.0` bind with `EACCES` (#2870). Pass `pnpm dev -- --hostname 0.0.0.0` to listen on a LAN interface instead.
+- `dev` 默认 Webpack，`build` 和 `start` 用于生产。排查打包问题可设 `DEER_FLOW_DEV_BUNDLER=turbo`。
+- 提交前执行 `check`（`lint` 与 `typecheck`），按需运行 `lint:fix`、`format` 或 `format:write`。
+- `test` 运行 Rstest。单测目录 `tests/unit/` 对应 `src/`，用 `@/` 导入。端到端测试用 `test:e2e`（Playwright Chromium）。
+- Windows 为避开 Hyper-V/winnat 端口占用默认绑定 127.0.0.1，局域网用 `pnpm dev -- --hostname 0.0.0.0`。
 
 `rstest.config.ts`: **node** runs `*.test.*` pure logic; **happy-dom** runs
 `*.dom.test.*` components/hooks via `@testing-library/react` render/renderHook.
@@ -361,41 +353,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ### Shared model settings
 
-Settings → Models (`?settings=models`) offers administrator-only catalog management
-through `/api/managed-models`. YAML entries are read-only. `core/models/management.ts`
-whitelists editable fields so source metadata and `has_api_key` never get posted.
-Draft credentials stay in editor state, never query cache or browser storage; blank
-keeps the saved key, explicit removal sends an empty key. Saving invalidates both the
-admin catalog and `MODELS_QUERY_KEY`. Editor unmount aborts probes and fences late
-callbacks. Static demos and non-admin users must not query the management API.
+系统管理员可在 `?settings=models` 管理全局模型。分级管理员只配置个人偏好。静态演示和其他账号不得请求管理接口。YAML 只读，凭据仅留在编辑器。留空保留原密钥，明确移除才传空串。卸载时取消探测并忽略迟到的响应。提交字段以 `core/models/management.ts` 白名单为准，禁止回传来源及 `has_api_key`。
 
 ### Admin user management
 
-Administration → User management (`/workspace/admin/users`) suspends and restores
-accounts through `core/auth/admin-users.ts` → `/api/v1/admin/users`. The add
-user dialog posts the email and initial password through the same authenticated
-fetcher. The Gateway assigns the ordinary user role and the viewer's user list
-refreshes after creation. The page reuses `userSchema` for response rows, so a
-malformed payload fails the load instead of rendering a phantom row
-(`disabled` optional — absent means not disabled) — and PATCHes only
-`{disabled}`; role stays a read-only column. The administration layout and the
-sidebar entry share the system-admin and static-mode gate. Legacy
-`?settings=users` and `?settings=account` links navigate to the dedicated
-user-management and account pages. The Gateway's rejection detail
-(last-active-admin 409) renders verbatim. A session
-that turns out to be disabled maps `account_disabled` (see `AUTH_ERROR_CODES`)
-to a login redirect with a stated reason (login surface only — sign-up keeps
-the backend message so a suspended account cannot be probed) on all three
-surfaces: SSR
-`AuthResult` tag (consumed exhaustively by the workspace/artifacts/auth
-layouts), the shared fetcher's 401 interception, and `AuthProvider.refreshUser`.
-Direct auth-page visits with a live suspended-session cookie get the SSR
-verdict via `AuthDisabledContext`, so the login form states the known reason
-without waiting for a deliberately generic login failure.
+`/workspace/admin/users` 通过 `core/auth/admin-users.ts` 请求 `/api/v1/admin/users`。开户提交邮箱、初始密码与员工绑定，成功后刷新。身份问答由网关读取本轮登录账号的绑定。菜单和页面执行一致的管理员范围与静态模式检查。用 `userSchema` 校验整表，缺省 disabled 视为启用。PATCH 仅传变更的 system_role、disabled。显示最后一名管理员的 409 原因。旧 users/account 设置链接转到独立页面。
 
-Other sign-in bounces keep path, query and fragment via `currentReturnPath()`. The
-workspace layout cannot read the URL, so `unauthenticated` renders
-`WorkspaceLoginRedirect` (never `children`), not `redirect()`.
+禁用会话的 `account_disabled` 在 SSR `AuthResult`、fetcher 401、`AuthProvider.refreshUser` 统一转到登录页说明原因。直接访问登录页时由 `AuthDisabledContext` 传递 SSR 结果。注册页保留通用后端提示。未认证的布局渲染 `WorkspaceLoginRedirect`，通过 `currentReturnPath()` 保留路径、查询和片段，禁止显示子页面。
 
 ### Model reasoning capabilities
 

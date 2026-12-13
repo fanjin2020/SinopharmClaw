@@ -36,16 +36,35 @@ def identity_reply(intent, profile):
 
 
 class AccountIdentityMiddleware(AgentMiddleware):
-    def __init__(self, user_id: str):
+    def __init__(self, user_id: str, *, reader=None, database_agent: bool = False):
         self.user_id = user_id
+        self._reader = reader
+        self._database_agent = database_agent
 
     async def awrap_model_call(self, request, handler):
         question = next((m for m in reversed(request.messages) if is_real_user_message(m)), None)
         if question is None:
             return await handler(request)
-        intent = identity_intent(get_original_user_content_text(question.content, question.additional_kwargs))
+        text = get_original_user_content_text(question.content, question.additional_kwargs)
+        intent = identity_intent(text)
         if not intent:
+            if not self._database_agent and not question.additional_kwargs.get("referenced_message_contexts"):
+                from deerflow.tools.employee_questions import personal_question
+
+                if personal_question(text, [], datetime.now(ZoneInfo("Asia/Shanghai")).date()):
+                    return ModelResponse(result=[AIMessage(content="本会话没有本人档案查询能力。请切换到已绑定系统人力库的智能体，再查询您的个人信息。")])
             return await handler(request)
+        # 已授权的人力智能体可以在本人身份答复中带上岗位。基础登录身份不以拥有业务角色为前提。
+        if intent == "self" and self._reader and request.tools:
+            from deerflow.tools.hr_database import HRDatabaseQuery
+
+            data = await self._reader(HRDatabaseQuery(action="my_profile", section="identity"))
+            if fields := data.get("my_profile"):
+                reply = identity_reply(intent, (fields["姓名"], fields["所属公司"], fields["所在部门"]))
+                if fields.get("岗位"):
+                    reply = reply.rstrip("。") + f"，岗位为{fields['岗位']}。"
+                return ModelResponse(result=[AIMessage(content=reply)])
+
         from deerflow.persistence.engine import get_session_factory
         from deerflow.persistence.organization.administration import account_profile
 

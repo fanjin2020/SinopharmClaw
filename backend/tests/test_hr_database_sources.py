@@ -662,3 +662,119 @@ async def test_existing_accounts_pending_employee(hr_data):
         info = await directory(session)
         assert info["accounts"][branch]["record_id"] is None
         assert info["accounts"][branch]["role_ids"]
+
+
+@pytest.mark.asyncio
+async def test_personal_followups_use_current_binding_and_never_search_by_name(hr_data):
+    users, _, sf = hr_data
+    uid = str(users["branch"].id)
+    async with sf.begin() as db:
+        await db.execute(
+            personnel_records.update()
+            .where(personnel_records.c.psncode == "A")
+            .values(
+                postname="数据产品经理",
+                jobname="部门主管",
+                degree="硕士",
+                school="甲大学",
+                major="信息管理",
+                joinworkdate=date(2020, 3, 1),
+                jobadress="北京",
+                statename="在岗职工",
+                political="不应出现在概览",
+            )
+        )
+
+    async def read(q):
+        return await query_hr_database(uid, [SYSTEM], q)
+
+    reader = AsyncMock(side_effect=read)
+    mid = HRDatabaseHistoryMiddleware(reader=reader)
+    messages = [HumanMessage("你是谁？"), AIMessage("我是国药云智的智能助手，您是其他公司同名员工。")]
+
+    async def ask(q):
+        messages.append(HumanMessage(q))
+        model = AsyncMock(side_effect=AssertionError("明确的本人查询不经过大模型"))
+        res = await mid.awrap_model_call(ModelRequest(model=object(), messages=list(messages), tools=[hr_tool]), model)
+        messages.append(res.result[0])
+        return messages[-1].text
+
+    result = await ask("你把我的个人基本信息介绍下")
+    for value in ("甲", "公司 61003", "人力部", "数据产品经理", "部门主管", "甲大学", "信息管理", "研究生", "硕士", "2020-03-01", "工龄"):
+        assert value in result
+    assert all(value not in result for value in ["其他公司", "不应出现在概览", "1990-01-01", "下级人员"])
+    result = await ask("那学历呢？")
+    assert "研究生" in result and "甲大学" in result and "数据产品经理" not in result
+    assert "部门主管" in await ask("我的岗位和职级是什么")
+    assert "工龄" in await ask("工龄呢？")
+    assert "0 人" in await ask("我的同事有多少人？")
+    assert "薪资" in await ask("我的工资呢？")
+    assert "薪资" in await ask("那上个月呢？")
+    assert reader.await_count == 7
+    async with sf.begin() as db:
+        await db.execute(delete(organization_user_grants).where(organization_user_grants.c.user_id == uid))
+    denied = await ask("我的学历呢？")
+    assert "权限" in denied and "甲大学" not in denied
+
+
+@pytest.mark.asyncio
+async def test_personal_tool_rejects_target_override_and_stale_binding(hr_data):
+    from deerflow.persistence.organization.business import user_business_roles
+
+    users, _, sf = hr_data
+    uid = str(users["branch"].id)
+    q = HRDatabaseQuery(action="my_profile")
+    for override in ({"company_code": "61004"}, {"search": "甲"}, {"user_id": "other"}, {"filters": [{"field": "psncode", "op": "eq", "value": "B"}]}, {"as_of": date(2025, 1, 1)}):
+        with pytest.raises(ValueError):
+            HRDatabaseQuery(action="my_profile", **override)
+    assert "error" in await query_hr_database(uid, [], q)
+    assert "error" in await query_hr_database(str(users["ungranted"].id), [SYSTEM], q)
+    assert "error" not in await query_hr_database(uid, [SYSTEM], q)
+    async with sf.begin() as db:
+        await db.execute(delete(user_business_roles).where(user_business_roles.c.user_id == uid))
+    assert "error" in await query_hr_database(uid, [SYSTEM], q)
+    async with sf.begin() as db:
+        await db.execute(insert(user_business_roles).values(user_id=uid, role_id="hr"))
+        a = dict((await db.execute(select(personnel_records).where(personnel_records.c.psncode == "A"))).mappings().one())
+        a.pop("record_id")
+        await db.execute(insert(personnel_records).values(**{**a, "begindate": date(2026, 2, 1), "effstatus": "无效"}))
+    assert "error" in await query_hr_database(uid, [SYSTEM], q)
+
+
+@pytest.mark.asyncio
+async def test_personal_query_matches_exact_employee_and_authorized_month(hr_data):
+    """同名员工不能串档，薪资按本人任职记录和月份定位，撤销角色后下一次查询立即拒绝。"""
+    from deerflow.persistence.organization.business import user_business_roles
+    from deerflow.persistence.organization.payroll import payroll_records, simulate_salary
+
+    users, _, sf = hr_data
+    uid = str(users["branch"].id)
+    async with sf.begin() as db:
+        left = dict((await db.execute(select(personnel_records).where(personnel_records.c.psncode == "A"))).mappings().one())
+        other = {**left, "record_id": 101, "psncode": "OTHER", "education": "其他员工的学历"}
+        await db.execute(insert(personnel_records).values(**other))
+        await db.execute(insert(user_business_roles).values(user_id=uid, role_id="payroll"))
+        payments = []
+        for key in (left["record_id"], 101):
+            for entry in simulate_salary(key, "主管"):
+                payments.append(dict(zip(payroll_records.c.keys(), entry, strict=True)))
+        await db.execute(insert(payroll_records), payments)
+
+    async def read(q):
+        return await query_hr_database(uid, [SYSTEM], q)
+
+    record = await read(HRDatabaseQuery(action="my_profile"))
+    assert record["my_profile"]["人员编码"] == "A"
+    assert "其他员工的学历" not in str(record)
+    team = await read(HRDatabaseQuery(action="my_profile", section="team"))
+    assert "1 人" in team["my_profile"].values() and "2 人" in team["my_profile"].values()
+    q = HRDatabaseQuery(action="my_profile", section="pay", month=202612)
+    own = (await read(q))["my_profile"]
+    assert set(own) == {"模拟薪酬月份", "常规工资", "年终奖"}
+    assert f"{payments[11]['net'] / 100:,.2f} 元" in own["常规工资"]
+    assert f"{payments[12]['net'] / 100:,.2f} 元" in own["年终奖"]
+    assert "年终奖" not in (await read(HRDatabaseQuery(action="my_profile", section="pay", month=202611)))["my_profile"]
+    assert "section" not in hr_tool.args and "month" not in hr_tool.args
+    async with sf.begin() as db:
+        await db.execute(delete(user_business_roles).where(user_business_roles.c.role_id == "payroll", user_business_roles.c.user_id == uid))
+    assert "薪资" in (await read(q))["error"]

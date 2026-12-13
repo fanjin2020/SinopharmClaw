@@ -8,7 +8,7 @@ The LangGraph backend provides sandbox execution, persistent memory, subagent de
 
 Service roles and ports: [root service topology](../AGENTS.md#service-topology).
 
-**人力调度与报告**  `deerflow/tools/hr_routing.py` 只根据当前原始提问分类，权限仍由网关控制。`data_sources/profile.py` 只接收已限定范围的有效主职快照。`report_export.py` 仅渲染可见答复，`report_charts.py` 核验所有图表的合计。三种导出复用同一条已授权的统计快照。`report_office.py` 生成 Word 内嵌工作簿及 Excel 原生图表，修改后需检查数据引用与缓存一致。接口改动需复测 `test_hr_routing.py`、`test_hr_database_sources.py` 和 `test_report_export.py`。
+**人力调度与报告**  `deerflow/tools/hr_routing.py` 按本轮原始问题分类，追问可参考同一会话的用户问题，权限由网关控制。`data_sources/profile.py` 只接收已限定范围的有效主职快照。`report_export.py` 仅渲染可见答复，`report_charts.py` 核验所有图表的合计。三种导出复用同一条已授权的统计快照。`report_office.py` 生成 Word 内嵌工作簿及 Excel 原生图表，修改后需检查数据引用与缓存一致。接口改动需复测 `test_hr_routing.py`、`test_hr_database_sources.py` 和 `test_report_export.py`。
 
 **Runtime**:
 - `make dev`, Docker dev, and production all run the agent runtime in Gateway via `RunManager` + `run_agent()` + `StreamBridge` (`packages/harness/deerflow/runtime/`). Nginx exposes that runtime at `/api/langgraph/*` and rewrites it to Gateway's native `/api/*` routers.
@@ -42,6 +42,8 @@ user-facing behavior and the relevant `AGENTS.md` for development changes.
 
 ### 账号授权与数据库智能体
 
+- 本人档案使用现有受限读取器和系统人力库。固定使用本轮登录账号、绑定的人员编码与记录主键及当前有效主职，不能按对话中的姓名或员工编码替换。模型只可选择 my_profile 概览，不能提交 section 或 month。本人月薪仅在明确本人问题和薪资授权同时满足时直答，禁止将结果自动作为后续模型输入。
+- 调整本人问答后运行 test_employee_questions.py、test_hr_database_sources.py 和 test_hr_routing.py，核对撤权、同名员工、无权限的下级公司及切换话题。
 - 账号角色和启停状态的组合变更通过 `update_account_access` 一次提交。在同一事务内检查是否还有其他在用管理员。
 - 草稿和数据库智能体沿用受限工具列表。修改运行中间件时，同步核对授权、输入清理、可选脱敏、令牌预算及手动压缩。创建者可编辑的技能正文只放入当次请求视图。
 - 数据源绑定、账号公司范围和查询条件由网关分别校验。修改外部组织映射或人员口径后，运行 `test_hr_database_sources.py`、`test_lead_agent_model_resolution.py` 和 `test_context_compaction.py`。
@@ -117,33 +119,13 @@ Root orchestration and extension commands live in the
 `make detect-thread-boundaries` inventories backend executor, thread and event-loop
 boundaries.
 
-**Backend directory** (for backend development only):
-```bash
-make install            # 安装后端依赖性
-make dev                # 网关 API,再装入(8001口).
-make gateway            # 网关 API 仅(8001号口)
-make test               # 4名离线工人。 TEST_JOBS =1名连载工人
-make test-live          # 活性测试(真实的API)
-make test-blocking-io   # 严格阻塞门的测试/ blocking_io
-make test-shard SPLITS=4 GROUP=2  # 一次时间感应到的硬
-make test-shard-durations  # 刷新基线
-make lint               # 粗鲁的花花
-make format             # 粗略格式
-make migrate-rev MSG="..."  # 自动生成新的 alembic 修订(见 Schema 迁移部分)
-```
+后端目录下用 make，常用目标如下。
 
-The backend `make dev` target pre-creates and excludes `DEER_FLOW_HOME`
-(default: `backend/.deer-flow`) and `backend/sandbox` from Uvicorn's reload
-watcher. Do not replace it with a bare `uvicorn --reload`: agent tasks write
-Python and other runtime files below `DEER_FLOW_HOME`, which would otherwise
-restart the Gateway during an active run.
+- install 安装依赖，dev 热重载，gateway 单独启网关。
+- test 默认四进程离线运行，TEST_JOBS=1 串行。test-live 请求真实 API，test-blocking-io 检查阻塞调用。test-shard SPLITS=4 GROUP=2 按耗时分片，test-shard-durations 更新基线。
+- lint 和 format 使用 Ruff，migrate-rev MSG="..." 生成 Alembic 迁移。
 
-Configuration checks and operator migration scripts reuse the installed backend
-environment with `uv run --no-sync --project backend` from the repository root.
-`--project` preserves the caller's working directory and relative runtime/config
-selectors; `--no-sync` retains installed extras such as PostgreSQL drivers.
-
-Read the nearest scoped `AGENTS.md` for subsystem ownership.
+保留 make dev 对 DEER_FLOW_HOME（默认 backend/.deer-flow）和 backend/sandbox 的预建与热重载排除，避免智能体写文件时重启网关。配置检查和迁移在根目录使用 `uv run --no-sync --project backend`，保留相对路径和已安装的可选驱动。具体约束见最近的 AGENTS.md。
 
 ## Architecture
 
@@ -159,24 +141,7 @@ The backend is split into two layers with a strict dependency direction:
 
 Channel credential staging (`app/channels/credential_staging.py`) is swept on worker-thread state loads, including SQL legacy import. Only owned regular files older than 24h are removed; leave anonymous temporary files alone and keep WeChat constructors IO-free.
 
-**Dependency rule**: App imports deerflow, but deerflow never imports app. This boundary is enforced by `tests/test_harness_boundary.py` which runs in CI.
-
-**Import conventions**:
-```python
-# 内部的利用
-from deerflow.agents import make_lead_agent
-from deerflow.models import create_chat_model
-
-# 内部应用
-from app.gateway.app import app
-from app.channels.service import start_channel_service
-
-# 应用 —— 合理性(分配)
-from deerflow.config import get_app_config
-
-# 机能 – App( 应用)FORBIDDEN ——由 test_harness_boundary.py来源
-# app.gateway.routers.uploads 导入... # # # # # # 将失败 CI
-```
+应用层可从 `deerflow.*` 导入配置、模型和智能体。框架层禁止导入 `app.*`，由 `tests/test_harness_boundary.py` 在 CI 检查。
 
 Package import hygiene: the `deerflow.agents` and `deerflow.subagents` package
 roots expose heavyweight graph/executor entrypoints lazily. The
@@ -232,39 +197,11 @@ Jina logging tests use dummy keys; the Jina redirect regression runs offline via
 
 ### Running the Full Application
 
-Run `make dev` from the repo root to start all services at `http://localhost:2026`.
+项目根目录执行 `make dev` 后访问 http://localhost:2026。
 
-**All startup modes:**
-
-| | **Local Foreground** | **Local Daemon** | **Docker Dev** | **Docker Prod** |
-|---|---|---|---|---|
-| **Dev** | `./scripts/serve.sh --dev`<br/>`make dev` | `./scripts/serve.sh --dev --daemon`<br/>`make dev-daemon` | `./scripts/docker.sh start`<br/>`make docker-start` | — |
-| **Prod** | `./scripts/serve.sh --prod`<br/>`make start` | `./scripts/serve.sh --prod --daemon`<br/>`make start-daemon` | — | `./scripts/deploy.sh`<br/>`make up` |
-
-| Action | Local | Docker Dev | Docker Prod |
-|---|---|---|---|
-| **Stop** | `./scripts/serve.sh --stop`<br/>`make stop` | `./scripts/docker.sh stop`<br/>`make docker-stop` | `./scripts/deploy.sh down`<br/>`make down` |
-| **Restart** | `./scripts/serve.sh --restart [flags]` | `./scripts/docker.sh restart` | — |
-
-### Running Backend Services Separately
-
-From the **backend** directory:
-
-```bash
-# Gateway API
-make gateway
-```
-
-Direct access (without nginx):
-- Gateway: `http://localhost:8001`
-
-### Frontend Configuration
-
-The frontend uses environment variables to connect to backend services:
-- `NEXT_PUBLIC_LANGGRAPH_BASE_URL` - Defaults to `/api/langgraph` (through nginx)
-- `NEXT_PUBLIC_BACKEND_BASE_URL` - Defaults to empty string (through nginx)
-
-When using `make dev` from root, the frontend automatically connects through nginx.
+- 本机 scripts/serve.sh 的 --dev、--prod 对应 make dev、make start。后台运行用 --daemon 或 make dev-daemon、make start-daemon。停止用 --stop 或 make stop，重启用 --restart 加原参数。
+- Docker 开发用 scripts/docker.sh start、stop、restart，前两项也可用 make docker-start、make docker-stop。生产启动和停止用 scripts/deploy.sh、scripts/deploy.sh down 或 make up、make down。
+- 单独网关在 backend 目录运行 make gateway，直连 http://localhost:8001。默认经 nginx 访问，NEXT_PUBLIC_LANGGRAPH_BASE_URL 为 /api/langgraph，NEXT_PUBLIC_BACKEND_BASE_URL 为空。
 
 ## Key Features
 
@@ -326,12 +263,4 @@ For models with `supports_vision: true`: `ViewImageMiddleware` processes images 
 
 ## Documentation
 
-See `docs/` directory for detailed documentation:
-- [CONFIGURATION.md](docs/CONFIGURATION.md) - Configuration options
-- [ARCHITECTURE.md](docs/ARCHITECTURE.md) - Architecture details
-- [API.md](docs/API.md) - API reference
-- [SETUP.md](docs/SETUP.md) - Setup guide
-- [FILE_UPLOAD.md](docs/FILE_UPLOAD.md) - File upload feature
-- [PATH_EXAMPLES.md](docs/PATH_EXAMPLES.md) - Path types and usage
-- [summarization.md](docs/summarization.md) - Context summarization
-- [plan_mode_usage.md](docs/plan_mode_usage.md) - Plan mode with TodoList
+配置、架构、接口、部署、文件上传、路径、上下文压缩和计划模式详见 [后端文档](docs/)。

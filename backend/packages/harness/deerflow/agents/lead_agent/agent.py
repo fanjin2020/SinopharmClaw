@@ -1194,11 +1194,13 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
         system_prompt = AGENT_DRAFT_PROMPT
         if is_database_agent:
             preferences = browser_run_preferences(runtime_context)
-            if preferences is not None and resolved_user_id:
-                middlewares.append(AccountIdentityMiddleware(resolved_user_id))
             db_options = getattr(agent_config, "database_capabilities", None)
             if hr_database_reader(runtime_context) is not None and (db_options is None or db_options.data_query):
                 scoped_tools, authorization_provider = apply_tool_authorization([query_hr_database], context=cfg, app_config=resolved_app_config)
+            # 只有网页会话及已通过工具授权的数据库智能体可以读取本人档案。
+            profile_reader = hr_database_reader(runtime_context) if preferences is not None and resolved_user_id and scoped_tools else None
+            if preferences is not None and resolved_user_id:
+                middlewares.append(AccountIdentityMiddleware(resolved_user_id, reader=profile_reader, database_agent=True))
             soul = load_runnable_agent_soul(agent_name, user_id=resolved_user_id) or ""
             documents = {}
             oversized = []
@@ -1215,6 +1217,7 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
             system_prompt = HR_DATABASE_PROMPT
             middlewares.append(
                 HRDatabaseHistoryMiddleware(
+                    reader=profile_reader,
                     guidance=soul,
                     skill_documents=documents,
                     oversized_skills=oversized,

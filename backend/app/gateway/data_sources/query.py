@@ -22,6 +22,7 @@ from app.gateway.data_sources.database import (
     load_external_source,
     source_tables,
 )
+from app.gateway.data_sources.employee_profile import read_employee_profile
 from app.gateway.data_sources.payroll import business_access, payroll_summary
 from app.gateway.data_sources.profile import personnel_profile
 from deerflow.persistence.organization.access import organization_user_grants
@@ -372,7 +373,12 @@ async def _read(user_id: str, source_ids: list[str], request: HRDatabaseQuery) -
         raise DataScopeError("当前智能体没有可查询的数据库连接")
     if request.action == "sources":
         return {"sources": [{"id": source.id, "name": source.name} for source in sources]}
-    if request.source:
+    if request.action == "my_profile":
+        # 登录绑定只在系统人力库有意义，不能拿另一套系统的同名或同码员工代替。
+        matches = [item for item in sources if item.id == SYSTEM_HR_SOURCE_ID]
+        if not matches:
+            raise DataScopeError("当前智能体未获授权使用系统人力库的本人档案。")
+    elif request.source:
         matches = [source for source in sources if request.source in (source.id, source.name)]
     else:
         matches = sources
@@ -381,13 +387,21 @@ async def _read(user_id: str, source_ids: list[str], request: HRDatabaseQuery) -
     source = matches[0]
     limits = _authorized_companies(user_id, request)
     async with _session_factory()() as session, session.begin():
-        if request.action not in {"companies", "departments", "schema"} and not await business_access(session, user_id, payroll=request.action == "payroll"):
-            raise DataScopeError("当前账号没有薪资查询权限" if request.action == "payroll" else "当前业务角色无人员查询权限")
+        salary = request.action == "payroll" or request.section == "pay"
+        if request.action not in {"companies", "departments", "schema"} and not await business_access(session, user_id, payroll=salary):
+            raise DataScopeError("当前账号没有薪资查询权限" if salary else "当前业务角色无人员查询权限")
         if source.id == SYSTEM_HR_SOURCE_ID:
             if not await session.scalar(select(limits.exists())):
                 raise DataScopeError("当前账号没有该公司范围的人力数据查询权限")
             app_connection = await session.connection()
-            result = await _query(app_connection, ORGANIZATION_UNITS, personnel_records, ORGANIZATION_UNITS.c.id.in_(limits.with_only_columns(ORGANIZATION_UNITS.c.id)), request)
+            scope = ORGANIZATION_UNITS.c.id.in_(limits.with_only_columns(ORGANIZATION_UNITS.c.id))
+            if request.action == "my_profile":
+                today = datetime.now(ZoneInfo("Asia/Shanghai")).date()
+                _, departments = _directories(ORGANIZATION_UNITS, scope, request)
+                records = _allowed_people(personnel_records, departments, request, today)
+                result = await read_employee_profile(app_connection, records, user_id, request.section, today, request.month)
+            else:
+                result = await _query(app_connection, ORGANIZATION_UNITS, personnel_records, scope, request)
             return {"source": {"id": source.id, "name": SYSTEM_HR_SOURCE.name}, **result}
         # 外部视图使用与应用组织树一致的稳定公司编码。
         codes = (await session.execute(limits)).scalars(index=1).all()

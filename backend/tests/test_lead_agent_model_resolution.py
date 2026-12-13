@@ -1471,6 +1471,32 @@ def test_database_agent_reuses_runtime_controls_without_adding_tools(model_contr
     assert guard.provider._provider is provider
 
 
+@pytest.mark.asyncio
+async def test_personal_route_uses_authorized_browser_reader(model_control_assembly, monkeypatch):
+    """对受限智能体做真实装配，确保直答沿用本轮账号的读取器，拒绝工具后不发起查询。"""
+    from langchain.agents.middleware.types import ModelRequest
+    from langchain_core.messages import AIMessage, HumanMessage
+
+    from deerflow.config.browser_run_preferences import BROWSER_RUN_PREFERENCES_KEY, BrowserRunPreferences
+    from deerflow.tools.hr_database import HRDatabaseHistoryMiddleware
+
+    app_config, _, _, _ = model_control_assembly
+    agent_config = _make_agent_config(database_source_ids=["system-hr"], skills=[])
+    monkeypatch.setattr(lead_agent_module, "load_agent_config", lambda *args, **kwargs: agent_config)
+    monkeypatch.setattr(lead_agent_module, "load_runnable_agent_soul", lambda *args, **kwargs: "")
+    reader = AsyncMock(return_value={"my_profile": {"姓名": "本人员工", "最高学历": "硕士"}, "as_of": "2026-12-13"})
+    config = {"context": {"agent_name": "researcher", "user_id": "recipient", HR_DATABASE_READER_KEY: reader, BROWSER_RUN_PREFERENCES_KEY: BrowserRunPreferences(chat_history_turns=50)}}
+    for authorized in (True, False):
+        monkeypatch.setattr(lead_agent_module, "apply_tool_authorization", lambda tools, **kwargs: (tools if authorized else [], None))
+        graph = lead_agent_module._make_lead_agent(config, app_config=app_config)
+        mid = next(item for item in graph["middleware"] if isinstance(item, HRDatabaseHistoryMiddleware))
+        request = ModelRequest(model=object(), messages=[HumanMessage("你是谁？"), AIMessage("旧档案"), HumanMessage("你把我的个人基本信息介绍下")], tools=graph["tools"])
+        result = await mid.awrap_model_call(request, AsyncMock(side_effect=AssertionError("本人档案问题不应触发模型")))
+        assert ("本人员工" in result.result[0].text) is authorized
+        assert reader.await_count == 1
+        assert reader.await_args.args[0].action == "my_profile"
+
+
 def test_assigned_database_agent_reads_selected_owner_skill_only(model_control_assembly, monkeypatch, tmp_path):
     from langchain.agents.middleware.types import ModelRequest
 

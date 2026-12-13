@@ -29,7 +29,7 @@ _BUSINESS = re.compile(
     r"我(?:们)?(?:属于|在哪|所在|的公司|的部门|能查|可以查|有权)|(?:哪些|哪家|哪个|所属)(?:公司|部门)|(?:公司|部门|人员|员工|组织)(?:有哪些|列表|信息|架构|情况|数量|有几|总计)"
     r"|多少|入离职|男女比例|离职率|年龄段|在岗率|画像|趋势|结构|分析|对比|现状|规模|字段|数据源|数据库|同比|环比|headcount|turnover rate"
 )
-_KIND = Literal["chat", "data", "report", "supplement", "rewrite", "export"]
+_KIND = Literal["personal", "chat", "data", "report", "supplement", "rewrite", "export"]
 
 
 @dataclass(frozen=True)
