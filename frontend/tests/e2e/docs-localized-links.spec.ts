@@ -81,7 +81,9 @@ test.describe("Localized documentation links", () => {
   });
 
   test("文档页不再展示外部仓库反馈和编辑链接", async ({ page }) => {
-    await page.goto("/en/docs/application/quick-start");
+    const response = await page.goto("/en/docs/application/quick-start");
+    expect(response?.ok()).toBe(true);
+    expect(await response?.text()).not.toContain("github.com");
     await expect(page.locator('a[href*="github.com"]')).toHaveCount(0);
   });
 });

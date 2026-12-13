@@ -53,6 +53,8 @@ export default async function DocLayout({ children, params }) {
         pageMap={pageMap}
         // 桌面与移动菜单共用页头搜索，避免主题重复注册快捷键。
         search={null}
+        // 主题要求绝对 HTTPS 地址。关闭仓库功能时指向本机，避免注入主题的默认外部仓库。
+        docsRepositoryBase="https://localhost"
         editLink={null}
         feedback={{ content: null }}
         copyPageButton={lang !== "zh"}
