@@ -74,6 +74,26 @@ jobs:
           persist-credentials: false
       - name: 只读扫描全部已检出历史并隐藏命中内容
         run: |
-          docker run --rm --network none -v "$GITHUB_WORKSPACE:/repo:ro" -w /repo \
+          # 报告只保存在本次运行的临时目录，日志仅显示逐条复核所需的位置。
+          report_dir="$(mktemp -d)"
+          trap 'rm -f "$report_dir/findings.json"; rmdir "$report_dir"' EXIT
+          result=0
+          docker run --rm --network none --user "$(id -u):$(id -g)" \
+            -v "$GITHUB_WORKSPACE:/repo:ro" -v "$report_dir:/report" -w /repo \
             -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
-            ghcr.io/gitleaks/gitleaks:v8.24.3 git --log-opts=--all --redact=100 --no-banner .
+            ghcr.io/gitleaks/gitleaks:v8.24.3 git --log-opts=--all --redact=100 --no-banner \
+            --report-format=json --report-path=/report/findings.json --exit-code=9 . || result=$?
+          if [[ "$result" != 0 && "$result" != 9 ]]; then exit "$result"; fi
+          python3 - "$report_dir/findings.json" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          findings = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          for finding in findings:
+              location = {key: finding[key] for key in ("Commit", "File", "RuleID", "StartLine", "EndLine", "Fingerprint")}
+              print("SC_LOCATION " + json.dumps(location, ensure_ascii=True))
+          if findings:
+              sys.exit(1)
+          PY
+          exit "$result"
