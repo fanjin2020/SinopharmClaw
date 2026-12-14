@@ -182,3 +182,13 @@ def _auto_user_context(request):
         yield
     finally:
         reset_current_user(token)
+
+
+@pytest.fixture
+def registration_config(monkeypatch):
+    """需要走注册流程的接口测试显式选用独立配置，避免依赖本机或线上注册开关。"""
+    from deerflow.config.app_config import AppConfig
+
+    config = AppConfig.from_file(str(Path(__file__).resolve().parents[2] / "config.example.yaml"))
+    config.auth.local.allow_registration = True
+    monkeypatch.setattr("deerflow.config.app_config.get_app_config", lambda: config)

@@ -327,12 +327,12 @@ def _convert_in_thread(original: Path, output_path: Path) -> Path | None:
 
 
 #: 飞行中先读转换，键为 ``(user_id, document_id,: project_id)``.
-#转换时会持有一个有界文件-
-#IO 池会话，其全长:所以同时同时阅读一个文件共享:每个被钉上一个会话。
-#工具还运行在被隔离的子智能体回路上，因此这是
-#``concurrent.futures.Future`` 的锁护地图而非被锁的回路。
+# 转换时会持有一个有界文件-
+# IO 池会话，其全长:所以同时同时阅读一个文件共享:每个被钉上一个会话。
+# 工具还运行在被隔离的子智能体回路上，因此这是
+# ``concurrent.futures.Future`` 的锁护地图而非被锁的回路。
 #: a per-loop ayncio 原始。 A ``None``
-#結果指領導被:被取消或被提升:其追随者被重试并被其中一首所领跑。
+# 結果指領導被:被取消或被提升:其追随者被重试并被其中一首所领跑。
 _inflight_conversions: dict[tuple[str, str, str], concurrent.futures.Future[tuple[Path | None, str | None] | None]] = {}
 _inflight_conversions_lock = threading.Lock()
 
@@ -495,9 +495,9 @@ async def read_text_serving_path(repo: ProjectDocumentRepository, paths: Paths, 
 _TEXT_READ_CHUNK = 65536
 
 #: Bonded process-local LRU 解码字符计数，按内容
-#键:身份 ``(document_id, sha256)`` 文档在一行
-#之内是不可改变的: 一生 (§6.2/§10.9) 和ID永远不能再被再使
-#用，所以一次清洗纯粹是孤儿:一个条目直到 LRU 被拆迁——不需要无效钩。
+# 键:身份 ``(document_id, sha256)`` 文档在一行
+# 之内是不可改变的: 一生 (§6.2/§10.9) 和ID永远不能再被再使
+# 用，所以一次清洗纯粹是孤儿:一个条目直到 LRU 被拆迁——不需要无效钩。
 _CHAR_COUNT_CACHE: OrderedDict[tuple[str, str], int] = OrderedDict()
 _CHAR_COUNT_CACHE_MAX = 256
 _CHAR_COUNT_CACHE_LOCK = threading.Lock()

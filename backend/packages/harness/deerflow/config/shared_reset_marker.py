@@ -49,12 +49,12 @@ logger = logging.getLogger(__name__)
 MARKER_VERSION = 1
 
 #: 两个标记之间由一个跟踪器读取的默认最小间隔。 读取的是:
-#1 ``stat`` 加上一个小文件读取。 间隔仅限制成
-#本: 热缓存取取取取， 远低于交叉replica 聚合预算。
+# 1 ``stat`` 加上一个小文件读取。 间隔仅限制成
+# 本: 热缓存取取取取， 远低于交叉replica 聚合预算。
 DEFAULT_POLL_INTERVAL_SECONDS = 1.0
 
 #: 多少个自己的近代追踪者记得这样可以跳过:
-#冗余的自我验证，否则会跟随每一个本地的出版。
+# 冗余的自我验证，否则会跟随每一个本地的出版。
 _OWN_GENERATIONS_LIMIT = 64
 
 

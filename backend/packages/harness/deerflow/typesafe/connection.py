@@ -52,7 +52,7 @@ ENDPOINT_PATH = "/v1/systemone"
 
 #:消费者的钥匙 ``config`` 和顶层的 ``typesafe:`` 块可能设置。
 #:消费者中的其他任何 ``config`` 都是消
-#费者自己的政策(门槛,:问题，范围),在此刻意不读。
+# 费者自己的政策(门槛,:问题，范围),在此刻意不读。
 CONNECTION_FIELDS = (
     "api_key",
     "api_key_env",
@@ -65,7 +65,7 @@ CONNECTION_FIELDS = (
 )
 
 #:这个层必须理解的消费模式是:没有解决，没有解决，
-#没有解决:构建，没有证书被查取(设计§4规则4).
+# 没有解决:构建，没有证书被查取(设计§4规则4).
 MODE_OFF = "off"
 
 
@@ -83,7 +83,7 @@ class TypeSafeConnection:
     retry_backoff: float
     #: 终点所服务的请求路径。 它属于 *dialect *,而不是操作员 :
     #:一个其基数 URL 在另一服务站点的连接，不得报告一个System
-    #One URL,因此:每个消费者通过它即将呼叫的后端解决。
+    # One URL,因此:每个消费者通过它即将呼叫的后端解决。
     endpoint_path: str = ENDPOINT_PATH
 
     @property
@@ -223,7 +223,7 @@ def _first(override: Mapping[str, object], fallback: Mapping[str, object], key: 
 
 #: 任意允许任何主机使用一个端点基数的方案 ``http``:
 #: 内部 http 端点是合法部署， TLS 政策是:
-#操作员的。 被拒绝的是没有任何请求能够使用的基点。
+# 操作员的。 被拒绝的是没有任何请求能够使用的基点。
 _BASE_URL_SCHEMES = frozenset({"http", "https"})
 
 

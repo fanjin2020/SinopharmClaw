@@ -42,7 +42,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 #: 任何比这个更年轻的都无法收集或标出， 因此飞
-#行中: 上传或新写行永远无法被扫描(§8.3).
+# 行中: 上传或新写行永远无法被扫描(§8.3).
 _ORPHAN_GUARD = timedelta(hours=24)
 
 

@@ -37,7 +37,7 @@ ReasoningHistory = Literal["preserve", "clear"]
 ContractSource = Literal["legacy", "contract"]
 
 #:词汇 DeerFlow 的通称 UI 和每代理默认会出出。
-#Legacy:剖面图完全广告此集，使前端保持了旧的选择。
+# Legacy:剖面图完全广告此集，使前端保持了旧的选择。
 GENERIC_EFFORT_VALUES: tuple[str, ...] = ("minimal", "low", "medium", "high")
 
 #: 构造器关键字， OpenAI 兼容客户端接受工作。

@@ -113,13 +113,21 @@ async def test_repair_preserves_clock_and_downgrade_keeps_ancestor_schema(tmp_pa
             assert await connection.scalar(sa.text("SELECT change_seq FROM runs WHERE run_id = 'existing'")) == 37
         await asyncio.to_thread(command.downgrade, cfg, PREVIOUS)
         await _assert_schema(engine)
-        # 以前的应用程序运行的存储在任何再升级前必须保
-        # 持可用。一个仅是计划性的断言会错过序列重排。
-        assert await repo.start_run("existing")
+        # 旧版本尚无用量表。按原版事务递增时钟并启动运行，重新升级后再由当前仓储写入。
+        async with repo._sf.begin() as session:
+            change_seq = await repo._next_change_seq(session)
+            result = await session.execute(
+                sa.text("UPDATE runs SET status = 'running', change_seq = :seq WHERE run_id = 'existing' AND status = 'pending'"),
+                {"seq": change_seq},
+            )
+            assert result.rowcount == 1
         async with engine.connect() as connection:
             assert await connection.scalar(sa.text("SELECT change_seq FROM runs WHERE run_id = 'existing'")) == 101
         await asyncio.to_thread(command.upgrade, cfg, "head")
         await repo.update_status("existing", "error")
+        async with engine.connect() as connection:
+            snapshot = (await connection.execute(sa.text("SELECT status, historical FROM account_token_usage WHERE run_id = 'existing'"))).one()
+            assert snapshot.status == "error" and snapshot.historical
         changed = await repo.list_changed(after_change_seq=100, after_run_id="", user_id="user-1", limit=10)
         assert [(row["run_id"], row["change_seq"]) for row in changed] == [("existing", 102)]
     finally:

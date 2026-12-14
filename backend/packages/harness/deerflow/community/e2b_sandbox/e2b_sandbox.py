@@ -57,7 +57,7 @@ class E2BSandbox(Sandbox):
     """
 
     #:每通呼叫都是新鲜 ``sandbox.commands.run``
-    #的处决——没有外壳:状态活到下一个命令。
+    # 的处决——没有外壳:状态活到下一个命令。
     persistent_shell_sessions = False
 
     def __init__(

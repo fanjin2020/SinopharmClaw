@@ -49,19 +49,19 @@ class Mem0Config:
     """Validated knobs for the mem0 HTTP backend."""
 
     #: 环境变量名称， 持有 mem0 API 键。
-    #键: 本身从未出现在 config.yaml 中。
+    # 键: 本身从未出现在 config.yaml 中。
     api_key_env: str = "MEM0_API_KEY"
     #: mem0平台 API root; 指向自托管服务器上为-prem.
     base_url: str = "https://api.mem0.ai"
     #: 允许在平话版上发送 API 的令牌
-    #HTTP。 仅用于: 信任的本地开发网络。
+    # HTTP。 仅用于: 信任的本地开发网络。
     allow_insecure_http: bool = False
     #: 由 get_context /默认搜索宽度 (1-1000)注入的最大记忆。
     top_k: int = 8
     #:搜索结果的最低相关性分(mem0 `threshold`, 0-1.
     score_threshold: float = 0.1
     #: 注射文本上硬盖由 get_context 返回。 包
-    #含: 不匹配整段的记忆被跳过( 输入边界时会发生突起)。
+    # 含: 不匹配整段的记忆被跳过( 输入边界时会发生突起)。
     max_injection_chars: int = 12000
     #: 请求 HTTP 超时数秒。
     timeout_seconds: float = 10.0

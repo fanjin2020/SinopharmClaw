@@ -70,19 +70,19 @@ _UNAUTHORIZED_STATUS = 401
 _RETRYABLE_STATUS_CODES = frozenset({429, 529})
 
 #: 多数200个机构在拒绝响应前可能占据。 A
-#System One: 信封是几百个字节，所以这只为一
-#个端点而放出: 用一个答案集以外的东西回答—— 压
-#缩后的身体会:解码大小，而不是线上字节，重要的数字。
+# System One: 信封是几百个字节，所以这只为一
+# 个端点而放出: 用一个答案集以外的东西回答—— 压
+# 缩后的身体会:解码大小，而不是线上字节，重要的数字。
 MAX_RESPONSE_BYTES = 64 * 1024
 
 #: 永远不要要求压缩体: 客户端计算一个响应的字节和:
-#没有理由接受一个被编码的字节， 这样可以使 * 解码 *
-#大小: 数字很重要。 包含非身份的响应:
-#``Content-Encoding`` 无论如何被拒绝而不是解码。
+# 没有理由接受一个被编码的字节， 这样可以使 * 解码 *
+# 大小: 数字很重要。 包含非身份的响应:
+# ``Content-Encoding`` 无论如何被拒绝而不是解码。
 _ACCEPT_ENCODING = "identity"
 
 #: 调用返回新运输， 因为 httpx
-#关闭运输 : 当客户端关闭时， 被给予。
+# 关闭运输 : 当客户端关闭时， 被给予。
 type TransportFactory = Callable[[], httpx.BaseTransport | httpx.AsyncBaseTransport]
 
 
@@ -218,8 +218,8 @@ class TypeSafeClient:
     """
 
     #: 列出客户端所生成的每条请求级别信件的终点。
-    #A: 说出另一个提供方协议的方言子类， 超过它，
-    #所以 a: 失败绝不报告错误的操作员服务。
+    # A: 说出另一个提供方协议的方言子类， 超过它，
+    # 所以 a: 失败绝不报告错误的操作员服务。
     provider_label = "TypeSafe"
 
     def __init__(self, connection: TypeSafeConnection, *, transport_factory: TransportFactory | None = None) -> None:

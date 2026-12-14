@@ -687,9 +687,9 @@ class Evidence:
     saved_skips_with_tokens: int
     latency_samples: int
     #: 无网络比较，所有三个都在同一记录上:基线可
-    #以得分 ``trivial_only`` 和一
-    #个可读信号列表。 计数:模型的节省超过*all
-    #*可分取的跳过，将记为:批次基准从未见过的。
+    # 以得分 ``trivial_only`` 和一
+    # 个可读信号列表。 计数:模型的节省超过*all
+    # *可分取的跳过，将记为:批次基准从未见过的。
     baseline_computable: int
     baseline_paired_skips: int
     baseline_model_saved_calls: int

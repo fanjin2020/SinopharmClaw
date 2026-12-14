@@ -27,9 +27,9 @@ VERDICT_SOURCE = "receipt_citations"
 VERDICT_REQUIREMENT = "cited_ids_in_execution_record"
 
 #:零引用高压: 完成的报告提出行动要求没有: 收件引用是一
-#个弱负信号，而不是干净的帐单。 Verb列表: 加路径加延
-#伸模式。 false 阳性成本 1 UNVERIFIED:
-#行， false 负性让 false 通过——偏重于敏感。
+# 个弱负信号，而不是干净的帐单。 Verb列表: 加路径加延
+# 伸模式。 false 阳性成本 1 UNVERIFIED:
+# 行， false 负性让 false 通过——偏重于敏感。
 _ACTION_VERB_RE = re.compile(
     r"\b(wrote|written|created|saved|generated|ran|executed|uploaded|downloaded"
     r"|deleted|modified|updated|installed|deployed|fetched|built|compiled"
@@ -39,7 +39,7 @@ _ACTION_VERB_RE = re.compile(
     re.IGNORECASE,
 )
 #: CJK 报告没有字词边界，因此英文列
-#表从不向:它们发火。直接匹配共同动作动词。
+# 表从不向:它们发火。直接匹配共同动作动词。
 _CJK_ACTION_VERB_RE = re.compile(
     r"创建|生成|写入|保存|修改|更新|删除|运行|执行|安装|部署|上传|下载"
     r"|修复|添加|新增|编写|编译|构建|导出|测试|提交|移动|重命名|配置|替换|清理"
@@ -47,9 +47,9 @@ _CJK_ACTION_VERB_RE = re.compile(
 _FILE_PATH_RE = re.compile(r"(?:/[\w.\-]+){2,}|\b[\w.\-]+\.(?:py|md|txt|json|ya?ml|csv|html|js|ts|sh|log|pdf|png|jpe?g)\b")
 
 #: 任何动词列表之外的安全网: 收取的非空收分账是指:
-#子智能体被证明执行的工具， 因此段落长度的报告:
-#引用其中任何一个都不存在 UNVERIFIED, 不论
-#语言或措辞如何。 简略: 状态确认会保持空出行的通关。
+# 子智能体被证明执行的工具， 因此段落长度的报告:
+# 引用其中任何一个都不存在 UNVERIFIED, 不论
+# 语言或措辞如何。 简略: 状态确认会保持空出行的通关。
 _NONTRIVIAL_REPORT_MIN_CHARS = 240
 
 #: Anti-automation-bias:模式可见判决文本总是说明其边界。

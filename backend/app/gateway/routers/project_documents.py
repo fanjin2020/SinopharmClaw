@@ -65,11 +65,11 @@ class ProjectDocumentResponse(BaseModel):
     created_at: str
     updated_at: str
     #: Best-Effect LLM - 生成一行描述。
-    #NULL 当: 生成已禁用，待发，失效，或源不合格时。
+    # NULL 当: 生成已禁用，待发，失效，或源不合格时。
     summary: str | None = None
     #:读取时间真言(绝不是一列坚持不变):不可改变
-    #的原作是:缺少或大小相匹配——外出干涉,§8.3/
-    #§11. :衍生出伴星不是完整性锚。原作是。
+    # 的原作是:缺少或大小相匹配——外出干涉,§8.3/
+    # §11. :衍生出伴星不是完整性锚。原作是。
     content_missing: bool = False
 
 

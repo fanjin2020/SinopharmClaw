@@ -474,7 +474,7 @@ def _harvest_tool_receipts(
 #: Bash-family工具名称，其通话数为有记录的指令处决。
 _BASH_EVIDENCE_TOOL_NAMES = BASH_TOOL_NAMES
 #: 收取证据的界限:只有最近几次的处决旅行， :
-#命令/输出文本封顶， 完整输出的简要语义保留下来。
+# 命令/输出文本封顶， 完整输出的简要语义保留下来。
 _BASH_EVIDENCE_MAX_ENTRIES = 20
 _BASH_EVIDENCE_COMMAND_CHARS = 500
 _BASH_EVIDENCE_OUTPUT_TAIL_CHARS = 1000

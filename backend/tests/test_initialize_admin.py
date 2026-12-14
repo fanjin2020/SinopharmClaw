@@ -43,7 +43,7 @@ def _setup_auth(tmp_path):
 
 
 @pytest.fixture()
-def client(_setup_auth):
+def client(_setup_auth, registration_config):
     from app.gateway.app import create_app
     from app.gateway.auth.config import AuthConfig, set_auth_config
 

@@ -29,9 +29,9 @@ import pytest
 skill_manage_module = importlib.import_module("deerflow.tools.skill_manage_tool")
 
 #: 路径共享代码文件规则分类为可执行内容， 内容 : 练习
-#三条: 外部的代码后缀 ``scripts/``, a :
-#``scripts/``-looking 不属于软件包根的
-#目录， 以及一个 shebang 上的 : 无扩展名文件。
+# 三条: 外部的代码后缀 ``scripts/``, a :
+# ``scripts/``-looking 不属于软件包根的
+# 目录， 以及一个 shebang 上的 : 无扩展名文件。
 CODE_SUPPORT_FILES = [
     ("references/scripts/helper.py", "print('hello')\n", "nested-scripts-python"),
     ("templates/my-scripts/run.sh", "#!/bin/bash\necho hello\n", "dir-name-ending-in-scripts"),
@@ -40,7 +40,7 @@ CODE_SUPPORT_FILES = [
 ]
 
 #: 停留在静态阶梯上的路径:Markdown/数
-#据支持文件，外加:无扩展文件而无shebang.
+# 据支持文件，外加:无扩展文件而无shebang.
 STATIC_SUPPORT_FILES = [
     ("references/scripts/overview.md", "# Overview\n\nNotes about the helper scripts.\n", "nested-scripts-markdown"),
     ("templates/my-scripts/setup.md", "# Setup\n\nSteps.\n", "dir-name-ending-in-scripts-markdown"),

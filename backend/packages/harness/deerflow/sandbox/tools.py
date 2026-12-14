@@ -2418,17 +2418,17 @@ def mask_secret_values(output: str, injected_env: dict[str, str] | None) -> str:
 
 
 #: 提供方附加外壳权威退出标记， 其最端为: 输出失败( 本
-#地 ``Exit Code: N`` ), 包括超时 124;
-#远程: ``Command exited with code N``
-#当输出为空时。 截断必须: 永远不要切开它 ——
-#证据消费者( 接受清单) 解析出: 标记以恢复实际外壳状态。
+# 地 ``Exit Code: N`` ), 包括超时 124;
+# 远程: ``Command exited with code N``
+# 当输出为空时。 截断必须: 永远不要切开它 ——
+# 证据消费者( 接受清单) 解析出: 标记以恢复实际外壳状态。
 _BASH_EXIT_MARKER_TAIL_RE = re.compile(r"(?:\nExit Code: -?\d+|\n?Command exited with code -?\d+)\s*$")
 
 #: shash 输出限制的下限: 最长的出站标记为
-#``Command exited with code -128``
-#为 30 个字符， 因此任何配置较小的字符: 上限
-#被提高以保持一个失败命令的标记可保全。 配置: 接受任何
-#非负值。 下限调值将破坏: 它存在的用于测量的失败证据。
+# ``Command exited with code -128``
+# 为 30 个字符， 因此任何配置较小的字符: 上限
+# 被提高以保持一个失败命令的标记可保全。 配置: 接受任何
+# 非负值。 下限调值将破坏: 它存在的用于测量的失败证据。
 _BASH_OUTPUT_MIN_LIMIT_CHARS = 32
 
 

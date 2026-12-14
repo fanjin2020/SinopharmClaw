@@ -16,10 +16,10 @@ from typing import Literal
 AUTHORIZATION_OUTCOME_CONTEXT_KEY = "__authorization_outcome"
 
 #:没有观察者的跑步从未出出入口 ``pop_authorization_outcome``
-#有:还没有出入口的叫牌，所以授
-#权的部署会:否则在跑道的寿命里会成长这家店，每工具调用个入店。
+# 有:还没有出入口的叫牌，所以授
+# 权的部署会:否则在跑道的寿命里会成长这家店，每工具调用个入店。
 #: 被扣住的它将成长限制在固定的足迹。最古老的条目
-#是:先被逐出，因为一个呆滞的决定是最不可能被通缉的。
+# 是:先被逐出，因为一个呆滞的决定是最不可能被通缉的。
 _MAX_TRACKED_OUTCOMES = 500
 
 

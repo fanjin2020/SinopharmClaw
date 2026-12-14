@@ -33,14 +33,14 @@ from deerflow.utils.messages import message_content_to_text
 from .status_contract import normalize_token_usage
 
 #: 默认每步字符封顶 ``text`` 字段。 工具输出( web:
-#搜索结果， 文件内容) 可以很大。 此封顶将持续运行的: 运行事
-#件行和流框。 它只影响显示/存储 — 子智能体自己的 LLM 上下文
-#被 ToolOutputBudgetMiddleware 单独限定。
+# 搜索结果， 文件内容) 可以很大。 此封顶将持续运行的: 运行事
+# 件行和流框。 它只影响显示/存储 — 子智能体自己的 LLM 上下文
+# 被 ToolOutputBudgetMiddleware 单独限定。
 SUBAGENT_STEP_MAX_CHARS = 8192
 
 #: ``RunEvent.category``,用于坚持子智能体步骤。 专用类别(不是:
-#``"message"`` )将这些事件保留在 ``list_messages`` 会话
-#消息:feed)中，而仍然由 ``list_events`` 返回以取回被扩展#3779.
+# ``"message"`` )将这些事件保留在 ``list_messages`` 会话
+# 消息:feed)中，而仍然由 ``list_events`` 返回以取回被扩展#3779.
 SUBAGENT_EVENT_CATEGORY = SUBAGENT_START_EVENT.category
 
 #: 地图 ``task_*`` 终端自定义活动类型，以说明其持续状态。

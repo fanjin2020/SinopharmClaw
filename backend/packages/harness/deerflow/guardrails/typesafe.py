@@ -137,7 +137,7 @@ class TypeSafeGuardrailProvider:
     policy_version = "1.1.0"
 
     #: 此提供方发布的每个语序代码的前缀。 用于另一个
-    #终点的方言: 覆盖它， 这样拒绝命名实际决定的服务。
+    # 终点的方言: 覆盖它， 这样拒绝命名实际决定的服务。
     code_prefix = "typesafe"
 
     #: 将此项服务命名为关于一个完全没有答案的响应的信息。
@@ -147,8 +147,8 @@ class TypeSafeGuardrailProvider:
     configuration_source = _CONFIGURATION_SOURCE
 
     #: 当评价没有产生可用判断时， 调值会上升。 方言会超越类中， 如
-    #此: 失败命名自己的服务， 而保留在同一例外家族中: 中间软件的
-    #``guardrails.fail_closed`` 映射已经处理。
+    # 此: 失败命名自己的服务， 而保留在同一例外家族中: 中间软件的
+    # ``guardrails.fail_closed`` 映射已经处理。
     error_class = TypeSafeGuardrailError
 
     def __init__(

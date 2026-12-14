@@ -126,7 +126,7 @@ class BlobStore(ABC):
     """
 
     #: Sentinel属性每个后端包' ``__init__`` 曝光，这样:文
-    #件夹-扫描工厂就可以找到它(镜像记忆's ``MANAGER_CLASS``.
+    # 件夹-扫描工厂就可以找到它(镜像记忆's ``MANAGER_CLASS``.
     STORE_CLASS_ATTR: ClassVar[str] = "STORE_CLASS"
 
     @classmethod

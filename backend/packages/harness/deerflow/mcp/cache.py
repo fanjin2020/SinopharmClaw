@@ -176,7 +176,7 @@ _applied_mcp_revision: _AppliedMcpRevision | None = None
 
 #: ``.<extensions config name>.mcp-cache-reset.json``,在解析后配置旁。
 #:通用标记/跟踪器合同活于 ``deerflow.config.shared_reset_marker``:
-#并与技能即时-缓存重置共享。
+# 并与技能即时-缓存重置共享。
 MCP_CACHE_RESET_MARKER = SharedResetMarker("mcp-cache-reset")
 
 

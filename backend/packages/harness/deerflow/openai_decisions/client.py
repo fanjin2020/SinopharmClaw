@@ -101,7 +101,7 @@ class OpenAIDecisionsClient(TypeSafeClient):
     """
 
     #: ``noul`` /System 所继承的电文中有一个措辞
-    #将决定归于:错误的服务，这些电文到达日志，否定理由和评价报告。
+    # 将决定归于:错误的服务，这些电文到达日志，否定理由和评价报告。
     provider_label = "OpenAI Decisions"
 
     def _payload(self, state: object, questions: Mapping[str, Question]) -> dict[str, object]:

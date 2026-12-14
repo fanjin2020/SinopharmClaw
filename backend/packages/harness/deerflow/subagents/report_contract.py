@@ -30,8 +30,8 @@ Both are pure functions over the single-owner citation format in
 from __future__ import annotations
 
 #: 模型提供接受标准在输入一个子智能体前的边界: 即时。
-#标准是模型提供( 最终用户影响) 数据， 因此: 卫
-#生是双重的: 中和框架/ 注射标记， 然后是上限大小。
+# 标准是模型提供( 最终用户影响) 数据， 因此: 卫
+# 生是双重的: 中和框架/ 注射标记， 然后是上限大小。
 MAX_ACCEPTANCE_CRITERIA = 20
 MAX_CRITERION_CHARS = 500
 

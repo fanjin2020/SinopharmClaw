@@ -24,8 +24,8 @@ __all__ = ["MESSAGE_SEQ_KEY", "attach_message_seq", "message_identity"]
 
 #: ``additional_kwargs`` 键上带有一条消息的线条-feeded exects to client.
 #:服务器自有显示元数据:当一个帧被串行时被附加，并
-#且:必须从客户端发送回的任何东西上剥去，或者重放消息:
-#会将其写入检查点(其中叉子重播并重新指定后继).
+# 且:必须从客户端发送回的任何东西上剥去，或者重放消息:
+# 会将其写入检查点(其中叉子重播并重新指定后继).
 MESSAGE_SEQ_KEY = "deerflow_seq"
 
 

@@ -37,9 +37,9 @@ class MiddlewareDescriptor:
     module: str
     policy_parameters: dict[str, Any] = field(default_factory=dict)
     #: 扩展此中件是由主机( 或 ``None``
-    #) 贡献的: 中间件。 贡献的中件到达了
-    #包装器内的堆栈: 其类名由它们共享， 所以如果
-    #没有这两个: 扩展的中件在这里是无法区分的。
+    # ) 贡献的: 中间件。 贡献的中件到达了
+    # 包装器内的堆栈: 其类名由它们共享， 所以如果
+    # 没有这两个: 扩展的中件在这里是无法区分的。
     extension: str | None = None
 
 
@@ -60,7 +60,7 @@ class AgentAssemblyDescriptor:
     effective_policies: dict[str, Any]
     #: 哪个主机构建产生了这个集合( 包装版本， 图像摘要，
     #: git content)。 报告， 但故意在外
-    #``fingerprint`` —— 见: 上面的注释。
+    # ``fingerprint`` —— 见: 上面的注释。
     build: dict[str, Any] = field(default_factory=dict)
 
     @cached_property

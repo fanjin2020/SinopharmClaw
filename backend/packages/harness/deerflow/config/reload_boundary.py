@@ -30,18 +30,18 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 #: 标准化前缀每一次重启需要的字段描述开始: 有。
-#``test_reload_boundary``
-#执行双向:已注册: 字段必须在 schema
-#中使用此前缀， 使用: 此前缀必须在注册处使用。
+# ``test_reload_boundary``
+# 执行双向:已注册: 字段必须在 schema
+# 中使用此前缀， 使用: 此前缀必须在注册处使用。
 STARTUP_ONLY_PREFIX = "startup-only:"
 
 
 #: 重新恢复需要的场道被绘制到人可读出的原因。
 #:
 #: 原因文本是 ``Field(description=...)``
-#中所显示的内容，所以它:必须解释
-#* * 代码捕获快照——不仅仅是:字段是重启-需要
-#的——所以一个操作员改变值时知道:哪个子系统要重启。
+# 中所显示的内容，所以它:必须解释
+# * * 代码捕获快照——不仅仅是:字段是重启-需要
+# 的——所以一个操作员改变值时知道:哪个子系统要重启。
 STARTUP_ONLY_FIELDS: dict[str, str] = {
     "plugins": ("load_extensions() runs once during create_app() and the process-wide middleware registry is not rebuilt on config.yaml edits; adding, removing or reconfiguring a plugin requires a restart."),
     "database": ("init_engine_from_config() runs once during langgraph_runtime() startup; the SQLAlchemy engine holds the connection pool and is not rebuilt on config.yaml edits."),

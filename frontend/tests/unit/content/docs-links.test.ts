@@ -117,7 +117,9 @@ describe("documentation content links", () => {
       for (const { href } of extractLinks(source)) {
         const [route, title] = href.split("#");
         if (!route?.startsWith("/docs/application") || !title) continue;
-        expect(sources.get(route)?.split(/\r?\n/), href).toContain("## " + title);
+        expect(sources.get(route)?.split(/\r?\n/), href).toContain(
+          "## " + title,
+        );
       }
     }
     expect(

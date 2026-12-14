@@ -60,6 +60,10 @@ def build_config_yaml(*, model_block: str, home: Path) -> str:
     """
     return f"""\
 log_level: warning
+# 仅供隔离的测试网关注册临时账号。
+auth:
+  local:
+    allow_registration: true
 models:
 {model_block}
 sandbox:
@@ -93,7 +97,7 @@ agents_api:
   enabled: true
 database:
   backend: sqlite
-  sqlite_dir: {home / "db"}
+  sqlite_dir: "{(home / "db").as_posix()}"
 """
 
 

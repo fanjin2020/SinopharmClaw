@@ -49,16 +49,16 @@ class NoopConfig:
     """
 
     #: writable state dir, host-improject. 一个真正的后
-    #端将其存储:( DB / 向量存储 / JSON ) 放在此处下方， Noop忽略了它。
+    # 端将其存储:( DB / 向量存储 / JSON ) 放在此处下方， Noop忽略了它。
     storage_path: str = ""
 
     #: 示例后端- 私人取号( 来源于 config.yaml:
-    #``memory.backend_config.example_option``。 替换为您的。
+    # ``memory.backend_config.example_option``。 替换为您的。
     example_option: str = "default"
 
     #: 主机注入钩 (可选). 后端过滤 ``hide_from_ui``: 消息呼叫
-    #``self._config.should_keep_hidden_message(additional_kwargs)``:
-    #- > bol True =保持尽管 hide_from_ui ). ``None`` =跳过全部隐藏。
+    # ``self._config.should_keep_hidden_message(additional_kwargs)``:
+    # - > bol True =保持尽管 hide_from_ui ). ``None`` =跳过全部隐藏。
     should_keep_hidden_message: Callable[[Any], bool] | None = None
 
     @classmethod

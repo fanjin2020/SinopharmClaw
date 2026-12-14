@@ -126,7 +126,7 @@ boundaries.
 后端目录下用 make，常用目标如下。
 
 - install 安装依赖，dev 热重载，gateway 单独启网关。
-- test 默认四进程离线运行，TEST_JOBS=1 串行。test-live 请求真实 API，test-blocking-io 检查阻塞调用。test-shard SPLITS=4 GROUP=2 按耗时分片，test-shard-durations 更新基线。
+- test 默认四进程离线运行，TEST_JOBS=1 串行。`make test-live` 仅在明确授权调用真实 API 时使用，手工运行对应测试需同时设置 `DEER_FLOW_RUN_LIVE_TESTS=1`，test-blocking-io 检查阻塞调用。test-shard SPLITS=4 GROUP=2 按耗时分片，test-shard-durations 更新基线。
 - lint 和 format 使用 Ruff，migrate-rev MSG="..." 生成 Alembic 迁移。
 
 保留 make dev 对 DEER_FLOW_HOME（默认 backend/.deer-flow）和 backend/sandbox 的预建与热重载排除，避免智能体写文件时重启网关。配置检查和迁移在根目录使用 `uv run --no-sync --project backend`，保留相对路径和已安装的可选驱动。具体约束见最近的 AGENTS.md。

@@ -32,6 +32,10 @@ pytestmark = pytest.mark.no_auto_user
 
 _MINIMAL_CONFIG_YAML = """\
 log_level: info
+# 仅供隔离的测试网关注册临时账号。
+auth:
+  local:
+    allow_registration: true
 models:
   - name: fake-test-model
     display_name: Fake Test Model
@@ -49,6 +53,7 @@ memory:
   enabled: false
 database:
   backend: sqlite
+  sqlite_dir: "{sqlite_dir}"
 run_events:
   backend: memory
 """
@@ -197,7 +202,8 @@ def isolated_deer_flow_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setenv("OPENAI_API_BASE", "https://example.invalid")
 
     staged_config = tmp_path / "config.yaml"
-    staged_config.write_text(_MINIMAL_CONFIG_YAML, encoding="utf-8")
+    # 在配置原文件写入临时库路径，启动过程中重读配置也不会写入本机默认数据库。
+    staged_config.write_text(_MINIMAL_CONFIG_YAML.format(sqlite_dir=(home / "db").as_posix()), encoding="utf-8")
     monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(staged_config))
 
     staged_extensions_config = tmp_path / "extensions_config.json"
@@ -292,7 +298,7 @@ def isolated_app(isolated_deer_flow_home: Path, monkeypatch: pytest.MonkeyPatch)
     from deerflow.config import app_config as app_config_module
 
     cfg = app_config_module.get_app_config()
-    cfg.database.sqlite_dir = str(isolated_deer_flow_home / "db")
+    assert Path(cfg.database.sqlite_dir).resolve() == (isolated_deer_flow_home / "db").resolve()
 
     from app.gateway.app import create_app
 
@@ -311,7 +317,7 @@ def test_lifespan_uses_sqlite_store_from_database_config(isolated_app):
 @pytest.fixture
 def isolated_app_with_title(isolated_deer_flow_home: Path, monkeypatch: pytest.MonkeyPatch):
     config_path = isolated_deer_flow_home.parent / "config-title-enabled.yaml"
-    config_path.write_text(_MINIMAL_CONFIG_YAML.replace("title:\n  enabled: false", "title:\n  enabled: true"), encoding="utf-8")
+    config_path.write_text(_MINIMAL_CONFIG_YAML.format(sqlite_dir=(isolated_deer_flow_home / "db").as_posix()).replace("title:\n  enabled: false", "title:\n  enabled: true"), encoding="utf-8")
     monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(config_path))
 
     _preserve_process_config_singletons(monkeypatch)
@@ -320,7 +326,7 @@ def isolated_app_with_title(isolated_deer_flow_home: Path, monkeypatch: pytest.M
     from deerflow.config import app_config as app_config_module
 
     cfg = app_config_module.get_app_config()
-    cfg.database.sqlite_dir = str(isolated_deer_flow_home / "db")
+    assert Path(cfg.database.sqlite_dir).resolve() == (isolated_deer_flow_home / "db").resolve()
 
     from app.gateway.app import create_app
 

@@ -15,6 +15,7 @@ from langgraph.checkpoint.base import empty_checkpoint, uuid6
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.store.memory import InMemoryStore
 from langgraph.types import Overwrite
+from support.run_schema import SNAPSHOT_TABLES
 
 from app.gateway import services as gateway_services
 from app.gateway.auth.models import User
@@ -5285,7 +5286,7 @@ def _unread_app(tmp_path, *, owner_check_passes: bool = True):
 
     async def _init():
         async with engine.begin() as conn:
-            await conn.run_sync(lambda sync: Base.metadata.create_all(sync, tables=[m.__table__ for m in (RunRow, RunChangeClockRow, ThreadReadMarkerRow, ThreadReadVersionRow)]))
+            await conn.run_sync(lambda sync: Base.metadata.create_all(sync, tables=[*SNAPSHOT_TABLES, *(model.__table__ for model in (RunRow, RunChangeClockRow, ThreadReadMarkerRow, ThreadReadVersionRow))]))
 
     asyncio.run(_init())
     sf = async_sessionmaker(engine, expire_on_commit=False)

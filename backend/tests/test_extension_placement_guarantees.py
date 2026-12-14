@@ -167,10 +167,10 @@ def test_subagent_model_physical_uses_the_innermost_core_coalescer():
 #: 单个有文件记载的中间软件允许内置 TOOL_RAW.
 #:
 #: ClarificationMiddleware 必须最后保持——它
-#短路工具循环与:command(goto= END )——它只截取
-#ask_clarification,永远不:改变实际执行的工具的结果。所
-#以 TOOL_RAW 仍然:看到原始结果。这个例外被明确命名，而不是:
-#被松动的断言: 这里出现的任何一个 OTHER 中间软件都是真实的。
+# 短路工具循环与:command(goto= END )——它只截取
+# ask_clarification,永远不:改变实际执行的工具的结果。所
+# 以 TOOL_RAW 仍然:看到原始结果。这个例外被明确命名，而不是:
+# 被松动的断言: 这里出现的任何一个 OTHER 中间软件都是真实的。
 #:回归，在此套中添加必须是一种有意的，有争论的改变。
 _TOOL_RAW_CARVE_OUT = {"ClarificationMiddleware"}
 

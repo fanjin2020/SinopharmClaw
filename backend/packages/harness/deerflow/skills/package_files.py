@@ -12,11 +12,11 @@ from pathlib import PurePath, PurePosixPath
 #:table, LF, CR,垂直分出，形式活化)和 NUL 活化。
 _EXEC_SNIFF_FILLER = b" \t\n\r\x0b\x0c\x00"
 #: UTF -8 BOM 充值器只是整个序列: 它的上个字节
-#``\xbf``:也打开了Mach-O fat64 小后端魔法，所以不能剥去。
+# ``\xbf``:也打开了Mach-O fat64 小后端魔法，所以不能剥去。
 #: byte-wise.
 _UTF8_BOM = b"\xef\xbb\xbf"
 #: 排行榜上排行榜上排行榜: 最多 ``_EXEC_SNIFF_LIMIT - 1``:
-#(63) 填入字节被跳出。 64个或更多个报告没有魔法。
+# (63) 填入字节被跳出。 64个或更多个报告没有魔法。
 _EXEC_SNIFF_LIMIT = 64
 
 CODE_SUFFIXES = frozenset({".bash", ".bat", ".cjs", ".cmd", ".hta", ".js", ".jse", ".mjs", ".php", ".pl", ".ps1", ".psm1", ".py", ".rb", ".sct", ".sh", ".ts", ".vbe", ".vbs", ".wsf", ".zsh"})

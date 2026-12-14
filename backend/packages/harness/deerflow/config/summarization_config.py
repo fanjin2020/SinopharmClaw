@@ -10,8 +10,8 @@ from deerflow.config._boolean_guards import reject_boolean
 ContextSizeType = Literal["fraction", "tokens", "messages"]
 DEFAULT_SKILL_FILE_READ_TOOL_NAMES: tuple[str, ...] = ("read_file", "read", "view", "cat")
 #: 汇总后记录了默认保留政策。 共
-#享: 汇总中件的分数- 保持降解回退，
-#因此两者: 无法相去相去相去。
+# 享: 汇总中件的分数- 保持降解回退，
+# 因此两者: 无法相去相去相去。
 DEFAULT_KEEP: tuple[ContextSizeType, int] = ("messages", 20)
 
 

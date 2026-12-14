@@ -80,8 +80,8 @@ logger = logging.getLogger(__name__)
 _INJECT_TIMEOUT_SECONDS = 5.0
 
 #: 将当前转会查询的硬绑在转发到记忆后
-#端的: 查询- 了解事实的排名上。 保
-#持排名成本确定性， 不管: 消息长度。
+# 端的: 查询- 了解事实的排名上。 保
+# 持排名成本确定性， 不管: 消息长度。
 _INJECTION_QUERY_MAX_CHARS = 1000
 
 _DATE_RE = re.compile(r"<current_date>([^<]+)</current_date>")

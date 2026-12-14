@@ -17,7 +17,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from deerflow.persistence.base import Base
 
 #:最长行键。 IPv6能符合45个字符。一个可信任的代理可以转发一
-#个:更长 ``X-Real-IP``,而存储会将其缩短到这个长度。
+# 个:更长 ``X-Real-IP``,而存储会将其缩短到这个长度。
 LOGIN_THROTTLE_IP_LENGTH = 255
 
 

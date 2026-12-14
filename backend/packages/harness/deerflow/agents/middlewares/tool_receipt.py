@@ -49,8 +49,8 @@ _HASH_LEN = 16
 _RENDER_CHAR_BUDGET = 2000
 
 #:引用线条格式的单一真源。 Id 分配，分类账:
-#验证，模型-facing 迅速示例，和父侧验证
-#器:都来源于这些——格式在准确一个位置上的变化。
+# 验证，模型-facing 迅速示例，和父侧验证
+# 器:都来源于这些——格式在准确一个位置上的变化。
 RECEIPT_ID_PREFIX = "r"
 _MAX_RECEIPT_ID_DIGITS = 10
 
@@ -61,7 +61,7 @@ def receipt_id(position: int) -> str:
 
 
 #: ``[r2]`` 赤或圆 ``[r2 write_file]``
-#锁定。可选标签允许: 验证者理智- 检查索赔- 证据的一致性。
+# 锁定。可选标签允许: 验证者理智- 检查索赔- 证据的一致性。
 CITATION_RE = re.compile(rf"\[{RECEIPT_ID_PREFIX}(\d+)(?:\s+([A-Za-z_][\w.-]*))?\]")
 
 

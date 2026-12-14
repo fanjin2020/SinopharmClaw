@@ -127,7 +127,7 @@ class DbRunEventStore(RunEventStore):
         return str(user.id) if user is not None else None
 
     #:Charles json.dumps 在所存储的内容中逃脱
-    #``ensure_ascii``:是 False,所以非 ASCII 活了下来，可以保持相配。
+    # ``ensure_ascii``:是 False,所以非 ASCII 活了下来，可以保持相配。
     _LIKE_UNSAFE_ID = re.compile(r'["\\\x00-\x1f]')
 
     @classmethod

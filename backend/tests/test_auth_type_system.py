@@ -33,7 +33,7 @@ _TEST_SECRET = "test-secret-for-auth-type-system-tests-min32"
 
 
 @pytest.fixture(autouse=True)
-def _persistence_engine(tmp_path):
+def _persistence_engine(tmp_path, registration_config):
     """Initialise a per-test SQLite engine + reset cached provider singletons.
 
     The auth tests call real HTTP handlers that go through

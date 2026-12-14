@@ -14,6 +14,7 @@ import httpx
 import pytest
 from _router_auth_helpers import make_authed_test_app
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from support.run_schema import SNAPSHOT_TABLES
 
 from app.gateway.auth.models import User
 from app.gateway.deps import get_config
@@ -36,7 +37,7 @@ async def repositories(tmp_path):
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'activity.db'}")
     try:
         async with engine.begin() as conn:
-            await conn.run_sync(lambda sync: Base.metadata.create_all(sync, tables=[m.__table__ for m in (RunRow, RunChangeClockRow, ThreadReadMarkerRow, ThreadReadVersionRow)]))
+            await conn.run_sync(lambda sync: Base.metadata.create_all(sync, tables=[*SNAPSHOT_TABLES, *(model.__table__ for model in (RunRow, RunChangeClockRow, ThreadReadMarkerRow, ThreadReadVersionRow))]))
         sf = async_sessionmaker(engine, expire_on_commit=False)
         yield RunRepository(sf), ThreadReadRepository(sf)
     finally:

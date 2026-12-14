@@ -56,7 +56,13 @@ def upgrade():
     if not set(columns).issubset(runs.c.keys()):
         return
     # 旧运行没有员工、公司与登录地址快照，不能假定其当时属于当前公司。
-    query = sa.select(*(runs.c[key] for key in columns), sa.true()).where(~sa.exists(sa.select(usage.c.run_id).where(usage.c.run_id == runs.c.run_id)))
+    values = [runs.c[key] for key in columns]
+    # 部分旧 PostgreSQL 实例将分模型用量存为 TEXT。仅在回填时显式转换，不改动历史运行表。
+    # SQLite 的 JSON 使用文本存储，直接 CAST AS JSON 会破坏对象内容。
+    if db.dialect.name == "postgresql":
+        index = columns.index("token_usage_by_model")
+        values[index] = sa.cast(values[index], sa.JSON())
+    query = sa.select(*values, sa.true()).where(~sa.exists(sa.select(usage.c.run_id).where(usage.c.run_id == runs.c.run_id)))
     if "operation_kind" in runs.c:
         query = query.where(runs.c.operation_kind == "run")
     db.execute(sa.insert(usage).from_select([*columns, "historical"], query))

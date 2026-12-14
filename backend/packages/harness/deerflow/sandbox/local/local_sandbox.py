@@ -39,10 +39,10 @@ _PIPE_DRAIN_JOIN_TIMEOUT_SECONDS = 0.2
 
 
 #:脚本后缀由路径打开主机解释器，但共享技能包: 分类器不列出。
-#``awk -f``, ``sed -f``, ``lua``, ``Rscript``,
-#和: ``tclsh`` 全部读取命令行上命名的文件， 所以容
-#器路径: 内部需要与 ``.py`` / ``.sh`` 相同的翻译。 共
-#享的集是: 单独地: 也决定了 SkillScan,安装器处理什么作为。
+# ``awk -f``, ``sed -f``, ``lua``, ``Rscript``,
+# 和: ``tclsh`` 全部读取命令行上命名的文件， 所以容
+# 器路径: 内部需要与 ``.py`` / ``.sh`` 相同的翻译。 共
+# 享的集是: 单独地: 也决定了 SkillScan,安装器处理什么作为。
 #:包码，是和主机外壳运行的相隔的合同。
 _INTERPRETER_SCRIPT_SUFFIXES = frozenset({".awk", ".lua", ".r", ".sed", ".tcl"})
 
@@ -328,7 +328,7 @@ def escape_powershell_path(match: re.Match[str], path: str) -> str:
 
 class LocalSandbox(Sandbox):
     #:每一次呼叫都是新鲜 ``subprocess.run([shell, "-c",...])``
-    #的过程——:没有贝壳状态能活到下一个指令。
+    # 的过程——:没有贝壳状态能活到下一个指令。
     persistent_shell_sessions = False
 
     @staticmethod

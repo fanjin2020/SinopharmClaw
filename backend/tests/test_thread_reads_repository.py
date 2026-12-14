@@ -17,6 +17,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 import pytest
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from support.run_schema import SNAPSHOT_TABLES
 
 from deerflow.persistence.base import Base
 from deerflow.persistence.postgres_schema import build_asyncpg_connect_args
@@ -53,7 +54,7 @@ async def database(tmp_path, *, backend="sqlite"):
         async with engine.begin() as conn:
             if schema:
                 await conn.execute(text(f'CREATE SCHEMA "{schema}"'))
-            await conn.run_sync(lambda sync: Base.metadata.create_all(sync, tables=[model.__table__ for model in _TABLES]))
+            await conn.run_sync(lambda sync: Base.metadata.create_all(sync, tables=[*SNAPSHOT_TABLES, *(model.__table__ for model in _TABLES)]))
         sf = async_sessionmaker(engine, expire_on_commit=False)
         yield sf, RunRepository(sf), ThreadReadRepository(sf)
     finally:

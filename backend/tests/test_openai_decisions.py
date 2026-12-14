@@ -65,7 +65,7 @@ _PREDICATE = Question(type=QUESTION_NOUL, instructions="Is this risky?", criteri
 _CHOICE = Question(type=QUESTION_CHOICE, instructions="Which label?", criteria={"keep": "worth keeping", "drop": "not worth keeping"})
 
 #: Cononical state JSON "出闸文摘",用手写出，而不是
-#由被测试的代码再出:: 在测试中:即使序列化会改变形状，下面的断言也会通过。
+# 由被测试的代码再出:: 在测试中:即使序列化会改变形状，下面的断言也会通过。
 _EXPECTED_GATE_INPUT = '{"tool_call":{"arguments":"{\\"command\\":\\"ls\\"}","name":"bash"}}'
 
 

@@ -73,13 +73,10 @@ def isolated_deer_flow_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("OPENAI_API_KEY", "sk-fake-key-not-used-because-llm-is-mocked")
     monkeypatch.setenv("OPENAI_API_BASE", "https://example.invalid")
 
-    # 隐形配置: 不取决于dev机器是否真实 ``config.yaml`` 现场仓库
-    # 根切开后， CI's ``actions/checkout`` 仅限船舶
-    # ``config.example.yaml`` (及其资源) ``models:``
-    # 列表被评论出来，所以 AppConfig 写一个最小的、自给自足的配置到
-    # tmp_path 和针 ``DEER_FLOW_CONFIG_PATH`` 来，来
+    # 真实 HTTP 测试使用独立配置，不依赖开发机的模型和账号。
     staged_config = tmp_path / "config.yaml"
-    staged_config.write_text(_MINIMAL_CONFIG_YAML, encoding="utf-8")
+    # 在配置原文件写入临时库路径，启动过程中重读配置也不会写入本机默认数据库。
+    staged_config.write_text(_MINIMAL_CONFIG_YAML.format(sqlite_dir=(home / "db").as_posix()), encoding="utf-8")
     monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(staged_config))
 
     return home
@@ -93,6 +90,10 @@ def isolated_deer_flow_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 # Docker.
 _MINIMAL_CONFIG_YAML = """\
 log_level: info
+# 仅供隔离的测试网关注册临时账号。
+auth:
+  local:
+    allow_registration: true
 models:
   - name: fake-test-model
     display_name: Fake Test Model
@@ -106,6 +107,7 @@ agents_api:
   enabled: true
 database:
   backend: sqlite
+  sqlite_dir: "{sqlite_dir}"
 """
 
 
@@ -153,12 +155,10 @@ def isolated_app(isolated_deer_flow_home: Path, monkeypatch: pytest.MonkeyPatch)
     """
     _reset_process_singletons(monkeypatch)
 
-    # 重新解析仅试取 DEER_FLOW_HOME 的配置并把它的sqlite
-    # 路径钉入 tmp_path,所以寿命-时间引擎进入它在那里着陆。
     from deerflow.config import app_config as app_config_module
 
     cfg = app_config_module.get_app_config()
-    cfg.database.sqlite_dir = str(isolated_deer_flow_home / "db")
+    assert Path(cfg.database.sqlite_dir).resolve() == (isolated_deer_flow_home / "db").resolve()
 
     from app.gateway.app import create_app
 

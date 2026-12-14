@@ -77,7 +77,7 @@ class SandboxOwnershipStore(abc.ABC):
 
     #: 此存储是否协调当前进程以外的实例。
     #: ``False`` 意味着同伴不能看到我们的租约，所以每
-    #个集装箱都看起来像:对他们来说是一个孤儿——只进行单次部署。
+    # 个集装箱都看起来像:对他们来说是一个孤儿——只进行单次部署。
     supports_cross_process: bool = False
 
     @property

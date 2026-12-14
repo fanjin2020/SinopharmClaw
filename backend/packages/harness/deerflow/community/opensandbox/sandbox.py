@@ -117,7 +117,7 @@ class OpenSandboxSandbox(Sandbox):
     """Wrap one live ``opensandbox.sync.SandboxSync`` instance."""
 
     #:每一次呼叫都是新鲜的 ``run_command``
-    #执行——没有外壳状态:活到下一个命令。
+    # 执行——没有外壳状态:活到下一个命令。
     persistent_shell_sessions = False
 
     def __init__(

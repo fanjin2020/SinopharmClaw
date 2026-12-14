@@ -109,7 +109,8 @@ async def test_postgres_checks_database_time_after_row_lock(store, monkeypatch, 
 
     from sqlalchemy import func, select
 
-    expiry = datetime.now(UTC) + timedelta(milliseconds=300)
+    # 先完成建表、连接池和初始写入。等竞争事务真的开始后再在锁内缩短租约，消除冷启动耗时的影响。
+    expiry = datetime.now(UTC) + timedelta(minutes=1)
     await store.put("locked", thread_id="locked-thread", status="running", owner_worker_id="owner", lease_expires_at=expiry.isoformat())
     entered = asyncio.Event()
     lock = store._lock_owned_row
@@ -122,7 +123,7 @@ async def test_postgres_checks_database_time_after_row_lock(store, monkeypatch, 
     monkeypatch.setattr(store, "_lock_owned_row", observe_transaction_start)
     operation = None
     async with store._sf() as blocker:
-        await blocker.execute(select(RunRow).where(RunRow.run_id == "locked").with_for_update())
+        locked = await blocker.scalar(select(RunRow).where(RunRow.run_id == "locked").with_for_update())
         try:
             if method in ("renew_lease", "update_lease"):
                 operation = asyncio.create_task(getattr(store, method)("locked", owner_worker_id="owner", lease_expires_at=(expiry + timedelta(seconds=30)).isoformat()))
@@ -130,11 +131,15 @@ async def test_postgres_checks_database_time_after_row_lock(store, monkeypatch, 
                 operation = asyncio.create_task(store.update_status("locked", "error", owner_worker_id="owner"))
             else:
                 operation = asyncio.create_task(store.finalize_if_not_cancelled("locked", status="success", owner_worker_id="owner"))
-            await asyncio.wait_for(entered.wait(), 1)
-            async with asyncio.timeout(2):
+            await asyncio.wait_for(entered.wait(), 5)
+            expiry = await blocker.scalar(select(func.clock_timestamp())) + timedelta(milliseconds=150)
+            locked.lease_expires_at = expiry
+            await blocker.flush()
+            async with asyncio.timeout(5):
                 while await blocker.scalar(select(func.clock_timestamp())) <= expiry:
                     await asyncio.sleep(0.01)
             assert not operation.done()
+            await blocker.commit()
         finally:
             await blocker.rollback()
     assert operation is not None

@@ -24,10 +24,10 @@ from deerflow.extensions.registry import EMPTY_EXTENSIONS, ExtensionRegistry, Lo
 #: 运行时- 连接键， 带有运行中不可改变的扩展快照。
 #:
 #:下面的图建绑定是被标为同步 ContextVar
-#的智能体:构造，所以在工具代表工作时早已走光了。
-#运行时:上下文是跑是如何到达后期代码的。 双下分数前
-#缀:将其标记为主机-内部: 网关条形调用 ``__``
-#键。:和这个快照从来不是公共扩展合同的一部分。
+# 的智能体:构造，所以在工具代表工作时早已走光了。
+# 运行时:上下文是跑是如何到达后期代码的。 双下分数前
+# 缀:将其标记为主机-内部: 网关条形调用 ``__``
+# 键。:和这个快照从来不是公共扩展合同的一部分。
 EXTENSION_SNAPSHOT_CONTEXT_KEY = "__deerflow_extension_snapshot"
 
 _loaded: LoadedExtensions = EMPTY_EXTENSIONS

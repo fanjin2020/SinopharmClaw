@@ -35,7 +35,7 @@ except ImportError:  # pragma: no cover - exercised via the tokenizer fallback
 _WORD_RE = re.compile(r"[a-zA-Z0-9_]+|[\u3400-\u4dbf\u4e00-\u9fff]+")
 
 #:当符等值时一对符相重叠，或者一个是: : 其它符
-#相重叠 (最小为4个字符如此短的单词不会相重叠).
+# 相重叠 (最小为4个字符如此短的单词不会相重叠).
 _PREFIX_MATCH_MIN_CHARS = 4
 
 #: 共享约束以进行词汇排名和近相重复的类似性。

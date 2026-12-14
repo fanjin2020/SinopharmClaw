@@ -15,10 +15,10 @@ from app.gateway.deps import _RUN_DRAIN_TIMEOUT_SECONDS
 from deerflow.config.memory_config import MemoryConfig
 
 #: 拆卸步骤 ``app.gateway.app.lifespan``, 每人在
-#进行前要等待: ``_SHUTDOWN_HOOK_TIMEOUT_SECONDS``。
-#它们会逐一运行: 另一步， 这样病理关闭就可以把全部预算花在每一个步骤上。
+# 进行前要等待: ``_SHUTDOWN_HOOK_TIMEOUT_SECONDS``。
+# 它们会逐一运行: 另一步， 这样病理关闭就可以把全部预算花在每一个步骤上。
 #: 保持此列表与该函数中的
-#``asyncio.wait_for(..., timeout=: _SHUTDOWN_HOOK_TIMEOUT_SECONDS)`` 站点一致。
+# ``asyncio.wait_for(..., timeout=: _SHUTDOWN_HOOK_TIMEOUT_SECONDS)`` 站点一致。
 HOOKS_BOUNDED_BY_SHUTDOWN_HOOK_TIMEOUT: tuple[str, ...] = (
     "startup trash sweep",
     "notification delivery worker stop",

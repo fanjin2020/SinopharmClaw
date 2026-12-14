@@ -1,0 +1,73 @@
+# 2026-12-14 逐项复核。只接受原始提交的精确指纹，不排除任何目录、文件、规则或后续提交。
+
+# 隔离测试中的口令、脱敏标记和签名样例。签名测试使用固定示例报文。
+7647de19378fd4a2de94ec0dd120c2a8a4d740cd:backend/tests/test_skill_library_sc.py:generic-api-key:111
+43486ed2d6c5e679fd4e9298766368bd5630f11d:backend/tests/test_computer_middleware.py:generic-api-key:1509
+178edb47210c4d40f6bc03800c291c0ddf1fc2ba:backend/tests/test_openviking_memory_backend.py:generic-api-key:1267
+178edb47210c4d40f6bc03800c291c0ddf1fc2ba:backend/tests/test_openviking_memory_backend.py:generic-api-key:1284
+9982c9199832b6956eaf75083c6dcad8d9017c26:backend/tests/test_vefaas_sandbox_provider.py:generic-api-key:332
+2464566942ace4ffe71d347fde3dd9868e2ecd5d:backend/tests/test_summarization_cost_recovery.py:generic-api-key:220
+64e499be988869519fd61bc5036264602f73c359:backend/tests/test_pii_redaction_middleware.py:generic-api-key:714
+bf740ffa9077f55661fce80186b656651f497c89:backend/tests/test_pat_auth.py:generic-api-key:31
+cf026464897ff42e25e278fe3daea3af5381b5e4:backend/tests/test_support_bundle.py:generic-api-key:48
+cf026464897ff42e25e278fe3daea3af5381b5e4:backend/tests/test_support_bundle.py:generic-api-key:155
+cf026464897ff42e25e278fe3daea3af5381b5e4:backend/tests/test_support_bundle.py:generic-api-key:207
+cf026464897ff42e25e278fe3daea3af5381b5e4:backend/tests/test_support_bundle.py:generic-api-key:208
+68d8caec1f6b543fa7936d8a0c382f33726e00b0:backend/tests/test_setup_agent_e2e_user_isolation.py:generic-api-key:215
+68d8caec1f6b543fa7936d8a0c382f33726e00b0:backend/tests/test_update_agent_e2e_user_isolation.py:generic-api-key:170
+
+# Compose 环境变量注入测试使用的一对固定测试密钥，在拆分前后的两个文件中各出现一次。禁止在部署中使用。
+3b1578fd91ffea7fa8f8208656989927a830d880:backend/tests/test_compose_contracts.py:generic-api-key:201
+3b1578fd91ffea7fa8f8208656989927a830d880:backend/tests/test_compose_contracts.py:generic-api-key:204
+db7340d2fa18ead86f31e43ef5e413885c1f0b54:backend/tests/test_compose_credentials_key.py:generic-api-key:31
+db7340d2fa18ead86f31e43ef5e413885c1f0b54:backend/tests/test_compose_credentials_key.py:generic-api-key:32
+
+# 键盘组合键和 MCP 任务测试的模拟参数。
+ff07f87cc3b90955eacef276b9737f22f7321c39:frontend/tests/unit/components/workspace/browser-view/keyboard.test.ts:generic-api-key:46
+906c3d4554c20e6e72251f160677f4d5e93c8c37:backend/tests/test_mcp_task_service.py:generic-api-key:2564
+
+# 通知脱敏和技能拦截测试构造的私钥标记，不含完整密钥材料。
+35cdcab1c5492e27e5d4dc525861256344cc5133:backend/tests/test_notification_text.py:private-key:225
+b57fa6fb9e47c23288e52cdf1fc8b3d2fc4f5b1a:backend/tests/test_notification_delivery_worker.py:private-key:164
+658c39ccf76dc2a1aec908b2ff85b25124f00e61:backend/tests/test_skills_installer.py:private-key:510
+658c39ccf76dc2a1aec908b2ff85b25124f00e61:backend/tests/test_skills_custom_router.py:private-key:255
+658c39ccf76dc2a1aec908b2ff85b25124f00e61:backend/tests/test_skillscan_native.py:private-key:47
+
+# 技能扫描器的正反例。两处变量赋值共用同一行，扫描器给出相同指纹。
+a72c6489da08486a05905ee51c325819039b356b:backend/tests/test_skill_package_paths.py:generic-api-key:112
+ee44d1ebc77d6549cde0a53c28ee999e3163dbd7:backend/tests/test_skillscan_secret_assignment_formats.py:generic-api-key:17
+130a9ab9f035a8f319502f8d5e044ed05962b2aa:backend/tests/test_skillscan_native.py:generic-api-key:1574
+130a9ab9f035a8f319502f8d5e044ed05962b2aa:backend/tests/test_skillscan_native.py:generic-api-key:1724
+cb349da014361cbdfec336a46ee81825f494f280:backend/tests/test_skillscan_native.py:generic-api-key:1485
+cb349da014361cbdfec336a46ee81825f494f280:backend/tests/test_skillscan_native.py:generic-api-key:1496
+cb349da014361cbdfec336a46ee81825f494f280:backend/tests/test_skillscan_native.py:generic-api-key:1508
+cb349da014361cbdfec336a46ee81825f494f280:backend/tests/test_skillscan_native.py:generic-api-key:1519
+cb349da014361cbdfec336a46ee81825f494f280:backend/tests/test_skillscan_native.py:generic-api-key:1526
+5202068a0e3ba7358db11382deedfed1a17ea319:backend/tests/test_skillscan_native.py:generic-api-key:1462
+5202068a0e3ba7358db11382deedfed1a17ea319:backend/tests/test_skillscan_native.py:generic-api-key:1499
+5202068a0e3ba7358db11382deedfed1a17ea319:backend/tests/test_skillscan_native.py:generic-api-key:1509
+
+# 旧版草案中的占位描述。
+839fa99237facf8edde892dc3f7517f5f3eebb3e:docs/superpowers/plans/2026-06-12-telegram-streaming.md:generic-api-key:23
+
+# 历史部署指南中首次启动控制台输出的示例，仅限文档原位置。
+3e6a34297d3c173ec0ed55a71c0a307d82d8cc29:backend/docs/AUTH_UPGRADE.md:generic-api-key:34
+94eee95fe0a10f3b46eaff4860ff388a058d7582:backend/docs/AUTH_UPGRADE.md:generic-api-key:34
+e75a2ff29a81c452d0cb481fdb1daa6440683d60:backend/docs/AUTH_UPGRADE.md:generic-api-key:34
+b2704525a07cf76adc53794730551a8217706896:backend/docs/AUTH_UPGRADE.md:generic-api-key:34
+3aa3e37532a1e68ac2c84f40ab4bcc751aa63712:backend/docs/AUTH_UPGRADE.md:generic-api-key:34
+27b66d6753571fc63b1ef2cc448c66921602a649:backend/docs/AUTH_UPGRADE.md:generic-api-key:34
+
+# 历史测试手册中使用伪值或变量的请求头示例。
+3e6a34297d3c173ec0ed55a71c0a307d82d8cc29:backend/docs/AUTH_TEST_PLAN.md:curl-auth-header:327
+3e6a34297d3c173ec0ed55a71c0a307d82d8cc29:backend/docs/AUTH_TEST_PLAN.md:curl-auth-header:1657
+94eee95fe0a10f3b46eaff4860ff388a058d7582:backend/docs/AUTH_TEST_PLAN.md:curl-auth-header:327
+94eee95fe0a10f3b46eaff4860ff388a058d7582:backend/docs/AUTH_TEST_PLAN.md:curl-auth-header:1657
+e75a2ff29a81c452d0cb481fdb1daa6440683d60:backend/docs/AUTH_TEST_PLAN.md:curl-auth-header:327
+e75a2ff29a81c452d0cb481fdb1daa6440683d60:backend/docs/AUTH_TEST_PLAN.md:curl-auth-header:1657
+b2704525a07cf76adc53794730551a8217706896:backend/docs/AUTH_TEST_PLAN.md:curl-auth-header:327
+b2704525a07cf76adc53794730551a8217706896:backend/docs/AUTH_TEST_PLAN.md:curl-auth-header:1657
+3aa3e37532a1e68ac2c84f40ab4bcc751aa63712:backend/docs/AUTH_TEST_PLAN.md:curl-auth-header:327
+3aa3e37532a1e68ac2c84f40ab4bcc751aa63712:backend/docs/AUTH_TEST_PLAN.md:curl-auth-header:1642
+27b66d6753571fc63b1ef2cc448c66921602a649:backend/docs/AUTH_TEST_PLAN.md:curl-auth-header:327
+27b66d6753571fc63b1ef2cc448c66921602a649:backend/docs/AUTH_TEST_PLAN.md:curl-auth-header:1642

@@ -47,19 +47,19 @@ class Sandbox(ABC):
     _id: str
 
     #: 是否 ``execute_command`` 重复使用一个持续 shell
-    #会话: 呼叫( shell state- democracy, cwd, 函数)
-    #从一个呼叫( existers) 中存活下来: 进入下一个呼叫。 当
-    #True 时， 记录的命令环境不能: 仅从命令文本中证明是干净的， 因此， 证据消
-    #费者(: 接受清单的 ``tests_passed`` 匹配者) 必须处理记录
+    # 会话: 呼叫( shell state- democracy, cwd, 函数)
+    # 从一个呼叫( existers) 中存活下来: 进入下一个呼叫。 当
+    # True 时， 记录的命令环境不能: 仅从命令文本中证明是干净的， 因此， 证据消
+    # 费者(: 接受清单的 ``tests_passed`` 匹配者) 必须处理记录
     #: 击打证据为无信被贬为 UNVERIFIED.
     #:
     #: 三态， 失败已关闭 : ``None`` (缺省)
-    #系指: NOT 宣布其会话语义——自定义 : 提供方以
-    #类路径加载， 并可能重复使用持久性: 会话， 所以沉默
-    #不能读作新鲜的贝壳。 消费者必须: 只信任一个明确
-    #``False`` 并降解为 UNVERIFIED 打开
+    # 系指: NOT 宣布其会话语义——自定义 : 提供方以
+    # 类路径加载， 并可能重复使用持久性: 会话， 所以沉默
+    # 不能读作新鲜的贝壳。 消费者必须: 只信任一个明确
+    # ``False`` 并降解为 UNVERIFIED 打开
     #: ``None`` 准确如上 ``True`` 每一项运出的
-    #执行:明确宣布 AIO: ``True``; 逐名执行提供方:
+    # 执行:明确宣布 AIO: ``True``; 逐名执行提供方:
     #: ``False``).
     persistent_shell_sessions: bool | None = None
 
@@ -69,7 +69,7 @@ class Sandbox(ABC):
     # : 模式已被验证。 默认是 ``False`` 而不是 ``None`` : 因为大多数提供方没有代理服务侧车服务，没有证书挂载， 并且没有提供文件证明模式 —— 非代理服务的上覆是:
     # 仅为它们存在的模式。 AIO 沙箱覆盖 : 默认 ``None``: 其模式由 Pod 验证
     #:提供者，和未经检验的波德必须失
-    #败时拒绝访问而不是:静地起凭据。
+    # 败时拒绝访问而不是:静地起凭据。
     lark_cli_broker: bool | None = False
 
     def __init__(self, id: str):

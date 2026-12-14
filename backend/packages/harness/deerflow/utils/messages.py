@@ -12,14 +12,14 @@ SUMMARY_MESSAGE_NAME = "summary"
 # :服务器拥有的邮票在无信的调用留言上标出网关，当它: 带有框架标记 ``hide_from_ui``, a ``summary`` 名，否则会让输入的守护栏跳过它。
 # 标记会继续做:演示任务——这些留言会隐藏在记录稿中，而这个: 告诉: func: `requires_input_sanitization` 内容仍然来自外部。
 #: 信任边界。 取出标记会解开三个: 合法的前端发送
-#者( 引用上下文， 侧车服务上下文， 智能体保存)。
+# 者( 引用上下文， 侧车服务上下文， 智能体保存)。
 UNTRUSTED_INPUT_KEY = "untrusted_input"
 
 #:后缀 ``DynamicContextMiddleware`` 's ID - swap
-#给出了真实的用户信息。: remind SystemMessage 取了原始的id,
-#所以 ``add_messages`` 可以替换它: 已就位。 它住在这里而不是中件软件
-#旁边， 因为消息: 身份规则 in ``deerflow.runtime.events.message_identity``
-#中件也需要它， 并且: 从中件导入会关闭一个周期。
+# 给出了真实的用户信息。: remind SystemMessage 取了原始的id,
+# 所以 ``add_messages`` 可以替换它: 已就位。 它住在这里而不是中件软件
+# 旁边， 因为消息: 身份规则 in ``deerflow.runtime.events.message_identity``
+# 中件也需要它， 并且: 从中件导入会关闭一个周期。
 # : (中件- > deerflow.runtime - > 后台任务- > 事件- > 中件).
 INJECTED_USER_MESSAGE_ID_SUFFIX = "__user"
 

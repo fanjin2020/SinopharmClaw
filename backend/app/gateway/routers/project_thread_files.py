@@ -52,7 +52,7 @@ class ThreadFileGroup(BaseModel):
     updated_at: str
     files: list[ThreadFileEntry]
     #: True 当此会话的文件列表被剪去时为 ``file_limit``
-    #-:信封后方的每组报告 OR -ed ``truncated``.
+    # -:信封后方的每组报告 OR -ed ``truncated``.
     truncated: bool
 
 

@@ -62,8 +62,8 @@ SUBAGENT_ACCEPTANCE_VERDICT_KEY = "subagent_acceptance_verdict"
 SUBAGENT_METADATA_TEXT_MAX_CHARS = 2000
 
 #:出品人总是出品 ``hashlib.sha256(...).hexdigest()``
-#——64:小写六分法字符。
-#读者执行同一种形状，这样就堕落了:接力值不能被伪装成文摘。
+# ——64:小写六分法字符。
+# 读者执行同一种形状，这样就堕落了:接力值不能被伪装成文摘。
 _SHA256_HEX_RE = re.compile(r"[0-9a-f]{64}")
 
 SubagentStatusValue = Literal[
@@ -75,10 +75,10 @@ SubagentStatusValue = Literal[
 ]
 
 #: 每一个值 ``subagent_status`` 的编号可能取取出。
-#镜像共享测试夹具中的: ``valid_status_values`` 阵
-#列。 合同测试: 将它们相接而来。 Capped runs do NOT 获
-#得自己的状态: 值 #3875 第2阶段: 仍然输出的上限为
-#``completed``; 和无输出的上限为 ``failed``, 其原因载在了。
+# 镜像共享测试夹具中的: ``valid_status_values`` 阵
+# 列。 合同测试: 将它们相接而来。 Capped runs do NOT 获
+# 得自己的状态: 值 #3875 第2阶段: 仍然输出的上限为
+# ``completed``; 和无输出的上限为 ``failed``, 其原因载在了。
 #:添加剂 ``subagent_stop_reason`` 田地，所以老消费者继续工作。
 SUBAGENT_STATUS_VALUES: tuple[SubagentStatusValue, ...] = (
     "completed",
@@ -89,7 +89,7 @@ SUBAGENT_STATUS_VALUES: tuple[SubagentStatusValue, ...] = (
 )
 
 #:为什么护栏盖提前结束了跑道。 载入添加剂上:
-#``subagent_stop_reason`` 字段，从不作为状态enum值。
+# ``subagent_stop_reason`` 字段，从不作为状态enum值。
 SubagentStopReasonValue = Literal["token_capped", "turn_capped", "loop_capped", "model_length_capped"]
 
 SUBAGENT_STOP_REASON_VALUES: tuple[SubagentStopReasonValue, ...] = (
@@ -100,7 +100,7 @@ SUBAGENT_STOP_REASON_VALUES: tuple[SubagentStopReasonValue, ...] = (
 )
 
 #: 人可读标签被折叠入模型-可见结果文本中，当一个盖:被发， e.g.
-#``Task Succeeded (capped: token budget). Result:...``.
+# ``Task Succeeded (capped: token budget). Result:...``.
 _STOP_REASON_LABELS: dict[SubagentStopReasonValue, str] = {
     "token_capped": "token budget",
     "turn_capped": "turn budget",
@@ -110,19 +110,19 @@ _STOP_REASON_LABELS: dict[SubagentStopReasonValue, str] = {
 
 #: 具有可收回结果的状态 ``subagent_result_brief`` /
 #: ``subagent_result_sha256``仅使用 ``completed``
-#——并封顶跑道:生产出可用部分活出表面为: ``completed``
-#(+ ``stop_reason``),:所以它的工作在线上生存，就像一
-#个干净的成功一样。其他:未完成状态只携带 ``subagent_error``.
+# ——并封顶跑道:生产出可用部分活出表面为: ``completed``
+# (+ ``stop_reason``),:所以它的工作在线上生存，就像一
+# 个干净的成功一样。其他:未完成状态只携带 ``subagent_error``.
 _RESULT_BEARING_STATUSES: frozenset[SubagentStatusValue] = frozenset({"completed"})
 
 #: 读取边正常化， 以表示先前出现在: 检查了会话历史，但不再生
-#产。 ``max_turns_reached``: 由第一阶段#
-#3949 发布， 生活持续: ``ToolMessage.additional_kwargs``;
+# 产。 ``max_turns_reached``: 由第一阶段#
+# 3949 发布， 生活持续: ``ToolMessage.additional_kwargs``;
 ##3980 将其从制作人和合
-#同中移除: 测试夹具， 但读者仍然将其映射到第二阶段的等值封顶。
+# 同中移除: 测试夹具， 但读者仍然将其映射到第二阶段的等值封顶。
 #:所以历史数据最终解决(封顶为 ``stop_reason`` ):而不是在
-#代表团分类账中被搁浅为 ``in_progress``. 前端:
-#``subtask-result.ts`` 出于同样的原因，保持了平行被贬损的别名。
+# 代表团分类账中被搁浅为 ``in_progress``. 前端:
+# ``subtask-result.ts`` 出于同样的原因，保持了平行被贬损的别名。
 _LEGACY_STATUS_NORMALIZATION: dict[str, SubagentStopReasonValue] = {
     "max_turns_reached": "turn_capped",
 }

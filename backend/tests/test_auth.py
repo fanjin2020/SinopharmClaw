@@ -243,15 +243,16 @@ def test_require_auth_sets_auth_context():
 
 
 def test_require_auth_requires_request_param():
-    """require_auth raises ValueError if request parameter is missing."""
+    """未传入请求对象时一律拒绝访问，不能进入业务函数。"""
     import asyncio
 
     @require_auth
     async def bad_endpoint():  # 缺少 `request` 参数
-        pass
+        pytest.fail("未认证请求不应执行受保护的路由")
 
-    with pytest.raises(ValueError, match="require_auth decorator requires 'request' parameter"):
+    with pytest.raises(HTTPException) as exc:
         asyncio.run(bad_endpoint())
+    assert exc.value.status_code == 401
 
 
 # ── require_permission 装饰器 ──

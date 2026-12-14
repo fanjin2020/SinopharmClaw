@@ -12,6 +12,7 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from support.run_schema import SNAPSHOT_TABLES
 
 from deerflow.config.database_config import DatabaseConfig
 from deerflow.persistence.base import Base
@@ -317,6 +318,7 @@ async def _contender_engines(count: int):
                 lambda sync: Base.metadata.create_all(
                     sync,
                     tables=[
+                        *SNAPSHOT_TABLES,
                         ScheduledTaskRow.__table__,
                         ScheduledTaskRunRow.__table__,
                         RunRow.__table__,

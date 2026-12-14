@@ -1,5 +1,7 @@
 # AGENTS.md
 
+后端更新依赖后应核对锁文件并运行 `tests/test_json_runtime.py`。凭据扫描只允许逐条复核原提交的指纹，禁止按目录或规则批量忽略。参见[持续集成复核](docs/enterprise-remediation-20261214.md#持续集成复核)。
+
 Guidance source; `CLAUDE.md` imports `@AGENTS.md`.
 Module guides:
 

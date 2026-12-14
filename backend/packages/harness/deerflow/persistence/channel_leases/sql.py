@@ -47,7 +47,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from deerflow.persistence.channel_leases.model import ChannelLeaseGrant, ChannelLeaseRow, ChannelLeaseState
 
-#Unix 纪元（1970-01-01T00:00:00Z）的儒略日编号。
+# Unix 纪元（1970-01-01T00:00:00Z）的儒略日编号。
 _UNIX_EPOCH_JULIAN_DAY = 2440587.5
 _SECONDS_PER_DAY = 86400.0
 

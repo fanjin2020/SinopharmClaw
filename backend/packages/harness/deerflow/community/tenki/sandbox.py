@@ -94,7 +94,7 @@ class TenkiSandbox(Sandbox):
     """
 
     #:每一次呼叫都是新鲜 ``sh -lc``
-    #exec 在沙箱——没有外壳状态:活到下一个指令。
+    # exec 在沙箱——没有外壳状态:活到下一个指令。
     persistent_shell_sessions = False
 
     def __init__(

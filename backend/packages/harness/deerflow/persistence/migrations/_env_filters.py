@@ -38,9 +38,9 @@ LANGGRAPH_OWNED_TABLES: frozenset[str] = frozenset(
 
 
 #: 表格名前缀为已加载扩展所拥有。 扩展会带给自己
-#的: MetaData 和自己的迁移链， 因此其
-#表格没有包含在: Base.metadata; 没
-#有此选项， 自动生成会反映它们并提议: 丢弃它们。
+# 的: MetaData 和自己的迁移链， 因此其
+# 表格没有包含在: Base.metadata; 没
+# 有此选项， 自动生成会反映它们并提议: 丢弃它们。
 EXTENSION_TABLE_PREFIXES: set[str] = set()
 
 

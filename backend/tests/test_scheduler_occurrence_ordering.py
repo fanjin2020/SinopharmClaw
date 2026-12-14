@@ -18,6 +18,7 @@ import pytest_asyncio
 from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.schema import CreateSchema, DropSchema
+from support.run_schema import SNAPSHOT_TABLES
 
 from app.scheduler.service import ScheduledTaskService
 from deerflow.persistence.base import Base
@@ -76,6 +77,7 @@ async def occurrence_databases(request, tmp_path):
                 lambda sync: Base.metadata.create_all(
                     sync,
                     tables=[
+                        *SNAPSHOT_TABLES,
                         ScheduledTaskRow.__table__,
                         ScheduledTaskRunRow.__table__,
                         RunRow.__table__,

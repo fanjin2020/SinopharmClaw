@@ -34,7 +34,7 @@ MANAGEMENT_READ_PART = "permissions.read"
 MANAGEMENT_WRITE_PART = "permissions.write"
 
 #:唯一被接受的管理部分。 读取和写作是不同的目标，所以:
-#内置提供方可以区分它们(它忽略了 ``action``.
+# 内置提供方可以区分它们(它忽略了 ``action``.
 ManagementPart = Literal["permissions.read", "permissions.write"]
 
 _NAMESPACE_RE = re.compile(_NAMESPACE_PATTERN)

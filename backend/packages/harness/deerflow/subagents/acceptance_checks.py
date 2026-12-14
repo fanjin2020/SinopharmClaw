@@ -85,17 +85,17 @@ CHECK_SOURCE = "acceptance_checklist"
 CHECK_REQUIREMENT = "delegation_acceptance_criteria"
 
 #: Anti-automation-bias: 模式可见
-#判决文本总是说明其边界: (引用层所制成的同同一固定线).
+# 判决文本总是说明其边界: (引用层所制成的同同一固定线).
 _LIMITATION = "execution evidence only, does not validate claim correctness"
 
 #: 为不可信证据文本所设置的界限折叠成叶子细节。
 _DETAIL_MAX_CHARS = 160
 
-#远程提供方 (E2B/OpenSandbox/BoxLite/天基/ 时间AIO
-#返回一个: ``"Error: ..."`` 字符串从 ``read_file``
-#而不是提出——相同的:前缀公约 ``tool_result_meta`` 用
-#于对工具错误进行分类。 A: 返回错误字符串为 NOT 文件内容: 将它作为文件
-#处理 : 报告缺失的文件为已存在( 和不空， 和 read- back-ok)。
+# 远程提供方 (E2B/OpenSandbox/BoxLite/天基/ 时间AIO
+# 返回一个: ``"Error: ..."`` 字符串从 ``read_file``
+# 而不是提出——相同的:前缀公约 ``tool_result_meta`` 用
+# 于对工具错误进行分类。 A: 返回错误字符串为 NOT 文件内容: 将它作为文件
+# 处理 : 报告缺失的文件为已存在( 和不空， 和 read- back-ok)。
 _PROVIDER_ERROR_PREFIX = "Error:"
 
 _FILE_LEAF_RE = re.compile(r"^file:(?P<path>.+?)\s+(?P<mode>exists|non-empty)$", re.IGNORECASE)
@@ -110,8 +110,8 @@ _FILE_CONTENT_READ_CAP_BYTES = 50_000
 
 #: 测试运行器摘要形状在被记录的出击后尾部中识别出来。
 #: 传出形状需要明确的成功摘要。 失败形状需要: 明确
-#失败或错误记录。 输出中既无证据: way
-#UNVERIFIED, 失败形状在两种都出现时都会胜过传出形状。
+# 失败或错误记录。 输出中既无证据: way
+# UNVERIFIED, 失败形状在两种都出现时都会胜过传出形状。
 _TEST_PASS_SHAPE_RE = re.compile(
     r"\b[1-9]\d*\s+passed\b"  # pytest / jest: "5 passed" (zero is not a pass)
     r"|\ball tests passed\b",
@@ -177,7 +177,7 @@ def _node_test_summary_outcome(text: str) -> Literal["passed", "failed", "unveri
 
 
 #:零测试证据否决了通过塑造了有计数的选项 :不能看到:
-#"0通过",去"无测"标记，单位测试"Ran 0测试".
+# "0通过",去"无测"标记，单位测试"Ran 0测试".
 _TEST_ZERO_SHAPE_RE = re.compile(r"\b0\s+passed\b|\[no test files\]|\[no tests to run\]|\bRan 0 tests\b", re.IGNORECASE)
 
 _GO_ZERO_TEST_LINE_RE = re.compile(r"^(?:ok|\?)[ \t]+\S+[^\r\n]*\[(?:no test files|no tests to run)\][ \t]*\r?$", re.MULTILINE)
@@ -391,20 +391,20 @@ _REMOTE_ABSENCE_GUARD = (
 
 
 #: 远程大小- 探测脚本 POSIX s, 位置参数: ``$1`` 路径
-#``$2`` root. 回答普通文件的赤字节数， 或一个: of ``NOFILE``
-#/ ``UNREADABLE`` / ``NONREGULAR``
-#``ESCAPED``. 一切: 从有绝对路径的新鲜 ``env -i`` 外壳上跑
-#出， 所以: 已完成子智能体外壳状态不能引导它。 ``stat`` 永远不打开。
+# ``$2`` root. 回答普通文件的赤字节数， 或一个: of ``NOFILE``
+# / ``UNREADABLE`` / ``NONREGULAR``
+# ``ESCAPED``. 一切: 从有绝对路径的新鲜 ``env -i`` 外壳上跑
+# 出， 所以: 已完成子智能体外壳状态不能引导它。 ``stat`` 永远不打开。
 #:内容，所以 a FIFO 不能被阻。 封存被cononican:文
-#件的: ``realpath`` 必须被留在"山根"下
-#``realpath``. 克onicot: root-而不是字面拼写，是参考，
-#因为e2b和Tenki:默认实现 ``/mnt/user-data``
-#作为与家用目录的同音。 a:: 犬根也正是提供方自己的读取路径。
+# 件的: ``realpath`` 必须被留在"山根"下
+# ``realpath``. 克onicot: root-而不是字面拼写，是参考，
+# 因为e2b和Tenki:默认实现 ``/mnt/user-data``
+# 作为与家用目录的同音。 a:: 犬根也正是提供方自己的读取路径。
 #: 解析，所以探测器和后回读时保持相容。 A: 叶平相接链被不引
-#用者直接拒绝 : ``stat -c %F``; 中间的
-#dir-link 逃出在理智根下仍然: 在犬根外地(ESCAPED).
-#GNU stat 标签为 0字节: 正则文件为
-#``regular empty file``;两个正则文件标签都符合条件。
+# 用者直接拒绝 : ``stat -c %F``; 中间的
+# dir-link 逃出在理智根下仍然: 在犬根外地(ESCAPED).
+# GNU stat 标签为 0字节: 正则文件为
+# ``regular empty file``;两个正则文件标签都符合条件。
 _SIZE_PROBE_INNER_SCRIPT = (
     _REMOTE_ABSENCE_GUARD + 't=$(/usr/bin/stat -c %F -- "$1") || { echo UNREADABLE; exit 0; }; '
     'case "$t" in "regular file"|"regular empty file") ;; *) echo NONREGULAR; exit 0 ;; esac; '
@@ -483,14 +483,14 @@ def _probe_file_size(runtime: Any, resolved: str, thread_data: Mapping[str, Any]
 
 
 #:远程读取-probe脚本 POSIX s,位置参数: ``$1`` 路径: ``$2``
-#root. Answers ``READABLE`` / ``UNREADABLE``
-#(或其中之一: 共享 ``NOFILE`` / ``NONREGULAR`` /
-#``ESCAPED`` 拒绝) 同一: 新鲜壳，绝对通路， 不引用， 被可禁用: 纪律
-#为 ``_SIZE_PROBE_INNER_SCRIPT``; 只有一个被约束的开口。
+# root. Answers ``READABLE`` / ``UNREADABLE``
+# (或其中之一: 共享 ``NOFILE`` / ``NONREGULAR`` /
+# ``ESCAPED`` 拒绝) 同一: 新鲜壳，绝对通路， 不引用， 被可禁用: 纪律
+# 为 ``_SIZE_PROBE_INNER_SCRIPT``; 只有一个被约束的开口。
 #: ``head -c 1`` )证明文件可以打开阅读—— ``stat``:
-#单凭:一个模式-000可交付数据是好的，而任何开放的提升:
-#EACCES,和元数据决不能代表 ``file_written`` 的回读:
-#主张。普通文件的大门是先运行的，所以没有 FIFO 或设备是永远的。
+# 单凭:一个模式-000可交付数据是好的，而任何开放的提升:
+# EACCES,和元数据决不能代表 ``file_written`` 的回读:
+# 主张。普通文件的大门是先运行的，所以没有 FIFO 或设备是永远的。
 #: opened.
 _READ_PROBE_INNER_SCRIPT = (
     _REMOTE_ABSENCE_GUARD + 't=$(/usr/bin/stat -c %F -- "$1") || { echo UNREADABLE; exit 0; }; '
@@ -878,34 +878,34 @@ _WINDOWS_DRIVE_QUALIFIED_RE = re.compile(r"^[A-Za-z]:")
 _WINDOWS_DRIVE_ABSOLUTE_RE = re.compile(r"^[A-Za-z]:/")
 _WINDOWS_UNC_ABSOLUTE_RE = re.compile(r"^//[^/]+/[^/]+(?:/|$)")
 #:一个生成的8.3元件在一:一位数 ``~N``
-#后方最多有六个法律干字符，并且最多可以保留
-#三个法律的延伸:字符。 莱克西尔正常化不能证明
-#它与一:在短名生成活跃的卷上对应的长名有不同。
+# 后方最多有六个法律干字符，并且最多可以保留
+# 三个法律的延伸:字符。 莱克西尔正常化不能证明
+# 它与一:在短名生成活跃的卷上对应的长名有不同。
 _WINDOWS_SHORT_NAME_COMPONENT_RE = re.compile(r"^[A-Za-z0-9$%_'@~`!(){}^#&-]{1,6}~[1-9](?:\.[A-Za-z0-9$%_'@~`!(){}^#&-]{1,3})?$")
 #: PowerShell 路径可能命名为提供/PSDrive在 ``:`` 之前(例如:
-#``FileSystem::C:/tmp`` 或 ``External:/tmp``
-#). 这些形式在 PowerShell 中是绝对的，但相对 POSIX 路径正常化。
+# ``FileSystem::C:/tmp`` 或 ``External:/tmp``
+# ). 这些形式在 PowerShell 中是绝对的，但相对 POSIX 路径正常化。
 _POWERSHELL_DRIVE_QUALIFIED_RE = re.compile(r"^[^/\\:]+:")
 #: 提供商合格的文件系统路径，或带有驱动器代号，或: a UNC 根在后
-#面 PowerShell's ``Provider::`` 前缀。保留此
-#分隔符: 区别 pytest 的后缀 ``::nodeid`` 分分仪。
+# 面 PowerShell's ``Provider::`` 前缀。保留此
+# 分隔符: 区别 pytest 的后缀 ``::nodeid`` 分分仪。
 _POWERSHELL_PROVIDER_QUALIFIED_RE = re.compile(r"^[^/\\:]+::(?P<path>(?:[^/\\:]+:|//))")
 #: 与驱动字母路径不同，一个被命名的PSDrive可能有一个多字符的名称。
 #: 结肠后分隔符区分root-anchored和驱动器
-#相接的:其解析度取决于PSDrive所记忆位置的拼音。
+# 相接的:其解析度取决于PSDrive所记忆位置的拼音。
 _POWERSHELL_DRIVE_ABSOLUTE_RE = re.compile(r"^[^/\\:]+:/")
 #: ``cmd.exe`` 在运行前会扩展成对-%的环境引用: 命
-#令。 没有 shell出处， 诸如 ``%TEMP%`` 等符号不
-#能: 被作为 POSIX parser 所看到的字面相对路径处理。
+# 令。 没有 shell出处， 诸如 ``%TEMP%`` 等符号不
+# 能: 被作为 POSIX parser 所看到的字面相对路径处理。
 _CMD_ENV_EXPANSION_RE = re.compile(r"%[^%\r\n]+%")
 _CMD_DELAYED_ENV_EXPANSION_RE = re.compile(r"![^!\r\n]+!")
 #:由 ``LocalSandbox`` 支持的壳体不同意巴什韧带扩张。
 #: 目前的证据没有显示外壳类型， 因此匹配必须拒绝:
-#在 POSIX 剖析器将表达式变成无害外观之前
+# 在 POSIX 剖析器将表达式变成无害外观之前
 #: token.
 _BASH_BRACE_EXPANSION_RE = re.compile(r"\{[^{}\r\n]*(?:,|\.\.)[^{}\r\n]*\}")
 #: PowerShell 将七个打字单和双引号作为字符串: 分隔
-#符，而 POSIX ``shlex`` )保留为普通的符符符字符。
+# 符，而 POSIX ``shlex`` )保留为普通的符符符字符。
 _POWERSHELL_QUOTE_DELIMITERS = frozenset("‘’‚‛“”„")
 
 
@@ -1081,9 +1081,9 @@ def _is_silent_segment(tokens: list[str], thread_data: Mapping[str, Any] | None 
 
 
 #: 运行者选项，其值 * 不包括* 目标而未运行它: (pytest
-#``--ignore`` / ``--deselect`` 和通用跳出/ 排除家族).
+# ``--ignore`` / ``--deselect`` 和通用跳出/ 排除家族).
 #: 匹配这种值的标准将确认明确存在的测试:
-#取消选取，因此否定的符号不合格为匹配证据。
+# 取消选取，因此否定的符号不合格为匹配证据。
 _NEGATING_OPTION_TOKENS = frozenset({"--ignore", "--ignore-glob", "--deselect", "--exclude", "--exclude-glob", "--skip", "--skip-file"})
 
 
@@ -1560,22 +1560,22 @@ def _segment_pollutes_state(tokens: list[str]) -> bool:
 
 
 #: 键盘，其运行时扩展后匹配者无法看到: 命令/参数:
-#替换 ``$(cat args)``, ``$TARGET``,
-#后缀。 相匹配的: 跨替换可以注入选择变化的旗帜
-#或未知的: 排除。 任何地方，它都使得跑跑的论据不可知。
+# 替换 ``$(cat args)``, ``$TARGET``,
+# 后缀。 相匹配的: 跨替换可以注入选择变化的旗帜
+# 或未知的: 排除。 任何地方，它都使得跑跑的论据不可知。
 _EXPANSION_CHAR_RE = re.compile(r"[$`]")
-#额外执行参数中的 glob
-#展开结果无法预先确定。条件
-#一侧的参数按字面匹配，保证
-#glob 规则的判断一致。
+# 额外执行参数中的 glob
+# 展开结果无法预先确定。条件
+# 一侧的参数按字面匹配，保证
+# glob 规则的判断一致。
 _GLOB_CHAR_RE = re.compile(r"[*?[]")
 
 
 #: 消耗 NEXT 符号作为它们的值( 单独形式),
-#因此 : 该符号不是一个位置目标: 否定家族( 值 :
-#名称) NOT 运行),选择旗，以及输出/配置家族。
+# 因此 : 该符号不是一个位置目标: 否定家族( 值 :
+# 名称) NOT 运行),选择旗，以及输出/配置家族。
 #: Glued form ``--opt=value``
-#不需要输入——整个符号是: 选择任意。
+# 不需要输入——整个符号是: 选择任意。
 _VALUE_TAKING_OPTION_TOKENS = frozenset(
     {
         "-k",
@@ -1605,9 +1605,9 @@ _VALUE_TAKING_OPTION_TOKENS = frozenset(
 )
 
 #:标准参数只当运行的路径类似时才对运行的选择范围进行范围:
-#``tests/security``, ``tests/test_auth.py``;
-#点化模块名， 使: 目标， 光跑者引用
-#让跑者默认负责，: 如此外加位置， 之后它们会缩小而不是扩大。
+# ``tests/security``, ``tests/test_auth.py``;
+# 点化模块名， 使: 目标， 光跑者引用
+# 让跑者默认负责，: 如此外加位置， 之后它们会缩小而不是扩大。
 _CRITERION_PATHLIKE_ARG_RE = re.compile(r"[/\\]|\.(?:py|jsx?|tsx?|go|rs|java|rb|php)$")
 
 
@@ -1651,10 +1651,10 @@ def _criterion_scopes_selection(expected: list[str]) -> bool:
 
 
 #: 额外标记， 证明不会改变 * 测试 * 运行的: 动词 : 输出
-#格式化， 并行化， 覆盖度， 退出失败。 其他的: ()``-k``/
-#``-m`` 选择， ``--lf``, ``--collect-only``,
-#``-c`` 配置， : ``-p`` 插件,...)使
-#所记录的运行成为"不同*测试选择": 而不是标准的，并且不能锁定它。
+# 格式化， 并行化， 覆盖度， 退出失败。 其他的: ()``-k``/
+# ``-m`` 选择， ``--lf``, ``--collect-only``,
+# ``-c`` 配置， : ``-p`` 插件,...)使
+# 所记录的运行成为"不同*测试选择": 而不是标准的，并且不能锁定它。
 _EXTRA_TOKEN_SAFE_RE = re.compile(
     r"^(-[vqxsl]+|-r\S*|-n\d*"
     r"|--verbose|--quiet|--capture=\S+|--tb=\S+|--color=\S+"
@@ -1981,13 +1981,13 @@ def _commands_match(
 
 
 #: ``<``/``>`` 普通字字符到解析器( 只有)
-#``;&|`` : puncture),所以对应的末段中的重
-#定向是隐形的: 给匹配者: ``pytest tests/ > /dev/null``
-#仍然匹配，而跑者的真实摘要则去
-#向方向定位目标并记录:尾部随所剩的——文本中任何前段(或无)
+# ``;&|`` : puncture),所以对应的末段中的重
+# 定向是隐形的: 给匹配者: ``pytest tests/ > /dev/null``
+# 仍然匹配，而跑者的真实摘要则去
+# 向方向定位目标并记录:尾部随所剩的——文本中任何前段(或无)
 #:生产出。 任何带有重定向字符的符文使尾部:不可取号。 ("活"
-#字:"活"字。``&>``/``2>&1`` 已降解上游赤裸的:
-#``&`` 将操作员描述为一个操作员，并打破跨度/出处归属。 )
+# 字:"活"字。``&>``/``2>&1`` 已降解上游赤裸的:
+# ``&`` 将操作员描述为一个操作员，并打破跨度/出处归属。 )
 _REDIRECTION_CHAR_RE = re.compile(r"[<>]")
 
 

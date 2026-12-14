@@ -7,12 +7,12 @@ from deerflow.constants import DEFAULT_SKILLS_CONTAINER_PATH
 from deerflow.skills.types import Skill
 
 #: 可能拥有领先斜线并不得被作曲者控制名:当命令
-#语法匹配时，作为 ``/skill`` 活化处理。
+# 语法匹配时，作为 ``/skill`` 活化处理。
 #:这些值加上:data: `_SLASH_SKILL_RE` 由前端解析器在:
-#``frontend/src/core/skills/slash.ts`` 中镜像。两侧被被被粘贴在共享: 测试夹
-#具 at ``contracts/slash_skill_contract.json`` 通过合
-#同测试: ``tests/test_slash_skill_contract.py`` 这里
-#``slash-contract.test.ts`` 上:前端),所以只保留命令或语法更改一种语言。
+# ``frontend/src/core/skills/slash.ts`` 中镜像。两侧被被被粘贴在共享: 测试夹
+# 具 at ``contracts/slash_skill_contract.json`` 通过合
+# 同测试: ``tests/test_slash_skill_contract.py`` 这里
+# ``slash-contract.test.ts`` 上:前端),所以只保留命令或语法更改一种语言。
 #: 失败 CI.
 RESERVED_SLASH_SKILL_NAMES = frozenset({"agent", "bootstrap", "context", "goal", "help", "memory", "model", "models", "new", "status"})
 _SLASH_SKILL_RE = re.compile(r"^/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\s+|$)")

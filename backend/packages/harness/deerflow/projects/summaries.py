@@ -50,7 +50,7 @@ logger = logging.getLogger(__name__)
 _TEXT_WINDOW_CHARS = 16384
 
 #: 最佳输出键预算。 提供方下降:
-#``max_tokens`` 完全没有约束。
+# ``max_tokens`` 完全没有约束。
 _SUMMARY_MAX_OUTPUT_TOKENS = 128
 
 # :为工作进程池提供优雅的停工预算。
@@ -69,11 +69,11 @@ _SYSTEM_INSTRUCTION = (
 _METRIC_KEYS = ("eligible", "success", "failed", "skipped", "queue_dropped", "uncapped_accepted")
 
 #: 元数据将所读出长度探测器放入。没有全部显示表
-#示:"没有可识别的终止信号"(被接受，被计算).
+# 示:"没有可识别的终止信号"(被接受，被计算).
 _TERMINATION_METADATA_FIELDS = ("finish_reason", "stop_reason", "finishReason")
 
 #:相邻-引出对接消毒器条:卷起引出对接开口:相近(U+201C
-#→U+201D,U+2018~U+2019),直取自出。
+# →U+201D,U+2018~U+2019),直取自出。
 _QUOTE_PAIRS = {'"': '"', "'": "'", "“": "”", "‘": "’"}
 
 

@@ -64,8 +64,8 @@ class AioSandbox(Sandbox):
     """
 
     #: 遗留的Exec路径重复使用一个恒定的 shell会话， 跨越呼
-    #叫， : 所以 shell状态(导出， cwd,函数)从一个命令带
-    #入: 下一个命令—— 记录的bash 证据不能证明一个干净的环境。
+    # 叫， : 所以 shell状态(导出， cwd,函数)从一个命令带
+    # 入: 下一个命令—— 记录的bash 证据不能证明一个干净的环境。
     persistent_shell_sessions = True
 
     def __init__(

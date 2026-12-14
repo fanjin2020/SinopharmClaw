@@ -20,6 +20,8 @@ dependencies = [
     "slack-sdk>=3.33.0",
     "python-telegram-bot>=21.0",
     "langgraph-sdk>=0.1.51",
+    # SDK 和检查点仍导入 orjson，由兼容包转交给修复后的序列化实现。
+    "meteorjson[orjson]==3.13.0",
     "markdown-to-mrkdwn>=0.3.1",
     # 单条回答在网关内存中排版，不依赖办公软件或沙箱执行。
     "markdown-it-py>=3.0",
@@ -82,6 +84,8 @@ default-groups = ["dev", "extensions"]
 # 网关消息通道按 websockets 16 的异步接口开发。该覆盖项优先于部分 SDK 的版本约束。
 # 更新锁文件前需验证消息渠道、实时 API 与 LangGraph 客户端能共同运行。
 override-dependencies = ["websockets==16.0"]
+# 避免安装两个提供同名模块的发行包。切换现有环境时须先移除原生 orjson。
+exclude-dependencies = ["orjson"]
 
 [tool.uv.workspace]
 members = ["packages/harness", "packages/extension-api"]

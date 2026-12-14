@@ -29,7 +29,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from deerflow.persistence.base import Base
 
 #:最长的组件值。 ``channel_conversations`` 已经将
-#外部的ID封住:在128,所以255个将每个电流提供方的id都留在了极限以内。
+# 外部的ID封住:在128,所以255个将每个电流提供方的id都留在了极限以内。
 CHANNEL_NAME_LENGTH = 64
 CHAT_ID_LENGTH = 255
 TOPIC_ID_LENGTH = 255

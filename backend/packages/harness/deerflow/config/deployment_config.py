@@ -22,7 +22,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 #:环境覆盖 ``deployment.multi_instance``,因
-#此部署工具可以:从复制的计数中设定声明，而不是编辑 config.yaml.
+# 此部署工具可以:从复制的计数中设定声明，而不是编辑 config.yaml.
 MULTI_INSTANCE_ENV_VAR = "DEER_FLOW_MULTI_INSTANCE"
 
 _FALSY = frozenset({"", "0", "false", "no", "off"})

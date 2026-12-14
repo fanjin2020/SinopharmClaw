@@ -7,7 +7,7 @@ import jwt as pyjwt
 from app.gateway.auth.config import AuthConfig, set_auth_config
 from app.gateway.auth.errors import AuthErrorCode, AuthErrorResponse, TokenError
 from app.gateway.auth.jwt import create_access_token, decode_token
-from app.gateway.auth.oidc_state import _verify_state_signed
+from app.gateway.auth.oidc_state import OIDCStatePayload, _sign_state_payload, _state_key, _verify_state_signed
 
 
 def test_auth_error_code_values():
@@ -98,14 +98,17 @@ def test_verify_state_signed_rejects_signed_payload_with_bad_claims():
     _setup_config()
     # 一张与我们秘密签约的饼干失踪了就要求用它来提出 ValidationError
     # 退出公共召回终点。它必须像其他任何无法使用状态一样对待。
-    signed = pyjwt.encode({"not_provider": "x"}, _TEST_SECRET, algorithm="HS256")
+    signed = pyjwt.encode({"not_provider": "x"}, _state_key(), algorithm="HS256")
     assert _verify_state_signed(signed) is None
 
 
 def test_verify_state_signed_accepts_a_valid_state():
     _setup_config()
     now = datetime.now(UTC).timestamp()
-    signed = pyjwt.encode({"provider": "google", "state": "abc", "issued_at": now}, _TEST_SECRET, algorithm="HS256")
+    # 验证回调专用签名，同时确保会话签名不能替代回调签名。
+    state = OIDCStatePayload(provider="google", state="abc", issued_at=now)
+    assert _verify_state_signed(pyjwt.encode(state.model_dump(), _TEST_SECRET, algorithm="HS256")) is None
+    signed = _sign_state_payload(state)
     payload = _verify_state_signed(signed)
     assert payload is not None
     assert payload.provider == "google"
