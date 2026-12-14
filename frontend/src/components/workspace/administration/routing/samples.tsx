@@ -29,18 +29,41 @@ export function SampleManager({
   const [draft, set] = useState<Sample>({ ...empty, ...initial });
   const [query, search] = useState("");
   const [page, go] = useState(0);
+  const lines = draft.question
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const invalid =
+    !lines.length ||
+    lines.length > (draft.id ? 1 : 1000) ||
+    lines.some((s) => s.length < 2 || s.length > 300);
   const agent = state.agents.find((a) => a.id === draft.agent_id);
   const match = state.samples.filter((s) =>
     (s.question + label(state, s.agent_id, s.skill)).includes(query.trim()),
   );
   const start =
     Math.min(page, Math.max(0, Math.ceil(match.length / 20) - 1)) * 20;
+  const visible = match.slice(start, start + 20);
+  const pending = visible
+    .filter((s) => !s.approved)
+    .map(({ id, revision }) => ({ id, revision }));
   async function submit() {
-    const { id, question, agent_id, skill, validation, revision } = draft;
+    const { id, agent_id, skill, validation, revision } = draft;
+    if (invalid || !agent) return;
+    if (!id && lines.length > 1) {
+      const rows = lines.map((question) => ({
+        question,
+        agent_id,
+        skill,
+        validation,
+      }));
+      if (await save("samples/import", { rows }, "POST")) set(empty);
+      return;
+    }
     if (
       await save(
         id ? "samples/" + id : "samples",
-        { question, agent_id, skill, validation, revision },
+        { question: lines[0], agent_id, skill, validation, revision },
         id ? "PUT" : "POST",
       )
     )
@@ -70,14 +93,26 @@ export function SampleManager({
         >
           <label className="md:col-span-2">
             样本问法
-            <Input
-              maxLength={300}
+            <textarea
+              className="bg-background mt-2 block w-full resize-y rounded-md border px-3 py-2"
+              rows={draft.id ? 2 : 4}
+              maxLength={draft.id ? 300 : 301000}
+              aria-describedby="dispatch-batch-hint"
               required
               value={draft.question}
               placeholder="只填写脱敏业务问题，请勿输入姓名、账号和真实明细"
               onChange={(e) => set({ ...draft, question: e.target.value })}
             />
           </label>
+          <p
+            id="dispatch-batch-hint"
+            className="text-muted-foreground text-xs md:col-span-2"
+          >
+            {draft.id
+              ? "编辑单条样本。"
+              : "同一目标和用途的问法每行一条，单次最多 1000 条。重复项会跳过，冲突时整批退回。"}
+            每条 2 至 300 字。只提交脱敏问法。
+          </p>
           <label>
             目标智能体
             <select
@@ -133,12 +168,14 @@ export function SampleManager({
             <Button
               disabled={
                 !agent ||
-                !draft.question.trim() ||
+                invalid ||
                 (!!draft.skill &&
                   !Object.keys(agent?.skills ?? {}).includes(draft.skill))
               }
             >
-              保存待审样本
+              {lines.length > 1 && !draft.id
+                ? "批量送审 " + lines.length + " 条"
+                : "保存待审样本"}
             </Button>
           </div>
         </fieldset>
@@ -152,8 +189,32 @@ export function SampleManager({
           go(0);
         }}
       />
+      {pending.length > 0 && (
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-muted-foreground text-xs">
+            逐条核对本页中的目标、用途和脱敏情况后再通过。
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => {
+              if (
+                window.confirm(
+                  "确认已核对本页 " +
+                    pending.length +
+                    " 条待审问法、目标和用途？",
+                )
+              )
+                void save("samples/approve", { rows: pending });
+            }}
+          >
+            通过本页 {pending.length} 条
+          </Button>
+        </div>
+      )}
       <div className="divide-y">
-        {match.slice(start, start + 20).map((s) => (
+        {visible.map((s) => (
           <article
             className="flex flex-wrap items-center justify-between gap-3 py-3"
             key={s.id}

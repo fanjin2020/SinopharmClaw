@@ -33,7 +33,17 @@ export interface Evaluation {
 export interface Version {
   id: string;
   created_at: string;
-  summary: { size: number; validation: Evaluation; baseline: Evaluation };
+  summary: {
+    size: number;
+    validation: Evaluation;
+    baseline: Evaluation;
+    same_features?: number;
+    algorithm?: string;
+    classes?: number;
+    epochs?: number;
+    model_bytes?: number;
+    centroid?: Evaluation;
+  };
 }
 export interface EventRow {
   created_at: string;
@@ -62,6 +72,11 @@ export interface Props {
   ) => Promise<boolean>;
 }
 export interface Trial {
+  app?: string;
+  elapsed_ms?: number;
+  reasons?: string[];
+  source_names?: string[];
+  tasks?: { agent: string; skill: string; app: string }[];
   agent: string;
   skill: string;
   score: number;
@@ -78,6 +93,7 @@ export const statusNames: Record<string, string> = {
   skill: "命中技能",
   unmatched: "未命中",
   general: "普通问答",
+  multi_task: "多个任务，需确认顺序",
   ambiguous: "多个智能体接近",
   skill_ambiguous: "需澄清技能",
   off: "调度关闭",

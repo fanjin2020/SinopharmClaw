@@ -32,7 +32,8 @@ export function Versions({ state, busy, save }: Props) {
         </Button>
       </div>
       <p className="text-muted-foreground text-xs">
-        仅使用已审核训练样本，按智能体和绑定技能分别学习。验证集请使用与训练集不同的真实业务问法并脱敏。训练完成后需手动启用。
+        SC-Router 在本机 CPU
+        上学习已审核的问法和对应的智能体、技能。只有一类样本时使用相似度匹配。验证集请使用与训练集不同的真实业务问法并脱敏。训练完成后需手动启用。
       </p>
       {!state.versions.length && (
         <p>暂无训练版本，当前可使用智能体及技能的名称、描述和业务词匹配。</p>
@@ -55,7 +56,18 @@ export function Versions({ state, busy, save }: Props) {
               </Button>
             </div>
             <p className="text-muted-foreground text-xs">
-              {new Date(v.created_at).toLocaleString()}
+              {new Date(v.created_at).toLocaleString()} ·{" "}
+              {v.summary.algorithm ?? "旧版质心模型"}
+              {v.summary.model_bytes !== undefined && (
+                <>
+                  {" "}
+                  · {v.summary.classes} 类 ·{" "}
+                  {(v.summary.model_bytes / 1024).toFixed(1)} KiB ·{" "}
+                  {v.summary.epochs
+                    ? "神经网络训练 " + v.summary.epochs + " 轮"
+                    : "相似度匹配"}
+                </>
+              )}
             </p>
             {r.total ? (
               <>
@@ -67,8 +79,44 @@ export function Versions({ state, busy, save }: Props) {
                     内置模型 {percent(v.summary.baseline.correct / r.total)}
                   </span>
                 </div>
+                {!!v.summary.same_features && (
+                  <p className="text-amber-700 dark:text-amber-300">
+                    有 {v.summary.same_features}{" "}
+                    条验证问法去掉时间等词后与训练问法相同，建议改用不同的业务表述复测。
+                  </p>
+                )}
+                {v.summary.centroid && (
+                  <div className="bg-muted/40 rounded-lg p-3">
+                    <h3 className="mb-2 text-xs font-medium">
+                      相同验证集上的智能体与技能联合命中
+                    </h3>
+                    {(
+                      [
+                        ["内置匹配", v.summary.baseline],
+                        ["传统分类", v.summary.centroid],
+                        ["当前候选", r],
+                      ] as const
+                    ).map(([title, e]) => (
+                      <div
+                        key={title}
+                        className="grid grid-cols-[5rem_1fr_6rem] items-center gap-3 py-1"
+                      >
+                        <span>{title}</span>
+                        <div className="bg-muted h-2 overflow-hidden rounded-full">
+                          <div
+                            className="h-full bg-teal-600"
+                            style={{ width: percent(e.correct / e.total) }}
+                          />
+                        </div>
+                        <span className="text-right tabular-nums">
+                          {e.correct} / {e.total}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <p>
-                  无法确定智能体 {r.abstain} 条 · 误分配或技能错误{" "}
+                  未命中或需要澄清 {r.abstain} 条 · 误分配或技能错误{" "}
                   {r.total - r.correct - r.abstain} 条
                 </p>
                 {r.confusion.map(([a, s, b, t, n], i) => (

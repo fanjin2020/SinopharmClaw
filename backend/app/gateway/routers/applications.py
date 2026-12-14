@@ -20,9 +20,9 @@ async def _private(response: Response):
 router = APIRouter(prefix="/api/v1/admin/applications", tags=["系统应用管理"], dependencies=[Depends(require_database_source_admin), Depends(_private)], route_class=SensitiveInputRoute)
 
 
-async def _run(operation):
+async def _run(operation, *, timeout_seconds=30):
     try:
-        async with asyncio.timeout(30):
+        async with asyncio.timeout(timeout_seconds):
             return await operation
     except HTTPException:
         raise

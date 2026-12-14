@@ -177,6 +177,17 @@ async def test_admin_route_training_preview_and_revision(hr_data, monkeypatch):
         change = dict(settings=settings, revision=0)
         assert (await client.put(root + "/policy", json=change)).status_code == 200
         assert (await client.put(root + "/policy", json=change)).status_code == 409
+        batch = dict(rows=[dict(question="岗位缺口变化", agent_id="hr", skill="staff")])
+        assert (await client.post(root + "/samples/import", json=batch, headers={"x-user": "branch"})).status_code == 403
+        assert (await client.post(root + "/samples/import", json=dict(rows=[*batch["rows"], dict(question="岗位缺口变化", agent_id="hr", skill="pay")]))).status_code in (400, 422)
+        assert (await client.post(root + "/samples/import", json=batch)).json()["count"] == 1
+        assert (await client.post(root + "/samples/import", json=batch)).json()["count"] == 0
+        sample = (await client.get(root)).json()["samples"][0]
+        assert not sample["approved"]
+        approvals = {"rows": [{"id": sample["id"], "revision": sample["revision"]}]}
+        assert (await client.post(root + "/samples/approve", json=approvals)).json()["count"] == 1
+        assert (await client.post(root + "/samples/approve", json=approvals)).status_code == 409
+        assert (await client.post(root + "/samples/" + sample["id"] + "/remove", json={"revision": sample["revision"] + 1})).status_code == 200
         assert (await client.post(root + "/generate")).json()["count"] > 0
         assert (await client.post(root + "/train")).status_code in (400, 422)
         for q, check in [("研发团队年度人才梯队", False), ("年度人才梯队", True)]:
@@ -185,10 +196,17 @@ async def test_admin_route_training_preview_and_revision(hr_data, monkeypatch):
             assert (await client.post(url, json=dict(revision=1))).status_code == 200
         trained = (await client.post(root + "/train")).json()
         assert trained["summary"]["validation"]["total"] == 1 and trained["summary"]["size"] == 1
+        probe = dict(question="研发团队年度人才梯队", model_id=trained["id"])
+        trial = (await client.post(root + "/preview", json=probe)).json()
+        assert trial["skill"] == "staff" and trial["version"] == trained["id"]
+        assert (await client.post(root + "/preview", json={**probe, "model_id": "missing"})).status_code == 422
         assert not (await client.get(root)).json()["active"]
         assert (await client.post(root + "/activate", json=dict(model_id=trained["id"], revision=1))).status_code == 200
         res = (await client.post(root + "/preview", json=dict(question="研发团队年度人才梯队"))).json()
         assert res["skill"] == "staff" and not (await client.get(root)).json()["events"]
+        probe = (await client.post(root + "/preview", json=dict(previous_question="2026年上半年分析人员年龄结构", question="那去年呢"))).json()
+        assert probe["inherited"] and probe["skill"] == "staff" and probe["period"] == "去年"
+        assert probe["elapsed_ms"] >= 0 and not (await client.get(root)).json()["events"]
 
 
 def test_reviewed_sample_resolves_ambiguity_and_cannot_resurrect_a_binding():

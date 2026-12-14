@@ -1,7 +1,7 @@
 """网页账号的单轮运行与上下文偏好。"""
 
 from collections.abc import Mapping
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -33,6 +33,12 @@ class BrowserRunPreferences(BaseModel):
                 continue
             valid[key] = values[key]
         return cls.model_validate(valid)
+
+
+class DispatchPreferences(BrowserRunPreferences):
+    """只在服务端本轮调度完成后创建，用户偏好表和请求参数均不能设置此字段。"""
+
+    clarify: Literal["ambiguous", "multi_task", "skill_ambiguous"]
 
 
 def browser_run_preferences(context: object) -> BrowserRunPreferences | None:

@@ -102,3 +102,63 @@ test("切换标注智能体后，已选择的旧技能不随样本提交", async
     ),
   );
 });
+
+test("试问用临时上文并展示多任务分流，不直接执行", async () => {
+  rs.mocked(directoryApi)
+    .mockResolvedValueOnce(seed)
+    .mockResolvedValueOnce({
+      state: "multi_task",
+      agent: "",
+      skill: "",
+      score: 0,
+      candidates: [],
+      sources: [],
+      tasks: [
+        { agent: "a", skill: "payroll", app: "hr" },
+        { agent: "b", skill: "sales", app: "fin" },
+      ],
+    });
+  render(<DispatchConsole />);
+  fireEvent.change(await screen.findByLabelText("上一轮问题"), {
+    target: { value: "去年工资总额" },
+  });
+  fireEvent.change(screen.getByLabelText("试问内容"), {
+    target: { value: "今年工资和销售额" },
+  });
+  fireEvent.click(screen.getByText("测试调度"));
+  expect(await screen.findByText("财务顾问 / sales")).toBeTruthy();
+  expect(directoryApi).toHaveBeenCalledWith("dispatch/preview", "POST", {
+    previous_question: "去年工资总额",
+    question: "今年工资和销售额",
+  });
+});
+
+test("同一分类可按行导入多条问法并统一送审", async () => {
+  rs.mocked(directoryApi).mockResolvedValue(seed);
+  render(<DispatchConsole />);
+  fireEvent.click(await screen.findByText("训练样本"));
+  fireEvent.change(screen.getByLabelText("目标智能体"), {
+    target: { value: "a" },
+  });
+  fireEvent.change(screen.getByLabelText("目标技能"), {
+    target: { value: "payroll" },
+  });
+  fireEvent.change(screen.getByLabelText("样本问法"), {
+    target: { value: "各月总收入\n去年发了多少奖金" },
+  });
+  fireEvent.click(screen.getByText("批量送审 2 条"));
+  await waitFor(() =>
+    expect(directoryApi).toHaveBeenCalledWith(
+      "dispatch/samples/import",
+      "POST",
+      {
+        rows: ["各月总收入", "去年发了多少奖金"].map((question) => ({
+          agent_id: "a",
+          skill: "payroll",
+          question,
+          validation: false,
+        })),
+      },
+    ),
+  );
+});

@@ -1,4 +1,4 @@
-"""中文字符特征、监督式最近质心分类和目录匹配。推断只依赖标准库。"""
+"""中文字符特征、质心、轻量网络和实时目录联合调度。推断只依赖标准库。"""
 
 import math
 import re
@@ -8,6 +8,7 @@ from functools import lru_cache
 from hashlib import blake2b, sha256
 from unicodedata import normalize
 
+from app.gateway.dispatching import network
 from app.gateway.dispatching.starter import EXAMPLES
 
 # 这些表达只用于补充已绑定技能的检索词，不用于判断数据权限或替代数据库口径。
@@ -38,6 +39,8 @@ class Agent:
     reference: str = ""
     follow: bool = True
     sources: dict[str, list[str]] = field(default_factory=dict)
+    joints: dict[str, list[str]] = field(default_factory=dict)
+    source_names: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -50,6 +53,7 @@ class Choice:
     reference: str = ""
     candidates: list = field(default_factory=list)
     sources: list = field(default_factory=list)
+    source_names: list[str] = field(default_factory=list)
     inherited: bool = False
     version: str = ""
     thread: str = ""
@@ -58,6 +62,10 @@ class Choice:
     company: str = ""
     intent: str = ""
     tracked: bool = False
+    tasks: list = field(default_factory=list)
+    reasons: list[str] = field(default_factory=list)
+    elapsed_ms: float = 0
+    exact: bool = False
 
     def context(self):
         return {k: getattr(self, k) for k in ("agent", "skill", "period", "company", "app")}
@@ -87,7 +95,7 @@ def terms(text):
 
 def features(text):
     words = terms(NOISE.sub("", PERIOD.sub(" ", text))[:300])
-    return {blake2b(k.encode(), digest_size=8).hexdigest(): len(k) / 2 for k in words}
+    return {blake2b(k.encode(), digest_size=8).hexdigest(): len(k) / 2 for k in sorted(words)}
 
 
 def unit(v):
@@ -107,14 +115,31 @@ def fit(examples):
         if not v:
             continue
         vec = unit({k: w * idf[k] for k, w in v.items()})
-        key = e["agent_id"]
         # 带技能标签的样本只训练联合类别。技能解绑后，它的专有词也不能继续给智能体加分。
-        label = key + "/" + e["skill"] if e.get("skill") else key
+        label = label_of(e)
         exact[sha256(clean(e["question"]).encode()).hexdigest()] = label
         groups[label].update(vec)
         exemplars[label].append(vec)
     # 每类保留少量代表问法，避免少数同义问法被大量其他样本稀释。
     return dict(schema=1, idf=idf, exact=exact, classes={k: [unit(v), *exemplars[k][-16:]] for k, v in groups.items()})
+
+
+def label_of(e):
+    return e["agent_id"] + ("/" + e["skill"] if e.get("skill") else "")
+
+
+def train(rows):
+    base = fit(rows)
+    inputs = [(label_of(e), NOISE.sub("", PERIOD.sub(" ", e["question"]))) for e in rows if label_of(e) in base["classes"]]
+    return {**base, "schema": 2, "network": network.train(inputs), "apps": {e["agent_id"]: e["app_id"] for e in rows}}
+
+
+def _restricted(model, agents):
+    if not model:
+        return None
+    apps = model.get("apps", {})
+    live = {name for a in agents if apps.get(a.id, a.app) == a.app for name in (a.id, *(a.id + "/" + s for s in a.skills))}
+    return {**model, "classes": {k: v for k, v in model["classes"].items() if k in live}}
 
 
 def learned(model, text):
@@ -136,12 +161,56 @@ def lexical(words, text):
     return min(0.98, 0.43 + 0.11 * (strongest - 2) + 0.4 * len(hits) / len(words))
 
 
+# 只把省略了主语的短追问当成延续。完整的新业务问题即使以“呢”结尾也要独立评分。
+ELLIPSIS = re.compile(
+    r"(?:那|再|也|还|请|想|继续|看看|看|换成|换|改成|改为|其中|分别|对比|比较|按各|按|分|的|跟|和|各|公司编码[A-Za-z0-9_-]{2,30}|[一二三四五六七八九十]级公司|"
+    r"公司|部门|岗位|学历|性别|年龄|地区|月度|季度|年度|同比|环比|趋势|排名|分布|明细|总计|汇总|统计|呢|吗|多少|如何|怎么样|一下|上半年|下半年|[一二三四]季度|[0-9]{1,2}月|[，,。?!？\s])"
+)
+SPLIT = re.compile(r"(?:[，,。;；、\n]+|并且|同时|然后|另外|以及|还有|和|与|并(?=查|分析|统计|生成))")
+
+
 def route(text, agents, *, model=None, threshold=0.44, margin=0.07, previous=None, locked="", inherit=True):
+    text = normalize("NFKC", text).strip()[:2000]
+    allowed = [a for a in agents if not locked or a.id == locked]
+    joint = [(a, k) for a in allowed for k in a.joints if k in text]
+    if joint:
+        apps = {a.app for a, _ in joint}
+        allowed = [a for a in allowed if a.app in apps]
+    model = _restricted(model, allowed)
+    args = dict(model=model, threshold=threshold, margin=margin, locked=locked)
+    result = _single(text, allowed, previous=previous, inherit=inherit, **args)
+    # 人工审核的整句和已由应用层核验的联合指标优先，不能按连接词拆开。
+    if joint:
+        if len({a.app for a, _ in joint}) > 1:
+            return Choice(state="ambiguous", reasons=["多个应用存在匹配的联合指标"])
+        result.sources = list(dict.fromkeys(sid for a, k in joint for sid in a.joints[k]))
+        result.reasons.append("已授权联合指标")
+        return result
+    if result.exact or not allowed or not SPLIT.search(text):
+        return result
+    tasks = {}
+    for part in SPLIT.split(text, maxsplit=7):
+        if len(part.strip()) < 2:
+            continue
+        sub = _single(part, allowed, inherit=False, **args)
+        if sub.state in {"agent", "skill"} and sub.score >= threshold:
+            tasks[(sub.agent, sub.skill)] = dict(agent=sub.agent, skill=sub.skill, app=sub.app, sources=sub.sources)
+    # 同一智能体的泛称加具体技能属于同一任务。
+    for key, skill in list(tasks):
+        if skill:
+            tasks.pop((key, ""), None)
+    if len(tasks) > 1:
+        return Choice(state="multi_task", tasks=list(tasks.values()), reasons=["检测到多个不同的业务目标，等待用户确认"])
+    return result
+
+
+def _single(text, agents, *, model=None, threshold=0.44, margin=0.07, previous=None, locked="", inherit=True):
     text = normalize("NFKC", text).strip()[:2000]
     if IGNORE.fullmatch(text) or not text:
         return Choice(state="general")
     prev = previous or {}
-    follow = bool(inherit and prev and FOLLOW.search(text) and not re.search("新话题|换个话题|不沿用|天气|写诗|讲个笑话", text))
+    elliptical = not ELLIPSIS.sub("", PERIOD.sub(" ", text))
+    follow = bool(inherit and prev and (elliptical or FOLLOW.search(text)) and not re.search("新话题|换个话题|不沿用|天气|写诗|讲个笑话", text))
     # 管理员已审核的同一问法优先于词面匹配。旧版本已经失效的标签不能复活，也不能覆盖手动入口。
     known = (model or {}).get("exact", {}).get(sha256(clean(text).encode()).hexdigest(), "")
     key, _, skill = known.partition("/")
@@ -150,27 +219,36 @@ def route(text, agents, *, model=None, threshold=0.44, margin=0.07, previous=Non
     query = NOISE.sub("", PERIOD.sub(" ", text))
     words = terms(query)
     fitted = learned(model, text)
+    neural = network.predict((model or {}).get("network"), query, (model or {}).get("classes", {}))
+    combined = {k: max(v, neural.get(k, 0)) for k, v in fitted.items()}
     baseline = learned(initial_model(), text)
     ranked = []
+    app_counts = Counter(a.app for a in agents)
+    folded = text.casefold()
     for a in agents:
         if (locked and locked != a.id) or (exact and key != a.id):
             continue
-        carry = follow and a.follow and prev.get("agent") == a.id
-        sources = [sid for sid, tags in a.sources.items() if any(len(t) > 1 and t in text for t in tags)]
+        carry = follow and a.follow and prev.get("agent") == a.id and prev.get("app") == a.app and (not prev.get("skill") or prev["skill"] in a.skills)
+        sources = [sid for sid, tags in a.sources.items() if any(len(t) > 1 and t.casefold() in folded for t in tags)]
+        joint = any(name in text for name in a.joints)
         skills = []
         for name, desc in a.skills.items():
-            score = max(lexical(words, hints(name)), lexical(words, name + " " + desc) * 0.88, baseline.get(family(name), 0) * 0.95, fitted.get(a.id + "/" + name, 0))
-            if carry and prev.get("skill") == name:
-                score = max(score, 0.51 if score == 0 else min(1, score + 0.05))
+            score = max(lexical(words, hints(name)), lexical(words, name + " " + desc) * 0.88, baseline.get(family(name), 0) * 0.95, combined.get(a.id + "/" + name, 0))
+            if carry and elliptical and prev.get("skill") == name:
+                score = max(score, 0.65)
             skills.append((score, name))
         skills.sort(reverse=True)
         if exact:
             skills = [(1.0, skill)] if skill else []
-        score = max(fitted.get(a.id, 0), lexical(words, a.name), lexical(words, a.description) * 0.86, 0.86 if sources else 0, skills[0][0] if skills else 0)
+        # 同应用的来源词由所有智能体共享，应先定位应用，再让各自的技能与问法拉开分差。
+        source_score = 0.92 if joint else 0.78 if sources else 0
+        if app_counts[a.app] > 1 and source_score:
+            source_score = min(threshold, source_score)
+        score = max(combined.get(a.id, 0), lexical(words, a.name), lexical(words, a.description) * 0.86, source_score, skills[0][0] if skills else 0)
         if exact or (len(a.name) >= 2 and a.name.casefold() in text.casefold()):
             score = 1.0
-        if carry:
-            score = max(score, 0.48)
+        if carry and elliptical:
+            score = max(score, 0.56)
         ranked.append((round(score, 4), a, skills, sources))
     ranked.sort(key=lambda r: -r[0])
     if not ranked:
@@ -192,7 +270,21 @@ def route(text, agents, *, model=None, threshold=0.44, margin=0.07, previous=Non
         else:
             picked.skill = skills[0][1]
             picked.state = "skill"
-    picked.inherited = bool(follow and a.follow and a.id == prev.get("agent") and a.app == prev.get("app"))
+    target = a.id + ("/" + picked.skill if picked.skill else "")
+    if exact:
+        picked.exact = True
+        picked.reasons.append("已审核整句")
+    elif neural.get(target, 0) >= threshold and neural[target] >= fitted.get(target, 0):
+        picked.reasons.append("本地神经网络")
+    elif fitted.get(target, 0) >= threshold:
+        picked.reasons.append("训练问法相似")
+    if sources:
+        picked.reasons.append("授权数据源或指标")
+    picked.inherited = bool(follow and a.follow and a.id == prev.get("agent") and a.app == prev.get("app") and (not prev.get("skill") or prev["skill"] in a.skills))
+    if picked.inherited:
+        picked.reasons.append("沿用上一轮条件")
+    if not picked.reasons:
+        picked.reasons.append("目录或内置问法")
     data = prev if picked.inherited else {}
     picked.period = "至".join(PERIOD.findall(text)[:2]) or data.get("period", "")
     company = re.search(r"(?:公司编码|公司代码)\s*([A-Za-z0-9_-]{2,30})|([一二三四五六七八九十]级公司)", text)

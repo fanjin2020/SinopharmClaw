@@ -37,6 +37,8 @@ function Preview({
   correct: (id: string, skill: string, question: string) => void;
 }) {
   const [text, input] = useState("");
+  const [previous, setPrevious] = useState("");
+  const [candidate, setCandidate] = useState("");
   const [result, render] = useState<Trial>();
   const [error, fail] = useState("");
   const [running, pending] = useState(false);
@@ -48,6 +50,8 @@ function Preview({
       render(
         await directoryApi<Trial>("dispatch/preview", "POST", {
           question: text.trim(),
+          ...(previous.trim() ? { previous_question: previous.trim() } : {}),
+          ...(candidate ? { model_id: candidate } : {}),
         }),
       );
     } catch (e) {
@@ -71,6 +75,37 @@ function Preview({
           void preview();
         }}
       >
+        <div className="grid w-full gap-2 md:grid-cols-[minmax(0,1fr)_14rem]">
+          <Input
+            aria-label="上一轮问题"
+            placeholder="可选，输入上一轮问题以测试追问"
+            maxLength={2000}
+            disabled={running}
+            value={previous}
+            onChange={(e) => {
+              setPrevious(e.target.value);
+              render(undefined);
+            }}
+          />
+          <select
+            aria-label="试问模型"
+            className="bg-background h-9 rounded-md border px-2"
+            value={candidate}
+            disabled={running}
+            onChange={(e) => {
+              setCandidate(e.target.value);
+              render(undefined);
+            }}
+          >
+            <option value="">当前使用的模型</option>
+            <option value="builtin">内置模型</option>
+            {state.versions.map((v) => (
+              <option value={v.id} key={v.id}>
+                {versionName(v.id)} · {v.summary.size} 条
+              </option>
+            ))}
+          </select>
+        </div>
         <Input
           className="min-w-48 flex-1"
           aria-label="试问内容"
@@ -97,11 +132,24 @@ function Preview({
         <div className="space-y-4 rounded-xl border p-4">
           <div className="flex flex-wrap items-center gap-2">
             <span>{statusNames[result.state]}</span>
-            <ArrowRight size={16} />
-            <strong>{label(state, result.agent, result.skill)}</strong>
-            <span className="text-muted-foreground">
-              {percent(result.score)} 匹配分
-            </span>
+            {!result.tasks?.length && (
+              <>
+                <ArrowRight size={16} />
+                <strong>
+                  {result.state === "ambiguous"
+                    ? "等待确认"
+                    : label(state, result.agent, result.skill)}
+                </strong>
+                <span className="text-muted-foreground">
+                  {percent(result.score)} 匹配分
+                </span>
+              </>
+            )}
+            {result.elapsed_ms !== undefined && (
+              <span className="text-muted-foreground ml-auto text-xs">
+                调度耗时 {result.elapsed_ms} ms
+              </span>
+            )}
           </div>
           <p className="text-muted-foreground text-xs">
             {[
@@ -109,11 +157,24 @@ function Preview({
               result.period,
               result.company,
               versionName(result.version),
-              "来源候选 " + result.sources.length + " 项",
+              result.app && "应用 " + result.app,
+              result.source_names?.length
+                ? "候选来源 " + result.source_names.join("、")
+                : "来源候选 " + result.sources.length + " 项",
+              ...(result.reasons ?? []),
             ]
               .filter(Boolean)
               .join(" · ")}
           </p>
+          {!!result.tasks?.length && (
+            <ol className="list-decimal space-y-2 pl-5">
+              {result.tasks.map((t) => (
+                <li key={t.agent + "/" + t.skill}>
+                  {label(state, t.agent, t.skill)}
+                </li>
+              ))}
+            </ol>
+          )}
           {result.candidates.map((c) => (
             <div
               key={c.id}
@@ -172,11 +233,25 @@ export function DispatchConsole() {
     pending(true);
     fail("");
     try {
-      if (path) await directoryApi("dispatch/" + path, method, body);
+      const result = path
+        ? await directoryApi<{ count?: number; skipped?: number }>(
+            "dispatch/" + path,
+            method,
+            body,
+          )
+        : undefined;
       setState(await directoryApi<State>("dispatch"));
       if (path)
         toast.success(
-          path === "train" ? "训练完成，请核对验证集结果后启用" : "配置已更新",
+          path === "train"
+            ? "训练完成，请核对验证集结果后启用"
+            : path === "samples/import"
+              ? "已送审 " +
+                (result?.count ?? 0) +
+                " 条，跳过重复 " +
+                (result?.skipped ?? 0) +
+                " 条"
+              : "配置已更新",
         );
       return true;
     } catch (e) {

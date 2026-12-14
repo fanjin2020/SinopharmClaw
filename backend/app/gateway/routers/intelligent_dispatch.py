@@ -16,6 +16,8 @@ router = APIRouter(prefix="/api/v1/admin/dispatch", tags=["智能调度中心"],
 
 
 class Trial(Strict):
+    model_id: str = Field("", max_length=36)
+    previous_question: str = Field("", max_length=2000)
     question: str = Field(min_length=1, max_length=2000)
 
 
@@ -34,8 +36,8 @@ async def dashboard(request: Request):
 
 @router.post("/preview")
 async def preview(request: Request, body: Trial):
-    result = await _run(runtime.plan(request, body.question, preview=True))
-    return {k: getattr(result, k) for k in ("agent", "skill", "score", "period", "company", "intent", "state", "candidates", "version", "sources")}
+    result = await _run(runtime.plan(request, body.question, preview=True, previous_question=body.previous_question, model_id=body.model_id))
+    return {k: getattr(result, k) for k in ("agent", "skill", "score", "period", "company", "intent", "state", "candidates", "version", "sources", "source_names", "app", "reasons", "elapsed_ms", "inherited", "tasks")}
 
 
 @router.put("/policy")
@@ -51,6 +53,16 @@ async def policy(body: Settings):
 @router.post("/samples")
 async def add_sample(request: Request, body: manager.Sample):
     return await _run(manager.sample(body, await runtime.catalog(request)))
+
+
+@router.post("/samples/import")
+async def import_samples(request: Request, body: manager.SampleBatch):
+    return await _run(manager.import_samples(body, await runtime.catalog(request)))
+
+
+@router.post("/samples/approve")
+async def approve_samples(request: Request, body: manager.ReviewBatch):
+    return await _run(manager.approve_batch(body, await runtime.catalog(request)))
 
 
 @router.put("/samples/{key}")
@@ -70,7 +82,8 @@ async def generate(request: Request):
 
 @router.post("/train")
 async def train(request: Request):
-    return await _run(manager.train(await runtime.catalog(request)))
+    # 大批量训练还会计算三组验证结果。只延长此离线操作，线上试问与业务查询仍沿用原时限。
+    return await _run(manager.train(await runtime.catalog(request)), timeout_seconds=300)
 
 
 @router.post("/activate")

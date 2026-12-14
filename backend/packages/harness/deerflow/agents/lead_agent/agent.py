@@ -27,6 +27,7 @@ from deerflow.agents.lead_agent.prompt import apply_lead_prompt_overlay, apply_p
 from deerflow.agents.middlewares.account_identity import AccountIdentityMiddleware
 from deerflow.agents.middlewares.clarification_middleware import ClarificationMiddleware
 from deerflow.agents.middlewares.configured_extensions import load_configured_extension_middlewares
+from deerflow.agents.middlewares.dispatch_clarification import DispatchClarificationMiddleware
 from deerflow.agents.middlewares.loop_detection_middleware import LoopDetectionMiddleware
 from deerflow.agents.middlewares.memory_middleware import MemoryMiddleware
 from deerflow.agents.middlewares.model_content_compatibility_middleware import ModelContentCompatibilityMiddleware
@@ -50,7 +51,7 @@ from deerflow.authz.tool_filter import apply_tool_authorization
 from deerflow.config.agents_config import agent_memory_allowed, load_runnable_agent_soul, validate_agent_name
 from deerflow.config.agents_config import load_runnable_agent_config as load_agent_config
 from deerflow.config.app_config import AppConfig, get_app_config
-from deerflow.config.browser_run_preferences import browser_run_preferences
+from deerflow.config.browser_run_preferences import DispatchPreferences, browser_run_preferences
 from deerflow.config.memory_config import should_use_memory_tools
 from deerflow.config.subagents_config import (
     effective_subagent_concurrency,
@@ -566,6 +567,8 @@ def build_middlewares(
     preferences = browser_run_preferences(config.get("context"))
     if preferences is not None and user_id:
         middlewares.insert(0, AccountIdentityMiddleware(user_id))
+        if isinstance(preferences, DispatchPreferences):
+            middlewares.insert(0, DispatchClarificationMiddleware(preferences.clarify))
     if preferences is not None and preferences.chat_history_turns is not None:
         from deerflow.agents.middlewares.chat_history_window_middleware import ChatHistoryWindowMiddleware
 
@@ -1157,6 +1160,8 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
             # 只有网页会话及已通过工具授权的数据库智能体可以读取本人档案。
             profile_reader = hr_database_reader(runtime_context) if preferences is not None and resolved_user_id and scoped_tools else None
             if preferences is not None and resolved_user_id:
+                if isinstance(preferences, DispatchPreferences):
+                    middlewares.insert(0, DispatchClarificationMiddleware(preferences.clarify))
                 middlewares.append(AccountIdentityMiddleware(resolved_user_id, reader=profile_reader, database_agent=True))
             soul = load_runnable_agent_soul(agent_name, user_id=resolved_user_id) or ""
             documents = {}

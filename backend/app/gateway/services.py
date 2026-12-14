@@ -2356,6 +2356,10 @@ async def start_run(
 
             locked = scope_assistant_id if scope_assistant_id != _DEFAULT_ASSISTANT_ID else ""
             dispatch_choice = await admit(request, current_human_message, thread_id, locked, preferences=preferences)
+            if preferences is not None and dispatch_choice and dispatch_choice.state in {"ambiguous", "multi_task", "skill_ambiguous"}:
+                from deerflow.config.browser_run_preferences import DispatchPreferences
+
+                preferences = DispatchPreferences(**preferences.model_dump(), clarify=dispatch_choice.state)
             if dispatch_choice and dispatch_choice.reference and not locked and body.assistant_id in (None, _DEFAULT_ASSISTANT_ID):
                 scope_assistant_id = dispatch_choice.reference
                 for container in ("configurable", "context"):

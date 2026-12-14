@@ -153,10 +153,11 @@ description: 按部署方式准备运行环境，配置数据存储、认证与�
 | 请求 | 行为 |
 | --- | --- |
 | 根路径 GET | 读取策略、候选目录、样本、模型版本和最近事件 |
-| `POST /preview` | 按当前管理员的可用目录试问，不执行数据查询 |
+| `POST /preview` | 可提交 `previous_question` 和 `model_id` 测试追问、候选或内置版本。试问不切换线上模型 |
 | `PUT /policy` | 保存策略和当前修订号 |
 | `POST /generate` | 从候选目录生成待审核问法 |
 | `POST /samples`、`PUT /samples/{key}` | 新增或修改样本，修改后需要重新审核 |
+| `POST /samples/import`、`POST /samples/approve` | 用 `rows` 批量送审最多 1,000 条问法，或提交本页最多 20 条记录的 `id` 与 `revision` 统一审核 |
 | `POST /samples/{key}/{action}` | `approve` 审核通过，`remove` 删除 |
 | `POST /train` | 用审核后的训练集拟合候选版本，以留出的验证集计算效果 |
 | `POST /activate` | 启用指定版本，空的 `model_id` 恢复内置模型 |
@@ -169,6 +170,7 @@ description: 按部署方式准备运行环境，配置数据存储、认证与�
 | --- | --- |
 | `dispatching/runtime.py` | 应用成员、角色、智能体和技能候选，追问继承及记录写入 |
 | `dispatching/engine.py`、`dispatching/starter.py` | 中文特征、评分、阈值和内置示例 |
+| `dispatching/network.py` | SC-Router 2 的 CPU 训练、稀疏字符特征和授权范围内的网络评分 |
 | `dispatching/manager.py` | 样本审核、版本评估、定时训练和回退 |
 | `routers/intelligent_dispatch.py` | 管理员接口及参数校验 |
 | `applications/runtime.py` | 来源选择、指标匹配、联合计算与权限复核 |

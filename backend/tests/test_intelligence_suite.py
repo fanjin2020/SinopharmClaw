@@ -173,6 +173,14 @@ async def test_two_databases_and_schema_change(hr_data, tmp_path, monkeypatch):
         rule = federation.Definition(name="成交单价", unit="元", formula="[A]/[B]", roles=[role], parts=[dict(label="A", app_id=home, source_id=primary, metric="营业额"), dict(label="B", app_id=home, source_id=sid, metric="销售件数")])
         saved = await federation.save(home, rule)
         await federation.publish(home, saved["id"], saved["revision"])
+        from app.gateway.dispatching.runtime import _joints
+
+        async def matching_sources():
+            async with sf() as session:
+                policy = await runtime._policy(session, uid, home)
+                return await _joints(session, uid, home, policy, ("202601按公司统计成交单价",))
+
+        assert await matching_sources() == {"成交单价": [primary, sid]}
         result = await runtime.dispatch(uid, home, "202601按公司统计成交单价", "data")
         assert "16元" in result["answer"] and "61003" in result["answer"] and "8900" not in str(result)
         async with engine.begin() as db:
@@ -186,6 +194,7 @@ async def test_two_databases_and_schema_change(hr_data, tmp_path, monkeypatch):
         body.metrics[0].operation = "平均值"
         await service.publish(home, sid, body)
         assert (await federation.listing(home))["rules"][0]["stale"]
+        assert not await matching_sources()
         assert "暂停" in (await runtime.dispatch(uid, home, "202601成交单价", "data"))["answer"]
     finally:
         await engine.dispose()

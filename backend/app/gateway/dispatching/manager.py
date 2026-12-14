@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import json
 import logging
 import re
 from collections import Counter
@@ -14,7 +15,7 @@ from pydantic import Field
 
 from app.gateway.applications.contracts import Strict
 from app.gateway.data_sources import database
-from app.gateway.dispatching import engine
+from app.gateway.dispatching import engine, network
 from app.gateway.organization.controls import audit, operator
 from app.gateway.organization.result_scope import digest
 from deerflow.persistence.intelligence_router import models, options, samples, traces
@@ -36,6 +37,19 @@ class Sample(Strict):
     skill: str = Field("", max_length=256)
     validation: bool = False
     revision: int = Field(0, ge=0)
+
+
+class SampleBatch(Strict):
+    rows: list[Sample] = Field(min_length=1, max_length=1000)
+
+
+class ReviewItem(Strict):
+    id: str = Field(min_length=1, max_length=36)
+    revision: int = Field(ge=1)
+
+
+class ReviewBatch(Strict):
+    rows: list[ReviewItem] = Field(min_length=1, max_length=20)
 
 
 async def policy(db):
@@ -92,6 +106,46 @@ async def sample(body, agents, key=None):
     return dict(id=key)
 
 
+async def import_samples(body, agents):
+    """整批校验通过才写入。相同问法不能跨训练集和验证集，或被静默改标。"""
+    pending = {}
+
+    def check(old, new):
+        if any(old[k] != new[k] for k in ("app_id", "agent_id", "skill", "validation")):
+            raise ValueError("同一问法的目标或用途冲突，请在样本列表中核对")
+
+    for sample in body.rows:
+        item = values_for(sample, agents)
+        fp = item["fingerprint"]
+        if fp in pending:
+            check(pending[fp], item)
+        pending[fp] = item
+    async with database._session_factory().begin() as db:
+        for old in (await db.execute(sa.select(samples).where(samples.c.fingerprint.in_(list(pending))))).mappings():
+            check(old, pending.pop(old["fingerprint"]))
+        if pending:
+            if (await db.scalar(sa.select(sa.func.count()).select_from(samples))) + len(pending) > 10000:
+                raise ValueError("样本总量超过一万条，请先清理重复或过期样本")
+            await db.execute(samples.insert(), list(pending.values()))
+        await audit(db, "批量导入待审调度样本", "调度中心", 数量=len(pending))
+    return dict(count=len(pending), skipped=len(body.rows) - len(pending))
+
+
+async def approve_batch(body, agents):
+    # 页面只提交本页可见的待审版本。并发修改或授权变化使整批回滚。
+    match = sa.or_(*[sa.and_(samples.c.id == r.id, samples.c.revision == r.revision) for r in body.rows])
+    clause = sa.and_(match, samples.c.approved.is_(False))
+    async with database._session_factory().begin() as db:
+        rows = (await db.execute(sa.select(samples).where(clause))).mappings().all()
+        if len(rows) != len(body.rows) or any(not checked(row, agents) for row in rows):
+            raise HTTPException(409, "样本或授权已发生变化，请刷新后重新核对")
+        changed = await db.execute(samples.update().where(clause).values(approved=True, revision=samples.c.revision + 1))
+        if changed.rowcount != len(rows):
+            raise HTTPException(409, "样本已发生变化，请重新核对")
+        await audit(db, "批量审核调度样本", "调度中心", 样本=[r.id for r in body.rows])
+    return dict(count=len(rows))
+
+
 async def review(key, accept, agents, revision=None):
     async with database._session_factory().begin() as db:
         row = (await db.execute(sa.select(samples).where(samples.c.id == key))).mappings().first()
@@ -113,7 +167,12 @@ async def generate(agents):
     for a in agents:
         for name in ["", *a.skills]:
             title = (engine.hints(name).split() or [name])[0] if name else a.name
-            for q in (f"请用{a.name}处理{title}相关问题", f"帮我分析{title}情况"):
+            prompts = [f"请用{a.name}处理{title}相关问题", f"帮我分析{title}情况"]
+            if not name:
+                # 目录词可能同时对应多个智能体，冲突的草案统一丢弃，避免随机指定归属。
+                tags = dict.fromkeys([*a.joints, *(tag for group in a.sources.values() for tag in group[:12])])
+                prompts.extend(f"按月查看{tag}变化" for tag in list(tags)[:24])
+            for q in prompts:
                 if len(q) > 300:
                     continue
                 try:
@@ -139,10 +198,10 @@ def evaluate(rows, agents, model, cfg):
     for row in checks:
         result = engine.route(row["question"], agents, model=model, threshold=cfg.threshold, margin=cfg.margin)
         agent_hits += result.agent == row["agent_id"]
-        if (result.agent, result.skill) == (row["agent_id"], row["skill"]):
+        if result.state in {"agent", "skill"} and (result.agent, result.skill) == (row["agent_id"], row["skill"]):
             correct += 1
         else:
-            abstain += not result.agent
+            abstain += result.state not in {"agent", "skill"}
             errors[(row["agent_id"], row["skill"], result.agent, result.skill)] += 1
     return dict(total=len(checks), correct=correct, agent_hits=agent_hits, abstain=abstain, confusion=[[*key, n] for key, n in errors.most_common(15)])
 
@@ -153,10 +212,27 @@ def build(rows, agents, cfg):
         raise ValueError("请先审核至少一条训练样本")
     if len(rows) > 10000:
         raise ValueError("单次最多一万条样本，请精简重复问法")
-    model = engine.fit(train)
-    model["apps"] = {e["agent_id"]: e["app_id"] for e in train}
+    model = engine.train(train)
+    legacy = {**model, "schema": 1, "network": {}}
+    model_bytes = len(json.dumps(model, ensure_ascii=False, separators=(",", ":")).encode())
+    if model_bytes > 100 * 1024 * 1024:
+        raise ValueError("模型超过 100 MiB，请精简样本或减少重复业务类别")
     bindings = sorted({(e["app_id"], e["agent_id"], e["skill"]) for e in train})
-    brief = dict(size=len(train), targets=bindings, validation=evaluate(rows, agents, model, cfg), baseline=evaluate(rows, agents, None, cfg))
+    # 去掉日期或语气词后，有些验证题仍会退化为训练集中的相同向量，单独提示管理员。
+    signatures = {frozenset(engine.features(r["question"])) for r in train}
+    same = sum(frozenset(engine.features(r["question"])) in signatures for r in rows if r["validation"])
+    brief = dict(
+        same_features=same,
+        algorithm=network.ALGORITHM,
+        model_bytes=model_bytes,
+        epochs=model["network"].get("epochs", 0),
+        classes=len(model["classes"]),
+        size=len(train),
+        targets=bindings,
+        centroid=evaluate(rows, agents, legacy, cfg),
+        validation=evaluate(rows, agents, model, cfg),
+        baseline=evaluate(rows, agents, None, cfg),
+    )
     return model, brief
 
 
@@ -166,7 +242,8 @@ async def train(agents, *, automatic=False):
         rows = [r for r in (await db.execute(sa.select(samples).where(samples.c.approved.is_(True)).order_by(samples.c.id).limit(10001))).mappings() if checked(r, agents)]
     if automatic and not (cfg.scheduled and rows and any(not r["validation"] for r in rows)):
         return
-    fingerprint = digest([[(r["id"], r["revision"]) for r in rows], cfg.threshold, cfg.margin, sorted((a.id, a.app, a.name, a.description, sorted(a.skills.items()), a.sources) for a in agents), engine.EXAMPLES, engine.SKILL_HINTS])
+    directory = sorted((a.id, a.app, a.name, a.description, sorted(a.skills.items()), a.sources, a.joints) for a in agents)
+    fingerprint = digest([network.ALGORITHM, [(r["id"], r["revision"]) for r in rows], cfg.threshold, cfg.margin, directory, engine.EXAMPLES, engine.SKILL_HINTS])
     async with database._session_factory()() as db:
         existing = await db.scalar(sa.select(models.c.id).where(models.c.fingerprint == fingerprint))
         if existing:
