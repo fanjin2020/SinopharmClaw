@@ -1,17 +1,4 @@
-"""Admin user-management surface: provision, list and update user accounts.
-
-RFC #4063 / issue #3462 gap 2: the RBAC provider accepts arbitrary configured
-role names (``guest``, ...), but no surface could assign them to real users —
-``User.system_role`` was pinned to admin/user at the API layer while the DB
-column stayed a plain string for exactly this future. This router is that
-surface: admin-only (§12 Q6 — management surfaces stay admin-gated), role
-names validated against the provider's configured roles, and the last
-remaining admin cannot be demoted (bootstrap lockout protection).
-
-Enforcement is unchanged: the assignment only changes which role the
-principal carries; the Gateway's ``@require_permission`` route guards and the
-runtime provider decisions remain the single enforcement points.
-"""
+"""管理账号的开户、分页、身份变更和注销，权限与公司范围由后端核实。"""
 
 from __future__ import annotations
 
@@ -25,11 +12,11 @@ from sqlalchemy.exc import IntegrityError
 from app.gateway.auth.errors import AuthErrorCode, AuthErrorResponse
 from app.gateway.auth.models import User, UserResponse
 from app.gateway.auth.password import hash_password_async
-from app.gateway.auth.repositories.base import LastActiveAdminError, LastAdminRemainsError, UserNotFoundError
+from app.gateway.auth.repositories.base import AssignmentError, LastActiveAdminError, LastAdminRemainsError, UserNotFoundError
 from app.gateway.authz import assignable_role_names
 from app.gateway.deps import get_user_repository
-from app.gateway.organization.accounts import EmployeeAssignment, bind_employee, remove_account
-from app.gateway.organization.management import check_account, check_assignment, managed_users, regional, require_manager
+from app.gateway.organization.accounts import EmployeeAssignment, remove_account
+from app.gateway.organization.management import check_account, regional, require_manager
 from app.gateway.routers.auth import NewLocalAccount, require_session_source
 from app.gateway.sensitive_input import SensitiveInputRoute
 from deerflow.persistence.user.model import UserRow
@@ -79,18 +66,13 @@ async def create_user_account(request: Request, body: CreateUserAccount, reposit
     if not body.assignment:
         raise HTTPException(422, "请选择公司、员工和业务角色")
     user = User(email=body.email, password_hash=await hash_password_async(body.password), system_role=body.assignment.system_role or "user", needs_setup=False)
-    try:
-        async with repository._sf.begin() as session:
-            await repository._serialize_account_role_mutation(session)
-            await check_assignment(session, regional(request), body.assignment)
-            await repository._insert_user(session, user)
-            try:
-                from app.gateway.organization.controls import actor
+    from app.gateway.organization.controls import actor
 
-                await actor(request)
-                await bind_employee(session, str(user.id), body.assignment, creating=True)
-            except ValueError as exc:
-                raise HTTPException(422, str(exc)) from None
+    await actor(request)
+    try:
+        await repository.create_with_assignment(user, body.assignment, regional(request))
+    except AssignmentError as exc:
+        raise HTTPException(422, str(exc)) from None
     except IntegrityError:
         raise HTTPException(409, "员工或账号已被绑定") from None
     except ValueError:
@@ -105,25 +87,10 @@ router.add_api_route("", create_user_account, methods=["POST"], status_code=stat
 
 
 @router.get("")
-async def list_users(request: Request, repository: SQLiteUserRepository = Depends(get_user_repository), company: str = "", offset: int = Query(0, ge=0), limit: int | None = Query(None, ge=1, le=201)) -> list[UserResponse]:
-    """List all users with their system role (admin-only)."""
+async def list_users(request: Request, repository: SQLiteUserRepository = Depends(get_user_repository), company: str = "", offset: int = Query(0, ge=0), limit: int = Query(200, ge=1, le=201)) -> list[UserResponse]:
+    """后台列表默认返回前 200 条，含下一页探测行时最多读取 201 条。"""
     await require_manager(request, detail="admin user listing requires an admin credential")
-    if isinstance(limit, int):
-        from sqlalchemy import select
-
-        from app.gateway.organization.accounts import page_users
-
-        ids = page_users(regional(request), company, offset, limit)
-        async with repository._sf() as db:
-            rows = await db.scalars(select(UserRow).where(UserRow.id.in_(ids.subquery().select())).order_by(UserRow.created_at, UserRow.id))
-            return [_to_response(row) for row in rows]
-    if uid := regional(request):
-        from sqlalchemy import select
-
-        async with repository._sf() as session:
-            rows = await session.scalars(select(UserRow).where(UserRow.id.in_(managed_users(uid))).order_by(UserRow.email))
-            return [_to_response(row) for row in rows]
-    users = await repository.list_users()
+    users = await repository.list_admin_page(regional(request), company, offset, limit)
     return [_to_response(user) for user in users]
 
 
@@ -154,8 +121,7 @@ async def update_user_account(
     if uid := regional(request):
         if update.system_role is not None:
             raise HTTPException(403, "分级管理员不能变更系统身份")
-        async with repository._sf.begin() as session:
-            await repository._serialize_account_role_mutation(session)
+        async with repository.account_transaction() as session:
             await check_account(session, uid, str(user_id))
             row = await session.get(UserRow, str(user_id), with_for_update=True)
             if not row or row.system_role != "user":
@@ -193,8 +159,7 @@ async def delete_user_account(request: Request, user_id: UUID, repository: SQLit
     if str(request.state.user.id) == str(user_id):
         raise HTTPException(409, "无法删除自己的账号")
     try:
-        async with repository._sf.begin() as session:
-            await repository._serialize_account_role_mutation(session)
+        async with repository.account_transaction() as session:
             await check_account(session, regional(request), str(user_id))
             from app.gateway.organization.controls import actor, audit
 

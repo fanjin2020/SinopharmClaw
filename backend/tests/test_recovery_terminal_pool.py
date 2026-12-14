@@ -13,6 +13,7 @@ import pytest_asyncio
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from support.postgres import asyncpg_test_url
+from support.run_schema import SNAPSHOT_TABLES
 
 from deerflow.persistence.models.run_event import RunEventRow, RunEventThreadSeqRow
 from deerflow.persistence.run.model import RunChangeClockRow, RunRow
@@ -41,7 +42,7 @@ async def pooled_database(request, tmp_path):
         async with engine.begin() as connection:
             if schema:
                 await connection.execute(text(f'CREATE SCHEMA "{schema}"'))
-            await connection.run_sync(lambda c: RunRow.metadata.create_all(c, tables=[RunRow.__table__, RunChangeClockRow.__table__, RunEventRow.__table__, RunEventThreadSeqRow.__table__]))
+            await connection.run_sync(lambda c: RunRow.metadata.create_all(c, tables=[RunRow.__table__, RunChangeClockRow.__table__, *SNAPSHOT_TABLES, RunEventRow.__table__, RunEventThreadSeqRow.__table__]))
         # 分离的工厂共用一款发动机仍然是同一个接通池。
         run_store = RunRepository(async_sessionmaker(engine, expire_on_commit=False))
         events = DbRunEventStore(async_sessionmaker(engine, expire_on_commit=False))

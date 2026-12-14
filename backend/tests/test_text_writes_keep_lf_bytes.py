@@ -20,6 +20,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from _router_auth_helpers import make_authed_request
 
 from deerflow.config.paths import Paths, get_paths
 from deerflow.persistence.agents.file import FileAgentStore
@@ -175,7 +176,7 @@ async def test_user_profile_update_keeps_lf_bytes(tmp_path: Path, monkeypatch) -
     load_agents_api_config_from_dict({"enabled": True})
     try:
         with _windows_text_writes(monkeypatch):
-            await update_user_profile(UserProfileUpdateRequest(content="I prefer terse answers.\n"))
+            await update_user_profile(UserProfileUpdateRequest(content="I prefer terse answers.\n"), request=make_authed_request())
     finally:
         load_agents_api_config_from_dict({})
 

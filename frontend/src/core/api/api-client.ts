@@ -81,7 +81,7 @@ export type StreamReplayGapData = {
 };
 
 type StreamPart = {
-  id?: string;
+  id?: unknown;
   event: string;
   data: unknown;
 };
@@ -473,10 +473,7 @@ function createCompatibleClient(isMock?: boolean): LangGraphClient {
     onRequest: injectCsrfHeader,
   });
 
-  // 创建跑步不是幂等。 重试模棱网关失败可以在后端
-  // 接受原始请求后不止一次地创建出同样的跑步。
-  // SDK 还使用此客户端的运输来回收Gets,它必须
-  // 保留正常的 HTTP 回取(包括转速5xx).
+  // 创建任务不重试，避免重复提交。读取历史事件的 GET 请求仍允许重试。
   const streamRecoveryClient = new StreamRecoveryClient({ apiUrl });
   const runCreationClient = new RunsClient({
     apiUrl,
@@ -491,20 +488,25 @@ function createCompatibleClient(isMock?: boolean): LangGraphClient {
   });
   const originalRunStream = runCreationClient.stream.bind(runCreationClient);
   const originalJoinStream = client.runs.joinStream.bind(client.runs);
-  // 保留 SDK 懒惰 AsyncIterable 的合同，其
-  // StreamManager 消耗了 `for await` 的回放值，所以跑出创作
-  // 仍然从第一次重复开始，而不是在 `runs.stream()` 召来时。
+  // 保持惰性迭代，首次读取事件时才创建运行。
   client.runs.stream = async function* (threadId, assistantId, payload) {
     const sanitizedPayload = forceChatRunStreamOptions(payload);
     const originalOnRunCreated = sanitizedPayload?.onRunCreated;
     let runId: string | undefined;
-    const initialStream = originalRunStream(threadId, assistantId, {
+    const options = {
       ...sanitizedPayload,
-      onRunCreated(meta) {
+      onRunCreated(
+        meta: Parameters<NonNullable<typeof originalOnRunCreated>>[0],
+      ) {
         runId = meta.run_id;
         originalOnRunCreated?.(meta);
       },
-    });
+    };
+    // 无会话运行与持久会话使用不同的 SDK 重载，不能用空字符串替代 null。
+    const initialStream =
+      threadId === null
+        ? originalRunStream(null, assistantId, options)
+        : originalRunStream(threadId, assistantId, options);
 
     const recoveredStream = recoverStreamReplayGaps({
       client,
@@ -515,8 +517,7 @@ function createCompatibleClient(isMock?: boolean): LangGraphClient {
       reconnectRun: undefined,
       submittedInput: sanitizedPayload?.input,
       resume: (resolvedRunId, lastEventId) => {
-        // 即使 SDK 省略了 onRunCreated
-        // 回调，仍保留对共享不活动流处理器的回收运行id.
+        // 即使创建回调未触发，也能按恢复事件中的运行编号继续读取。
         runId = resolvedRunId;
         return originalJoinStream(threadId, resolvedRunId, {
           lastEventId,

@@ -581,6 +581,7 @@ async def test_external_connection_prepares_tls_off_loop_and_uses_one_read_snaps
 @pytest.mark.asyncio
 async def test_external_credentials_are_encrypted_and_query_requires_binding(hr_data, monkeypatch):
     users, _, sessions = hr_data
+    monkeypatch.setenv("SC_DATA_TARGETS", '{"hr":["db.example.test:5432"]}')
     checked_views = []
 
     class Connection:

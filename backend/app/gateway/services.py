@@ -22,10 +22,8 @@ from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
 
-from deerflow_extension_api import PROVENANCE_KEYS
 from fastapi import HTTPException, Request
-from langchain_core.messages import BaseMessage, ChatMessage, HumanMessage, SystemMessage
-from langchain_core.messages.utils import convert_to_messages
+from langchain_core.messages import BaseMessage, HumanMessage
 from langgraph.types import Command
 
 from app.gateway.auth_disabled import AUTH_DISABLED_USER_ID, AUTH_SOURCE_INTERNAL, AUTH_SOURCE_SESSION, get_auth_disabled_user, is_auth_disabled
@@ -38,21 +36,29 @@ from app.gateway.internal_auth import (
     get_trusted_internal_owner_user_id,
 )
 from app.gateway.knowledge_scope_admission import admit_message_knowledge_scope
+
+# 兼容已有路由与扩展的导入路径。新调用方应从职责对应的模块导入。
+from app.gateway.run_input import (  # noqa: F401
+    _SERVER_OWNED_MESSAGE_METADATA_KEYS,
+    SCHEDULED_ORIGIN_KEY,
+    SERVER_OWNED_STATE_CHANNELS,
+    _assign_missing_run_input_message_ids,
+    _canonical_run_record_input,
+    _normalize_input_messages,
+    _skips_input_guardrail,
+    _strip_external_message_metadata,
+    _strip_external_metadata_from_message_like,
+    normalize_input,
+    strip_server_owned_state_metadata,
+)
 from app.gateway.run_models import RunCreateRequest
 from app.gateway.run_origin import resolve_request_origin
 from app.gateway.utils import sanitize_log_param
 from app.mcp_tasks.errors import PermanentNotificationError
-from deerflow.agents.human_input import read_human_input_response
 from deerflow.agents.interaction_policy import resolve_run_interaction_policy
 from deerflow.agents.language import ui_locale
-from deerflow.agents.middlewares.dynamic_context_middleware import _DYNAMIC_CONTEXT_REMINDER_KEY, _REMINDER_DATE_KEY
 from deerflow.agents.middlewares.input_sanitization_middleware import frame_untrusted_text
-from deerflow.agents.middlewares.message_utils import _SUMMARY_MESSAGE_NAME, is_genuine_user_message
-from deerflow.agents.middlewares.skill_usage import SKILL_USAGE_KEY, SKILL_USAGES_KEY
-from deerflow.agents.middlewares.tool_output_budget_middleware import TOOL_OUTPUT_BLOB_KEY
-from deerflow.agents.middlewares.tool_receipt import TOOL_RECEIPT_KEY, TOOL_RECEIPT_LEDGER_KEY
-from deerflow.agents.middlewares.tool_transform_meta import TOOL_TRANSFORMS_KEY
-from deerflow.agents.middlewares.view_image_middleware import _IMAGE_CONTEXT_MESSAGE_MARKER_KEY
+from deerflow.agents.middlewares.message_utils import is_genuine_user_message
 from deerflow.config.agents_config import AssignedAgentUnavailable, assigned_agent_id
 from deerflow.config.agents_config import load_runnable_agent_config as load_agent_config
 from deerflow.config.app_config import get_app_config
@@ -64,7 +70,7 @@ from deerflow.mcp_scope import (
     THREAD_INCARNATION_METADATA_GUARD_KEY,
     is_valid_thread_incarnation,
 )
-from deerflow.projects.context import PROJECT_CONTEXT_MESSAGE_MARKER, resolve_project_context
+from deerflow.projects.context import resolve_project_context
 from deerflow.runtime import (
     END_SENTINEL,
     HEARTBEAT_SENTINEL,
@@ -95,7 +101,6 @@ from deerflow.runtime.checkpoint_mode import (
 from deerflow.runtime.checkpoint_state import graph_state_schema
 from deerflow.runtime.client_context import sanitize_client_context
 from deerflow.runtime.context_keys import PROJECT_CONTEXT_KEY
-from deerflow.runtime.events.message_identity import MESSAGE_SEQ_KEY
 from deerflow.runtime.goal import goal_thread_lock
 from deerflow.runtime.journal import build_checkpoint_history_seed_events
 from deerflow.runtime.keyed_lock import KeyedLockTable
@@ -112,12 +117,9 @@ from deerflow.runtime.user_context import reset_current_user, set_current_user
 from deerflow.sandbox.lease import SANDBOX_SERVER_OWNED_CONTEXT_KEYS
 from deerflow.scheduler.runtime import scheduler_tools_enabled
 from deerflow.scheduler.schedules import validate_timezone
-from deerflow.subagents.status_contract import SUBAGENT_ACCEPTANCE_VERDICT_KEY, SUBAGENT_RECEIPT_VERDICT_KEY, SUBAGENT_TOOL_RECEIPTS_KEY
 from deerflow.trace_context import DEERFLOW_TRACE_METADATA_KEY, ensure_trace_context, ensure_trace_id
 from deerflow.utils.assembly_io import run_assembly
 from deerflow.utils.file_io import await_drained
-from deerflow.utils.goal_objective import normalize_goal_objective
-from deerflow.utils.messages import ORIGINAL_USER_CONTENT_KEY, UNTRUSTED_INPUT_KEY
 from deerflow.utils.thread_id import validate_thread_id
 
 logger = logging.getLogger(__name__)
@@ -168,45 +170,6 @@ _TERMINAL_STREAM_RECOVERED = "recovered"
 _TERMINAL_STREAM_PRODUCER_EXPIRED = "producer_expired"
 
 _THREAD_METADATA_SETUP_TIMEOUT_SECONDS = 5.0
-
-# 预定的发射信息元数据将立即发出:任务、运行和用户语言部分(指示、
-# 停止条件、注释),运行会话显示的是而不是启动的文本，一份跨语种合同
-# (合同/ scheduled_goal_notes_contract.json
-# " scheduled_origin_key )。
-SCHEDULED_ORIGIN_KEY = "deerflow_scheduled_origin"
-
-_SERVER_OWNED_MESSAGE_METADATA_KEYS = (
-    frozenset(
-        {
-            # 只有调度器的内部发射才能
-            # 将信息标为预定运行的快取。
-            SCHEDULED_ORIGIN_KEY,
-            _DYNAMIC_CONTEXT_REMINDER_KEY,
-            _REMINDER_DATE_KEY,
-            _IMAGE_CONTEXT_MESSAGE_MARKER_KEY,
-            KNOWLEDGE_SCOPE_RUNTIME_KEY,
-            TOOL_RECEIPT_KEY,
-            TOOL_RECEIPT_LEDGER_KEY,
-            TOOL_OUTPUT_BLOB_KEY,
-            TOOL_TRANSFORMS_KEY,
-            SKILL_USAGE_KEY,
-            SKILL_USAGES_KEY,
-            # 附加到一个值框被序列化时，仅用于显示顺序。
-            # 背着它再播放的电文会将一个线程镜后刻入
-            # 检查点，叉子再再播种并再发#4380.
-            MESSAGE_SEQ_KEY,
-            # 瞬态工程-文本请求信件标记( spec `12) :
-            # 由客户端提供的副本绝不能活到运行中，
-            # 因为制作者会将信息当作自己的信息。
-            PROJECT_CONTEXT_MESSAGE_MARKER,
-            SUBAGENT_TOOL_RECEIPTS_KEY,
-            SUBAGENT_RECEIPT_VERDICT_KEY,
-            SUBAGENT_ACCEPTANCE_VERDICT_KEY,
-            UNTRUSTED_INPUT_KEY,
-        }
-    )
-    | PROVENANCE_KEYS
-)
 
 
 # ---------------------------------------------------------------------------
@@ -434,365 +397,6 @@ async def _orphan_recovery_observed_after_heartbeat(
     if state == StreamProducerLeaseState.expired:
         return _TERMINAL_STREAM_PRODUCER_EXPIRED
     return None
-
-
-# ---------------------------------------------------------------------------
-# 输入/ 配置助手
-# ---------------------------------------------------------------------------
-
-
-def _skips_input_guardrail(additional_kwargs: dict[str, Any], name: Any) -> bool:
-    """Whether these markers would make ``InputSanitizationMiddleware`` skip a message.
-
-    Mirrors ``is_genuine_user_message`` exactly, truthiness included: a
-    ``summary`` name, or a truthy ``hide_from_ui`` without a valid human-input
-    reply. Keying off key presence instead would mark ``hide_from_ui: False``,
-    which never skipped the guardrail and so needs no mark.
-    """
-    if name == _SUMMARY_MESSAGE_NAME:
-        return True
-    return bool(additional_kwargs.get("hide_from_ui")) and read_human_input_response(additional_kwargs) is None
-
-
-def _mark_untrusted_framework_markers(additional_kwargs: dict[str, Any], name: Any) -> dict[str, Any]:
-    """Mark a caller's message whose markers would skip the input guardrail.
-
-    ``is_genuine_user_message`` reads ``hide_from_ui`` and a human
-    ``name="summary"`` as proof the framework wrote the message, and the guardrail
-    skips those — so a caller able to set either one placed raw
-    ``<system-reminder>`` text outside the user-input boundary markers, which the
-    lead-agent prompt declares trusted internal framework data.
-
-    The markers are deliberately *kept*. ``hide_from_ui`` has a second,
-    legitimate role: three frontend senders (quoted conversation context, sidecar
-    context, the agent save command) set it purely to keep a context message out
-    of the transcript, carry no ``human_input_response``, and are hidden by
-    nothing else — removing it would render all three as chat bubbles. Only the
-    guardrail-skipping role is a vulnerability, so the two are separated here
-    instead: the message stays hidden, and ``requires_input_sanitization`` reads
-    this mark and sanitizes it anyway. Marking rather than removing also keeps
-    this boundary from silently changing behaviour that reads the marker for
-    presentation, persistence, or memory filtering.
-
-    HumanInputCard replies need no mark: a valid ``human_input_response`` already
-    makes them genuine, so they are sanitized on that path.
-    """
-    if not _skips_input_guardrail(additional_kwargs, name):
-        return additional_kwargs
-    return {**additional_kwargs, UNTRUSTED_INPUT_KEY: True}
-
-
-def _is_human_message_like(message: Any) -> bool:
-    """Whether *message* is the human role ``is_genuine_user_message`` acts on.
-
-    Only that role reads ``name`` as a framework marker, and ``name`` on a
-    ToolMessage is the tool's own name — reserving it there would rename tools.
-
-    Matched by ``isinstance``, exactly as the predicate this defends does: a
-    ``HumanMessageChunk`` is a ``HumanMessage`` whose ``type`` is not ``"human"``,
-    so a ``type``-based check would leave that subclass's marker settable.
-    """
-    if isinstance(message, BaseMessage):
-        return isinstance(message, HumanMessage)
-    if isinstance(message, dict):
-        return (message.get("type") or message.get("role")) in {"human", "user"}
-    return False
-
-
-def _strip_external_message_metadata(message: Any) -> Any:
-    """Remove server-owned metadata from an untrusted input message.
-
-    Also stamps ``untrusted_input`` on a human message whose caller-owned markers
-    would skip the input guardrail — see ``_mark_untrusted_framework_markers``.
-    The stamp is applied after the strip loop, so a caller cannot preset it.
-    """
-    if not isinstance(message, BaseMessage):
-        return message
-    additional_kwargs = dict(message.additional_kwargs)
-    additional_kwargs.pop(ORIGINAL_USER_CONTENT_KEY, None)
-    for key in _SERVER_OWNED_MESSAGE_METADATA_KEYS:
-        additional_kwargs.pop(key, None)
-    from deerflow.knowledge.sources import strip_source_artifact
-
-    artifact = getattr(message, "artifact", None)
-    clean_artifact = strip_source_artifact(artifact)
-    if _is_human_message_like(message):
-        additional_kwargs = _mark_untrusted_framework_markers(additional_kwargs, message.name)
-    if additional_kwargs == message.additional_kwargs and clean_artifact is artifact:
-        return message
-    update = {"additional_kwargs": additional_kwargs}
-    if clean_artifact is not artifact:
-        update["artifact"] = clean_artifact
-    return message.model_copy(update=update)
-
-
-def _strip_external_metadata_from_message_like(item: Any) -> Any:
-    """Strip server-owned keys from message-like values outside ``messages``.
-
-    The top-level ``messages`` channel is canonicalized and role-checked by
-    ``_normalize_input_messages``. Other middleware-contributed channels may
-    still carry either ``BaseMessage`` objects or raw dictionaries, so this
-    helper preserves those shapes while stripping metadata and stamping
-    ``untrusted_input`` where caller-owned markers would skip the guardrail.
-    """
-    if isinstance(item, BaseMessage):
-        return _strip_external_message_metadata(item)
-    if not isinstance(item, dict):
-        return item
-    from deerflow.knowledge.sources import strip_source_artifact
-
-    artifact = item.get("artifact")
-    clean_artifact = strip_source_artifact(artifact)
-    if clean_artifact is not artifact:
-        item = {**item, "artifact": clean_artifact}
-    # 缺少(或非标本) ``additional_kwargs`` 是最自然的要求
-    # 形状，它仍然需要标记: 减少消息会用 ``convert_to_messages``
-    # 强迫命令，而命令供给 ``additional_kwargs={}``,
-    # 所以一个无标记的 ``name="summary"`` 会到达护栏真用
-    # 户的模型上回退。 将它作为两个步骤的空来对待，而不是作为两个步骤的空去对待。
-    # 早点回来
-    source_kwargs = item.get("additional_kwargs")
-    source_kwargs = source_kwargs if isinstance(source_kwargs, dict) else {}
-    additional_kwargs = {key: value for key, value in source_kwargs.items() if key not in _SERVER_OWNED_MESSAGE_METADATA_KEYS and key != ORIGINAL_USER_CONTENT_KEY}
-    if _is_human_message_like(item):
-        additional_kwargs = _mark_untrusted_framework_markers(additional_kwargs, item.get("name"))
-    if additional_kwargs == source_kwargs:
-        # 没有什么可以改变的——包括普通的密钥传递的
-        # 信息，它决不能仅仅通过这里获得空洞的教条。
-        return item
-    return {**item, "additional_kwargs": additional_kwargs}
-
-
-# 委派结果只信任服务端写入的执行证据。客户端提交的同名字段不能作为任务已完成的依据。
-_SERVER_OWNED_DELEGATION_VERDICT_KEYS = frozenset({"receipt_verdict", "acceptance_verdict"})
-
-
-def _strip_external_delegation_verdict(entry: Any) -> Any:
-    """Remove runtime-stamped verdicts from a caller-supplied ledger entry.
-
-    ``receipt_verdict``/``acceptance_verdict`` are server-owned execution
-    evidence stamped at task write-back. Ledger entries are plain dicts, not
-    messages, so the message-metadata stripper never sees them; without this
-    a caller can persist a forged verdict that ``render_delegation_ledger``
-    would present as fact.
-    """
-    if isinstance(entry, dict) and _SERVER_OWNED_DELEGATION_VERDICT_KEYS & entry.keys():
-        return {key: value for key, value in entry.items() if key not in _SERVER_OWNED_DELEGATION_VERDICT_KEYS}
-    return entry
-
-
-def _normalize_input_messages(
-    value: Any,
-    *,
-    location: str,
-    trusted_internal: bool = False,
-) -> list[BaseMessage]:
-    """Coerce once, then check the actual role before any checkpoint write.
-
-    Match add_messages' list-or-single convention. Checking raw ``role`` keys
-    misses type aliases, (role, content) pairs, constructor envelopes and chunks.
-    The normalized objects are also the ones forwarded to the graph: there is
-    no second, unchecked interpretation of an accepted wire representation.
-    """
-    messages = value if isinstance(value, list) else [value]
-    converted: list[BaseMessage] = []
-    for index, item in enumerate(messages):
-        try:
-            message = convert_to_messages([item])[0]
-        except (ValueError, TypeError, NotImplementedError, KeyError, AttributeError) as exc:
-            # LangChain 的异常可能包含整条原始消息。验证失败时只返回固定提示，避免把用户输入写入错误详情。
-            raise HTTPException(
-                status_code=400,
-                detail=f"Invalid message at {location}[{index}]",
-            ) from exc
-        if not trusted_internal:
-            if isinstance(message, SystemMessage) or (isinstance(message, ChatMessage) and message.role.strip().lower() in {"system", "developer"}):
-                raise HTTPException(
-                    status_code=400,
-                    detail=(f"External system/developer messages are not allowed at {location}[{index}]"),
-                )
-            message = _strip_external_message_metadata(message)
-        converted.append(message)
-    return converted
-
-
-# 以下状态只能由服务端写入。例如 goal_outcome 表示目标已经完成，客户端不能据此自行结束任务。
-SERVER_OWNED_STATE_CHANNELS = frozenset({"sandbox", "thread_data", "viewed_images", "goal_outcome"})
-
-
-def _normalize_external_goal(value: Any, *, location: str) -> dict[str, Any] | None:
-    """Require usable goal text without rebuilding caller-supplied goal state."""
-    if value is None:
-        return None
-    if not isinstance(value, Mapping) or not isinstance(value.get("objective"), str):
-        raise HTTPException(status_code=400, detail=f"{location} must be an object with a string objective")
-    if "__overwrite__" in value or value.get("type") == "__overwrite__":
-        raise HTTPException(status_code=400, detail=f"{location} cannot contain an Overwrite marker")
-    try:
-        objective = normalize_goal_objective(value["objective"])
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=f"{location}: {exc}") from None
-    for field in ("continuation_count", "max_continuations", "no_progress_count", "max_no_progress_continuations"):
-        if field in value and (type(value[field]) is not int or value[field] < 0):
-            raise HTTPException(status_code=400, detail=f"{location}.{field} must be a non-negative integer")
-    return {**value, "objective": objective}
-
-
-def strip_server_owned_state_metadata(values: Mapping[str, Any]) -> dict[str, Any]:
-    """Validate and sanitize caller-supplied state values before checkpointing.
-
-    The ``SERVER_OWNED_STATE_CHANNELS`` are rejected. The ``messages`` channel
-    is canonicalized to a list of ``BaseMessage``
-    objects, rejects external system/developer roles with HTTP 400, and strips
-    server-owned metadata. Other channels keep their existing shapes while
-    forged metadata and delegation verdicts are removed. ``normalize_input``
-    applies the same message boundary to run input.
-
-    The thread-state mutation route writes values straight into a checkpoint,
-    so an authenticated client must not be able to persist forged provenance,
-    transform trails, or privileged message roles. Every channel is walked
-    because middleware-contributed channels can also carry message-like values.
-    """
-    rejected = SERVER_OWNED_STATE_CHANNELS.intersection(values)
-    if rejected:
-        raise HTTPException(
-            status_code=400,
-            detail=f"External {sorted(rejected)[0]} state is not allowed",
-        )
-
-    stripped: dict[str, Any] = {}
-    for channel, value in values.items():
-        if channel == "goal":
-            stripped[channel] = _strip_external_metadata_from_message_like(_normalize_external_goal(value, location="values.goal"))
-        elif channel == "messages" and value is not None:
-            stripped[channel] = _normalize_input_messages(value, location="values.messages")
-        elif channel == "delegations" and isinstance(value, list):
-            stripped[channel] = [_strip_external_delegation_verdict(item) for item in value]
-        elif isinstance(value, list):
-            stripped[channel] = [_strip_external_metadata_from_message_like(item) for item in value]
-        else:
-            stripped[channel] = _strip_external_metadata_from_message_like(value)
-    return stripped
-
-
-def normalize_input(raw_input: dict[str, Any] | None, *, trusted_internal: bool = False) -> dict[str, Any]:
-    """Convert LangGraph Platform input format to LangChain state dict.
-
-    Delegates dict→message coercion to ``langchain_core.messages.utils.convert_to_messages``
-    so that ``additional_kwargs`` (e.g. uploaded-file metadata — gh #3132), ``id``,
-    ``name``, and history roles (ai/tool) survive unchanged. System/developer
-    messages require authenticated internal admission; ordinary API credentials
-    (including admin and PAT callers) do not grant system-prompt authority. An earlier
-    hand-rolled version only forwarded ``content`` and collapsed every role to
-    ``HumanMessage``, which silently stripped frontend-supplied attachments.
-
-    Malformed message dicts (missing ``role``/``type``/``content``, unsupported
-    role, etc.) raise ``HTTPException(400)`` with the offending index, instead
-    of bubbling up as a 500.  The gateway is a system boundary, so per-entry
-    validation errors are the right shape for clients to retry against.
-
-    The ``SERVER_OWNED_STATE_CHANNELS`` are also rejected. External callers
-    cannot select a provider resource by id, supply host image paths, or forge a
-    met goal; trusted internal run admission may carry restored values. A caller
-    ``goal`` replaces the goal, so it also clears the previous ``goal_outcome``.
-
-    ``original_user_content``, dynamic-context reminder markers, the transient
-    view-image context marker, the execution-only knowledge-scope marker, tool
-    receipts, delegated receipt metadata/verdicts, and ``untrusted_input`` are
-    server-owned. External callers cannot supply them; trusted internal channel
-    calls may preserve metadata they added before invoking this boundary. The
-    same applies to the ``delegations`` channel: a caller-supplied ledger entry's
-    ``receipt_verdict`` is a forgery and is stripped before the graph runs.
-
-    ``hide_from_ui`` and a human ``summary`` name are the exception: they stay
-    caller-owned and are deliberately preserved, because ``hide_from_ui`` is also
-    how three frontend senders (quoted conversation context, sidecar context, the
-    agent save command) keep a context message out of the transcript, and nothing
-    else hides those. What they must not do is tell
-    ``is_genuine_user_message`` the framework authored the message, which would
-    skip input sanitization — so a caller's message carrying either marker is
-    stamped with ``untrusted_input`` instead, and
-    ``requires_input_sanitization`` sanitizes it anyway. That key is stripped
-    first, so a caller can neither forge nor clear it. HumanInputCard replies need
-    no stamp: a valid ``human_input_response`` already makes them genuine.
-    """
-    if raw_input is None:
-        return {}
-    if not trusted_internal:
-        rejected = SERVER_OWNED_STATE_CHANNELS.intersection(raw_input)
-        if rejected:
-            raise HTTPException(
-                status_code=400,
-                detail=f"External {sorted(rejected)[0]} state is not allowed",
-            )
-    result = raw_input
-    messages = raw_input.get("messages")
-    if messages is not None:
-        converted = _normalize_input_messages(messages, location="input.messages", trusted_internal=trusted_internal)
-        result = {**raw_input, "messages": converted}
-    if not trusted_internal:
-        delegations = result.get("delegations")
-        if isinstance(delegations, list):
-            cleaned = [_strip_external_delegation_verdict(entry) for entry in delegations]
-            if cleaned != delegations:
-                result = {**result, "delegations": cleaned}
-        # merge_goal 忽略了 None,因此只有一个目标值来取代这个目标。
-        if result.get("goal") is not None:
-            result = {**result, "goal": _normalize_external_goal(result["goal"], location="input.goal"), "goal_outcome": None}
-    return result
-
-
-def _assign_missing_run_input_message_ids(graph_input: dict[str, Any], *, thread_id: str, idempotency_key: str | None) -> dict[str, Any]:
-    """Give the run record and graph the same IDs before add_messages runs.
-
-    Keyed retries must produce the same IDs before run admission compares their
-    input. Unkeyed runs get fresh IDs so repeated text remains a new turn.
-    Caller-supplied IDs and the original request objects are left untouched.
-    """
-    messages = graph_input.get("messages")
-    if not isinstance(messages, list):
-        return graph_input
-
-    used_ids = {message.id for message in messages if isinstance(message, BaseMessage) and message.id}
-    assigned = []
-    changed = False
-    for index, message in enumerate(messages):
-        if not isinstance(message, BaseMessage) or message.id:
-            assigned.append(message)
-            continue
-        attempt = 0
-        while True:
-            if idempotency_key is None:
-                message_id = str(uuid.uuid4())
-            else:
-                name = f"deerflow:run-input:{thread_id}:{idempotency_key}:{index}:{attempt}"
-                message_id = str(uuid.uuid5(uuid.NAMESPACE_URL, name))
-            if message_id not in used_ids:
-                break
-            attempt += 1
-        used_ids.add(message_id)
-        assigned.append(message.model_copy(update={"id": message_id}))
-        changed = True
-    return {**graph_input, "messages": assigned} if changed else graph_input
-
-
-def _canonical_run_record_input(
-    raw_input: dict[str, Any] | None,
-    graph_input: object,
-) -> dict[str, Any] | None:
-    """Persist the same normalized messages that cross run admission.
-
-    The run record is a client-visible audit surface. Keeping the original raw
-    message there would preserve a non-canonical scope even though the graph
-    receives the validated form.
-    """
-    if not isinstance(graph_input, dict):
-        return raw_input
-    canonical = dict(raw_input or {})
-    messages = graph_input.get("messages")
-    if isinstance(messages, list):
-        canonical["messages"] = [message.model_dump(mode="json") if isinstance(message, BaseMessage) else message for message in messages]
-    return canonical
 
 
 RUN_IDEMPOTENCY_REQUEST_VERSION = 1
@@ -2036,57 +1640,9 @@ async def _load_scope_agent_config(
 
 
 def _prepare_hr_database_reader(agent_reference: str, user_id: str, thread_id: str | None = None):
-    """为实际使用账号绑定查询，并在每次取数前复核账号和智能体。"""
-    from app.gateway.data_sources.query import query_hr_database
+    from app.gateway.data_sources.reader import prepare_reader
 
-    async def read(query):
-        account = await get_local_provider().get_user(user_id)
-        if account is None or account.disabled:
-            return {"error": "当前账号无法查询人力数据"}
-        try:
-            agent = await _load_scope_agent_config(assistant_id=agent_reference, user_id=user_id)
-        except HTTPException:
-            return {"error": "当前账号已无权使用该智能体"}
-        options = getattr(agent, "database_capabilities", None)
-        if options is not None and not options.data_query:
-            return {"error": "当前智能体已关闭数据查询"}
-        from app.gateway.applications.runtime import hr_sources
-
-        sources = await hr_sources(user_id, getattr(agent, "_application_id", None))
-        if not sources:
-            return {"error": "当前智能体未获授权使用此应用的人力查询，请检查应用归属、成员和角色。"}
-        result = await query_hr_database(user_id, sources, query)
-        if thread_id:
-            from app.gateway.organization.result_scope import authorize_history
-
-            try:
-                await authorize_history(thread_id, user_id, required=True)
-            except HTTPException:
-                return {"error": "查询期间权限已变化，请新建会话重试。"}
-        return result
-
-    async def route(text, kind, personal, context=None):
-        from app.gateway.applications.runtime import NO_APP, dispatch
-
-        try:
-            agent = await _load_scope_agent_config(assistant_id=agent_reference, user_id=user_id)
-        except HTTPException:
-            return {"deny": NO_APP}
-        if not agent or not agent.database_capabilities.data_query:
-            return {"deny": "智能体已关闭数据查询。"}
-        result = await dispatch(user_id, getattr(agent, "_application_id", None), text, kind, personal, context=context)
-        if thread_id and result and result.get("category") == "aggregate":
-            from app.gateway.organization.result_scope import authorize_history
-
-            try:
-                await authorize_history(thread_id, user_id, required=True)
-            except HTTPException:
-                return {"deny": "查询期间权限已变化，请新建会话重试。"}
-        return result
-
-    read.application_route = route
-    read.follow_up_route = route
-    return read
+    return prepare_reader(agent_reference, user_id, thread_id, resolve=_load_scope_agent_config, provider=get_local_provider)
 
 
 async def _validate_scope_thread_binding(
@@ -2746,7 +2302,7 @@ async def start_run(
                     if guarded_actor:
                         from app.gateway.organization.result_scope import freeze
 
-                        await freeze(record.run_id, thread_id, guarded_actor, scope_assistant_id, getattr(agent_config, "_application_id", None))
+                        await freeze(record.run_id, thread_id, guarded_actor, scope_assistant_id, getattr(agent_config, "_application_id", None), config=agent_config, skill=getattr(dispatch_choice, "skill", None))
                     if dispatch_choice and dispatch_choice.tracked:
                         from app.gateway.dispatching.runtime import record as record_dispatch
 

@@ -18,15 +18,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from deerflow.persistence.base import Base
 
-# 索引名称的单一真源， 和 app.gateway.auth.repositories.sqlite
-# 共享._is_ oauth_identity_
-# violation( 它必须匹配 Postgres
-# 驱动程序错误 constraint_name 与此字符串的正比对。
-# 先前这个名称是单独的硬码字面， 没有测试将两个漂移分开。 迁移文件
-# 长期/移徙/版本/故意 NOT 输入 -- -- 移徙是历
-# 史冻结 DDL,而不是模型的活景 -- -- 因此
-# 0018_oauth_identity_pg_partial.py
-# 按惯例保留其自己的文字(与该套中的其他每一份修订一致)。
+# 用户仓储通过索引名称识别第三方身份冲突。历史迁移保留各版本独立的名称。
 OAUTH_IDENTITY_INDEX_NAME = "idx_users_oauth_identity"
 
 

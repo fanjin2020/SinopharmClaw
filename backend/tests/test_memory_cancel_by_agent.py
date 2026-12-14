@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from unittest.mock import MagicMock, patch
 
+from _router_auth_helpers import make_authed_request
 from fastapi import HTTPException
 
 from deerflow.agents.memory.backends.deermem.deer_mem import DeerMem
@@ -134,7 +135,7 @@ def test_delete_agent_cancels_before_and_after_successful_delete(tmp_path) -> No
             patch.object(agents_router, "get_agent_store", return_value=store),
             patch.object(agents_router, "_cancel_pending_memory_for_agent", side_effect=tracked_cancel),
         ):
-            asyncio.run(agents_router.delete_agent("Gone"))
+            asyncio.run(agents_router.delete_agent("Gone", request=make_authed_request()))
 
         assert order == ["cancel", "delete", "cancel"]
         assert manager._queue.pending_count == 1
@@ -176,7 +177,7 @@ def test_delete_agent_still_cancels_when_memory_disabled(tmp_path) -> None:
             patch.object(agents_router, "get_effective_user_id", return_value="user-1"),
             patch.object(agents_router, "get_agent_store", return_value=store),
         ):
-            asyncio.run(agents_router.delete_agent("Gone"))
+            asyncio.run(agents_router.delete_agent("Gone", request=make_authed_request()))
 
         assert manager._queue.pending_count == 0
     finally:
@@ -201,7 +202,7 @@ def test_delete_agent_still_cancels_before_rejected_delete() -> None:
         patch.object(agents_router, "get_memory_manager", return_value=manager),
     ):
         try:
-            asyncio.run(agents_router.delete_agent("ghost"))
+            asyncio.run(agents_router.delete_agent("ghost", request=make_authed_request()))
             raise AssertionError("expected 404")
         except HTTPException as exc:
             assert exc.status_code == 404

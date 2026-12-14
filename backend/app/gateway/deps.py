@@ -42,11 +42,7 @@ from deerflow.utils.file_io import await_drained
 
 logger = logging.getLogger(__name__)
 
-# 关闭期间，在 AsyncExitStack 泪下检查点存储器 (及其连接池)。 选择本地来避免应用程序 - > deps - > 应用程序导入周期。 这是从“ 分离” 预算。 ``app.
-# gateway.app._SHUTDOWN_HOOK_TIMEOUT_SECONDS`` (目前也是5.0s,它约束了通道服务站): 两者管理独立的拆分步骤
-# 并且可能存在分歧，但两者都算在寿命关闭窗口上——如果它们
-# 的数量必须留在服务器的优雅-被关闭范围内，就一起重新审视。
-# timeout.
+# 关闭连接池等共享资源前，限时等待仍在运行的任务完成清理。
 _RUN_DRAIN_TIMEOUT_SECONDS = 5.0
 
 
@@ -58,10 +54,8 @@ def _browser_tools_enabled_in_config(config: AppConfig) -> bool:
     return any(getattr(tool, "name", None) == "browser_navigate" for tool in (getattr(config, "tools", None) or []))
 
 
-# ``GATEWAY_WORKERS`` 是本项目文件的取号， ``docker/docker-compose.yaml`` 是前方的取号，作为 ``--workers``
-# ``backend/Dockerfile`` 和 ``scripts/serve.sh`` 发射乌维克，完全没有工作进程计数，乌维克克克随后从 ``WEB_CONCURRENCY``
-# 中取出计数。 两者必须读取，否则从安全门惰性开始多流程部署。
-# 一个空白值表示"unset",如同 Compose 命令 ``${GATEWAY_WORKERS:-1}`` 处理它一样。
+# Compose 通过 GATEWAY_WORKERS 设置进程数，独立启动的 Uvicorn 也读取 WEB_CONCURRENCY。
+# 以第一个非空值为准，并结合多实例声明检查共享数据库和事件转发要求。
 _WORKER_COUNT_ENV_VARS = ("GATEWAY_WORKERS", "WEB_CONCURRENCY")
 
 
@@ -78,10 +72,7 @@ def _gateway_worker_count() -> tuple[int, str]:
         try:
             return int(raw), name
         except (TypeError, ValueError):
-            # 乌维克纳拒绝非数字计数本身，所以这不是发射失败的地方——
-            # 但是一个无法解析的有文件记载的克诺布不能隐藏从
-            # ``WEB_CONCURRENCY`` 发射时取自
-            # ``--workers`` 的克诺克数。继续寻找。仅在循环后报告1。
+            # 无效值由 Uvicorn 在启动时报告。继续检查其他变量，避免漏掉已声明的多进程部署。
             continue
     return 1, _WORKER_COUNT_ENV_VARS[0]
 
@@ -150,7 +141,7 @@ def _enforce_postgres_for_multi_worker(config: AppConfig) -> None:
     5. ``run_ownership.heartbeat_enabled`` must be True — without heartbeat,
        every run has a NULL lease, so reconciliation treats all inflight
        runs as orphans and Worker B would kill Worker A's live runs on
-       every rolling update or scale-up.
+       every rolling deployment or scale-up.
     6. The stream bridge must be Redis. The memory bridge is process-local,
        so SSE streams, reconnects and ``/wait`` only work on the owner.
     7. ``sandbox.ownership.type`` must not be an explicit ``memory``: an
@@ -228,7 +219,7 @@ def _enforce_postgres_for_multi_worker(config: AppConfig) -> None:
             f"{reason} requires run_ownership.heartbeat_enabled=true. "
             "Without heartbeat, every run has a NULL lease, so reconciliation "
             "treats all inflight runs as orphans — a starting instance would kill its "
-            "peers' live runs on every rolling update or scale-up. "
+            "peers' live runs on every rolling deployment or scale-up. "
             "Set run_ownership.heartbeat_enabled=true in config.yaml."
         )
 
@@ -766,23 +757,19 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
         async with langgraph_runtime(app, startup_config):
             yield
     """
+    from app.gateway.production import validate_runtime
     from deerflow.persistence.engine import close_engine, get_session_factory, init_engine_from_config
     from deerflow.runtime import make_store, make_stream_bridge
     from deerflow.runtime.checkpoint_mode import freeze_checkpoint_channel_mode, freeze_checkpoint_snapshot_frequency
     from deerflow.runtime.checkpointer.async_provider import make_checkpointer
     from deerflow.runtime.events.store import make_run_event_store
 
-    # ------------------------------------------------------------------
-    # 多进程安全门:拒绝 SQLite,当 GATEWAY_WORKERS > 1.
-    # SQLite 写- 锁不能支持同时进行的多进程访问。
-    # ------------------------------------------------------------------
+    # 先验证进程隔离、凭据与数据库，避免服务部分初始化后才发现配置不兼容。
+    validate_runtime(startup_config)
     _enforce_postgres_for_multi_worker(startup_config)
-    # 拒绝一个错误的 DEER_FLOW_CREDENTIALS_KEY,
-    # 或者一个已声明的事件存储凭据但无法共享生成文件的缺失。
     _enforce_credentials_key(startup_config)
-    # 拒绝 agent_storage. behend='db'在一个不可持久数据库上，并在多进程 Postgres 下对节点-潜水器文件存储发出警告。
     _validate_agent_storage(startup_config)
-    # 登录关闭时警告在几个网关进程下保持每个进程。
+    # 多进程部署需要共享登录限流状态。
     _validate_login_throttle_storage(startup_config)
     # IM 聊天到行脚绑定不需要伴奏警告: ``resolve_channel_store``
     # 将它们保存在每块 sqlite/postgres数据库的共享
@@ -1372,7 +1359,7 @@ async def get_current_user_from_request(request: Request):
             detail=AuthErrorResponse(code=AuthErrorCode.USER_NOT_FOUND, message="User not found").model_dump(),
         )
 
-    # 操作器-禁用账户#3462漏洞3和已失效的代号版本都是共享的后查证器的判定:密码和 PAT 路径在自己的表面拒绝。 OAuth 在解析时提供拒绝。
+    # 禁用账号或令牌版本已过期时拒绝访问，各认证入口复用相同的校验。
     error = validate_resolved_session_user(user, payload)
     if error is not None:
         raise HTTPException(
@@ -1418,9 +1405,7 @@ async def is_admin_user(request: Request) -> bool:
     per-router copies that previously existed in ``mcp``, ``channel_connections``
     and ``channels``.
     """
-    # PAT 凭据从不携带管理员能力:在 PAT 宇宙中没有
-    # 范围赋予它，所以管理员的自动化符号不能解锁管理员专用
-    # 的路线(技能安装，集成凭据， MCP config).
+    # 个人令牌不继承系统管理员的后台操作权。
     from app.gateway.auth_disabled import AUTH_SOURCE_PAT
 
     if getattr(request.state, "auth_source", None) == AUTH_SOURCE_PAT:

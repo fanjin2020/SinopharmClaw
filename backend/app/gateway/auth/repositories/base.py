@@ -5,6 +5,10 @@ from abc import ABC, abstractmethod
 from app.gateway.auth.models import User
 
 
+class AssignmentError(ValueError):
+    """开户时员工或授权范围校验失败，区别于邮箱冲突。"""
+
+
 class LastAdminRemainsError(RuntimeError):
     """Raised when a role write would demote the last remaining admin.
 

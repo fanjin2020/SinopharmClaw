@@ -19,6 +19,7 @@ from deerflow.constants import HR_DATABASE_READER_KEY
 from deerflow.skills.slash import parse_slash_skill_reference
 from deerflow.tools.employee_questions import Section, needs_personal_tool, personal_question, render_personal
 from deerflow.tools.hr_routing import Turn, decide_turn, download_links, last_answer, visible_text
+from deerflow.tools.hr_verification import current_statistics, verify_statistics
 from deerflow.tools.types import Runtime
 from deerflow.utils.messages import ORIGINAL_USER_CONTENT_KEY, get_original_user_content_text, is_real_user_message
 
@@ -27,7 +28,6 @@ HRFieldName = Annotated[str, Field(min_length=1, max_length=64)]
 HRGroup = HRFieldName | Annotated[list[HRFieldName], Field(min_length=1, max_length=3)]
 HRFilterOp = Literal["eq", "ne", "gt", "gte", "lt", "lte", "in", "contains", "is_null", "not_null"]
 HRFilterValue = StrictInt | Annotated[str, Field(max_length=255)]
-STAT_TOTAL_LABELS = {"headcount": "总人数", "hires": "入职人数", "departures": "离职人数"}
 _FOLLOW_UP_REFERENCE = re.compile(
     r"^(?:为什么[？?。！!]*$|原因是什么|详细说明|具体说说|占比|环比|同比|再|接着|继续|那|还有|只看|仅看|换成|对比|改成|按.{1,12}(?:拆|分组|分开|细分|看)|分成|分别|展开|第.{1,5}[个项条章类]|它|他们|她们|相同|同样|前者|后者|此处|给出具体|其中|这些(?:人|员工)|这批(?:人|员工)|继续按|那[^。！？!?\n]+呢[。？?]?$)"
     r"|刚才(?:的|那|这|查|统计|提到|问|说)|上一(?:轮|条|个问题)|上次(?:查询|统计|的结果)|上述|呢[？?。]?$|这(?:个|些|份|一项)|前面|上面"
@@ -66,8 +66,8 @@ HR_DATABASE_PROMPT = """\
 只处理当前问题。引用资料用于理解当前问题所指的组织、人员或条件。以本轮提供的条件和查询结果为准。
 my_profile 仅查本人授权档案，不接受其他员工或组织标识。不得根据对话里的姓名替代当前账号。
 仅在本轮要求实际业务数据时查询。问概念、方法、写作或模板时直接回答，不查询数据库。
-薪酬、工资、年终奖统计一律调用 action="payroll"，不用 profile。默认 202601 至 202612，按 pay_start 和 pay_end 限定年月。
-12 月月薪 regular 和年终奖 bonus 分列，合计使用 totals，金额为元，注明模拟数据。员工数用 employees，平均月薪分母为 regular_records。不得输出个人工资。
+薪酬、工资、年终奖统计一律调用 action="payroll"，不用 profile。明确期间时同时提供 pay_start 和 pay_end（年月 YYYYMM，可跨年），未指定时均省略，按权限范围内最新有记录的年度统计。
+12 月月薪 regular 和年终奖 bonus 分列，合计使用 totals，金额为元，按 dataset 标明数据性质和实际期间。missing_months 表示缺少常规工资的月份，不得当成零。员工数用 employees，平均月薪分母为 regular_records。不得输出个人工资。
 综合人力资源报告、人员画像或 29 列图表报告先按用户指定范围调用 action="profile"，使用统计日有效主职汇总，不查询或展示个人明细。
 profile 一次汇总 29 列。按返回结果写出总人数、关键数字、所有二级公司和未填报组。标题写明人力资源报告。授权的 PDF、Word、Excel 导出均含图表，正文不重复罗列图表数据。保留原统计日和范围。
 变动事件和原因只代表当前记录，不可推算期间入离职率。用户明确要求期间流动才单独用 movement。缺少字段时仅按实际可用字段作答。
@@ -102,8 +102,8 @@ class HRDatabaseQuery(BaseModel):
     # 模型公开工具只有 my_profile 本人概览。分项与本人薪资月份只能由当前问题的受控解析生成。
     section: Section = "overview"
     month: int | None = None
-    pay_start: int = Field(default=202601, ge=202601, le=202612)
-    pay_end: int = Field(default=202612, ge=202601, le=202612)
+    pay_start: int | None = Field(default=None, ge=190001, le=299912)
+    pay_end: int | None = Field(default=None, ge=190001, le=299912)
     pay_kind: Literal["all", "regular", "bonus"] = "all"
     pay_group: Literal["period", "company", "department", "level", "secondary"] = "period"
     source: str | None = Field(default=None, min_length=1, max_length=100)
@@ -130,9 +130,13 @@ class HRDatabaseQuery(BaseModel):
         elif self.section != "overview" or self.month is not None:
             raise ValueError("本人档案分项不适用于组织统计")
         # 拒绝无法落实到查询中的条件，避免把有筛选条件的问题误答成全量统计。
-        if self.pay_start > self.pay_end or (self.action == "payroll" and self.as_of is not None):
+        if (self.pay_start is None) != (self.pay_end is None):
+            raise ValueError("起止月份须同时提供或同时省略")
+        if any(value is not None and not 1 <= value % 100 <= 12 for value in (self.pay_start, self.pay_end)):
+            raise ValueError("月份应为 01 至 12")
+        if (self.pay_start is not None and self.pay_end is not None and self.pay_start > self.pay_end) or (self.action == "payroll" and self.as_of is not None):
             raise ValueError("薪酬筛选使用从小到大的 pay_start、pay_end 年月")
-        if self.action != "payroll" and (self.pay_start, self.pay_end, self.pay_kind, self.pay_group) != (202601, 202612, "all", "period"):
+        if self.action != "payroll" and (self.pay_start, self.pay_end, self.pay_kind, self.pay_group) != (None, None, "all", "period"):
             raise ValueError("薪酬参数仅适用于 payroll")
         if self.search and self.action not in {"companies", "departments", "people"}:
             raise ValueError("统计请用 filters 指定字段，search 只适用于公司、部门和人员检索")
@@ -172,8 +176,8 @@ async def query_hr_database(
     limit: int = 30,
     offset: int = 0,
     filters: HRFilters | None = None,
-    pay_start: int = 202601,
-    pay_end: int = 202612,
+    pay_start: int | None = None,
+    pay_end: int | None = None,
     pay_kind: Literal["all", "regular", "bonus"] = "all",
     pay_group: Literal["period", "company", "department", "level", "secondary"] = "period",
 ) -> str:
@@ -181,7 +185,7 @@ async def query_hr_database(
 
     本人档案用 my_profile，仅限提问人，不传搜索、人员或组织条件。profile 是组织汇总。
     日期使用 YYYY-MM-DD。公司和部门应使用组织编码，名称可通过 search 查目录。
-    薪酬报告用 payroll。pay_start、pay_end 传 202601 至 202612，pay_kind 可选 regular 月薪或 bonus 年终奖，pay_group 按 period、company、department、level、secondary 汇总。
+    薪酬报告用 payroll。pay_start、pay_end 同时省略或同时传有效的起止年月 YYYYMM，pay_kind 可选 regular 月薪或 bonus 年终奖，pay_group 按 period、company、department、level、secondary 汇总。
     综合人力报告使用 profile，一次返回 29 列统计图表数据，无需 group_by 或分页。
     schema 查询可用字段。headcount 和 movement 的 group_by 可传最多三个字段名。
     filters 按字段、运算符和值筛选，支持人员明细和统计。
@@ -213,93 +217,6 @@ async def query_hr_database(
     except ValidationError:
         return '{"error":"查询参数无效。统计请用 filters 筛选，快照日期用 as_of，入离职期间用 start_date 和 end_date。请核对组织编码、分组和分页参数。"}'
     return json.dumps(await reader(query), ensure_ascii=False, default=str)
-
-
-def _current_statistics(messages) -> dict | None:
-    """取本轮可核对的统计汇总。多种不同统计口径交给模型分别说明。"""
-    result = None
-    for message in reversed(messages):
-        if is_real_user_message(message):
-            break
-        if not isinstance(message, ToolMessage) or message.name != "query_hr_database":
-            continue
-        if message.status == "error" or not isinstance(message.content, str):
-            return None
-        try:
-            data = json.loads(message.content)
-        except ValueError:
-            return None
-        if not isinstance(data, dict) or "error" in data:
-            return None
-        summary = data.get("summary")
-        if not isinstance(summary, dict) or not summary or any(key not in STAT_TOTAL_LABELS or type(value) is not int for key, value in summary.items()):
-            # 最后一次查询可能已改查人员明细，不能再用前面的汇总替换本轮答复。
-            if result is None:
-                return None
-            continue
-        if result is not None and result != data:
-            return None
-        result = data
-    return result
-
-
-def _tabular_statistics(data: dict) -> str:
-    """在汇总引用不准确时直接展示数据库结果。"""
-    if data.get("as_of"):
-        period = f"统计日 {data['as_of']}"
-        if data.get("population"):
-            period += f"，口径为{data['population']}"
-    elif data.get("start_date") and data.get("end_date"):
-        period = f"统计期间 {data['start_date']} 至 {data['end_date']}"
-    else:
-        period = "当前查询结果"
-
-    totals = " · ".join(f"{STAT_TOTAL_LABELS[key]} **{value:,}** 人" for key, value in data["summary"].items())
-    sections = [period, totals]
-    rows = data.get("rows", [])
-    if rows:
-        columns = list(rows[0])
-        labels = {**data.get("group_labels", {}), **STAT_TOTAL_LABELS, "headcount": "人数"}
-        headings = "| " + " | ".join(labels.get(key, key) for key in columns) + " |"
-        divider = "| " + " | ".join("---" for _ in columns) + " |"
-
-        def cell(value) -> str:
-            if value is None:
-                return "未填报"
-            if type(value) is int:
-                return f"{value:,}"
-            return str(value).replace("|", "\\|").replace("\n", " ").replace("\r", " ")
-
-        lines = ["| " + " | ".join(cell(row.get(key)) for key in columns) + " |" for row in rows]
-        sections.append("\n".join((headings, divider, *lines)))
-    if data.get("total", 0) > len(rows):
-        sections.append(f"本页展示 {len(rows)} 组，共 {data['total']} 组。")
-    return "\n\n".join(sections)
-
-
-def _verify_statistics(response: ModelCallResult, data: dict | None) -> ModelCallResult:
-    if data is None or not isinstance(response, ModelResponse) or not response.result:
-        return response
-    final = response.result[-1]
-    if not isinstance(final, AIMessage) or final.tool_calls or final.invalid_tool_calls:
-        return response
-
-    answer = re.sub(r"(?<=\d)[,，](?=\d{3}(?!\d))", "", final.text.replace("*", ""))
-    # 分别核对指标与数值，避免入职和离职数字互换后仍通过校验。
-    labels = {"headcount": "总人数|人数合计|合计人数", "hires": "入职(?:人数)?", "departures": "离职(?:人数)?"}
-    for key, value in data["summary"].items():
-        claims = re.findall(rf"(?:{labels[key]})\s*(?:为|是|[：:])?\s*(\d{{1,18}})(?![\d.万亿])", answer)
-        if not claims and "profile" in data:
-            # 图表与汇总直接取自本轮结果，保留模型的管理分析并补足总数。
-            corrected = final.model_copy(update={"content": f"总人数 {value:,} 人。\n\n" + final.text})
-            return ModelResponse(result=[*response.result[:-1], corrected], structured_response=response.structured_response)
-        if not claims or any(int(claim) != value for claim in claims):
-            break
-    else:
-        return response
-
-    corrected = final.model_copy(update={"content": _tabular_statistics(data)})
-    return ModelResponse(result=[*response.result[:-1], corrected], structured_response=response.structured_response)
 
 
 class HRDatabaseHistoryMiddleware(AgentMiddleware):
@@ -576,14 +493,14 @@ class HRDatabaseHistoryMiddleware(AgentMiddleware):
                 instruction = system.text.replace(HR_DATABASE_PROMPT, "") + "\n" + instruction
             return current.override(system_message=SystemMessage(content=instruction)), turn, None
         current = self._current_data_view(request, previous_answer=previous, selected=selected)
-        data = _current_statistics(current.messages)
+        data = current_statistics(current.messages)
         if data is not None and isinstance(current.model, BaseChatModel):
             # 汇总校验完成后再交付统计答复，避免先向用户显示未经核对的数字。
             current = current.override(model=current.model.model_copy(update={"disable_streaming": True}))
         return current, turn, data
 
     def _finish(self, result: ModelCallResult, turn: Turn, data: dict | None) -> ModelCallResult:
-        response = _verify_statistics(result, data)
+        response = verify_statistics(result, data)
         if not isinstance(response, ModelResponse) or not response.result or not isinstance(response.result[-1], AIMessage):
             return response
         answer = response.result[-1]

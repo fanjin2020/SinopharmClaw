@@ -1,16 +1,14 @@
 # AGENTS.md
 
-**智能体共享技能**  聊天输入和消息展示共用当前智能体的 assigned_skills。空数组表示无权使用任何技能，不能回退到个人技能。能力中心分开展示来源，不为共享技能提供编辑、删除、导出或开关操作。
-
-报告预览复用单条回答的 PDF 下载接口。展示条件不代替网关鉴权，关闭或切换回答时释放临时地址。改动后运行 `answer-export-actions.dom.test.tsx`。
+**智能体共享技能** 输入和展示统一读取 assigned_skills，空数组不可回退个人技能。共享技能仅可使用，能力中心按来源分组。
+报告预览复用单条回答的 PDF 导出。网关鉴权，关闭或切换时释放地址。运行 answer-export-actions.dom.test.tsx。
 
 ## Project Overview
 
-公开首页固定中文导航。手册源文件为 `src/content/zh/index.mdx` 及 `src/content/zh/application`，图片和 Word 文件放在 `public/handbook`。修改后同步核对在线和下载版本及中英文路由。
-
-组织导入保留原始 JSON 以防数字精度丢失，详情重新打开时读最新记录。智能体设置按打开时的绑定比较，防止覆盖并发修改。升级 Nextra 后检查主题的 `children` 校验和 `pnpm-workspace.yaml` 补丁。
-
 工作台用 LangGraph SDK 支持会话、流式响应、产物、技能和工具。
+
+首页使用中文。更新 src/content/zh/index.mdx 和 application 时核对 public/handbook、Word 与双语路由。
+组织导入保留 JSON 原文，详情重开时刷新。智能体设置提交前比较绑定，避免覆盖并发修改。升级 Nextra 时检查 children 及 pnpm-workspace.yaml 补丁。
 
 **Stack**: Next.js 16, React 19, TypeScript 5.8, Tailwind CSS 4, pnpm 10.26.2. Requires Node.js 22+ and pnpm 10.26.2+.
 

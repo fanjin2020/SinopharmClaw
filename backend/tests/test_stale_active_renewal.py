@@ -41,7 +41,7 @@ async def finish(manager, record, *tasks):
 
 
 @pytest.mark.anyio
-async def test_pre_rollback_renewal_retries_after_interrupted_ack(store):
+async def test_pre_rollback_renewal_retries_after_interrupted_ack(store, monkeypatch):
     manager = manager_for(store)
     record = await running_record(manager)
     entered, release = asyncio.Event(), asyncio.Event()
@@ -66,6 +66,14 @@ async def test_pre_rollback_renewal_retries_after_interrupted_ack(store):
         assert record.rollback_finalization_pending
         old_expiry = record.lease_expires_at
 
+        # 内存仓储可在 Windows 同一个时钟刻度中完成两次续租。仅推进本用例的管理器时钟，
+        # 确保第二次写入确实更新租约，仍严格比较新旧到期时间。
+        class RenewalClock(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return datetime.now(tz) + timedelta(seconds=1)
+
+        monkeypatch.setattr("deerflow.runtime.runs.manager.datetime", RenewalClock)
         release.set()
         await asyncio.wait_for(renewal, 2)
 

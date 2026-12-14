@@ -279,9 +279,8 @@ class MessageBus:
 
         if should_warn:
             logger.warning(
-                "[Bus] inbound capacity exhausted: channel=%s, chat_id=%s, capacity=%d, rejected_total=%d",
+                "[Bus] inbound capacity exhausted: channel=%s, capacity=%d, rejected_total=%d",
                 msg.channel_name,
-                msg.chat_id,
                 self._inbound_queue.maxsize,
                 rejection_count,
             )
@@ -300,10 +299,10 @@ class MessageBus:
                 raise RuntimeError("inbound reservation accounting exceeded queue capacity") from exc
             self._inbound_queued += 1
 
-        logger.info(
-            "[Bus] inbound enqueued: channel=%s, chat_id=%s, type=%s, queue_size=%d",
+        # 正常入队只记调试指标，日志不包含会话编号或消息正文。
+        logger.debug(
+            "[Bus] inbound enqueued: channel=%s, type=%s, queue_size=%d",
             msg.channel_name,
-            msg.chat_id,
             msg.msg_type.value,
             self._inbound_queue.qsize(),
         )
@@ -417,10 +416,9 @@ class MessageBus:
         subsequent messages, not callbacks captured for the current message.
         """
         listeners = tuple(self._outbound_listeners)
-        logger.info(
-            "[Bus] outbound dispatching: channel=%s, chat_id=%s, listeners=%d, text_len=%d",
+        logger.debug(
+            "[Bus] outbound dispatching: channel=%s, listeners=%d, text_len=%d",
             msg.channel_name,
-            msg.chat_id,
             len(listeners),
             len(msg.text),
         )

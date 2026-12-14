@@ -13,7 +13,9 @@ import { useMDXComponents as getMDXComponents } from "../../../../mdx-components
 // eslint-disable-next-line @typescript-eslint/unbound-method
 const Wrapper = getMDXComponents().wrapper;
 
-export async function generateMetadata(props) {
+type TagProps = { params: Promise<{ tag: string }> };
+
+export async function generateMetadata(props: TagProps) {
   const params = await props.params;
   return {
     title: formatTagName(params.tag),
@@ -21,7 +23,7 @@ export async function generateMetadata(props) {
   };
 }
 
-export default async function TagPage(props) {
+export default async function TagPage(props: TagProps) {
   const params = await props.params;
   const tag = params.tag;
   const { locale } = await getI18n();

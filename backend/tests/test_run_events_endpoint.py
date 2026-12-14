@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 import pytest
+from _router_auth_helpers import make_authed_request
 from langchain_core.messages import HumanMessage
 
 from deerflow.agents.middlewares.dynamic_context_middleware import DynamicContextMiddleware
@@ -45,15 +46,10 @@ async def test_list_run_events_forwards_task_id_and_after_seq():
     class FakeApp:
         state = FakeState()
 
-    class FakeRequest:
-        app = FakeApp()
-        _deerflow_test_bypass_auth = True
-        cookies: dict = {}
-
     result = await list_run_events(
         thread_id="t1",
         run_id="r1",
-        request=FakeRequest(),
+        request=make_authed_request(app=FakeApp()),
         event_types="subagent.start,subagent.step,subagent.end",
         task_id="task-A",
         limit=500,
@@ -91,15 +87,10 @@ async def test_list_run_events_redacts_historical_run_start_metadata():
     class FakeApp:
         state = FakeState()
 
-    class FakeRequest:
-        app = FakeApp()
-        _deerflow_test_bypass_auth = True
-        cookies: dict = {}
-
     events = await list_run_events(
         thread_id="legacy-thread",
         run_id="legacy-run",
-        request=FakeRequest(),
+        request=make_authed_request(app=FakeApp()),
         event_types=None,
         task_id=None,
         limit=500,
@@ -175,15 +166,10 @@ async def test_effective_memory_flows_from_injection_to_the_existing_debug_api()
     class FakeApp:
         state = FakeState()
 
-    class FakeRequest_:
-        app = FakeApp()
-        _deerflow_test_bypass_auth = True
-        cookies: dict = {}
-
     events = await list_run_events(
         thread_id="t1",
         run_id="r1",
-        request=FakeRequest_(),
+        request=make_authed_request(app=FakeApp()),
         event_types="context:memory",
         task_id=None,
         limit=500,
@@ -228,16 +214,11 @@ async def test_list_run_events_bounds_event_type_filter_cardinality(count: int) 
     class FakeApp:
         state = FakeState()
 
-    class FakeRequest:
-        app = FakeApp()
-        _deerflow_test_bypass_auth = True
-        cookies: dict = {}
-
     event_types = ",".join(f"type-{i}" for i in range(count))
     kwargs = {
         "thread_id": "t1",
         "run_id": "r1",
-        "request": FakeRequest(),
+        "request": make_authed_request(app=FakeApp()),
         "event_types": event_types,
         "task_id": None,
         "limit": 500,

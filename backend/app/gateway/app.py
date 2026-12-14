@@ -658,7 +658,7 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         logger.exception(error_msg)
         raise RuntimeError(error_msg) from e
     config = get_gateway_config()
-    logger.info(f"Starting API Gateway on {config.host}:{config.port}")
+    logger.info("网关正在启动，监听 %s:%s", config.host, config.port)
 
     from deerflow.skills.projection import ensure_public_skill_projection
 
@@ -934,136 +934,120 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             trainer.cancel()
             await asyncio.gather(monitor, trainer, return_exceptions=True)
 
-        await _shutdown_startup_trash_sweep(app)
-        try:
-            from deerflow.projects.summaries import get_summary_generator, reset_summary_generator
-
-            _generator = get_summary_generator()
-            if _generator is not None:
-                await _generator.stop()
-            reset_summary_generator()
-        except Exception:
-            logger.exception("Failed to stop summary generation workers")
-
-        try:
-            await auth.close_oidc_service()
-        except Exception:
-            logger.exception("Failed to close OIDC service")
-
-        # 停止通知发送人员 BEFORE 的通道服务: 它通过运行的通道发送，因此让通道先死，就会把每一次航班发送都变成虚假的故障/倒闭。
-        if getattr(app.state, "notification_delivery_worker", None) is not None:
+            # 启动上下文异常退出时也需释放已创建的服务和后台任务。
+            await _shutdown_startup_trash_sweep(app)
             try:
+                from deerflow.projects.summaries import get_summary_generator, reset_summary_generator
+
+                _generator = get_summary_generator()
+                if _generator is not None:
+                    await _generator.stop()
+                reset_summary_generator()
+            except Exception:
+                logger.exception("Failed to stop summary generation workers")
+
+            try:
+                await auth.close_oidc_service()
+            except Exception:
+                logger.exception("Failed to close OIDC service")
+
+            # 通知依赖通道投递，先停止投递任务，再关闭通道。
+            if getattr(app.state, "notification_delivery_worker", None) is not None:
+                try:
+                    await asyncio.wait_for(
+                        app.state.notification_delivery_worker.stop(),
+                        timeout=_SHUTDOWN_HOOK_TIMEOUT_SECONDS,
+                    )
+                except TimeoutError:
+                    logger.warning(
+                        "Notification delivery worker shutdown exceeded %.1fs; proceeding with worker exit.",
+                        _SHUTDOWN_HOOK_TIMEOUT_SECONDS,
+                    )
+                except Exception:
+                    logger.exception("Failed to stop notification delivery worker")
+
+            # 限时关闭消息通道，防止后台任务延迟进程退出。
+            try:
+                from app.channels.service import stop_channel_service
+
                 await asyncio.wait_for(
-                    app.state.notification_delivery_worker.stop(),
+                    stop_channel_service(),
                     timeout=_SHUTDOWN_HOOK_TIMEOUT_SECONDS,
                 )
             except TimeoutError:
                 logger.warning(
-                    "Notification delivery worker shutdown exceeded %.1fs; proceeding with worker exit.",
+                    "Channel service shutdown exceeded %.1fs; proceeding with worker exit.",
                     _SHUTDOWN_HOOK_TIMEOUT_SECONDS,
                 )
             except Exception:
-                logger.exception("Failed to stop notification delivery worker")
+                logger.exception("Failed to stop channel service")
 
-        # 关闭时停止通道服务(限制以防止后台任务被吊死)
-        try:
-            from app.channels.service import stop_channel_service
+            await _shutdown_scheduled_task_service(app)
 
-            await asyncio.wait_for(
-                stop_channel_service(),
-                timeout=_SHUTDOWN_HOOK_TIMEOUT_SECONDS,
-            )
-        except TimeoutError:
-            logger.warning(
-                "Channel service shutdown exceeded %.1fs; proceeding with worker exit.",
-                _SHUTDOWN_HOOK_TIMEOUT_SECONDS,
-            )
-        except Exception:
-            logger.exception("Failed to stop channel service")
+            if getattr(app.state, "mcp_task_service", None) is not None:
+                app.state.mcp_tasks_available = False
+                try:
+                    await app.state.mcp_task_service.stop()
+                except Exception:
+                    logger.exception("Failed to stop MCP task service")
+                finally:
+                    from deerflow.mcp.tasks.runtime import set_mcp_task_submitter
 
-        await _shutdown_scheduled_task_service(app)
+                    set_mcp_task_submitter(None)
+            from deerflow.mcp.tasks.runtime import set_mcp_task_config_snapshot
 
-        if getattr(app.state, "mcp_task_service", None) is not None:
-            app.state.mcp_tasks_available = False
+            set_mcp_task_config_snapshot(None)
+
+            await _shutdown_subagent_batch_service(app)
+
+            # 在运行任务停止调用工具后，限时释放浏览器会话。
             try:
-                await app.state.mcp_task_service.stop()
-            except Exception:
-                logger.exception("Failed to stop MCP task service")
-            finally:
-                from deerflow.mcp.tasks.runtime import set_mcp_task_submitter
+                from deerflow.community.browser_automation import get_browser_session_manager
 
-                set_mcp_task_submitter(None)
-        from deerflow.mcp.tasks.runtime import set_mcp_task_config_snapshot
-
-        set_mcp_task_config_snapshot(None)
-
-        await _shutdown_subagent_batch_service(app)
-
-        # 浏览器会话有它们自己的被限制的被撕毁的功能。 MCP 届会
-        # 结束后结束运行时排水管在运行，因为这些运行仍然可能叫工具。
-        try:
-            from deerflow.community.browser_automation import get_browser_session_manager
-
-            closed = await asyncio.wait_for(
-                get_browser_session_manager().close_all_sessions(),
-                timeout=_SHUTDOWN_HOOK_TIMEOUT_SECONDS,
-            )
-            if closed:
-                logger.info("Closed %d browser session(s)", closed)
-        except TimeoutError:
-            logger.warning(
-                "Browser session shutdown exceeded %.1fs; proceeding with worker exit.",
-                _SHUTDOWN_HOOK_TIMEOUT_SECONDS,
-            )
-        except Exception:
-            logger.exception("Failed to close browser sessions")
-
-        # 在后台任务出厂前排出记忆后端的待更新缓冲器(最佳-优等，有限度). IM 通道和调度器已经在上面被停止了，因此排出时没有新的 IM /时间表更新到达。 LangGraph 运行时/飞行中
-        # HTTP 请求仍然可以完成记忆在狭窄窗口中被放入的活塞，但任何附加内容都可能在此之后得到。
-        # 排水管复制缓冲器只重置出防抖
-        # 计时器(最优，与今天相同)。
-        #
-        # 没有主机级待发/处理后卫: ``shutdown_flush`` 短路在真正闲置的缓冲器上(立即返回 True ) ,所以无条件称其为便宜，并将机上后台任务赛跑完全留在后端
-        # (缓冲器所在)——主机不能"忘记",那个案例是a ``pending_count > 0`` -only的后卫。
-        # 将(在原件上审查第6号 PR )
-        #
-        # K8s 提醒: ``shutdown_flush_timeout_seconds``
-        # 必须安装在吊舱内 ``terminationGracePeriodSeconds``
-        # (通道停止 + 浏览器会话关闭 + 简短的回放
-        # -温候 + 配置/后端分辨率 + 此排出 + 后端关闭 + 缓冲), 设置
-        # 在网关 Helm 部署上 -- -- 或 K8s SIGKILLL 排出
-        # 中空飞行和这种修复的损失静静地重新被引入
-        # 后端关闭没有主机超时:超时必须快速或内部限定，因为取消也等待着那个后台任务。
-        # 检索指数取自cononical 记忆文件， 因此它的等待被独立封顶，从不消耗写回的预算。
-        retrieval_warm_finished = True
-        if retrieval_warm_task is not None and not retrieval_warm_task.done():
-            try:
-                await asyncio.wait_for(
-                    asyncio.shield(retrieval_warm_task),
-                    timeout=min(
-                        _RETRIEVAL_WARM_SHUTDOWN_TIMEOUT_SECONDS,
-                        startup_config.memory.shutdown_flush_timeout_seconds,
-                    ),
+                closed = await asyncio.wait_for(
+                    get_browser_session_manager().close_all_sessions(),
+                    timeout=_SHUTDOWN_HOOK_TIMEOUT_SECONDS,
                 )
+                if closed:
+                    logger.info("Closed %d browser session(s)", closed)
             except TimeoutError:
-                retrieval_warm_finished = False
-                logger.warning("Memory retrieval index rebuild is still running; leaving its connection open during shutdown")
+                logger.warning(
+                    "Browser session shutdown exceeded %.1fs; proceeding with worker exit.",
+                    _SHUTDOWN_HOOK_TIMEOUT_SECONDS,
+                )
+            except Exception:
+                logger.exception("Failed to close browser sessions")
 
-        try:
-            # 工作线程记忆停工会话，并可以触发脱落的系统模型回调。 在冲水前停止接受这些回调，同时将等待的任务钩的已注册回调保持到 langgraph_runtime 排水管和子智能体运行为止。
-            from deerflow.extensions.notify import suspend_extension_system_observations
+            # 先等待检索索引预热结束，再写回待保存的记忆。索引可以重建，不占用写回的超时预算。
+            # 由记忆后端判断缓冲区与正在写入的任务是否已清空。部署的终止宽限期要覆盖整个清理过程。
+            retrieval_warm_finished = True
+            if retrieval_warm_task is not None and not retrieval_warm_task.done():
+                try:
+                    await asyncio.wait_for(
+                        asyncio.shield(retrieval_warm_task),
+                        timeout=min(
+                            _RETRIEVAL_WARM_SHUTDOWN_TIMEOUT_SECONDS,
+                            startup_config.memory.shutdown_flush_timeout_seconds,
+                        ),
+                    )
+                except TimeoutError:
+                    retrieval_warm_finished = False
+                    logger.warning("Memory retrieval index rebuild is still running; leaving its connection open during shutdown")
 
-            suspend_extension_system_observations()
-        except Exception:
-            logger.debug("Failed to suspend extension system observations (non-fatal)", exc_info=True)
+            try:
+                # 停用新的扩展回调，避免写回记忆时又触发模型调用。
+                from deerflow.extensions.notify import suspend_extension_system_observations
 
-        # ``asyncio.to_thread`` 取消只解开等待器。 后台任务继续运行。 将解析 + 冲+ 关闭作为一次自有的关闭操作， 寿命取消不能关闭飞行中写回或返回的后端，
-        # 而任何后台任务都是在直播。
-        await await_drained(
-            _shutdown_memory_backend(
-                retrieval_warm_finished=retrieval_warm_finished,
+                suspend_extension_system_observations()
+            except Exception:
+                logger.debug("Failed to suspend extension system observations (non-fatal)", exc_info=True)
+
+            # 取消异步等待不会停止工作线程。等待记忆写回和后端关闭全部结束，避免提前释放资源。
+            await await_drained(
+                _shutdown_memory_backend(
+                    retrieval_warm_finished=retrieval_warm_finished,
+                )
             )
-        )
 
     logger.info("Shutting down API Gateway")
 
@@ -1262,6 +1246,9 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
     # 求并将其写入响应起始头。 未加加加分，所以它没有一个
     # config.yaml 工作，不需要重启。
     # logging.enhance.enabled 仅决定该id是否被打印入日志记录。
+    from app.gateway.operations import OperationsMiddleware
+
+    app.add_middleware(OperationsMiddleware)
     app.add_middleware(TraceMiddleware)
 
     # Python 一次在网关app构建时的扩展负载。

@@ -19,6 +19,7 @@ import asyncio
 from pathlib import Path
 
 import pytest
+from _router_auth_helpers import make_authed_request
 
 from app.gateway.routers.agents import (
     AgentCreateRequest,
@@ -52,7 +53,7 @@ async def test_create_agent_does_not_block_event_loop(tmp_path: Path, monkeypatc
     monkeypatch.setattr("deerflow.config.paths._paths", None)
     load_agents_api_config_from_dict({"enabled": True})
     try:
-        response = await create_agent_endpoint(AgentCreateRequest(name="loop-make-agent", soul="You are a test agent."))
+        response = await create_agent_endpoint(AgentCreateRequest(name="loop-make-agent", soul="You are a test agent."), request=make_authed_request())
         assert response is not None
 
         user_id = get_effective_user_id()
@@ -69,13 +70,12 @@ async def test_delete_agent_does_not_block_event_loop(tmp_path: Path, monkeypatc
     load_agents_api_config_from_dict({"enabled": True})
     try:
         user_id = get_effective_user_id()
-        user_id = get_effective_user_id()
         # 试验侧播种(解析出。不循环进行)
         agent_dir = await asyncio.to_thread(get_paths().user_agent_dir, user_id, "loop-test-agent")
         await asyncio.to_thread(agent_dir.mkdir, parents=True, exist_ok=True)
         await asyncio.to_thread((agent_dir / "config.yaml").write_text, "name: loop-test-agent\n", encoding="utf-8")
 
-        await delete_agent("loop-test-agent")
+        await delete_agent("loop-test-agent", request=make_authed_request())
 
         assert not await asyncio.to_thread(agent_dir.exists)
     finally:
@@ -90,17 +90,17 @@ async def test_read_endpoints_do_not_block_event_loop(tmp_path: Path, monkeypatc
     monkeypatch.setattr("deerflow.config.paths._paths", None)
     load_agents_api_config_from_dict({"enabled": True})
     try:
-        await create_agent_endpoint(AgentCreateRequest(name="loop-read-agent", soul="You are a test agent."))
+        await create_agent_endpoint(AgentCreateRequest(name="loop-read-agent", soul="You are a test agent."), request=make_authed_request())
 
-        listed = await list_agents()
+        listed = await list_agents(request=make_authed_request())
         assert any(a.name == "loop-read-agent" for a in listed.agents)
 
-        got = await get_agent("loop-read-agent")
+        got = await get_agent("loop-read-agent", request=make_authed_request())
         assert got.name == "loop-read-agent"
 
-        check = await check_agent_name("loop-read-agent")
+        check = await check_agent_name("loop-read-agent", request=make_authed_request())
         assert check["available"] is False
-        assert (await check_agent_name("never-created-agent"))["available"] is True
+        assert (await check_agent_name("never-created-agent", request=make_authed_request()))["available"] is True
     finally:
         load_agents_api_config_from_dict({})
 
@@ -110,9 +110,9 @@ async def test_update_agent_does_not_block_event_loop(tmp_path: Path, monkeypatc
     monkeypatch.setattr("deerflow.config.paths._paths", None)
     load_agents_api_config_from_dict({"enabled": True})
     try:
-        await create_agent_endpoint(AgentCreateRequest(name="loop-update-agent", soul="Original soul"))
+        await create_agent_endpoint(AgentCreateRequest(name="loop-update-agent", soul="Original soul"), request=make_authed_request())
 
-        response = await update_agent("loop-update-agent", AgentUpdateRequest(description="Updated description"))
+        response = await update_agent("loop-update-agent", AgentUpdateRequest(description="Updated description"), request=make_authed_request())
 
         assert response.description == "Updated description"
     finally:
@@ -128,12 +128,12 @@ async def test_user_profile_endpoints_do_not_block_event_loop(tmp_path: Path, mo
     load_agents_api_config_from_dict({"enabled": True})
     try:
         # 缺少配置文件: 存在检查也不得被屏蔽。
-        assert (await get_user_profile()).content is None
+        assert (await get_user_profile(request=make_authed_request())).content is None
 
-        saved = await update_user_profile(UserProfileUpdateRequest(content="I prefer terse answers.\n"))
+        saved = await update_user_profile(UserProfileUpdateRequest(content="I prefer terse answers.\n"), request=make_authed_request())
         assert saved.content == "I prefer terse answers.\n"
 
-        assert (await get_user_profile()).content == "I prefer terse answers."
+        assert (await get_user_profile(request=make_authed_request())).content == "I prefer terse answers."
 
         # 测试侧检查( 解析已卸载。 未在回路上运行)
         user_md = await asyncio.to_thread(get_paths().user_md_file, get_effective_user_id())

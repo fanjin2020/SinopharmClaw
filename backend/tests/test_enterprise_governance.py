@@ -321,7 +321,14 @@ def test_release_gate():
     verify = run_path(str(Path(__file__).resolve().parents[2] / "deploy" / "verify_release.py"))["verify"]
     services = {name: dict(image=name + "@sha256:" + "1" * 64) for name in ["gateway", "frontend", "nginx", "redis"]}
     services["gateway"]["environment"] = dict(SC_PRODUCTION="1", SC_DATA_TARGETS='{"hr":["db.test:443"]}')
+    for name in ("gateway", "frontend"):
+        services[name].update(user="1000:1000", cap_drop=["ALL"], security_opt=["no-new-privileges:true"])
     assert not verify({"services": services})
+    services["frontend"]["user"] = "0:0"
+    services["gateway"]["environment"]["GATEWAY_ENABLE_DOCS"] = "true"
+    assert len(verify({"services": services})) == 2
+    services["frontend"]["user"] = "1000:1000"
+    services["gateway"]["environment"]["GATEWAY_ENABLE_DOCS"] = "false"
     services["gateway"]["image"] = "gateway:latest"
     services["redis"]["privileged"] = True
     services["gateway"]["environment"]["SC_DATA_TARGETS"] = "invalid"

@@ -52,8 +52,7 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 
         return bcrypt.checkpw(plain_password.encode("utf-8"), bcrypt_hash.encode("utf-8"))
     except ValueError:
-        # bcrypt 抬高 ValueError 对于不整形或腐败的散列物 e.g,无效盐).
-        # 失败时拒绝访问而不是崩溃请求。
+        # 哈希损坏或盐值无效时拒绝登录，避免向用户暴露底层异常。
         return False
 
 

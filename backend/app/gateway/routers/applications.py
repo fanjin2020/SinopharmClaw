@@ -3,7 +3,7 @@
 import asyncio
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app.gateway.applications import api_catalog, catalog, execute, service
 from app.gateway.applications.contracts import Advice, Application, Inspection, Knowledge, Source, Trial, Version
@@ -31,7 +31,7 @@ async def _run(operation, *, timeout_seconds=30):
     except (ValueError, database.DatabaseSourceError) as exc:
         message = str(exc) if type(exc) in (ValueError, database.DatabaseSourceError) and len(str(exc)) <= 90 else "请检查连接或字段配置"
         raise HTTPException(422, message) from None
-    except Exception:
+    except (OSError, SQLAlchemyError, TimeoutError, ImportError):
         # 驱动异常可能包含主机、连接串或响应文本，不能返回给客户端。
         raise HTTPException(422, "操作失败，请核查数据源、只读权限和配置版本。") from None
 

@@ -1,8 +1,8 @@
 ### Schema Migrations (`packages/harness/deerflow/persistence/migrations/`)
 
-DeerFlow's application tables (`runs`, `threads_meta`, `feedback`, `users`, `run_events`, plus the `channel_*` tables) are owned by alembic via a **hybrid bootstrap** strategy. LangGraph's checkpointer tables (`checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations`) live in the same database but are owned by LangGraph and excluded from alembic's view via `migrations/_env_filters.py::include_object`.
+Alembic 以混合方式管理应用表（runs、threads_meta、feedback、users、run_events、channel_*）。同库的 checkpoints、checkpoint_blobs、checkpoint_writes 和 checkpoint_migrations 由 LangGraph 管理，migrations/_env_filters.py 的 include_object 排除这些表。
 
-**Convention**: every ORM model change (new column, new table, new index) MUST ship as an alembic revision under `migrations/versions/`. The Gateway runs `alembic upgrade head` automatically on startup; routine production upgrades do not require manual Alembic commands. The audited offline recovery below is an exception for the out-of-tree incarnation revision. A new revision must always chain onto the current head — never insert one ahead of an already-shipped revision (re-parenting it): alembic only walks forward from a database's stamped revision, so every database already stamped at or past the insertion point treats the inserted revision as an applied ancestor and never executes it. Inserting `0023_run_change_seq` ahead of the shipped `0023_user_preferences` stranded those databases without the run-change clock schema until `0025_repair_run_change_seq` re-applied it (#5516).
+**迁移约定** 所有 ORM 新表、列和索引变动必须随附 migrations/versions/ 版本，冻结当期定义。网关启动执行 alembic upgrade head，常规升级无需手动操作。下文的树外会话修订只允许按审计流程离线恢复。新修订只能接在当前 head 后，严禁改写已发布依赖。Alembic 从记录版本向前执行，无法补跑后来插入的祖先版本。曾将 0023_run_change_seq 插到已发布的 0023_user_preferences 前，导致缺少运行变更时钟，直到 0025_repair_run_change_seq 才补齐（#5516）。
 
 **Hybrid bootstrap** (`persistence/bootstrap.py::bootstrap_schema`, invoked from `persistence/engine.py::init_engine`):
 

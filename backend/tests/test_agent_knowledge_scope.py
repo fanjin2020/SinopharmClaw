@@ -6,7 +6,7 @@ from uuid import uuid4
 import httpx
 import pytest
 import pytest_asyncio
-from _router_auth_helpers import make_authed_test_app
+from _router_auth_helpers import make_authed_request, make_authed_test_app
 from fastapi import HTTPException
 from langchain.tools import ToolRuntime
 from langchain_core.messages import HumanMessage
@@ -48,14 +48,14 @@ def agent_home(tmp_path, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_api_round_trip_preserve_replace_and_clear(agent_home):
-    created = await create_agent_endpoint(AgentCreateRequest(name="researcher", knowledge_scope=SCOPE))
+    created = await create_agent_endpoint(AgentCreateRequest(name="researcher", knowledge_scope=SCOPE), request=make_authed_request())
     assert canonicalize_knowledge_scope(created.knowledge_scope) == SCOPE
-    updated = await update_agent("researcher", AgentUpdateRequest(description="Updated"))
+    updated = await update_agent("researcher", AgentUpdateRequest(description="Updated"), request=make_authed_request())
     assert canonicalize_knowledge_scope(updated.knowledge_scope) == SCOPE
-    await update_agent("researcher", AgentUpdateRequest(knowledge_scope={"version": 1, "mode": "disabled"}))
-    assert canonicalize_knowledge_scope((await get_agent("researcher")).knowledge_scope) == {"version": 1, "mode": "disabled"}
-    await update_agent("researcher", AgentUpdateRequest(knowledge_scope=None))
-    assert (await get_agent("researcher")).knowledge_scope is None
+    await update_agent("researcher", AgentUpdateRequest(knowledge_scope={"version": 1, "mode": "disabled"}), request=make_authed_request())
+    assert canonicalize_knowledge_scope((await get_agent("researcher", request=make_authed_request())).knowledge_scope) == {"version": 1, "mode": "disabled"}
+    await update_agent("researcher", AgentUpdateRequest(knowledge_scope=None), request=make_authed_request())
+    assert (await get_agent("researcher", request=make_authed_request())).knowledge_scope is None
 
 
 @pytest.mark.parametrize("override", [None, {"version": 1, "mode": "all"}, {"version": 1, "mode": "disabled"}])
@@ -86,15 +86,15 @@ async def test_harness_setup_and_self_update_preserve_binding(agent_home):
     from deerflow.tools.builtins.setup_agent_tool import setup_agent
     from deerflow.tools.builtins.update_agent_tool import update_agent as update_tool
 
-    await create_agent_endpoint(AgentCreateRequest(name="researcher", knowledge_scope=SCOPE))
+    await create_agent_endpoint(AgentCreateRequest(name="researcher", knowledge_scope=SCOPE), request=make_authed_request())
     runtime = SimpleNamespace(context={"agent_name": "researcher", "user_id": get_effective_user_id()}, config={"configurable": {}}, tool_call_id="setup-1")
     result = setup_agent.func(soul="Updated soul", description="Rebootstrapped", runtime=runtime)
     assert "successfully" in result.update["messages"][0].content
-    assert canonicalize_knowledge_scope((await get_agent("researcher")).knowledge_scope) == SCOPE
-    assert (await get_agent("researcher")).description == "Rebootstrapped"
+    assert canonicalize_knowledge_scope((await get_agent("researcher", request=make_authed_request())).knowledge_scope) == SCOPE
+    assert (await get_agent("researcher", request=make_authed_request())).description == "Rebootstrapped"
     update_tool.func(description="Updated by agent", runtime=runtime)
-    assert canonicalize_knowledge_scope((await get_agent("researcher")).knowledge_scope) == SCOPE
-    assert (await get_agent("researcher")).description == "Updated by agent"
+    assert canonicalize_knowledge_scope((await get_agent("researcher", request=make_authed_request())).knowledge_scope) == SCOPE
+    assert (await get_agent("researcher", request=make_authed_request())).description == "Updated by agent"
 
 
 @pytest.mark.asyncio

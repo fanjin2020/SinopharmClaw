@@ -9,6 +9,7 @@ import {
   BillingPanel,
   CallDetail,
 } from "@/components/workspace/administration/billing-panel";
+import { OperationsPanel } from "@/components/workspace/administration/operations-panel";
 import {
   UsageGroups,
   type UsageView,
@@ -114,7 +115,12 @@ export default function TokenUsage() {
           按每次运行归集模型用量，时间为北京时间。历史记录未采集的登录地址和任职信息保留为空。模型未返回用量时，不能据此认定实际消耗为零。
         </p>
       </header>
-      {user?.system_role === "admin" && <BillingPanel viewer={user.id} />}
+      {user?.system_role === "admin" && (
+        <>
+          <OperationsPanel viewer={user.id} />
+          <BillingPanel viewer={user.id} />
+        </>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="bg-muted inline-flex rounded-lg p-1">
           {(

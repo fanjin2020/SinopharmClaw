@@ -1308,7 +1308,8 @@ export function mockLangGraphAPI(
         if (postData.metadata && typeof postData.metadata === "object") {
           body = body.filter((thread) =>
             Object.entries(postData.metadata ?? {}).every(
-              ([key, value]) => thread.metadata?.[key] === value,
+              ([key, value]) =>
+                (thread.metadata as Record<string, unknown>)[key] === value,
             ),
           );
         }

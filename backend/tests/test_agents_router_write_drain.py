@@ -16,6 +16,7 @@ import threading
 from pathlib import Path
 
 import pytest
+from _router_auth_helpers import make_authed_request
 
 from app.gateway.routers.agents import (
     AgentCreateRequest,
@@ -64,12 +65,12 @@ async def test_agent_persistent_writes_route_through_write_drain(_agent_env, mon
 
     monkeypatch.setattr(router, "run_drained_write", drained)
 
-    await create_agent_endpoint(AgentCreateRequest(name="planner", model="agent-model"))
-    await router.import_agent_package(router.AgentPackage(format="deerflow.custom-agent", version=1, agent={"name": "imported", "soul": "imported soul"}))
-    await update_agent("planner", AgentUpdateRequest(description="later"))
-    await get_agent("planner")
-    await update_user_profile(UserProfileUpdateRequest(content="prefs"))
-    await router.delete_agent("planner")
+    await create_agent_endpoint(AgentCreateRequest(name="planner", model="agent-model"), request=make_authed_request())
+    await router.import_agent_package(router.AgentPackage(format="deerflow.custom-agent", version=1, agent={"name": "imported", "soul": "imported soul"}), request=make_authed_request())
+    await update_agent("planner", AgentUpdateRequest(description="later"), request=make_authed_request())
+    await get_agent("planner", request=make_authed_request())
+    await update_user_profile(UserProfileUpdateRequest(content="prefs"), request=make_authed_request())
+    await router.delete_agent("planner", request=make_authed_request())
 
     assert calls == ["Create agent", "Create agent", "Update agent", "Update user profile", "Delete agent"]
 
@@ -93,7 +94,7 @@ async def test_agent_import_drains_started_store_write_across_repeated_cancellat
         version=1,
         agent={"name": "imported", "soul": "imported soul", "memory_enabled": False},
     )
-    task = asyncio.create_task(router.import_agent_package(package))
+    task = asyncio.create_task(router.import_agent_package(package, request=make_authed_request()))
     try:
         assert await asyncio.to_thread(started.wait, 5)
         task.cancel()
@@ -105,7 +106,7 @@ async def test_agent_import_drains_started_store_write_across_repeated_cancellat
         release.set()
         with pytest.raises(asyncio.CancelledError):
             await task
-        imported = await get_agent("imported")
+        imported = await get_agent("imported", request=make_authed_request())
         assert imported.soul == "imported soul"
         assert router.load_agent_config("imported", user_id=router.get_effective_user_id()).memory_enabled is False
     finally:
@@ -132,7 +133,7 @@ async def test_agent_creation_drains_store_write_across_repeated_cancellation(_a
     monkeypatch.setattr(store, "create", blocked_create)
     monkeypatch.setattr(router, "get_agent_store", lambda: store)
 
-    task = asyncio.create_task(create_agent_endpoint(AgentCreateRequest(name="planner", model="agent-model", soul="Keep working.")))
+    task = asyncio.create_task(create_agent_endpoint(AgentCreateRequest(name="planner", model="agent-model", soul="Keep working."), request=make_authed_request()))
     try:
         assert await asyncio.to_thread(started.wait, 5)
         task.cancel()
@@ -158,7 +159,7 @@ async def test_agent_creation_drains_store_write_across_repeated_cancellation(_a
 async def test_agent_update_drains_started_store_write_across_repeated_cancellation(_agent_env, monkeypatch):
     from app.gateway.routers import agents as router
 
-    await create_agent_endpoint(AgentCreateRequest(name="planner", model="agent-model"))
+    await create_agent_endpoint(AgentCreateRequest(name="planner", model="agent-model"), request=make_authed_request())
 
     started = threading.Event()
     release = threading.Event()
@@ -170,7 +171,7 @@ async def test_agent_update_drains_started_store_write_across_repeated_cancellat
 
     monkeypatch.setattr(router, "get_agent_store", lambda: BlockingStore())
 
-    task = asyncio.create_task(update_agent("planner", AgentUpdateRequest(description="later")))
+    task = asyncio.create_task(update_agent("planner", AgentUpdateRequest(description="later"), request=make_authed_request()))
     try:
         assert await asyncio.to_thread(started.wait, 5)
         task.cancel()
@@ -192,7 +193,7 @@ async def test_agent_update_drains_started_store_write_across_repeated_cancellat
 async def test_agent_update_logs_lost_worker_failure_after_cancellation(_agent_env, monkeypatch, caplog):
     from app.gateway.routers import agents as router
 
-    await create_agent_endpoint(AgentCreateRequest(name="planner", model="agent-model"))
+    await create_agent_endpoint(AgentCreateRequest(name="planner", model="agent-model"), request=make_authed_request())
 
     started = threading.Event()
     release = threading.Event()
@@ -206,7 +207,7 @@ async def test_agent_update_logs_lost_worker_failure_after_cancellation(_agent_e
     monkeypatch.setattr(router, "get_agent_store", lambda: FailingStore())
 
     with caplog.at_level(logging.ERROR, logger=router.__name__):
-        task = asyncio.create_task(update_agent("planner", AgentUpdateRequest(description="later")))
+        task = asyncio.create_task(update_agent("planner", AgentUpdateRequest(description="later"), request=make_authed_request()))
         try:
             assert await asyncio.to_thread(started.wait, 5)
             task.cancel()
@@ -254,7 +255,7 @@ async def test_queued_user_profile_write_runs_despite_cancellation(_agent_env, t
             await asyncio.sleep(0.05)
         assert blocker_started.is_set()
 
-        task = asyncio.create_task(update_user_profile(UserProfileUpdateRequest(content="saved-prefs")))
+        task = asyncio.create_task(update_user_profile(UserProfileUpdateRequest(content="saved-prefs"), request=make_authed_request()))
         await asyncio.sleep(0.1)  # 写入的字现在排入了阻断器后面
         task.cancel()
         await asyncio.sleep(0.1)

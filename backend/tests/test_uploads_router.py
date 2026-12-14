@@ -12,7 +12,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from _host_path_helpers import long_test_path
-from _router_auth_helpers import call_unwrapped, make_authed_test_app
+from _router_auth_helpers import call_unwrapped, make_authed_request, make_authed_test_app
 from fastapi import HTTPException, UploadFile
 from fastapi.testclient import TestClient
 
@@ -1318,7 +1318,7 @@ def test_upload_files_rejects_preexisting_symlink_destination(tmp_path):
         patch.object(uploads, "get_sandbox_provider", return_value=provider),
     ):
         file = UploadFile(filename="victim.txt", file=BytesIO(b"attacker upload"))
-        result = asyncio.run(uploads.upload_files("thread-local", files=[file]))
+        result = asyncio.run(uploads.upload_files("thread-local", files=[file], request=make_authed_request()))
 
     assert result.success is False
     assert result.files == []
@@ -1343,7 +1343,7 @@ def test_upload_files_rejects_dangling_symlink_destination(tmp_path):
         patch.object(uploads, "get_sandbox_provider", return_value=provider),
     ):
         file = UploadFile(filename="victim.txt", file=BytesIO(b"attacker upload"))
-        result = asyncio.run(uploads.upload_files("thread-local", files=[file]))
+        result = asyncio.run(uploads.upload_files("thread-local", files=[file], request=make_authed_request()))
 
     assert result.success is False
     assert result.files == []
@@ -1375,7 +1375,7 @@ def test_upload_files_never_writes_through_a_hardlinked_destination(tmp_path):
         patch.object(uploads, "get_sandbox_provider", return_value=provider),
     ):
         file = UploadFile(filename="victim.txt", file=BytesIO(b"attacker upload"))
-        result = asyncio.run(uploads.upload_files("thread-local", files=[file]))
+        result = asyncio.run(uploads.upload_files("thread-local", files=[file], request=make_authed_request()))
 
     assert result.success is True
     assert [file_info.filename for file_info in result.files] == ["victim_1.txt"]
@@ -1405,7 +1405,7 @@ def test_upload_files_unique_names_a_same_name_reupload(tmp_path):
         patch.object(uploads, "get_sandbox_provider", return_value=provider),
     ):
         file = UploadFile(filename="notes.txt", file=BytesIO(b"new upload"))
-        result = asyncio.run(uploads.upload_files("thread-local", files=[file]))
+        result = asyncio.run(uploads.upload_files("thread-local", files=[file], request=make_authed_request()))
 
     assert result.success is True
     assert [file_info.filename for file_info in result.files] == ["notes_1.txt"]

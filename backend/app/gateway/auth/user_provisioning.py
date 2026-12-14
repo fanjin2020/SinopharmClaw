@@ -88,10 +88,10 @@ async def get_or_provision_oidc_user(
             detail="Automatic account creation is disabled. Contact your administrator.",
         )
 
-    import os
+    from app.gateway.auth_disabled import is_explicit_production_environment
 
     # 生产首次登录仅登记待核验的普通用户，管理员身份由系统管理员显式授予。
-    role = "user" if os.getenv("SC_PRODUCTION") == "1" else _resolve_role(email, provider_config.admin_emails)
+    role = "user" if is_explicit_production_environment() else _resolve_role(email, provider_config.admin_emails)
     try:
         user = await local_provider.create_oauth_user(
             email=email,

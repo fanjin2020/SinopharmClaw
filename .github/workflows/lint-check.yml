@@ -2,7 +2,7 @@ name: Lint Check
 
 on:
   push:
-    branches: [ 'main', '*-dev' ]
+    branches: [ 'main', 'sinopharm', '*-dev' ]
   pull_request:
     branches: [ '*' ]
 
@@ -64,7 +64,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v7
         with:
-          # 必须与后端/ Dockerfile 的 UV_IMAGE 标签相匹配。 由后端/ 测试/ test_ci_uv_version_pin.py 粘接
+          # 与后端镜像使用同一版本，版本一致性由 test_ci_uv_version_pin.py 检查。
           version: "0.11.1"
 
       - name: Check uv.lock is in sync

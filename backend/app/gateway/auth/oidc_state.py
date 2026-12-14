@@ -7,6 +7,7 @@ compatible with multi-worker deployments without Redis.
 
 from __future__ import annotations
 
+import hmac
 import secrets
 import time
 
@@ -18,9 +19,9 @@ from app.gateway.auth.config import get_auth_config
 from app.gateway.csrf_middleware import is_secure_request
 
 OIDC_STATE_COOKIE_PREFIX = "sc_oidc_state_"
-# 兼容升级前已跳转至单点登录页面的用户，旧状态仍受原有五分钟时限约束。
+# 兼容旧 Cookie 名称。签名上下文变更前已发起的登录需重新发起。
 _LEGACY_STATE_COOKIE_PREFIX = "df_oidc_state_"
-OIDC_STATE_MAX_AGE = 300  # 5 minutes
+OIDC_STATE_MAX_AGE = 300  # 单点登录回调有效期为五分钟。
 OIDC_STATE_BYTES = 32
 OIDC_NONCE_BYTES = 16
 OIDC_CODE_VERIFIER_BYTES = 32
@@ -38,24 +39,30 @@ class OIDCStatePayload(BaseModel):
     issued_at: float = Field(default_factory=time.time, description="Unix timestamp of cookie creation")
 
 
+def _state_key() -> bytes:
+    """按用途派生回调专用签名密钥。轮换主密钥时，旧回调和登录会话同时失效。"""
+    root = get_auth_config().jwt_secret.encode("utf-8")
+    return hmac.digest(root, b"SinopharmClaw/oidc-state/v1", "sha256")
+
+
 def _sign_state_payload(payload: OIDCStatePayload) -> str:
-    """Sign the state payload with the JWT secret to prevent tampering."""
-    secret = get_auth_config().jwt_secret
+    """状态只用于本次登录回调，与会话令牌使用不同的签名密钥。"""
+    secret = _state_key()
     return jwt.encode(payload.model_dump(), secret, algorithm="HS256")
 
 
 def _verify_state_signed(signed: str, max_age: int = OIDC_STATE_MAX_AGE) -> OIDCStatePayload | None:
     """Verify a signed state payload and return it, or None if invalid/expired."""
-    secret = get_auth_config().jwt_secret
+    secret = _state_key()
     try:
         decoded = jwt.decode(signed, secret, algorithms=["HS256"])
         payload = OIDCStatePayload(**decoded)
-        if time.time() - payload.issued_at > max_age:
+        # 允许不同实例的时钟有少量偏差，拒绝异常的未来时间或非有限时间。
+        if not -30 <= time.time() - payload.issued_at <= max_age:
             return None
         return payload
     except (jwt.PyJWTError, ValidationError):
-        # 与我们的秘密签约但缺少所需声明的状态饼干不是服务器错误:
-        # 这是一种无法使用的状况，回调必须回答403而不是500。
+        # 无法核实来源或结构时交由登录回调拒绝本次请求。
         return None
 
 

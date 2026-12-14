@@ -20,6 +20,7 @@ import pytest
 import pytest_asyncio
 from fastapi import FastAPI, Request
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from support.run_schema import SNAPSHOT_TABLES
 
 from app.gateway.auth.models import User
 from app.gateway.authz import AuthContext
@@ -145,7 +146,7 @@ async def gateway(monkeypatch, tmp_path):
 
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'runs.db'}")
     async with engine.begin() as conn:
-        await conn.run_sync(lambda sync: Base.metadata.create_all(sync, tables=[RunRow.__table__, RunChangeClockRow.__table__]))
+        await conn.run_sync(lambda sync: Base.metadata.create_all(sync, tables=[RunRow.__table__, RunChangeClockRow.__table__, *SNAPSHOT_TABLES]))
     sf = async_sessionmaker(engine, expire_on_commit=False)
 
     app = FastAPI()

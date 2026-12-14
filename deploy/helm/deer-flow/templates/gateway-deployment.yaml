@@ -108,10 +108,14 @@ spec:
                   而下面的优雅-shutdown预算永远不会开始#6835. */}}
             - {{ if not .Values.provisioner.enabled }}export PROVISIONER_API_KEY="${PROVISIONER_API_KEY:-}" && {{ end }}cd backend && PYTHONPATH=. exec uv run --no-sync uvicorn app.gateway.app:app --host 0.0.0.0 --port 8001 --workers 1 --timeout-graceful-shutdown {{ .Values.gateway.uvicornGracefulShutdownSeconds | int }}
           env:
+            - name: GATEWAY_ENABLE_DOCS
+              value: "false"
             - name: SC_PRODUCTION
               value: {{ ternary "1" "0" .Values.production.enabled | quote }}
             - name: SC_DATA_TARGETS
               value: {{ if .Values.production.enabled }}{{ .Values.production.dataTargets | toJson | quote }}{{ else }}""{{ end }}
+            - name: SC_PAYROLL_DATASET
+              value: {{ .Values.production.payrollDataset | quote }}
             - name: SC_DM_TLS_VERIFIED
               value: {{ ternary "1" "0" .Values.production.dmTlsVerified | quote }}
             - name: CI

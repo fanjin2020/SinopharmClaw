@@ -1,4 +1,4 @@
 interface:
   display_name: "薪酬统计报告"
   short_description: "按公司权限复核模拟月薪、奖金、五险二金及个税，汇总应发与实发"
-  default_prompt: "请用 $payroll-report 生成我有权限查看的 2026 年模拟薪酬报告，单列年终奖并核对总额。"
+  default_prompt: "请用 $payroll-report 生成我有权限查看的 最近有数据年度的薪酬报告，单列年终奖并核对总额。"

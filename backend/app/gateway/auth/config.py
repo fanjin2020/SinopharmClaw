@@ -1,4 +1,4 @@
-"""Authentication configuration for DeerFlow."""
+"""国药云智登录会话与签名配置。"""
 
 import logging
 import os

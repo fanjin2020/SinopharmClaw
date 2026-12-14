@@ -3,6 +3,8 @@ production:
   enabled: false
   dataTargets: {}
   dmTlsVerified: false
+  # 仅在已核实的独立正式库中使用 official。
+  payrollDataset: simulated
   images: {}
 #
 # 复制到 my-values.yaml,编辑，并安装有:

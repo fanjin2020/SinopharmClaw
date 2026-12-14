@@ -1339,21 +1339,19 @@ export function parseUploadedFiles(content: string): FileInMessage[] {
     return [];
   }
 
-  // 解析文件列表格式: - 文件名( 大小)\n 路
-  // 径: /path/to/file 文件名本身可能
-  // 包含括号 e.g. “ pg”, 因此大小组以后
-  // 端的“ ( < 数字 > <unit>)” 来定
-  // 位， 而不是在第一个“ () ” 时停止文件名。
+  // 以末尾的容量和下一行的路径划分文件，文件名本身可以包含括号。
   const fileRegex =
     /- (.+)\s*\(([\d.]+\s*(?:B|KB|MB|GB|TB))\)\s*\n\s*Path:\s*([^\n]+)/gi;
   const files: FileInMessage[] = [];
   let fileMatch;
 
   while ((fileMatch = fileRegex.exec(uploadedFilesContent ?? "")) !== null) {
+    const [, name, size, path] = fileMatch;
+    if (!name || !size || !path) continue;
     files.push({
-      filename: fileMatch[1].trim(),
-      size: parseHumanReadableSize(fileMatch[2]),
-      path: fileMatch[3].trim(),
+      filename: name.trim(),
+      size: parseHumanReadableSize(size),
+      path: path.trim(),
     });
   }
 

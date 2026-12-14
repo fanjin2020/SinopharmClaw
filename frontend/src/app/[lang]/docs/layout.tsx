@@ -19,7 +19,13 @@ const i18n = [
   { locale: "zh", name: "中文" },
 ];
 
-export default async function DocLayout({ children, params }) {
+export default async function DocLayout({
+  children,
+  params,
+}: {
+  children: React.ReactNode;
+  params: Promise<{ lang: string }>;
+}) {
   const { lang } = await params;
   const locale = getLocaleByLang(lang);
   const pages = await getPageMap(`/${lang}`);

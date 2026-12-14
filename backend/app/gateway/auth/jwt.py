@@ -60,7 +60,5 @@ def decode_token(token: str) -> TokenPayload | TokenError:
     except jwt.InvalidSignatureError:
         return TokenError.INVALID_SIGNATURE
     except (jwt.PyJWTError, ValidationError):
-        # 一个与错误的主张 e.g 正确签名的代号。
-        # OIDC 状态饼干，它共享 jwt_secret
-        # 但没有子/exp)是错的，而不是服务器错误。
+        # 签名有效的其他令牌也可能缺少登录所需的身份与过期时间，统一按格式错误处理。
         return TokenError.MALFORMED

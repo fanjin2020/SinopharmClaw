@@ -37,6 +37,9 @@ class _FakeRepo:
         self.users = {str(u.id): u for u in users}
         self.updates: list[tuple[str, str]] = []
 
+    async def list_admin_page(self, manager, company, offset, limit):
+        return list(self.users.values())[offset : offset + limit]
+
     async def list_users(self) -> list[User]:
         return list(self.users.values())
 
@@ -723,3 +726,14 @@ def test_disabled_account_rejected_at_login_and_flagged_for_resolvers():
             asyncio.run(_run())
         finally:
             asyncio.run(close_engine())
+
+
+def test_admin_directory_is_bounded_and_stable(monkeypatch):
+    admin = _make_user(system_role="admin")
+    rows = [_make_user(email=f"reader{i}@example.com") for i in range(215)]
+    client = _make_client(monkeypatch, caller=admin, repo=_FakeRepo(rows))
+    first = client.get("/api/v1/admin/users").json()
+    second = client.get("/api/v1/admin/users?offset=200").json()
+    assert len(first) == 200
+    assert [u["id"] for u in first + second] == [str(row.id) for row in rows]
+    assert client.get("/api/v1/admin/users?limit=202").status_code == 422

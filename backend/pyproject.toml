@@ -6,27 +6,14 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "deerflow-harness",
-    # 直接依赖目的，尽管鹿流-怒气已经在以下方式拉出
-    # :app/gateway/ app.py 和app/gateway/
-    # services.py 自己进口公共合
-    # 同包(扩展主解析器，出处键设置了国道条 )。 这些
-    # 是应用层自己进口的包，其整体点为稳定的公共地表，所以
-    # 应用软件会宣布它们，而不是依靠绳索继续提供。
+    # 网关直接导入扩展接口，单独声明依赖以便跟踪升级。
     "deerflow-extension-api",
     "fastapi>=0.115.0",
     "httpx>=0.28.0",
     "websockets>=16.0,<17",
     "python-multipart>=0.0.31",
     "sse-starlette>=2.1.0",
-    # 直接依赖目的，尽管 FastAPI 已经将其拉入:
-    # app/gateway/ request_path.py 进口了私
-    # 家 `starlette._utils.get_route_path`,
-    # 因此,Auth和 CSRF 上游将 Starlette 的路由
-    # 器匹配的精确字符串分类。 私家进口是最安全的选择，因为它在启动时会响
-    # 亮地 ImportError,而不是在安全处静静地从调度器上漂来。
-    # 边界 — 但这确实意味着星际碰撞是一个与安全相关的变化。 宣布和将
-    # 其绑定在这里， 使这个碰撞在diff中可见。 测试/
-    # test_gateway_request_path.py 将协议本身钉入了针上。
+    # 网关直接调用 Starlette，锁定与 FastAPI 兼容的版本范围。
     "starlette>=1.3.1,<2",
     "uvicorn[standard]>=0.34.0",
     "lark-oapi>=1.4.0",
@@ -58,12 +45,10 @@ browser = ["deerflow-harness[browser]"]
 memory-zh = ["deerflow-harness[memory-zh]"]
 
 [dependency-groups]
-# 管理下的扩展包在此被添加到 `deerflow extensions install`.
-# 保持它们与开发工具的分离，让每个启动模式同步相同
-# 的被锁运行时设置，而不会将这些包推广到核心道具。
+# 安装托管扩展时由管理工具向此依赖组写入包名和版本。
 extensions = []
 dev = [
-    # 直接 SDK 在 Claude 提供方序列化试验中使用。
+    # Claude 集成直接使用 Anthropic 客户端。
     "anthropic>=0.97.0",
     "blockbuster>=1.5.26,<1.6",
     "hypothesis>=6.100,<7",
@@ -72,19 +57,14 @@ dev = [
     "pytest>=9.0.3",
     "pytest-asyncio>=1.3.0",
     "pytest-split>=0.11.0",
-    # 可选 POSIX 工作流程工人。 轮子:CPython 3.12 macOS /Linux x86_64;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-    # 其他 Python/ CPU 组合需要 C 编译器 + Python 头 (参见扩展 README.
+    # 工作流进程依赖 QuickJS，Windows 环境跳过此包。
     "quickjs==1.19.4; sys_platform != 'win32'",
     "ruff>=0.14.11",
-    # 单曲追踪器(也叫"去流-harness [monocle] extra)
-    # ;保存在dev组中，这样追踪测试就可以在不强制它到安装上的情况下导入。
+    # 开发时使用 Monocle 跟踪调用链。
     "monocle_apptrace>=0.8.8",
-    # redis是可选的运行时外加(deerflow-harness
-    # [redis]);将其钉入dev组，使流桥测试可以
-    # 始终导入/执行redis桥而无需被强制安装到生产安装上。
+    # 多进程运行的事件转发依赖 Redis，开发环境也需要覆盖该分支。
     "redis>=5.0.0",
-    # TUI 运行时dep(也被宣布为"出行-harness[tui] extra
-    # ");被保留在dev组中，因此可以在当地运行并测试终端站工作台 / 在 CI.
+    # 终端交互界面依赖 Textual。
     "textual>=0.80",
 ]
 
@@ -99,21 +79,8 @@ markers = [
 [tool.uv]
 index-url = "https://pypi.org/simple"
 default-groups = ["dev", "extensions"]
-# langgraph 1.2.9 的 DeltaChannel 引入 langgraph-sdk
-# 0.4.2，后者要求 websockets<16,>=14，导致版本
-# 从 16.0 降到 15.0.1。websockets 16 要求 Python
-# 3.10 及以上，本项目要求 3.12 及以上。SDK 使用
-# websockets.asyncio.client 和 websockets.exceptions。
-# 16相容),和 DeerFlow 从未使用 sdk 的 WebSocket 运输
-# (httpx/ SSE. DeerFlow ) 自己确实有一个直接消费者: 巴斯
-# 道 `app/channels/buzz.py` 进口了顶级 `websockets`
-# 包和通 `websockets.connect()`,在16.0中,Sdk
-# 使用的是相同的Ayncio客户端，在包根上再出行-所以它被同样的包根所覆盖。
-# 锁定原先使用的 websockets 16.0，以兼容消息渠道集
-# 成，包括 dingtalk-stream 和
-# python-telegram-bot。上游 langgraph-sdk 放宽限制后
-# 可移除此设置。openai[realtime] 与 slack-sdk
-# [optional] 也要求 websockets<16。
+# 网关消息通道按 websockets 16 的异步接口开发。该覆盖项优先于部分 SDK 的版本约束。
+# 更新锁文件前需验证消息渠道、实时 API 与 LangGraph 客户端能共同运行。
 override-dependencies = ["websockets==16.0"]
 
 [tool.uv.workspace]

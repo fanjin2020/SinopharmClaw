@@ -4,25 +4,32 @@ import json
 import os
 from urllib.parse import urlsplit
 
+from app.gateway.auth_disabled import is_explicit_production_environment
+
 
 def check_target(aid, cfg):
     host = cfg.get("host")
     port = cfg.get("port")
     if cfg.get("url"):
         url = urlsplit(cfg["url"])
+        if url.scheme != "https" or url.username is not None or url.password is not None or url.port == 0:
+            raise ValueError("在线来源必须使用 HTTPS，凭据单独配置")
         host, port = url.hostname, url.port or 443
     if not host or not port:
         raise ValueError("未配置目标地址")
     raw = os.getenv("SC_DATA_TARGETS", "")
-    production = os.getenv("SC_PRODUCTION") == "1"
-    if not raw and not production:
+    production = is_explicit_production_environment()
+    # 测试环境也默认按应用授权，只有显式启用的本地联调才允许省略清单。
+    if not raw and not production and os.getenv("SC_ALLOW_DEV_TARGETS") == "1":
         return
     try:
         policy = json.loads(raw)
+        if not isinstance(policy, dict):
+            raise ValueError
         targets = policy.get(aid, [])
         if not isinstance(targets, list) or f"{host.lower()}:{port}" not in targets:
             raise ValueError
-    except (ValueError, TypeError, AttributeError):
+    except (ValueError, TypeError):
         raise ValueError("该应用未获准连接此服务器和端口，请联系部署管理员") from None
     if production and cfg.get("tls") is False:
         raise ValueError("生产数据库连接必须校验证书并加密传输")

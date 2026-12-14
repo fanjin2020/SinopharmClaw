@@ -69,5 +69,7 @@ config.yaml.bak
 .gstack/
 .worktrees
 
-# 单管代理可观测跟踪输出( 本地文件导出器)
+# 本地跟踪数据和问题复现时的前后对照截图
+/pr-build/issue*-before.png
+/pr-build/issue*-after.png
 .monocle/

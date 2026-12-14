@@ -1,20 +1,16 @@
 ### Sandbox System (`packages/harness/deerflow/sandbox/`)
 
-Sandbox restore requires a thread ID, even forks.
+恢复沙箱（含分支）须有会话 ID。启动失败时保留原错误，关闭读端并终止、回收子进程。仅在 finally 关闭写端。
 
-On startup failure, close reads and kill/reap the child, preserving the error.
-Only `finally` closes write ends.
+Linux/macOS 上 LocalSandbox 非追加文本写入使用 _publish_file_revision 和共享原子字节发布器。检查写权限不截断，传完元数据再释放源描述符。保留符号链接映射，仅发布普通文件。替换前失败应清理暂存并保留旧文件。追加和其他平台就地写入。替换需父目录写权限和元数据权限，硬链接仍指向旧 inode。不保证并发写仲裁或断电恢复。测试见 tests/test_local_sandbox_atomic_writes.py。
 
-On Linux/macOS, LocalSandbox non-append text writes use `_publish_file_revision` and the shared atomic byte publisher. Check write access without truncation; retain the source descriptor through metadata transfer. Preserve symlink mapping; publish only regular files. Pre-replace failures retain the old file and clean staging. Append/other platforms write in place. Replacement needs parent-directory write and metadata permissions; hard-link aliases retain the old inode. No concurrent-writer arbitration or power-loss recovery. Tests: `tests/test_local_sandbox_atomic_writes.py`.
+PowerShell 映射用户数据和提供方路径时按引号上下文转义空格与元字符，保留通配符，不改 Bash/cmd 映射。保留跨平台字符串断言和 Windows 实测。公开 bash 工具工作目录前缀沿用 POSIX 引号，需 PowerShell 7（&&）且路径无单引号，映射不修复此前缀。
 
-PowerShell command mapping escapes host-path whitespace/metacharacters for the caller's quote context in both user-data and provider mappings. Preserve wildcards; Bash/cmd mapping stays unchanged. Keep portable string assertions alongside native Windows smoke tests. The public bash tool's existing POSIX-quoted cwd prefix requires PowerShell 7 (`&&`) and workspace paths without apostrophes; mapping does not repair that prefix.
+本地 grep 先排除非普通文件。读文件和扫描目录仅忽略 ENOENT、ENOTDIR、ELOOP、EISDIR、ESTALE（如支持）竞态。沙箱边界反向映射报错路径，含自定义挂载。权限错误须标出虚拟路径。
 
-Local `grep` skips non-regular entries before reading. File reads and directory scans propagate errors, except `ENOENT`/`ENOTDIR`/`ELOOP`/`EISDIR`/`ESTALE` races (`ESTALE` when available). Error filenames are reverse-resolved at the local sandbox boundary, including custom mounts; permission errors identify the virtual failing path.
+未映射虚拟父目录（如默认技能根）只查直接分类挂载，不读宿主杂项。共享搜索支持根锚定模式的相对前缀，多挂载共用上限并预读一个匹配。已映射根沿用原遍历。
 
-Unmapped virtual parents such as the default skills root search only direct
-category mounts, never incidental host files. Shared search helpers accept a
-relative prefix for root-anchored patterns; combine mounts under one result cap
-with one lookahead match. Mapped roots keep their existing walk. Explicit
+Explicit
 mounts bypass name ignores; descendants retain shared ignore rules. Warn with
 an unavailable or non-directory mount's container path and re-raise; never
 fall back to the host parent. Regression: `tests/test_local_sandbox_skill_search.py`.

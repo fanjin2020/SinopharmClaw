@@ -1,13 +1,10 @@
-# 后端 Dockerfile –多相相建相第1阶段(
-# builder):编译原生 Python 扩展，并配有相建必需
-# 第2阶段(dev):为dev容器保留工具链(在启动时uv
-# 同步) 第3阶段运行时:没有编译器工具链的清洁图像来生产
+# 从仓库根目录构建。开发阶段保留构建工具，生产阶段只复制运行所需的文件。
 
-# UV 源图像(覆盖无法到达的受限制网络 ghcr.io ).
+# 受限网络中可指定 uv 镜像，版本与持续集成配置保持一致。
 ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.11.1
 FROM ${UV_IMAGE} AS uv-source
 
-# ── 第一阶段构建器 ──
+# 准备 Python、系统依赖与编译工具。
 FROM python:3.12-slim-bookworm AS builder
 
 ARG NODE_MAJOR=22
@@ -15,17 +12,16 @@ ARG APT_MIRROR
 ARG UV_INDEX_URL
 ARG NPM_REGISTRY
 ARG LARK_CLI_NPM_VERSION=1.0.65
-# 可选额外安装 e.g.. "postgres" for PostgreSQL 支持。
-# 用法:多克建--build-arg UV_EXTRAS =后置，分出。.
+# 可选依赖组用空格或逗号分隔。
 ARG UV_EXTRAS
 
-# 可选重置受限网络的相机镜 e.g. APT_MIRROR = mirrors.aliyun.com
+# 仅在指定镜像时调整软件源地址。
 RUN if [ -n "${APT_MIRROR}" ]; then \
       sed -i "s|deb.debian.org|${APT_MIRROR}|g" /etc/apt/sources.list.d/debian.sources 2>/dev/null || true; \
       sed -i "s|deb.debian.org|${APT_MIRROR}|g" /etc/apt/sources.list 2>/dev/null || true; \
     fi
 
-# 安装建构工具+ Node.js (土建所需的建构-必要 Python 扩展)
+# 安装编译工具、中文字体和命令行集成所需的 Node.js。
 RUN apt-get update && apt-get install -y \
     curl \
     git \
@@ -40,25 +36,22 @@ RUN apt-get update && apt-get install -y \
     && apt-get install -y nodejs \
     && rm -rf /var/lib/apt/lists/*
 
-# 安装管理下的拉克集成所使用的官用拉克/费许 CLI.
+# 安装飞书集成所需的命令行工具。
 RUN if [ -n "${NPM_REGISTRY}" ]; then npm config set registry "${NPM_REGISTRY}"; fi \
     && npm install -g @larksuite/cli@${LARK_CLI_NPM_VERSION} \
     && lark-cli --version
 
-# 安装 uv( 源图像可压倒通过 UV_IMAGE 构建 arg)
+# 从固定版本镜像复制 uv 和 uvx。
 COPY --from=uv-source /uv /uvx /usr/local/bin/
 
-# 设定工作目录
+# 设置项目根目录。
 WORKDIR /app
 
-# 复制后端源代码
+# 后端源代码包含工作区内的本地依赖。
 COPY backend ./backend
 
-# 安装有缓存挂载 `redis` 的依赖性总是被安装的，因为
-# Docker Compose 默认了溪桥为 Redis
-# DEER_FLOW_STREAM_BRIDGE_REDIS_URL;
-# 它是其他地方的可选额外，如此瘦小的非多克安装不会拉出。
-# 当 UV_EXTRAS 设定(comma-或白空相隔)时，会安装可选的依赖性。
+# Compose 使用 Redis 转发事件，因此始终安装 redis 依赖组。
+# 校验其余依赖组名称，防止把构建参数解释成额外命令选项。
 RUN --mount=type=cache,target=/root/.cache/uv \
     sh -c 'cd backend && \
     set -f; \
@@ -74,37 +67,33 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     done; \
     UV_INDEX_URL=${UV_INDEX_URL:-https://pypi.org/simple} uv sync --locked --extra redis $extras_flags'
 
-# UTF -8 地语阻塞 UnicodeEncodeError 地语可能缺失
-# 地语配置而默认编码不存在的最小容器中中中/emoji内容上 UTF -8.
+# 统一使用 UTF-8 输出中文日志和报表。
 ENV LANG=C.UTF-8
 ENV LC_ALL=C.UTF-8
 ENV PYTHONIOENCODING=utf-8
 
-# QQ 第2阶段: Dev QQ 从构建器
-# 中保留编译器工具链，这样启动时间
-# `uv sync` 可以在开发容器中构建源发行。
+# 开发镜像保留编译环境。
 FROM builder AS dev
 
-# 安装 Docker CLI (用于DooD:允许通过主机启动沙箱集装箱 Docker 套接字)
+# 仅在部署方配置容器服务后，Docker 客户端才能管理沙箱。
 COPY --from=docker:cli /usr/local/bin/docker /usr/local/bin/docker
 
 EXPOSE 8001
 
-# exec: uv must replace sh as PID 1 or `docker stop`'s SIGTERM never reaches uvicorn (#6835).
+# 使用 exec 将停止信号传递给网关。
 CMD ["sh", "-c", "cd backend && PYTHONPATH=. exec uv run --no-sync uvicorn app.gateway.app:app --host 0.0.0.0 --port 8001"]
 
-# · 阶段3: 运行时 · 清洁图像，不作基本
-# 建设——缩小尺寸(~200 MB)和攻击地表。
+# 生产镜像使用与构建阶段相同的 Python 版本。
 FROM python:3.12-slim-bookworm
 
 ENV LANG=C.UTF-8
 ENV LC_ALL=C.UTF-8
 ENV PYTHONIOENCODING=utf-8
 
-# PDF 内嵌中文字体，下载后无需依赖阅读器字体。
+# 复制中文字体，供离线生成 PDF 使用。
 COPY --from=builder /usr/share/fonts/truetype/wqy/ /usr/share/fonts/truetype/wqy/
 
-# 复制 Node.js 运行时从构建器复制(为 MCP 服务器提供npx)
+# 复制运行命令行集成所需的 Node.js 文件。
 COPY --from=builder /usr/bin/node /usr/bin/node
 COPY --from=builder /usr/lib/node_modules /usr/lib/node_modules
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/bin/npm \
@@ -113,21 +102,26 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/bin/npm \
     && ln -s "../lib/node_modules/@larksuite/cli/${LARK_CLI_BIN#./}" /usr/bin/lark-cli \
     && lark-cli --version
 
-# 安装 Docker CLI (用于DooD:允许通过主机启动沙箱集装箱 Docker 套接字)
+# 提供沙箱客户端，默认不授予宿主机容器服务访问权。
 COPY --from=docker:cli /usr/local/bin/docker /usr/local/bin/docker
 
-# 安装 uv( 源图像可压倒通过 UV_IMAGE 构建 arg)
+# 运行时与构建阶段使用同一版本的 uv。
 COPY --from=uv-source /uv /uvx /usr/local/bin/
 
-# 设定工作目录
+# 设置项目根目录。
 WORKDIR /app
 
-# 从构建器复制预建的后端虚拟env
+# 复制源代码和已安装依赖的虚拟环境。
 COPY --from=builder /app/backend ./backend
 
-# 出道口网关 API.
+# 生产进程只写入运行目录。绑定挂载时，宿主机需给同一账号授予对应目录的读写权限。
+RUN groupadd --gid 1000 sc && useradd --create-home --uid 1000 --gid sc sc && \
+    install -d -o sc -g sc /app/backend/.deer-flow
+ENV HOME=/home/sc PYTHONDONTWRITEBYTECODE=1
+USER 1000:1000
+
+# 声明网关容器内的服务端口。
 EXPOSE 8001
 
-# 默认命令( 可以在嵌入器编程中覆盖)
-# exec: uv must replace sh as PID 1 or `docker stop`'s SIGTERM never reaches uvicorn (#6835).
+# 跳过启动时依赖同步，通过 exec 确保网关收到停止信号。
 CMD ["sh", "-c", "cd backend && PYTHONPATH=. exec uv run --no-sync uvicorn app.gateway.app:app --host 0.0.0.0 --port 8001"]

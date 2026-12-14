@@ -5,11 +5,16 @@ services:
     build: !reset null
     environment:
       SC_PRODUCTION: "1"
+      GATEWAY_ENABLE_DOCS: "false"
       SC_DATA_TARGETS: "${SC_DATA_TARGETS:?请提供应用目标列表}"
+    user: "1000:1000"
+    cap_drop: ["ALL"]
     security_opt: ["no-new-privileges:true"]
   frontend:
     image: "${SC_FRONTEND_IMAGE:?请提供前端镜像及摘要}"
     build: !reset null
+    user: "1000:1000"
+    cap_drop: ["ALL"]
     security_opt: ["no-new-privileges:true"]
   provisioner:
     image: "${SC_PROVISIONER_IMAGE:?请提供调度镜像及摘要}"

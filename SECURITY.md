@@ -1,12 +1,18 @@
-# Security Policy
+# 国药云智安全维护与报告
 
-## Supported Versions
+## 适用范围
 
-As deer-flow doesn't provide an official release yet, please use the latest version to receive security updates.
-Currently, we have two branches to maintain:
-* main branch for deer-flow 2.x
-* main-1.x branch for deer-flow 1.x
+维护对象为本仓库主分支和部署单位登记的在用版本。上游项目有独立的发布和维护安排。上线台账应保存提交号、镜像摘要、数据库迁移版本、责任人和回退版本。
 
-## Reporting a Vulnerability
+## 发现异常时
 
-Please go to https://github.com/bytedance/deer-flow/security to report the vulnerability you find.
+1. 通过部署单位已批准的内部安全工单或值班渠道报送系统管理员和安全负责人。未指定接收人时先由项目负责人指定。不要把报告、日志、凭据或业务样本发布到公开讨论区。
+2. 提供发现时间、环境、版本、受影响功能、角色及预期范围。示例使用合成账号和脱敏结果，保留必要的请求追踪编号。员工信息、工资明细、会话正文、令牌和密钥不得直接附入工单。
+3. 怀疑越权或泄漏时，值班人员先按应急流程限制受影响入口、保存受控证据并通知数据负责人。由授权人员执行密钥轮换与会话失效处理，核实后再恢复服务。
+4. 修复人提交影响范围、变更、回归结果和回滚步骤。由另一位评审人核查跨公司、撤权和历史导出场景。上线后由运维记录复测结果和关闭时间。
+
+## 账号和数据留存
+
+停用账号后收回访问权限。删除账号或移除员工绑定不能作为删除人员主档、薪酬、审计和计费凭证的依据。部署单位应在上线前确定分类留存期限、归档位置、读取权限、备份过期处理和到期删除审批。处于调查或依法保留中的记录应按单位流程单独处理。
+
+详见[生产配置与恢复演练](docs/enterprise-remediation-20261214.md)。文档中的样例不包含真实联系方式或生产凭据。

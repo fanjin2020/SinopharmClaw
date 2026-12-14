@@ -1,0 +1,179 @@
+"""只使用临时文件验证备份、恢复、权限隔离与运行统计。"""
+
+import base64
+import os
+import sqlite3
+from contextlib import closing
+
+import pytest
+from cryptography.exceptions import InvalidTag
+
+
+def test_encrypted_backup_and_recovery(tmp_path, monkeypatch):
+    from scripts.secure_sqlite_backup import backup, restore, verify
+
+    source, vault, recovered = [tmp_path / name for name in ("source.db", "nightly.scb", "restored.db")]
+    monkeypatch.delenv("SC_BACKUP_KEY", raising=False)
+    with closing(sqlite3.connect(source)) as db:
+        db.execute("PRAGMA journal_mode=WAL")
+        db.execute("CREATE TABLE payslip(id INTEGER PRIMARY KEY, label TEXT, cents INTEGER)")
+        db.execute("INSERT INTO payslip VALUES(1, 'private-fixture', 12345)")
+        db.commit()
+        with pytest.raises(ValueError):
+            backup(source, vault)
+        assert not vault.exists()
+        key = base64.urlsafe_b64encode(os.urandom(32)).decode()
+        monkeypatch.setenv("SC_BACKUP_KEY", key)
+        backup(source, vault)
+        assert b"private-fixture" not in vault.read_bytes()
+        verify(vault)
+        restore(vault, recovered)
+        with pytest.raises(FileExistsError):
+            restore(vault, source)
+        with pytest.raises(FileExistsError):
+            backup(source, vault)
+    with closing(sqlite3.connect(recovered)) as db:
+        assert db.execute("SELECT cents FROM payslip").fetchall() == [(12345,)]
+    wrong = tmp_path / "wrong.db"
+    monkeypatch.setenv("SC_BACKUP_KEY", base64.urlsafe_b64encode(os.urandom(32)).decode())
+    with pytest.raises(InvalidTag):
+        restore(vault, wrong)
+    monkeypatch.setenv("SC_BACKUP_KEY", key)
+    damaged = bytearray(vault.read_bytes())
+    damaged[-1] ^= 1
+    vault.write_bytes(damaged)
+    with pytest.raises(InvalidTag):
+        restore(vault, wrong)
+    assert not wrong.exists()
+
+
+def test_window_alert_and_expiry(caplog):
+    from app.gateway.operations import RequestWindow
+
+    window = RequestWindow()
+    for index in range(20):
+        window.finish(100, 503 if index < 2 else 200, 50)
+    snapshot = window.snapshot(100)
+    assert snapshot["requests"] == 20 and snapshot["errors"] == 2
+    assert snapshot["p95_ms"] == 50 and snapshot["alerts"] == ["错误率过高"]
+    assert "错误率过高" in caplog.text
+    assert window.snapshot(401)["requests"] == 0
+    assert not window.snapshot(401)["alerts"]
+
+
+@pytest.mark.asyncio
+async def test_metrics_do_not_collect_urls_or_request_content():
+    from app.gateway.operations import OperationsMiddleware, RequestWindow
+
+    async def endpoint(scope, receive, send):
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b"private-answer"})
+
+    async def send(event):
+        pass
+
+    window = RequestWindow()
+    middleware = OperationsMiddleware(endpoint, window=window)
+    await middleware({"type": "http", "path": "/private-name", "query_string": b"private-token"}, None, send)
+    snapshot = window.snapshot()
+    assert snapshot["requests"] == 1 and snapshot["active"] == 0
+    assert "private" not in str(snapshot)
+
+
+@pytest.mark.asyncio
+async def test_inflight_under_concurrent_requests():
+    import asyncio
+
+    from app.gateway.operations import OperationsMiddleware, RequestWindow
+
+    release = asyncio.Event()
+    ready = asyncio.Event()
+    window = RequestWindow()
+
+    async def serve(scope, receive, send):
+        if window.snapshot()["active"] == 32:
+            ready.set()
+        await release.wait()
+        await send({"type": "http.response.start", "status": 200})
+
+    async def send(event):
+        pass
+
+    middleware = OperationsMiddleware(serve, window)
+    jobs = [asyncio.create_task(middleware({"type": "http", "path": "/test"}, None, send)) for _ in range(32)]
+    try:
+        await asyncio.wait_for(ready.wait(), timeout=5)
+        assert window.snapshot()["active"] == len(jobs)
+    finally:
+        release.set()
+        await asyncio.gather(*jobs)
+    result = window.snapshot()
+    assert result["requests"] == result["samples"] == len(jobs)
+    assert result["active"] == result["errors"] == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("role", "source", "status"),
+    [
+        ("admin", "session", 200),
+        ("regional_admin", "session", 403),
+        ("user", "session", 403),
+        ("admin", "pat", 403),
+    ],
+)
+async def test_metrics_require_interactive_system_administrator(role, source, status):
+    from types import SimpleNamespace
+
+    from fastapi import FastAPI
+    from httpx import ASGITransport, AsyncClient
+
+    from app.gateway.routers.management import router
+
+    app = FastAPI()
+    app.include_router(router)
+
+    @app.middleware("http")
+    async def signed_session(request, call_next):
+        request.state.user = SimpleNamespace(id="test-account", system_role=role, disabled=False)
+        request.state.auth_source = source
+        return await call_next(request)
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.get("/api/v1/admin/operations/metrics")
+    assert response.status_code == status
+    if status == 200:
+        assert "no-store" in response.headers["cache-control"]
+        assert "test-account" not in response.text
+        assert {"p95_ms", "samples", "requests", "errors", "alerts"} <= response.json().keys()
+
+
+def test_multiblock_backup_and_journal_conflict(tmp_path, monkeypatch):
+    from scripts.secure_sqlite_backup import BLOCK, backup, restore, verify
+
+    source, archive, copy = (tmp_path / name for name in ("large.db", "copy.scb", "new.db"))
+    staging = tmp_path / "staging"
+    staging.mkdir()
+    monkeypatch.setenv("SC_BACKUP_STAGING", str(staging))
+    monkeypatch.setenv("SC_BACKUP_KEY", base64.urlsafe_b64encode(os.urandom(32)).decode())
+    data = os.urandom(BLOCK + 65)
+    with closing(sqlite3.connect(source)) as db:
+        db.execute("CREATE TABLE data (content BLOB)")
+        db.execute("INSERT INTO data VALUES (?)", (data,))
+        db.commit()
+    backup(source, archive)
+    verify(archive)
+    wal = tmp_path / "new.db-wal"
+    wal.touch()
+    with pytest.raises(FileExistsError):
+        restore(archive, copy)
+    assert not copy.exists()
+    wal.unlink()
+    restore(archive, copy)
+    with closing(sqlite3.connect(copy)) as db:
+        assert db.execute("SELECT content FROM data").fetchone()[0] == data
+    short = tmp_path / "short.scb"
+    short.write_bytes(archive.read_bytes()[:-1])
+    with pytest.raises(ValueError):
+        verify(short)
+    assert not list(staging.iterdir())

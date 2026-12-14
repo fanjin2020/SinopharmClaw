@@ -61,12 +61,15 @@ async def read_employee_profile(connection, records, uid, section: str, today: d
         result = {"所在部门": me["department_name"], "同部门在职同事（不含本人）": f"{count} 人", "部门有效主职总人数（含本人）": f"{count + 1} 人"}
     if section == "pay":
         # 仅供已校验薪资角色的本人月度查询。没有接受其他员工标识的参数，不向模型提供工资行。
+        from app.gateway.data_sources.payroll import dataset_name
+
+        source = dataset_name()
         salary = payroll_records.c
         query = select(salary.pay_kind, salary.gross, salary.net).where(salary.record_id == me["record_id"], salary.pay_month == month).order_by(salary.pay_kind.desc())
         amounts = (await connection.execute(query)).all()
         if not amounts:
-            return {"error": f"{month} 没有本人的模拟薪酬记录。"}
-        result = {"模拟薪酬月份": str(month)}
+            return {"error": f"{month} 没有本人的{source}记录。"}
+        result = {f"{source}月份": str(month)}
         for kind, gross, net in amounts:
             label = "年终奖" if kind == "bonus" else "常规工资"
             result[label] = f"应发 {Decimal(gross) / 100:,.2f} 元，实发 {Decimal(net) / 100:,.2f} 元"

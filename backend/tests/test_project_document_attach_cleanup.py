@@ -14,15 +14,14 @@ import asyncio
 from typing import Any
 
 import pytest
+from _router_auth_helpers import make_authed_request
 from fastapi import HTTPException
 
 from app.gateway.routers import project_documents as mod
 
 
-class _Request:
-    """Minimal request stand-in; the permission decorators honor this bypass."""
-
-    _deerflow_test_bypass_auth = True
+def _request():
+    return make_authed_request(permissions=["projects:write", "threads:read", "threads:write"])
 
 
 class _StagedPath:
@@ -103,7 +102,7 @@ def _call_endpoint() -> Any:
         project_id="p1",
         document_id="d1",
         thread_id="t1",
-        request=_Request(),
+        request=_request(),
         config=object(),
     )
 
@@ -185,7 +184,7 @@ def test_empty_upload_rejection_survives_a_failing_staging_removal(
         asyncio.run(
             mod.upload_project_document(
                 project_id="p1",
-                request=_Request(),
+                request=_request(),
                 response=object(),
                 file=object(),
                 name="report.txt",
@@ -221,7 +220,7 @@ def test_empty_promotion_rejection_survives_a_failing_staging_removal(
             mod.promote_thread_file_to_shelf(
                 project_id="p1",
                 body=body,
-                request=_Request(),
+                request=_request(),
                 response=object(),
                 config=object(),
             )

@@ -27,6 +27,25 @@ describe("admin user management client", () => {
     globalThis.fetch = originalFetch;
   });
 
+  test("授权选择器保留下一页账号，显式分页只读取当前页", async () => {
+    const rows = Array.from({ length: 201 }, (_, i) => ({
+      id: String(i),
+      email: "u" + i + "@example.com",
+      system_role: "user",
+      needs_setup: false,
+      oauth_provider: null,
+    }));
+    const mock = rs.fn(async (url: string) =>
+      jsonResponse(
+        url.includes("offset=200") ? rows.slice(200) : rows.slice(0, 200),
+      ),
+    );
+    globalThis.fetch = mock as unknown as typeof globalThis.fetch;
+    expect(await loadAdminUsers()).toHaveLength(201);
+    expect(await loadAdminUsers(undefined, "?limit=200")).toHaveLength(200);
+    expect(mock).toHaveBeenCalledTimes(3);
+  });
+
   test("loadAdminUsers requests the admin list endpoint", async () => {
     const fetchSpy = rs.fn(async () =>
       jsonResponse([

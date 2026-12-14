@@ -1,9 +1,104 @@
 """新增治理、授权追溯、智能体版本和成本台账，不改写存量用户及薪酬。"""
 
+from datetime import UTC, datetime
+from uuid import uuid4
+
 import sqlalchemy as sa
 from alembic import op
 
-from deerflow.persistence.governance import TABLES, results
+# 本修订只引用当时的表结构，后续业务模型变更不影响旧库升级。
+metadata = sa.MetaData()
+
+
+def now():
+    return datetime.now(UTC)
+
+
+def identity():
+    return sa.Column("id", sa.String(36), primary_key=True, default=lambda: str(uuid4()))
+
+
+def created():
+    return sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, default=now)
+
+
+audit_events = sa.Table(
+    "sc_audit_events",
+    metadata,
+    identity(),
+    created(),
+    sa.Column("actor", sa.String(64), nullable=False),
+    sa.Column("action", sa.String(64), nullable=False),
+    sa.Column("target", sa.String(128), nullable=False),
+    sa.Column("changes", sa.JSON, nullable=False),
+    sa.Index("ix_sc_audit_time", "created_at", "id"),
+    sa.Index("ix_sc_audit_target", "target", "created_at"),
+)
+
+versions = sa.Table(
+    "sc_agent_versions",
+    metadata,
+    identity(),
+    created(),
+    sa.Column("agent_id", sa.String(64), nullable=False, index=True),
+    sa.Column("actor", sa.String(64), nullable=False),
+    sa.Column("status", sa.String(20), nullable=False),
+    sa.Column("snapshot", sa.JSON, nullable=False),
+    sa.Column("base_version", sa.String(64), nullable=False),
+)
+
+policies = sa.Table("sc_policy_versions", metadata, sa.Column("key", sa.String(144), primary_key=True), sa.Column("revision", sa.Integer, nullable=False))
+
+results = sa.Table(
+    "sc_result_scopes",
+    metadata,
+    sa.Column("run_id", sa.String(64), primary_key=True),
+    created(),
+    sa.Column("thread_id", sa.String(255), nullable=False, index=True),
+    sa.Column("user_id", sa.String(64), nullable=False, index=True),
+    sa.Column("app_id", sa.String(36), nullable=False),
+    sa.Column("agent", sa.String(255), nullable=False),
+    sa.Column("scope", sa.JSON, nullable=False),
+)
+
+# 每个角色仅继承授权当时确认的列及用途。新发布的列不扩展原许可。
+fields = sa.Table(
+    "sc_role_fields",
+    metadata,
+    sa.Column("role_id", sa.String(36), primary_key=True),
+    sa.Column("source_id", sa.String(36), primary_key=True),
+    sa.Column("table_key", sa.String(255), primary_key=True),
+    sa.Column("permissions", sa.JSON, nullable=False),
+)
+
+prices = sa.Table(
+    "sc_model_prices",
+    metadata,
+    identity(),
+    created(),
+    sa.Column("model", sa.String(256), nullable=False),
+    sa.Column("month", sa.String(7), nullable=False),
+    sa.Column("input_rate", sa.Numeric(20, 8), nullable=False),
+    sa.Column("output_rate", sa.Numeric(20, 8), nullable=False),
+    sa.Column("cache_rate", sa.Numeric(20, 8), nullable=False),
+    sa.UniqueConstraint("model", "month", name="uq_sc_price"),
+)
+
+statements = sa.Table("sc_billing_statements", metadata, sa.Column("month", sa.String(7), primary_key=True), created(), sa.Column("actor", sa.String(64), nullable=False), sa.Column("summary", sa.JSON, nullable=False))
+
+calls = sa.Table(
+    "sc_model_calls",
+    metadata,
+    sa.Column("id", sa.String(64), primary_key=True),
+    created(),
+    sa.Column("run_id", sa.String(64), nullable=False, index=True),
+    sa.Column("model", sa.String(256), nullable=False),
+    sa.Column("input_tokens", sa.BigInteger, nullable=False),
+    sa.Column("output_tokens", sa.BigInteger, nullable=False),
+    sa.Column("cache_tokens", sa.BigInteger, nullable=False),
+)
+
+TABLES = (audit_events, versions, policies, results, fields, prices, statements, calls)
 
 revision = "0061_enterprise_controls"
 down_revision = "0060_role_scope"

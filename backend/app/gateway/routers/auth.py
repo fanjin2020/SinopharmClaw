@@ -36,6 +36,7 @@ from app.gateway.auth.pat import PAT_MAX_NAME_LENGTH
 from app.gateway.auth.session_cookie import ACCESS_TOKEN_COOKIE_NAME, SESSION_PERSISTENCE_COOKIE_NAME, set_session_cookie
 from app.gateway.auth.session_cookie_state import SKIP_AUTH_CSRF_COOKIE_STATE_ATTR
 from app.gateway.auth.user_provisioning import get_or_provision_oidc_user
+from app.gateway.auth_disabled import is_explicit_production_environment
 from app.gateway.csrf_middleware import CSRF_COOKIE_NAME, _request_origin, auth_csrf_cookie_settings, generate_csrf_token, is_secure_request
 from app.gateway.deps import get_current_user_from_request, get_local_provider
 from app.gateway.sensitive_input import SensitiveInputRoute
@@ -465,7 +466,7 @@ def _local_registration_enabled() -> bool:
     """默认关闭本地自助注册。显式开启时仍只创建普通账号，不授予企业数据权限。"""
     from deerflow.config.app_config import get_app_config
 
-    if os.getenv("SC_PRODUCTION") == "1":
+    if is_explicit_production_environment():
         return False
     try:
         return get_app_config().auth.local.allow_registration
@@ -1112,7 +1113,7 @@ async def oauth_callback(
     user = result["user"]
 
     # 生产单点登录只认可管理员已核验的当前主职，未匹配账号留在用户管理待绑定。
-    if os.getenv("SC_PRODUCTION") == "1":
+    if is_explicit_production_environment():
         from app.gateway.data_sources import database
         from deerflow.persistence.organization.employment import verified_employee
 

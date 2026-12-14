@@ -37,6 +37,7 @@ export function AudienceEditor({
   });
   const [company, setCompany] = useState("");
   const [filter, setFilter] = useState("");
+  const [page, setPage] = useState(0);
   const [assigned, setAssigned] = useState(false);
   const people = new Set(value.user_ids),
     companies = new Set(value.company_ids ?? []);
@@ -68,6 +69,9 @@ export function AudienceEditor({
     else companies.add(id);
     onChange({ ...value, company_ids: [...companies] });
   }
+  const pageSize = 50;
+  const lastPage = Math.max(0, Math.ceil(visible.length / pageSize) - 1);
+  const current = Math.min(page, lastPage);
   const admins = visible.filter(
     (r) =>
       !r.disabled &&
@@ -93,7 +97,10 @@ export function AudienceEditor({
           <CompanyTree
             units={directory.data?.units ?? []}
             selected={company}
-            onSelect={setCompany}
+            onSelect={(id) => {
+              setCompany(id);
+              setPage(0);
+            }}
           />
         </div>
         <div className="min-w-0 space-y-2">
@@ -115,7 +122,10 @@ export function AudienceEditor({
             type="search"
             aria-label={searchLabel}
             value={filter}
-            onChange={(e) => setFilter(e.target.value)}
+            onChange={(e) => {
+              setFilter(e.target.value);
+              setPage(0);
+            }}
             placeholder="搜索邮箱、姓名或工号"
           />
           <div className="flex flex-wrap items-center gap-1">
@@ -163,7 +173,10 @@ export function AudienceEditor({
               <input
                 type="checkbox"
                 checked={assigned}
-                onChange={(e) => setAssigned(e.target.checked)}
+                onChange={(e) => {
+                  setAssigned(e.target.checked);
+                  setPage(0);
+                }}
               />
               仅看已选
             </label>
@@ -178,42 +191,70 @@ export function AudienceEditor({
             ) : visible.length === 0 ? (
               <p className="text-muted-foreground p-4">暂无匹配账号</p>
             ) : (
-              visible.map((row) => {
-                const b = directory.data?.accounts[row.id];
-                return (
-                  <label
-                    key={row.id}
-                    className="hover:bg-muted flex cursor-pointer items-center gap-3 border-b p-2.5 last:border-0"
-                  >
-                    <input
-                      type="checkbox"
-                      aria-label={row.email}
-                      checked={people.has(row.id)}
-                      disabled={row.disabled && !people.has(row.id)}
-                      onChange={(e) => change([row.id], e.target.checked)}
-                    />
-                    <span className="min-w-0 flex-1 break-all">
-                      {b && "psnname" in b && (
-                        <strong className="mr-2 font-medium">
-                          {b.psnname}
-                        </strong>
-                      )}
-                      {row.email}
-                    </span>
-                    <span className="text-muted-foreground shrink-0 text-xs">
-                      {row.disabled
-                        ? "已停用"
-                        : row.system_role === "admin"
-                          ? "系统管理员"
-                          : row.system_role === "regional_admin"
-                            ? "分级管理员"
-                            : "普通用户"}
-                    </span>
-                  </label>
-                );
-              })
+              visible
+                .slice(current * pageSize, (current + 1) * pageSize)
+                .map((row) => {
+                  const b = directory.data?.accounts[row.id];
+                  return (
+                    <label
+                      key={row.id}
+                      className="hover:bg-muted flex cursor-pointer items-center gap-3 border-b p-2.5 last:border-0"
+                    >
+                      <input
+                        type="checkbox"
+                        aria-label={row.email}
+                        checked={people.has(row.id)}
+                        disabled={row.disabled && !people.has(row.id)}
+                        onChange={(e) => change([row.id], e.target.checked)}
+                      />
+                      <span className="min-w-0 flex-1 break-all">
+                        {b && "psnname" in b && (
+                          <strong className="mr-2 font-medium">
+                            {b.psnname}
+                          </strong>
+                        )}
+                        {row.email}
+                      </span>
+                      <span className="text-muted-foreground shrink-0 text-xs">
+                        {row.disabled
+                          ? "已停用"
+                          : row.system_role === "admin"
+                            ? "系统管理员"
+                            : row.system_role === "regional_admin"
+                              ? "分级管理员"
+                              : "普通用户"}
+                      </span>
+                    </label>
+                  );
+                })
             )}
           </div>
+          {lastPage > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!current}
+                onClick={() => setPage(current - 1)}
+              >
+                上一页
+              </Button>
+              <span>
+                第 {current + 1} / {lastPage + 1} 页，批量操作覆盖筛选的{" "}
+                {visible.length} 个账号
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={current === lastPage}
+                onClick={() => setPage(current + 1)}
+              >
+                下一页
+              </Button>
+            </div>
+          )}
         </div>
       </div>
       {companies.size > 0 && (

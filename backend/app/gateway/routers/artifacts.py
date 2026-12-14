@@ -186,9 +186,8 @@ def _build_content_disposition(disposition_type: str, filename: str) -> str:
 
 
 def _build_attachment_headers(filename: str, extra_headers: dict[str, str] | None = None) -> dict[str, str]:
-    # nosniff:一个已宣布的二进制/文件类型绝不应被重新
-    # 解释为 HTML ——未发包后运输级别保证 PDF 预览。
-    headers = {"Content-Disposition": _build_content_disposition("attachment", filename), "X-Content-Type-Options": "nosniff"}
+    # 禁止浏览器猜测文件类型，并避免共享设备复用撤权前的业务响应。
+    headers = {"Cache-Control": "private, no-store", "Content-Disposition": _build_content_disposition("attachment", filename), "X-Content-Type-Options": "nosniff"}
     if extra_headers:
         headers.update(extra_headers)
     return headers
@@ -428,15 +427,13 @@ async def get_artifact(thread_id: ThreadId, path: str, request: Request, downloa
         - Download file: `/api/threads/abc123/artifacts/mnt/user-data/outputs/data.csv?download=true`
         - Active web content such as `.html`, `.xhtml`, `.svg`, and `.xml` artifacts is always downloaded
     """
-    # 受信任的内部调用方可以通过所有者-用户-代号头(只有在内部令牌验证后才能被尊重)代表会话的所有人行事。
-    # 头部携带原始平台所有者ID,同时运行 make_safe_user_id 桶下存储文件( 通道文件管道的同同常化和记忆路由适用),因此解析使用已常态化的id. 浏览器/ API
-    # 呼叫器在此得到 None 并倒回有效用户。
+    # 只有通过内部身份验证的请求可以指定文件所属账号。
     raw_owner_user_id = get_trusted_internal_owner_user_id(request)
     owner_user_id = make_safe_user_id(raw_owner_user_id) if raw_owner_user_id else None
 
-    # 请检查date=中的日期值 (帮助).skill archive e.g., xxx.skill / SKILL.md 内存文件请求
+    # 技能压缩包中的文件按归档条目读取。
     if ".skill/" in path:
-        # 将路径分拆为 “. skill/ ”, 以获取 ZIP 文件路径和内部路径
+        # 按技能包后缀分隔归档文件名和内部路径。
         skill_marker = ".skill/"
         marker_pos = path.find(skill_marker)
         skill_file_path = path[: marker_pos + len(".skill")]  # 例如 “mnt/user-data/outputs/my-skill.skill”
@@ -444,11 +441,11 @@ async def get_artifact(thread_id: ThreadId, path: str, request: Request, downloa
 
         actual_skill_path = await asyncio.to_thread(resolve_thread_virtual_path, thread_id, skill_file_path, user_id=owner_user_id)
 
-        # 卸下Stat探测器+ ZIP 开口/取出+ MIME 嗅觉(阻塞文件系统 I/O.
+        # 文件探测和压缩包解压放到工作线程中执行。
         content, mime_type = await asyncio.to_thread(_load_skill_archive_member, actual_skill_path, skill_file_path, internal_path)
 
-        # 添加缓存头来避免重复 ZIP 提取( 缓存5分钟)
-        cache_headers = {"Cache-Control": "private, max-age=300"}
+        # 每次访问都要重新验证读取权限。
+        cache_headers = {"Cache-Control": "private, no-store"}
         download_name = Path(internal_path).name or actual_skill_path.stem
         if download or _is_active_content_mime_type(mime_type):
             return Response(content=content, media_type=mime_type or "application/octet-stream", headers=_build_attachment_headers(download_name, cache_headers))
@@ -485,9 +482,9 @@ async def get_artifact(thread_id: ThreadId, path: str, request: Request, downloa
 
     actual_path = await asyncio.to_thread(resolve_thread_virtual_path, thread_id, path, user_id=owner_user_id)
 
-    logger.info(f"Resolving artifact path: thread_id={thread_id}, requested_path={path}, actual_path={actual_path}")
+    logger.debug("正在读取已授权的会话文件")
 
-    # 卸载路径stat + MIME snow (屏蔽文件系统 I/O ). 每一个正常的产物反应都由 FileResponse 流出。 后台任务只报告处置和媒体类型。
+    # 在线程池读取文件属性和类型，文件正文由响应对象分段传输。
     try:
         kind, mime_type = await asyncio.to_thread(_read_artifact_payload, actual_path, path, download)
     except HTTPException as exc:
@@ -511,8 +508,8 @@ async def get_artifact(thread_id: ThreadId, path: str, request: Request, downloa
         )
 
     if kind == "inline_file":
-        # FileResponse 尊重字节- 路程对大文本预览的要求和
-        headers = {"Content-Disposition": _build_content_disposition("inline", actual_path.name), "X-Content-Type-Options": "nosniff"}
+        # 保留分段预览能力，禁止浏览器在权限失效后从本地缓存直接打开。
+        headers = {"Cache-Control": "private, no-store", "Content-Disposition": _build_content_disposition("inline", actual_path.name), "X-Content-Type-Options": "nosniff"}
         headers["ETag"] = await asyncio.to_thread(_artifact_etag, actual_path)
         return _ArtifactFileResponse(
             path=actual_path,
@@ -591,6 +588,7 @@ async def _get_viewed_image_blob_response(
     etag = f'"{expected_sha256}"'
     headers = {
         "ETag": etag,
+        "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
         "Accept-Ranges": "bytes",
     }

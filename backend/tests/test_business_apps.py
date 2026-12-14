@@ -1,5 +1,6 @@
 """验证动态公司授权、应用隔离、数据字典学习和只读调度。"""
 
+import json
 from uuid import uuid4
 
 import pytest
@@ -306,6 +307,7 @@ async def test_application_api_is_admin_only_and_hides_secrets(hr_data, monkeypa
         created = await client.post(root, headers=admin, json={"name": "财务应用", "company_ids": [companies["61003"]]})
         aid = created.json()["id"]
         target = root + "/" + aid + "/sources"
+        monkeypatch.setenv("SC_DATA_TARGETS", json.dumps({aid: ["finance.example.com:443"]}))
         body = {"name": "余额", "kind": "api", "url": "https://finance.example.com/report", "keywords": ["欠款"], "path": "rows", "company_field": "code", "value_field": "amount", "secret": "demo-token"}
         result = await client.post(target, headers=admin, json=body)
         assert result.status_code == 200

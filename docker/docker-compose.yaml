@@ -123,57 +123,29 @@ services:
         NPM_REGISTRY: ${NPM_REGISTRY:-}
         LARK_CLI_NPM_VERSION: ${LARK_CLI_NPM_VERSION:-1.0.65}
     container_name: deer-flow-gateway
-    # 网关主持进行中的智能体运行时 RunManager + StreamBridge.
-    # 默认为单工: GATEWAY_WORKERS > 1仅支持Postgres
-    # database.backend: postgres run_events.后端: db,
-    # run_ownership.heartbeat_enabled: true) and the Redis stream bridge wired
-    # 下 -- -- 年网关拒绝以其他方式开始。 IM 频道， WeChat
-    # QR 登录和浏览器工具保持工人本地化，所以在启用时保留一名工人。
-    # --timeout-graceful-shutdown 限制开放时间
-    # SSE 连接可能会在关闭后延迟寿命 SIGTERM;
-    # stop_grace_period 下面必须包括这个界限加上生命最坏的情况:七个钩子
-    # 限为每组5s(垃圾清理、通知工作人员、频道服务、预定任务服务、子智能
-    # 体批次服务、浏览器会话、 MCP 会话池)、1s检索-暖等、5s运行排
-    # 出和30s记忆冲出( memory.shutdown_flush_timeout_seconds
-    # ) -- -- 约71s -- -- 加
-    # 上后端/测试/_gateway_shutdown_budget.py
-    # 针入算术。
+    # 单进程为默认值。多进程需要 PostgreSQL、持久化运行事件、归属心跳、Redis 事件转发和共享内部令牌。
+    # 依赖本进程状态的即时通信、扫码登录或浏览器工具应使用单进程。
     command: sh -c "cd backend && PYTHONPATH=. exec uv run --no-sync uvicorn app.gateway.app:app --host 0.0.0.0 --port 8001 --workers ${GATEWAY_WORKERS:-1} --timeout-graceful-shutdown 10"
-    # Docker ' 10s默认的SIGKILL在每次重启时都排出30s记忆队列冲
-    # memory.shutdown_flush_timeout_seconds.
+    # 停止宽限期包含连接关闭和各项清理任务的超时预算。
     stop_grace_period: 90s
-    # `exec` 命令中允许停止信号到达乌维克: a `sh -c` 服
-    # 务器留下的叉子 PID 1个，无 SIGTERM 处理器，内核会丢掉
-    # 信号，寿命永远不会运行。每站后再等出 stop_grace_period
-    # 结尾于 SIGKILL (#6835). `init` 运行
-    # Docker锡为 PID 1: 它向 uV 转发信号， 由 uv 转发
-    # 以乌维克逊为主，它收割了孤儿孙子孙
-    # 女， `sh` 作为等待的副作用。
+    # 由初始化进程回收子进程，exec 让网关接收停止信号。
     init: true
     volumes:
       - ${DEER_FLOW_CONFIG_PATH}:/app/backend/config.yaml:ro
-      # 故意写作: 网关编辑此文件时为运行时 MCP 启用/失效， PUT
-      # / PATCH /api/mcp/config, 技能更新)
-      # config.yaml 上面的只读留下， 因为没有 API 写作。
+      # 主配置只读。扩展配置由网关保存技能、工具的启停状态，需要可写。
       - ${DEER_FLOW_EXTENSIONS_CONFIG_PATH}:/app/backend/extensions_config.json
       - ../skills:/app/skills:ro
       - ${DEER_FLOW_HOME}:/app/backend/.deer-flow
-      # DooD: the host Docker socket is NOT mounted by default. It is added only
-      # 用于 aio(纯-多奥D)沙箱模式，通过选入 docker-compose.dood.yaml
-      # 的叠加(由脚本/ deploy.sh 所修正). )
-      # 详情请参见后端/docs/ CONFIGURATION.md 安全注释一节。
+      # 默认不挂载宿主机 Docker 套接字。仅在明确需要时单独启用对应的覆盖文件。
        
-      # CLI auth 二维( R)Claude 代码/代码x)是 NOT 默认挂载:
-      # 它们会暴露全部 ~/.claude 财务报告和已审计财务报表 ~/.codex
-      # (历史、项目、全球布局、 凭据进入容器。只有在使用克洛德/科德克斯时才
-      # 能挂载它们。 CLI 登录为模型提供方或者说 ACP 智能体，通过选入
-      # docker-compose.cli-auth.yaml 覆盖。 优先使用一个嵌入符
-      # CLAUDE_CODE_OAUTH_TOKEN,见。 env.example /后端/docs/ CONFIGURATION.md.
+      # 默认不挂载个人命令行凭据目录，避免将历史会话和令牌带入容器。
     working_dir: /app
     environment:
       - CI=true
       - DEER_FLOW_PROJECT_ROOT=/app
       - DEER_FLOW_HOME=/app/backend/.deer-flow
+      - SC_PAYROLL_DATASET=${SC_PAYROLL_DATASET:-simulated}
+      - GATEWAY_WORKERS=${GATEWAY_WORKERS:-1}
       - SC_PRODUCTION=${SC_PRODUCTION:-0}
       - SC_DATA_TARGETS=${SC_DATA_TARGETS:-}
       - SC_DM_TLS_VERIFIED=${SC_DM_TLS_VERIFIED:-0}
@@ -183,22 +155,15 @@ services:
       - DEER_FLOW_CHANNELS_LANGGRAPH_URL=${DEER_FLOW_CHANNELS_LANGGRAPH_URL:-http://gateway:8001/api}
       - DEER_FLOW_CHANNELS_GATEWAY_URL=${DEER_FLOW_CHANNELS_GATEWAY_URL:-http://gateway:8001}
       - DEER_FLOW_INTERNAL_AUTH_TOKEN=${DEER_FLOW_INTERNAL_AUTH_TOKEN}
-      # 存储的重置键凭据(标语/ deploy.sh 解决或生成).
-      # 空倒倒倒地的归来。credentials_key 输入运行时上方装有
+      # 数据库连接凭据使用独立密钥加密。所有网关实例必须使用同一个受管密钥。
       - DEER_FLOW_CREDENTIALS_KEY=${DEER_FLOW_CREDENTIALS_KEY:-}
       # DooD 路径/网络翻译
       - DEER_FLOW_HOST_BASE_DIR=${DEER_FLOW_HOME}
       - DEER_FLOW_SANDBOX_HOST=host.docker.internal
-      # 登录锁定每客户端 IP 计数失败，但每个浏览器请求都从 nginx
-      # 中被取出网关。 Trust nginx's X-Real-
-      # IP (它覆盖了每个网关路由上的标题) 所以一个客户端错
-      # 误的密码不能将每个人锁出。 Hostname, 每10s重解。
-      # `:-`,目的:空值也指nginx,因为每个浏
-      # 览器请求都会通过它到达，所以直接模式只会带回共
-      # 享的锁定.env中设置另一个列表来更改谁信任。
+      # nginx 应覆盖客户端提交的地址头，只有受信任的入口才能提供客户端地址。
       - AUTH_TRUSTED_PROXIES=${AUTH_TRUSTED_PROXIES:-nginx}
-      # 代理值 HTTP_PROXY / HTTPS_PROXY / ALL_PROXY 从所选的根多腾v文件中继承。
-      # 这里只宣布 NO_PROXY,所以内部服务主机名总是可以免去代理。
+      # HTTP_PROXY、HTTPS_PROXY、ALL_PROXY 继承自部署环境。
+      # 内部服务通过 NO_PROXY 直接访问。
       - NO_PROXY=${NO_PROXY:-}${NO_PROXY:+,}localhost,127.0.0.1,::1,gateway,frontend,nginx,provisioner,openviking,host.docker.internal
       - no_proxy=${no_proxy:-}${no_proxy:+,}localhost,127.0.0.1,::1,gateway,frontend,nginx,provisioner,openviking,host.docker.internal
     env_file:

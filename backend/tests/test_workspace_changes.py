@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 
 import pytest
+from _router_auth_helpers import make_authed_request
 
 import deerflow.workspace_changes.scanner as scanner
 from deerflow.config.paths import Paths
@@ -880,15 +881,10 @@ async def test_workspace_changes_route_forwards_include_files_flag():
     class FakeApp:
         state = FakeState()
 
-    class FakeRequest:
-        app = FakeApp()
-        _deerflow_test_bypass_auth = True
-        cookies: dict = {}
-
     response = await get_run_workspace_changes(
         thread_id="thread-1",
         run_id="run-1",
-        request=FakeRequest(),
+        request=make_authed_request(app=FakeApp()),
         include_files=False,
         include_diff=False,
     )

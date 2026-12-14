@@ -13,6 +13,7 @@ construct this after ``init_engine_from_config()`` has run.
 from __future__ import annotations
 
 import hashlib
+from contextlib import asynccontextmanager
 from datetime import UTC
 from uuid import UUID
 
@@ -205,8 +206,7 @@ class SQLiteUserRepository(UserRepository):
         """
         user.email = _normalize_email(user.email)
         row = self._user_to_row(user)
-        # 独特的制约是案件敏感，因此无法抓住一
-        # 个能与混合案件遗留行相撞的犬类地址。
+        # 唯一约束区分大小写，先检查旧账号中仅大小写不同的邮箱。
         existing = select(UserRow.id).where(func.lower(UserRow.email) == user.email).limit(1)
         if await session.scalar(existing) is not None:
             raise ValueError(f"Email already registered: {user.email}")
@@ -215,13 +215,7 @@ class SQLiteUserRepository(UserRepository):
             await session.flush()
         except IntegrityError as exc:
             await session.rollback()
-            # 上面的电子邮件预检已经排除了在正常(非赛事)条件
-            # 下的电子邮件相撞，所以 IntegrityErrors
-            # 到达这里的通常
-            # idx_users_oauth_identity -- -- 但并不
-            # 总是(重复的主键，或者在经过赛事的电子邮件相撞)
-            # 。将失败归因于实际发射的制约，
-            # 而不是假设其中的任何一种。
+            # 并发注册仍可能触发唯一约束。按实际冲突字段区分邮箱和外部身份。
             if _is_oauth_identity_violation(exc):
                 raise ValueError(f"OAuth account already linked: {user.oauth_provider}/{user.oauth_id}") from exc
             if _is_email_violation(exc):
@@ -407,6 +401,36 @@ class SQLiteUserRepository(UserRepository):
         async with self._sf() as session:
             result = await session.scalars(stmt)
             return list(result)
+
+    @asynccontextmanager
+    async def account_transaction(self):
+        """开户、管理员变更和删除按同一顺序加锁，避免检查与写入之间交叉变更。"""
+        async with self._sf.begin() as session:
+            await self._serialize_account_role_mutation(session)
+            yield session
+
+    async def create_with_assignment(self, user: User, assignment, manager: str | None) -> None:
+        """任一绑定失败即回滚账号、员工关系、角色与审计记录。"""
+        from app.gateway.organization.accounts import bind_employee
+        from app.gateway.organization.management import check_assignment
+
+        async with self.account_transaction() as session:
+            await check_assignment(session, manager, assignment)
+            await self._insert_user(session, user)
+            from app.gateway.auth.repositories.base import AssignmentError
+
+            try:
+                await bind_employee(session, str(user.id), assignment, creating=True)
+            except ValueError as exc:
+                raise AssignmentError(str(exc)) from exc
+
+    async def list_admin_page(self, manager: str | None, company: str, offset: int, limit: int) -> list[User]:
+        from app.gateway.organization.accounts import page_users
+
+        ids = page_users(manager, company, offset, limit)
+        stmt = select(UserRow).where(UserRow.id.in_(ids.subquery().select())).order_by(UserRow.created_at, UserRow.id)
+        async with self._sf() as session:
+            return [self._row_to_user(row) for row in await session.scalars(stmt)]
 
     async def list_users(self) -> list[User]:
         stmt = select(UserRow).order_by(UserRow.created_at, UserRow.id)

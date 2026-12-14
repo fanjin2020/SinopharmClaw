@@ -1,0 +1,79 @@
+name: 企业安全检查
+
+on:
+  push:
+    branches: [main, sinopharm, '*-dev']
+  pull_request:
+  schedule:
+    - cron: '23 2 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gateway:
+    name: 网关静态检查
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.11.1"
+      - name: 校验网关和备份脚本
+        working-directory: backend
+        run: |
+          uvx ruff@0.15.12 check app/gateway scripts/secure_sqlite_backup.py
+          uvx ruff@0.15.12 check --select S102,S301,S307,S506,S608 app/gateway scripts/secure_sqlite_backup.py
+
+  python-dependencies:
+    name: 后端运行依赖审计
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.11.1"
+          python-version: "3.12"
+      - name: 从锁文件导出含 PostgreSQL 和 Redis 的运行依赖
+        working-directory: backend
+        run: |
+          uv export --frozen --no-dev --no-emit-workspace --no-hashes --extra redis --extra postgres --format requirements-txt -o "$RUNNER_TEMP/production.txt" > /dev/null
+          uvx --python 3.12 pip-audit@2.9.0 --disable-pip --no-deps -r "$RUNNER_TEMP/production.txt"
+
+  frontend:
+    name: 前端运行依赖审计
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '10.26.2'
+      - run: pnpm --dir frontend audit --prod --audit-level high
+
+  history:
+    name: 历史凭据扫描
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 只读扫描全部已检出历史并隐藏命中内容
+        run: |
+          docker run --rm --network none -v "$GITHUB_WORKSPACE:/repo:ro" -w /repo \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
+            ghcr.io/gitleaks/gitleaks:v8.24.3 git --log-opts=--all --redact=100 --no-banner .

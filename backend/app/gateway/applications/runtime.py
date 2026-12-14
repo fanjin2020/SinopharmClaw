@@ -384,7 +384,7 @@ async def _dispatch(uid, aid, text, kind, personal, context, only, revision, mea
             from app.gateway.organization.controls import audit
 
             async with database._session_factory().begin() as db:
-                await audit(db, "应用查询完成", row["id"], 账号=uid, 应用=aid, 版本=row["revision"], 指标=context["metric"], 统计=operation, 公司数=len(scope), 允许导出=export_allowed)
+                await audit(db, "应用查询完成", row["id"], actor_id=uid, 账号=uid, 应用=aid, 版本=row["revision"], 指标=context["metric"], 统计=operation, 公司数=len(scope), 允许导出=export_allowed)
             return {"answer": summary, "category": "aggregate", "export_allowed": export_allowed, "query_context": context}
     except TimeoutError:
         return {"answer": "业务查询超时，未使用部分结果。请缩短期间或检查来源响应时间。"}

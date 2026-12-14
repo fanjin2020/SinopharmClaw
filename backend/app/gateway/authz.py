@@ -40,7 +40,6 @@ import logging
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
-from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, ParamSpec, TypeVar
 
 from fastapi import HTTPException, Request
@@ -175,13 +174,16 @@ _ALL_PERMISSIONS: list[str] = [
 ]
 
 
-def _make_test_request_stub() -> Any:
-    """Create a minimal request-like object for direct unit calls.
-
-    Used when decorated route handlers are invoked without FastAPI's
-    request injection. Includes fields accessed by auth helpers.
-    """
-    return SimpleNamespace(state=SimpleNamespace(), cookies={}, _deerflow_test_bypass_auth=True)
+def _route_request(signature, args, kwargs):
+    """直接调用和框架注入共用校验，缺少真实请求时拒绝继续。"""
+    try:
+        bound = signature.bind_partial(*args, **kwargs)
+    except TypeError as exc:
+        raise ValueError("路由调用参数不匹配") from exc
+    request = bound.arguments.get("request")
+    if request is None:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    return request, bound
 
 
 def _get_route_authorization_config() -> AuthorizationConfig:
@@ -912,25 +914,12 @@ def require_auth[**P, T](func: Callable[P, T]) -> Callable[P, T]:
 
     Raises:
         HTTPException: 401 if the request is unauthenticated.
-        ValueError: If 'request' parameter is missing.
+        直接调用未传入请求时同样返回 401。
     """
 
     @functools.wraps(func)
     async def wrapper(*args: Any, **kwargs: Any) -> Any:
-        request = kwargs.get("request")
-        if request is None:
-            # 单元测试可以直接调用装饰处理器， 而无需一个
-            # FastAPI 请求对象。 当被包裹的函数声
-            # 明 `request` 时， 插入最小请求根。
-            if "request" in inspect.signature(func).parameters:
-                kwargs["request"] = _make_test_request_stub()
-            else:
-                raise ValueError("require_auth decorator requires 'request' parameter")
-            request = kwargs["request"]
-
-        if getattr(request, "_deerflow_test_bypass_auth", False):
-            return await func(*args, **kwargs)
-
+        request, _ = _route_request(inspect.signature(func), args, kwargs)
         # 认证和设置上下文
         auth_context = await _authenticate(request)
         request.state.auth = auth_context
@@ -986,33 +975,8 @@ def require_permission(
     def decorator(func: Callable[P, T]) -> Callable[P, T]:
         @functools.wraps(func)
         async def wrapper(*args: Any, **kwargs: Any) -> Any:
-            # 将包裹的签名捆绑起来，因此一个请求以位
-            # 置通过(单位测试中直接呼叫，非快取API
-            # 呼叫),而不是与被注入的关键字根相撞。
-            signature = inspect.signature(func)
-            try:
-                bound = signature.bind(*args, **kwargs)
-            except TypeError:
-                bound = None
-            request = kwargs.get("request")
-            if request is None and bound is not None:
-                request = bound.arguments.get("request")
-            if request is None:
-                # 单元测试可以直接调用装饰的路由处理器——无论
-                # 是否构造 FastAPI 请求对象——也可以
-                # 通过 ``request`` 位置。 完全签
-                # 名装入这个包装器顶端已经恢复了位置请求，所以
-                # 只有处理器的接发器注射器才能得到这样的信号。
-                # 声明 ``request``,但没有收到任何保留。
-                if "request" in signature.parameters:
-                    kwargs["request"] = _make_test_request_stub()
-                    request = kwargs["request"]
-                else:
-                    return await func(*args, **kwargs)
-
-            if getattr(request, "_deerflow_test_bypass_auth", False):
-                return await func(*args, **kwargs)
-
+            # 按声明签名解析位置参数和关键字参数，统一校验请求。
+            request, bound = _route_request(inspect.signature(func), args, kwargs)
             auth: AuthContext = getattr(request.state, "auth", None)
             if auth is None:
                 auth = await _authenticate(request)
@@ -1028,15 +992,7 @@ def require_permission(
                     detail=f"Permission denied: {resource}:{action}",
                 )
 
-            # 所有者检查特定线索资源。
-            #
-            # 已移动 2. 0 弧会话元数据输入 SQL 持久性层(
-            # ``threads_meta`` 表格中。我们通过“表格”来核实所有权。
-            # ``ThreadMetaStore.check_access``:
-            # 它返回 True 丢失行(未跟踪遗留) 会话)和对行
-            # ``user_id`` 实值 NULL (共享/ 预生数据),所以这是
-            # 严格地说，而不是严格地说，只有一条* 存在的* 排，
-            # 有一个* 不同的* user_id 触发404。
+            # 先校验会话所有权，再检查业务结果的当前授权。
             if owner_check:
                 from app.gateway.internal_auth import INTERNAL_OWNER_USER_ID_HEADER_NAME, INTERNAL_SYSTEM_ROLE
 
@@ -1049,18 +1005,17 @@ def require_permission(
                 from app.gateway.deps import get_thread_store
 
                 thread_store = get_thread_store(request)
+                owner_id = str(auth.user.id)
                 allowed = await thread_store.check_access(
                     thread_id,
-                    str(auth.user.id),
+                    owner_id,
                     require_existing=require_existing,
                 )
                 if not allowed and getattr(auth.user, "system_role", None) == INTERNAL_SYSTEM_ROLE:
-                    # 受信任的内部调用方(通道工作人员)也为X- DeerFlow -Owner-User-Id所携带的连接所有人行事。
-                    # 检查范围是该所有者，而不是绕过它。泄露的内部信使不能允许交叉用户会话进入。只有在 ``auth`` 证明调用方持有内部信使(镜像
-                    # get_trusted_internal_owner_user_id )之后，才尊重信使。
-                    # 中相相器被打出 ``request.state.user``.
+                    # 只有已通过内部认证的通道任务能代表会话所有者访问。
                     header_owner = (request.headers.get(INTERNAL_OWNER_USER_ID_HEADER_NAME) or "").strip()
                     if header_owner:
+                        owner_id = header_owner
                         allowed = await thread_store.check_access(
                             thread_id,
                             header_owner,
@@ -1071,6 +1026,10 @@ def require_permission(
                         status_code=404,
                         detail=f"Thread {thread_id} not found",
                     )
+                if resource == "threads" and action == "read":
+                    from app.gateway.organization.result_scope import authorize_history
+
+                    await authorize_history(thread_id, owner_id)
 
             return await func(*args, **kwargs)
 

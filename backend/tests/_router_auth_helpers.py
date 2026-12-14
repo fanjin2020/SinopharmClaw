@@ -41,8 +41,7 @@ from app.gateway.auth.models import User
 from app.gateway.authz import AuthContext, Permissions
 from deerflow.runtime.user_context import reset_current_user, set_current_user
 
-# 默认给 stub 用户的权限设置。 Mirrers `_ALL_PERMISSIONS`
-# in authz.py ——保持内置，使测试不会导入一个私人符号。
+# 路由单元测试只模拟已登录账号，授权边界由独立的鉴权套件验证。
 _STUB_PERMISSIONS: list[str] = [
     Permissions.THREADS_READ,
     Permissions.THREADS_WRITE,
@@ -65,6 +64,18 @@ def _make_stub_user() -> User:
         system_role="user",
         id=uuid4(),
     )
+
+
+def make_authed_request(*, app=None, permissions=None) -> Request:
+    """给直接调用路由的单元测试提供和中间件一致的请求结构，保留正式装饰器校验。"""
+    if app is None:
+        app = FastAPI()
+    if getattr(app.state, "thread_store", None) is None:
+        app.state.thread_store = MagicMock(check_access=AsyncMock(return_value=True))
+    request = Request({"type": "http", "method": "GET", "path": "/", "headers": [], "app": app})
+    request.state.user = _make_stub_user()
+    request.state.auth = AuthContext(user=request.state.user, permissions=list(_STUB_PERMISSIONS if permissions is None else permissions))
+    return request
 
 
 class _StubAuthMiddleware(BaseHTTPMiddleware):

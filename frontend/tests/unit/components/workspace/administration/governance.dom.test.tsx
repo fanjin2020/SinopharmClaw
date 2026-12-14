@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { RoleOptions } from "@/components/workspace/administration/applications/role-options";
 import { AuditPanel } from "@/components/workspace/administration/audit-panel";
 import { EffectiveAccess } from "@/components/workspace/administration/effective-access";
+import { OperationsPanel } from "@/components/workspace/administration/operations-panel";
 import { directoryApi } from "@/core/organization/directory";
 
 rs.mock("@/core/organization/directory", () => ({ directoryApi: rs.fn() }));
@@ -86,4 +87,28 @@ test("审计页可按记录展开差异", async () => {
   fireEvent.click(screen.getByText("安全审计"));
   expect(await screen.findByText("公司范围变更")).toBeTruthy();
   expect(screen.getByText(/61003/)).toBeTruthy();
+});
+
+test("展开运行面板后才获取汇总并显示告警", async () => {
+  rs.mocked(directoryApi).mockResolvedValueOnce({
+    window_seconds: 300,
+    requests: 40,
+    errors: 2,
+    active: 1,
+    samples: 40,
+    p95_ms: 600,
+    alerts: ["错误率过高"],
+  });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <OperationsPanel viewer="admin" />
+    </QueryClientProvider>,
+  );
+  expect(directoryApi).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("查看运行情况"));
+  expect(await screen.findByText("错误率过高")).toBeTruthy();
+  expect(screen.getByText("600 毫秒")).toBeTruthy();
+  expect(screen.getByText("2 次（5.0%）")).toBeTruthy();
+  fireEvent.click(screen.getByText("收起"));
+  expect(screen.queryByText("错误率过高")).toBeNull();
 });

@@ -68,7 +68,12 @@ const loadBlogPage = cache(async function loadBlogPage(
   };
 });
 
-export async function generateMetadata(props) {
+type BlogProps = {
+  params: Promise<{ mdxPath?: string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+export async function generateMetadata(props: BlogProps) {
   const params = await props.params;
   const mdxPath = params.mdxPath ?? [];
   const { locale } = await getI18n();
@@ -95,7 +100,7 @@ export async function generateMetadata(props) {
   return page.metadata;
 }
 
-export default async function Page(props) {
+export default async function Page(props: BlogProps) {
   const params = await props.params;
   const searchParams = await props.searchParams;
   const mdxPath = params.mdxPath ?? [];

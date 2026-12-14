@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from time import perf_counter
 
 import sqlalchemy as sa
+from fastapi import HTTPException
 
 from app.gateway.applications import federation, metrics
 from app.gateway.applications.catalog import fresh_enough
@@ -228,7 +229,7 @@ async def admit(request, message, thread, reference, *, preferences=None):
         async with asyncio.timeout(6):
             use_history = getattr(preferences, "chat_history_turns", None) != 0
             return await plan(request, text, thread=thread if use_history else "", lock=reference)
-    except Exception as exc:
+    except (HTTPException, TimeoutError, sa.exc.SQLAlchemyError, OSError, ValueError, database.DatabaseSourceError) as exc:
         logger.warning("调度不可用，沿用用户原始入口，类型=%s", type(exc).__name__)
         return None
 
@@ -241,5 +242,5 @@ async def record(choice, run_id):
             await db.execute(
                 traces.insert().values(id=run_id, user_id=choice.user, thread_id=choice.thread, agent_id=choice.agent, skill=choice.skill, score=choice.score, version=choice.version, state=choice.state, context=choice.context())
             )
-    except Exception as exc:
+    except (sa.exc.SQLAlchemyError, database.DatabaseSourceError) as exc:
         logger.warning("未写入本轮调度结果，类型=%s", type(exc).__name__)

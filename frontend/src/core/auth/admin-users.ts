@@ -7,23 +7,12 @@ import type { Assignment } from "@/core/organization/directory";
 
 import { type User, userSchema } from "./types";
 
-/**
- * 管理用户-管理表面 RFC #4063相通3.
- *
- * 网关列表/更新终点回回与 ``/auth/me`` 相同的形状 UserResponse
- * (id, email, system_role, needs_setup,
- * oauth_provider, 已禁用),因此 ``userSchema``
- * 是再用逐字记录——两个有效载荷都解析，一个畸形的机体(被丢弃的id,非
- * boolene disacted)拒绝进入呼叫者的错误路径，而不是制造出幻行。
- * ``disabled`` 在"计划"中是可选的
- * ——缺位表示不禁用——这里的每一个写作者都明确
- * 发送，因此这个模块刷新后所刷新的行总是会携带。
- */
+/** 复用登录响应的校验规则，异常账号数据不得进入授权选择器。 */
 export type AdminUser = User;
 
 const adminUserArraySchema = z.array(userSchema);
 
-/** 部分账户更新被 PATCH 接受 /api/v1/admin/users/ {id}. */
+/** PATCH 仅提交实际修改的系统身份或启停状态。 */
 export interface UserAccountUpdate {
   system_role?: string;
   disabled?: boolean;
@@ -59,13 +48,24 @@ async function request(
   return response.json();
 }
 
-export const loadAdminUsers = (
+export async function loadAdminUsers(
   signal?: AbortSignal,
   params = "",
-): Promise<AdminUser[]> =>
-  request(params, "GET", undefined, signal).then((data) =>
-    adminUserArraySchema.parse(data),
-  );
+): Promise<AdminUser[]> {
+  const page = async (query: string) =>
+    adminUserArraySchema.parse(await request(query, "GET", undefined, signal));
+  const first = await page(params);
+  // 用户管理自行分页。授权选择器需要完整候选，不能漏掉第二页或清空已有选择。
+  if (params || first.length < 200) return first;
+  const users = new Map(first.map((row) => [row.id, row]));
+  for (let offset = first.length; ; offset += 200) {
+    const batch = await page(`?offset=${offset}&limit=200`);
+    const size = users.size;
+    for (const row of batch) users.set(row.id, row);
+    if (batch.length < 200) return [...users.values()];
+    if (size === users.size) throw new Error("账号分页未推进，请刷新后重试");
+  }
+}
 
 export const createUserAccount = (
   account: NewUserAccount,

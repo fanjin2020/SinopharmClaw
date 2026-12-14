@@ -109,6 +109,14 @@ async def effective(user_id: UUID, request: Request, repo: SQLiteUserRepository 
         return dict(active=active, companies=companies if active else [], applications=items, partial=bool(manager))
 
 
+@router.get("/operations/metrics", dependencies=system)
+async def operations_metrics():
+    """仅系统管理员会话可查看进程级指标，避免向分级管理员展示全局运行情况。"""
+    from app.gateway.operations import window
+
+    return window.snapshot()
+
+
 @router.get("/audit", dependencies=system)
 async def events(q: str = Query("", max_length=100), offset: int = Query(0, ge=0), repo: SQLiteUserRepository = Depends(get_user_repository)):
     a = audit_events.c

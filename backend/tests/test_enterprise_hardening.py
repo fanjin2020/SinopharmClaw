@@ -1,0 +1,214 @@
+"""生产配置和业务历史授权的离线回归，使用临时 SQLite 与模拟账号。"""
+
+from types import SimpleNamespace
+
+import pytest
+import sqlalchemy as sa
+import test_business_apps as fixtures
+from fastapi import HTTPException
+
+from app.gateway import config, services
+from app.gateway.applications.targets import check_target
+from app.gateway.organization import result_scope
+from deerflow.persistence.governance import audit_events
+from deerflow.persistence.user.model import UserRow
+
+hr_data = fixtures.hr_data
+
+
+def test_gateway_defaults(monkeypatch):
+    monkeypatch.setattr(config, "_gateway_config", None)
+    monkeypatch.delenv("GATEWAY_ENABLE_DOCS", raising=False)
+    monkeypatch.setenv("SC_PRODUCTION", "1")
+    assert not config.get_gateway_config().enable_docs
+    monkeypatch.setattr(config, "_gateway_config", None)
+    monkeypatch.setenv("SC_PRODUCTION", "0")
+    assert config.get_gateway_config().enable_docs
+
+
+def test_approved_destinations(monkeypatch):
+    monkeypatch.delenv("SC_DATA_TARGETS", raising=False)
+    monkeypatch.delenv("SC_ALLOW_DEV_TARGETS", raising=False)
+    monkeypatch.setenv("SC_PRODUCTION", "0")
+    cfg = dict(host="db.example.test", port=5432, tls=True)
+    with pytest.raises(ValueError):
+        check_target("hr", cfg)
+    monkeypatch.setenv("SC_DATA_TARGETS", '{"hr":["db.example.test:5432","example.test:443"]}')
+    check_target("hr", cfg)
+    with pytest.raises(ValueError):
+        check_target("hr", {"url": "http://example.test:443"})
+    with pytest.raises(ValueError):
+        check_target("another", cfg)
+    monkeypatch.setenv("SC_PRODUCTION", "1")
+    with pytest.raises(ValueError):
+        check_target("hr", dict(cfg, tls=False))
+
+
+def test_production_sandbox_and_workers(monkeypatch):
+    from app.gateway.production import validate_runtime
+
+    monkeypatch.setenv("SC_PRODUCTION", "1")
+    monkeypatch.setenv("GATEWAY_WORKERS", "1")
+    cfg = SimpleNamespace(sandbox=SimpleNamespace(use="deerflow.sandbox.local:LocalSandboxProvider"))
+    with pytest.raises(ValueError, match="沙箱"):
+        validate_runtime(cfg)
+    cfg.sandbox.use = "deerflow.community.aio_sandbox:AioSandboxProvider"
+    validate_runtime(cfg)
+    monkeypatch.setenv("GATEWAY_WORKERS", "2")
+    monkeypatch.delenv("DEER_FLOW_INTERNAL_AUTH_TOKEN", raising=False)
+    with pytest.raises(ValueError, match="内部"):
+        validate_runtime(cfg)
+
+
+@pytest.mark.asyncio
+async def test_history_changes_and_audit_identity(hr_data, monkeypatch):
+    users, _, sf = await fixtures.setup(hr_data)
+    uid = users["branch"]
+    agent = SimpleNamespace(_application_id="hr", database_capabilities=SimpleNamespace(data_query=True, skill_guidance=True), skills=["staff"], database_source_ids=["system-hr"])
+
+    async def resolve(**kwargs):
+        return agent
+
+    monkeypatch.setattr(services, "_load_scope_agent_config", resolve)
+    await result_scope.freeze("r", "t", uid, "sample", "hr", config=agent)
+    await result_scope.authorize_history("t", uid, required=True, export=True)
+    async with sf.begin() as db:
+        events = (await db.execute(sa.select(audit_events.c.actor).where(audit_events.c.action.in_(["业务会话授权", "导出授权通过"])))).scalars().all()
+        assert events == [uid, uid]
+    for field in ("skills", "database_source_ids"):
+        saved = getattr(agent, field)
+        setattr(agent, field, [])
+        for options in ({}, {"export": True, "run_id": "r"}):
+            with pytest.raises(HTTPException) as error:
+                await result_scope.authorize_history("t", uid, **options)
+            assert error.value.status_code == 403
+        setattr(agent, field, saved)
+    async with sf.begin() as db:
+        await db.execute(sa.update(UserRow).where(UserRow.id == uid).values(disabled=True))
+    with pytest.raises(HTTPException):
+        await result_scope.authorize_history("t", uid, required=True)
+
+
+@pytest.mark.asyncio
+async def test_request_is_mandatory_and_download_rechecks_scope(monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from fastapi import Request
+
+    from app.gateway import deps
+    from app.gateway.authz import AuthContext, require_auth, require_permission
+
+    @require_permission("threads", "read", owner_check=True)
+    async def read_file(thread_id, request):
+        return "ok"
+
+    @require_auth
+    async def secured(request):
+        return "ok"
+
+    for fn, args in ((read_file, ("t",)), (secured, ())):
+        with pytest.raises(HTTPException) as error:
+            await fn(*args)
+        assert error.value.status_code == 401
+
+    request = Request({"type": "http", "headers": []})
+    request.state.auth = AuthContext(user=SimpleNamespace(id="reader"), permissions=["threads:read"])
+    monkeypatch.setattr(deps, "get_thread_store", lambda request: SimpleNamespace(check_access=AsyncMock(return_value=True)))
+    check = AsyncMock(side_effect=result_scope.denied())
+    monkeypatch.setattr(result_scope, "authorize_history", check)
+    with pytest.raises(HTTPException) as error:
+        await read_file("t", request)
+    assert error.value.status_code == 403
+    check.assert_awaited_once_with("t", "reader")
+
+
+@pytest.mark.asyncio
+async def test_concurrent_accounts_keep_separate_company_ranges(hr_data):
+    import asyncio
+
+    from test_hr_database_sources import SYSTEM, HRDatabaseQuery, query_hr_database
+
+    users, _, _ = hr_data
+
+    async def query(name):
+        result = await query_hr_database(str(users[name].id), [SYSTEM], HRDatabaseQuery(action="companies"))
+        if name == "ungranted":
+            assert result["error"] and not result.get("rows")
+        else:
+            assert [row["code"] for row in result["rows"]] == (["61003"] if name == "branch" else ["61001", "61003", "61004"])
+
+    await asyncio.gather(*(query(name) for name in ["branch", "ungranted", "admin"] * 4))
+
+
+@pytest.mark.asyncio
+async def test_disabled_skill_blocks_old_export(hr_data, monkeypatch):
+    from app.gateway.dispatching import runtime
+
+    users, _, _ = await fixtures.setup(hr_data)
+    uid = users["branch"]
+    owner = users["admin"]
+    agent = SimpleNamespace(_application_id="hr", _assigned_owner_id=owner, database_capabilities=SimpleNamespace(data_query=True, skill_guidance=True), skills=["staff"], database_source_ids=["system-hr"])
+    grants = {"staff": "员工分布"}
+
+    async def resolve(**kwargs):
+        return agent
+
+    def enabled(creator, viewer):
+        assert creator == owner and viewer.id == uid
+        return grants
+
+    monkeypatch.setattr(services, "_load_scope_agent_config", resolve)
+    monkeypatch.setattr(runtime, "enabled_skills", enabled)
+    await result_scope.freeze("r", "t", uid, "sample", "hr", config=agent, skill="staff")
+    await result_scope.authorize_history("t", uid, required=True, export=True)
+    grants.clear()
+    with pytest.raises(HTTPException) as error:
+        await result_scope.authorize_history("t", uid, required=True, export=True)
+    assert error.value.status_code == 403
+
+
+@pytest.mark.parametrize(("name", "value"), [("SC_PRODUCTION", "1"), ("DEER_FLOW_ENV", "production"), ("ENVIRONMENT", "prod")])
+def test_production_flags_apply_to_all_guards(monkeypatch, name, value):
+    from app.gateway.auth_disabled import is_auth_disabled
+    from app.gateway.production import validate_runtime
+    from app.gateway.routers.auth import _local_registration_enabled
+
+    cfg = SimpleNamespace(sandbox=SimpleNamespace(use="deerflow.community.aio_sandbox:AioSandboxProvider"))
+    monkeypatch.setenv(name, value)
+    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "1")
+    assert not is_auth_disabled()
+    assert not _local_registration_enabled()
+    with pytest.raises(ValueError, match="身份验证"):
+        validate_runtime(cfg)
+    monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED")
+    monkeypatch.delenv("GATEWAY_WORKERS", raising=False)
+    monkeypatch.setenv("WEB_CONCURRENCY", "2")
+    monkeypatch.delenv("DEER_FLOW_INTERNAL_AUTH_TOKEN", raising=False)
+    with pytest.raises(ValueError, match="内部"):
+        validate_runtime(cfg)
+    monkeypatch.setenv("SC_PAYROLL_DATASET", "test-data")
+    with pytest.raises(ValueError, match="薪酬"):
+        validate_runtime(cfg)
+
+
+def test_single_sign_on_state_is_separate_from_login_tokens(monkeypatch):
+    import secrets
+    import time
+
+    import jwt
+
+    from app.gateway.auth import oidc_state as state
+
+    key = secrets.token_urlsafe(40)
+    monkeypatch.setattr(state, "get_auth_config", lambda: SimpleNamespace(jwt_secret=key))
+    payload = state.OIDCStatePayload(provider="test", state="accepted")
+    token = state._sign_state_payload(payload)
+    assert state._verify_state_signed(token) == payload
+    with pytest.raises(jwt.InvalidSignatureError):
+        jwt.decode(token, key, algorithms=["HS256"])
+    assert state._verify_state_signed(jwt.encode(payload.model_dump(), key, algorithm="HS256")) is None
+    for delta in (-301, 301):
+        expired = payload.model_copy(update={"issued_at": time.time() + delta})
+        assert state._verify_state_signed(state._sign_state_payload(expired)) is None
+    key = secrets.token_urlsafe(40)
+    assert state._verify_state_signed(token) is None
