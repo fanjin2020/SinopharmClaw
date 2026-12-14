@@ -1,20 +1,10 @@
 # AGENTS.md
 
-后端更新依赖后应核对锁文件并运行 `tests/test_json_runtime.py`。凭据扫描只允许逐条复核原提交的指纹，禁止按目录或规则批量忽略。参见[持续集成复核](docs/enterprise-remediation-20261214.md#持续集成复核)。
-
-Guidance source; `CLAUDE.md` imports `@AGENTS.md`.
-Module guides:
-
-- **[backend/AGENTS.md](backend/AGENTS.md)** — backend depth: harness/app split, agent &
-  middleware chain, sandbox, MCP, skills, memory, IM channels, persistence/migrations,
-  config system, test layout.
-- **[frontend/AGENTS.md](frontend/AGENTS.md)** — frontend depth: Next.js App Router layout,
-  thread/streaming data flow, code style, commands.
+维护 SinopharmClaw 时，先阅读对应目录的 [后端指引](backend/AGENTS.md) 或 [前端指引](frontend/AGENTS.md)。本文件由 CLAUDE.md 引用。
 
 ## What is DeerFlow
 
-DeerFlow combines LangGraph and Next.js with thread-isolated sandbox execution,
-memory, subagents and extensible tools. IM channels connect through the Gateway.
+项目使用 LangGraph、Next.js 和网关，按会话隔离沙箱、记忆、工具与子智能体。
 
 ## Service Topology
 
@@ -132,26 +122,26 @@ Scheduled-task note:
 
 ## Commands: Root vs. Module
 
-**Root stack commands** (from repo root):
+在仓库根目录运行。完整参数见 `make help`。
 
 ```bash
-make setup       # 交互式设置向导( 建议新用户)
-make doctor      # 检查配置和系统要求
-make support-bundle  # 生成编辑的故障解析摘要， AI 发行草稿， 以及可选的拉链
-make config      # 从示例生成本地配置文件
-make check       # 检查是否安装了所需的工具
-make install     # 安装所有依赖( 前端+后端+ 前端承诺钩)
-make extension-install SOURCE=...  # 安装并启用一个可信任的扩展名 Python
-make extension-upgrade SOURCE=...  # 替换已安装的扩展名并保留其配置
-make extension-list                # 列表已配置 Python 扩展
-make extension-enable NAME=...     # 启用已安装的扩展名( 需要重新启动)
-make extension-disable NAME=...    # 禁用不全程( 需要重新启动)
-make extension-remove NAME=...     # 删除软件包和配置项( 需要重新启动)
-make dev         # 启动所有热重载服务( 网关 + 前端 + Nginx)
-make start       # 以生产模式( 本地、 优化) 启动所有服务。 SKIP_FRONTEND_BUILD = 1 重用最后的前端构建
-make stop        # 停止所有运行中的服务
-make up / down   # 建立/停止生产 Docker 堆栈(浏览器，编号 localhost:2026))
-make docker-start / docker-stop / docker-logs   # Docker 发展环境
+make setup           # 初次配置向导
+make doctor          # 检查配置和环境
+make support-bundle  # 生成脱敏的诊断材料
+make config          # 生成本地配置
+make check           # 检查工具
+make install         # 安装项目依赖和提交钩子
+make extension-install SOURCE=...  # 安装并启用可信扩展
+make extension-upgrade SOURCE=...  # 保留配置并升级
+make extension-list
+make extension-enable NAME=...     # 启用、禁用、移除后重启
+make extension-disable NAME=...
+make extension-remove NAME=...     # 同时删除配置
+make dev             # 热重载
+make start           # 生产模式，SKIP_FRONTEND_BUILD=1 复用构建
+make stop
+make up / down       # 生产 Compose
+make docker-start / docker-stop / docker-logs   # 开发容器
 ```
 
 Production uses image Python (`uv run --no-sync`) and `exec` for SIGTERM;
@@ -163,26 +153,9 @@ as start/stop do.
 
 Full list: `make help`.
 
-**Module commands** (from each module):
+后端执行 `make test` 跑四分片离线测试，阻塞检查另用 `make test-blocking-io`。更新依赖后按[复核说明](docs/enterprise-remediation-20261214.md#持续集成复核)验证 JSON 实现。凭据扫描只复核原提交的精确指纹。
 
-```bash
-# 后端( 完整套件请参见后端/ AGENTS.md )
-cd backend && make dev        # 网关 API,并重载(8001号口)
-cd backend && make test       # 四个平行的硬块。排除活的和阻塞的一/O试验
-cd backend && make test-blocking-io  # 严格封禁- I/ O 套件
-cd backend && make lint       # 粗略检查
-cd backend && make format     # 粗略格式
-
-# 前端( 全套见前端/ AGENTS.md )
-cd frontend && pnpm dev       # Dev 服务器: Webpack 默认(覆盖到 DEER_FLOW_DEV_BUNDLER =turbo)
-cd frontend && pnpm check     # 林特+类型检查( 执行前运行)
-cd frontend && pnpm test      # 单位测试
-```
-
-Host pnpm calls use `scripts/pnpm.py`: native Windows tries `pnpm.cmd` before
-`pnpm`; POSIX reverses the order. Its Corepack fallback applies the same ordering
-to `corepack.cmd` and `corepack`. The runner operates from `frontend/` so
-Corepack honors its pinned package-manager version.
+前端执行 `pnpm dev`、`pnpm check` 和 `pnpm test`。宿主机用 `scripts/pnpm.py` 从 frontend 运行，优先使用项目固定版本。Windows 优先 .cmd，POSIX 优先无后缀命令，回退到 Corepack 时顺序相同。
 
 ### Prerequisites before `make dev`
 
