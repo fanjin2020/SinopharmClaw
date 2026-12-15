@@ -34,17 +34,21 @@ _PATH_PARAMETER_GROUP = re.compile(r"\(\?P<[^>]+>")
 _PATH_PARAMETER = re.compile(r"{([a-zA-Z_][a-zA-Z0-9_]*)(?::([a-zA-Z_][a-zA-Z0-9_]*))?}")
 _RouteMethods = frozenset[str] | None
 _RouteScopes = frozenset[str]
+# 网关仅对下方列明的端点免登录。扩展还需避开宿主保留的整个命名空间。
+_HOST_RESERVED_PREFIXES = ("/health", "/docs", "/redoc", "/openapi.json")
 _HOST_PUBLIC_PATH_PREFIXES = (
-    "/health",
-    "/docs",
-    "/redoc",
-    "/openapi.json",
     "/api/v1/auth/oauth/",
     "/api/v1/auth/callback/",
     "/api/webhooks/",
 )
 _HOST_PUBLIC_EXACT_PATHS = frozenset(
     {
+        "/health",
+        "/health/ready",
+        "/docs",
+        "/docs/oauth2-redirect",
+        "/redoc",
+        "/openapi.json",
         "/api/v1/auth/login/local",
         "/api/v1/auth/register",
         "/api/v1/auth/logout",
@@ -293,7 +297,7 @@ def _router_routes(router: Any) -> list[_RouteClaim]:
                 claim.methods,
                 _CSRF_STATE_CHANGING_METHODS,
             ) and any(_claim_can_enter_exact_path(claim, exempt_path) for exempt_path in _HOST_CSRF_EXEMPT_EXACT_PATHS)
-            enters_public_prefix = any(_claim_can_enter_prefix(claim, public_prefix) for public_prefix in _HOST_PUBLIC_PATH_PREFIXES)
+            enters_public_prefix = any(_claim_can_enter_prefix(claim, public_prefix) for public_prefix in (*_HOST_PUBLIC_PATH_PREFIXES, *_HOST_RESERVED_PREFIXES))
             if enters_public_prefix:
                 raise TypeError(f"contributed route {claim.path} can enter a host public namespace")
             if enters_public_exact_path or enters_csrf_exact_path:

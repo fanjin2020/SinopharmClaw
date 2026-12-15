@@ -501,8 +501,7 @@ def _make_gateway_app(saver: Any, mode: str, store: Any) -> Any:
             user = User(email="bench@example.com", password_hash="x", system_role="user", id=uuid4())
             request.state.user = user
             request.state.auth = AuthContext(user=user, permissions=list(permissions))
-            # 镜像出品 AuthMiddleware:用户背景var必须被设定或
-            # 线-meta取景被击中 user_id = AUTO 并按请求提高。
+            # 与网关一样按请求设置当前用户，供会话元数据和历史权限校验使用。
             token = set_current_user(user)
             try:
                 return await call_next(request)
@@ -551,11 +550,10 @@ async def _read_phase(case: ProductionCase, saver: Any, timing: _TimingSaver) ->
         graph_build_ms.append((time.perf_counter() - start) * 1000)
         return graph
 
-    # 访问器图缓存被键入 assistant_id,模式。
-    # 工厂身份检查比较了可调用，所以一个稳定的包装实例。
+    # 访问器缓存会比较工厂对象的身份，同一用例的所有请求必须共用这个包装函数。
     gateway_services.resolve_agent_factory = lambda assistant_id=None: _timed_factory
 
-    # 访问器图被编译为懒散地在第一次请求内并重建了主智能体，因此脚本模型必须被补入整个读相，与_run_phase完全一样。
+    # 首次读取才编译访问器并创建智能体，读取阶段也要使用与写入阶段相同的模拟模型。
     model = _ScriptedBenchModel(payload_bytes=case.payload_bytes)
 
     def _fake_create_chat_model(**kwargs: Any) -> Any:
@@ -672,13 +670,17 @@ def _run_case(case: ProductionCase, *, work_dir: Path) -> dict:
 
     async def _async_body() -> dict[str, Any]:
         from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+        from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+        from app.gateway.data_sources import database
+        from deerflow.persistence.governance import results
 
         async with AsyncSqliteSaver.from_conn_string(str(db_path)) as saver:
             await saver.setup()
             timing = _TimingSaver(saver)
             run_info = await _run_phase(case, saver, timing, work_dir)
 
-            # 种子正确性:通过模式匹配的存取器实现。
+            # 用本轮的检查点模式读取最终快照，作为接口读取结果的比对基准。
             from deerflow.runtime.checkpoint_state import CheckpointStateAccessor
 
             accessor = CheckpointStateAccessor.bind(run_info["graph"], saver, mode=case.mode)
@@ -686,7 +688,15 @@ def _run_case(case: ProductionCase, *, work_dir: Path) -> dict:
             messages = list(snapshot.values.get("messages", []))
             seed_digest = common.canonical_messages_digest(messages)
 
-            read_metrics = await _read_phase(case, saver, timing)
+            # 历史接口会查询业务结果的权限记录。用独立内存库走完整校验，建表和存储不计入检查点指标。
+            scopes = create_async_engine("sqlite+aiosqlite:///:memory:")
+            try:
+                async with scopes.begin() as connection:
+                    await connection.run_sync(results.create)
+                with patch.object(database, "get_session_factory", return_value=async_sessionmaker(scopes)):
+                    read_metrics = await _read_phase(case, saver, timing)
+            finally:
+                await scopes.dispose()
             storage_metrics = _storage_file_stats(db_path)
 
         metrics = {
