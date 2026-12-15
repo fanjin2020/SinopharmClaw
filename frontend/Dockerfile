@@ -29,14 +29,20 @@ RUN cd /app/frontend && pnpm install --frozen-lockfile
 # 版本号写入前端资源。构建时跳过环境变量校验，部署时注入所需配置。
 ARG APP_VERSION=""
 ENV NEXT_PUBLIC_APP_VERSION=$APP_VERSION
-RUN cd /app/frontend && SKIP_ENV_VALIDATION=1 pnpm build
+# 重写规则编译进运行包，构建时使用容器网络中的网关地址。
+ARG DEER_FLOW_INTERNAL_GATEWAY_BASE_URL=http://gateway:8001
+RUN cd /app/frontend && NEXT_CONFIG_BUILD_OUTPUT=standalone SKIP_ENV_VALIDATION=1 pnpm build
 
 # 运行阶段复用编译产物和依赖，不重新构建。
 FROM node:22-alpine AS prod
 WORKDIR /app/frontend
-COPY --from=builder /app/frontend ./
+ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000
+COPY --from=builder /app/frontend/.next/standalone ./
+COPY --from=builder /app/frontend/.next/static ./.next/static
+# 搜索索引在 Next.js 构建完成后写入 public/_pagefind。
+COPY --from=builder /app/frontend/public ./public
 # 只允许运行账号写入 Next.js 缓存，依赖和应用代码仍由镜像提供。
 RUN mkdir -p .next/cache && chown -R node:node .next/cache
 USER node
 EXPOSE 3000
-CMD ["node", "node_modules/next/dist/bin/next", "start"]
+CMD ["node", "server.js"]

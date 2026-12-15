@@ -1,29 +1,39 @@
 "use client";
 
 import {
+  ArrowLeft,
   Bot,
-  Building2,
   ChartColumn,
-  MessagesSquare,
+  Menu,
   Network,
   PanelsTopLeft,
-  Route,
-  ShieldCheck,
+  UserRound,
   UsersRound,
-  Workflow,
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/core/auth/AuthProvider";
 import {
   ADMIN_PAGES,
+  WORKSPACE_ACCOUNT,
+  WORKSPACE_ADMIN,
   canManageWorkspace,
 } from "@/core/auth/workspace-administration";
 import { useI18n } from "@/core/i18n/hooks";
 import { cn } from "@/lib/utils";
 
-import { WorkspaceSectionFrame } from "../workspace-section-frame";
+import { useWorkspaceReturn } from "../workspace-location";
+
+import { pageTab } from "./page-tabs";
 
 export function AdministrationLayout({
   children,
@@ -33,73 +43,55 @@ export function AdministrationLayout({
   const { t } = useI18n();
   const { user } = useAuth();
   const pathname = usePathname();
+  const returnPath = useWorkspaceReturn(user?.id);
   const text = t.administration;
+  const nav = text.navigation;
   const admin = user?.system_role === "admin";
-  // 分组顺序与工作流程一致。受限页面既不展示入口，也不挂载业务组件。
+  const allowed = canManageWorkspace(user);
+
+  // 菜单与页面共用同一份可见清单。分级管理员直达受限地址时也不挂载业务内容。
   const groups = [
     {
-      title: "系统组织管理",
-      items: [
-        {
-          href: ADMIN_PAGES.organization,
-          label: text.organization.title,
-          icon: Workflow,
-        },
-        {
-          href: ADMIN_PAGES.companies,
-          label: text.directory.companies,
-          icon: Building2,
-        },
-        {
-          href: ADMIN_PAGES.departments,
-          label: text.directory.departments,
-          icon: Network,
-        },
+      title: nav.organization,
+      icon: Network,
+      pages: [
+        { href: ADMIN_PAGES.organization, label: text.organization.title },
+        { href: ADMIN_PAGES.companies, label: text.directory.companies },
+        { href: ADMIN_PAGES.departments, label: text.directory.departments },
       ],
     },
     {
-      title: "应用管理",
-      items: [
-        {
-          href: ADMIN_PAGES.applications,
-          label: "系统应用管理",
-          icon: PanelsTopLeft,
-        },
+      title: nav.applications,
+      icon: PanelsTopLeft,
+      pages: [{ href: ADMIN_PAGES.applications, label: nav.applications }],
+    },
+    {
+      title: nav.agents,
+      icon: Bot,
+      pages: [
+        { href: ADMIN_PAGES.agents, label: nav.agentList },
+        { href: ADMIN_PAGES.routing, label: nav.routing },
+        { href: ADMIN_PAGES.context, label: nav.context },
       ],
     },
     {
-      title: "智能体管理",
-      items: [
-        { href: ADMIN_PAGES.agents, label: "智能体管理", icon: Bot },
-        { href: ADMIN_PAGES.routing, label: "智能调度中心", icon: Route },
-        {
-          href: ADMIN_PAGES.context,
-          label: "聊天上下文",
-          icon: MessagesSquare,
-        },
+      title: nav.permissions,
+      icon: UsersRound,
+      pages: [
+        { href: ADMIN_PAGES.users, label: text.users.title },
+        { href: ADMIN_PAGES.roles, label: nav.roles },
+        { href: ADMIN_PAGES.audit, label: nav.audit },
       ],
     },
     {
-      title: "用户权限管理",
-      items: [
-        { href: ADMIN_PAGES.roles, label: "角色管理", icon: ShieldCheck },
-        { href: ADMIN_PAGES.users, label: text.users.title, icon: UsersRound },
-      ],
-    },
-    {
-      title: "用量统计",
-      items: [
-        {
-          href: ADMIN_PAGES.tokens,
-          label: "公司与账号用量",
-          icon: ChartColumn,
-        },
-      ],
+      title: nav.usage,
+      icon: ChartColumn,
+      pages: [{ href: ADMIN_PAGES.tokens, label: nav.usage }],
     },
   ]
     .map((group) => ({
       ...group,
-      items: group.items.filter(
+      pages: group.pages.filter(
         ({ href }) =>
           admin ||
           href === ADMIN_PAGES.users ||
@@ -107,71 +99,161 @@ export function AdministrationLayout({
           href === ADMIN_PAGES.tokens,
       ),
     }))
-    .filter((group) => group.items.length);
+    .filter((group) => group.pages.length);
   const active = groups.find((group) =>
-    group.items.some((item) => item.href === pathname),
+    group.pages.some((item) => item.href === pathname),
   );
+  const reachable = allowed && (!!active || pathname === WORKSPACE_ADMIN);
+
   return (
-    <WorkspaceSectionFrame title={text.title}>
-      {canManageWorkspace(user) ? (
-        <div className="bg-muted/25 flex h-full min-h-0 w-full flex-col lg:flex-row">
-          <nav
-            aria-label={text.title}
-            className="bg-background flex shrink-0 gap-1 overflow-auto border-b px-3 py-2 lg:block lg:w-[196px] lg:border-r lg:border-b-0 lg:py-4"
-          >
-            {groups.map(({ title, items }) => (
-              <section
-                key={title}
-                aria-label={title}
-                className="shrink-0 lg:mb-5"
-              >
-                <h2 className="text-muted-foreground hidden px-3 pb-2 text-xs font-semibold tracking-wider lg:block">
-                  {title}
-                </h2>
-                <ul className="flex gap-1 lg:flex-col">
-                  {items.map(({ href, label, icon: Icon }) => (
-                    <li key={href}>
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <header className="bg-background shrink-0 border-b">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 px-4 md:px-6">
+          <div className="flex h-14 items-center gap-2">
+            {allowed && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon-lg"
+                    aria-label={nav.sections}
+                    className="size-11 lg:hidden"
+                  >
+                    <Menu aria-hidden />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  {groups.map((group) => (
+                    <DropdownMenuItem
+                      key={group.title}
+                      asChild
+                      className="min-h-11"
+                    >
                       <Link
-                        href={href}
-                        aria-current={pathname === href ? "page" : undefined}
-                        className={cn(
-                          "flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors",
-                          pathname === href
-                            ? "bg-teal-50 text-teal-800 ring-1 ring-teal-700/15 dark:bg-teal-900/40 dark:text-teal-200"
-                            : "hover:bg-muted text-foreground/80",
-                        )}
+                        href={
+                          group === active ? pathname : group.pages[0]!.href
+                        }
+                        aria-current={group === active ? "location" : undefined}
                       >
-                        <Icon className="size-4 shrink-0" aria-hidden />
-                        {label}
+                        <group.icon aria-hidden />
+                        {group.title}
                       </Link>
-                    </li>
+                    </DropdownMenuItem>
                   ))}
-                </ul>
-              </section>
-            ))}
-          </nav>
-          <div className="min-h-0 min-w-0 flex-1 overflow-auto">
-            <div className="mx-auto w-full max-w-[1440px] p-3 sm:p-5 2xl:p-7">
-              {active ? (
-                <div className="bg-background space-y-5 rounded-2xl border p-4 shadow-xs xl:p-6">
-                  {children}
-                </div>
-              ) : (
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+            <Image
+              className="hidden lg:block"
+              src="/images/gorilla.svg"
+              alt=""
+              width={32}
+              height={32}
+              unoptimized
+            />
+            <span className="hidden text-base font-semibold sm:inline">
+              {nav.brand}
+            </span>
+            <span className="text-sm font-medium sm:border-l sm:pl-3">
+              <span className="hidden lg:inline">{text.title}</span>
+              <span className="lg:hidden">{active?.title ?? text.title}</span>
+            </span>
+          </div>
+          {allowed && (
+            <nav
+              aria-label={nav.sections}
+              className="hidden flex-wrap gap-x-1 lg:flex"
+            >
+              {groups.map((group) => {
+                const { title, icon: Icon, pages } = group;
+                const current = active === group;
+                return (
+                  <Link
+                    key={title}
+                    href={current ? pathname : pages[0]!.href}
+                    aria-current={current ? "location" : undefined}
+                    className={cn(
+                      "inline-flex min-h-9 items-center gap-2 rounded-md px-2.5 text-sm xl:px-3",
+                      current
+                        ? "bg-accent text-accent-foreground font-semibold"
+                        : "text-muted-foreground hover:text-foreground hover:bg-muted",
+                    )}
+                  >
+                    <Icon className="hidden size-4 xl:block" aria-hidden />
+                    {title}
+                  </Link>
+                );
+              })}
+            </nav>
+          )}
+          <div className="flex items-center gap-1">
+            <Button
+              asChild
+              variant="ghost"
+              size="sm"
+              className="min-h-11 min-w-11 md:min-h-9"
+            >
+              <Link href={returnPath} prefetch={false} aria-label={nav.back}>
+                <ArrowLeft aria-hidden />
+                <span className="max-sm:sr-only">{nav.back}</span>
+              </Link>
+            </Button>
+            {allowed && (
+              <Button
+                variant="outline"
+                size="icon"
+                asChild
+                className="size-11 rounded-full md:size-9"
+              >
                 <Link
-                  className="text-primary underline"
-                  href={ADMIN_PAGES.users}
+                  href={WORKSPACE_ACCOUNT}
+                  aria-label={t.account.title}
+                  title={t.account.title}
+                  prefetch={false}
                 >
-                  进入授权范围内的用户管理
+                  <UserRound aria-hidden />
                 </Link>
-              )}
-            </div>
+              </Button>
+            )}
           </div>
         </div>
-      ) : (
-        <p role="status" className="text-muted-foreground p-6 text-sm">
-          {text.denied}
-        </p>
-      )}
-    </WorkspaceSectionFrame>
+        {allowed && active && active.pages.length > 1 && (
+          <nav
+            aria-label={nav.pages}
+            className="flex flex-wrap gap-x-2 border-t px-4 md:px-6"
+          >
+            {active.pages.map(({ href, label }) => (
+              <Link
+                key={href}
+                href={href}
+                aria-current={pathname === href ? "page" : undefined}
+                className={pageTab(pathname === href)}
+              >
+                {label}
+              </Link>
+            ))}
+          </nav>
+        )}
+      </header>
+      <main
+        key={pathname}
+        className="min-h-0 min-w-0 flex-1 space-y-5 overflow-auto p-4 md:p-6"
+      >
+        {reachable ? (
+          children
+        ) : (
+          <div className="flex flex-wrap items-center gap-3">
+            <p role="status" className="text-muted-foreground text-sm">
+              {text.denied}
+            </p>
+            {allowed && (
+              <Link className="text-primary underline" href={ADMIN_PAGES.users}>
+                {nav.openUsers}
+              </Link>
+            )}
+          </div>
+        )}
+      </main>
+    </div>
   );
 }

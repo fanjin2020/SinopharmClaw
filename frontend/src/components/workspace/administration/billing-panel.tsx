@@ -43,11 +43,10 @@ function businessMonth() {
 }
 export function BillingPanel({ viewer }: { viewer: string }) {
   const [month, changeMonth] = useState(businessMonth);
-  const [open, toggle] = useState(false);
   const [busy, setBusy] = useState(false);
   const query = useQuery({
     queryKey: ["billing", viewer, month],
-    enabled: open && !!month,
+    enabled: !!month,
     gcTime: 0,
     queryFn: ({ signal }) =>
       directoryApi<Bill>("billing?month=" + month, "GET", undefined, signal),
@@ -79,13 +78,8 @@ export function BillingPanel({ viewer }: { viewer: string }) {
     }
   }
   return (
-    <details
-      onToggle={(e) => toggle(e.currentTarget.open)}
-      className="rounded-xl border p-4 text-sm"
-    >
-      <summary className="cursor-pointer font-semibold">
-        费用结算 · 模型价格与月度对账
-      </summary>
+    <section className="rounded-xl border p-4 text-sm">
+      <h2 className="font-semibold">费用结算 · 模型价格与月度对账</h2>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <Input
           aria-label="账期"
@@ -224,7 +218,7 @@ export function BillingPanel({ viewer }: { viewer: string }) {
           </>
         )
       )}
-    </details>
+    </section>
   );
 }
 export function CallDetail({ id, viewer }: { id: string; viewer: string }) {

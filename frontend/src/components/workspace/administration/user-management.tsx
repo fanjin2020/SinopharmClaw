@@ -22,11 +22,12 @@ import {
 
 import { CompanyPermissionsDialog } from "../capabilities/company-permissions-dialog";
 
+import { AccountTable } from "./account-table";
 import { AdministrationHeading } from "./administration-heading";
-import { AuditPanel } from "./audit-panel";
 import { CompanyTree } from "./company-tree";
 import { CreateUserDialog } from "./create-user-dialog";
 import { EffectiveAccess } from "./effective-access";
+import { TreeLayout } from "./tree-layout";
 
 export function UserManagement() {
   const { user } = useAuth();
@@ -106,9 +107,9 @@ function UserAccountList({ viewerId }: { viewerId: string }) {
   }
 
   return (
-    <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(230px,30%)_1fr]">
-      <div>
-        {directory.isError ? (
+    <TreeLayout
+      tree={(close) =>
+        directory.isError ? (
           <p role="alert">无法加载组织，请刷新重试</p>
         ) : (
           <CompanyTree
@@ -117,10 +118,12 @@ function UserAccountList({ viewerId }: { viewerId: string }) {
             onSelect={(key) => {
               setCompany(key);
               page(0);
+              close();
             }}
           />
-        )}
-      </div>
+        )
+      }
+    >
       <div className="min-w-0 space-y-4">
         {company && (
           <h3 className="font-semibold">
@@ -129,6 +132,7 @@ function UserAccountList({ viewerId }: { viewerId: string }) {
         )}
         <div className="flex flex-wrap gap-2">
           <Button
+            disabled={!directory.data || directory.isError}
             onClick={() => {
               setTarget(undefined);
               setCreating(true);
@@ -136,12 +140,7 @@ function UserAccountList({ viewerId }: { viewerId: string }) {
           >
             {text.add}
           </Button>
-          {user?.system_role === "admin" && (
-            <>
-              <CompanyPermissionsDialog />
-              <AuditPanel viewer={viewerId} />
-            </>
-          )}
+          {user?.system_role === "admin" && <CompanyPermissionsDialog />}
           <Button
             variant="outline"
             disabled={users.isFetching}
@@ -159,142 +158,67 @@ function UserAccountList({ viewerId }: { viewerId: string }) {
             <p>{users.error ? text.failed : error}</p>
           </div>
         )}
-        {users.data?.length === 0 && <p>{text.empty}</p>}
-        <ul className="space-y-3">
-          {users.data
-            ?.slice(0, 50)
-            .filter(
-              (row) =>
-                !company ||
-                directory.data?.accounts[row.id]?.company_id === company,
-            )
-            .map((row) => {
-              const account = directory.data?.accounts[row.id];
-              return (
-                <li
-                  key={row.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"
-                >
-                  <div>
-                    <p className="font-medium">{row.email}</p>
-                    <p className="text-muted-foreground text-sm">
-                      {text.role} ·{" "}
-                      {row.system_role === "admin"
-                        ? "系统管理员"
-                        : row.system_role === "regional_admin"
-                          ? "分级管理员"
-                          : row.system_role === "user"
-                            ? "普通用户"
-                            : row.system_role}{" "}
-                      · {row.disabled ? text.disabled : text.active}
-                    </p>
-                    {account ? (
-                      <div className="mt-2 text-sm">
-                        <p>
-                          {account.record_id
-                            ? [
-                                account.psnname,
-                                account.psncode,
-                                account.deptname,
-                              ].join(" · ")
-                            : row.oauth_provider
-                              ? "单点登录待核验，请绑定员工"
-                              : "待绑定员工"}
-                        </p>
-                        <p>
-                          {
-                            directory.data?.units.find(
-                              (unit) => unit.id === account.company_id,
-                            )?.name
-                          }{" "}
-                          ·{" "}
-                          {account.include_descendants == null
-                            ? "未授予本公司权限"
-                            : account.include_descendants
-                              ? "包含下级"
-                              : "仅本公司"}
-                          {account.valid_until && (
-                            <> · 截止 {account.valid_until}</>
-                          )}
-                        </p>
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          {directory.data?.applications
-                            ?.filter(
-                              (app) =>
-                                account.app_ids?.includes(app.id) ||
-                                account.inherited_app_ids?.includes(app.id),
-                            )
-                            .map((app) => (
-                              <span
-                                key={app.id}
-                                className="bg-muted rounded-md px-2 py-1 text-xs"
-                              >
-                                <b>{app.name}</b> ·{" "}
-                                {directory.data?.roles
-                                  .filter(
-                                    (r) =>
-                                      r.app_id === app.id &&
-                                      account.role_ids.includes(r.id),
-                                  )
-                                  .map((r) => r.name)
-                                  .join("、") || "未分配业务角色"}
-                              </span>
-                            ))}
-                          {!account.app_ids?.length &&
-                            !account.inherited_app_ids?.length && (
-                              <span className="text-muted-foreground text-xs">
-                                未直接分配应用
-                              </span>
-                            )}
-                        </div>
-                      </div>
-                    ) : (
-                      <span className="text-muted-foreground text-xs">
-                        待绑定员工
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <EffectiveAccess
-                      uid={row.id}
-                      account={row.email}
-                      viewer={viewerId}
-                    />
-                    <Button
-                      variant="outline"
-                      disabled={pending || !directory.data}
-                      onClick={() => {
-                        setTarget(row);
-                        setCreating(true);
-                      }}
-                    >
-                      修改
-                    </Button>
-                    <Button
-                      variant="outline"
-                      disabled={pending}
-                      onClick={() => void toggleDisabled(row)}
-                    >
-                      {row.disabled ? text.enable : text.disable}
-                    </Button>
-                    {row.id !== viewerId &&
-                      row.system_role !== "admin" &&
-                      !row.oauth_provider && (
-                        <Button
-                          className="text-destructive"
-                          variant="ghost"
-                          title={row.disabled ? "删除账号" : "请先禁用账号"}
-                          disabled={pending || !row.disabled}
-                          onClick={() => void remove(row)}
-                        >
-                          删除
-                        </Button>
-                      )}
-                  </div>
-                </li>
-              );
-            })}
-        </ul>
+        {!users.isFetching && !users.error && users.data?.length === 0 && (
+          <p className="text-muted-foreground text-sm">
+            {offset > 0
+              ? "本页已无账号，请返回上一页。"
+              : company
+                ? "该公司还没有账号。"
+                : text.empty}
+          </p>
+        )}
+        {/* 账号与目录共用服务端筛选和分页结果，额外的一条只用来判断是否还有下一页。 */}
+        <AccountTable
+          rows={users.data?.slice(0, 50) ?? []}
+          directory={directory.data}
+          loading={directory.isLoading}
+          actions={(row) => (
+            <>
+              <EffectiveAccess
+                uid={row.id}
+                account={row.email}
+                viewer={viewerId}
+              />
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={
+                  pending ||
+                  !directory.data?.accounts[row.id] ||
+                  directory.isError
+                }
+                onClick={() => {
+                  setTarget(row);
+                  setCreating(true);
+                }}
+              >
+                修改
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={pending}
+                onClick={() => void toggleDisabled(row)}
+              >
+                {row.disabled ? text.enable : text.disable}
+              </Button>
+              {row.id !== viewerId &&
+                row.system_role !== "admin" &&
+                !row.oauth_provider && (
+                  <Button
+                    size="sm"
+                    className="text-destructive"
+                    variant="ghost"
+                    title={row.disabled ? "删除账号" : "请先禁用账号"}
+                    disabled={pending || !row.disabled}
+                    onClick={() => void remove(row)}
+                  >
+                    删除
+                  </Button>
+                )}
+            </>
+          )}
+        />
         {(offset > 0 || (users.data?.length ?? 0) > 50) && (
           <nav className="flex items-center justify-between gap-2">
             <Button
@@ -312,12 +236,6 @@ function UserAccountList({ viewerId }: { viewerId: string }) {
             </Button>
           </nav>
         )}
-        {company &&
-          !users.data?.some(
-            (row) => directory.data?.accounts[row.id]?.company_id === company,
-          ) && (
-            <p className="text-muted-foreground text-sm">该公司还没有账号。</p>
-          )}
         {creating && directory.data && (
           <CreateUserDialog
             target={target}
@@ -332,6 +250,6 @@ function UserAccountList({ viewerId }: { viewerId: string }) {
           />
         )}
       </div>
-    </div>
+    </TreeLayout>
   );
 }

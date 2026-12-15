@@ -35,20 +35,22 @@ logger = logging.getLogger(__name__)
 
 # 永远不需要认证的路径。
 _PUBLIC_PATH_PREFIXES: tuple[str, ...] = (
-    "/health",
-    "/docs",
-    "/redoc",
-    "/openapi.json",
     "/api/v1/auth/oauth/",
     "/api/v1/auth/callback/",
-    # 入站 Webhook 通过特定提供方签名 e.g 自我认证。 GitHub 的X-Hub-Signature-256),而不是会话饼干。
+    # 入站 Webhook 通过来源方签名（如 GitHub 的 X-Hub-Signature-256）自校验，不使用会话 Cookie。
     "/api/webhooks/",
 )
 
-# 准确的公用认证路径( 登录/ 注册/ 状态检查)。
-# /api/v1/auth/me, /api/v1/auth/change-password etc. are NOT public.
+# 精确列出公开入口。读取当前账号、修改密码等操作仍需认证。
 _PUBLIC_EXACT_PATHS: frozenset[str] = frozenset(
     {
+        # 健康检查和文档仅开放已注册的端点，同名前缀不继承匿名访问权。
+        "/health",
+        "/health/ready",
+        "/docs",
+        "/docs/oauth2-redirect",
+        "/redoc",
+        "/openapi.json",
         "/api/v1/auth/login/local",
         "/api/v1/auth/register",
         "/api/v1/auth/logout",
@@ -135,20 +137,13 @@ class AuthMiddleware(BaseHTTPMiddleware):
         authorization = request.headers.get("authorization")
         pat_scopes: frozenset[str] = frozenset()
 
-        # 非公用路径: 需要会话 cookie
+        # 受保护路径依次检查内部调用身份、个人访问令牌和会话 Cookie。
         if internal_user is not None:
             user = internal_user
             auth_source = AUTH_SOURCE_INTERNAL
         elif authorization is not None and not is_auth_disabled():
-            # 接力器 PAT 证书优先级 #4849: 一个
-            # 当前但无效的授权头是硬的 401, 并且永远不
-            # 会默地回到会话饼干上。 这也使得 CSRF 中间
-            # 软件接力器安全跳过—— 一个跨地点攻击者不能通
-            # 过用垃圾接力器来支撑受害者的请求来骑取接力器。
-            # 头条因为请求在任何路线运行前都会在这里被否决
-            # Auth-disababled模式是所有认证的操作员
-            # 的覆盖，因此它会停留在Bearer检查(代理中一个偏
-            # 移的授权头不能是401 a E2E 沙箱)) 之前。
+            # 无效的 Bearer 令牌直接返回 401。绝不静默回退到会话 Cookie，从而与 CSRF 中间件保持一致。
+            # 显式关闭认证时跳过此分支。
             from app.gateway.auth.pat import authenticate_pat, is_pat_allowed_route
 
             try:
@@ -166,15 +161,8 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 )
             auth_source = AUTH_SOURCE_PAT
         elif access_token:
-            # 严格 JWT 验证:用401号牌在这里拒绝废品/过期的令牌，而不是默默地通过。这关闭了"junk cookie byprotect " AUTH_TEST_PLAN 的缺口，测试7.5.8:
-            # 如果没有这个，像 /api/models 这样
-            # 的非同化路线会接受任何饼干形状的字符串作为认证。
-            #
-            # 我们称其为“严格”解析器，以便精确地确定错误代码(
-            # token_expired, token_invalid, user_not_found,
-            # .)从宣传 AuthErrorCode,不要被平
-            # 整成一个通用代码。BaseHTTPMIDERMEP不让HTTP
-            # 排除泡升起，所以我们捕捉到并把它变成JSONResponse。
+            # 严格验证会话 JWT，拒绝无效或过期的令牌。
+            # 避免未校验路由把任意形似 Cookie 的字符串当作有效认证。
             from app.gateway.deps import get_current_user_from_request
 
             try:

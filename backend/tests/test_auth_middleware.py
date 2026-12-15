@@ -611,3 +611,13 @@ def test_unknown_endpoint_with_junk_cookie_rejected(client):
     client.cookies.set("access_token", "tok")
     res = client.get("/api/future-endpoint")
     assert res.status_code == 401
+
+
+@pytest.mark.parametrize("path", ["/health-admin", "/docs-private", "/openapi.json.bak", "/redoc-extra", "/health/unknown"])
+def test_similar_route_names_require_authentication(path):
+    assert not _is_public(path)
+
+
+def test_health_and_documentation_callbacks_remain_available():
+    assert _is_public("/health/ready")
+    assert _is_public("/docs/oauth2-redirect")

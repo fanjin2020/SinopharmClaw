@@ -32,6 +32,10 @@ export type Role = {
   people_access: boolean;
   payroll_access: boolean;
 };
+export type RoleSummary = Omit<Role, "resources"> & {
+  account_count: number;
+  resource_count: number;
+};
 export type Employee = {
   record_id: number;
   psncode: string;
@@ -92,6 +96,36 @@ export function useDirectory(viewerId: string, params = "") {
     retry: false,
   });
 }
+export function useRoleSummary(viewerId: string) {
+  return useQuery({
+    queryKey: [ORGANIZATION_QUERY_KEY, viewerId, "role-summary"],
+    queryFn: ({ signal }) =>
+      directoryApi<{ roles: RoleSummary[]; applications: ApplicationOption[] }>(
+        "directory/roles",
+        "GET",
+        undefined,
+        signal,
+      ),
+    enabled: !!viewerId,
+    retry: false,
+  });
+}
+
+export function useRoleResources(viewerId: string, appId: string) {
+  return useQuery({
+    queryKey: [ORGANIZATION_QUERY_KEY, viewerId, "role-resources", appId],
+    queryFn: ({ signal }) =>
+      directoryApi<NonNullable<Directory["resources"]>>(
+        "directory/role-resources?app_id=" + encodeURIComponent(appId),
+        "GET",
+        undefined,
+        signal,
+      ),
+    enabled: !!viewerId && !!appId,
+    retry: false,
+  });
+}
+
 export async function refreshDirectory(client: QueryClient, viewerId: string) {
   await Promise.all(
     [

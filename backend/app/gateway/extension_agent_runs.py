@@ -178,9 +178,8 @@ class _BoundAgentRuns:
                         continue
                     agents[name] = [config.model_dump(mode="python"), load_agent_soul(name, user_id=self._user_id)]
                 value = [get_app_config().model_dump(mode="python"), get_extensions_config().model_dump(mode="python"), names, agents]
-                # JSON - 模式 Pydantic 垃圾堆变成任意订购的垃圾清单。
-                # 保持设定的身份，直到编码如此独立的散列种子同意，
-                # 而所订购的模型/工具列表仍然检测到优先位的更改。
+                # 避免 Pydantic 序列化 JSON 时因无序集合导致输出顺序不稳定。
+                # 模型和工具列表保留顺序，以便识别优先级变化。
                 raw = json.dumps(value, sort_keys=True, ensure_ascii=True, default=_configuration_json_default).encode()
                 key = self._host.revision_key
                 if durable:

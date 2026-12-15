@@ -22,7 +22,7 @@ hr_data = fixtures.hr_data
 @pytest.mark.asyncio
 async def test_role_requires_matching_application_and_revocation(hr_data):
     users, companies, sf = await setup(hr_data)
-    repo = SimpleNamespace(_sf=sf)
+    repo = SimpleNamespace(session_factory=sf)
     admin, branch = users["admin"], users["branch"]
     finance = (await service.save_app(Application(name="财务")))["id"]
     key = (await business_roles.create_role(BusinessRole(name="应收", app_id=finance), repo))["id"]
@@ -62,7 +62,7 @@ async def test_usage_grouped_before_pagination(hr_data):
             await db.execute(usage.insert().values(run_id=str(i), user_id=users[user], company_id=companies[code], company_code=code, company_name=code, created_at=datetime.now(UTC), status="success", total_tokens=amount))
 
     async def read(group, **kwargs):
-        return await management.token_usage(SimpleNamespace(state=SimpleNamespace(user=None)), q="", offset=0, limit=1, repo=SimpleNamespace(_sf=sf), group_by=group, **kwargs)
+        return await management.token_usage(SimpleNamespace(state=SimpleNamespace(user=None)), q="", offset=0, limit=1, repo=SimpleNamespace(session_factory=sf), group_by=group, **kwargs)
 
     result = await read("company")
     assert result["summary"]["total_tokens"] == 20 and result["total"] == 2
@@ -144,6 +144,11 @@ def test_profile_parameters_are_structured(kind, dialect):
     url, options, sql = driver_settings(cfg, "a@b/c?d")
     if kind == "oracle":
         assert options["dsn"] is None and options["protocol"] == "tcps" and options["service_name"] == cfg["database"]
+        assert options["ssl_server_dn_match"] is True
+    if kind == "mysql":
+        import ssl
+
+        assert options["ssl"].check_hostname and options["ssl"].verify_mode == ssl.CERT_REQUIRED
     assert url.drivername == dialect and url.host == cfg["host"] and url.password == "a@b/c?d" and "READ ONLY" in sql
 
 
@@ -192,5 +197,124 @@ async def test_regional_scope_applies_to_totals_and_delegation(hr_data):
                 await check_assignment(db, uid, EmployeeAssignment(company_id=companies["61003"], record_id=1, app_ids=apps, role_ids=roles))
     caller = SimpleNamespace(state=SimpleNamespace(user=SimpleNamespace(id=uid, system_role="regional_admin", disabled=False)))
     for kind in ["company", "account", "detail"]:
-        data = await management.token_usage(caller, group_by=kind, q="", offset=0, limit=10, repo=SimpleNamespace(_sf=sf))
+        data = await management.token_usage(caller, group_by=kind, q="", offset=0, limit=10, repo=SimpleNamespace(session_factory=sf))
         assert data["summary"]["total_tokens"] == 10 and data["total"] == 1
+
+
+@pytest.mark.asyncio
+async def test_pending_account_remains_in_each_authorized_company_page(hr_data):
+    from app.gateway.data_sources.grants import AccountGrants, CompanyGrant, save_account_grants
+    from app.gateway.organization.accounts import page_users
+
+    users, companies, sf = await setup(hr_data)
+    pending = users["ungranted"]
+    a, b = companies["61003"], companies["61004"]
+    async with sf() as db:
+        assert pending not in (await db.scalars(page_users(None, a, 0, 51))).all()
+    await save_account_grants(pending, AccountGrants(grants=[CompanyGrant(company_unit_id=a), CompanyGrant(company_unit_id=b)]))
+    async with sf() as db:
+        for company in (a, b):
+            page = page_users(None, company, 0, 51)
+            summary = await directory(db, managed=page.subquery().select())
+            assert summary["accounts"][pending]["company_id"] == ""
+            assert summary["accounts"][pending]["record_id"] is None
+            assert pending not in (await db.scalars(page_users(users["branch"], company, 0, 51))).all()
+        first = (await db.scalars(page_users(None, a, 0, 1))).one()
+        second = (await db.scalars(page_users(None, a, 1, 1))).one()
+        assert {first, second} == {pending, users["branch"]}
+
+
+@pytest.mark.asyncio
+async def test_role_summary_and_lazy_permissions_are_admin_only(hr_data):
+    from fastapi import FastAPI, Request
+    from httpx import ASGITransport, AsyncClient
+
+    from app.gateway.auth.repositories.sqlite import SQLiteUserRepository
+    from app.gateway.auth_disabled import AUTH_SOURCE_SESSION
+    from app.gateway.deps import get_user_repository
+    from app.gateway.organization.role_policy import Resource, save_role
+    from deerflow.persistence.user.model import UserRow
+
+    users, _, sf = await setup(hr_data)
+    other = (await service.save_app(Application(name="运营系统")))["id"]
+    selected = []
+    for aid, name in [("hr", "人事"), ("hr", "培训"), (other, "运营")]:
+        source = await service.save_source(aid, Source(kind="api", name=name, url="https://example.org/data", company_field="unit", keywords=[name]))
+        if aid == "hr":
+            selected.append(Resource(source_id=source["id"]))
+    async with sf.begin() as db:
+        await db.execute(sa.update(UserRow).where(UserRow.id == users["branch"]).values(disabled=True))
+        await save_role(db, "hr", BusinessRole(name="人事", app_id="hr", people_access=True, resources=selected))
+    app = FastAPI()
+    app.include_router(business_roles.router)
+    app.dependency_overrides[get_user_repository] = lambda: SQLiteUserRepository(sf)
+
+    @app.middleware("http")
+    async def auth(request: Request, call_next):
+        user = hr_data[0]["admin"]
+        request.state.user = user.model_copy(update={"system_role": request.headers.get("x-role", "admin")})
+        request.state.auth_source = AUTH_SOURCE_SESSION
+        return await call_next(request)
+
+    root = "/api/v1/admin/directory"
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        for path in ("/roles", "/roles/hr", "/role-resources?app_id=hr"):
+            for role in ("user", "regional_admin"):
+                assert (await client.get(root + path, headers={"x-role": role})).status_code == 403
+        response = await client.get(root + "/roles")
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "private, no-store"
+        result = response.json()
+        assert set(result) == {"roles", "applications"}
+        items = {r["id"]: r for r in result["roles"]}
+        assert "resources" not in items["hr"]
+        assert (items["hr"]["account_count"], items["hr"]["resource_count"]) == (2, 2)
+        assert (items["training"]["account_count"], items["training"]["resource_count"]) == (0, 0)
+        detail = (await client.get(root + "/roles/hr")).json()
+        assert detail["revision"] == items["hr"]["revision"] == 1
+        assert {r["source_id"] for r in detail["resources"]} == {r.source_id for r in selected}
+        choices = (await client.get(root + "/role-resources?app_id=hr")).json()
+        assert {r["source_id"] for r in choices} == {r.source_id for r in selected}
+        assert (await client.get(root + "/roles/unknown")).status_code == 404
+        assert (await client.get(root + "/role-resources?app_id=")).status_code == 422
+        assert (await client.delete(root + "/roles/hr?revision=1")).status_code == 409
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ["postgresql", "vastbase"])
+async def test_independent_database_explicitly_enables_tls(kind, monkeypatch):
+    from contextlib import asynccontextmanager
+
+    from app.gateway.applications.connectors import independent
+    from app.gateway.data_sources import database
+
+    @asynccontextmanager
+    async def inspect_profile(profile):
+        assert profile.tls is True
+        yield profile.host
+
+    monkeypatch.setattr(database, "external_read_connection", inspect_profile)
+    cfg = dict(connection=kind, port=5432, database="db", db_schema="public", host="db.example.org", username="reader")
+    async with independent(cfg, "业务库", "fixture") as (host, schema):
+        assert (host, schema) == (cfg["host"], "public")
+
+
+@pytest.mark.asyncio
+async def test_regional_directory_rechecks_only_visible_page(hr_data):
+    from app.gateway.organization.accounts import grants, people
+    from deerflow.persistence.user.model import UserRow
+
+    users, companies, sf = await setup(hr_data)
+    uid, current = users["admin"], companies["61003"]
+    async with sf.begin() as db:
+        await db.execute(sa.update(UserRow).where(UserRow.id == uid).values(system_role="regional_admin"))
+        await db.execute(sa.update(people).where(people.c.psncode == "B").values(company_unit_id=current))
+        await db.execute(sa.update(grants).where(grants.c.user_id == uid).values(company_unit_id=current, include_descendants=False))
+    caller = SimpleNamespace(state=SimpleNamespace(user=SimpleNamespace(id=uid, system_role="regional_admin", disabled=False)))
+    repo = SimpleNamespace(session_factory=sf)
+    first = await business_roles.list_directory(caller, repo, company=current, offset=0, limit=1)
+    assert set(first["accounts"]) == {users["branch"]}
+    assert {unit["id"] for unit in first["units"]} == {current}
+    assert "resources" not in first
+    assert (await business_roles.list_directory(caller, repo, company=current, offset=1, limit=1))["accounts"] == {}
+    assert (await business_roles.list_directory(caller, repo, company=companies["61004"], offset=0, limit=1))["accounts"] == {}

@@ -37,9 +37,7 @@ spec:
       # gateway.terminationGracePeriodSeconds). K8s defaults to 30s.
       terminationGracePeriodSeconds: {{ .Values.gateway.terminationGracePeriodSeconds | default 90 }}
       securityContext:
-        # Non-root: the gateway image has no USER directive and would otherwise
-        # run as root. uid/gid 1000; fsGroup 1000 so the .deer-flow PVC is
-        # group-writable for memory/sqlite/custom-agent state.
+        # 与网关镜像内的 USER 1000:1000 保持一致。fsGroup 为运行数据卷提供组写权限。
         runAsNonRoot: true
         runAsUser: 1000
         runAsGroup: 1000

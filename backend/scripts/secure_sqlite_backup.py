@@ -69,7 +69,11 @@ def backup(source: Path, target: Path):
             original.backup(copy, pages=256)
         _check(snapshot)
         salt = os.urandom(32)
-        header = HEADER.pack(MAGIC, salt, snapshot.stat().st_size)
+        # 空源库也会生成有页头的快照。拒绝发布恢复程序无法读取的零长度快照。
+        size = snapshot.stat().st_size
+        if not size:
+            raise ValueError("SQLite 快照为空，未生成备份")
+        header = HEADER.pack(MAGIC, salt, size)
         cipher = _cipher(key, salt)
         with snapshot.open("rb") as src, encrypted.open("xb") as dst:
             encrypted.chmod(0o600)

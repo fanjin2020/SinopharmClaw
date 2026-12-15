@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useI18n } from "@/core/i18n/hooks";
 import {
   sourcePath,
   knowledgePayload,
@@ -29,13 +30,20 @@ export function KnowledgeEditor({
   initial,
   refresh,
   close,
-}: EditorProps & { source: Source; initial: Knowledge; close: () => void }) {
+  startOnMetrics = false,
+}: EditorProps & {
+  source: Source;
+  initial: Knowledge;
+  close: () => void;
+  startOnMetrics?: boolean;
+}) {
+  const { t } = useI18n();
   const [draft, setDraft] = useState(initial);
   const [table, select] = useState(Object.keys(initial.tables)[0] ?? "");
   const [term, filter] = useState("");
   const [tab, setTab] = useState<
     "fields" | "relations" | "learning" | "metrics" | "check"
-  >("fields");
+  >(startOnMetrics ? "metrics" : "fields");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [created, setCreated] = useState<Relation>({
@@ -109,7 +117,7 @@ export function KnowledgeEditor({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" variant="outline" onClick={close}>
-          返回数据源
+          {t.administration.navigation.backToList}
         </Button>
         <h2 className="font-semibold">{source.name}</h2>
         <span className="bg-muted rounded-full px-2 py-1 text-xs">

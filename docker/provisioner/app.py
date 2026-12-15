@@ -63,10 +63,7 @@ SANDBOX_IMAGE = os.environ.get(
     "SANDBOX_IMAGE",
     "enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest",
 )
-# 可选的"Lark-cli init"图像(Pattern A). 设定后，
-# 沙箱 Pods得到一个init容器+共享 emptyDir,即提供"lark-cli
-# "运行时二进制，而不是 hostPath / PVC 运行时由
-# Gateway-side GitHub 下载而提供。 空QQQ特性关闭(遗产行为).
+# 指定飞书命令行初始化镜像后，由初始化容器将工具复制到共享卷。留空表示关闭该特性（沿用旧版行为）。
 LARK_CLI_INIT_IMAGE = os.environ.get("LARK_CLI_INIT_IMAGE", "")
 LARK_CLI_RUNTIME_CONTAINER_PATH = "/mnt/integrations/lark-cli/runtime"
 LARK_CLI_RUNTIME_VOLUME_NAME = "lark-cli-runtime"
@@ -78,8 +75,8 @@ LARK_CLI_BROKER_IMAGE = os.environ.get("LARK_CLI_BROKER_IMAGE", "")
 # 网关收到带有此标记的 409 或 503 响应时，应刷新已缓存的代理能力信息。
 # deerflow.integrations.lark_cli.PROVISIONER_CAPABILITY_REFRESH_HEADER.
 CAPABILITY_REFRESH_HEADER = "X-DeerFlow-Capability-Refresh"
-# 用于改变云雀经纪机能力的标记值。 保持同步
-# deerflow.integrations.lark_cli.PROVISIONER_CAPABILITY_REFRESH_LARK_BROKER.
+# 标识飞书代理（lark-broker）能力变更的响应头取值，需与网关侧常量保持同步。
+# 对应网关常量 PROVISIONER_CAPABILITY_REFRESH_LARK_BROKER。
 CAPABILITY_REFRESH_LARK_BROKER = "lark-broker"
 # 可选的禁用子命令列表以逗号分隔，空值表示不另行禁用。
 LARK_CLI_BROKER_DENY_SUBCOMMANDS = os.environ.get("DEERFLOW_LARK_BROKER_DENY_SUBCOMMANDS", "")

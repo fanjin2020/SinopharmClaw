@@ -164,8 +164,7 @@ async def _ensure_standalone_thread_incarnation(
     persisted_metadata = persisted.get("metadata")
     value = persisted_metadata.get(THREAD_INCARNATION_CONTEXT_KEY, _MISSING) if isinstance(persisted_metadata, dict) else _MISSING
     if value is _MISSING:
-        # 混合版本的同行可能已经赢得了遗产会话的无所
-        # 事事。 将这一持续寿命周期保留在遗产范围上。
+        # 旧节点可能已保存未带实例标识的会话。保持该生命周期逻辑仅作用于历史兼容路径。
         return None
     if not is_valid_thread_incarnation(value):
         raise RuntimeError("Standalone LangGraph thread incarnation could not be verified")
@@ -254,8 +253,7 @@ async def authenticate(request):
       cookie → decode JWT → DB lookup → token_version match
     Also enforces CSRF on state-changing methods.
     """
-    # CSRF 在认证之前进行核对，如此伪造的跨站
-    # 请求会被提前拒绝，即使饼干携带有效 JWT.
+    # 先检查 CSRF，再验证登录身份。即使 Cookie 携带有效 JWT，不合规请求也会被提前拒绝。
     _check_csrf(request)
 
     if is_auth_disabled():

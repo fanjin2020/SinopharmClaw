@@ -650,10 +650,11 @@ async def test_business_scope_salary_and_employee_binding(hr_data):
         await session.execute(user_business_roles.insert().values(user_id=branch, role_id="payroll"))
         for rid in (1, 2, 3):
             await session.execute(payroll_records.insert(), [dict(zip(payroll_records.c.keys(), x, strict=True)) for x in simulate_salary(rid, "主管")])
-        with pytest.raises(ValueError):
-            await bind_employee(session, other, EmployeeAssignment(company_id=companies["61003"], record_id=1, role_ids=["hr"]))
+        # 第二个账号可以绑定同一员工，但不能继承首个账号的薪酬角色。
+        await bind_employee(session, other, EmployeeAssignment(company_id=companies["61003"], record_id=1, role_ids=["hr"], app_ids=["hr"]))
         with pytest.raises(ValueError):
             await bind_employee(session, other, EmployeeAssignment(company_id=companies["61003"], record_id=3, role_ids=["hr"]))
+    assert "error" in await query_hr_database(other, [SYSTEM], HRDatabaseQuery(action="payroll"))
     assert (await report())["totals"]["records"] == 13
     assert "error" in await report(company_code="62001")
     await save_account_grants(branch, AccountGrants(grants=[CompanyGrant(company_unit_id=companies["61003"], include_descendants=True)]))

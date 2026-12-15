@@ -1,26 +1,8 @@
-# DeerFlow -多克-出道道克(DooD) 覆盘 OPT - IN, NOT 默认装入。
-#
-# 将主机 Docker 插座挂入网关容器，以便 AioSandboxProvider
-# 以纯道克模式运行—— config.yaml:
-#   sandbox.use: deerflow.community.aio_sandbox:AioSandboxProvider
-# 与 NO provisioner_url –
-# 可以通过主机 Docker 启动每行道沙箱容器。
-#
-# SECURITY: the host Docker socket grants the gateway container
-# 该配置涉及主机的高权限访问，仅在明确采用 aio（DooD）沙
-# 箱时加载。LocalSandboxProvider 和
-# Kubernetes 沙箱供给模式使用各自的配置。参见
-# backend/docs/CONFIGURATION.md 的安全说明。
-# 完全威胁模式的章节。
-#
-# 脚本/ deploy.sh 和脚本/ docker.sh 仅当
-# detect_sandbox_mode () 返回"aio"时自动附加此内容。 手动使用:
-#   docker compose -f docker-compose.yaml -f docker-compose.dood.yaml up -d
-#
-# 与 docker-compose.yaml (prod)和 docker-compose-dev.yaml
-# (dev)两者兼容:两者都定义了 `gateway` 服务， Compose 将本卷项合并到它上。
-# DEER_FLOW_DOCKER_SOCKET 默认为 /var/run/docker.sock.
+# 仅用于访问宿主 Docker 的沙箱。挂载套接字会授予容器控制宿主机的能力。
+# 开发启动脚本指定 dev 构建阶段，生产构建使用独立的 dood 阶段。
 services:
   gateway:
+    build:
+      target: ${SC_DOCKER_GATEWAY_TARGET:-dood}
     volumes:
       - ${DEER_FLOW_DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock

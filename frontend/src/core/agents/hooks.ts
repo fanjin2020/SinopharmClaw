@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+
+import { GatewayApiError, UnauthorizedError } from "@/core/api/errors";
 
 import {
   createAgent,
@@ -14,6 +16,7 @@ import {
 import {
   readCachedAgentsApiEnabled,
   resolveAgentsApiEnabled,
+  subscribeAgentsApiEnabled,
   writeCachedAgentsApiEnabled,
 } from "./feature-cache";
 import type { CreateAgentRequest, UpdateAgentRequest } from "./types";
@@ -22,35 +25,22 @@ export function useAgentsApiEnabled() {
   const { data, isPending } = useQuery({
     queryKey: ["features", "agents_api"],
     queryFn: () => fetchAgentsApiEnabled(),
-    // 重新检查每个翻转的挂载 config.yaml
-    // +重访智能体的区块自动启用功能而不重建。
+    // 每次打开时重新检查服务端开关，让配置变更及时生效。
     staleTime: 0,
     refetchOnMount: true,
     retry: false,
   });
 
-  // localStorage 只在浏览器中存在，所以在挂载后读
-  // 取最后已知的值(在渲染过程中没有读取),这可以保持第一个客
-  // 户端的渲染量与服务器的等同(缓存未知 ~ 失败时允许访问),
-  // 避免了未加载边栏上的水合不匹配。粘度值被应用在下一个边栏上
-  // render.
-  const [cached, setCached] = useState<boolean | undefined>(undefined);
+  // 服务端不读取浏览器缓存。首次渲染后再用上次确认的开关处理网络故障。
+  const cached = useSyncExternalStore(
+    subscribeAgentsApiEnabled,
+    readCachedAgentsApiEnabled,
+    () => undefined,
+  );
   useEffect(() => {
-    setCached(readCachedAgentsApiEnabled());
-  }, []);
-
-  // 坚持每个明确答案，这样在 /api/features
-  // 年)出道期间冷起一回可以倒回它，而不
-  // 是失败开放并再引入403风暴#3757年).
-  useEffect(() => {
-    if (data !== undefined) {
-      writeCachedAgentsApiEnabled(data);
-      setCached(data);
-    }
+    if (data !== undefined) writeCachedAgentsApiEnabled(data);
   }, [data]);
 
-  // 活接答取胜。否则会停留在最后已知的值上(粘着),
-  // 而只有在从未观察到任何值的情况下失败时允许访问。
   return {
     enabled: resolveAgentsApiEnabled(data, cached),
     isLoading: isPending,
@@ -58,9 +48,18 @@ export function useAgentsApiEnabled() {
 }
 
 export function useAgents(enabled = true) {
-  const { data, isLoading, error, refetch } = useQuery({
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ["agents"],
     queryFn: () => listAgents(),
+    // 登录或权限问题需要用户处理。网络不稳、网关暂时不可用时只自动重试一次。
+    retry: (attempt, reason) => {
+      if (attempt >= 1 || reason instanceof UnauthorizedError) return false;
+      return (
+        !(reason instanceof GatewayApiError) ||
+        reason.status >= 500 ||
+        reason.status === 408
+      );
+    },
     enabled,
     refetchOnWindowFocus: "always",
     refetchOnReconnect: "always",
@@ -68,6 +67,7 @@ export function useAgents(enabled = true) {
   return {
     agents: error || !enabled ? [] : (data ?? []),
     isLoading,
+    isFetching,
     error,
     refetch,
   };

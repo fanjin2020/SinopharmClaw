@@ -145,7 +145,19 @@ def test_compose_uses_selected_env_for_gateway_and_provisioner(tmp_path, use_sel
         DEER_FLOW_INTERNAL_AUTH_TOKEN="test-internal",
     )
     result = subprocess.run(
-        [docker, "compose", "--env-file", str(selected if use_selector else worktree / ".env"), "-f", str(worktree / "docker/docker-compose.yaml"), "config", "--format", "json"],
+        [
+            docker,
+            "compose",
+            "--env-file",
+            str(selected if use_selector else worktree / ".env"),
+            "-f",
+            str(worktree / "docker/docker-compose.yaml"),
+            "-f",
+            str(worktree / "docker/docker-compose.provisioner.yaml"),
+            "config",
+            "--format",
+            "json",
+        ],
         cwd=worktree,
         env=env,
         text=True,
@@ -186,6 +198,8 @@ def test_deploy_env_file_reaches_containers_through_real_compose(tmp_path, monke
     selected.parent.mkdir()
     selected.write_text("BETTER_AUTH_SECRET=test-auth\nDEER_FLOW_INTERNAL_AUTH_TOKEN=test-internal\nDEERFLOW_ENV_SELECTION_TEST=stage\n", encoding="utf-8")
 
+    # 显式使用 Kubernetes 模式，核对分步构建也加载调度服务的环境文件。
+    (worktree / "config.yaml").write_text("sandbox:\n  use: deerflow.community.aio_sandbox:AioSandboxProvider\n  provisioner_url: http://provisioner:8002\n", encoding="utf-8")
     rendered = tmp_path / "rendered-project.json"
     stub = deploy_secret_tests._FAKE_DOCKER.replace("#!/usr/bin/env sh", "#!/usr/bin/env bash", 1)
     prefix, suffix = stub.rsplit("exit 0\n", 1)

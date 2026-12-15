@@ -43,6 +43,12 @@ export function EmployeePicker({
   const [selected, setSelected] = useState<Employee | undefined>(
     initial?.record_id ? initial : undefined,
   );
+  // 切换员工不改变账号权限。只有调到另一家公司时才要求重新选择范围、应用和角色。
+  const moved = initial?.record_id != null && company !== initial.company_id;
+  const changed =
+    initial?.record_id != null &&
+    selected &&
+    selected.record_id !== initial.record_id;
   const rows = query.data ?? [];
   const list =
     selected && !rows.some((x) => x.record_id === selected.record_id)
@@ -57,7 +63,15 @@ export function EmployeePicker({
           name="company_id"
           value={company}
           onChange={(e) => {
-            setCompany(e.target.value);
+            const next = e.target.value;
+            setCompany(next);
+            setScope(
+              initial?.record_id != null && next !== initial.company_id
+                ? ""
+                : initial
+                  ? "keep"
+                  : "company",
+            );
             setEmployee("");
             setSelected(undefined);
             setQ("");
@@ -78,11 +92,13 @@ export function EmployeePicker({
         公司数据权限
         <select
           name="scope_action"
+          required
           className="bg-background mt-1 w-full rounded-md border p-2"
           value={scope}
           onChange={(event) => setScope(event.target.value)}
         >
-          {initial && (
+          {moved && <option value="">请选择新公司的数据权限</option>}
+          {initial && !moved && (
             <option value="keep">
               保持原授权（
               {initial.include_descendants == null
@@ -107,6 +123,7 @@ export function EmployeePicker({
         <label className="block">
           授权截止日（含当日，留空为长期）
           <Input
+            key={company}
             type="date"
             name="valid_until"
             defaultValue={
@@ -115,9 +132,12 @@ export function EmployeePicker({
           />
         </label>
       )}
-      {initial?.record_id && (
-        <p className="text-muted-foreground text-xs">
-          仅可更新同一员工的任职。跨公司调动将清除旧公司范围和直接分配的智能体，请重新确认应用、角色及公司权限。
+      <p className="text-muted-foreground text-xs">
+        同一员工可以绑定多个账号，每个账号独立授权。仅限更正绑定，账号的登录方式和历史记录保持不变。
+      </p>
+      {moved && (
+        <p role="status" className="text-sm">
+          跨公司保存将清除旧公司范围和直接分配的智能体。请重新选择应用、业务角色和公司数据权限。
         </p>
       )}
       <Input
@@ -156,11 +176,25 @@ export function EmployeePicker({
           ? "员工查询失败，请重试。"
           : "仅显示前 40 条匹配结果。可按员工编码精确查找。"}
       </p>
+      {changed && (
+        <p role="status" className="bg-muted rounded-md p-3">
+          原员工 {initial.psnname}（{initial.psncode}），改为 {selected.psnname}
+          （{selected.psncode}）。
+          {!moved && "同公司默认保留账号原有授权。"}
+          保存后该账号的旧登录会话将失效，其他账号不受影响。
+        </p>
+      )}
       <AccountApplications
         key={company}
         directory={directory}
         initial={initial?.company_id === company ? initial : undefined}
       />
+      {moved && (
+        <label className="flex items-center gap-2">
+          <input key={company + "/" + employee} type="checkbox" required />
+          已核对新公司的数据权限、应用和业务角色
+        </label>
+      )}
     </div>
   );
 }

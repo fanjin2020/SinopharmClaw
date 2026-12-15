@@ -2231,15 +2231,8 @@ async def start_run(
                 if start_producer_lease is not None:
                     producer_lease_started = await start_producer_lease(admission_run_id)
                     if not producer_lease_started and getattr(bridge, "supports_cross_process", False) is True:
-                        # 最佳: 跨过程桥回 False
-                        # 只有在瞬间后端出错， 部分租赁
-                        # 登记被安全回滚( 完全没有跟踪)。
-                        # 一个没有跟踪的生产者回到了
-                        # 历史保守的恢复路径 — — 等待
-                        # 真实 END 或保留流 TTL 而
-                        # 不是合成流 — — 因此，这一跑步
-                        # 的安全性不亚于生产者租赁存在之前。
-                        # 拒绝在这里的接纳将转折为500个。
+                        # 生产者租约登记失败并已回滚时，仍允许本次运行。
+                        # 流恢复时等待真实结束事件或保留期届满，避免提前合成结束事件。
                         logger.warning(
                             "Stream producer tracking unavailable for run %s; admitting it with untracked (conservative) stream recovery",
                             sanitize_log_param(admission_run_id),
@@ -2303,6 +2296,8 @@ async def start_run(
                         from app.gateway.organization.result_scope import freeze
 
                         await freeze(record.run_id, thread_id, guarded_actor, scope_assistant_id, getattr(agent_config, "_application_id", None), config=agent_config, skill=getattr(dispatch_choice, "skill", None))
+                        # 仅在授权快照成功写入后绑定本轮编号，避免并发会话串用客户端上下文。
+                        run_ctx.hr_database_reader.run_id = record.run_id
                     if dispatch_choice and dispatch_choice.tracked:
                         from app.gateway.dispatching.runtime import record as record_dispatch
 
@@ -2429,12 +2424,8 @@ async def launch_scheduled_thread_run(
         if (metadata or {}).get("scheduled_context_mode") == "fresh_thread_per_run" and isinstance((metadata or {}).get("scheduled_goal_objective"), str):
             scheduled_task_runtime["goal_objective"] = metadata["scheduled_goal_objective"]
     idempotency_key = f"scheduled-task:{scheduled_task_run_id}" if isinstance(scheduled_task_run_id, str) else None
-    # 非 HTTP 入站点:寿命调度器用合成请求来称呼，所以
-    # TraceMiddleware 永远不运行。范围是每次发射打开的，从
-    # 不绕过传粉器环路，或者每次预定运行都会倒入一个ID。从内部
-    # HTTP 请求中到达 -- -- 手动触发器，或者调度器服务本身的
-    # 偶发范围 -- -- ensure_trace_context
-    # 保持这个痕迹而不是在磨一个相竞的
+    # 非 HTTP 入口，后台调度器通过合成请求对象调用此处逻辑。
+    # 每次启动单独创建追踪上下文，手动触发时沿用已有的追踪标识。
     with ensure_trace_context():
         record = await start_run(
             body,

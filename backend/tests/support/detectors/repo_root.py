@@ -1,11 +1,4 @@
-"""Fail-loud repository-root resolution shared by the detectors.
-
-Depth-indexed resolution (`Path(__file__).resolve().parents[N]`) fails
-silently when a detector file moves to a different directory depth: scan
-roots resolve under the wrong directory, nothing is scanned, and the
-detector reports zero findings with no error. Walking upward to a
-repository marker turns that into an immediate error instead.
-"""
+"""为静态检查定位仓库。无法确认源码目录时立即报错，避免误报零命中。"""
 
 from __future__ import annotations
 
@@ -14,18 +7,20 @@ from pathlib import Path
 REPO_ROOT_MARKER = ".git"
 
 
-def resolve_repo_root(start: Path) -> Path:
-    """Return the repository root above `start` (the directory containing `.git`).
-
-    `.git` is checked with `exists()` rather than `is_dir()` so git worktrees
-    (where `.git` is a file) resolve correctly.
-
-    Raises:
-        RuntimeError: when no marker is found above `start`, so a relocated
-            detector fails loudly instead of silently scanning an empty tree.
-    """
+def resolve_repo_root(start: Path, *, allow_archive: bool = False) -> Path:
+    """完整清单可读取源码归档。按提交计算差异时仍必须使用 Git 检出目录。"""
     resolved = start.resolve()
     for candidate in (resolved, *resolved.parents):
+        # Git 工作树的标记可以是文件。
         if (candidate / REPO_ROOT_MARKER).exists():
             return candidate
-    raise RuntimeError(f"could not resolve the repository root: no '{REPO_ROOT_MARKER}' marker found above {resolved}; refusing to guess scan paths")
+        backend = candidate / "backend"
+        if resolved.parent != backend / "tests/support/detectors":
+            continue
+        # 归档可能解压在另一仓库内，不能误选外层 Git 仓库或跳过缺失的扫描目录。
+        if allow_archive and resolved.is_file():
+            markers = ("pyproject.toml", "app/gateway/app.py", "packages/harness/deerflow/__init__.py")
+            if all((backend / marker).is_file() for marker in markers) and any((backend / "scripts").glob("*.py")):
+                return candidate
+        break
+    raise RuntimeError(f"无法定位 {resolved} 对应的源码根目录，请检查 .git 标记及源码是否完整")

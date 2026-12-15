@@ -50,7 +50,7 @@ def _visible(row, roles):
 
 async def hr_sources(uid, aid):
     """模型即使选择工具也必须重新检查应用角色和当前可用连接。"""
-    async with database._session_factory()() as db:
+    async with database.require_session_factory()() as db:
         policy = await _policy(db, uid, aid)
         if not policy:
             return []
@@ -319,22 +319,22 @@ async def trial(uid, aid, sid, body):
     return {"answer": (result or {}).get("answer") or (result or {}).get("deny") or "请输入已发布的指标名称。"}
 
 
-async def dispatch(uid, aid, text, kind, personal=None, context=None, *, only=None, revision=None, measurement=None):
+async def dispatch(uid, aid, text, kind, personal=None, context=None, *, only=None, revision=None, measurement=None, run_id=None):
     import time
 
     started = time.monotonic()
-    result = await _dispatch(uid, aid, text, kind, personal, context, only, revision, measurement)
+    result = await _dispatch(uid, aid, text, kind, personal, context, only, revision, measurement, run_id)
     if aid and not personal and not only and measurement is None and result and ("answer" in result or "deny" in result):
         await experiences.observe(uid, aid, result, int((time.monotonic() - started) * 1000))
     return result
 
 
-async def _dispatch(uid, aid, text, kind, personal, context, only, revision, measurement):
+async def _dispatch(uid, aid, text, kind, personal, context, only, revision, measurement, run_id):
     if kind in {"rewrite", "export"} or (not personal and GENERAL.search(text) and kind == "chat"):
         return None
     try:
-        async with asyncio.timeout(15):
-            async with database._session_factory()() as db:
+        async with asyncio.timeout(15) as deadline:
+            async with database.require_session_factory()() as db:
                 text = await complete_followup(db, uid, aid, text, context)
                 if not text:
                     return {"deny": "上轮查询条件已失效，请按当前权限重新提问。"}
@@ -348,19 +348,24 @@ async def _dispatch(uid, aid, text, kind, personal, context, only, revision, mea
                 return decision
             row, fields, scope = decision
             joint = isinstance(fields, federation.JointPlan)
-            if joint:
-                summary = await federation.run(fields, scope, measurement)
-            elif isinstance(fields, planner.Plan):
-                summary = await analysis.run(row, fields, scope, measurement)
-            elif fields:
-                summary = await execute.query((row, *fields), text, scope)
-            else:
-                summary = await execute.online(row, text, scope)
+            from app.gateway.operations import window
+
+            with window.query(deadline):
+                if joint:
+                    summary = await federation.run(fields, scope, measurement)
+                elif isinstance(fields, planner.Plan):
+                    summary = await analysis.run(row, fields, scope, measurement)
+                elif fields:
+                    summary = await execute.query((row, *fields), text, scope)
+                else:
+                    summary = await execute.online(row, text, scope)
             # 慢查询完成后再次核对权限和发布版本，变更时丢弃在途结果。
-            async with database._session_factory()() as db:
+            async with database.require_session_factory()() as db:
                 current = await _choose(db, uid, aid, text, kind, personal, only)
             if not isinstance(current, tuple) or current[0]["id"] != row["id"] or current[0]["revision"] != row["revision"] or current[1:] != decision[1:] or current[0]["columns"] != row["columns"]:
                 return {"deny": "查询期间数据权限或来源已变更，请重新提问。"}
+            # 只登记本次已成功执行、且通过二次核验的来源。联合指标主记录本身没有物理数据。
+            sources_used = {(part.app_id, part.source_id) for part, _, _ in fields.inputs} if joint else {(aid, row["id"])}
             if joint or isinstance(fields, planner.Plan):
                 export_allowed = fields.export
                 operation = "联合指标" if joint else "指标"
@@ -383,8 +388,14 @@ async def _dispatch(uid, aid, text, kind, personal, context, only, revision, mea
                 context = dict(app=aid, source=row["id"], codes=row["target_codes"], metric=metric["label"] if metric else None, operation=operation)
             from app.gateway.organization.controls import audit
 
-            async with database._session_factory().begin() as db:
-                await audit(db, "应用查询完成", row["id"], actor_id=uid, 账号=uid, 应用=aid, 版本=row["revision"], 指标=context["metric"], 统计=operation, 公司数=len(scope), 允许导出=export_allowed)
+            async with database.require_session_factory().begin() as db:
+                await audit(
+                    db, "应用查询完成", row["id"], actor_id=uid, account=uid, app_id=aid, revision=row["revision"], metric=context["metric"], operation=operation, company_count=len(scope), export_allowed=export_allowed, run_id=run_id
+                )
+                if run_id:
+                    from app.gateway.organization.result_scope import record_sources
+
+                    await record_sources(db, run_id, uid, aid, sources_used)
             return {"answer": summary, "category": "aggregate", "export_allowed": export_allowed, "query_context": context}
     except TimeoutError:
         return {"answer": "业务查询超时，未使用部分结果。请缩短期间或检查来源响应时间。"}

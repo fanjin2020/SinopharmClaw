@@ -3,7 +3,9 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints, field_validator, model_validator
+
+from app.data_targets import normalize_host
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 Keys = Annotated[list[Name], Field(max_length=100)]
@@ -63,6 +65,13 @@ class Source(Strict):
     database: str = Field("", max_length=255)
     db_schema: str = Field("public", max_length=63)
     tables: list[Name] = Field(default_factory=list, max_length=128)
+
+    @field_validator("host", mode="before")
+    @classmethod
+    def parse_host(cls, value):
+        if isinstance(value, str):
+            value = value.strip()
+        return normalize_host(value) if value else value
 
     @model_validator(mode="after")
     def validate_source(self):

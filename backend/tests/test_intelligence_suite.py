@@ -307,7 +307,7 @@ async def test_upgrade_0061_without_changing_existing_applications(tmp_path):
         async with engine.connect() as conn:
             assert (await conn.exec_driver_sql("SELECT * FROM system_applications")).all() == original
             assert {t.name for t in TABLES} <= set(await conn.run_sync(lambda c: sa.inspect(c).get_table_names()))
-            assert (await conn.exec_driver_sql("SELECT version_num FROM alembic_version")).scalar_one() == "0063_intelligent_dispatch"
+            assert (await conn.exec_driver_sql("SELECT version_num FROM alembic_version")).scalar_one() == "0064_employee_multi_account"
     finally:
         await engine.dispose()
 
@@ -357,3 +357,35 @@ async def test_nested_totals_and_incomplete_batches(monkeypatch):
     monkeypatch.setattr(execute, "_fetch", ambiguous)
     with pytest.raises(ValueError):
         await api_catalog.fetch_rows(row)
+
+
+@pytest.mark.asyncio
+async def test_export_audit_tracks_only_sources_actually_used_per_run(hr_data, monkeypatch):
+    from types import SimpleNamespace
+
+    from app.gateway import services
+    from app.gateway.organization import result_scope
+    from deerflow.persistence.governance import audit_events
+
+    uid, home, other, sid, sf, rule, _ = await prepare(hr_data, monkeypatch)
+    pending = await federation.save(home, rule)
+    await federation.publish(home, pending["id"], pending["revision"])
+    agent = SimpleNamespace(_application_id=home, database_capabilities=SimpleNamespace(data_query=True, skill_guidance=False), skills=[], database_source_ids=["app:" + home])
+
+    async def resolve(**kwargs):
+        return agent
+
+    monkeypatch.setattr(services, "_load_scope_agent_config", resolve)
+    for rid, question in (("single", "202601营业额"), ("joint", "2026年1月按公司统计每单营业额")):
+        await result_scope.freeze(rid, "t", uid, "sample", home, config=agent)
+        answer = await runtime.dispatch(uid, home, question, "data", run_id=rid)
+        assert answer.get("category") == "aggregate", answer
+        assert "used_sources" not in answer
+        await result_scope.authorize_history("t", uid, run_id=rid, required=True, export=True)
+    async with sf() as db:
+        changes = dict((await db.execute(sa.select(audit_events.c.target, audit_events.c.changes).where(audit_events.c.action == "导出授权通过"))).all())
+    assert changes["single"]["app_ids"] == [home]
+    assert changes["joint"]["app_ids"] == sorted([home, other])
+    assert sid not in changes["single"]["source_ids"]
+    assert sid in changes["joint"]["source_ids"]
+    assert len(changes["joint"]["source_ids"]) == 2

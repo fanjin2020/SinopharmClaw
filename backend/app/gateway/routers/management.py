@@ -47,7 +47,7 @@ def _agents(request):
 @router.get("/agents")
 async def list_managed_agents(request: Request, repo: SQLiteUserRepository = Depends(get_user_repository)):
     _require_agents_api_enabled()
-    async with repo._sf() as session:
+    async with repo.session_factory() as session:
         rows = await session.execute(_agents(request).options(defer(AgentRow.soul)).order_by(UserRow.email, AgentRow.name))
         return [
             {
@@ -104,7 +104,7 @@ async def new_agent(request: Request, body: NewAgent, repo: SQLiteUserRepository
     key = uuid4().hex
     name = "sc-" + key
     config = _settings(body)
-    async with repo._sf.begin() as session:
+    async with repo.session_factory.begin() as session:
         # 同一事务创建智能体并归入应用。默认指定名单为空，绝不自动发布给全员。
         await _bump(session, body.app_id)
         session.add(AgentRow(id=key, name=name, user_id=uid, config=config, soul=body.soul))
@@ -125,7 +125,7 @@ async def _bump(db, aid, revision=None):
 @router.put("/agents/{agent_id}/grants", dependencies=[Depends(_role_guard)])
 async def grant_agent(agent_id: UUID, body: GrantBody, repo: SQLiteUserRepository = Depends(get_user_repository)):
     _require_agents_api_enabled()
-    async with repo._sf.begin() as db:
+    async with repo.session_factory.begin() as db:
         await _bump(db, body.app_id, body.revision)
         agent = await db.scalar(select(AgentRow).where(AgentRow.id.in_([str(agent_id), agent_id.hex])).with_for_update())
         if not agent:
@@ -141,7 +141,7 @@ async def grant_agent(agent_id: UUID, body: GrantBody, repo: SQLiteUserRepositor
         try:
             users = sorted({str(v) for v in body.user_ids} - {agent.user_id})
             await db.run_sync(AgentGrantStore.write_lists, agent.id, users, {str(v) for v in body.company_ids})
-            await audit(db, "分配智能体", agent.id, 应用=body.app_id, 全员=body.all_members, 账号=users, 公司=sorted(str(c) for c in body.company_ids))
+            await audit(db, "分配智能体", agent.id, app_id=body.app_id, all_members=body.all_members, account_ids=users, company_ids=sorted(str(c) for c in body.company_ids))
         except InvalidGrantAccounts as exc:
             raise HTTPException(422, str(exc)) from None
     return {"success": True}
@@ -150,7 +150,7 @@ async def grant_agent(agent_id: UUID, body: GrantBody, repo: SQLiteUserRepositor
 @router.delete("/agents/{agent_id}", dependencies=[Depends(_role_guard)])
 async def delete_managed_agent(request: Request, agent_id: UUID, updated_at: str, repo: SQLiteUserRepository = Depends(get_user_repository)):
     _require_agents_api_enabled()
-    async with repo._sf() as session:
+    async with repo.session_factory() as session:
         record = (await session.execute(_agents(request).where(AgentRow.id.in_([str(agent_id), agent_id.hex])))).first()
         if not record:
             raise HTTPException(404, "智能体已不存在")
@@ -169,7 +169,7 @@ async def delete_managed_agent(request: Request, agent_id: UUID, updated_at: str
 @router.put("/agents/{agent_id}")
 async def edit_managed_agent(request: Request, agent_id: UUID, body: AgentEdit, repo: SQLiteUserRepository = Depends(get_user_repository)):
     _require_agents_api_enabled()
-    async with repo._sf.begin() as session:
+    async with repo.session_factory.begin() as session:
         await repo._serialize_account_role_mutation(session)
         result = await session.execute(_agents(request).where(AgentRow.id.in_([str(agent_id), agent_id.hex])).with_for_update(of=AgentRow))
         pair = result.first()
@@ -188,7 +188,7 @@ async def edit_managed_agent(request: Request, agent_id: UUID, body: AgentEdit, 
 @router.get("/agents/{agent_id}/editor")
 async def editor(agent_id: UUID, request: Request, repo: SQLiteUserRepository = Depends(get_user_repository)):
     _require_agents_api_enabled()
-    async with repo._sf() as db:
+    async with repo.session_factory() as db:
         row = await db.scalar(_agents(request).where(AgentRow.id.in_([str(agent_id), agent_id.hex])))
         if not row:
             raise HTTPException(404, "找不到智能体")
@@ -202,7 +202,7 @@ async def editor(agent_id: UUID, request: Request, repo: SQLiteUserRepository = 
 @router.get("/agents/{agent_id}/versions/{key}", dependencies=[Depends(_role_guard)])
 async def preview_version(agent_id: UUID, key: UUID, repo: SQLiteUserRepository = Depends(get_user_repository)):
     _require_agents_api_enabled()
-    async with repo._sf() as db:
+    async with repo.session_factory() as db:
         v = await db.scalar(select(versions.c.snapshot).where(versions.c.id == str(key), versions.c.agent_id.in_([str(agent_id), agent_id.hex])))
         if not v:
             raise HTTPException(404, "版本不存在")
@@ -212,7 +212,7 @@ async def preview_version(agent_id: UUID, key: UUID, repo: SQLiteUserRepository 
 @router.post("/agents/{agent_id}/versions/{key}", dependencies=[Depends(_role_guard)])
 async def release_agent(agent_id: UUID, key: UUID, updated_at: str, request: Request, repo: SQLiteUserRepository = Depends(get_user_repository)):
     _require_agents_api_enabled()
-    async with repo._sf.begin() as db:
+    async with repo.session_factory.begin() as db:
         await repo._serialize_account_role_mutation(db)
         row = await db.scalar(_agents(request).where(AgentRow.id.in_([str(agent_id), agent_id.hex])).with_for_update(of=AgentRow))
         if not row or row.updated_at.isoformat() != updated_at:
@@ -265,7 +265,7 @@ async def token_usage(
         .where(*where)
     )
     details = select(usage, account.label("account_label")).select_from(source).where(*where).order_by(t.created_at.desc(), t.run_id.desc()).offset(offset).limit(limit)
-    async with repo._sf() as session:
+    async with repo.session_factory() as session:
         totals = (await session.execute(summary)).mappings().one()
         if group_by != "detail":
             # 必须在公司和时间过滤之后、分页之前聚合，未采集归属的历史记录单独成组。

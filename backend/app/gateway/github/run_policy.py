@@ -74,12 +74,7 @@ async def inject_github_credentials(msg: InboundMessage, run_context: dict[str, 
 
     from app.gateway.github.app_auth import mint_installation_token
 
-    # Mint并运送了"活字符号串". ``mint_installation_token``
-    # 缓存有5min回放，因此随后会以同
-    # 一装置为对，再利用被缓存的活字符号，直到~55分入其 TTL.
-    # 失败(bad App id,错误 installation_id,
-    # 缺失的私钥)传播到
-    # ``_apply_channel_policy``,它处理伐木而不丢掉交货。
+    # 同一安装实例优先复用有效令牌，并为刷新保留时间。令牌获取失败时，由 _apply_channel_policy 统一记录日志，同时不丢弃消息投递。
     token = await mint_installation_token(installation_id)
     run_context["github_token"] = token
     logger.info(
@@ -115,13 +110,9 @@ def register_policy() -> None:
         # )没有 /connect 每个发车人握手— —选择退出限定身份的大门是让事件达到的 Webhook.
         # 编号智能体即便当 channel_connections 启用=True 用于交互式 IM 通道在同一部署。
         requires_bound_identity=False,
-        # GitHub 智能体将自己投放到这一问题/PR 通过 ``gh`` CLI 输入沙箱。 通道的 ``send`` 仅限日志的设计。我们不需要保留一个 HTTP 流线打开 ``runs.
-        # wait`` 备忘 ~6-minute 编码运行，然后看着它死在 SDK's 300s ``httpx.ReadTimeout``. 火灾和遗忘的交换
-        # 管理器呼叫 ``runs.create`` (一旦跑道被
-        # ``pending`` 立即返回),并跳过忙地上会话的响
-        # 应-取出+出行-publish块。 ``ConflictError``
-        # 仍然被 ``start_run`` 同步提
-        # 升，然后才接受跑道被接受，因此忙地行走的行走路径得以保留。
+        # GitHub 智能体通过沙箱中的 gh 命令回复，通道只记录日志。
+        # 长时间任务同步等待可能超过 SDK 的 300 秒读取时限，因此运行受理后立即返回。
+        # 运行冲突仍会在受理前同步报告。
         fire_and_forget=True,
         # GitHub 's ``send`` 是只记录智能体的帖子通过 ``gh``,所以忙行行 ``THREAD_BUSY_MESSAGE`` 在其他方面是评论家看不见的—
         # —从他们的角度默地放下了同时的评论(问题#4121.). 忙行结束直接固定了对于一个通道来说，缓冲+排水后续。

@@ -27,7 +27,7 @@ description: 按部署方式准备运行环境，配置数据存储、认证与�
 ### 生产环境检查
 
 - 生产网关设置 `SC_PRODUCTION=1`，配置隔离沙箱，禁止关闭登录验证。生产模板关闭 Swagger、ReDoc 和 OpenAPI，网页上的产品帮助仍然保留。多进程或多实例使用同一个受管内部令牌。
-- 用 `SC_DATA_TARGETS` 按应用 ID 声明允许连接的主机和端口，例如 `{"hr":["db.example.test:5432"]}`。网页与 API 使用 HTTPS。达梦的客户端证书和实际加密链路需要单独验收。目标清单不授予用户业务权限。
+- 用 `SC_DATA_TARGETS` 按应用 ID 声明允许连接的主机和端口，例如 `{"hr":["db.example.test:5432","[2001:db8::1]:5432"]}`。网页与 API 使用 HTTPS。达梦的客户端证书和实际加密链路需要单独验收。目标清单不授予用户业务权限。
 - 原模拟库的 `SC_PAYROLL_DATASET` 保持 `simulated`。正式库使用独立实例和 `official` 标识。该设置只声明数据属性，不转换或搬迁数据。
 - 生产容器使用 UID 1000。升级前检查网关主目录和扩展配置文件可写，主配置、应用代码和技能目录只开放所需权限。
 - 系统管理员在「用量统计」点击「查看运行情况」。指标来自当前网关进程最近五分钟，展示服务端错误、进行中请求和首响应延迟。面板每 30 秒刷新，收起后停止轮询。多实例部署需要另行汇总各实例日志。
@@ -35,6 +35,12 @@ description: 按部署方式准备运行环境，配置数据存储、认证与�
 ### 启动后的第一轮验证
 
 先检查 `GET /health` 和 `GET /health/ready`，再用普通账号登录并完成一次基础对话。最后用有明确授权的测试账号查一次公司目录和人员总数。健康接口通过只证明相应服务检查成功，模型和业务查询还要单独验证。
+
+## 生产配置与审计
+
+生产 Compose 使用只读文件提供 Redis 口令。先配置 `SC_REDIS_PASSWORD_FILE` 并核对容器目录权限，再运行 `make prod-verify`。启用达梦时提供证书目录，验收实际加密连接后开启 `SC_DM_TLS_VERIFIED`。未启用达梦的部署不需要该目录。
+
+组织变更和审计记录同事务保存。导出审计展示当前回答实际使用的应用和来源。旧业务结果缺少应用归属时，管理员核实应用与角色后需重新查询。运行监控按进程展示最近五分钟的首响应、完整响应、限流、业务查询和智能调度数据。
 
 ## 存储、扩展与版本升级
 
@@ -75,6 +81,7 @@ description: 按部署方式准备运行环境，配置数据存储、认证与�
 | `/workspace/admin/applications`、`/workspace/admin/roles` | 系统应用、数据源与业务角色 |
 | `/workspace/admin/agents`、`/workspace/admin/context` | 智能体目录、授权与聊天上下文 |
 | `/workspace/admin/routing`、`/workspace/admin/tokens` | 智能调度中心与用量统计 |
+| `/workspace/admin/audit` | 用户权限管理下的权限审计，仅系统管理员可见 |
 | `/workspace/admin/organization` | 组织树与批量导入 |
 | `/workspace/admin/companies`、`/workspace/admin/departments` | 公司名录、部门名录与来源字段维护 |
 | `/workspace/capabilities`、`/workspace/agents` | 能力中心、智能体列表与创建入口 |
@@ -90,6 +97,9 @@ description: 按部署方式准备运行环境，配置数据存储、认证与�
 | `GET /auth/me`、`GET /auth/providers` | 当前账号与可用登录方式 |
 | `GET /auth/preferences/runtime`、`PATCH /auth/preferences/runtime` | 读取限制与偏好、保存账号设置 |
 | `GET /admin/users`、`POST /admin/users`、`PATCH /admin/users/{user_id}` | 查账号、开户、调整角色或启停 |
+| `GET /admin/directory` | 分页补充账号资料。多公司授权且尚未绑定员工时，所属公司可为空，列表以账号接口为准。 |
+| `GET /admin/directory/roles` | 系统管理员读取角色绑定账号数和资源数。停用账号仍计入绑定。 |
+| `GET /admin/directory/roles/{key}`、`GET /admin/directory/role-resources?app_id={id}` | 系统管理员读取角色授权、版本和所属应用的可选资源。 |
 | `POST /admin/organization/import` | 提交公司和部门 JSON |
 | `GET /admin/organization/units`、`GET /admin/organization/directory` | 按 `parent_id` 展开组织，或按 `kind` 和 `q` 查名录。支持 `offset` 和 `limit`。 |
 | `GET /admin/organization/fields/{kind}` | 获取表单字段定义 |

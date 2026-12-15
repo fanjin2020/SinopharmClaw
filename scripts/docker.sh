@@ -315,6 +315,8 @@ start() {
             fi
         fi
         echo -e "${YELLOW}Mounting host Docker socket into gateway (DooD = host root-equivalent). See SECURITY.md.${NC}"
+        # 开发模式保留源码挂载和开发依赖。
+        export SC_DOCKER_GATEWAY_TARGET=dev
         COMPOSE_CMD="$COMPOSE_CMD -f docker-compose.dood.yaml"
     fi
 
@@ -439,16 +441,15 @@ logs() {
 
     compose_preflight
 
-    # 提供方在 docker-compose-dev.yaml 中以配置为主。
-    # 启用需要包含它的dev日志的配置文件。 --prod使用不同的文件。
-    if [ "$is_prod" = 0 ]; then
-        if [ "$service" = "provisioner" ] || { [ -z "$service" ] && [ "$(detect_sandbox_mode)" = "provisioner" ]; }; then
-            COMPOSE_CMD="$COMPOSE_CMD --profile provisioner"
+    # 预检会重建命令，之后再按环境选择调度服务的日志。
+    if [ "$is_prod" = 1 ]; then
+        if [ "$service" = "provisioner" ] || { [ -z "$service" ] && [ "$(bash "$PROJECT_ROOT/scripts/sandbox-mode.sh" "$DEER_FLOW_CONFIG_PATH")" = "provisioner" ]; }; then
+            COMPOSE_CMD="$COMPOSE_CMD -f docker-compose.provisioner.yaml"
         fi
+    elif [ "$service" = "provisioner" ] || { [ -z "$service" ] && [ "$(detect_sandbox_mode)" = "provisioner" ]; }; then
+        COMPOSE_CMD="$COMPOSE_CMD --profile provisioner"
     fi
 
-    # 仅于 compose_preflight ():其 Compose 探测器可重建
-    # COMPOSE_CMD 后再加附--env-file,再将所附加的任何物都丢掉。
     if [ "$is_prod" = 1 ] && [ -f "$PROJECT_ROOT/.env" ]; then
         COMPOSE_CMD="$COMPOSE_CMD --env-file ../.env"
     fi

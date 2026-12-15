@@ -1,21 +1,18 @@
-# DeerFlow - 统一发展环境。
+# 国药云智开发、验证与部署入口。
 
 .PHONY: help config config-upgrade test-config-version check check-agent-guidance install extension-install extension-upgrade extension-list extension-enable extension-disable extension-remove setup doctor support-bundle detect-thread-boundaries detect-blocking-io dev dev-daemon dev-multi dev-multi-check dev-multi-down start start-daemon nginx stop up down prod-logs clean docker-init docker-start docker-stop docker-logs docker-logs-frontend docker-logs-gateway docker-logs-redis setup-sandbox
 
 BASH ?= bash
 BACKEND_UV_RUN = cd backend && uv run
 
-# 检测 OS Windows 兼容性
+# Windows 下通过 Git Bash 执行仓库的 Shell 脚本。
 ifeq ($(OS),Windows_NT)
     SHELL := cmd.exe
     PYTHON ?= python
-    # 由 cmd.exe / PowerShell 出道后跑出仓库贝壳脚本通过Git Bash.
     RUN_SHELL_SCRIPT = call scripts\run-with-git-bash.cmd
 else
     PYTHON ?= python3
-    # 使用明确解释器进行Invoke仓库 shell
-    # 脚本，所以食谱在丢失可执行位的取出(zip下載,
-    # core.fileMode=false, non-POSIX filesystem).
+    # 显式调用解释器，使从压缩包解压后丢失可执行位的脚本仍能运行。
     RUN_SHELL_SCRIPT = $(BASH)
 endif
 
@@ -56,7 +53,13 @@ help:
 	@echo ""
 	@echo "Docker Production Commands:"
 	@echo "  make up              - Build and start production Docker services (localhost:2026)"
-	@echo "  make prod-logs       - Follow production Docker logs (stack started by 'make up')"
+	@echo "  make prod-verify     - 校验生产组合，启用集群沙箱时追加 SC_WITH_PROVISIONER=1"
+	@echo "  make prod-doctor     - 执行生产配置校验和环境诊断"
+	@echo "  make prod-up         - 校验通过后启动已固定摘要的镜像"
+	@echo "  make prod-upgrade    - 校验并拉取已固定摘要的镜像，再更新服务"
+	@echo "  make prod-backup     - 加密备份指定 SQLite 数据库"
+	@echo "  make prod-restore-test - 解密并核验备份，不覆盖现有数据库"
+	@echo "  make prod-logs       - 查看生产服务日志"
 	@echo "  make down            - Stop and remove production Docker containers"
 	@echo ""
 	@echo "Docker Development Commands:"
@@ -241,6 +244,40 @@ up:
 down:
 	@$(RUN_SHELL_SCRIPT) ./scripts/deploy.sh down
 
-# 追踪生产容器记录(从 `make up` 开始)
+# 查看生产容器日志。
 prod-logs:
 	@$(RUN_SHELL_SCRIPT) ./scripts/docker.sh logs --prod
+
+
+# 生产组合独立于本地构建流程。默认使用 Docker 插件，也可指定 COMPOSE=docker-compose。
+.PHONY: prod-verify prod-doctor prod-up prod-upgrade prod-backup prod-restore-test
+COMPOSE ?= docker compose
+PROD_FILES =
+ifneq ($(strip $(SC_RELEASE_ENV_FILE)),)
+    PROD_FILES += --env-file "$(SC_RELEASE_ENV_FILE)"
+endif
+PROD_FILES += -f docker/docker-compose.yaml -f docker/docker-compose.production.yaml
+ifeq ($(SC_WITH_PROVISIONER),1)
+    PROD_FILES += -f docker/docker-compose.provisioner.yaml -f docker/docker-compose.production.provisioner.yaml
+endif
+ifeq ($(SC_WITH_DM),1)
+    PROD_FILES += -f docker/docker-compose.dm-tls.yaml
+endif
+
+prod-verify:
+	@$(COMPOSE) $(PROD_FILES) config --format json | $(PYTHON) deploy/verify_release.py
+
+prod-doctor: prod-verify doctor
+
+prod-up: prod-verify
+	@$(COMPOSE) $(PROD_FILES) up -d --no-build --wait
+
+prod-upgrade: prod-verify
+	@$(COMPOSE) $(PROD_FILES) pull
+	@$(COMPOSE) $(PROD_FILES) up -d --no-build --wait
+
+prod-backup:
+	@$(PYTHON) backend/scripts/secure_sqlite_backup.py backup "$(SC_SQLITE_SOURCE)" "$(SC_BACKUP_FILE)"
+
+prod-restore-test:
+	@$(PYTHON) backend/scripts/secure_sqlite_backup.py verify "$(SC_BACKUP_FILE)"

@@ -1,0 +1,12 @@
+# 仅在达梦已完成证书和会话验收的环境中叠加。凭据目录独立于工作区和沙箱。
+services:
+  gateway:
+    environment:
+      SC_DM_SSL_PATH: /run/sc/dm-certs
+    volumes:
+      - type: bind
+        source: ${SC_DM_CERT_DIR:?请指定达梦客户端证书目录}
+        target: /run/sc/dm-certs
+        read_only: true
+        bind:
+          create_host_path: false

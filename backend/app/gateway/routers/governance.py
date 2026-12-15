@@ -30,7 +30,7 @@ system = [Depends(_role_guard)]
 async def organization_impact(unit_id: UUID, active: bool, parent: str = Query("", max_length=255), repo: SQLiteUserRepository = Depends(get_user_repository)):
     from app.gateway.organization.impact import preview
 
-    async with repo._sf() as db:
+    async with repo.session_factory() as db:
         return await preview(db, str(unit_id), parent.strip(), active)
 
 
@@ -38,7 +38,7 @@ async def organization_impact(unit_id: UUID, active: bool, parent: str = Query("
 async def effective(user_id: UUID, request: Request, repo: SQLiteUserRepository = Depends(get_user_repository)):
     uid = str(user_id)
     manager = regional(request)
-    async with repo._sf() as db:
+    async with repo.session_factory() as db:
         await check_account(db, manager, uid)
         row = await db.get(UserRow, uid)
         if not row:
@@ -123,31 +123,31 @@ async def events(q: str = Query("", max_length=100), offset: int = Query(0, ge=0
     stmt = sa.select(audit_events).order_by(a.created_at.desc(), a.id.desc()).offset(offset).limit(50)
     if q.strip():
         stmt = stmt.where(sa.or_(*(x.contains(q.strip(), autoescape=True) for x in (a.actor, a.target, a.action))))
-    async with repo._sf() as db:
+    async with repo.session_factory() as db:
         return (await db.execute(stmt)).mappings().all()
 
 
 @router.get("/billing/calls/{run_id}", dependencies=system)
 async def model_calls(run_id: str, repo: SQLiteUserRepository = Depends(get_user_repository)):
-    async with repo._sf() as db:
+    async with repo.session_factory() as db:
         return (await db.execute(sa.select(calls).where(calls.c.run_id == run_id).order_by(calls.c.created_at))).mappings().all()
 
 
 @router.get("/billing", dependencies=system)
 async def monthly(month: str = Query(pattern=billing.MONTH), repo: SQLiteUserRepository = Depends(get_user_repository)):
-    async with repo._sf() as db:
+    async with repo.session_factory() as db:
         return await billing.statement(db, month)
 
 
 @router.post("/billing/prices", dependencies=system)
 async def set_price(body: billing.Tariff, repo: SQLiteUserRepository = Depends(get_user_repository)):
     try:
-        async with repo._sf.begin() as db:
+        async with repo.session_factory.begin() as db:
             await repo._serialize_account_role_mutation(db)
             if await db.scalar(sa.select(statements.c.month).where(statements.c.month >= body.month).limit(1)):
                 raise HTTPException(409, "不能更改已关账月份或之前的费率")
             await db.execute(prices.insert().values(**body.model_dump()))
-            await audit(db, "登记费率", body.model, 费率=body.model_dump(mode="json"))
+            await audit(db, "登记费率", body.model, rate=body.model_dump(mode="json"))
     except IntegrityError:
         raise HTTPException(409, "该模型当月已登记费率，请勿重复录入") from None
     return {"success": True}
@@ -155,8 +155,8 @@ async def set_price(body: billing.Tariff, repo: SQLiteUserRepository = Depends(g
 
 @router.post("/billing/close", dependencies=system)
 async def settle(month: str = Query(pattern=billing.MONTH), repo: SQLiteUserRepository = Depends(get_user_repository)):
-    async with repo._sf.begin() as db:
+    async with repo.session_factory.begin() as db:
         await repo._serialize_account_role_mutation(db)
         report = await billing.close_month(db, month, operator.get())
-        await audit(db, "月度关账", month, 金额=report["total"], 运行数=report["records"])
+        await audit(db, "月度关账", month, total_amount=report["total"], run_count=report["records"])
         return report

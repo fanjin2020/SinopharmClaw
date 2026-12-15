@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 
 import { KnowledgeEditor } from "@/components/workspace/administration/applications/knowledge-editor";
+import { enUS } from "@/core/i18n/locales/en-US";
 import type {
   Application,
   Knowledge,
@@ -15,6 +16,7 @@ import type {
 } from "@/core/organization/applications";
 import { directoryApi } from "@/core/organization/directory";
 
+rs.mock("@/core/i18n/hooks", () => ({ useI18n: () => ({ t: enUS }) }));
 rs.mock("@/core/organization/directory", () => ({ directoryApi: rs.fn() }));
 afterEach(() => {
   cleanup();

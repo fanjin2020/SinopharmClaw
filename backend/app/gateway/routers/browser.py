@@ -134,10 +134,8 @@ async def _authenticate_ws(websocket: WebSocket):
             provider = get_local_provider()
             user = await provider.get_user(payload.sub)
             if user is not None:
-                # 与其他 JWT 表面相同——包括账户暂停:
-                # WebSockets 绕行
-                # AuthMiddleware,因此一个被禁用的用
-                # 户的仍然有效的饼干不能打开流/浏览会话。
+                # WebSocket 不经过 HTTP 认证中间件，必须单独验证 JWT 和账号状态。
+                # 确保禁用/失效账号即使持有旧 Cookie 也无法打开实时浏览器流。
                 from app.gateway.deps import validate_resolved_session_user
 
                 if validate_resolved_session_user(user, payload) is None:

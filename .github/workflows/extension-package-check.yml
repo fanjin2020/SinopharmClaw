@@ -12,7 +12,7 @@ on:
       - 'backend/uv.lock'
       - '.github/workflows/extension-package-check.yml'
   push:
-    branches: [main, "*-dev"]
+    branches: [main, "sinopharm", "*-dev"]
     paths:
       - 'examples/deerflow-extension-*/**'
       - 'scripts/check_extension.py'

@@ -43,7 +43,7 @@ async def preview(request: Request, body: Trial):
 @router.put("/policy")
 async def policy(body: Settings):
     async def apply():
-        async with database._session_factory().begin() as db:
+        async with database.require_session_factory().begin() as db:
             _, active, _ = await manager.policy(db)
             return await manager.change_policy(db, body.settings, active, body.revision)
 

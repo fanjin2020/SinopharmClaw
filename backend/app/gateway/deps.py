@@ -178,9 +178,7 @@ def _enforce_postgres_for_multi_worker(config: AppConfig) -> None:
     if multi_instance_requested and (run_ownership is None or not run_ownership.heartbeat_enabled):
         raise SystemExit("scheduler.multi_instance=true requires run_ownership.heartbeat_enabled=true so peer runs retain a valid lease. Set scheduler.multi_instance=false or enable run ownership heartbeats.")
 
-    # 每个地貌上都拒绝一个畸形 channels.leader_lease 块:
-    # 否则 ChannelService 在寿命后期，
-    # 在持久性发动机已经起动后，也会引起同样的错误。
+    # 在启动持久化引擎之前校验通道主节点租约配置。否则在服务生命周期（lifespan）后期由 ChannelService 处理。
     leader_lease = _channel_leader_lease(config)
 
     signal = _multi_process_signal(config)
@@ -870,12 +868,10 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
 
             app.state.run_store = MemoryRunStore()
             app.state.feedback_repo = None
-            # 记忆后端没有耐用 PAT 商店，因此Bearer
-            # 凭据不能在那里验证，被中相软件所拒绝。
+            # 内存模式不保存个人访问令牌，认证中间件会拒绝无法核验的 Bearer 凭据。
             app.state.pat_repo = None
 
-        # 网关-寿命扩展服务可提供证据阅读器，因此在
-        # 这些服务开始前，必须先有配置的事件存储站。
+        # 扩展服务可能在启动时读取运行事件，因此必须先初始化事件存储。
         run_events_config = getattr(config, "run_events", None)
         app.state.run_events_config = run_events_config
         app.state.run_event_store = make_run_event_store(run_events_config)
@@ -885,9 +881,8 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
 
         from deerflow.extensions.run_evidence import StoreRunEvidenceReader, StoreRunEvidenceReaderFactory
 
-        # 网关-寿命服务是信任的操作员扩展，没有请求主机。
-        # None 故意将这个应用扫描的阅读器绑定在
-        # 全局，跨用户的能见度。事件内容没有被秘密编辑。
+        # 网关生命周期级服务属于受信任的运维扩展，不绑定单个 HTTP 请求主体。
+        # 传入 None 表示可跨用户读取事件，事件内容未经脱敏。
         app.state.run_evidence_reader = StoreRunEvidenceReader(
             app.state.run_store,
             app.state.run_event_store,

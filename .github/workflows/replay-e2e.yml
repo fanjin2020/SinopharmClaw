@@ -10,7 +10,7 @@ name: Replay E2E (front-back contract)
 
 on:
   push:
-    branches: ["main", "*-dev"]
+    branches: ["main", "sinopharm", "*-dev"]
     paths:
       - "frontend/**"
       - "backend/app/gateway/**"

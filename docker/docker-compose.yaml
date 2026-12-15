@@ -1,35 +1,8 @@
-# DeerFlow 生产环境
-# 用法:补上。
-#
-# 要求 Docker Compose + * 2.24. /.env 和。
-# /frontend/.env 均被指定，所以没有新的离职。下面的 env_file 项使用长式。
-# path/required syntax so Compose loads them when present instead of aborting
-# 带有“ env 文件... 找不到”。 老年客户端拒绝此文件时有:
-#   服务。 <name>. env_file.0必须是字符串
-#
-# Services:
-#   - nginx:       Reverse proxy (port 2026, configurable via PORT env var)
-#   - frontend:    Next.js production server
-#   - gateway:     FastAPI Gateway API + agent runtime
-#   - redis:       Redis Streams backend for cross-worker SSE stream bridge
-#   - provisioner: (optional) Sandbox provisioner for Kubernetes mode
-#
-# 关键环境变量(通过环境/.env或脚本/ deploy.sh 设置):
-#   DEER_FLOW_PROJECT_ROOT -相对的工程根运行时道) DEER_FLOW_HOME -运行
-#   时数据dir,默认.deer-flow under $DEER_FLOW_PROJECT_ROOT (或
-#   cwd) DEER_FLOW_CONFIG_PATH -路径 config.yaml
-#   DEER_FLOW_EXTENSIONS_CONFIG_PATH -路径 extensions_config.json
-#   DEER_FLOW_SKILLS_PATH -技能dir,默认 $DEER_FLOW_PROJECT_ROOT /技能
-#   DEER_FLOW_DOCKER_SOCKET — Docker aio/DooD 模式的套接字路径， 默认
-#   /var/run/docker.sock (仅供选入者使用) docker-compose.dood.yaml 重叠) DEER_FLOW_REPO_ROOT
-#   — 仓库 root( 用于在 DooD 中用于技能主机路径) BETTER_AUTH_SECRET ——前端作
-#   准/会议安全所需的 DEER_FLOW_INTERNAL_AUTH_TOKEN ——内部共享。 网关多工作者的认证符 IM 频道
-#   DEER_FLOW_CREDENTIALS_KEY ——存放在后发的费内特钥匙凭据 deploy.sh 将其维持为 $DEER_FLOW_HOME /. credentials_key.
-#
-# LangSmith 默认已禁用 LANGSMITH_TRACING = false.
-# set LANGSMITH_TRACING = true 和 LANGSMITH_API_KEY 在.env中启用。
-#
-# Access: http://localhost:${PORT:-2026}
+# 国药云智基础服务。仓库根目录执行 make up，由 scripts/deploy.sh 按沙箱模式选择覆盖文件。
+# 需要 Docker Compose 2.24 或更高版本。根目录和前端的环境文件均可选。
+# 默认只启动反向代理、前端、网关和 Redis。PORT 默认 2026，入口只监听本机。
+# Kubernetes 沙箱单独加载 docker-compose.provisioner.yaml，宿主 Docker 模式单独加载 docker-compose.dood.yaml。
+# 正式发布需叠加 docker-compose.production.yaml 并校验镜像摘要，步骤见部署文档。
 
 services:
   # ── Redis 流桥接 ──
@@ -48,31 +21,17 @@ services:
       - deer-flow
     restart: unless-stopped
 
-  # +++ 反转代理 +++
+  # 反向代理
   nginx:
-    # 平板标签，而不是 `nginx:alpine`:从1.31.3起高山建造了"船"(musl
-    # 1.2.6, () 由它发行"活字"(writv2( RWF_NOAPPEND ))——分解剖出老多克
-    # 克/ EOL 内核拒绝"活字调",主人死在了与
-    # `pwrite() "/run/nginx.pid" failed (1: Operation not permitted)` (#7615,
-    # nginx/docker-nginx #1059)的重启回路中。 1.31.2是最后一个"活字调".
-    # 1.2.5 (平面64)高山建筑。
+    # 固定已验证的版本。升级时应在目标内核和容器安全策略下验证写入 PID 文件的兼容性。
     image: nginx:1.31.2-alpine
     container_name: deer-flow-nginx
-    # 默认情况下，仅循环运行: DeerFlow 's智能体可以执行命
-    # 令，所以所记录的默认部署是一个本地信任的环境。 shreat "
-    # ${PORT}:2026)"将绑定0.0.0.0,这与此不符。
-    # 设定 BIND_HOST =0.0.0.0 只后自有
-    # TLS /Auth前门，在主机到达前完成首跑设置。
+    # 完成初始化并配置受信任的 TLS 和认证入口后，再按需调整 BIND_HOST。
     ports:
       - "${BIND_HOST:-127.0.0.1}:${PORT:-2026}:2026"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf.template:ro
-    # 和德夫一样的发射装置 Compose 文档和 Helm 图表 :
-    # nginx.conf 监听 [::::: 2026 以及一个有 IPv6
-    # 功能的已禁用主机， 可以在启动时让 nginx 退出( socket
-    # (). 97:地址家族不支持协议), 因此容器重启- loops
-    # 和 `make up` 永远健康。当内核不存在时， IPv6 将听取
-    # IPv6, 执行 nginx 所以它是 PID 1 用于信号处理。
+    # 宿主机未启用 IPv6 时，仅移除容器内副本的 IPv6 监听配置。
     command:
       - sh
       - -c
@@ -90,7 +49,7 @@ services:
       - deer-flow
     restart: unless-stopped
 
-  # 前端: Next.js 生产(X)
+  # Next.js 前端使用独立运行包，静态资源和文档索引随镜像提供。
   frontend:
     build:
       context: ../
@@ -157,7 +116,7 @@ services:
       - DEER_FLOW_INTERNAL_AUTH_TOKEN=${DEER_FLOW_INTERNAL_AUTH_TOKEN}
       # 数据库连接凭据使用独立密钥加密。所有网关实例必须使用同一个受管密钥。
       - DEER_FLOW_CREDENTIALS_KEY=${DEER_FLOW_CREDENTIALS_KEY:-}
-      # DooD 路径/网络翻译
+      # 供沙箱映射宿主机工作目录和访问网关。
       - DEER_FLOW_HOST_BASE_DIR=${DEER_FLOW_HOME}
       - DEER_FLOW_SANDBOX_HOST=host.docker.internal
       # nginx 应覆盖客户端提交的地址头，只有受信任的入口才能提供客户端地址。
@@ -175,10 +134,7 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      # /health/ready runs its probes (database, checkpointer, Redis stream
-      # 桥， 供给者) 3s 的终点截止时间。 客户端
-      # 超时必须高于该约束。 网关是不健康的， 而
-      # Redis 是无法到达的。 供给者的判决是只报告。
+      # 探测超时需长于网关内部的就绪检查时限。Redis 不可用时网关应保持未就绪。
       test: ["CMD", "python", "-c", "import urllib.request; response = urllib.request.urlopen('http://127.0.0.1:8001/health/ready', timeout=5); raise SystemExit(0 if response.status == 200 else 1)"]
       interval: 5s
       timeout: 5s
@@ -188,47 +144,7 @@ services:
       - deer-flow
     restart: unless-stopped
 
-  # \沙箱提供器(可选， Kubernetes 模式) \ (%)
-  provisioner:
-    build:
-      context: ./provisioner
-      dockerfile: Dockerfile
-      args:
-        APT_MIRROR: ${APT_MIRROR:-}
-        PIP_INDEX_URL: ${PIP_INDEX_URL:-}
-    container_name: deer-flow-provisioner
-    volumes:
-      - ~/.kube/config:/root/.kube/config:ro
-    environment:
-      - K8S_NAMESPACE=deer-flow
-      - SANDBOX_IMAGE=${SC_SANDBOX_IMAGE:-enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest}
-      # 可选的 lark- cli init 图像( 帕特恩 A)。 空后遗症运行时挂载。
-      # 设定为已公布的标签( S)e.g. 提供下列设备: 沙箱云雀花(
-      # Clark- cli) Name 运行时通过一个内容器+ emptyDir.
-      - LARK_CLI_INIT_IMAGE=${LARK_CLI_INIT_IMAGE:-}
-      # 可选的lark-cli经纪人图像(Pattern B, 第#4338
-      # 期). 设定时， 沙箱得到一个 shim + 经纪人侧车服务， 持有
-      # 凭据， 因此平话配置/数据从未被挂入沙箱。 当两者被设置时， 替换
-      # LARK_CLI_INIT_IMAGE。 空空的 & > 经纪人关闭。
-      - LARK_CLI_BROKER_IMAGE=${LARK_CLI_BROKER_IMAGE:-}
-      - THREADS_HOST_PATH=${DEER_FLOW_HOME}/threads
-      - DEER_FLOW_HOST_BASE_DIR=${DEER_FLOW_HOME}
-      - KUBECONFIG_PATH=/root/.kube/config
-      - NODE_HOST=host.docker.internal
-      - K8S_API_SERVER=https://host.docker.internal:26443
-    env_file:
-      - path: ${DEER_FLOW_COMPOSE_ENV_FILE:-../.env}
-        required: false
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    networks:
-      - deer-flow
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8002/health"]
-      interval: 10s
-      timeout: 5s
-      retries: 6
+
 volumes:
   redis-data:
 

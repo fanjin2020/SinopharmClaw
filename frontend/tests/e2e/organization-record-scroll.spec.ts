@@ -75,6 +75,20 @@ for (const { kind, route, viewport } of [
         }),
     );
     await page.goto(`/workspace/admin/${route}`);
+    await expect(
+      page.getByRole("link", { name: "Back to workspace" }),
+    ).toBeVisible();
+    await expect(page.locator('[data-slot="sidebar-wrapper"]')).toHaveCount(0);
+    if (viewport.width < 768) {
+      await page.getByRole("button", { name: "Organization tree" }).click();
+      const tree = page.getByRole("dialog", { name: "Organization tree" });
+      await expect(tree).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(tree).toBeHidden();
+    } else {
+      await page.getByRole("button", { name: "Collapse tree" }).click();
+      await page.getByRole("button", { name: "Expand tree" }).click();
+    }
 
     for (const action of ["View", "Edit"]) {
       await page.getByRole("button", { name: `${action} ${name}` }).click();

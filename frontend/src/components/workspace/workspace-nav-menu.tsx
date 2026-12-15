@@ -38,10 +38,6 @@ export function WorkspaceNavMenu() {
           <SidebarMenuButton
             asChild
             size="lg"
-            isActive={
-              pathname === WORKSPACE_ADMIN ||
-              pathname.startsWith(WORKSPACE_ADMIN + "/")
-            }
             className={cn("text-muted-foreground", alignment)}
           >
             <Link

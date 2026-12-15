@@ -16,10 +16,10 @@ from app.gateway.data_sources.database import (
     SYSTEM_HR_SOURCE,
     SYSTEM_HR_SOURCE_ID,
     DatabaseSourceError,
-    _session_factory,
     external_read_connection,
     list_database_sources,
     load_external_source,
+    require_session_factory,
     source_tables,
 )
 from app.gateway.data_sources.employee_profile import read_employee_profile
@@ -352,8 +352,11 @@ async def _query(connection, org, people, scope, request: HRDatabaseQuery) -> di
 async def query_hr_database(user_id: str, source_ids: list[str], request: HRDatabaseQuery) -> dict:
     """仅允许访问智能体已绑定的数据源，每次查询重新解析账号授权。"""
     try:
-        async with asyncio.timeout(HR_QUERY_TIMEOUT_SECONDS):
-            result = await _read(user_id, source_ids, request)
+        from app.gateway.operations import window
+
+        with window.query(ignored=(DataScopeError,)):
+            async with asyncio.timeout(HR_QUERY_TIMEOUT_SECONDS):
+                result = await _read(user_id, source_ids, request)
     except (DatabaseSourceError, DataScopeError) as exc:
         return {"error": str(exc)}
     except TimeoutError:
@@ -375,7 +378,7 @@ async def _read(user_id: str, source_ids: list[str], request: HRDatabaseQuery) -
     if not sources:
         raise DataScopeError("当前智能体没有可查询的数据库连接")
     if request.action == "sources":
-        async with _session_factory()() as session:
+        async with require_session_factory()() as session:
             if not await session.scalar(assigned_roles(user_id, "hr").limit(1)):
                 raise DataScopeError("当前账号没有人力应用或业务角色查询权限")
         return {"sources": [{"id": source.id, "name": source.name} for source in sources]}
@@ -392,7 +395,7 @@ async def _read(user_id: str, source_ids: list[str], request: HRDatabaseQuery) -
         raise DataScopeError("请从当前智能体绑定的数据源中指定一个数据源")
     source = matches[0]
     limits = _authorized_companies(user_id, request)
-    async with _session_factory()() as session, session.begin():
+    async with require_session_factory()() as session, session.begin():
         if not await session.scalar(select(employment_ok(user_id))) or not await session.scalar(assigned_roles(user_id, "hr").limit(1)):
             raise DataScopeError("当前账号没有人力应用或业务角色查询权限")
         salary = request.action == "payroll" or request.section == "pay"

@@ -48,39 +48,38 @@ def active_employees(company_id):
 
 
 async def bind_employee(session, user_id: str, assignment: EmployeeAssignment, *, creating=False):
-    """新建账号只授予所选公司。编辑时保留单独授予的其他公司，换人或调动则清空旧范围。"""
+    """每个账号只绑定一条任职。允许多个账号对应同一员工，授权始终按账号独立维护。"""
     uid = str(user_id)
     cid = str(assignment.company_id)
     employee = (await session.execute(active_employees(cid).where(people.c.record_id == assignment.record_id).with_for_update())).first()
     if not employee:
         raise ValueError("所选员工不是该公司当前有效主职员工")
-    if await session.scalar(select(bindings.c.user_id).where(bindings.c.psncode == employee.psncode, bindings.c.user_id != uid)):
-        raise ValueError("员工已绑定其他账号")
     selected = set(assignment.role_ids)
     if selected != set(await session.scalars(select(roles.c.id).where(roles.c.id.in_(selected)).with_for_update())):
         raise ValueError("业务角色已变更，请刷新后重试")
     old = (await session.execute(select(bindings.c.psncode, bindings.c.record_id, people.c.company_unit_id).join_from(bindings, people, people.c.record_id == bindings.c.record_id).where(bindings.c.user_id == uid))).first()
-    if old and old.psncode != employee.psncode:
-        raise ValueError("该账号已绑定其他员工，请停用原账号，为新员工独立开户")
+    rebound = bool(old and old.psncode != employee.psncode)
+    changed = rebound or not old or old.record_id != employee.record_id
     moved = bool(old and old.company_unit_id != cid)
-    if moved and assignment.scope_action == "keep":
-        raise ValueError("跨公司调动需要重新确认公司权限、应用和角色")
+    if moved and (assignment.scope_action == "keep" or assignment.app_ids is None):
+        raise ValueError("跨公司换绑或调动需要重新确认公司权限、应用和角色")
     await advance(session, "user/" + uid, assignment.revision)
     previous_roles = sorted(await session.scalars(select(links.c.role_id).where(links.c.user_id == uid)))
     before = dict((await session.execute(select(grants.c.company_unit_id, grants.c.include_descendants).where(grants.c.user_id == uid))).all())
-    if not creating and (not old or old.record_id != employee.record_id):
+    # 任职身份改变后立即使本账号旧会话失效，其他账号即使绑定相同员工也不受影响。
+    if not creating and changed:
         row = await session.get(UserRow, uid, with_for_update=True)
         row.token_version += 1
     if moved:
         from deerflow.persistence.agents.access_model import agent_account_grants
 
         await session.execute(delete(agent_account_grants).where(agent_account_grants.c.user_id == uid))
-        if assignment.app_ids is None:
-            raise ValueError("调动时需重新选择应用")
 
     await session.execute(delete(links).where(links.c.user_id == uid))
-    await session.execute(delete(bindings).where(bindings.c.user_id == uid))
-    await session.execute(insert(bindings).values(user_id=uid, record_id=employee.record_id, psncode=employee.psncode))
+    if not old:
+        await session.execute(insert(bindings).values(user_id=uid, record_id=employee.record_id, psncode=employee.psncode))
+    elif changed:
+        await session.execute(bindings.update().where(bindings.c.user_id == uid).values(record_id=employee.record_id, psncode=employee.psncode))
     if selected:
         await session.execute(insert(links), [{"user_id": uid, "role_id": key} for key in sorted(selected)])
     # 资料编辑默认不写授权，避免将已撤销的权限恢复为本公司。
@@ -100,7 +99,7 @@ async def bind_employee(session, user_id: str, assignment: EmployeeAssignment, *
     await account_apps(session, uid, assignment.app_ids, selected)
     await audit(
         session,
-        "账号开户" if creating else "账号调整",
+        "账号开户" if creating else "员工换绑" if rebound else "账号调整",
         uid,
         原公司=before,
         现公司=after,
@@ -109,7 +108,8 @@ async def bind_employee(session, user_id: str, assignment: EmployeeAssignment, *
         应用=assignment.app_ids,
         本公司授权操作=action,
         截止日=assignment.valid_until.isoformat() if assignment.valid_until else None,
-        任职变化=bool(not old or old.record_id != employee.record_id),
+        任职变化=changed,
+        **({"原任职记录": old.record_id, "现任职记录": employee.record_id, "跨公司": moved} if rebound else {}),
     )
 
 

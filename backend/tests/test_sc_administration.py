@@ -94,7 +94,7 @@ async def test_regional_boundary_and_usage(tmp_path, monkeypatch):
     try:
         request = Request({"type": "http", "headers": []})
         request.state.user = SimpleNamespace(id="manager", system_role="regional_admin", disabled=False)
-        repo = SimpleNamespace(_sf=sf)
+        repo = SimpleNamespace(session_factory=sf)
         monkeypatch.setattr(management, "_require_agents_api_enabled", lambda: None)
         monkeypatch.setattr(engine_module, "get_session_factory", lambda: sf)
         async with sf.begin() as session:

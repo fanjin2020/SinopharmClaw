@@ -98,3 +98,12 @@ Unauthenticated auth routes (`/register`, `/setup-status`, `/providers`,
 `/oauth/{provider}`, `/callback/{provider}`, the `/login/local` throttle) read
 `get_app_config()` through `asyncio.to_thread`: each read stats and hashes the
 config files. Coverage: `tests/blocking_io/test_auth_router_config_reads.py`.
+
+### 角色读取范围
+
+`business_roles.py` 中的全局角色汇总、详情和应用资源选项必须同时通过管理员会话与系统管理员检查。分级管理员沿用受限账号目录。角色人数按绑定关系统计，包含停用账号。修改角色接口时同步回归未绑定员工的多公司账号和版本冲突。
+
+
+### 组织写入与业务历史
+
+组织写入和审计使用同一事务，响应与校验错误统一禁止缓存。业务结果权限按原运行复核，来源只取实际执行的计划。回归覆盖组织回滚、跨应用联合查询和历史导出。

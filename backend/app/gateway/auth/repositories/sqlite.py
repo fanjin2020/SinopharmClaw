@@ -146,6 +146,11 @@ class SQLiteUserRepository(UserRepository):
     def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
         self._sf = session_factory
 
+    @property
+    def session_factory(self) -> async_sessionmaker[AsyncSession]:
+        """让管理接口复用仓储的数据库连接配置，事务仍由调用者统一管理。"""
+        return self._sf
+
     # 转换器
 
     @staticmethod

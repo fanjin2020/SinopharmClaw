@@ -2,7 +2,7 @@ name: Skill Review CI
 
 on:
   push:
-    branches: ["main", "2.1.x-dev"]
+    branches: ["main", "sinopharm", "2.1.x-dev"]
     paths:
       - "skills/public/**"
       - "tests/skills/**"

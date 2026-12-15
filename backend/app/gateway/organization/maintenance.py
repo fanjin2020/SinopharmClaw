@@ -3,6 +3,7 @@
 from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
 
+from app.gateway.organization.controls import audit
 from app.gateway.organization.importing import OrganizationImportError, company_record, department_record, validate_company_code
 from app.gateway.organization.schema import SOURCE_MODELS
 from deerflow.persistence.organization.catalog import OrganizationCatalogRepository, SourceValue
@@ -39,6 +40,7 @@ async def save_record(
     kind: OrganizationKind,
     changes: dict[str, object],
     *,
+    actor_id: str,
     unit_id: str | None = None,
 ) -> tuple[str, dict[str, SourceValue]]:
     async with repository.write() as catalog:
@@ -70,10 +72,13 @@ async def save_record(
             if parent is None:
                 raise OrganizationChangeError(422, "找不到上级组织，请核对编码、所属公司和集合 ID")
         await catalog.persist([record])
+        # 只记录变动字段名，避免将联系人、证件号等原始信息复制进日志。
+        changed = sorted(key for key in changes if current.get(key) != record.fields.get(key))
+        await audit(catalog.session, "修改组织" if unit_id else "新增组织", node.id, actor_id=actor_id, kind=kind, changed_fields=changed)
         return node.id, record.fields
 
 
-async def delete_record(repository: OrganizationCatalogRepository, kind: OrganizationKind, unit_id: str) -> None:
+async def delete_record(repository: OrganizationCatalogRepository, kind: OrganizationKind, unit_id: str, *, actor_id: str) -> None:
     try:
         async with repository.write() as catalog:
             unit = await catalog.unit(unit_id)
@@ -82,5 +87,6 @@ async def delete_record(repository: OrganizationCatalogRepository, kind: Organiz
             if await catalog.has_dependents(unit_id):
                 raise OrganizationChangeError(409, "该组织还有下级或所属部门，请先处理这些组织")
             await catalog.remove(kind, unit_id)
+            await audit(catalog.session, "删除组织", unit_id, actor_id=actor_id, kind=kind)
     except IntegrityError:
         raise OrganizationChangeError(409, "该组织仍被其他记录引用") from None

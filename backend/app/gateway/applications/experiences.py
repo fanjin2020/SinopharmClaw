@@ -66,7 +66,7 @@ async def observe(uid, aid, result, ms):
     ctx = result.get("query_context") or {}
     key = str(uuid4())
     try:
-        async with database._session_factory().begin() as db:
+        async with database.require_session_factory().begin() as db:
             if not await db.scalar(member_apps(uid).where(applications.c.id == aid)):
                 return
             await db.execute(events.insert().values(id=key, app_id=aid, user_id=uid, outcome=diagnose(result), duration_ms=ms, source_id=ctx.get("source", ""), metric=(ctx.get("metric") or "")[:255]))
@@ -78,7 +78,7 @@ async def observe(uid, aid, result, ms):
 
 
 async def feedback(uid, key, body):
-    async with database._session_factory().begin() as db:
+    async with database.require_session_factory().begin() as db:
         # 带递归组织范围的写语句在 SQLite 上可能报告未知影响行数。先查本人记录及成员资格，再用条件更新做一次性提交。
         aid = await db.scalar(sa.select(events.c.app_id).where(events.c.id == key, events.c.user_id == uid, events.c.app_id.in_(member_apps(uid))))
         if not aid:
@@ -92,7 +92,7 @@ async def feedback(uid, key, body):
 
 
 async def decide(aid, key, body):
-    async with database._session_factory().begin() as db:
+    async with database.require_session_factory().begin() as db:
         row = events.update().where(events.c.id == key, events.c.app_id == aid, events.c.review == "pending")
         if not (await db.execute(row.values(review="accepted" if body.accept else "dismissed"))).rowcount:
             service.conflict()
@@ -132,7 +132,7 @@ async def discard(aid, key, *, owner=None):
     where = (table.c.app_id == aid) & (table.c.id == key)
     if owner is not None:
         where &= cases.c.owner == owner
-    async with database._session_factory().begin() as db:
+    async with database.require_session_factory().begin() as db:
         if not (await db.execute(table.delete().where(where))).rowcount:
             raise HTTPException(404, "未找到对应项")
         await audit(db, "撤回学习词条" if owner is None else "移除质量用例", key, 应用=aid)
@@ -141,7 +141,7 @@ async def discard(aid, key, *, owner=None):
 
 async def add_case(uid, aid, body):
     key = str(uuid4())
-    async with database._session_factory().begin() as db:
+    async with database.require_session_factory().begin() as db:
         if not await db.scalar(member_apps(uid).where(applications.c.id == aid)):
             raise HTTPException(403, "请先取得应用使用权")
         await db.execute(cases.insert().values(id=key, app_id=aid, owner=uid, **body.model_dump()))
@@ -153,7 +153,7 @@ async def run_case(uid, aid, key):
     from app.gateway.applications.runtime import dispatch
 
     where = (cases.c.owner == uid) & (cases.c.id == key) & (cases.c.app_id == aid)
-    async with database._session_factory()() as db:
+    async with database.require_session_factory()() as db:
         row = (await db.execute(sa.select(cases).where(where))).mappings().first()
         if not row or not await db.scalar(member_apps(uid).where(applications.c.id == aid)):
             raise HTTPException(404, "没有可执行的用例")
@@ -171,14 +171,14 @@ async def run_case(uid, aid, key):
     else:
         passed = bool(code == "ok" and len(values) == 1 and values[0] is not None and abs(values[0] - Decimal(expected)) <= Decimal(row["tolerance"]))
     result = dict(passed=passed, outcome=code, at=datetime.now(UTC).isoformat())
-    async with database._session_factory().begin() as db:
+    async with database.require_session_factory().begin() as db:
         await db.execute(cases.update().where(where).values(last_result=result))
         await audit(db, "运行标准问答用例", key, 应用=aid, 通过=passed)
     return result
 
 
 async def dashboard(uid, aid):
-    async with database._session_factory()() as db:
+    async with database.require_session_factory()() as db:
         since = datetime.now(UTC) - timedelta(days=30)
         query = sa.select(events.c.outcome, sa.func.count(), sa.func.avg(events.c.duration_ms)).where(events.c.app_id == aid, events.c.created_at >= since).group_by(events.c.outcome)
         stats = [dict(kind=k, count=n, ms=int(ms), hint=DIAGNOSTICS[k]) for k, n, ms in await db.execute(query)]

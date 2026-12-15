@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from support.compose import DOCKER, requires_docker_compose
+from support.compose import COMPOSE_COMMAND, requires_docker_compose
 from support.nginx_conf import NGINX_CONFIGS, read_config
 from support.shell import find_script_bash
 
@@ -60,7 +60,7 @@ def _render(tmp_path: Path, variant: str, env_file: str | None) -> dict:
         BETTER_AUTH_SECRET="test-secret",
         DEER_FLOW_INTERNAL_AUTH_TOKEN="test-token",
     )
-    command = [DOCKER, "compose"]
+    command = list(COMPOSE_COMMAND)
     if env_file is not None:
         (tmp_path / ".env").write_text(env_file, encoding="utf-8")
         command += ["--env-file", str(tmp_path / ".env")]
@@ -103,9 +103,9 @@ def _render_through_docker_start(tmp_path: Path, env_file: str, shell_value: str
     if shell_value is not None:
         env["AUTH_TRUSTED_PROXIES"] = shell_value
     script = f"""
-source '{REPO_ROOT / "scripts" / "docker.sh"}'
-PROJECT_ROOT='{tmp_path}'
-DOCKER_DIR='{docker_dir}'
+source '{(REPO_ROOT / "scripts" / "docker.sh").as_posix()}'
+PROJECT_ROOT='{tmp_path.as_posix()}'
+DOCKER_DIR='{docker_dir.as_posix()}'
 require_compose_version() {{ :; }}
 docker() {{
     local args=()
@@ -113,7 +113,9 @@ docker() {{
         [ "$arg" = up ] && break
         args+=("$arg")
     done
-    command '{DOCKER}' "${{args[@]}}" config --format json > '{rendered}'
+    # 独立版没有 compose 子命令。仅调整客户端调用方式，保留生产入口传入的全部配置。
+    if [ "{len(COMPOSE_COMMAND)}" = 1 ] && [ "${{args[0]}}" = compose ]; then args=("${{args[@]:1}}"); fi
+    command '{Path(COMPOSE_COMMAND[0]).as_posix()}' "${{args[@]}}" config --format json > '{rendered.as_posix()}'
 }}
 start
 """

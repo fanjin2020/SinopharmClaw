@@ -175,8 +175,7 @@ def compute_run_durations(runs) -> dict[str, int]:
             try:
                 created = datetime.fromisoformat(r.created_at.replace("Z", "+00:00"))
                 updated = datetime.fromisoformat(r.updated_at.replace("Z", "+00:00"))
-                # 注: updated_at - created_at 代表行
-                # 总寿命，如果行后变异，可以略微过量地射出实际 AI 转会结束。
+                # 以 updated_at 与 created_at 的差值计时。运行总耗时在后处理阶段可能略高于模型实际输出结束时间。
                 durations[r.run_id] = int((updated - created).total_seconds())
             except Exception:
                 logger.warning("Failed to parse timestamps for run %s", r.run_id, exc_info=True)
@@ -1306,7 +1305,7 @@ async def cancel_run(
 
     outcome = await run_mgr.cancel(run_id, action=action)
 
-    # 成功路径——跑步被当地取消，长期要求现场业主，或者从死去的后台任务手中接任。
+    # 正常取消路径，本地取消运行、通知当前持有者，或接管已异常退出的后台任务。
     if outcome in (
         CancelOutcome.cancelled,
         CancelOutcome.requested,
@@ -1404,7 +1403,7 @@ async def _stream_existing_run(
     if action is not None:
         outcome = await run_mgr.cancel(run_id, action=action)
         if outcome == CancelOutcome.taken_over:
-            # 跑步是另一后台任务身上的，现在店里标有 ``error``. 当地没有溪流可以排水——立即返回，这样客户就不会挂在 SSE 订阅上，这名后台任务永远不能服务。
+            # 该运行归属其他后台进程且存储状态已标记为 error，本地无事件流可消费，立即返回避免客户端在 SSE 订阅上永久挂起。
             return Response(status_code=202)
         if outcome not in (CancelOutcome.cancelled, CancelOutcome.requested):
             if outcome == CancelOutcome.lease_valid_elsewhere:

@@ -63,11 +63,8 @@ _PAT_ROUTE_RULES: tuple[tuple[frozenset[str], re.Pattern[str]], ...] = (
     (frozenset({"GET", "POST"}), re.compile(r"^/api/threads/[^/]+/state$")),
     (frozenset({"POST"}), re.compile(r"^/api/threads/[^/]+/(compact|history|branches)$")),
     (frozenset({"POST"}), re.compile(r"^/api/threads/[^/]+/move$")),
-    # 子树项目: 与线程/ 运行规则相同的被列举的- 不死法精确度 —
-    # 只有项目路由器执行的方法被允许， 因此在明确列出之前， 未来的项目
-    # 路径会被默认拒绝。 范围缩小( 项目: read- write-
-    # deleate and 会话: write for moving)
-    # 继续由 ``@require_permission`` 执行。
+    # 项目子路由，与会话/运行规则一致，采用白名单精确枚举，默认拒绝未显式列出的接口。
+    # 具体读写、删除和会话迁移权限仍由 require_permission 检查。
     (frozenset({"GET", "POST"}), re.compile(r"^/api/projects$")),
     # ``/config`` 是一字形的收集路线，而不是项目id
     # ——明确被钉住，所以其接纳从来不取决于下面的regex项目。

@@ -116,7 +116,7 @@ async def catalog(request, lock="", questions=()):
     uid = str(user.id)
     if getattr(user, "disabled", False):
         return []
-    async with database._session_factory()() as db:
+    async with database.require_session_factory()() as db:
         # 同一条授权查询同时覆盖账号直授、公司授权和应用全员。创建者也必须是有效应用成员。
         linked = AgentGrantStore._for_recipient(sa.select(AgentRow.id), uid).subquery()
         stmt = (
@@ -173,7 +173,7 @@ async def catalog(request, lock="", questions=()):
 async def plan(request, text, *, thread="", lock="", preview=False, previous_question="", model_id=""):
     start = perf_counter()
     uid = str(request.state.user.id)
-    async with database._session_factory()() as db:
+    async with database.require_session_factory()() as db:
         cfg, version, _ = await manager.policy(db)
         if not preview and (not cfg.enabled or (not lock and not cfg.auto_agents)):
             return engine.Choice(state="off")
@@ -210,6 +210,10 @@ async def plan(request, text, *, thread="", lock="", preview=False, previous_que
             choice.state = "agent"
     choice.version, choice.user, choice.thread = version, uid, thread
     choice.tracked = bool(agents)
+    if not preview:
+        from app.gateway.operations import window
+
+        window.decision(choice.state in {"agent", "skill"}, choice.elapsed_ms)
     return choice
 
 
@@ -238,7 +242,7 @@ async def record(choice, run_id):
     if not choice or not choice.tracked:
         return
     try:
-        async with database._session_factory().begin() as db:
+        async with database.require_session_factory().begin() as db:
             await db.execute(
                 traces.insert().values(id=run_id, user_id=choice.user, thread_id=choice.thread, agent_id=choice.agent, skill=choice.skill, score=choice.score, version=choice.version, state=choice.state, context=choice.context())
             )

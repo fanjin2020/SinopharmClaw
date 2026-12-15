@@ -1469,8 +1469,7 @@ export const enUS: Translations = {
   // Agents
   agents: {
     title: "Agents",
-    description:
-      "Create and manage custom agents with specialized prompts and capabilities.",
+    description: "Find agents assigned to you or create and manage your own.",
     assignment: {
       action: "Assign accounts",
       assigned: "Assigned",
@@ -1492,9 +1491,14 @@ export const enUS: Translations = {
     importSuccess: "Agent imported",
     exportAgent: "Export Agent",
     exportSuccess: "Agent package downloaded",
-    emptyTitle: "No custom agents yet",
+    emptyTitle: "No agents available",
     emptyDescription:
-      "Create your first custom agent with a specialized system prompt.",
+      "Create an agent or, if one was assigned to you, check your application membership and refresh the list.",
+    refreshList: "Refresh list",
+    listForbidden:
+      "You cannot access the agent list. Ask an administrator to check your permissions and whether agents are enabled.",
+    listUnavailable:
+      "The agent list is temporarily unavailable. Please try again.",
     featureDisabledTitle: "Agents feature is not enabled",
     featureDisabledDescription:
       "This feature is not enabled on this server. Please contact your administrator.",
@@ -2001,8 +2005,48 @@ export const enUS: Translations = {
 
   // Settings
   administration: {
+    navigation: {
+      basic: "Application settings",
+      members: "Members",
+      assignedAgents: "Assigned agents",
+      joint: "Joint analysis",
+      quality: "Learning and quality",
+      backToList: "Back to sources",
+      brand: "SinopharmClaw",
+      back: "Back to workspace",
+      sections: "Administration modules",
+      pages: "Module pages",
+      organization: "Organization management",
+      applications: "Applications",
+      agents: "Agents",
+      permissions: "Access control",
+      usage: "Usage",
+      agentList: "Managed agents",
+      routing: "Routing",
+      context: "Chat context",
+      roles: "Roles",
+      audit: "Audit log",
+      auditDescription:
+        "Review changes to organizations, permissions, releases, exports and billing, newest first.",
+      companyUsage: "Company usage",
+      userUsage: "Account usage",
+      detailUsage: "Run details",
+      billing: "Billing",
+      monitor: "Monitoring",
+      tree: "Organization tree",
+      agentTree: "Application and agent tree",
+      collapse: "Collapse tree",
+      expand: "Expand tree",
+      openUsers: "Open user management",
+      sources: "Data sources",
+      knowledge: "Business knowledge",
+      metrics: "Metrics",
+      noSource:
+        "No field dictionary is available. Discover the database or API schema in Data sources first.",
+      openSource: "Open",
+    },
     title: "Administration",
-    denied: "This page requires system administrator access.",
+    denied: "Your account cannot access this administration page.",
     reload: "Reload",
     records: {
       add: "Add",
@@ -2057,6 +2101,24 @@ export const enUS: Translations = {
         "Processed {companies} companies and {departments} departments.",
     },
     users: {
+      member: "Employee and account",
+      unit: "Company and scope",
+      authority: "Account type",
+      applications: "Applications and roles",
+      system: "System administrator",
+      regional: "Regional administrator",
+      employee: "Employee",
+      pending: "Employee not linked",
+      checkSSO: "Verify SSO and link an employee",
+      unbound: "Company not linked",
+      unknown: "Company needs verification",
+      noScope: "No access to this company",
+      branch: "Includes subsidiaries",
+      own: "This company only",
+      until: "Until",
+      missingRole: "No business role",
+      missingApp: "No application",
+      unavailable: "Account details unavailable. Refresh to retry.",
       title: "User management",
       description:
         "Create, enable, or disable accounts. Disabling an account ends its active sessions immediately.",

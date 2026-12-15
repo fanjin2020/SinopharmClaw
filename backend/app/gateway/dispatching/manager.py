@@ -94,7 +94,7 @@ def values_for(body, agents):
 
 async def sample(body, agents, key=None):
     values = values_for(body, agents)
-    async with database._session_factory().begin() as db:
+    async with database.require_session_factory().begin() as db:
         if key:
             stmt = samples.update().where(samples.c.id == key, samples.c.revision == body.revision)
             if (await db.execute(stmt.values(**values, revision=body.revision + 1))).rowcount != 1:
@@ -120,7 +120,7 @@ async def import_samples(body, agents):
         if fp in pending:
             check(pending[fp], item)
         pending[fp] = item
-    async with database._session_factory().begin() as db:
+    async with database.require_session_factory().begin() as db:
         for old in (await db.execute(sa.select(samples).where(samples.c.fingerprint.in_(list(pending))))).mappings():
             check(old, pending.pop(old["fingerprint"]))
         if pending:
@@ -135,7 +135,7 @@ async def approve_batch(body, agents):
     # 页面只提交本页可见的待审版本。并发修改或授权变化使整批回滚。
     match = sa.or_(*[sa.and_(samples.c.id == r.id, samples.c.revision == r.revision) for r in body.rows])
     clause = sa.and_(match, samples.c.approved.is_(False))
-    async with database._session_factory().begin() as db:
+    async with database.require_session_factory().begin() as db:
         rows = (await db.execute(sa.select(samples).where(clause))).mappings().all()
         if len(rows) != len(body.rows) or any(not checked(row, agents) for row in rows):
             raise HTTPException(409, "样本或授权已发生变化，请刷新后重新核对")
@@ -147,7 +147,7 @@ async def approve_batch(body, agents):
 
 
 async def review(key, accept, agents, revision=None):
-    async with database._session_factory().begin() as db:
+    async with database.require_session_factory().begin() as db:
         row = (await db.execute(sa.select(samples).where(samples.c.id == key))).mappings().first()
         if not row or revision is not None and revision != row["revision"]:
             raise HTTPException(409, "样本已发生变化")
@@ -181,7 +181,7 @@ async def generate(agents):
                     continue
                 fp = row["fingerprint"]
                 choices[fp] = None if fp in choices else row
-    async with database._session_factory().begin() as db:
+    async with database.require_session_factory().begin() as db:
         existing = set(await db.scalars(sa.select(samples.c.fingerprint)))
         rows = [v for k, v in choices.items() if v and k not in existing][:500]
         if rows:
@@ -237,27 +237,27 @@ def build(rows, agents, cfg):
 
 
 async def train(agents, *, automatic=False):
-    async with database._session_factory()() as db:
+    async with database.require_session_factory()() as db:
         cfg, _, _ = await policy(db)
         rows = [r for r in (await db.execute(sa.select(samples).where(samples.c.approved.is_(True)).order_by(samples.c.id).limit(10001))).mappings() if checked(r, agents)]
     if automatic and not (cfg.scheduled and rows and any(not r["validation"] for r in rows)):
         return
     directory = sorted((a.id, a.app, a.name, a.description, sorted(a.skills.items()), a.sources, a.joints) for a in agents)
     fingerprint = digest([network.ALGORITHM, [(r["id"], r["revision"]) for r in rows], cfg.threshold, cfg.margin, directory, engine.EXAMPLES, engine.SKILL_HINTS])
-    async with database._session_factory()() as db:
+    async with database.require_session_factory()() as db:
         existing = await db.scalar(sa.select(models.c.id).where(models.c.fingerprint == fingerprint))
         if existing:
             return {"id": existing, "reused": True}
     weights, brief = await asyncio.to_thread(build, rows, agents, cfg)
     key = str(uuid4())
-    async with database._session_factory().begin() as db:
+    async with database.require_session_factory().begin() as db:
         await db.execute(models.insert().values(id=key, weights=weights, summary=brief, fingerprint=fingerprint))
         await audit(db, "训练调度模型", key, 数量=brief["size"], 定时=automatic)
     return dict(id=key, summary=brief)
 
 
 async def activate(key, agents, revision=None):
-    async with database._session_factory().begin() as db:
+    async with database.require_session_factory().begin() as db:
         cfg, _, current = await policy(db)
         if revision is not None and revision != current:
             raise HTTPException(409, "策略已发生变化")
@@ -269,7 +269,7 @@ async def activate(key, agents, revision=None):
 
 
 async def dashboard(agents):
-    async with database._session_factory()() as db:
+    async with database.require_session_factory()() as db:
         cfg, active, revision = await policy(db)
         versions = (await db.execute(sa.select(models.c.id, models.c.created_at, models.c.summary).order_by(models.c.created_at.desc()))).mappings().all()
         items = (await db.execute(sa.select(samples).order_by(samples.c.created_at.desc()).limit(10001))).mappings()
@@ -296,7 +296,7 @@ async def scheduled_training():
     from app.gateway.dispatching.runtime import catalog
     from deerflow.persistence.user.model import UserRow
 
-    async with database._session_factory()() as db:
+    async with database.require_session_factory()() as db:
         cfg, _, _ = await policy(db)
         if not cfg.scheduled:
             return

@@ -22,6 +22,8 @@ import { useAuth } from "@/core/auth/AuthProvider";
 import { enUS } from "@/core/i18n/locales/en-US";
 import { isStaticWebsiteOnly } from "@/core/static-mode";
 
+const { saveBinding } = rs.hoisted(() => ({ saveBinding: rs.fn() }));
+
 rs.mock("@/core/organization/directory", () => ({
   useDirectory: () => ({
     data: {
@@ -30,6 +32,13 @@ rs.mock("@/core/organization/directory", () => ({
           id: "c1",
           name: "华北公司",
           code: "61001",
+          kind: "company",
+          active: true,
+        },
+        {
+          id: "c2",
+          name: "华南公司",
+          code: "61002",
           kind: "company",
           active: true,
         },
@@ -42,12 +51,40 @@ rs.mock("@/core/organization/directory", () => ({
         { id: "hr", app_id: "hr", name: "人事" },
         { id: "budget", app_id: "fin", name: "预算" },
       ],
-      accounts: {},
+      accounts: {
+        "u-admin": { company_id: "c1", record_id: null, role_ids: [] },
+        "u-user": {
+          company_id: "c1",
+          record_id: 9,
+          psncode: "P009",
+          psnname: "李华",
+          deptname: "财务部",
+          app_ids: ["hr"],
+          role_ids: ["hr"],
+          include_descendants: false,
+          revision: 3,
+        },
+        "u-legacy": {
+          record_id: null,
+          company_id: "",
+          include_descendants: null,
+          role_ids: [],
+          app_ids: [],
+        },
+      },
     },
   }),
-  directoryApi: async () => [
-    { record_id: 8, psncode: "P008", psnname: "王明", deptname: "人力部" },
-  ],
+  directoryApi: async (path: string, method?: string, body?: unknown) =>
+    method === "PUT"
+      ? saveBinding(path, body)
+      : [
+          {
+            record_id: 8,
+            psncode: "P008",
+            psnname: "王明",
+            deptname: "人力部",
+          },
+        ],
   refreshDirectory: (client: QueryClient) =>
     client.invalidateQueries({ queryKey: ["admin-users"] }),
 }));
@@ -77,7 +114,7 @@ const suspended: AdminUser = {
   disabled: true,
   oauth_provider: null,
 };
-// 预gap-3后端完全省略 `disabled` ——缺席意味着不禁用。
+// 旧版接口省略 disabled 时，账号仍按启用状态显示。
 const legacyRow: AdminUser = {
   id: "u-legacy",
   email: "legacy@example.com",
@@ -92,15 +129,14 @@ const auth = (role: "admin" | "user") =>
   >;
 
 function rowFor(email: string) {
-  const row = screen.getByText(email).closest("li");
+  const row = screen.getByText(email).closest("tr");
   expect(row).not.toBeNull();
   return row as HTMLElement;
 }
 
 beforeEach(() => {
   rs.mocked(useAuth).mockReturnValue(auth("admin"));
-  // 每次试验都播下静态-模式门，因此 `true`
-  // 超接不能通过幸存模拟的执行而漏入下个病例。
+  // 每个用例重新设置静态演示模式，避免沿用前一个用例的模拟状态。
   rs.mocked(isStaticWebsiteOnly).mockReturnValue(false);
   rs.mocked(loadAdminUsers).mockResolvedValue([admin, suspended, legacyRow]);
 });
@@ -131,8 +167,7 @@ test("non-admin does not load the user directory", () => {
 });
 
 test("static demo does not load the user directory", () => {
-  // 静态演示用户名义上是一个管理员。只有模式门停止了已注
-  // 定的 /api/v1/admin/users 查询。
+  // 静态演示使用管理员身份，但不应请求真实账号。
   rs.mocked(isStaticWebsiteOnly).mockReturnValue(true);
   mount();
   expect(
@@ -145,24 +180,19 @@ test("lists email, read-only role, and disabled state per account", async () => 
   mount();
   await screen.findByText("admin@example.com");
 
-  const activeRow = rowFor("admin@example.com");
+  const labels = enUS.administration.users;
   expect(
-    within(activeRow).getByText(
-      `Role · 系统管理员 · ${enUS.administration.users.active}`,
-    ),
+    screen.getByRole("columnheader", { name: labels.authority }),
   ).toBeTruthy();
-  const disabledRow = rowFor("user@example.com");
-  expect(
-    within(disabledRow).getByText(
-      `Role · 普通用户 · ${enUS.administration.users.disabled}`,
-    ),
-  ).toBeTruthy();
-  const legacy = rowFor("legacy@example.com");
-  expect(
-    within(legacy).getByText(
-      `Role · 普通用户 · ${enUS.administration.users.active}`,
-    ),
-  ).toBeTruthy();
+  for (const [email, identity, state] of [
+    ["admin@example.com", labels.system, labels.active],
+    ["user@example.com", labels.employee, labels.disabled],
+    ["legacy@example.com", labels.employee, labels.active],
+  ] as const) {
+    const row = within(rowFor(email));
+    expect(row.getByText(identity)).toBeTruthy();
+    expect(row.getByText(state)).toBeTruthy();
+  }
 });
 
 test("the admin creates a local account and the directory refreshes", async () => {
@@ -348,4 +378,96 @@ test("a failed load shows one alert with the localized copy", async () => {
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(screen.getByText(enUS.administration.users.failed)).toBeTruthy();
   expect(screen.queryByText("gateway down")).toBeNull();
+});
+
+test("多公司授权的待绑定账号以服务端公司筛选结果为准", async () => {
+  mount();
+  await screen.findByText(admin.email);
+  rs.mocked(loadAdminUsers).mockResolvedValueOnce([legacyRow]);
+  fireEvent.click(screen.getByRole("button", { name: /华北公司/ }));
+  await waitFor(() => {
+    expect(loadAdminUsers).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.stringContaining("company=c1"),
+    );
+    expect(screen.queryByText(admin.email)).toBeNull();
+    expect(screen.getByText(legacyRow.email)).toBeTruthy();
+  });
+  expect(
+    within(rowFor(legacyRow.email)).getByText(
+      enUS.administration.users.unbound,
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText("该公司还没有账号。")).toBeNull();
+});
+
+test("公司账号查询失败时不能显示空账号提示", async () => {
+  mount();
+  await screen.findByText(admin.email);
+  rs.mocked(loadAdminUsers).mockRejectedValueOnce(new Error("查询失败"));
+  fireEvent.click(screen.getByRole("button", { name: /华北公司/ }));
+  await screen.findByText(enUS.administration.users.failed);
+  expect(screen.queryByText("该公司还没有账号。")).toBeNull();
+});
+
+test("同公司更正绑定保留账号授权并提交所选任职及原版本", async () => {
+  mount();
+  await screen.findByText(suspended.email);
+  fireEvent.click(within(rowFor(suspended.email)).getByText("修改"));
+  const dialog = within(screen.getByRole("dialog"));
+  await dialog.findByRole("option", { name: /王明/ });
+  fireEvent.change(dialog.getByLabelText(/绑定员工/), {
+    target: { value: "8" },
+  });
+  expect(dialog.getByText(/同公司默认保留账号原有授权/)).toBeTruthy();
+  fireEvent.click(dialog.getByText("保存修改"));
+  await waitFor(() =>
+    expect(saveBinding).toHaveBeenCalledWith(
+      "directory/accounts/u-user",
+      expect.objectContaining({
+        record_id: 8,
+        revision: 3,
+        company_id: "c1",
+        app_ids: ["hr"],
+        role_ids: ["hr"],
+        scope_action: "keep",
+      }),
+    ),
+  );
+});
+
+test("跨公司换绑要求重选数据范围、核对权限，不沿用原应用和角色", async () => {
+  mount();
+  await screen.findByText(suspended.email);
+  fireEvent.click(within(rowFor(suspended.email)).getByText("修改"));
+  const dialog = within(screen.getByRole("dialog"));
+  fireEvent.change(dialog.getByLabelText(/所属公司/), {
+    target: { value: "c2" },
+  });
+  await dialog.findByRole("option", { name: /王明/ });
+  fireEvent.change(dialog.getByLabelText(/绑定员工/), {
+    target: { value: "8" },
+  });
+  const scope = dialog.getByLabelText(/^公司数据权限/);
+  expect(dialog.queryByRole("option", { name: /保持原授权/ })).toBeNull();
+  expect((scope as HTMLSelectElement).value).toBe("");
+  expect(dialog.getByLabelText<HTMLInputElement>("人力资源系统").checked).toBe(
+    false,
+  );
+  expect(dialog.queryByLabelText("人事")).toBeNull();
+  fireEvent.change(scope, { target: { value: "company" } });
+  fireEvent.click(dialog.getByLabelText(/已核对新公司/));
+  fireEvent.click(dialog.getByText("保存修改"));
+  await waitFor(() =>
+    expect(saveBinding).toHaveBeenCalledWith(
+      "directory/accounts/u-user",
+      expect.objectContaining({
+        company_id: "c2",
+        record_id: 8,
+        scope_action: "company",
+        app_ids: [],
+        role_ids: [],
+      }),
+    ),
+  );
 });

@@ -100,7 +100,7 @@
 
 未列入允许清单的外部目标不能访问。系统内置库不需要外部地址。达梦驱动需在真实网络核验加密通道和证书后才可设置 `SC_DM_TLS_VERIFIED=1`。这个开关记录部署方确认，不能替代证书验收。生产单点登录首次联调前要核对至少一个可用的本地系统管理员应急入口。
 
-Compose 使用 `docker/docker-compose.production.yaml` 覆盖基础文件，配置 gateway、frontend、nginx、redis、provisioner、sandbox 对应的完整制品摘要。以下命令不启动服务，校验程序只输出检查结果，不把包含密钥的渲染配置存档。
+Compose 使用 `docker/docker-compose.production.yaml` 覆盖基础文件，配置 gateway、frontend、nginx、redis 的镜像摘要。自 12 月 15 日起，只有 [Kubernetes 模式](enterprise-remediation-20261215.md) 额外加载调度服务并要求 provisioner、sandbox 摘要。以下命令不启动服务，校验程序只输出检查结果，不把包含密钥的渲染配置存档。
 
 ```powershell
 docker compose -f docker/docker-compose.yaml -f docker/docker-compose.production.yaml config --format json | python deploy/verify_release.py

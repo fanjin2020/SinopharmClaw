@@ -26,7 +26,7 @@ async def connection(row):
     cfg = row["config"]
     if cfg["connection"] == "system-hr":
         await database.check_database_sources(["system-hr"])
-        async with database._session_factory()() as db, db.begin():
+        async with database.require_session_factory()() as db, db.begin():
             yield await db.connection(), None
         return
     if cfg["connection"] in EXTERNAL_DATABASES:

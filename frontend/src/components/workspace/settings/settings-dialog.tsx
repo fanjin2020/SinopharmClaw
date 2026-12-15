@@ -24,7 +24,6 @@ import { useAuth } from "@/core/auth/AuthProvider";
 import { useI18n } from "@/core/i18n/hooks";
 import { cn } from "@/lib/utils";
 
-import { RuntimePreferencesForm } from "./runtime-preferences";
 import { SettingsSection as SettingsPageSection } from "./settings-section";
 
 function SettingsPageLoading() {
@@ -35,6 +34,13 @@ function SettingsPageLoading() {
   );
 }
 
+const RuntimePreferencesForm = dynamic(
+  () =>
+    import("./runtime-preferences").then(
+      (module) => module.RuntimePreferencesForm,
+    ),
+  { loading: SettingsPageLoading },
+);
 const AppearanceSettingsPage = dynamic(
   () =>
     import("./appearance-settings-page").then(

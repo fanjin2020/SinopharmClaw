@@ -1,16 +1,15 @@
 import type { Directory, Role } from "@/core/organization/directory";
 
 export function RoleOptions({
-  directory,
+  resources,
   role,
   onChange,
 }: {
-  directory: Directory;
+  resources: NonNullable<Directory["resources"]>;
   role: Role;
   onChange: (role: Role) => void;
 }) {
-  const items =
-    directory.resources?.filter((item) => item.app_id === role.app_id) ?? [];
+  const items = resources.filter((item) => item.app_id === role.app_id);
   return (
     <fieldset className="space-y-2 rounded-xl border p-4 text-sm">
       <legend className="px-1 font-semibold">可用业务数据</legend>

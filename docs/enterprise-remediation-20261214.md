@@ -61,7 +61,7 @@ python backend/scripts/secure_sqlite_backup.py restore /vault/nightly.scb /rehea
 
 [安全工作流](../.github/workflows/enterprise-security.yml)在主分支、指定开发分支、拉取请求、每周计划和手工触发时执行。包括网关静态检查、锁定依赖的 [Python 审计](https://pypi.org/project/pip-audit/2.9.0/)、[前端高等级依赖审计](https://pnpm.io/cli/audit)和隐藏命中内容的 [Git 历史凭据扫描](https://github.com/gitleaks/gitleaks/releases/tag/v8.24.3)。依赖审计会访问公共软件包服务，受限网络应配置单位批准的服务或代理。远程工作流结果应按本次发布提交号单独核对。
 
-发布前检查生产配置，避免输出完整环境变量。以下命令只验证合并配置。
+发布前检查生产配置，避免输出完整环境变量。以下命令只验证四项基础服务。Kubernetes 模式按[分模式部署步骤](enterprise-remediation-20261215.md)额外加载两个覆盖文件。
 
 ```sh
 docker compose -f docker/docker-compose.yaml -f docker/docker-compose.production.yaml config --format json | python deploy/verify_release.py
@@ -84,7 +84,8 @@ docker compose -f docker/docker-compose.yaml -f docker/docker-compose.production
 | 并发与隔离 | 通过 | 32 个并发请求的进行中计数与归零，12 个并发请求交叉核对集团、本公司、未授权三种结果。不能推断千家公司生产容量。 |
 | 临时 SQLite 演练 | 通过 | WAL 在线快照，多块备份恢复，错密钥、篡改、截断、同名文件和残留日志拒绝，恢复值一致。 |
 | 静态检查 | 通过 | 67 个 Python 文件 Ruff 与格式检查，网关及备份脚本专项规则，前端 TypeScript、ESLint 和 Prettier，工作流与 Compose YAML 结构检查，文档相对链接和 Git 空白检查。 |
-| 全量离线基线 | **未跑完** | 改动前在开发说明大小限制处停下，当时 780 项通过。精简说明后重跑，2,557 项通过后因运行仓储的测试库缺少账号表停止。已补齐依赖表，在上述联合套件复跑通过，尚未从头跑完全部离线测试。 |
+| 12 月 14 日后端常规基线 | 已通过 | 本机早期运行分别在 780、2,557 项后停止。修复后 [GitHub 四个分片](https://github.com/fanjin2020/SinopharmClaw/actions/runs/49295104069) 对提交 `a41c61a` 共通过 39,494 项，失败 0 项，跳过 230 项。真实外部调用与阻塞 I/O 专项不在该统计内。 |
+| 12 月 15 日阻塞 I/O 专项 | 已通过 | 同一基线文件树在本机通过 337 项，跳过 8 项。以上数据仅用于标识此前版本。 |
 
 ### 薪酬交叉核算
 
@@ -102,7 +103,7 @@ docker compose -f docker/docker-compose.yaml -f docker/docker-compose.production
 - 原运行仓储契约测试只建运行表和变更时钟，遗漏写入用量快照需要的账号和任职表。测试现按实际事务依赖建表。生产端未屏蔽数据库异常。
 - 内存仓储在同一时钟刻度内完成两次续租时，严格的时间递增断言偶尔失败。仅在该测试第二次续租前推进管理器时钟，仍检查实际写入的新租约。
 - 消息总线正常入队的日志在联合运行时干扰了渠道授权测试。正常收发改为调试级别、去掉聊天编号，容量告警仍保留。
-- 发布前尚需运行完整离线基线、真实容器构建与挂载检查、受控环境中的单点登录、达梦证书与外部数据库联调、实际备份恢复及并发容量验证。GitHub 托管检查和外部告警需分别验收。
+- 新提交发布前应重新验证后端基线，并完成真实容器构建与挂载检查、受控环境中的单点登录、达梦证书与外部数据库联调、实际备份恢复及并发容量验证。GitHub 托管检查和外部告警需分别验收。
 
 ## 持续集成复核
 

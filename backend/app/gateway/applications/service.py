@@ -33,7 +33,7 @@ async def _check(db, col, ids, condition=sa.true()):
 
 
 async def listing():
-    async with database._session_factory()() as db:
+    async with database.require_session_factory()() as db:
         apps = {r["id"]: {**r, "user_ids": [], "company_ids": [], "agents": {}, "sources": []} for r in (await db.execute(sa.select(applications).order_by(applications.c.name))).mappings()}
         for table, key in [(app_users, "user_ids"), (app_companies, "company_ids")]:
             for aid, value in await db.execute(sa.select(table)):
@@ -68,7 +68,7 @@ async def save_app(body: Application, aid=None):
     users = {str(x) for x in body.user_ids}
     companies = {str(x) for x in body.company_ids}
     values = body.model_dump(include={"name", "keywords", "description", "enabled"})
-    async with database._session_factory()() as db, db.begin():
+    async with database.require_session_factory()() as db, db.begin():
         if aid:
             update = applications.update().where(applications.c.id == aid, applications.c.revision == body.revision)
             if not (await db.execute(update.values(**values, revision=body.revision + 1))).rowcount:
@@ -117,7 +117,7 @@ async def save_app(body: Application, aid=None):
 
 async def access(uid, refs):
     keys = [ref[4:] for ref in refs if ref.startswith("app:")]
-    async with database._session_factory()() as db:
+    async with database.require_session_factory()() as db:
         return list(await db.scalars(member_apps(uid).where(applications.c.id.in_(keys))))
 
 
@@ -141,7 +141,7 @@ async def save_source(aid, body: Source, sid=None):
         await database.check_database_sources([body.connection])
     token = body.secret.get_secret_value() if body.secret else ""
     secret = await run_in_threadpool(lambda: get_credentials_cipher().encrypt_text(token)) if token else None
-    async with database._session_factory()() as db, db.begin():
+    async with database.require_session_factory()() as db, db.begin():
         if not await db.scalar(sa.select(applications.c.id).where(applications.c.id == aid)):
             raise ValueError("应用不存在")
         old = await source_row(db, aid, sid) if sid else None
@@ -205,7 +205,7 @@ async def save_source(aid, body: Source, sid=None):
 
 
 async def learn(aid, sid, *, automatic=False):
-    async with database._session_factory()() as db:
+    async with database.require_session_factory()() as db:
         row = await source_row(db, aid, sid)
     if automatic and (not row["enabled"] or (row["kind"] == "api" and not row["draft"])):
         return None
@@ -226,7 +226,7 @@ async def learn(aid, sid, *, automatic=False):
     verification = draft
     if row["published"] and (row["draft"] or {}).get("saved_at"):
         verification = catalog.verify_published(row["published"], draft)
-    async with database._session_factory()() as db, db.begin():
+    async with database.require_session_factory()() as db, db.begin():
         # 使用乐观锁，防止扫描过程中用旧结果覆盖管理员刚刚修改的连接。
         updates = {"draft": draft}
         if row["published"] and not catalog.compatible(row["published"], verification):
@@ -267,7 +267,7 @@ def reviewed(row, body):
 
 
 async def save_draft(aid, sid, body: Knowledge):
-    async with database._session_factory()() as db, db.begin():
+    async with database.require_session_factory()() as db, db.begin():
         row = await source_row(db, aid, sid)
         if not row["draft"] or row["revision"] != body.revision:
             conflict()
@@ -281,7 +281,7 @@ async def save_draft(aid, sid, body: Knowledge):
 
 async def inspect_rules(aid, sid, body):
     """仅使用管理员输入的虚拟数值校验草稿，不能借助试算读取业务库。"""
-    async with database._session_factory()() as db:
+    async with database.require_session_factory()() as db:
         row = await source_row(db, aid, sid)
     checked = reviewed(row, body)
     graph = metrics.Graph(checked["metrics"])
@@ -305,12 +305,12 @@ async def inspect_rules(aid, sid, body):
 
 
 async def suggest(aid, sid, body):
-    async with database._session_factory()() as db:
+    async with database.require_session_factory()() as db:
         row = await source_row(db, aid, sid)
         if not row["draft"] or row["revision"] != body.revision:
             conflict()
     hints = await learning.advise(row["draft"], body)
-    async with database._session_factory().begin() as db:
+    async with database.require_session_factory().begin() as db:
         if (await source_row(db, aid, sid))["revision"] != body.revision:
             conflict()
         await audit(db, "生成字段建议", sid, 应用=aid, 建议数=len(hints["fields"]))
@@ -318,7 +318,7 @@ async def suggest(aid, sid, body):
 
 
 async def publish(aid, sid, body: Knowledge):
-    async with database._session_factory()() as db, db.begin():
+    async with database.require_session_factory()() as db, db.begin():
         row = await source_row(db, aid, sid)
         checked = reviewed(row, body)
         # 取消发布的表不保留旧许可，重新开放前需由角色管理员复核。
@@ -361,7 +361,7 @@ async def publish(aid, sid, body: Knowledge):
 async def refresh_catalogs():
     """每日按需刷新已启用的数据库和已学习的接口，绝不自动发布。各进程的重复扫描由版本号保护。"""
     sources = app_sources.c
-    async with database._session_factory()() as db:
+    async with database.require_session_factory()() as db:
         candidates = (
             await db.execute(sa.select(sources.app_id, sources.id).join(applications, applications.c.id == sources.app_id).where(sources.enabled.is_(True), applications.c.enabled.is_(True), sources.kind.in_(["database", "api"])))
         ).all()

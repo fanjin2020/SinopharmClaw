@@ -25,7 +25,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from support.compose import DOCKER, requires_docker_compose
+from support.compose import COMPOSE_COMMAND, requires_docker_compose
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 COMPOSE_PATHS = {
@@ -141,6 +141,10 @@ def test_compose_env_files_are_optional(variant: str):
     abort with ``env file ... not found`` before building anything.
     """
     compose = yaml.safe_load(COMPOSE_PATHS[variant].read_text(encoding="utf-8"))
+    if variant == "prod":
+        assert "provisioner" not in compose["services"]
+        optional = COMPOSE_PATHS[variant].with_name("docker-compose.provisioner.yaml")
+        compose["services"].update(yaml.safe_load(optional.read_text(encoding="utf-8"))["services"])
     for service_name, path in EXPECTED_ENV_FILES.items():
         if variant == "prod" and service_name in {"gateway", "provisioner"}:
             path = "${DEER_FLOW_COMPOSE_ENV_FILE:-../.env}"
@@ -148,7 +152,7 @@ def test_compose_env_files_are_optional(variant: str):
         assert entries == [{"path": path, "required": False}], f"{variant} {service_name} env_file must be optional; got: {entries!r}"
 
 
-# 相对于真实的 Compose 客户端， 当安装  时
+# 检查真实 Compose 客户端的配置渲染结果。
 
 
 def _render(tmp_path: Path, variant: str) -> subprocess.CompletedProcess[str]:
@@ -157,8 +161,7 @@ def _render(tmp_path: Path, variant: str) -> subprocess.CompletedProcess[str]:
     shutil.copytree(REPO_ROOT / "docker", docker_dir)
     (tmp_path / "frontend").mkdir(exist_ok=True)
     env = {key: value for key, value in os.environ.items() if not key.startswith(("DEER_FLOW_", "COMPOSE_"))}
-    # 数值 deploy.sh / docker.sh 调用前导出 Compose;
-    # 没有它们，绑定的山体图谱就会空出， Compose 失败的另一个原因。
+    # 提供部署脚本在调用 Compose 前设置的挂载路径和内部凭据占位值。
     env.update(
         DEER_FLOW_ROOT=str(tmp_path),
         DEER_FLOW_HOME=str(tmp_path / "home"),
@@ -168,12 +171,12 @@ def _render(tmp_path: Path, variant: str) -> subprocess.CompletedProcess[str]:
         BETTER_AUTH_SECRET="test-secret",
         DEER_FLOW_INTERNAL_AUTH_TOKEN="test-token",
     )
+    # 验证所有可选服务的环境文件。开发环境启用 profile，生产环境显式叠加调度服务。
+    files = ["-f", str(docker_dir / COMPOSE_PATHS[variant].name)]
+    if variant == "prod":
+        files.extend(["-f", str(docker_dir / "docker-compose.provisioner.yaml")])
     return subprocess.run(
-        # 启用每个配置图的配置图服务( dev 提供
-        # 器) 仍然会让: `config` 省略它们，
-        # 这些断言是关于一个.env 到达每个服
-        # 务， 而不是关于 `up` 默认开始的内容。
-        [DOCKER, "compose", "--profile", "*", "-p", "deer-flow-env-file-test", "-f", str(docker_dir / COMPOSE_PATHS[variant].name), "config", "--format", "json"],
+        [*COMPOSE_COMMAND, "--profile", "*", "-p", "deer-flow-env-file-test", *files, "config", "--format", "json"],
         env=env,
         capture_output=True,
         text=True,

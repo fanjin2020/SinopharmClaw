@@ -1,12 +1,8 @@
-"""Built-in RBAC authorization provider.
+"""内置角色权限校验。
 
-Reads a role→resource policy from config and compiles it into immutable
-structures at construction time. Deny always wins over allow. Unknown or
-missing roles raise ``ValueError`` (not a silent allow) so that the execution
-layer's ``fail_closed`` can make the final decision.
-
-See ``docs/plans/2026-07-15-authz-phase1a-implementation-plan.md`` §3.3 for
-the full semantic table.
+初始化时编译各角色的资源策略，拒绝名单优先。旧配置未单列分级管理员时，
+只在工作台资源校验中复用已声明的普通员工策略。其他未知或缺失角色抛出
+ValueError，交由调用方按 fail_closed 处理。
 """
 
 from __future__ import annotations
@@ -20,9 +16,7 @@ from deerflow.authz.provider import (
     Principal,
 )
 
-# 明确资源类型 → 配置键映射。 防止静态误看当
-# ``AuthzRequest.resource`` (单声道， e.g.
-# "工具") 配置键不匹配时(平面， e.g. "工具").
+# 将请求中的资源类型映射到策略配置键。例如请求使用 tool，配置使用 tools。
 _RESOURCE_POLICY_KEYS: dict[str, str] = {
     "tool": "tools",
     "model": "models",
@@ -30,23 +24,15 @@ _RESOURCE_POLICY_KEYS: dict[str, str] = {
     "sandbox": "sandbox",
     "mcp_server": "mcp_servers",
     "route": "routes",
-    # 插件资源。 左侧是请求 ``resource``, 右侧是
-    # ``config.yaml`` 键。 ``plugin_management`` 真正是
-    # 自成型的( 如 ``sandbox`` ), 因此同名的配置密钥是合法的;
-    # ``plugin_action``,而使
-    # 用它作为配置密钥在构建时被拒绝。没有政策
-    # 密钥的资源是不受限制的，这是记录的部署的
-    # 不突破路径，可以不经列出这些密钥而授权。
+    # 插件动作使用复数配置键，插件管理的请求名和配置键相同。
     "plugin_action": "plugin_actions",
     "plugin_management": "plugin_management",
 }
 
-_ALL = object()  # 代表"让所有候选人都参加"
-_ABSENT = object()  # 指"密钥在dict中不存在"的 sentinel 意思是"密钥在dict中不存在"
+_ALL = object()  # 匹配全部目标，仍须检查拒绝名单。
+_ABSENT = object()  # 区分配置项未填写和显式填写 null。
 
-
-# 资源政策命令中唯一支持的密钥。 任何其它密钥( typos,
-# 未知的字段) 都会在构建时被拒绝， 以防止默默的误赠。
+# 配置只接受这两个字段，避免拼写错误导致限制失效。
 _SUPPORTED_POLICY_KEYS: frozenset[str] = frozenset({"allow", "deny"})
 
 
@@ -67,7 +53,7 @@ class _CompiledPolicy:
         self.denied = denied
 
     def is_allowed(self, target: str) -> bool:
-        # 拒绝总是赢。
+        # 同一目标同时出现在允许和拒绝名单时，以拒绝为准。
         if target in self.denied:
             return False
         if self.allowed is _ALL:
@@ -108,7 +94,7 @@ class RbacAuthorizationProvider:
         if not isinstance(roles, dict):
             raise ValueError(f"roles must be a dict, got {type(roles).__name__}")
 
-        # 把所有政策都写到前面
+        # 初始化时校验并编译全部策略，请求时按角色和资源直接查找。
         self._policies: dict[tuple[str, str], _CompiledPolicy] = {}
         self._known_roles: frozenset[str] = frozenset(roles.keys())
 
@@ -160,21 +146,19 @@ class RbacAuthorizationProvider:
         (invalid — reject). Unknown keys (typos) are rejected to prevent
         silent mis-grants.
         """
-        # -- -- 拒绝未知的密钥( 抓取“ 慢” 等打字) -- -- --
         unknown_keys = set(policy.keys()) - _SUPPORTED_POLICY_KEYS
         if unknown_keys:
             raise ValueError(f"role '{role_name}' resource '{resource_key}': unknown policy keys {sorted(unknown_keys, key=repr)}; supported: {sorted(_SUPPORTED_POLICY_KEYS)}")
 
-        # - 允许 -- --
         raw_allow = policy.get("allow", _ABSENT)
         if raw_allow is _ABSENT:
-            allowed: frozenset[str] | object = _ALL  # 缺少允许 = 允许全部( 仍然适用 )
+            allowed: frozenset[str] | object = _ALL  # 省略 allow 时仅按拒绝名单过滤。
         elif raw_allow is None:
             raise ValueError(f"role '{role_name}' resource '{resource_key}': allow must not be null; omit the key, or use '*' / bool / list")
         elif raw_allow is True:
             allowed = _ALL
         elif raw_allow is False:
-            allowed = frozenset()  # 允许: false =拒绝所有
+            allowed = frozenset()  # 显式关闭该资源的全部访问。
         elif isinstance(raw_allow, str):
             if raw_allow == "*":
                 allowed = _ALL
@@ -188,7 +172,6 @@ class RbacAuthorizationProvider:
         else:
             raise ValueError(f"role '{role_name}' resource '{resource_key}': allow must be '*', bool, or list of strings, got {type(raw_allow).__name__}")
 
-        # - 否认 - -
         raw_deny = policy.get("deny", _ABSENT)
         if raw_deny is _ABSENT or raw_deny is None:
             if raw_deny is None:
@@ -211,16 +194,15 @@ class RbacAuthorizationProvider:
         *,
         resource_field: str = "resource",
     ) -> _CompiledPolicy | None:
-        """Look up the compiled policy for (role, resource_type).
-
-        Returns ``None`` if no policy is configured for this role+resource
-        (meaning: unrestricted). Raises ``ValueError`` for invalid resource
-        identifiers and unknown or missing roles.
-        """
+        """先确认角色，再查资源策略。已知角色未定义该资源时返回 None。"""
         role = principal.role
         if role is None or role == "":
             raise ValueError("Principal has no role; cannot evaluate RBAC policy")
 
+        # 旧配置可能只声明了普通员工。分级管理员复用其工作台策略，显式配置优先。
+        # 仅切换本次策略查找的键，账号身份、公司范围和业务角色仍由原有流程校验。
+        if role == "regional_admin" and role not in self._known_roles and "user" in self._known_roles:
+            role = "user"
         self.validate_role(role)
 
         resource = _require_non_empty_string(resource, field=resource_field)
@@ -232,7 +214,7 @@ class RbacAuthorizationProvider:
         policy = self._resolve_policy(request.principal, request.resource)
         target = _require_non_empty_string(request.target, field="target")
         if policy is None:
-            # 对该角色+资源没有政策限制。
+            # 已知角色未配置这类资源的策略时，不额外限制目标。
             return AuthzDecision(
                 allow=True,
                 reasons=[AuthzReason(code="authz.no_policy", message="no policy configured")],

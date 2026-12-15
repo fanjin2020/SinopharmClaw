@@ -2,12 +2,17 @@ import { afterEach, expect, test, rs } from "@rstest/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
+import TokenUsage from "@/app/workspace/admin/tokens/page";
 import { RoleOptions } from "@/components/workspace/administration/applications/role-options";
 import { AuditPanel } from "@/components/workspace/administration/audit-panel";
 import { EffectiveAccess } from "@/components/workspace/administration/effective-access";
 import { OperationsPanel } from "@/components/workspace/administration/operations-panel";
+import { useAuth } from "@/core/auth/AuthProvider";
+import { enUS } from "@/core/i18n/locales/en-US";
 import { directoryApi } from "@/core/organization/directory";
 
+rs.mock("@/core/auth/AuthProvider", () => ({ useAuth: rs.fn() }));
+rs.mock("@/core/i18n/hooks", () => ({ useI18n: () => ({ t: enUS }) }));
 rs.mock("@/core/organization/directory", () => ({ directoryApi: rs.fn() }));
 afterEach(() => {
   cleanup();
@@ -19,20 +24,14 @@ test("字段使用方式独立选择，勾选汇总不会赋予导出", () => {
   const resource = { source_id: "src", table_key: "people" };
   render(
     <RoleOptions
-      directory={{
-        resources: [
-          {
-            ...resource,
-            name: "人员视图",
-            app_id: "hr",
-            columns: { job: { label: "岗位", sensitive: false } },
-          },
-        ],
-        roles: [],
-        applications: [],
-        accounts: {},
-        units: [],
-      }}
+      resources={[
+        {
+          ...resource,
+          name: "人员视图",
+          app_id: "hr",
+          columns: { job: { label: "岗位", sensitive: false } },
+        },
+      ]}
       role={{
         name: "统计",
         app_id: "hr",
@@ -76,7 +75,7 @@ test("审计页可按记录展开差异", async () => {
       actor: "one",
       action: "公司范围变更",
       target: "two",
-      changes: { 撤销公司: "61003" },
+      changes: { 撤销公司: "61003", app_ids: ["hr", "finance"] },
     },
   ]);
   render(
@@ -84,12 +83,13 @@ test("审计页可按记录展开差异", async () => {
       <AuditPanel viewer="viewer" />
     </QueryClientProvider>,
   );
-  fireEvent.click(screen.getByText("安全审计"));
   expect(await screen.findByText("公司范围变更")).toBeTruthy();
   expect(screen.getByText(/61003/)).toBeTruthy();
+  expect(screen.getByText(/涉及应用/)).toBeTruthy();
+  expect(screen.queryByText(/app_ids/)).toBeNull();
 });
 
-test("展开运行面板后才获取汇总并显示告警", async () => {
+test("进入运行监控页签后获取汇总并显示告警", async () => {
   rs.mocked(directoryApi).mockResolvedValueOnce({
     window_seconds: 300,
     requests: 40,
@@ -97,6 +97,9 @@ test("展开运行面板后才获取汇总并显示告警", async () => {
     active: 1,
     samples: 40,
     p95_ms: 600,
+    total_p95_ms: 920,
+    matched: 3,
+    decisions: 4,
     alerts: ["错误率过高"],
   });
   render(
@@ -104,11 +107,75 @@ test("展开运行面板后才获取汇总并显示告警", async () => {
       <OperationsPanel viewer="admin" />
     </QueryClientProvider>,
   );
-  expect(directoryApi).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByText("查看运行情况"));
   expect(await screen.findByText("错误率过高")).toBeTruthy();
   expect(screen.getByText("600 毫秒")).toBeTruthy();
+  expect(screen.getByText("920 毫秒")).toBeTruthy();
+  expect(screen.getByText("75.0%")).toBeTruthy();
   expect(screen.getByText("2 次（5.0%）")).toBeTruthy();
-  fireEvent.click(screen.getByText("收起"));
-  expect(screen.queryByText("错误率过高")).toBeNull();
+  expect(directoryApi).toHaveBeenCalledTimes(1);
+});
+
+function openUsage(role: "admin" | "regional_admin") {
+  rs.mocked(useAuth).mockReturnValue({
+    user: { id: "viewer", system_role: role },
+  } as ReturnType<typeof useAuth>);
+  rs.mocked(directoryApi).mockResolvedValue({
+    summary: {
+      users: 0,
+      records: 0,
+      total_tokens: 0,
+      total_input_tokens: 0,
+      total_output_tokens: 0,
+      llm_call_count: 0,
+    },
+    items: [],
+    total: 0,
+  });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TokenUsage />
+    </QueryClientProvider>,
+  );
+  return enUS.administration.navigation;
+}
+
+test("分级管理员可切换公司和账号用量，不出现全局费用和监控入口", () => {
+  const nav = openUsage("regional_admin");
+  for (const name of [nav.billing, nav.monitor]) {
+    expect(screen.queryByRole("button", { name })).toBeNull();
+  }
+  fireEvent.click(screen.getByRole("button", { name: nav.userUsage }));
+  const calls = rs.mocked(directoryApi).mock.calls.map(([path]) => path);
+  expect(calls).toEqual([
+    expect.stringContaining("group_by=company"),
+    expect.stringContaining("group_by=account"),
+  ]);
+});
+
+test("系统管理员打开费用页签才请求账单，返回用量页保留已提交的筛选条件", () => {
+  const nav = openUsage("admin");
+  const search = () => screen.getByRole("textbox", { name: "关键词" });
+  fireEvent.change(search(), { target: { value: "华北公司" } });
+  fireEvent.click(screen.getByRole("button", { name: "查询" }));
+  expect(
+    rs
+      .mocked(directoryApi)
+      .mock.calls.every(([path]) => path.startsWith("token-usage?")),
+  ).toBe(true);
+  rs.mocked(directoryApi).mockResolvedValueOnce({
+    items: [],
+    rates: [],
+    total: "0",
+    records: 0,
+    closed: false,
+    pending: 0,
+    unassigned: 0,
+  });
+  fireEvent.click(screen.getByRole("button", { name: nav.billing }));
+  expect(screen.getByText(/费用结算 · 模型价格/)).toBeTruthy();
+  expect(rs.mocked(directoryApi).mock.calls.at(-1)?.[0]).toMatch(
+    /^billing\?month=/,
+  );
+  fireEvent.click(screen.getByRole("button", { name: nav.companyUsage }));
+  expect((search() as HTMLInputElement).value).toBe("华北公司");
 });

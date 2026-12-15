@@ -401,11 +401,9 @@ detect_sandbox_mode() {
     bash "$REPO_ROOT/scripts/sandbox-mode.sh" "$DEER_FLOW_CONFIG_PATH"
 }
 
-# 下来吧，下来吧
-
+# 停止时也包含可选服务，兼容运行期间切换过沙箱模式的部署。
 if [ "$CMD" = "down" ]; then
-    # 设置最小的env var 默认值， 因此 docker
-    # Compose 可以不警告在音量规格中出现的未设置变量而解析文件。
+    COMPOSE_CMD+=(-f "$DOCKER_DIR/docker-compose.provisioner.yaml")
     export DEER_FLOW_HOME="${DEER_FLOW_HOME:-$REPO_ROOT/backend/.deer-flow}"
     export DEER_FLOW_CONFIG_PATH="${DEER_FLOW_CONFIG_PATH:-$DEER_FLOW_HOME/config.yaml}"
     export DEER_FLOW_EXTENSIONS_CONFIG_PATH="${DEER_FLOW_EXTENSIONS_CONFIG_PATH:-$DEER_FLOW_HOME/extensions_config.json}"
@@ -416,38 +414,26 @@ if [ "$CMD" = "down" ]; then
     exit 0
 fi
 
-# QQ 构建 QQ 构建生成模式不可知图像。
-# 编号--gateway 或沙箱检测需要。
+# 构建与启动使用相同的模式，避免分步发布时选错镜像。
+sandbox_mode="$(detect_sandbox_mode)"
+case "$sandbox_mode" in
+    provisioner)
+        COMPOSE_CMD+=(-f "$DOCKER_DIR/docker-compose.provisioner.yaml")
+        ;;
+    aio)
+        export SC_DOCKER_GATEWAY_TARGET=dood
+        COMPOSE_CMD+=(-f "$DOCKER_DIR/docker-compose.dood.yaml")
+        ;;
+esac
 
 if [ "$CMD" = "build" ]; then
-    echo "=========================================="
-    echo "  DeerFlow — Building Images"
-    echo "=========================================="
-    echo ""
-
+    echo "SinopharmClaw — Building Images"
     "${COMPOSE_CMD[@]}" build
-
-    echo ""
-    echo "=========================================="
-    echo "  ✓ Images built successfully"
-    echo "=========================================="
-    echo ""
-    echo "  Next: deploy.sh start"
-    echo ""
+    echo "Next: deploy.sh start"
     exit 0
 fi
 
-# 班纳
-
-echo "=========================================="
-echo "  DeerFlow Production Deployment"
-echo "=========================================="
-echo ""
-
-# QQ 检测运行时配置 QQ 仅需
-# 要启动/ 上 —— 决定是否启动。
-
-sandbox_mode="$(detect_sandbox_mode)"
+echo "SinopharmClaw Production Deployment"
 echo -e "${BLUE}Sandbox mode: $sandbox_mode${NC}"
 
 echo -e "${BLUE}Runtime: Gateway embedded agent runtime${NC}"
@@ -458,12 +444,7 @@ if [ "$sandbox_mode" = "provisioner" ]; then
     services="$services provisioner"
 fi
 
-# ── DEER_FLOW_DOCKER_SOCKET (aio / 纯度模式) QQ 仅是
-# aio 模式( 仅限 )AioSandboxProvider 不含 provisioner_url)
-# 需要主机 Docker 套接字。 它通过选入器挂载 docker-compose.dood.yaml
-# 覆盖， 附加在此， 因此默认( 本地) 和提供模式从不暴露主机守护进程。
-# 正在挂载 socket = root 等同主机控制。 请参见 SECURITY.md.
-
+# 只有使用宿主 Docker 的沙箱需要验证套接字。挂载后容器能控制宿主机。
 docker_socket="$(read_dotenv_value DEER_FLOW_DOCKER_SOCKET)"
 docker_socket="${docker_socket:-/var/run/docker.sock}"
 
@@ -488,7 +469,6 @@ if [ "$sandbox_mode" = "aio" ]; then
     fi
     echo -e "${GREEN}✓ Docker socket: $docker_socket${NC}"
     echo -e "${YELLOW}  Mounting host Docker socket into gateway (DooD = host root-equivalent). See SECURITY.md.${NC}"
-    COMPOSE_CMD+=(-f "$DOCKER_DIR/docker-compose.dood.yaml")
 fi
 
 echo ""

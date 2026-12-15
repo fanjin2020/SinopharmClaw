@@ -229,14 +229,10 @@ class CSRFMiddleware(BaseHTTPMiddleware):
             )
 
         if should_check_csrf(request) and not _is_auth and request.headers.get("authorization") is None:
-            # 熊克 PAT, #4849 认证请求只免去饼干双投放检
-            # 查——对上面的认证端点的交叉站点检查仍然在运行，每个请
-            # 求都使用。 安全性依赖于 AuthMiddleware
-            # 严格的熊克(Bearer)优先:无效的熊克(Bearer)
-            # 头部是那里一个401个，所以跨站点攻击者不能骑一。
-            # 被害人的饼干通过贴上垃圾授权头， 和跨
-            # 场请求携带一个自定义授权头， 完全需
-            # 要 CORS 攻击者无法获得的飞行前。
+            # Bearer PAT（#4849）认证请求仅豁免 Cookie 双重提交（Double-Submit）CSRF 校验。
+            # 严格 Bearer 优先，无效的 Bearer 令牌直接拒绝。
+            # 防止攻击者附加伪造的 Authorization 头绕过 CSRF 校验并借用受害者 Cookie。
+            # 认证端点仍须验证请求来源。
             cookie_token = request.cookies.get(CSRF_COOKIE_NAME)
             header_token = request.headers.get(CSRF_HEADER_NAME)
 
@@ -268,11 +264,8 @@ class CSRFMiddleware(BaseHTTPMiddleware):
                 httponly=False,  # 必须是 JS - 可读双提交 Cookie 模式
                 secure=secure,
                 samesite="strict",
-                # 匹配 access_token 饼干的寿命 auth.py *
-                # _set_session_cookie),所以双子投递对决永不相差。
-                # Safari在 iOS 终止家用屏幕 PWA 时被逐出会话 csrf_token,
-                # 而持续 access_token 则活下来了——让用户"登录
-                # ",但无法提出任何改变状态的请求(403" CSRF 令牌缺失").
+                # 与 auth.py 中 access_token Cookie 的有效期保持一致。
+                # 避免浏览器重启后只保留登录状态，导致所有写请求因缺少 CSRF 令牌而失败。
                 max_age=max_age,
             )
 

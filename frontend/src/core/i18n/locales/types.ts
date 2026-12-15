@@ -1212,6 +1212,9 @@ export interface Translations {
     exportSuccess: string;
     emptyTitle: string;
     emptyDescription: string;
+    refreshList: string;
+    listForbidden: string;
+    listUnavailable: string;
     featureDisabledTitle: string;
     featureDisabledDescription: string;
     chat: string;
@@ -1666,6 +1669,44 @@ export interface Translations {
 
   // Settings
   administration: {
+    navigation: {
+      basic: string;
+      members: string;
+      assignedAgents: string;
+      joint: string;
+      quality: string;
+      backToList: string;
+      brand: string;
+      back: string;
+      sections: string;
+      pages: string;
+      organization: string;
+      applications: string;
+      agents: string;
+      permissions: string;
+      usage: string;
+      agentList: string;
+      routing: string;
+      context: string;
+      roles: string;
+      audit: string;
+      auditDescription: string;
+      companyUsage: string;
+      userUsage: string;
+      detailUsage: string;
+      billing: string;
+      monitor: string;
+      tree: string;
+      agentTree: string;
+      collapse: string;
+      expand: string;
+      openUsers: string;
+      sources: string;
+      knowledge: string;
+      metrics: string;
+      noSource: string;
+      openSource: string;
+    };
     title: string;
     denied: string;
     reload: string;
@@ -1718,6 +1759,24 @@ export interface Translations {
       completed: string;
     };
     users: {
+      member: string;
+      unit: string;
+      authority: string;
+      applications: string;
+      system: string;
+      regional: string;
+      employee: string;
+      pending: string;
+      checkSSO: string;
+      unbound: string;
+      unknown: string;
+      noScope: string;
+      branch: string;
+      own: string;
+      until: string;
+      missingRole: string;
+      missingApp: string;
+      unavailable: string;
       title: string;
       description: string;
       add: string;

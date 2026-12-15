@@ -1,8 +1,10 @@
 """单个网关进程的运行统计，不保留用户标识、请求路径、查询参数或响应正文。"""
 
+import asyncio
 import logging
 import math
 from collections import deque
+from contextlib import contextmanager
 from threading import Lock
 from time import monotonic
 
@@ -20,6 +22,9 @@ class RequestWindow:
     def __init__(self):
         self._counts = deque()
         self._latency = deque(maxlen=SAMPLE_LIMIT)
+        # 仅保留按秒聚合的计数与用时，不记录请求、公司、模型和数据源名称。
+        self._decisions = deque()
+        self._queries = deque()
         self._checked = None
         self._last_alert = None
         self._lock = Lock()
@@ -30,19 +35,55 @@ class RequestWindow:
             self._active += change
 
     def _expire(self, now):
-        for records in (self._counts, self._latency):
+        for records in (self._counts, self._latency, self._decisions, self._queries):
             while records and records[0][0] <= now - WINDOW_SECONDS:
                 records.popleft()
 
-    def finish(self, now, status, milliseconds):
+    def _business(self, records, elapsed, success, timeout=False):
+        with self._lock:
+            now = int(monotonic())
+            self._expire(now)
+            if not records or records[-1][0] != now:
+                records.append([now, 0, 0, 0, 0])
+            bucket = records[-1]
+            bucket[1] += 1
+            bucket[2] += int(success)
+            bucket[3] += elapsed
+            bucket[4] += int(timeout)
+
+    def decision(self, matched, elapsed_ms):
+        self._business(self._decisions, elapsed_ms, matched)
+
+    @contextmanager
+    def query(self, deadline=None, *, ignored=()):
+        """只统计实际进入数据执行层的调用，正常的权限拒绝不计作数据源故障。"""
+        started = monotonic()
+        try:
+            yield
+        except asyncio.CancelledError:
+            # 外层超时管理器在退出后才会将取消转为超时，手动取消不应计作数据源故障。
+            if deadline and deadline.expired():
+                self._business(self._queries, (monotonic() - started) * 1000, False, True)
+            raise
+        except ignored:
+            raise
+        except Exception as exc:
+            self._business(self._queries, (monotonic() - started) * 1000, False, isinstance(exc, TimeoutError))
+            raise
+        else:
+            self._business(self._queries, (monotonic() - started) * 1000, True)
+
+    def finish(self, now, status, milliseconds, total_ms=None):
         second = int(now)
         with self._lock:
             self._expire(second)
             if not self._counts or self._counts[-1][0] != second:
-                self._counts.append([second, 0, 0])
+                self._counts.append([second, 0, 0, 0, 0])
             self._counts[-1][1] += 1
             self._counts[-1][2] += int(status >= 500)
-            self._latency.append((second, milliseconds))
+            self._counts[-1][3] += int(400 <= status < 500)
+            self._counts[-1][4] += int(status == 429)
+            self._latency.append((second, milliseconds, milliseconds if total_ms is None else total_ms))
             if second == self._checked:
                 return
             if sum(item[1] for item in self._counts) < MIN_REQUESTS:
@@ -58,7 +99,8 @@ class RequestWindow:
     def _summary(self):
         total = sum(item[1] for item in self._counts)
         errors = sum(item[2] for item in self._counts)
-        times = sorted(ms for _, ms in self._latency)
+        times = sorted(row[1] for row in self._latency)
+        complete = sorted(row[2] for row in self._latency)
         p95 = round(times[math.ceil(len(times) * 0.95) - 1]) if times else None
         alerts = []
         if total >= MIN_REQUESTS:
@@ -66,7 +108,27 @@ class RequestWindow:
                 alerts.append("错误率过高")
             if p95 is not None and p95 >= 3000:
                 alerts.append("首响应过慢")
-        return dict(window_seconds=WINDOW_SECONDS, requests=total, errors=errors, samples=len(times), p95_ms=p95, active=self._active, alerts=alerts)
+        queries = sum(r[1] for r in self._queries)
+        decisions = sum(r[1] for r in self._decisions)
+        return dict(
+            window_seconds=WINDOW_SECONDS,
+            requests=total,
+            errors=errors,
+            samples=len(times),
+            p95_ms=p95,
+            active=self._active,
+            alerts=alerts,
+            client_errors=sum(r[3] for r in self._counts),
+            rate_limited=sum(r[4] for r in self._counts),
+            total_p95_ms=round(complete[math.ceil(len(complete) * 0.95) - 1]) if complete else None,
+            queries=queries,
+            query_errors=queries - sum(r[2] for r in self._queries),
+            query_timeouts=sum(r[4] for r in self._queries),
+            query_avg_ms=round(sum(r[3] for r in self._queries) / queries) if queries else None,
+            decisions=decisions,
+            matched=sum(r[2] for r in self._decisions),
+            decision_avg_ms=round(sum(r[3] for r in self._decisions) / decisions) if decisions else None,
+        )
 
     def snapshot(self, now=None):
         with self._lock:
@@ -108,4 +170,4 @@ class OperationsMiddleware:
         finally:
             self.window.inflight(-1)
             end = monotonic()
-            self.window.finish(end, status, ((first or end) - start) * 1000)
+            self.window.finish(end, status, ((first or end) - start) * 1000, (end - start) * 1000)

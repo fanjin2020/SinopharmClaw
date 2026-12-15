@@ -356,7 +356,10 @@ async def test_upgrade_existing_database_preserves_user_and_thread(tmp_path, par
             assert any(index["name"] == "ix_organization_units_kind_code" and index["column_names"] == ["kind", "code"] for index in indexes)
             personnel_indexes = await connection.run_sync(lambda conn: sa.inspect(conn).get_indexes("personnel_records"))
             assert any(index["name"] == "ix_personnel_records_movement_date" and index["column_names"] == ["ismainjob", "trnsevent", "begindate"] for index in personnel_indexes)
-            assert (await connection.execute(sa.text("SELECT version_num FROM alembic_version"))).scalar_one() == "0063_intelligent_dispatch"
+            assert (await connection.execute(sa.text("SELECT version_num FROM alembic_version"))).scalar_one() == "0064_employee_multi_account"
+            assert not await connection.run_sync(lambda conn: sa.inspect(conn).get_unique_constraints("employee_accounts"))
+            lookup = await connection.run_sync(lambda conn: sa.inspect(conn).get_indexes("employee_accounts"))
+            assert {index["name"] for index in lookup if not index["unique"]} >= {"ix_employee_accounts_record_id", "ix_employee_accounts_psncode"}
             assert await connection.run_sync(lambda conn: sa.inspect(conn).has_table("sc_joint_rules"))
             assert "valid_until" in await connection.run_sync(lambda conn: {col["name"] for col in sa.inspect(conn).get_columns("organization_user_grants")})
             assert await connection.run_sync(lambda conn: sa.inspect(conn).has_table("hr_database_sources"))
@@ -399,3 +402,42 @@ async def test_upgrade_0049_populates_source_tables_from_old_tree(tmp_path):
                 assert rows.scalar_one() == 2
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_organization_writes_are_private_and_audited(org_repository):
+    from deerflow.persistence.governance import audit_events
+
+    async with AsyncClient(transport=ASGITransport(app=_app(org_repository)), base_url="http://test") as client:
+        responses = [await client.post(PREFIX + "/import", json=_batch())]
+        created = await client.post(PREFIX + "/records/company", json=_company("00025", "仅测试单位"))
+        responses.append(created)
+        path = PREFIX + "/records/company/" + created.json()["id"]
+        responses.extend([await client.patch(path, json={"descr": "更名测试单位"}), await client.delete(path)])
+        assert [r.status_code for r in responses] == [200, 201, 200, 204]
+        invalid = await client.post(PREFIX + "/import", json={"companies": "不得回显的原始内容"})
+        assert invalid.status_code == 422
+        assert "不得回显的原始内容" not in invalid.text
+        for response in [*responses, invalid, await client.get(path), await client.get(PREFIX + "/fields/company")]:
+            assert response.headers.get("cache-control") == "private, no-store"
+    async with org_repository.write() as catalog:
+        rows = (await catalog.session.execute(sa.select(audit_events))).mappings().all()
+    assert sorted(row["action"] for row in rows) == sorted(["导入组织", "新增组织", "修改组织", "删除组织"])
+    assert len({row["actor"] for row in rows}) == 1
+    assert rows[0]["actor"] not in ("system", "None", "")
+    batch = next(row for row in rows if row["action"] == "导入组织")
+    assert batch["changes"] == {"company_count": 3, "department_count": 3}
+    assert all(row["target"] == created.json()["id"] for row in rows if row["action"] != "导入组织")
+    assert "测试单位" not in str(rows)
+
+
+@pytest.mark.asyncio
+async def test_organization_audit_failure_rolls_back(org_repository, monkeypatch):
+    async def fail(*args, **kwargs):
+        raise RuntimeError("审计存储不可用")
+
+    monkeypatch.setattr("app.gateway.organization.maintenance.audit", fail)
+    async with AsyncClient(transport=ASGITransport(app=_app(org_repository), raise_app_exceptions=False), base_url="http://test") as client:
+        response = await client.post(PREFIX + "/records/company", json=_company("00025", "回滚测试"))
+        assert response.status_code == 500
+        assert (await _units(client))["items"] == []

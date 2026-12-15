@@ -121,7 +121,9 @@ export function CreateUserDialog({
         <DialogHeader>
           <DialogTitle>{target ? "修改账号" : text.add}</DialogTitle>
           <DialogDescription>
-            先绑定任职员工，再为每个应用勾选业务角色。未授予角色时无法查询应用数据。
+            {target
+              ? "可重新选择员工纠正误绑。请核对姓名与员工编码后保存。"
+              : "先选择员工，再为每个应用勾选业务角色。未授予角色时无法查询应用数据。"}
           </DialogDescription>
         </DialogHeader>
         <form className="space-y-4" onSubmit={submit}>
@@ -164,15 +166,15 @@ export function CreateUserDialog({
             )}
             {user?.system_role === "admin" && (
               <label className="block text-sm font-medium">
-                管理权限
+                {text.authority}
                 <select
                   name="system_role"
                   defaultValue={target?.system_role ?? "user"}
                   className="bg-background mt-1 w-full rounded-md border p-2"
                 >
-                  <option value="user">普通用户</option>
-                  <option value="regional_admin">分级管理员</option>
-                  <option value="admin">系统管理员</option>
+                  <option value="user">{text.employee}</option>
+                  <option value="regional_admin">{text.regional}</option>
+                  <option value="admin">{text.system}</option>
                   {target &&
                     !["user", "regional_admin", "admin"].includes(
                       target.system_role,

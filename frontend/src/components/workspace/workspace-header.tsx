@@ -41,7 +41,7 @@ export function WorkspaceHeader({ className }: { className?: string }) {
             >
               <Image
                 src="/images/gorilla.svg"
-                alt=""
+                alt="国药云智"
                 unoptimized
                 width={28}
                 height={28}

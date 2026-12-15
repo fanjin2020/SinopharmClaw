@@ -74,7 +74,7 @@ async def create_user_account(request: Request, body: CreateUserAccount, reposit
     except AssignmentError as exc:
         raise HTTPException(422, str(exc)) from None
     except IntegrityError:
-        raise HTTPException(409, "员工或账号已被绑定") from None
+        raise HTTPException(409, "账号或授权信息发生冲突，请刷新后重试") from None
     except ValueError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,

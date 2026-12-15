@@ -4,14 +4,14 @@ from typing import Literal
 
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import delete, insert, select, update
+from sqlalchemy import and_, delete, func, insert, select, update
 
-from app.gateway.organization.controls import advance, audit, versions_for
+from app.gateway.organization.controls import advance, audit
 from deerflow.persistence.applications import app_companies, app_sources, app_users, applications, company_ids
-from deerflow.persistence.governance import fields
+from deerflow.persistence.governance import fields, policies
 from deerflow.persistence.organization.access import grant_active
 from deerflow.persistence.organization.access import organization_user_grants as grants
-from deerflow.persistence.organization.business import business_roles
+from deerflow.persistence.organization.business import business_roles, user_business_roles
 from deerflow.persistence.organization.model import OrganizationUnitRow as Unit
 from deerflow.persistence.organization.role_scope import role_apps, role_resources
 
@@ -79,7 +79,7 @@ async def save_role(db, key, body, *, create=False):
     await db.execute(delete(fields).where(fields.c.role_id == key))
     if grants_by_field:
         await db.execute(insert(fields), grants_by_field)
-    await audit(db, "创建角色" if create else "修改角色", key, 原资源=old, 现资源=sorted(requested), 人员=body.people_access, 薪资=body.payroll_access, 字段=grants_by_field)
+    await audit(db, "创建角色" if create else "修改角色", key, old_resources=old, new_resources=sorted(requested), people_access=body.people_access, payroll_access=body.payroll_access, field_grants=grants_by_field)
     values = body.model_dump(include={"name", "people_access", "payroll_access"})
     if create:
         await db.execute(insert(business_roles).values(id=key, **values))
@@ -117,15 +117,55 @@ async def account_apps(db, uid, app_ids, selected):
         await db.execute(update(applications).where(applications.c.id.in_(added | removed)).values(revision=applications.c.revision + 1))
 
 
+def _role_rows():
+    # 版本和角色在同一条查询中读取，防止旧表单带上其他管理员刚提交的新版本。
+    return (
+        select(business_roles, role_apps.c.app_id, func.coalesce(policies.c.revision, 0).label("revision"))
+        .join_from(business_roles, role_apps)
+        .outerjoin(policies, policies.c.key == "role/" + business_roles.c.id)
+        .order_by(business_roles.c.name)
+    )
+
+
+async def _application_options(db):
+    return (await db.execute(select(applications.c.id, applications.c.name, applications.c.enabled).order_by(applications.c.name))).mappings().all()
+
+
+async def role_summary(db):
+    """角色页只返回汇总。已停用的账号仍占用角色，统计口径与删除检查一致。"""
+    stmt = _role_rows()
+    # 先独立汇总两张一对多关系表，避免账号数和资源数相乘。
+    for table, label in ((user_business_roles, "account_count"), (role_resources, "resource_count")):
+        counts = select(table.c.role_id, func.count().label("total")).group_by(table.c.role_id).subquery()
+        stmt = stmt.outerjoin(counts, counts.c.role_id == business_roles.c.id).add_columns(func.coalesce(counts.c.total, 0).label(label))
+    return dict(roles=(await db.execute(stmt)).mappings().all(), applications=await _application_options(db))
+
+
+async def _roles(db, *, key=None, include_resources=True):
+    stmt = _role_rows()
+    if key is not None:
+        stmt = stmt.where(business_roles.c.id == key)
+    catalog = {r.id: dict(r._mapping, resources=[]) for r in await db.execute(stmt)}
+    if include_resources and catalog:
+        r, f = role_resources.c, fields.c
+        grants_query = select(role_resources, f.permissions).outerjoin(fields, and_(f.role_id == r.role_id, f.source_id == r.source_id, f.table_key == r.table_key))
+        if key is not None:
+            grants_query = grants_query.where(r.role_id == key)
+        for role, source, table, permissions in await db.execute(grants_query):
+            if role in catalog:
+                catalog[role]["resources"].append(dict(source_id=source, table_key=table, permissions=permissions or {}))
+    return catalog
+
+
+async def role_detail(db, key):
+    role = (await _roles(db, key=key)).get(key)
+    if role is None:
+        raise HTTPException(404, "角色不存在")
+    return role
+
+
 async def role_directory(db, accounts, *, managed=None):
-    catalog = {r.id: dict(r._mapping, resources=[]) for r in await db.execute(select(business_roles, role_apps.c.app_id).join(role_apps).order_by(business_roles.c.name))}
-    versions = await versions_for(db, "role/")
-    for rid, r in catalog.items():
-        r["revision"] = versions.get(rid, 0)
-    grants_map = {(role, source, table): perm for role, source, table, perm in await db.execute(select(fields))} if managed is None else {}
-    for role, source, table in await db.execute(select(role_resources)) if managed is None else ():
-        if role in catalog:
-            catalog[role]["resources"].append(dict(source_id=source, table_key=table, permissions=grants_map.get((role, source, table), {})))
+    catalog = await _roles(db, include_resources=managed is None)
     app_query = select(app_users.c.user_id, app_users.c.app_id)
     if managed is not None:
         app_query = app_query.where(app_users.c.user_id.in_(managed))
@@ -147,5 +187,4 @@ async def role_directory(db, accounts, *, managed=None):
     for uid, aid in await db.execute(select(scope.c.user_id, app_companies.c.app_id).join(app_companies, app_companies.c.company_unit_id == scope.c.cid).distinct()):
         if uid in accounts:
             accounts[uid]["inherited_app_ids"].append(aid)
-    apps = (await db.execute(select(applications.c.id, applications.c.name, applications.c.enabled).order_by(applications.c.name))).mappings().all()
-    return dict(roles=list(catalog.values()), applications=apps)
+    return dict(roles=list(catalog.values()), applications=await _application_options(db))

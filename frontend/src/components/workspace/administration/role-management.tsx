@@ -13,7 +13,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/core/auth/AuthProvider";
 import {
-  useDirectory,
+  useRoleSummary,
+  useRoleResources,
+  type RoleSummary,
   directoryApi,
   refreshDirectory,
   type Role,
@@ -25,13 +27,38 @@ import { RoleOptions } from "./applications/role-options";
 export function RoleManagement() {
   const { user } = useAuth();
   const viewer = user?.id ?? "";
-  const { data, error, isLoading } = useDirectory(viewer);
+  const { data, error, isLoading } = useRoleSummary(viewer);
   const client = useQueryClient();
   const [filter, setFilter] = useState("");
   const [role, setRole] = useState<Role | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
-  async function save(r: Role, remove = false) {
+  const options = useRoleResources(viewer, role?.app_id ?? "");
+  const ready = options.isSuccess && !options.isFetching;
+
+  async function edit(id: string) {
+    setBusy(true);
+    setFailure("");
+    try {
+      // 汇总没有字段授权。必须读到完整的角色版本与授权后才允许编辑。
+      setRole(
+        await directoryApi<Role>("directory/roles/" + encodeURIComponent(id)),
+      );
+    } catch (e) {
+      setFailure(e instanceof Error ? e.message : "角色详情加载失败");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function persist(
+    change:
+      | { action: "save"; role: Role }
+      | { action: "delete"; role: RoleSummary },
+  ) {
+    const { role: r } = change;
+    const remove = change.action === "delete";
+    if (!remove && !ready) return;
     if (busy) return;
     if (remove && !window.confirm("确认删除业务角色“" + r.name + "”？")) return;
     setBusy(true);
@@ -60,7 +87,7 @@ export function RoleManagement() {
         description="业务角色决定可查的数据类型。公司授权决定范围，多角色取并集。业务角色不能授予系统管理权限。"
         actions={
           <Button
-            disabled={!data?.applications.length}
+            disabled={busy || !data?.applications.length}
             onClick={() => {
               setFailure("");
               setRole({
@@ -112,9 +139,7 @@ export function RoleManagement() {
         {data?.roles
           .filter((r) => !filter || r.app_id === filter)
           .map((r) => {
-            const count = Object.values(data.accounts).filter((x) =>
-              x.role_ids.includes(r.id),
-            ).length;
+            const count = r.account_count;
             return (
               <section className="space-y-4 rounded-xl border p-5" key={r.id}>
                 <div className="flex justify-between">
@@ -132,8 +157,7 @@ export function RoleManagement() {
                   {[
                     r.people_access && "人员查询",
                     r.payroll_access && "薪资汇总",
-                    r.resources.length > 0 &&
-                      r.resources.length + " 项业务数据",
+                    r.resource_count > 0 && r.resource_count + " 项业务数据",
                   ]
                     .filter(Boolean)
                     .join(" · ") || "未授予业务数据权限"}
@@ -141,17 +165,15 @@ export function RoleManagement() {
                 <div className="flex gap-2">
                   <Button
                     variant="outline"
-                    onClick={() => {
-                      setFailure("");
-                      setRole(r);
-                    }}
+                    disabled={busy}
+                    onClick={() => void edit(r.id)}
                   >
                     修改
                   </Button>
                   <Button
                     disabled={busy || count > 0}
                     title={count ? "请先移除账号绑定" : "删除角色"}
-                    onClick={() => void save(r, true)}
+                    onClick={() => void persist({ action: "delete", role: r })}
                     variant="ghost"
                     className="text-destructive"
                   >
@@ -180,7 +202,7 @@ export function RoleManagement() {
               className="space-y-4"
               onSubmit={(e) => {
                 e.preventDefault();
-                void save(role);
+                void persist({ action: "save", role });
               }}
             >
               <Input
@@ -217,9 +239,27 @@ export function RoleManagement() {
                   ))}
                 </select>
               </label>
-              {data && role.app_id && (
-                <RoleOptions directory={data} role={role} onChange={setRole} />
-              )}
+              {role.app_id &&
+                (options.isError ? (
+                  <div role="alert">
+                    资源加载失败，暂时无法保存。
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => void options.refetch()}
+                    >
+                      重试
+                    </Button>
+                  </div>
+                ) : options.data ? (
+                  <RoleOptions
+                    resources={options.data}
+                    role={role}
+                    onChange={setRole}
+                  />
+                ) : (
+                  <p role="status">正在加载可用资源…</p>
+                ))}
               {failure && (
                 <p role="alert" className="text-destructive">
                   {failure}
@@ -227,7 +267,7 @@ export function RoleManagement() {
               )}
               <Button
                 type="submit"
-                disabled={busy || !role.name.trim() || !role.app_id}
+                disabled={busy || !ready || !role.name.trim() || !role.app_id}
               >
                 保存
               </Button>

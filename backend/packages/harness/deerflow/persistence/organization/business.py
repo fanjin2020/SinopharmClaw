@@ -12,12 +12,15 @@ business_roles = Table(
     Column("people_access", Boolean, nullable=False, server_default=false()),
     Column("payroll_access", Boolean, nullable=False, server_default=false()),
 )
+# 一个账号只能对应一名员工。任职和员工编码只用于查询，不能决定账号的权限。
 employee_accounts = Table(
     "employee_accounts",
     Base.metadata,
     Column("user_id", String(36), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
-    Column("record_id", Integer, ForeignKey("personnel_records.record_id", ondelete="RESTRICT"), unique=True, nullable=False),
-    Column("psncode", String(64), nullable=False, unique=True),
+    Column("record_id", Integer, ForeignKey("personnel_records.record_id", ondelete="RESTRICT"), nullable=False),
+    Column("psncode", String(64), nullable=False),
+    Index("ix_employee_accounts_record_id", "record_id"),
+    Index("ix_employee_accounts_psncode", "psncode"),
 )
 user_business_roles = Table(
     "user_business_roles",

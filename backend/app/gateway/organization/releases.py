@@ -31,7 +31,7 @@ async def archive(db, row, status, state=None):
     data = state or snapshot(row)
     data["audience"] = await audience(db, row.id)
     await db.execute(versions.insert().values(agent_id=row.id, actor=operator.get(), status=status, base_version=row.updated_at.isoformat(), snapshot=data))
-    await audit(db, "智能体" + status, row.id, 归属应用=data["audience"]["app"])
+    await audit(db, "智能体" + status, row.id, app_id=data["audience"]["app"])
 
 
 async def publish(db, row, change, *, draft=False):

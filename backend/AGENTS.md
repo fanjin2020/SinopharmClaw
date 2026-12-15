@@ -11,20 +11,8 @@ Service roles and ports: [root service topology](../AGENTS.md#service-topology).
 **人力调度与报告**  `deerflow/tools/hr_routing.py` 按本轮原始问题分类，追问可参考同一会话的用户问题，权限由网关控制。`data_sources/profile.py` 只接收已限定范围的有效主职快照。`report_export.py` 仅渲染可见答复，`report_charts.py` 核验所有图表的合计。三种导出复用同一条已授权的统计快照。`report_office.py` 生成 Word 内嵌工作簿及 Excel 原生图表，修改后需检查数据引用与缓存一致。接口改动需复测 `test_hr_routing.py`、`test_hr_database_sources.py` 和 `test_report_export.py`。
 
 **Runtime**:
-- `make dev`, Docker dev, and production all run the agent runtime in Gateway via `RunManager` + `run_agent()` + `StreamBridge` (`packages/harness/deerflow/runtime/`). Nginx exposes that runtime at `/api/langgraph/*` and rewrites it to Gateway's native `/api/*` routers.
-- Gateway streams `write_file` and `str_replace` argument deltas in bounded batches for multi-mode `messages-tuple` consumers; single-mode message consumers retain the original per-chunk contract. Non-message frames flush pending batches, and `values` remains an optional complete-state snapshot rather than a prerequisite for batching.
-- `stream_subgraphs` preserves subgraph SSE namespaces (`values|<ns>`, LangGraph Platform style); bare `values` would overwrite the SDK thread view (#4399). Delegated subagents inherit the parent's checkpoint namespace. Root-only consumers (file-tool chunk batcher, subagent event persistence, LLM error-fallback detection) ignore namespaced frames. The web frontend uses root `task_*` events without subgraph streaming.
-- Background subagent identity is deliberately split: the provider `tool_call_id` remains the correlation key for `ToolMessage`, `task_*` SSE events, persisted lifecycle events, frontend cards, and the public `ExtensionData.scope_id` contract (stored as `SubagentResult.external_task_id`), while `SubagentExecutor.execute_async()` generates a full server-side `execution_id` for `SubagentResult.task_id`, the process-wide registry, polling, cancellation, timeout handling, and cleanup. Provider IDs are not globally unique across parent runs, so they must never become registry ownership keys; scheduler closures retain their own `SubagentResult` rather than resolving ownership again through the mutable registry. Terminal subagent token usage travels in the current run's `ToolMessage.additional_kwargs` and is attributed from message state, never through a process-global provider-ID cache.
-- Scheduled runs use Gateway's normal run path. `launch_scheduled_thread_run` reads `get_app_config()` at dispatch: `scheduler.recursion_limit` defaults to 1000 (web UI), capped by `max_recursion_limit`; YAML changes apply next run without restart. IM enqueue checks recipients before locking preferences in the outcome transaction.
-- Run-history `status` filters are occurrence states, not task states. `ScheduledTaskRunStatus` in `persistence/scheduled_tasks/model.py` is the shared API/repository vocabulary and must match the active and terminal occurrence-status sets. Keep owner lookup before reading history, and apply SQL task/status predicates before pagination; omitted status preserves the existing response.
-- The background scheduler is single-instance by default. `scheduler.multi_instance=true` opts into lease-aware recovery across Gateway instances and requires shared Postgres, `run_ownership.heartbeat_enabled=true`, and `run_events.backend=db`; otherwise startup rejects the configuration. Live scheduled runs are preserved when a peer starts; expired launch claims return to the durable queue, expired run leases are atomically taken over, stale launch writes are fenced by lease ownership, and the Postgres advisory-locked budget makes `max_concurrent_runs` a shared global cap for `launching`/`running` rows.
-- The multi-process startup gate also fires on `deployment.multi_instance: true`; contract in `docs/CONFIGURATION.md`.
-- Long-running MCP work uses a separate durable task runtime (`McpTaskService` + `mcp_tasks`, lease-based recovery) rather than keeping remote task IDs or status polling inside the Agent loop; only submit remains Agent-visible, the database is the source of truth, and `ThreadState` receives only a bounded current-thread projection. Full contract — including notification retries, dead-lettering, and the cancel endpoint's worker-stopped 503 (leases, cancellation fencing, delivery idempotency, management-tool exposure): [packages/harness/deerflow/mcp/AGENTS.md](packages/harness/deerflow/mcp/AGENTS.md).
-- Scheduled-task dispatch permits one active occurrence per task via `uq_scheduled_task_run_active` (`task_id WHERE status IN ('queued','launching','running')`). Durable `queued` rows survive restarts; only lease-fenced `launching` may call Gateway launch; `running` references the durable run. Stable admission idempotency keys reuse that run after recovery. Reused-thread `ConflictError` returns `launching` to `queued`; other launch errors become `failed`. Atomic queue claims enforce `max_concurrent_runs` and the per-owner cap, excluding waiting rows; the budget count and its UPDATE are separate statements, so writers must serialize before the count (Postgres advisory lock; SQLite `BEGIN IMMEDIATE`, whose deferred transaction otherwise reserves the writer only at the UPDATE) or claims on distinct rows overshoot the cap. Repeated triggers coalesce; same-thread FIFO blocks behind older active rows. Queue admission, PATCH/resume, pause and delete lock the parent before the occurrence, freezing active task definitions. Pause/delete atomically cancel `queued` work but reject `launching`/`running`; PATCH/resume reject all active states. Only queued conflicts offer pause cancellation. Manual triggers may queue/run while paused. Manual-trial run origins reuse the admitted `scheduled_for`, so an idempotent retry submits the same request instead of colliding with the first attempt.
-- Scheduled-task lifecycle, recovery and queue timeout: [persistence guide](packages/harness/deerflow/persistence/AGENTS.md#scheduled-task-lifecycle).
-- `POST /api/scheduled-tasks/preview-cron` requires authenticated `threads:read`. Bounded cron previews call the shared scheduler calculator in `asyncio.to_thread`, preserving its DST semantics. Capture the optional aware reference once; return UTC and offset-bearing local occurrences without acquiring task/thread/run stores or dispatching work. This advisory API does not reserve execution.
-- Gateway MCP/skill updates write `extensions_config.json` at runtime. Production Compose mounts it read-write (`config.yaml` stays `:ro`); Helm seeds a writable home-volume copy. Hold both `extensions_config_write_lock` and the sidecar advisory `extensions_config_file_lock` during read-modify-write to prevent lost updates across workers. `atomic_write_extensions_config` uses temp-file replacement; only mount-point `EBUSY` permits a non-atomic in-place overwrite (crashes can truncate). Warn about this fallback once per target; propagate other errors. `get_extensions_config()` revalidates reads by file signature; see [config caching](packages/harness/deerflow/config/AGENTS.md). Tests: `tests/test_compose_extensions_config_writable.py`, `tests/test_extensions_config_atomic_write.py`, `tests/test_helm_extensions_config_writable.py`.
-- MCP cache reset scope and discovery fencing: [MCP guide](packages/harness/deerflow/mcp/AGENTS.md).
+修改网关启动、流式消息、子任务身份、运行记录、定时调度、MCP 或技能配置前，必须阅读[运行时完整约定](docs/backend-runtime-contracts.md)。保留进程数和存储检查、流式消息合并、发起人归属、领取与重试语义、取消后回收和配置版本隔离。
+
 
 **Project structure:** The [root repository map](../AGENTS.md#repository-map)
 indexes the stack. Backend code lives in `app/` (Gateway and channels),
@@ -56,65 +44,7 @@ Image result URL policy: [image search guide](packages/harness/deerflow/communit
 
 ### Backend Benchmarks
 
-`scripts/benchmark/context_snapshot/`: explicit `run-live` needs provider env
-vars; `summarize` and pytest are offline. See its README for the protocol.
-
-Benchmarks in `scripts/benchmark/` must be standalone and reproducible. Import
-production functions; never duplicate them or introduce an alternative runtime.
-
-Sandbox benchmarks reuse production lifecycle. Reject negative/NaN timing values
-before provider creation, export no secrets, and fail on final cleanup errors.
-See the sandbox benchmark README for supported options and tests.
-
-- Pin every external dataset by immutable revision and SHA-256. Callers provide
-  the local dataset path; evaluation commands must not silently download data.
-- Never commit upstream dataset text, credentials, complete provider requests,
-  or response headers. Committed manifests may contain stable IDs and source
-  locators. Synthetic cases must identify themselves as synthetic.
-- Read provider credentials and endpoints from named environment variables.
-  Version model IDs, inference parameters, prompts, retry rules, clocks, and
-  random seeds in the evaluation config.
-- Public raw results may contain case IDs, policy decisions, model hypotheses,
-  grades, and non-secret response metadata. Keep dataset questions, reference
-  answers, memory content, and full provider payloads in ignored local run
-  directories.
-- Use fixed clocks and deterministic ordering for offline selection. Results
-  must record the config, manifest, prompt, dataset, and git revisions used.
-
-`scripts/benchmark/deermem_eviction/` evaluates the production
-`select_facts_for_capacity()` implementation used by DeerMem. It compares only
-the historical `confidence` policy and PR #4789's opt-in `hybrid-v1`; do not add
-another eviction strategy to this evaluation. Run its offline checks from
-`backend/`:
-
-```bash
-PYTHONPATH=. uv run python -m scripts.benchmark.deermem_eviction validate-contracts
-PYTHONPATH=. uv run python -m scripts.benchmark.deermem_eviction validate --dataset "$LONGMEMEVAL_ORACLE_PATH"
-PYTHONPATH=. uv run python -m scripts.benchmark.deermem_eviction run-policy \
-  --dataset "$LONGMEMEVAL_ORACLE_PATH" \
-  --output-dir /tmp/deermem-eviction-policy-run
-PYTHONPATH=. uv run pytest tests/test_bench_deermem_eviction_*.py -q
-```
-
-The offline test suite must not require network access, provider credentials,
-or the LongMemEval dataset. Small LongMemEval-shaped fixtures must be synthetic
-and generated by tests.
-
-`scripts/benchmark/concurrency/` measures multi-process contention on the
-`users` table (N separate OS processes, not asyncio tasks) for SQLite vs
-Postgres -- the scenario `CONFIGURATION.md` requires Postgres for. `worker.py`
-connects directly via SQLAlchemy (skipping the ~8.5s Alembic bootstrap the
-orchestrator already ran once) and mirrors the app's per-connection SQLite
-PRAGMAs; `run_concurrency_bench.py` seeds a disposable per-run Postgres schema,
-synchronises workers on a READY/GO barrier before timing, and exits non-zero on
-any crash, short op count, or `errors > 0`. Postgres runs need a throwaway
-database via `--pg-url`; nothing here touches `public`. Run from `backend/`:
-
-```bash
-uv run python scripts/benchmark/concurrency/run_concurrency_bench.py \
-  --backend sqlite --workers 2,4,8,16 --ops-per-worker 50 --read-ratio 0.7
-uv run pytest tests/test_bench_concurrency.py tests/test_bench_worker.py -q
-```
+运行或修改基准测试前，先读[命令、依赖与离线要求](docs/backend-benchmarks.md)。保持默认离线，只有明确执行实测命令才使用相应服务和凭据。
 
 ## Commands
 
@@ -209,54 +139,7 @@ Jina logging tests use dummy keys; the Jina redirect regression runs offline via
 
 ## Key Features
 
-### Web Search Recency
-
-Optional `web_search` `time_range=day|week|month|year` mappings:
-DDG → `d|w|m|y`; Brave → `pd|pw|pm|py`; Tavily/SearXNG → unchanged;
-Sofya → unchanged in `freshness`; Serper → `qdr:d|w|m|y` in `tbs`.
-Omission preserves request shape; Serper null also omits `tbs`. Image search is unchanged.
-DDGS 9.14.1 recency uses only enabled Brave/DuckDuckGo/Yahoo engines honoring
-`timelimit`: `auto`/`all` selects this set; drop incompatible engines and fall back
-to this set if empty. Re-check on DDGS upgrades.
-
-### Tavily Fetch
-
-Title fallback: result URL, then request URL.
-
-### File Upload
-
-Outlines use ATX syntax (1–6 hashes, space/tab separator, ≤3 leading spaces), strip closing hashes and skip fenced code; closing markers use a linear suffix scan — never unanchored whitespace regex on unbounded headings.
-- Endpoint: `POST /api/threads/{thread_id}/uploads`; PDF/PPT/Excel/Word via `markitdown`, one conversion worker per request; directories rejected, keeping uploads all-or-nothing; duplicate filenames in one request get `_N` suffixes.
-- Files live in thread-isolated `users/{user_id}/threads/{thread_id}/user-data/uploads` (IM channels thread the owner via the `user_id=` kwarg — see IM Channels → Owner-scoped file storage; HTTP/embedded callers resolve `get_effective_user_id()`); per-thread `upload-companions/` holds source mtime/ctime.
-- Gateway HTTP uploads stage `.upload-*.part` files hidden from upload listings, agent context, and sandbox listings/searches; publication is atomic after size validation. Startup sweep keeps lone `.part` files under 24h (possibly in flight on another replica); `st_nlink > 1` means a published alias, removed at any age so the multi-link check can still replace the file.
-- Upload/list/delete handlers offload filesystem work through `deerflow.utils.file_io.run_file_io` (ContextVar-preserving); non-mounted sandbox uploads use `SandboxProvider.acquire_async()` and offload `read_bytes()` + `sandbox.update_file()` together. Mounted uploads skip acquire/sync; AIO remote/provisioner requires accurate `sandbox.thread_data_mounts: true`, omission keeps backend auto-detection.
-- `UploadsMiddleware` caps outline titles at 200 characters and previews at 2000 including markers. Titles use `original_user_content`; attachment-only titles use a sanitized, bounded filename or count.
-
-See [docs/FILE_UPLOAD.md](docs/FILE_UPLOAD.md) for details.
-
-### Plan Mode
-
-`config.configurable.is_plan_mode=True` enables TodoList `write_todos` for
-multi-step tasks: one `in_progress` task, real-time updates. See
-[usage](docs/plan_mode_usage.md).
-
-### Run Interaction Policy
-
-Interaction-sensitive changes must follow [policy](docs/RUN_INTERACTION_POLICY.md).
-
-### Context Summarization
-
-Automatic conversation summarization when approaching token limits, configured
-under the `summarization` key in `config.yaml` (triggers: tokens, messages, or
-fraction of max input); recent messages are kept while older ones are summarized.
-- Manual compaction uses `POST /api/threads/{id}/compact`, reuses the same `DeerFlowSummarizationMiddleware`, writes a new checkpoint with updated `messages`/`summary_text`, and bumps only those channel versions. The route uses the shared `reserve_checkpoint_write()` boundary (also used by manual state updates); its short-lived `checkpoint_write` operation shares the durable active-thread uniqueness constraint with run admission, preventing worker-local and cross-worker checkpoint-write races.
-- Cache only first-candidate no-ops; never suppress primary retries with fallback results. See [reuse and telemetry](docs/summarization.md#reuse-and-telemetry) for cache and counter contracts.
-
-See [docs/summarization.md](docs/summarization.md) for details.
-
-### Vision Support
-
-For models with `supports_vision: true`: `ViewImageMiddleware` processes images and adds `view_image_tool`. Images reach the model as base64 in a hidden message carrying a reserved ID prefix plus a server-owned metadata marker (Gateway strips the marker from untrusted input; the middleware requires both to recognize its own message). The injection happens inside `wrap_model_call`, so payloads never enter graph state — checkpoints keep only lightweight `viewed_images` metadata, and client-chosen IDs survive; the middleware also sweeps its own message out of every request before rebuilding it, so a payload stranded in an older checkpoint by an interrupted run stops being resent.
+修改搜索时效、网页获取、文件上传、计划模式、交互策略、上下文摘要或视觉输入前，先读[相关功能完整约定](docs/backend-feature-contracts.md)。保留模型能力判断、用户输入与恢复边界、上传限制及回放兼容性。
 
 ## Code Style
 

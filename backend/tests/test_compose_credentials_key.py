@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from support.compose import DOCKER, requires_docker_compose
+from support.compose import COMPOSE_COMMAND, requires_docker_compose
 from support.shell import find_script_bash
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -69,9 +69,9 @@ def _render_through_docker_start(tmp_path: Path, env_file: str, shell_value: str
     if shell_value is not None:
         env["DEER_FLOW_CREDENTIALS_KEY"] = shell_value
     script = f"""
-source '{REPO_ROOT / "scripts" / "docker.sh"}'
-PROJECT_ROOT='{tmp_path}'
-DOCKER_DIR='{docker_dir}'
+source '{(REPO_ROOT / "scripts" / "docker.sh").as_posix()}'
+PROJECT_ROOT='{tmp_path.as_posix()}'
+DOCKER_DIR='{docker_dir.as_posix()}'
 require_compose_version() {{ :; }}
 docker() {{
     local args=()
@@ -79,7 +79,9 @@ docker() {{
         [ "$arg" = up ] && break
         args+=("$arg")
     done
-    command '{DOCKER}' "${{args[@]}}" config --format json > '{rendered}'
+    # 独立版没有 compose 子命令。仅调整客户端调用方式，保留生产入口传入的全部配置。
+    if [ "{len(COMPOSE_COMMAND)}" = 1 ] && [ "${{args[0]}}" = compose ]; then args=("${{args[@]:1}}"); fi
+    command '{Path(COMPOSE_COMMAND[0]).as_posix()}' "${{args[@]}}" config --format json > '{rendered.as_posix()}'
 }}
 start
 """

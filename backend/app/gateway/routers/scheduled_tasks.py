@@ -148,8 +148,7 @@ async def _validate_notification_group(request: Request, connection_id: str | No
 
 
 class ScheduledTaskCreateRequest(BaseModel):
-    # 只类型:值规则 max_runs QQ 1,长度，末端规则)
-    # 从共享验证中提出编码错误，从不出现 FastAPI 列表细节。
+    # 此处只声明字段类型。max_runs 下限、长度及终止条件由共享校验器处理，统一返回业务错误码。
     thread_id: ThreadId | None = None
     context_mode: str = "fresh_thread_per_run"
     assistant_id: str | None = Field(default=None, min_length=1)

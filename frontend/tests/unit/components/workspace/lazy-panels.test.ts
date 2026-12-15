@@ -23,7 +23,22 @@ describe("interaction-only bundle boundaries", () => {
     const dialog = read(
       "src/components/workspace/settings/settings-dialog.tsx",
     );
-    expect(dialog.match(/dynamic\(/g)).toHaveLength(9);
+    // 检查实际页面的加载边界，避免新增或合并菜单时只改一个数量就让回归通过。
+    for (const moduleName of [
+      "appearance-settings-page",
+      "channels-settings-page",
+      "memory-settings-page",
+      "notification-settings-page",
+      "subagent-settings-page",
+      "model-settings-page",
+      "runtime-preferences",
+      "about-settings-page",
+    ]) {
+      expect(dialog).toContain('import("./' + moduleName + '")');
+      expect(dialog).not.toContain('from "./' + moduleName + '"');
+    }
+    expect(dialog).toContain('privileged && activeSection === "runtime"');
+    expect(dialog).toContain('privileged && activeSection === "models"');
     expect(dialog).not.toMatch(
       /import \{ \w+SettingsPage \} from "@\/components\/workspace\/settings\//,
     );

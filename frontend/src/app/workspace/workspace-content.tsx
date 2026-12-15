@@ -2,15 +2,14 @@ import { cookies } from "next/headers";
 import { Toaster } from "sonner";
 
 import { QueryClientProvider } from "@/components/query-client-provider";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
-import { CommandPalette } from "@/components/workspace/command-palette";
 import { GatewayOfflineBanner } from "@/components/workspace/gateway-offline-banner";
 import { ModelLoadErrorBanner } from "@/components/workspace/model-load-error-banner";
 import { SettingsDialogHost } from "@/components/workspace/settings";
 import { WorkspaceSettingsDeepLink } from "@/components/workspace/workspace-settings-deep-link";
-import { WorkspaceSidebar } from "@/components/workspace/workspace-sidebar";
 import { ExtensionPageBootstrap } from "@/core/extensions/hooks";
 import { UserPreferencesBoundary } from "@/core/settings/user-preferences-boundary";
+
+import { WorkspaceSurface } from "./workspace-surface";
 
 function parseSidebarOpenCookie(
   value: string | undefined,
@@ -36,15 +35,11 @@ export async function WorkspaceContent({
     <QueryClientProvider>
       <UserPreferencesBoundary>
         <ExtensionPageBootstrap />
-        <SidebarProvider className="h-screen" defaultOpen={initialSidebarOpen}>
-          <WorkspaceSidebar />
-          <SidebarInset className="min-w-0">
-            <GatewayOfflineBanner gatewayUnavailable={gatewayUnavailable} />
-            <ModelLoadErrorBanner gatewayUnavailable={gatewayUnavailable} />
-            {children}
-          </SidebarInset>
-        </SidebarProvider>
-        <CommandPalette />
+        <WorkspaceSurface defaultOpen={initialSidebarOpen}>
+          <GatewayOfflineBanner gatewayUnavailable={gatewayUnavailable} />
+          <ModelLoadErrorBanner gatewayUnavailable={gatewayUnavailable} />
+          {children}
+        </WorkspaceSurface>
         <SettingsDialogHost />
         <WorkspaceSettingsDeepLink />
         <Toaster position="top-center" />

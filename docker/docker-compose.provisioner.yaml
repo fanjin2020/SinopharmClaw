@@ -1,0 +1,42 @@
+# 仅在 Kubernetes 沙箱模式下与基础文件一起加载。调度服务使用只读的集群配置文件。
+services:
+  provisioner:
+    build:
+      context: ./provisioner
+      dockerfile: Dockerfile
+      args:
+        APT_MIRROR: ${APT_MIRROR:-}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-}
+    container_name: deer-flow-provisioner
+    volumes:
+      - type: bind
+        source: ${SC_KUBECONFIG_FILE:-~/.kube/config}
+        target: /run/sc/kubeconfig
+        read_only: true
+        bind:
+          create_host_path: false
+    environment:
+      - K8S_NAMESPACE=deer-flow
+      - SANDBOX_IMAGE=${SC_SANDBOX_IMAGE:-enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest}
+      # 可选的初始化镜像将飞书命令行工具复制到沙箱共享卷。
+      - LARK_CLI_INIT_IMAGE=${LARK_CLI_INIT_IMAGE:-}
+      # 代理容器持有凭据。配置它时优先使用代理模式。
+      - LARK_CLI_BROKER_IMAGE=${LARK_CLI_BROKER_IMAGE:-}
+      - THREADS_HOST_PATH=${DEER_FLOW_HOME}/threads
+      - DEER_FLOW_HOST_BASE_DIR=${DEER_FLOW_HOME}
+      - KUBECONFIG_PATH=/run/sc/kubeconfig
+      - NODE_HOST=host.docker.internal
+      - K8S_API_SERVER=https://host.docker.internal:26443
+    env_file:
+      - path: ${DEER_FLOW_COMPOSE_ENV_FILE:-../.env}
+        required: false
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - deer-flow
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8002/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6

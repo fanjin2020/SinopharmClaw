@@ -21,7 +21,7 @@ from pathlib import Path
 
 from support.detectors.repo_root import resolve_repo_root
 
-REPO_ROOT = resolve_repo_root(Path(__file__))
+REPO_ROOT = resolve_repo_root(Path(__file__), allow_archive=True)
 DEFAULT_SCAN_PATHS = (
     REPO_ROOT / "backend" / "app",
     REPO_ROOT / "backend" / "packages" / "harness" / "deerflow",

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, MessagesSquare, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { Bot, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -18,6 +18,7 @@ import {
   type AgentChoice,
   type AgentEntry,
 } from "@/components/workspace/administration/managed-agent-tree";
+import { TreeLayout } from "@/components/workspace/administration/tree-layout";
 import { useAuth } from "@/core/auth/AuthProvider";
 import { ADMIN_PAGES } from "@/core/auth/workspace-administration";
 import type { Application } from "@/core/organization/applications";
@@ -97,12 +98,6 @@ export default function ManagedAgents() {
         actions={
           admin && (
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" asChild>
-                <Link href={ADMIN_PAGES.context}>
-                  <MessagesSquare />
-                  聊天上下文
-                </Link>
-              </Button>
               <Button
                 disabled={!apps.length || applications.isError}
                 onClick={() => setAction({ mode: "create", app: choice.app })}
@@ -130,16 +125,21 @@ export default function ManagedAgents() {
       ) : query.isError ? (
         <p role="alert">无法读取，请核对管理范围或重新加载。</p>
       ) : (
-        <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(200px,26%)_1fr]">
-          <ManagedAgentTree
-            apps={apps}
-            rows={rows}
-            value={choice}
-            choose={(v) => {
-              choose(v);
-              setQ("");
-            }}
-          />
+        <TreeLayout
+          kind="agentTree"
+          tree={(close) => (
+            <ManagedAgentTree
+              apps={apps}
+              rows={rows}
+              value={choice}
+              choose={(v) => {
+                choose(v);
+                setQ("");
+                close();
+              }}
+            />
+          )}
+        >
           <div className="min-w-0 space-y-3">
             <div className="flex items-center gap-3">
               <Input
@@ -230,7 +230,7 @@ export default function ManagedAgents() {
               </p>
             )}
           </div>
-        </div>
+        </TreeLayout>
       )}
       {action && !query.isError && (
         <ManagedAgentDialog

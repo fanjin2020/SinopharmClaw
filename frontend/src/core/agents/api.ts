@@ -16,14 +16,7 @@ export class AgentNameCheckError extends Error {
   constructor(
     message: string,
     public readonly reason: "backend_unreachable" | "request_failed",
-    /**
-     * 原始后端 `detail` 字符串，当失败来自背端
-     * 响应，携带一。 `null`,而未提供细节 e.g.
-     * 网络层故障，空响应机体，不可解析机体)——在这
-     * 种情况下 `message` 是生成的回退，
-     * 如"未检查智能体名:坏网关"和 UI 应该更喜
-     * 欢自己的本地化回退而不要表面显示生成的字符串。
-     */
+    /** 仅保留网关返回的具体原因。网络异常或响应无法解析时，由页面提供本地化提示。 */
     public readonly detail: string | null = null,
   ) {
     super(message);
@@ -44,7 +37,7 @@ function isAgentsApiDisabledDetail(detail: string | undefined): boolean {
 
 export async function listAgents(): Promise<Agent[]> {
   const res = await fetch(`${getBackendBaseURL()}/api/agents`);
-  if (!res.ok) throw new Error(`Failed to load agents: ${res.statusText}`);
+  if (!res.ok) await throwGatewayApiError(res, "智能体列表读取失败");
   const data = (await res.json()) as { agents: Agent[] };
   return data.agents;
 }

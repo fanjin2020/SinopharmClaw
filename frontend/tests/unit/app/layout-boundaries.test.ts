@@ -27,9 +27,12 @@ describe("layout performance boundaries", () => {
     expect(source("src/app/[lang]/docs/layout.tsx")).toContain(
       'import "katex/dist/katex.min.css"',
     );
-    expect(source("src/app/blog/layout.tsx")).toContain(
-      'import "katex/dist/katex.min.css"',
-    );
+    const blog = source("src/app/blog/layout.tsx");
+    expect(blog).toContain('redirect("/")');
+    expect(blog).not.toContain("katex/dist/katex.min.css");
+    const showcase = source("src/app/showcase/[thread_id]/layout.tsx");
+    expect(showcase).toContain('import "katex/dist/katex.min.css"');
+    expect(showcase).toContain('import "streamdown/styles.css"');
     const artifactViewerLayout = source("src/app/artifacts/view/layout.tsx");
     expect(artifactViewerLayout).toContain('import "streamdown/styles.css"');
     expect(artifactViewerLayout).toContain('import "katex/dist/katex.min.css"');

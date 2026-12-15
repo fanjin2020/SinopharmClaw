@@ -7,9 +7,12 @@ import json
 import sqlalchemy as sa
 from fastapi import HTTPException
 
+from app.gateway.auth_disabled import is_explicit_production_environment
 from app.gateway.data_sources import database
 from app.gateway.organization.controls import audit
-from deerflow.persistence.applications import app_sources, company_ids, member_apps
+from deerflow.config.app_config import peek_loaded_app_config
+from deerflow.persistence.applications import app_sources, applications, company_ids, member_apps
+from deerflow.persistence.engine import get_engine
 from deerflow.persistence.governance import fields, policies, results
 from deerflow.persistence.organization.business import business_roles, employee_accounts
 from deerflow.persistence.organization.employment import employment_ok
@@ -24,9 +27,9 @@ def digest(value):
 async def current(db, uid, aid, *, linked=True):
     if not await db.scalar(sa.select(UserRow.id).where(UserRow.id == uid, UserRow.disabled.is_(False), employment_ok(uid))):
         return None
-    if aid and aid not in set(await db.scalars(member_apps(uid))):
+    if not aid or not await db.scalar(member_apps(uid).where(applications.c.id == aid)):
         return None
-    roles = [tuple(r) for r in await db.execute(sa.select(business_roles.c.id, business_roles.c.people_access, business_roles.c.payroll_access).where(business_roles.c.id.in_(assigned_roles(uid, aid or "hr"))).order_by(business_roles.c.id))]
+    roles = [tuple(r) for r in await db.execute(sa.select(business_roles.c.id, business_roles.c.people_access, business_roles.c.payroll_access).where(business_roles.c.id.in_(assigned_roles(uid, aid))).order_by(business_roles.c.id))]
     resources = [tuple(r) for r in await db.execute(sa.select(role_resources).where(role_resources.c.role_id.in_([r[0] for r in roles])).order_by(*role_resources.c))]
     columns = [tuple(r) for r in await db.execute(sa.select(fields).where(fields.c.role_id.in_([r[0] for r in roles])).order_by(fields.c.role_id, fields.c.source_id, fields.c.table_key))]
     keys = ["user/" + uid, *["role/" + r[0] for r in roles]]
@@ -35,7 +38,7 @@ async def current(db, uid, aid, *, linked=True):
     # 自动刷新草稿不影响历史权限，仅比较发布版本。
     published = {key: digest([enabled, {k: v for k, v in (pub or {}).items() if k != "scanned_at"}]) for key, enabled, pub in await db.execute(sa.select(sources.id, sources.enabled, sources.published).where(sources.app_id == aid))}
     # 只展开一层已发布联合指标。输入限定为来源基础或复合指标，禁止应用之间循环借权。
-    if linked and aid:
+    if linked:
         from deerflow.persistence.intelligence import joint_rules
 
         ids = {r[0] for r in roles}
@@ -72,16 +75,35 @@ def denied():
     return HTTPException(403, "原业务结果的权限已变化或无法核实，请新建会话按当前权限重新查询。")
 
 
+def history_store_expected() -> bool:
+    """已启用持久化的网关不能因会话工厂暂时不可用而退回内存模式。"""
+    config = peek_loaded_app_config()
+    backend = getattr(getattr(config, "database", None), "backend", None)
+    return get_engine() is not None or backend in ("postgres", "sqlite") or is_explicit_production_environment()
+
+
 async def authorize_history(thread_id, uid, *, run_id=None, required=False, export=False):
+    try:
+        await _check_history(thread_id, uid, run_id=run_id, required=required, export=export)
+    except sa.exc.SQLAlchemyError:
+        raise HTTPException(503, "暂时无法核实历史数据权限，请稍后重试。") from None
+
+
+async def _check_history(thread_id, uid, *, run_id, required, export):
     factory = database.get_session_factory()
-    if not uid or not factory:
+    if not uid and required:
+        raise denied()
+    if factory is None:
+        if history_store_expected():
+            raise HTTPException(503, "历史权限存储暂不可用，请稍后重试。")
         if required:
             raise denied()
         return
     from app.gateway.services import _load_scope_agent_config
 
     async with factory.begin() as db:
-        q = sa.select(results).where(results.c.thread_id == thread_id, results.c.user_id == str(uid))
+        # 先按原会话和运行定位授权记录，再校验调用者。按空账号过滤会把受保护记录误判成普通聊天。
+        q = sa.select(results).where(results.c.thread_id == thread_id)
         if run_id:
             q = q.where(results.c.run_id == run_id)
         rows = (await db.execute(q)).mappings().all()
@@ -90,8 +112,11 @@ async def authorize_history(thread_id, uid, *, run_id=None, required=False, expo
         cache = {}
         agents = {}
         available = {}
+        used_apps = set()
+        used_sources = set()
+        complete = True
         for row in rows:
-            if row["scope"].get("legacy"):
+            if not uid or row["user_id"] != str(uid) or not row["app_id"] or row["scope"].get("legacy"):
                 raise denied()
             aid = row["app_id"]
             if row["agent"] not in agents:
@@ -106,6 +131,12 @@ async def authorize_history(thread_id, uid, *, run_id=None, required=False, expo
                 cache[aid] = await current(db, str(uid), aid)
             # 不修改缓存。一个会话可能引用同一应用的不同智能体。
             saved = dict(row["scope"])
+            # 查询留痕与权限指纹分开。旧结果只知道主应用，不将全部有权访问的应用冒充为实际来源。
+            used_apps.add(aid)
+            complete = complete and "used_sources" in saved
+            for source_app, source_id in saved.pop("used_sources", []):
+                used_apps.add(source_app)
+                used_sources.add(source_id)
             if "agent_scope" in saved and saved.pop("agent_scope") != agent_scope(config):
                 raise denied()
             # 技能所有者控制启停，调用人的授权决定能否使用。每次读历史都重新核验。
@@ -126,17 +157,33 @@ async def authorize_history(thread_id, uid, *, run_id=None, required=False, expo
             if not cache[aid] or cache[aid] != saved:
                 raise denied()
         if rows and export:
-            await audit(db, "导出授权通过", run_id or thread_id, actor_id=uid, 账号=str(uid), 应用=rows[0]["app_id"])
+            await audit(db, "导出授权通过", run_id or thread_id, actor_id=uid, account=str(uid), app_ids=sorted(used_apps), source_ids=sorted(used_sources), source_history_complete=complete)
+
+
+async def record_sources(db, run_id, uid, aid, sources):
+    """在成功查询的审计事务内登记来源。运行编号来自网关，来源取自执行计划。"""
+    # 先写入审计记录后再调用本函数，SQLite 此时已持有写锁。PostgreSQL 按运行行串行合并并发取数。
+    where = sa.and_(results.c.run_id == run_id, results.c.user_id == str(uid), results.c.app_id == aid)
+    snapshot = await db.scalar(sa.select(results.c.scope).where(where).with_for_update())
+    if not snapshot or "used_sources" not in snapshot:
+        raise denied()
+    used = {tuple(pair) for pair in snapshot["used_sources"]}
+    for app_id, source_id in sources:
+        if not source_id or (app_id != aid and "linked/" + app_id not in snapshot["sources"]):
+            raise denied()
+        used.add((app_id, source_id))
+    await db.execute(results.update().where(where).values(scope={**snapshot, "used_sources": sorted(used)}))
 
 
 async def freeze(run_id, thread_id, uid, reference, aid, *, config=None, skill=None):
-    async with database._session_factory().begin() as db:
-        scope = await current(db, uid, aid or "")
+    async with database.require_session_factory().begin() as db:
+        scope = await current(db, uid, aid)
         if scope is None:
             raise denied()
+        scope["used_sources"] = []
         if config is not None:
             scope["agent_scope"] = agent_scope(config)
         if skill:
             scope["selected_skill"] = skill
-        await db.execute(results.insert().values(run_id=run_id, thread_id=thread_id, user_id=uid, app_id=aid or "", agent=reference, scope=scope))
-        await audit(db, "业务会话授权", run_id, actor_id=uid, 账号=uid, 应用=aid, 公司数量=len(scope["companies"]))
+        await db.execute(results.insert().values(run_id=run_id, thread_id=thread_id, user_id=uid, app_id=aid, agent=reference, scope=scope))
+        await audit(db, "业务会话授权", run_id, actor_id=uid, account=uid, app_id=aid, company_count=len(scope["companies"]))

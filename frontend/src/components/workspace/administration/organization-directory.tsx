@@ -25,6 +25,7 @@ import {
   OrganizationRecordDialog,
   type OrganizationRecordAction,
 } from "./organization-record-dialog";
+import { TreeLayout } from "./tree-layout";
 
 type DirectoryAction =
   | OrganizationRecordAction
@@ -106,18 +107,22 @@ function DirectoryContent({
           </div>
         }
       />
-      <div className="grid gap-4 xl:grid-cols-[minmax(220px,28%)_1fr]">
-        <CompanyTree
-          units={units}
-          selected={selection}
-          showDepartments={isDepartment}
-          onSelect={(id) => {
-            setSelection(id);
-            setSearch("");
-            setDraft("");
-            setOffset(0);
-          }}
-        />
+      <TreeLayout
+        tree={(close) => (
+          <CompanyTree
+            units={units}
+            selected={selection}
+            showDepartments={isDepartment}
+            onSelect={(id) => {
+              setSelection(id);
+              setSearch("");
+              setDraft("");
+              setOffset(0);
+              close();
+            }}
+          />
+        )}
+      >
         <div className="min-w-0 space-y-4">
           {tree.isError && <p role="alert">组织树暂时无法加载</p>}
           {selection && (
@@ -287,7 +292,7 @@ function DirectoryContent({
             </div>
           )}
         </div>
-      </div>
+      </TreeLayout>
       {action?.mode === "delete" && (
         <OrganizationDeleteDialog
           kind={kind}

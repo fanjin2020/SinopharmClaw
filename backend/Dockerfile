@@ -84,7 +84,7 @@ EXPOSE 8001
 CMD ["sh", "-c", "cd backend && PYTHONPATH=. exec uv run --no-sync uvicorn app.gateway.app:app --host 0.0.0.0 --port 8001"]
 
 # 生产镜像使用与构建阶段相同的 Python 版本。
-FROM python:3.12-slim-bookworm
+FROM python:3.12-slim-bookworm AS runtime
 
 ENV LANG=C.UTF-8
 ENV LC_ALL=C.UTF-8
@@ -101,9 +101,6 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/bin/npm \
     && LARK_CLI_BIN="$(node -p 'const bin=require("/usr/lib/node_modules/@larksuite/cli/package.json").bin; typeof bin === "string" ? bin : (bin["lark-cli"] || Object.values(bin)[0])')" \
     && ln -s "../lib/node_modules/@larksuite/cli/${LARK_CLI_BIN#./}" /usr/bin/lark-cli \
     && lark-cli --version
-
-# 提供沙箱客户端，默认不授予宿主机容器服务访问权。
-COPY --from=docker:cli /usr/local/bin/docker /usr/local/bin/docker
 
 # 运行时与构建阶段使用同一版本的 uv。
 COPY --from=uv-source /uv /uvx /usr/local/bin/
@@ -125,3 +122,10 @@ EXPOSE 8001
 
 # 跳过启动时依赖同步，通过 exec 确保网关收到停止信号。
 CMD ["sh", "-c", "cd backend && PYTHONPATH=. exec uv run --no-sync uvicorn app.gateway.app:app --host 0.0.0.0 --port 8001"]
+
+# 仅显式选用宿主 Docker 沙箱时构建客户端，保留运行阶段的非特权账号。
+FROM runtime AS dood
+COPY --from=docker:cli /usr/local/bin/docker /usr/local/bin/docker
+
+# 不指定目标时默认生成精简的生产镜像。
+FROM runtime AS prod

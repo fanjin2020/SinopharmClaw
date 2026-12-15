@@ -143,7 +143,7 @@ def test_provisioner_start_selects_services_and_overlay(script_name, value, expe
     shutil.copytree(REPO_ROOT / "scripts", checkout / "scripts")
     docker_dir = checkout / "docker"
     docker_dir.mkdir()
-    for filename in ("docker-compose-dev.yaml", "docker-compose.yaml", "docker-compose.dood.yaml"):
+    for filename in ("docker-compose-dev.yaml", "docker-compose.yaml", "docker-compose.dood.yaml", "docker-compose.provisioner.yaml"):
         (docker_dir / filename).write_text("services: {}\n", encoding="utf-8")
     (checkout / "frontend").mkdir()
     for filename in (".env", "frontend/.env"):
@@ -199,7 +199,10 @@ openssl() { return 97; }
     assert ("provisioner" in args) == (expected == "provisioner"), args
     files = [Path(args[index + 1]).name for index, arg in enumerate(args) if arg == "-f"]
     base = "docker-compose-dev.yaml" if script_name == "docker.sh" else "docker-compose.yaml"
-    assert files == [base] + (["docker-compose.dood.yaml"] if expected == "aio" else [])
+    overlays = ["docker-compose.dood.yaml"] if expected == "aio" else []
+    if expected == "provisioner" and script_name == "deploy.sh":
+        overlays.append("docker-compose.provisioner.yaml")
+    assert files == [base, *overlays]
     assert root_config.read_text(encoding="utf-8") == (config if script_name == "docker.sh" else decoy)
     assert selected_config.read_text(encoding="utf-8") == (config if script_name == "deploy.sh" else decoy)
     assert not any((tmp_path / "runtime").glob(".*secret*"))

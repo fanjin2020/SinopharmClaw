@@ -86,7 +86,7 @@ afterEach(() => {
 });
 
 describe("workspace mobile sidebar", () => {
-  it("折叠桌面侧栏时显示产品缩写 SC", () => {
+  it("折叠桌面侧栏时保留可识别的国药云智图标", () => {
     mobile.value = false;
     render(
       <SidebarProvider defaultOpen={false}>
@@ -95,7 +95,8 @@ describe("workspace mobile sidebar", () => {
         </WorkspaceSidebarFrame>
       </SidebarProvider>,
     );
-    expect(screen.getByText("SC")).toBeDefined();
+    const logo = screen.getByRole("img", { name: "国药云智" });
+    expect(logo.getAttribute("src")).toBe("/images/gorilla.svg");
   });
 
   it("shows the drawer state in the sidebar header icon", async () => {

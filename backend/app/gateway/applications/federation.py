@@ -72,7 +72,7 @@ async def options(db, aid):
 
 
 async def listing(aid):
-    async with database._session_factory()() as db:
+    async with database.require_session_factory()() as db:
         sources, roles = await options(db, aid)
         entries = []
         snapshots = {s["source_id"]: s["signature"] for s in sources}
@@ -98,7 +98,7 @@ async def validate(db, aid, body):
 
 
 async def save(aid, body, key=None):
-    async with database._session_factory().begin() as db:
+    async with database.require_session_factory().begin() as db:
         await validate(db, aid, body)
         values = dict(draft=body.model_dump(exclude={"revision"}), name=body.name)
         if key:
@@ -115,7 +115,7 @@ async def save(aid, body, key=None):
 
 
 async def publish(aid, key, revision, *, disable=False, remove=False):
-    async with database._session_factory().begin() as db:
+    async with database.require_session_factory().begin() as db:
         await db.scalar(sa.select(applications.c.id).where(applications.c.id == aid).with_for_update())
         where = (rules.c.id == key) & (rules.c.app_id == aid) & (rules.c.revision == revision)
         r = (await db.execute(sa.select(rules).where(where))).mappings().first()
@@ -232,7 +232,7 @@ async def run(joint, scope, measurement):
             required=tuple(dict.fromkeys(k for _, _, q in batch for k in q.required)),
         )
         names.append(row["name"])
-        async with database._session_factory()() as db:
+        async with database.require_session_factory()() as db:
             live = await service.source_row(db, part.app_id, part.source_id)
             if live["revision"] != row["revision"]:
                 raise ValueError("来源发生变化")

@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, expect, rs, test } from "@rstest/core";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import type * as Navigation from "next/navigation";
 import {
   ReadonlyURLSearchParams,
@@ -8,8 +14,10 @@ import {
   useSearchParams,
 } from "next/navigation";
 
+import { WorkspaceSurface } from "@/app/workspace/workspace-surface";
 import { AccountProfile } from "@/components/workspace/account/account-profile";
 import { AdministrationLayout } from "@/components/workspace/administration/administration-layout";
+import { TreeLayout } from "@/components/workspace/administration/tree-layout";
 import { getSettingsDialogSnapshot } from "@/components/workspace/settings/settings-dialog-store";
 import { WorkspaceSettingsDeepLink } from "@/components/workspace/workspace-settings-deep-link";
 import { useAuth } from "@/core/auth/AuthProvider";
@@ -34,6 +42,31 @@ rs.mock("@/components/workspace/workspace-section-frame", () => ({
     <div>{children}</div>
   ),
 }));
+rs.mock("next/dynamic", () => ({
+  default: () =>
+    function DeferredWorkspaceTool() {
+      return <div data-testid="workspace-tool" />;
+    },
+}));
+rs.mock("@/components/ui/sidebar", () => ({
+  SidebarProvider: ({
+    children,
+    open,
+    onOpenChange,
+  }: {
+    children: React.ReactNode;
+    open: boolean;
+    onOpenChange: (next: boolean) => void;
+  }) => (
+    <div data-testid="workbench">
+      <button aria-expanded={open} onClick={() => onOpenChange(!open)}>
+        切换侧栏
+      </button>
+      {children}
+    </div>
+  ),
+  SidebarInset: ({ children }: { children: React.ReactNode }) => children,
+}));
 
 const account = (role: string): ReturnType<typeof useAuth> => ({
   user: {
@@ -56,25 +89,24 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  sessionStorage.clear();
   rs.resetAllMocks();
 });
 
-test("administration exposes four individual pages and marks the current one", () => {
+const nav = enUS.administration.navigation;
+
+test("系统管理员看到五组横向导航，只显示当前模块的二级页签", () => {
   render(<AdministrationLayout>Administration content</AdministrationLayout>);
-  for (const title of [
-    "系统组织管理",
-    "应用管理",
-    "智能体管理",
-    "用户权限管理",
-    "用量统计",
-  ])
-    expect(screen.getByRole("heading", { name: title })).toBeTruthy();
   for (const [label, route] of [
+    [nav.organization, ADMIN_PAGES.companies],
+    [nav.applications, ADMIN_PAGES.applications],
+    [nav.agents, ADMIN_PAGES.agents],
+    [nav.permissions, ADMIN_PAGES.users],
+    [nav.usage, ADMIN_PAGES.tokens],
     [enUS.administration.organization.title, ADMIN_PAGES.organization],
     [enUS.administration.directory.companies, ADMIN_PAGES.companies],
     [enUS.administration.directory.departments, ADMIN_PAGES.departments],
-    [enUS.administration.users.title, ADMIN_PAGES.users],
-  ]) {
+  ] as const) {
     expect(screen.getByRole("link", { name: label }).getAttribute("href")).toBe(
       route,
     );
@@ -84,6 +116,81 @@ test("administration exposes four individual pages and marks the current one", (
       .getByRole("link", { name: enUS.administration.directory.companies })
       .getAttribute("aria-current"),
   ).toBe("page");
+  expect(screen.queryByRole("link", { name: nav.roles })).toBeNull();
+  expect(screen.getByText("Administration content")).toBeTruthy();
+});
+
+test("切入后台不挂载工作台组件，返回时还原会话路径与侧栏偏好", () => {
+  const path = "/workspace/agents/hr/chats/conversation-7";
+  rs.mocked(usePathname).mockReturnValue(path);
+  const view = render(<WorkspaceSurface>原会话</WorkspaceSurface>);
+  expect(screen.getAllByTestId("workspace-tool")).toHaveLength(2);
+  fireEvent.click(screen.getByText("切换侧栏"));
+  rs.mocked(usePathname).mockReturnValue(ADMIN_PAGES.users);
+  view.rerender(
+    <WorkspaceSurface>
+      <AdministrationLayout>账号列表</AdministrationLayout>
+    </WorkspaceSurface>,
+  );
+  expect(screen.queryByTestId("workbench")).toBeNull();
+  expect(screen.queryByTestId("workspace-tool")).toBeNull();
+  expect(
+    screen.getByRole("link", { name: nav.back }).getAttribute("href"),
+  ).toBe(path);
+  expect(
+    screen.getByRole("link", { name: nav.audit }).getAttribute("href"),
+  ).toBe(ADMIN_PAGES.audit);
+  rs.mocked(usePathname).mockReturnValue(path);
+  view.rerender(<WorkspaceSurface>原会话</WorkspaceSurface>);
+  expect(screen.getByText("切换侧栏").getAttribute("aria-expanded")).toBe(
+    "false",
+  );
+});
+
+test.each([
+  "https://example.org",
+  "/workspace/admin/users",
+  "/workspace/../login",
+  "/workspace/chats/new?settings=users",
+])("忽略不合规返回路径 %s", (path) => {
+  sessionStorage.setItem("sc:workspace-return:viewer", path);
+  render(<AdministrationLayout>Page</AdministrationLayout>);
+  expect(
+    screen.getByRole("link", { name: nav.back }).getAttribute("href"),
+  ).toBe("/workspace/chats/new");
+});
+
+test("分级管理员只挂载用户、智能体和用量页面，不能通过直达链接加载审计", () => {
+  rs.mocked(useAuth).mockReturnValue(account("regional_admin"));
+  rs.mocked(usePathname).mockReturnValue(ADMIN_PAGES.audit);
+  const view = render(<AdministrationLayout>Audit data</AdministrationLayout>);
+  expect(screen.queryByText("Audit data")).toBeNull();
+  expect(screen.queryByRole("link", { name: nav.organization })).toBeNull();
+  expect(screen.queryByRole("link", { name: nav.applications })).toBeNull();
+  for (const path of [
+    ADMIN_PAGES.users,
+    ADMIN_PAGES.agents,
+    ADMIN_PAGES.tokens,
+  ]) {
+    rs.mocked(usePathname).mockReturnValue(path);
+    view.rerender(<AdministrationLayout>{path}</AdministrationLayout>);
+    expect(screen.getByText(path)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: nav.audit })).toBeNull();
+  }
+});
+
+test("收起和展开组织树保留搜索内容，右侧筛选结果不卸载", () => {
+  render(
+    <TreeLayout tree={() => <input aria-label="公司" />}>当前结果</TreeLayout>,
+  );
+  const field = screen.getByRole<HTMLInputElement>("textbox");
+  fireEvent.change(field, { target: { value: "东区" } });
+  fireEvent.click(screen.getByRole("button", { name: nav.collapse }));
+  expect(field.closest("[hidden]")).toBeTruthy();
+  expect(screen.getByText("当前结果")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: nav.expand }));
+  expect(screen.getByRole("textbox")).toBe(field);
+  expect(field.value).toBe("东区");
 });
 
 test("ordinary users do not mount admin pages and can use their own account page", () => {

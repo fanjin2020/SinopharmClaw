@@ -73,7 +73,7 @@ from deerflow.utils.file_io import await_drained
 AppConfig = deerflow_app_config.AppConfig
 get_app_config = deerflow_app_config.get_app_config
 
-# 默认伐木。寿命从 config.yaml log_level 超过。
+# 默认日志配置，启动阶段（lifespan）会按 config.yaml 的 log_level 覆盖。
 logging.basicConfig(
     level=logging.INFO,
     format=DEFAULT_LOG_FORMAT,
@@ -82,9 +82,8 @@ logging.basicConfig(
 
 logger = logging.getLogger(__name__)
 
-# Grace的预算(秒)寿命关闭钩得到普通的完成。
-# 拥有不可撤销的可执行工作，在取消后可能花费更多时
-# 间耗尽已经启动的工作，而不是将其从被撕毁中解开。
+# 优雅关闭（lifespan shutdown）钩子的超时预算（秒）。
+# 已启动且不可取消的工作可能需要额外的收尾时间。
 _SHUTDOWN_HOOK_TIMEOUT_SECONDS = 5.0
 
 # 检索索引是衍生状态， 因此关闭仅等待它的启动重建。 光子记忆刷新会保留它的全部配置预算。
@@ -509,8 +508,8 @@ async def _start_scheduled_task_notification_delivery(app: FastAPI, startup_conf
         run_repo = RunRepository(get_session_factory())
 
         async def resolve_run_summary(run_id: str, user_id: str | None) -> str | None:
-            # 被限制到出行的主人，这样一行被打烂，
-            # 就永远无法拉出另一个用户运行的内容。
+            # 限定仅归属当前通道所有者，防止跨用户越权访问。
+            # 通知投递时按所有者标识查询运行摘要。
             row = await run_repo.get(run_id, user_id=user_id)
             return row.get("last_ai_message") if row else None
 
@@ -767,9 +766,7 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         except Exception:
             logger.exception("Failed to start summary generation workers")
 
-        # 恢复凭据密码 DEER_FLOW_CREDENTIALS_KEY,
-        # 每 ChannelConnectionRepository
-        # 一个共享，这个过程构建。在没有启用的地物商店凭据时， None.
+        # 通道凭据加密器是进程内共享实例。未启用凭据存储功能时为 None。
         credentials_cipher = await _load_credentials_cipher(startup_config)
         app.state.credentials_cipher = credentials_cipher
 
@@ -806,24 +803,16 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
                     await scheduled_task_service.start()
         except Exception:
             logger.exception("Failed to initialize scheduled task service")
-            # 如果启用调度器拒绝启动(),则将拒绝
-            # 保留为寿命衰竭，而不是暴露半启动服务。
+            # 已启用调度器时，启动失败就终止 lifespan，避免对外暴露半就绪服务。
             if startup_config.scheduler.enabled:
                 raise
 
-        # 启动 IM 通道服务只有在调度器恢复成功后才能启动，因此一个已失效的关闭调度器启动无法在寿命到达正常关闭边界之前将通道拥有的任务搁浅。
+        # 仅在调度器恢复完成后再启动 IM 通道服务，避免调度器启动失败导致通道任务被搁置。
         try:
             from app.channels.service import start_channel_service
 
-            # 关闭结束 `app` (缩写) ScheduledTaskService's
-            # `launch_run` 而不是解决 `app.state.stream_bridge`
-            # 此处直接 : `stream_bridge` 是一个 STARTUP_ONLY_FIELDS
-            # 单通设定一次，上，由 `langgraph_runtime(app, startup_config)`,
-            # 所以无论哪种形状都是安全的建筑——封闭只是
-            # 更防守/与前作形式一致，是 ChannelManager
-            # 后续排行器(问题#4121 第2分会)用来达到相同
-            # StreamBridge 的每一个其他跑步消费者都会经历
-            # `get_stream_bridge(request)`.
+            # 通道通过回调取得应用启动时创建的 StreamBridge。
+            # 定时任务和其他运行消费者共用这个实例。
             channel_service = await start_channel_service(
                 startup_config,
                 get_stream_bridge=lambda: getattr(app.state, "stream_bridge", None),
@@ -1152,15 +1141,8 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
     # 认证:拒绝向非公用路径(无法关闭的安全网)提出的未经认证的请求
     app.add_middleware(AuthMiddleware)
 
-    # 给贡献的路由器一个中立的方法，询问"这个叫法者是管理员"而不导入
-    # app.gateway.deps,这样会将它们钉入一个未公布的内部层并
-    # 挫败独立的发行。 解析器镜像 require_admin_user
-    # 的主要路径 deps.py:它读作 request.state.user,
-    # 它读作 AuthMiddleware,在任何路由器运行之前,
-    # 而不是自动同步
-    # get_current_user_from_request/get_optional_user_from_request 用于测试和
-    # 替代设备的 ASGI 组合。保持同步 resolve_principal/require_admin
-    # 既可以从同步操作器，也可以从同步操作器中进行。
+    # 为扩展贡献的路由提供中立的管理员校验方式，避免直接导入宿主内部依赖。
+    # 优先读取认证中间件写入的用户信息，兼容独立挂载和测试环境。
     def _resolve_extension_principal(request):
         """Project the host's auth context into the neutral extension shape.
 
@@ -1263,13 +1245,8 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
         set_loaded_extensions,
     )
 
-    # 解析配置的插件列表被故意置于下面的已打开的默认守护器之外:
-    # a config.yaml,虽存在但无法解析或验证，却是配
-    # 置失败，而不是扩展失败。报告后一种会默默地放下一个
-    # `required: true` 扩展而不会失败后靴，只允许一个缺
-    # 席 config.yaml —— create_app ()
-    # 运行于导入时，使用寿命在服
-    # 务前仍要进行严格的配置加载。
+    # create_app() 在模块导入时执行，运行期由 lifespan 管理。
+    # 已有配置无效时直接报错，缺少配置文件时允许完成导入，正式启动前仍须严格校验。
     try:
         configured_plugins = get_app_config().plugins
     except FileNotFoundError:
@@ -1296,7 +1273,7 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
     app.include_router(managed_models.router)
     app.include_router(models.router)
 
-    # 地物 API 安装于 /api/features
+    # 功能开关（Features）API，挂载于 /api/features
     app.include_router(features.router)
 
     # 控制台 API (可跨行观察性)安装在 /api/console
@@ -1342,7 +1319,7 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
     # 只读RAGFlow目录用于聊天知识镜选择。
     app.include_router(knowledge.router)
 
-    # 人工活性 API 安装在 /api/threads/ { thread_id }} /artifacts
+    # 产出物（Artifacts）API，挂载于 /api/threads/{thread_id}/artifacts
     app.include_router(artifacts.router)
 
     # 浏览器 API 被挂载在 /api/threads/ { thread_id } /browser
@@ -1368,7 +1345,7 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
     app.include_router(project_documents.router)
     # 项目对口文件视图挂载于 /api/projects/ {id} /thread-files
     app.include_router(project_thread_files.router)
-    # 垃圾堆 API 安装在 /api/trash
+    # 回收站（Trash）API，挂载于 /api/trash
     app.include_router(trash.router)
 
     # 部署级别子智能体目录和行政管理。
@@ -1391,7 +1368,7 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
 
     app.include_router(plugins.router)
 
-    # 电离层 API 安装于 /api/v1/auth
+    # 身份认证（Auth）API，挂载于 /api/v1/auth
     app.include_router(auth.router)
     app.include_router(user_preferences.router)
     app.include_router(im_notification_preferences.router)
@@ -1399,22 +1376,14 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
     # 反馈 API 安装在 /api/threads/ { thread_id } /runs/ { run_id } /feedback }
     app.include_router(feedback.router)
 
-    # 会话跑步 API LangGraph 平台相容跑行生命周期
+    # 会话运行（Thread Runs）API，兼容 LangGraph 平台运行生命周期
     app.include_router(thread_runs.router)
 
     # 无国籍运行 API (流/等待而未有先有会话)
     app.include_router(runs.router)
 
-    # GitHub Webhook API 挂载于 /api/webhooks/github 免予认证 CSRF
-    # 中间软件(见 auth_middleware._PUBLIC_PATH_PREFIXES和 (中文
-    # (简体) ). csrf_middleware.should_check_csrf);真实性通过
-    # X-Hub-Signature-256强制实施。 HMAC 反对 GITHUB_WEBHOOK_SECRET.
-    # 包括此路由器的过境导入 app.gateway.github,该登记 GitHub 通道的 ChannelRunPolicy 作为一种导入副作用。
-    # 失败关闭: 只有当一个 Webhook 密件配置完毕( 或者
-    # 当设置了 DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS
-    # = 1 dev opt-
-    # in) 时才会挂载路径。 没有密件的配置错误无法用于伪造的交
-    # 付， 因为 URL 响应 404 —— 没有处理器可以到达。
+    # GitHub Webhook 由 X-Hub-Signature-256 验证请求签名，不使用会话认证。
+    # 引入此路由会顺带导入 app.gateway.github，并注册 GitHub 通道的 ChannelRunPolicy。
     if github_webhooks.is_route_enabled():
         app.include_router(github_webhooks.router)
         logger.info("GitHub webhooks route mounted at /api/webhooks/github")
@@ -1464,5 +1433,5 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
     return app
 
 
-# 为乌维克兰创建应用实例
+# 创建供 uvicorn 加载的 ASGI 应用实例
 app = create_app()

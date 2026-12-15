@@ -78,3 +78,14 @@ def test_unavailable_compose_probe_is_skipped(monkeypatch, error):
     monkeypatch.setattr(compose.subprocess, "run", run)
 
     assert compose.find_docker_compose() == (None, "no docker compose client installed")
+
+
+def test_standalone_compose_receives_no_docker_subcommand(monkeypatch):
+    monkeypatch.setattr(compose.shutil, "which", lambda name: None if name == "docker" else "/bin/docker-compose.exe")
+
+    def probe(command, **kwargs):
+        assert command == ["/bin/docker-compose.exe", "version", "--short"]
+        return subprocess.CompletedProcess(command, 0, stdout="2.39.4", stderr="")
+
+    monkeypatch.setattr(compose.subprocess, "run", probe)
+    assert compose.find_docker_compose() == ("/bin/docker-compose.exe", "")

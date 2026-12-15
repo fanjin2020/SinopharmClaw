@@ -3,14 +3,52 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { directoryApi } from "@/core/organization/directory";
+
+// 新事件使用稳定的字段名，历史中文键和未知字段原样保留。
+const labels = new Map(
+  Object.entries({
+    account: "账号",
+    account_ids: "账号列表",
+    app_id: "应用",
+    app_ids: "涉及应用",
+    company_ids: "公司",
+    company_count: "公司数量",
+    department_count: "部门数量",
+    kind: "组织类别",
+    changed_fields: "变动字段",
+    source_ids: "涉及数据源",
+    source_id: "数据源",
+    source_history_complete: "来源记录完整",
+    all_members: "应用全员",
+    old_resources: "原资源",
+    new_resources: "现资源",
+    field_grants: "字段授权",
+    people_access: "人员权限",
+    payroll_access: "薪资权限",
+    rate: "费率",
+    total_amount: "金额",
+    run_count: "运行数",
+    run_id: "运行编号",
+    metric: "指标",
+    operation: "统计方式",
+    revision: "版本",
+    export_allowed: "允许导出",
+  }),
+);
+
+function displayChanges(changes: Record<string, unknown>) {
+  return Object.fromEntries(
+    Object.entries(changes).map(([key, value]) => {
+      const label = labels.get(key);
+      const name = label && !Object.hasOwn(changes, label) ? label : key;
+      if (key === "kind" && value === "company") return [name, "公司"];
+      if (key === "kind" && value === "department") return [name, "部门"];
+      return [name, value];
+    }),
+  );
+}
 
 type Event = {
   id: string;
@@ -21,12 +59,10 @@ type Event = {
   changes: Record<string, unknown>;
 };
 export function AuditPanel({ viewer }: { viewer: string }) {
-  const [open, toggle] = useState(false);
   const [offset, page] = useState(0);
   const [q, search] = useState("");
   const { data, isError, isFetching, refetch } = useQuery({
     queryKey: ["permission-audit", viewer, q, offset],
-    enabled: open,
     gcTime: 0,
     queryFn: ({ signal }) =>
       directoryApi<Event[]>(
@@ -38,76 +74,62 @@ export function AuditPanel({ viewer }: { viewer: string }) {
       ),
   });
   return (
-    <>
-      <Button variant="outline" onClick={() => toggle(true)}>
-        安全审计
-      </Button>
-      <Dialog open={open} onOpenChange={toggle}>
-        <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-3xl">
-          <DialogTitle>安全审计</DialogTitle>
-          <DialogDescription>
-            按发生时间倒序查看授权、发布、导出及费用变更。点击记录查看差异。
-          </DialogDescription>
-          <form
-            className="flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              page(0);
-              const value = new FormData(e.currentTarget).get("q");
-              search(typeof value === "string" ? value.trim() : "");
-            }}
-          >
-            <Input
-              name="q"
-              aria-label="检索变更"
-              placeholder="操作、操作人编号或对象编号"
-            />
-            <Button>查询</Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => void refetch()}
-            >
-              刷新
-            </Button>
-          </form>
-          {isError ? (
-            <p role="alert">无法读取审计记录</p>
-          ) : isFetching ? (
-            <p>读取中…</p>
-          ) : !data?.length ? (
-            <p>没有匹配记录</p>
-          ) : (
-            data.map((row) => (
-              <details key={row.id} className="rounded-lg border p-3 text-sm">
-                <summary className="cursor-pointer">
-                  <b>{row.action}</b> ·{" "}
-                  {new Date(row.created_at).toLocaleString("zh-CN", {
-                    timeZone: "Asia/Shanghai",
-                  })}
-                  <div className="text-muted-foreground mt-1 text-xs break-all">
-                    操作人 {row.actor}　对象 {row.target}
-                  </div>
-                </summary>
-                <pre className="bg-muted mt-2 max-h-60 overflow-auto p-2 text-xs whitespace-pre-wrap">
-                  {JSON.stringify(row.changes, null, 2)}
-                </pre>
-              </details>
-            ))
-          )}
-          <div className="flex justify-between">
-            <Button disabled={!offset} onClick={() => page(offset - 50)}>
-              上一页
-            </Button>
-            <Button
-              disabled={data?.length !== 50}
-              onClick={() => page(offset + 50)}
-            >
-              下一页
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-    </>
+    <section className="space-y-4">
+      <form
+        className="flex flex-wrap gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          page(0);
+          const value = new FormData(e.currentTarget).get("q");
+          search(typeof value === "string" ? value.trim() : "");
+        }}
+      >
+        <Input
+          name="q"
+          className="min-w-44 flex-1"
+          aria-label="检索变更"
+          placeholder="操作、操作人编号或对象编号"
+        />
+        <Button>查询</Button>
+        <Button type="button" variant="outline" onClick={() => void refetch()}>
+          刷新
+        </Button>
+      </form>
+      {isError ? (
+        <p role="alert">无法读取审计记录</p>
+      ) : isFetching ? (
+        <p>读取中…</p>
+      ) : !data?.length ? (
+        <p>没有匹配记录</p>
+      ) : (
+        data.map((row) => (
+          <details key={row.id} className="rounded-lg border p-3 text-sm">
+            <summary className="cursor-pointer">
+              <b>{row.action}</b> ·{" "}
+              {new Date(row.created_at).toLocaleString("zh-CN", {
+                timeZone: "Asia/Shanghai",
+              })}
+              <div className="text-muted-foreground mt-1 text-xs break-all">
+                操作人 {row.actor}　对象 {row.target}
+              </div>
+            </summary>
+            <pre className="bg-muted mt-2 max-h-60 overflow-auto p-2 text-xs whitespace-pre-wrap">
+              {JSON.stringify(displayChanges(row.changes), null, 2)}
+            </pre>
+          </details>
+        ))
+      )}
+      <div className="flex justify-between">
+        <Button disabled={!offset} onClick={() => page(offset - 50)}>
+          上一页
+        </Button>
+        <Button
+          disabled={data?.length !== 50}
+          onClick={() => page(offset + 50)}
+        >
+          下一页
+        </Button>
+      </div>
+    </section>
   );
 }

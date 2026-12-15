@@ -66,7 +66,7 @@ async def remove_source(aid: str, sid: str, body: Version):
     from app.gateway.organization.controls import audit
     from deerflow.persistence.governance import fields
 
-    async with database._session_factory()() as db, db.begin():
+    async with database.require_session_factory()() as db, db.begin():
         await db.execute(fields.delete().where(fields.c.source_id == sid))
         await audit(db, "删除数据源", sid, 应用=aid)
         if not (await db.execute(app_sources.delete().where(app_sources.c.app_id == aid, app_sources.c.id == sid, app_sources.c.revision == body.revision))).rowcount:
@@ -76,7 +76,7 @@ async def remove_source(aid: str, sid: str, body: Version):
 
 @router.post("/{aid}/sources/{sid}/verify")
 async def verify_source(aid: str, sid: str):
-    async with database._session_factory()() as db:
+    async with database.require_session_factory()() as db:
         row = await service.source_row(db, aid, sid)
 
     async def check():
@@ -117,7 +117,7 @@ async def learn_source(aid: str, sid: str):
 
 @router.get("/{aid}/sources/{sid}/knowledge")
 async def draft(aid: str, sid: str):
-    async with database._session_factory()() as db:
+    async with database.require_session_factory()() as db:
         row = await service.source_row(db, aid, sid)
         return service.describe(row["draft"], row["revision"])
 

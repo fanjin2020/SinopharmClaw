@@ -54,12 +54,116 @@ async def test_home_scope_is_explicit(hr_data, state, change):
 
 
 @pytest.mark.asyncio
+async def test_multi_account_migration_preserves_rows_and_refuses_lossy_downgrade(hr_data):
+    from importlib import import_module
+
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+
+    migration = import_module("deerflow.persistence.migrations.versions.0064_employee_multi_account")
+    users, _, sf = await fixtures.setup(hr_data)
+
+    def exercise(connection):
+        def rows():
+            return connection.execute(sa.select(employee_accounts).order_by(employee_accounts.c.user_id)).all()
+
+        def schema():
+            return sa.inspect(connection)
+
+        before = rows()
+        with Operations.context(MigrationContext.configure(connection)):
+            migration.downgrade()
+            assert {tuple(u["column_names"]) for u in schema().get_unique_constraints("employee_accounts")} == {("record_id",), ("psncode",)}
+            migration.upgrade()
+            assert rows() == before
+            assert schema().get_pk_constraint("employee_accounts")["constrained_columns"] == ["user_id"]
+            assert {x["referred_table"] for x in schema().get_foreign_keys("employee_accounts")} == {"users", "personnel_records"}
+            assert not schema().get_unique_constraints("employee_accounts")
+            assert {tuple(x["column_names"]) for x in schema().get_indexes("employee_accounts") if not x["unique"]} >= {("record_id",), ("psncode",)}
+            connection.execute(employee_accounts.insert().values(user_id=users["ungranted"], record_id=before[0].record_id, psncode=before[0].psncode))
+            shared = rows()
+            with pytest.raises(RuntimeError, match="多个账号"):
+                migration.downgrade()
+            assert rows() == shared
+
+    async with sf.begin() as db:
+        await (await db.connection()).run_sync(exercise)
+
+
+@pytest.mark.asyncio
+async def test_same_company_rebind_and_multiple_accounts_are_independent(hr_data):
+    from deerflow.persistence.agents.access_model import agent_account_grants
+    from deerflow.persistence.applications import app_users
+    from deerflow.persistence.user.model import UserRow
+
+    users, org, sf = await fixtures.setup(hr_data)
+    first, second = users["branch"], users["ungranted"]
+    company = org["61003"]
+    async with sf.begin() as db:
+        # 复制一条有效主职作为同公司的另一名员工，不改变原员工及任职历史。
+        original = (await db.execute(sa.select(people).where(people.c.psncode == "A"))).mappings().one()
+        candidate = dict(original, psncode="FIX", psnname="张新")
+        del candidate["record_id"]
+        record = (await db.execute(people.insert().values(**candidate))).inserted_primary_key[0]
+        agent_id = uuid4().hex
+        db.add(AgentRow(id=agent_id, user_id=users["admin"], name="shared", config={}))
+        await db.flush()
+        await db.execute(agent_account_grants.insert().values(agent_id=agent_id, user_id=first))
+        await accounts.bind_employee(db, second, accounts.EmployeeAssignment(company_id=company, record_id=record, role_ids=[], app_ids=[], scope_action="none"))
+        before = dict((await db.execute(sa.select(UserRow.id, UserRow.token_version))).all())
+        rev = await revision(db, "user/" + first)
+        change = accounts.EmployeeAssignment(company_id=company, record_id=record, role_ids=["hr"], app_ids=["hr"], revision=rev)
+        await accounts.bind_employee(db, first, change)
+        assert set(await db.scalars(sa.select(employee_accounts.c.user_id).where(employee_accounts.c.psncode == "FIX"))) == {first, second}
+        assert await db.scalar(sa.select(sa.func.count()).select_from(employee_accounts).where(employee_accounts.c.user_id == first)) == 1
+        after = dict((await db.execute(sa.select(UserRow.id, UserRow.token_version))).all())
+        assert after == {**before, first: before[first] + 1}
+        for table in (accounts.grants, app_users, user_business_roles, agent_account_grants):
+            assert set(await db.scalars(sa.select(table.c.user_id).where(table.c.user_id.in_([first, second])))) == {first}
+        assert await db.scalar(sa.select(employment_ok(first))) and await db.scalar(sa.select(employment_ok(second)))
+        event = await db.scalar(sa.select(audit_events.c.changes).where(audit_events.c.action == "员工换绑", audit_events.c.target == first))
+        assert event["原任职记录"] == original["record_id"] and event["现任职记录"] == record
+        # 旧表单不能覆盖刚完成的纠正。
+        with pytest.raises(HTTPException) as conflict:
+            await accounts.bind_employee(db, first, change.model_copy(update={"record_id": original["record_id"]}))
+        assert conflict.value.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_cross_company_rebind_resets_grants_and_requires_review(hr_data):
+    from deerflow.persistence.agents.access_model import agent_account_grants
+    from deerflow.persistence.applications import app_users
+
+    users, org, sf = await fixtures.setup(hr_data)
+    uid = users["branch"]
+    async with sf.begin() as db:
+        other = await db.scalar(sa.select(people.c.record_id).where(people.c.psncode == "C"))
+        aid = uuid4().hex
+        db.add(AgentRow(id=aid, name="prior", user_id=users["admin"], config={}))
+        await db.flush()
+        await db.execute(agent_account_grants.insert().values(agent_id=aid, user_id=uid))
+        await db.execute(accounts.grants.insert().values(user_id=uid, company_unit_id=org["61004"], include_descendants=False))
+        change = accounts.EmployeeAssignment(company_id=org["62001"], record_id=other, role_ids=[], revision=await revision(db, "user/" + uid))
+        with pytest.raises(ValueError, match="重新确认"):
+            await accounts.bind_employee(db, uid, change)
+        change.scope_action = "company"
+        with pytest.raises(ValueError, match="应用"):
+            async with db.begin_nested():
+                await accounts.bind_employee(db, uid, change)
+        change.app_ids = []
+        await accounts.bind_employee(db, uid, change)
+        assert list(await db.scalars(sa.select(accounts.grants.c.company_unit_id).where(accounts.grants.c.user_id == uid))) == [org["62001"]]
+        for table in (app_users, user_business_roles, agent_account_grants):
+            assert not await db.scalar(sa.select(table.c.user_id).where(table.c.user_id == uid))
+
+
+@pytest.mark.asyncio
 async def test_change_person_and_expired_job(hr_data):
     users, org, sf = await fixtures.setup(hr_data)
     async with sf.begin() as db:
         uid = users["branch"]
         rid = await db.scalar(sa.select(people.c.record_id).where(people.c.psncode == "C"))
-        with pytest.raises(ValueError, match="独立开户"):
+        with pytest.raises(ValueError, match="重新确认"):
             await accounts.bind_employee(db, uid, accounts.EmployeeAssignment(company_id=org["62001"], record_id=rid, role_ids=[]))
         assert await db.scalar(sa.select(employment_ok(uid)))
         await db.execute(people.update().where(people.c.psncode == "A").values(effstatus="无效"))
@@ -130,7 +234,7 @@ async def test_approval_version_and_effective_permissions(hr_data, monkeypatch):
         old = await db.scalar(sa.select(versions.c.id).where(versions.c.status == "历史版本"))
         await releases.apply_version(db, row, old)
         assert row.soul == "原指令" and row.config["skills"] == ["keep"]
-    repo = SimpleNamespace(_sf=sf)
+    repo = SimpleNamespace(session_factory=sf)
     access = await governance.effective(uid, req, repo)
     assert [v["code"] for v in access["companies"]] == ["61003"]
     assert access["applications"][0]["roles"] == ["人事"]
@@ -197,7 +301,7 @@ async def test_column_acl_and_company_clarification(hr_data):
     assert changed["query_context"]["operation"] == "去重数"
     req = Request({"type": "http", "headers": []})
     req.state.user = SimpleNamespace(id=users["admin"], system_role="admin", disabled=False)
-    access = await governance.effective(uid, req, SimpleNamespace(_sf=sf))
+    access = await governance.effective(uid, req, SimpleNamespace(session_factory=sf))
     assert [x["name"] for app in access["applications"] for x in app["metrics"]] == ["学历"]
 
 
@@ -321,18 +425,29 @@ def test_release_gate():
     verify = run_path(str(Path(__file__).resolve().parents[2] / "deploy" / "verify_release.py"))["verify"]
     services = {name: dict(image=name + "@sha256:" + "1" * 64) for name in ["gateway", "frontend", "nginx", "redis"]}
     services["gateway"]["environment"] = dict(SC_PRODUCTION="1", SC_DATA_TARGETS='{"hr":["db.test:443"]}')
-    for name in ("gateway", "frontend"):
+    project = {"services": services, "secrets": {"sc_redis_password": {"file": "/run/example"}}}
+    for name in ("gateway", "redis"):
+        services[name]["secrets"] = [{"source": "sc_redis_password"}]
+    services["gateway"]["entrypoint"] = ["DEER_FLOW_STREAM_BRIDGE_REDIS_URL /run/secrets/sc_redis_password"]
+    services["gateway"]["environment"]["DEER_FLOW_STREAM_BRIDGE_REDIS_URL"] = "redis://redis:6379/0"
+    services["redis"].update(command=["--aclfile /run/secrets/sc_redis_password"], healthcheck={"test": ["REDISCLI_AUTH redis-cli ping PONG"]})
+    services["nginx"]["volumes"] = [{"type": "bind", "target": "/etc/nginx/sc-boundary/production.conf", "read_only": True}]
+    for name in services:
         services[name].update(user="1000:1000", cap_drop=["ALL"], security_opt=["no-new-privileges:true"])
-    assert not verify({"services": services})
+    assert not verify(project)
+    services["gateway"]["deploy"] = {"replicas": 2}
+    assert any("副本" in s for s in verify(project))
+    services["gateway"]["environment"]["DEER_FLOW_MULTI_INSTANCE"] = "1"
+    assert not verify(project)
     services["frontend"]["user"] = "0:0"
     services["gateway"]["environment"]["GATEWAY_ENABLE_DOCS"] = "true"
-    assert len(verify({"services": services})) == 2
+    assert len(verify(project)) == 2
     services["frontend"]["user"] = "1000:1000"
     services["gateway"]["environment"]["GATEWAY_ENABLE_DOCS"] = "false"
     services["gateway"]["image"] = "gateway:latest"
     services["redis"]["privileged"] = True
     services["gateway"]["environment"]["SC_DATA_TARGETS"] = "invalid"
-    assert len(verify({"services": services})) == 3
+    assert len(verify(project)) == 3
 
 
 def test_legacy_business_history_migrates_once():

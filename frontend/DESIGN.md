@@ -7,13 +7,18 @@ file and the code disagree, fix one of them in the same change.
 
 ## Surfaces
 
-The app has three surfaces that share one token set:
+The app has four surfaces that share one token set:
 
 | Surface            | Routes                             | Character                                                                          |
 | ------------------ | ---------------------------------- | ---------------------------------------------------------------------------------- |
 | Workspace (app UI) | `/workspace/*`, `/login`, `/setup` | Dense, calm, task-focused. Most UI work happens here.                              |
+| Administration     | `/workspace/admin` and child routes | Full-window layout with top navigation. Business trees collapse independently.      |
 | Docs               | `/[lang]/docs/*` (Nextra 4)        | Reading-first. Nextra theme with the landing `Header` in place of Nextra's navbar. |
 | Landing and blog   | `/`, `/blog/*`                     | Brand-forward. The only place decorative effects are allowed.                      |
+
+### 管理后台
+
+`WorkspaceSurface` 按路由选择布局。管理后台与工作台共用身份、偏好和请求缓存。后台使用单独的顶部导航和主内容滚动区，聊天侧栏和工作台快捷键仅在工作台挂载。管理模块按权限显示，窄屏使用菜单切换。公司、部门、用户及智能体列表通过 `TreeLayout` 提供可折叠的筛选树，手机改用抽屉。账号列表按实际容器宽度切换表格和卡片。
 
 ## Color
 

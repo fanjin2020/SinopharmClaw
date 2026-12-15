@@ -80,27 +80,32 @@ def bound_source(row, table, scope, schema, *, as_of=None, movement=None):
 
     conditions = [sa.or_(*(sa.cast(scope_field, sa.String(255)).in_(batch) for batch in batched(values, 900))) if values else sa.false()]
     if row["config"]["connection"] == "system-hr":
-        # 不能通过修改公司键使系统表绕过有效主职和组织归属校验。
-        if "personnel_records" in metadata.tables:
-            people = metadata.tables["personnel_records"]
-            today = as_of or datetime.now(ZoneInfo("Asia/Shanghai")).date()
-            req = HRDatabaseQuery(action="movement", start_date=movement[0], end_date=movement[1]) if movement else HRDatabaseQuery(action="headcount")
-            _, departments = _directories(ORGANIZATION_UNITS, ORGANIZATION_UNITS.c.id.in_(list(scope)), req)
-            if table == "payroll_records":
-                # 已发的工资归于工资单绑定的历史任职。调出、离职不能令合法的历史金额消失。
-                if not path or catalog._edges(path[0]) != ("payroll_records", "record_id", "personnel_records", "record_id"):
-                    raise ValueError("工资单必须关联到唯一的历史任职记录")
-                allowed = sa.select(personnel_records.c.record_id).join(departments, sa.and_(personnel_records.c.department_unit_id == departments.c.id, personnel_records.c.company_unit_id == departments.c.company_id))
-                conditions.extend([people.c.record_id.in_(allowed), scope_field == people.c.company_unit_id])
-            else:
-                allowed = _allowed_people(personnel_records, departments, req, today)
-                conditions.append(people.c.record_id.in_(sa.select(allowed.c.record_id)))
-        if "organization_units" in metadata.tables:
-            units = metadata.tables["organization_units"]
-            conditions.extend([units.c.active.is_(True), sa.or_(units.c.id.in_(list(scope)), units.c.company_id.in_(list(scope)))])
-        if "payroll_records" in metadata.tables and "personnel_records" not in metadata.tables:
-            raise ValueError("薪酬必须通过任职记录关联公司")
+        _apply_hr_scope(metadata, table, path, scope, scope_field, conditions, as_of, movement)
     return metadata, main, expr, conditions, scope_field
+
+
+def _apply_hr_scope(metadata, table, path, scope, scope_field, conditions, as_of, movement):
+    """人力系统强制执行主职、历史工资归属及组织有效性校验。"""
+    # 不能通过修改公司键使系统表绕过有效主职和组织归属校验。
+    if "personnel_records" in metadata.tables:
+        people = metadata.tables["personnel_records"]
+        today = as_of or datetime.now(ZoneInfo("Asia/Shanghai")).date()
+        req = HRDatabaseQuery(action="movement", start_date=movement[0], end_date=movement[1]) if movement else HRDatabaseQuery(action="headcount")
+        _, departments = _directories(ORGANIZATION_UNITS, ORGANIZATION_UNITS.c.id.in_(list(scope)), req)
+        if table == "payroll_records":
+            # 已发的工资归于工资单绑定的历史任职。调出、离职不能令合法的历史金额消失。
+            if not path or catalog._edges(path[0]) != ("payroll_records", "record_id", "personnel_records", "record_id"):
+                raise ValueError("工资单必须关联到唯一的历史任职记录")
+            allowed = sa.select(personnel_records.c.record_id).join(departments, sa.and_(personnel_records.c.department_unit_id == departments.c.id, personnel_records.c.company_unit_id == departments.c.company_id))
+            conditions.extend([people.c.record_id.in_(allowed), scope_field == people.c.company_unit_id])
+        else:
+            allowed = _allowed_people(personnel_records, departments, req, today)
+            conditions.append(people.c.record_id.in_(sa.select(allowed.c.record_id)))
+    if "organization_units" in metadata.tables:
+        units = metadata.tables["organization_units"]
+        conditions.extend([units.c.active.is_(True), sa.or_(units.c.id.in_(list(scope)), units.c.company_id.in_(list(scope)))])
+    if "payroll_records" in metadata.tables and "personnel_records" not in metadata.tables:
+        raise ValueError("薪酬必须通过任职记录关联公司")
 
 
 def _aggregate_columns(row, table, col, group, attrs, op, metadata, main, expr, conditions):

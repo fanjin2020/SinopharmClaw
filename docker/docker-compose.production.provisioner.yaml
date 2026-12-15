@@ -1,0 +1,10 @@
+# 生产环境仅在启用 Kubernetes 沙箱时最后叠加，镜像必须同时提供摘要。
+services:
+  provisioner:
+    image: "${SC_PROVISIONER_IMAGE:?请提供调度镜像及摘要}"
+    build: !reset null
+    user: "1000:1000"
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      SANDBOX_IMAGE: "${SC_SANDBOX_IMAGE:?请提供沙箱镜像及摘要}"

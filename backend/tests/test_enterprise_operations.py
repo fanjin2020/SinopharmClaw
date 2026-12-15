@@ -177,3 +177,59 @@ def test_multiblock_backup_and_journal_conflict(tmp_path, monkeypatch):
     with pytest.raises(ValueError):
         verify(short)
     assert not list(staging.iterdir())
+
+
+def test_empty_sqlite_backup_uses_snapshot_size(tmp_path, monkeypatch):
+    from scripts.secure_sqlite_backup import backup, restore, verify
+
+    monkeypatch.setenv("SC_BACKUP_KEY", base64.urlsafe_b64encode(os.urandom(32)).decode())
+    source, vault, restored = [tmp_path / name for name in ("empty.db", "empty.scb", "copy.db")]
+    source.touch()
+    backup(source, vault)
+    verify(vault)
+    restore(vault, restored)
+    assert source.stat().st_size == 0
+    with closing(sqlite3.connect(restored)) as db:
+        assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+        assert db.execute("SELECT COUNT(*) FROM sqlite_master").fetchone() == (0,)
+
+
+def test_latency_and_business_metrics_expire_together(monkeypatch):
+    import app.gateway.operations as ops
+
+    now = 500.0
+    monkeypatch.setattr(ops, "monotonic", lambda: now)
+    window = ops.RequestWindow()
+    window.finish(now, 429, 10, 130)
+    window.finish(now, 404, 20, 30)
+    window.decision(True, 8)
+    window.decision(False, 12)
+    with window.query():
+        now += 0.1
+    with pytest.raises(TimeoutError), window.query():
+        raise TimeoutError
+    snapshot = window.snapshot()
+    assert (snapshot["client_errors"], snapshot["rate_limited"], snapshot["total_p95_ms"]) == (2, 1, 130)
+    assert (snapshot["decisions"], snapshot["matched"], snapshot["decision_avg_ms"]) == (2, 1, 10)
+    assert (snapshot["queries"], snapshot["query_errors"], snapshot["query_timeouts"]) == (2, 1, 1)
+    assert snapshot["query_avg_ms"] == 50
+    now += 301
+    assert window.snapshot()["queries"] == window.snapshot()["decisions"] == 0
+    assert window.snapshot()["total_p95_ms"] is None
+
+
+@pytest.mark.asyncio
+async def test_query_timeouts_distinguish_denial_and_cancellation():
+    import asyncio
+
+    from app.gateway.operations import RequestWindow
+
+    window = RequestWindow()
+    with pytest.raises(ValueError), window.query(ignored=(ValueError,)):
+        raise ValueError("权限拒绝")
+    with pytest.raises(TimeoutError):
+        async with asyncio.timeout(0) as deadline:
+            with window.query(deadline):
+                await asyncio.sleep(0)
+    snapshot = window.snapshot()
+    assert snapshot["queries"] == snapshot["query_errors"] == snapshot["query_timeouts"] == 1

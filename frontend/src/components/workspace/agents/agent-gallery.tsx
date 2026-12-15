@@ -1,6 +1,6 @@
 "use client";
 
-import { BotIcon, PlusIcon, UploadIcon } from "lucide-react";
+import { BotIcon, PlusIcon, RefreshCwIcon, UploadIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type ChangeEvent, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -16,13 +16,14 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useAgents, useImportAgentPackage } from "@/core/agents";
+import { GatewayApiError } from "@/core/api/errors";
 import { useI18n } from "@/core/i18n/hooks";
 
 import { AgentCard } from "./agent-card";
 
 export function AgentGallery() {
   const { t } = useI18n();
-  const { agents, isLoading, error, refetch } = useAgents();
+  const { agents, isLoading, isFetching, error, refetch } = useAgents();
   const router = useRouter();
   const importAgent = useImportAgentPackage();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -86,6 +87,16 @@ export function AgentGallery() {
           </p>
         </div>
         <div className="flex max-w-full flex-wrap items-center gap-2">
+          {!error && (
+            <Button
+              variant="ghost"
+              disabled={isFetching}
+              onClick={() => void refetch()}
+            >
+              <RefreshCwIcon aria-hidden />
+              {t.agents.refreshList}
+            </Button>
+          )}
           <input
             ref={fileInputRef}
             className="hidden"
@@ -107,16 +118,26 @@ export function AgentGallery() {
         </div>
       </div>
 
-      {/* Content */}
+      {/* 请求成功且没有可用智能体时才显示空列表。 */}
       <div className="flex-1 overflow-y-auto p-6">
         {isLoading ? (
           <div className="text-muted-foreground flex h-40 items-center justify-center text-sm">
             {t.common.loading}
           </div>
         ) : error ? (
-          <div role="alert" className="flex items-center gap-2 text-sm">
-            {t.common.error}
-            <Button variant="outline" size="sm" onClick={() => void refetch()}>
+          <div
+            role="alert"
+            className="flex flex-wrap items-center gap-2 text-sm"
+          >
+            {error instanceof GatewayApiError && error.status === 403
+              ? t.agents.listForbidden
+              : t.agents.listUnavailable}
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={isFetching}
+              onClick={() => void refetch()}
+            >
               {t.extensions.retry}
             </Button>
           </div>

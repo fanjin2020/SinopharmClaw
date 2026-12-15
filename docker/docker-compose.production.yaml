@@ -1,27 +1,74 @@
-# 生产专用覆盖。发布前使用校验程序检查合并后的配置，禁止现场构建替换已核验镜像。
+# 生产专用覆盖。密钥只通过只读文件挂载，避免进入镜像、Compose 输出和进程参数。
+secrets:
+  sc_redis_password:
+    file: "${SC_REDIS_PASSWORD_FILE:?请提供 Redis 密钥文件的绝对路径}"
+
+x-restricted: &restricted
+  cap_drop: ["ALL"]
+  security_opt: ["no-new-privileges:true"]
+
 services:
   gateway:
+    <<: *restricted
     image: "${SC_GATEWAY_IMAGE:?请提供网关镜像及摘要}"
     build: !reset null
     environment:
       SC_PRODUCTION: "1"
       GATEWAY_ENABLE_DOCS: "false"
       SC_DATA_TARGETS: "${SC_DATA_TARGETS:?请提供应用目标列表}"
+      DEER_FLOW_STREAM_BRIDGE_REDIS_URL: "redis://redis:6379/0"
     user: "1000:1000"
-    cap_drop: ["ALL"]
-    security_opt: ["no-new-privileges:true"]
+    secrets: [sc_redis_password]
+    # 只在网关启动时构造连接地址，不在渲染配置时展开密码。
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        password="$$(cat /run/secrets/sc_redis_password)"
+        case "$$password" in *[!0-9A-Fa-f]*|'') exit 1 ;; esac
+        test "$${#password}" -eq 64
+        export DEER_FLOW_STREAM_BRIDGE_REDIS_URL="redis://:$$password@redis:6379/0"
+        unset password
+        exec "$$@"
+      - sc-gateway
   frontend:
+    <<: *restricted
     image: "${SC_FRONTEND_IMAGE:?请提供前端镜像及摘要}"
     build: !reset null
     user: "1000:1000"
-    cap_drop: ["ALL"]
-    security_opt: ["no-new-privileges:true"]
-  provisioner:
-    image: "${SC_PROVISIONER_IMAGE:?请提供调度镜像及摘要}"
-    build: !reset null
-    environment:
-      SANDBOX_IMAGE: "${SC_SANDBOX_IMAGE:?请提供沙箱镜像及摘要}"
   redis:
+    <<: *restricted
     image: "${SC_REDIS_IMAGE:?请提供缓存镜像及摘要}"
+    user: "999:999"
+    secrets: [sc_redis_password]
+    tmpfs: ["/tmp:mode=1777"]
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        umask 077
+        password="$$(cat /run/secrets/sc_redis_password)"
+        case "$$password" in *[!0-9A-Fa-f]*|'') exit 1 ;; esac
+        test "$${#password}" -eq 64
+        hash="$$(printf '%s' "$$password" | sha256sum)"
+        unset password
+        printf 'user default on #%s ~* &* +@all -acl -config -shutdown -flushall -flushdb -module -debug\n' "$${hash%% *}" > /tmp/sc.acl
+        exec redis-server --aclfile /tmp/sc.acl --appendonly yes
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$(cat /run/secrets/sc_redis_password) redis-cli --raw ping | grep -qx PONG"]
   nginx:
+    <<: *restricted
     image: "${SC_NGINX_IMAGE:?请提供代理镜像及摘要}"
+    user: "101:101"
+    tmpfs: ["/tmp:mode=1777"]
+    volumes:
+      - ./nginx/production-boundary.conf:/etc/nginx/sc-boundary/production.conf:ro
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        test -s /etc/nginx/sc-boundary/production.conf
+        cp /etc/nginx/nginx.conf.template /tmp/nginx.conf
+        test -e /proc/net/if_inet6 || sed -i '/^[[:space:]]*listen[[:space:]]\+\[::\]:2026[[:space:]]/d' /tmp/nginx.conf
+        exec nginx -g 'daemon off;' -c /tmp/nginx.conf

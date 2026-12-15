@@ -7,7 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import delete, insert, select
 
-from app.gateway.data_sources.database import ORGANIZATION_UNITS, _session_factory
+from app.gateway.data_sources.database import ORGANIZATION_UNITS, require_session_factory
 from app.gateway.organization.controls import advance, audit, revision
 from deerflow.persistence.organization.access import organization_user_grants
 from deerflow.persistence.organization.details import company_details
@@ -39,14 +39,14 @@ class GrantCompany(BaseModel):
 
 async def list_grant_companies() -> list[GrantCompany]:
     org = ORGANIZATION_UNITS
-    async with _session_factory()() as session:
+    async with require_session_factory()() as session:
         result = await session.execute(select(org.c.id, org.c.code, org.c.name, org.c.active).join(company_details, company_details.c.unit_id == org.c.id).where(org.c.kind == "company").order_by(org.c.code, org.c.name))
         return [GrantCompany(**row) for row in result.mappings()]
 
 
 async def load_account_grants(user_id: str) -> AccountGrants:
     grants = organization_user_grants
-    async with _session_factory()() as session:
+    async with require_session_factory()() as session:
         if await session.get(UserRow, user_id) is None:
             raise LookupError("账号不存在")
         rows = await session.execute(select(grants.c.company_unit_id, grants.c.include_descendants, grants.c.valid_until).where(grants.c.user_id == user_id).order_by(grants.c.company_unit_id))
@@ -58,7 +58,7 @@ async def save_account_grants(user_id: str, selection: AccountGrants) -> Account
     by_company = {str(grant.company_unit_id): grant for grant in selection.grants}
     if len(by_company) != len(selection.grants):
         raise ValueError("同一家公司的权限只需设置一次")
-    async with _session_factory()() as session, session.begin():
+    async with require_session_factory()() as session, session.begin():
         # SQLite 不支持行级写锁，校验前就要取得写事务，防止授权与组织删除交错执行。
         if session.get_bind().dialect.name == "sqlite":
             await lock_organization_writes(session)

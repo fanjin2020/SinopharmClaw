@@ -3385,31 +3385,16 @@ run_ownership:
 #
 # authorization:
 #   enabled: true
-#   fail_closed: true            # 块在提供方上错误/ 未解决的身份
-#   default_role: user           # 应用时 user_role 实值 None; 内置 RBAC 要求发挥以下作用:
+#   fail_closed: true            # 权限计算失败时拒绝请求
+#   default_role: user           # 仅在请求未提供角色时使用，必须在下方配置
 #   provider:
 #     use: deerflow.authz.rbac:RbacAuthorizationProvider
 #     config:
-#       # 一个已知的角色，没有资源政策，对此是不受限制的。
-#       # 界定 `tools` 和 `routes` 两者，无论在何地，准入都应受到限制。
-#       # `models` / `skills` 规范每名呼叫者的上市/详
-#       细表(该表型/技能被呼叫者看得到) GET /api/models 和
-#       # GET /api/skills [. /custom,/{name}
-#       ]技能路线); 技能#管理端点(安装/编辑/出厂) 保持管理状态。
-#       #
-#       #插件资源: `plugin_actions` 出入口引用已注册的#后端动作 POST
-#       /api/plugins/ {ns} /actions/ {name};和#
-#       `plugin_management` 打开企业贡献管理路径 #,该管理路径呼号为
-#       require_plugin_management. 目标为 # "<namespace>/<
-#       action-name>"和 "<namespace> /permissions.read ".
-#       # / "namespace > /permissions.write
-#       ". ** 指定一个键叶，使# 资源对角色不受限制
-#       **, 所以明确列出它来限制它。 已宣布的插件页尚未封口:
-#       它们的# `plugin_pages` 有页面授权切片的行船。
-#       #
-#       # 超越管理员/用户的角色名称通过管理员 API
-#       PATCH /api/v1/admin/users/ {id}
-#       )——在这里宣布但从未指派给任何用户，从而可以达到。
+#       # 每个资源分别配置。未声明的资源默认不受此策略限制，拒绝规则优先。
+#       # routes 按接口权限名校验，models、skills 同时限制列表和详情。
+#       # plugin_actions 控制插件动作，plugin_management 控制插件权限管理。
+#       # 分级管理员默认沿用普通员工的工作台策略，也可单独配置 regional_admin。
+#       # 智能体名单、应用成员资格、业务角色及公司范围由相应接口继续校验。
 #       roles:
 #         admin:
 #           tools: {allow: "*"}
@@ -3428,10 +3413,7 @@ run_ownership:
 #           plugin_actions: {allow: "*"}                 # 引用已安装的动作
 #           plugin_management: {allow: []}               # 没有管理路由访问
 #         guest:
-#           #只用网络的角色: 沙盒依赖工具 read_file,
-#           shash, glob, #grep,
-#           write_file,. 被省略—— 被沙箱: 执行被否定 #
-#           他们只能返回否定错误， 所以只允许 # 非沙盒工具。
+#           # 只开放网络搜索，关闭沙箱并限制可访问的模型和接口。
 #           tools: {allow: ["web_search"]}
 #           routes: {allow: ["threads:read", "runs:read"]}
 #           models: {allow: ["gpt-4o-mini"]}

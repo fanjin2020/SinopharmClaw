@@ -14,9 +14,14 @@ export const ADMIN_PAGES = {
   agents: "/workspace/admin/agents",
   applications: "/workspace/admin/applications",
   tokens: "/workspace/admin/tokens",
+  audit: "/workspace/admin/audit",
   context: "/workspace/admin/context",
   routing: "/workspace/admin/routing",
 } as const;
+
+export function isAdministrationPath(path: string) {
+  return path === WORKSPACE_ADMIN || path.startsWith(WORKSPACE_ADMIN + "/");
+}
 
 export function canManageWorkspace(user: User | null | undefined) {
   return (

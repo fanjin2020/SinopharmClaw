@@ -9,8 +9,6 @@ import pytest
 from deerflow.authz.provider import AuthzRequest, Principal
 from deerflow.authz.rbac import RbacAuthorizationProvider
 
-# - 帮手 - -
-
 
 def _make_request(
     *,
@@ -31,7 +29,27 @@ def _provider(roles: dict) -> RbacAuthorizationProvider:
     return RbacAuthorizationProvider(roles=roles)
 
 
-# -- -- 允许语义 -- --
+def test_regional_admin_inherits_only_user_policy_if_missing():
+    provider = _provider(
+        {
+            "admin": {"tools": {"allow": "*"}},
+            "user": {"tools": {"allow": ["query_hr_database"]}, "skills": {"deny": ["private"]}},
+        }
+    )
+    principal = Principal(role="regional_admin")
+    assert provider.authorize(_make_request(role=principal.role, target="query_hr_database")).allow
+    assert not provider.authorize(_make_request(role=principal.role, target="update_agent")).allow
+    assert provider.filter_resources(principal, "skill", ["report", "private"]) == ["report"]
+    assert principal.role == "regional_admin"
+
+
+def test_regional_admin_explicit_policy_wins_and_unknown_roles_stay_denied():
+    provider = _provider({"user": {}, "regional_admin": {"routes": {"deny": ["agents:read"]}}})
+    assert not provider.authorize(_make_request(role="regional_admin", resource="route", target="agents:read")).allow
+    with pytest.raises(ValueError, match="Unknown role"):
+        _provider({"admin": {}}).authorize(_make_request(role="regional_admin"))
+    with pytest.raises(ValueError, match="Unknown role"):
+        provider.authorize(_make_request(role="unrecognized"))
 
 
 class TestAllowSemantics:
@@ -68,9 +86,6 @@ class TestAllowSemantics:
         assert p.authorize(_make_request(target="web_search")).allow is True
 
 
-# - 否定语义 - -
-
-
 class TestDenySemantics:
     """Deny always wins over allow."""
 
@@ -87,9 +102,6 @@ class TestDenySemantics:
     def test_deny_overrides_boolean_true(self):
         p = _provider({"user": {"tools": {"allow": True, "deny": ["bash"]}}})
         assert p.authorize(_make_request(target="bash")).allow is False
-
-
-# -- -- 资源绘图 -- --
 
 
 class TestResourceMapping:
@@ -179,9 +191,6 @@ class TestResourceMapping:
         assert p.authorize(_make_request(resource="plugin_management", action="write", target=read_target)).allow is True
 
 
-# -- -- 角色解决 -- --
-
-
 class TestRoleResolution:
     """Unknown and missing roles must fail."""
 
@@ -206,9 +215,6 @@ class TestRoleResolution:
         p = _provider({"admin": {"tools": {"allow": "*"}}})
         with pytest.raises(ValueError, match="no role"):
             p.authorize(_make_request(role="", target="bash"))
-
-
-# --- filter_resources ---
 
 
 class TestFilterResources:
@@ -289,9 +295,6 @@ class TestFilterResources:
             p.filter_resources(Principal(role="user"), "tool", candidates)
 
 
-# -- -- 请求验证 -- --
-
-
 class TestRequestValidation:
     """Malformed request identifiers must fail before any allow decision."""
 
@@ -323,9 +326,6 @@ class TestRequestValidation:
             asyncio.run(p.aauthorize(_make_request(target=target)))
 
 
-# -- -- 同步/ 同步对等 -- --
-
-
 class TestSyncAsyncParity:
     def test_aauthorize_matches_authorize(self):
         p = _provider({"user": {"tools": {"allow": "*", "deny": ["bash"]}}})
@@ -334,9 +334,6 @@ class TestSyncAsyncParity:
         async_ = asyncio.run(p.aauthorize(req))
         assert sync.allow == async_.allow
         assert sync.reasons[0].code == async_.reasons[0].code
-
-
-# -- -- 建筑验证 -- --
 
 
 class TestConstructionValidation:
@@ -421,9 +418,6 @@ class TestConstructionValidation:
             RbacAuthorizationProvider(roles={"user": {"tools": {1: "bad", "other": "bad"}}})
 
 
-# - -- 配置可移 -- --
-
-
 class TestConfigImmutability:
     """Provider must not be affected by post-construction config mutation."""
 
@@ -439,9 +433,6 @@ class TestConfigImmutability:
         # 配置中添加的未知角色不应为提供方。
         with pytest.raises(ValueError, match="Unknown role"):
             p.authorize(_make_request(role="admin", target="bash"))
-
-
-# -- -- 协议遵守 -- --
 
 
 class TestProtocolConformance:

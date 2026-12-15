@@ -1,18 +1,20 @@
-// 最后已知的 agents_api 地物地物旗的持久。
-//
-// /api/features is fail-open by design so an outage can never hide a working
-// 特性。对称风险在于，当特性被真正禁用和
-// /api/features 下降时，无法打开的特性会重新挂载智
-// 能体 UI 并带回403风暴#3757。 坚持最后的
-// 确定答案，让在停用期间的冷起伏在它后面，而不是打开。
-
+// 仅记录服务器的功能开关，账号能看到哪些智能体始终由网关按当前权限决定。
 const AGENTS_API_ENABLED_KEY = "deerflow.features.agents_api";
 
 function isBrowser(): boolean {
   return typeof window !== "undefined";
 }
 
-/** 最后一个确定值从 /api/features 或未定义。 */
+// 其他标签页确认了新的开关值时，当前页可以更新备用值。
+export function subscribeAgentsApiEnabled(notify: () => void) {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === null || event.key === AGENTS_API_ENABLED_KEY) notify();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => window.removeEventListener("storage", onStorage);
+}
+
+/** 缓存不可读或格式异常时返回未定义，避免把故障误判为功能已关闭。 */
 export function readCachedAgentsApiEnabled(): boolean | undefined {
   if (!isBrowser()) {
     return undefined;
@@ -34,15 +36,7 @@ export function writeCachedAgentsApiEnabled(value: boolean): void {
   } catch {}
 }
 
-/**
- * 解析从活性查询值和最后
- * 已知缓存值中的有效旗:
- * - 活的回答总是赢的;
- * - 否则，我们就会回到我们成功观察到的最后一个值(粘着),因此，瞬态
- *   /api/features 断电不能使一个已禁用特性重新打开;
- * - 只有在我们从未有明确答案的时候，才有失败时允许访问
- *   true,所以一个真正工作的特点永远不会被出局所掩盖。
- */
+/** 实时结果优先。两者都未知时仍可尝试打开页面，由接口判定是否允许访问。 */
 export function resolveAgentsApiEnabled(
   live: boolean | undefined,
   cached: boolean | undefined,

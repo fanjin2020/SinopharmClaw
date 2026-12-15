@@ -288,33 +288,9 @@ async def fanout_event(
             skipped.append({"agent": agent.name, "reason": "self_event"})
             continue
 
-        # 5. 触发过滤器——在前面一次计算，而不是在下面更远的自
-        #    有闸门之前。 ``default_mention_login``
-        #    反射上面 ``_is_self_event``
-        #    所用的优先级，然后随着操作员默认从
-        #    ``channels.github.default_mention_login``:
-        #
-        #   1. ``trigger.mention_login`` ——每事的超接(
-        #      处理内部 ``event_should_fire``;我们只通过回退。
-        #   2. ``github.bot_login`` - 智能体自有App身份。
-        #   3. ``operator_default_mention_login`` -从
-        #      ``config.yaml`` 起的全球默认值
-        #      ``channels.github.default_mention_login``,从路由器中被线通。
-        #   4. ``agent.name`` ——最后的回
-        #      路回退，所以链条总是解决一些可以使用的东西。
-        #
-        # 未指定机器人账号时，优先使用运营方配置的全局提及账号，最后才回退到智能体名称。
-        # 代理配置已经清除空白值，函数参数中的全局默认值仍须在此处规范化。
-        #
-        # 计算这里的这个(而不是在它自己的门前的旧位置)
-        # ,让下面的冗余审查-评论门也参考判决，以更精
-        # 确的跳过理由，而不是总是报告
-        # ``redundant_review_comment``,即
-        # 使这个约束的触发器会为了一个事件而跳过事件。
-        # 无关原因 PR #4131审查，小发现,Willem-bd)。
-        # ``event_should_fire`` 是
-        # 其论据的一个纯粹的函数，因此计算一次在这里，再用
-        # 到下面并不是从旧的第六步位置调用它的行为变化。
+        # 通过路由透传配置项 channels.github.default_mention_login。
+        # 事件专用账号优先，默认依次选择机器人登录名、上述配置值和智能体名称。
+        # 触发条件只计算一次，后续过滤重复审查评论时复用判断结果和跳过原因。
         operator_default = (operator_default_mention_login or "").strip() or None
         default_mention_login = github.bot_login or operator_default or agent.name
         fire, reason = event_should_fire(event, payload, trigger, default_mention_login)

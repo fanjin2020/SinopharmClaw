@@ -169,29 +169,9 @@ def _set_session_cookie(response: Response, token: str, request: Request, *, rem
     set_session_cookie(response, request, token, remember_me=remember_me)
 
 
-# 利率限制   失败登录按客户端计算 IP a ``LoginThrottleStore`` ``deerflow.persistence.login_throttle``. 商店在
-# ``app.gateway.auth.login_throttle`` 之前每流程解决一次——网关寿命从启动配置和持续引擎中安装它，一个赤裸的应用
-# 第一次限流调用和 auth.local 调用时，它懒惰地决定。
-# throttle_storage`` picks the implementation: the shared ``login_throttle``
-# 表格中，如果存在应用程序数据库(每个共享数据库的复制件执行每 IP 一
-# 个封站),否则历史的流程中计数器(每个流程:N复制件给出攻击者N×
-# max_login_attempts 猜想。
-# ``deps._validate_login_throttle_storage`` 对此提出警告).
-#
-# 策略值通过操作员配置 auth.local.max_login_attempts
-# / auth.local.lockout_seconds (每个呼叫读取直播，匹配)
-# _local_registration_enabled,因此重新加载的配置适用
-# 于下一个登录时没有网关重新启动。 no-config.yaml 回退是那个
-# LocalAuthConfig 模型默认——一个单一的真理来源，而不是数字的第二个副本。
-#
-# 锁的存储时间总是符合上次评估的政策(
-# 其创建值为评价，每一次检查让锁活化时，
-# 减少值包括):降低
-# lockout_seconds 提早释放活化锁，提
-# 高后延长锁——已经服完最后评价的刑期
-# 持续时间永远无法恢复。 存储执行合同
-# ``deerflow/persistence/login_throttle/base.py``;
-# 此模块只按顺序调用， 并保留配置读取事件循环。
+# 登录限流器在网关启动阶段（lifespan）按配置和持久化引擎初始化，单独实例化应用时需确保其已就绪。
+# 按客户端 IP 记录登录失败次数。多进程应使用共享存储。
+# 每次登录重新读取策略。调整时长会影响有效锁定，已解除的锁定不会重新生效。
 
 
 async def _login_throttle_store() -> LoginThrottleStore:
@@ -571,7 +551,7 @@ async def change_password(request: Request, response: Response, body: ChangePass
 
     await provider.update_user(user)
 
-    # 以新 token_version 再发行饼干
+    # 使用新的 token_version 重新签发会话 Cookie
     token = create_access_token(str(user.id), token_version=user.token_version, login_ip=await _get_client_ip(request))
     _set_session_cookie(response, token, request, remember_me=body.remember_me)
     _set_csrf_cookie(response, request)
@@ -1054,7 +1034,7 @@ async def oauth_callback(
     if not code or not state:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Missing code or state parameter")
 
-    # 校验状态饼干 {}
+    # 校验 OIDC state Cookie
     state_payload = get_state_cookie(request, provider)
     if not state_payload:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Missing or expired OIDC state cookie")
@@ -1117,7 +1097,7 @@ async def oauth_callback(
         from app.gateway.data_sources import database
         from deerflow.persistence.organization.employment import verified_employee
 
-        async with database._session_factory()() as db:
+        async with database.require_session_factory()() as db:
             if not await verified_employee(db, str(user.id)):
                 return RedirectResponse(url=_build_error_redirect(oidc_config.frontend_base_url, "sso_not_allowed"), status_code=status.HTTP_302_FOUND)
     token = create_access_token(str(user.id), token_version=user.token_version, login_ip=await _get_client_ip(request))
@@ -1135,7 +1115,7 @@ async def oauth_callback(
     # 设定 CSRF cookie(召回为 GET ),所以 CSRF 中件不会设置。
     _set_csrf_cookie(redirect_response, request)
 
-    # 删除状态饼干
+    # 清除 OIDC state Cookie
     delete_state_cookie(redirect_response, request, provider)
 
     return redirect_response

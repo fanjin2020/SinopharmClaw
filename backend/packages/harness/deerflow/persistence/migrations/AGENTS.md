@@ -214,3 +214,7 @@ Tests: `test_migration_0041_im_notice_preferences.py`.
 - `0052_org_user_grants` adds one assignment per account and company, with a descendants flag that defaults to false. The user foreign key cascades on account deletion, while the company foreign key protects assigned organizations. The revision adds schema only. Deployment-specific assignments are initialized separately.
 
 - `0053_agent_account_grants` 以智能体 ID 和账号 ID 保存使用授权。删除智能体或接收账号时级联删除对应授权。迁移只添加权限表，保留已有定义和会话。权限回归见 `tests/test_agent_account_grants.py`。
+
+### 员工账号关联
+
+`0064_employee_multi_account` 保留 `employee_accounts.user_id` 主键。员工编码与任职编号只建普通索引，授权查询必须按账号隔离。同一员工存在多账号时，降级必须停止并提示管理员处理，禁止自动删除或合并。

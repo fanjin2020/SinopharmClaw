@@ -12,19 +12,20 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.gateway.auth.models import User
 from app.gateway.auth_disabled import AUTH_SOURCE_SESSION
-from app.gateway.authz import AuthContext, Permissions
+from app.gateway.authz import AuthContext, resolve_route_permissions
 from app.gateway.routers import agents
 from app.gateway.services import _load_scope_agent_config
 from deerflow.config.agents_config import ASSIGNED_AGENT_PREFIX, load_runnable_agent_config, load_runnable_agent_soul
+from deerflow.config.authorization_config import AuthorizationConfig, AuthorizationProviderConfig
 from deerflow.persistence import bootstrap
 from deerflow.persistence.agents import AgentRow
 from deerflow.persistence.agents.sql import SqlAgentStore
+from deerflow.persistence.applications import app_agents, app_users, applications
 from deerflow.persistence.user.model import UserRow
 from deerflow.runtime.user_context import reset_current_user, set_current_user
 
 
-@pytest.mark.asyncio
-async def test_assign_use_and_revoke_agent(tmp_path: Path, monkeypatch):
+async def _agent_gateway(tmp_path: Path, monkeypatch):
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "state"))
     monkeypatch.setattr("deerflow.config.paths._paths", None)
     path = tmp_path / "agent-access.db"
@@ -36,8 +37,8 @@ async def test_assign_use_and_revoke_agent(tmp_path: Path, monkeypatch):
     finally:
         await engine.dispose()
     store = SqlAgentStore(f"sqlite:///{path}")
-    users = {key: User(id=uuid4(), email=f"{key}@example.com", system_role=role) for key, role in (("owner", "admin"), ("reader", "user"), ("outsider", "user"), ("other-admin", "admin"))}
-    owner_id, reader_id, outsider_id = (str(users[key].id) for key in ("owner", "reader", "outsider"))
+    users = {key: User(id=uuid4(), email=f"{key}@example.com", system_role=role) for key, role in (("owner", "admin"), ("reader", "user"), ("outsider", "user"), ("other-admin", "admin"), ("regional", "regional_admin"))}
+    owner_id, reader_id = str(users["owner"].id), str(users["reader"].id)
     with store._Session.begin() as session:
         session.execute(sa.insert(UserRow), [{"id": str(user.id), "email": user.email, "system_role": user.system_role} for user in users.values()])
     store.create("hr", {"display_name": "人力助手", "database_source_ids": ["system-hr"]}, "管理员的智能体指令", user_id=owner_id)
@@ -48,6 +49,17 @@ async def test_assign_use_and_revoke_agent(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(agents, "get_agent_store", lambda: store)
     monkeypatch.setattr("deerflow.persistence.agents.get_agent_store", lambda: store)
     monkeypatch.setattr(agents, "_require_agents_api_enabled", lambda: None)
+    # 模拟未配置分级管理员的旧版策略，经过真实的网关权限解析，避免预先授予测试账号读取权限。
+    authorization = AuthorizationConfig(
+        enabled=True,
+        fail_closed=True,
+        default_role="user",
+        provider=AuthorizationProviderConfig(
+            use="deerflow.authz.rbac:RbacAuthorizationProvider",
+            config={"roles": {"admin": {}, "internal": {}, "user": {"routes": {"allow": ["agents:read", "agents:write"]}}}},
+        ),
+    )
+    monkeypatch.setattr("app.gateway.authz._get_route_authorization_config", lambda: authorization)
     app = FastAPI()
     app.include_router(agents.router)
 
@@ -56,13 +68,54 @@ async def test_assign_use_and_revoke_agent(tmp_path: Path, monkeypatch):
         user = users[request.headers["x-test-user"]]
         request.state.user = user
         request.state.auth_source = AUTH_SOURCE_SESSION
-        request.state.auth = AuthContext(user=user, permissions=[Permissions.AGENTS_READ, Permissions.AGENTS_WRITE])
+        request.state.auth = AuthContext(user=user, permissions=await resolve_route_permissions(user, is_internal=False))
         token = set_current_user(user)
         try:
             return await call_next(request)
         finally:
             reset_current_user(token)
 
+    return app, store, users, reference
+
+
+@pytest.mark.asyncio
+async def test_regional_agent_list_requires_membership_and_assignment(tmp_path: Path, monkeypatch):
+    app, store, users, reference = await _agent_gateway(tmp_path, monkeypatch)
+    owner = {"x-test-user": "owner"}
+    manager = {"x-test-user": "regional"}
+    uid = str(users["regional"].id)
+    app_id = str(uuid4())
+    with store._Session.begin() as db:
+        db.execute(applications.insert().values(id=app_id, name="人力资源"))
+        db.execute(app_agents.insert().values(app_id=app_id, agent_id=reference.removeprefix(ASSIGNED_AGENT_PREFIX), all_members=False))
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test", headers=manager) as client:
+
+        async def visible():
+            response = await client.get("/api/agents")
+            assert response.status_code == 200
+            return response.json()["agents"]
+
+        # 空名单、仅分配智能体、补齐应用资格、撤权在同一登录上下文内依次生效。
+        assert await visible() == []
+        url = "/api/agents/hr/assignments"
+        response = await client.put(url, headers=owner, json={"user_ids": [uid]})
+        assert response.status_code == 200
+        assert await visible() == []
+        with store._Session.begin() as db:
+            db.execute(app_users.insert().values(app_id=app_id, user_id=uid))
+        assert [(row["name"], row["is_assigned"], row["can_assign"]) for row in await visible()] == [(reference, True, False)]
+        assert (await client.get(f"/api/agents/{reference}")).status_code == 200
+        assert (await client.put(url, json={"user_ids": []})).status_code == 403
+        assert (await client.put(url, headers=owner, json={"user_ids": []})).status_code == 200
+        assert await visible() == []
+        assert (await client.get(f"/api/agents/{reference}")).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_assign_use_and_revoke_agent(tmp_path: Path, monkeypatch):
+    app, store, users, reference = await _agent_gateway(tmp_path, monkeypatch)
+    owner_id, reader_id, outsider_id = (str(users[key].id) for key in ("owner", "reader", "outsider"))
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         owner = {"x-test-user": "owner"}
         reader = {"x-test-user": "reader"}

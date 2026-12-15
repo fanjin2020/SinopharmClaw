@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints, field_validator
 from sqlalchemy import Column, MetaData, Table, insert, select, text
 from sqlalchemy.engine import URL
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, create_async_e
 from sqlalchemy.pool import NullPool
 from starlette.concurrency import run_in_threadpool
 
+from app.data_targets import normalize_host
 from deerflow.config.credentials_key import CredentialsDecryptError, CredentialsKeyError, get_credentials_cipher
 from deerflow.persistence.engine import get_session_factory
 from deerflow.persistence.organization.database_sources import hr_database_sources, hr_system_database_sources
@@ -62,6 +63,13 @@ class DatabaseConnection(BaseModel):
     password: SecretStr = Field(min_length=1, max_length=1024)
     tls: bool = True
 
+    @field_validator("host", mode="before")
+    @classmethod
+    def parse_host(cls, value):
+        if isinstance(value, str):
+            value = value.strip()
+        return normalize_host(value) if value else value
+
 
 class DatabaseSourceSummary(BaseModel):
     id: str
@@ -84,7 +92,8 @@ class DatabaseSourceConflict(DatabaseSourceError):
 SYSTEM_HR_SOURCE = DatabaseSourceSummary(id=SYSTEM_HR_SOURCE_ID, name="系统人力数据库", kind="system")
 
 
-def _session_factory():
+def require_session_factory():
+    """业务操作必须具备已初始化的 SQL 会话工厂，调用方决定事务边界。"""
     sessions = get_session_factory()
     if sessions is None:
         raise DatabaseSourceError("当前部署未启用应用数据库")
@@ -101,14 +110,14 @@ async def _system_source_summary(session: AsyncSession) -> DatabaseSourceSummary
 
 
 async def list_database_sources() -> list[DatabaseSourceSummary]:
-    async with _session_factory()() as session:
+    async with require_session_factory()() as session:
         rows = await session.execute(select(hr_database_sources.c.id, hr_database_sources.c.name, hr_database_sources.c.host, hr_database_sources.c.database).order_by(hr_database_sources.c.name))
         return [await _system_source_summary(session), *(DatabaseSourceSummary(kind="postgresql", **row) for row in rows.mappings())]
 
 
 async def verify_system_database_source() -> DatabaseSourceSummary:
     """用应用已有连接验证人力查询依赖的表和字段。"""
-    async with _session_factory()() as session:
+    async with require_session_factory()() as session:
         try:
             for table, columns in ((ORGANIZATION_UNITS, ORGANIZATION_COLUMNS), (personnel_records, PERSONNEL_COLUMNS)):
                 await session.execute(select(*(table.c[column] for column in columns)).limit(0))
@@ -122,7 +131,7 @@ async def save_system_database_source() -> DatabaseSourceSummary:
     source = await verify_system_database_source()
     if source.registered:
         return source
-    sessions = _session_factory()
+    sessions = require_session_factory()
     try:
         async with sessions() as session, session.begin():
             await session.execute(insert(hr_system_database_sources).values(id=source.id))
@@ -139,7 +148,7 @@ async def check_database_sources(source_ids: list[str]) -> None:
     if not source_ids:
         return
     external = set(source_ids) - {SYSTEM_HR_SOURCE_ID}
-    async with _session_factory()() as session:
+    async with require_session_factory()() as session:
         if SYSTEM_HR_SOURCE_ID in source_ids and not await _system_source_registered(session):
             raise DatabaseSourceError("请先在能力中心保存系统人力数据库连接")
         if not external:
@@ -150,7 +159,7 @@ async def check_database_sources(source_ids: list[str]) -> None:
 
 
 async def load_external_source(source_id: str) -> tuple[DatabaseSourceSummary, DatabaseConnection]:
-    async with _session_factory()() as session:
+    async with require_session_factory()() as session:
         record = (await session.execute(select(hr_database_sources).where(hr_database_sources.c.id == source_id))).mappings().one_or_none()
     if record is None:
         raise DatabaseSourceError("这个数据库连接已不可用")
@@ -254,7 +263,7 @@ async def register_database_source(profile: DatabaseConnection) -> DatabaseSourc
         "encrypted_password": encrypted,
     }
     try:
-        async with _session_factory()() as session, session.begin():
+        async with require_session_factory()() as session, session.begin():
             await session.execute(insert(hr_database_sources).values(**values))
     except IntegrityError:
         raise DatabaseSourceConflict("该数据源名称已存在") from None

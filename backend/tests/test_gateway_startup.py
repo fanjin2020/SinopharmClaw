@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from support.compose import DOCKER, requires_docker_compose
+from support.compose import COMPOSE_COMMAND, requires_docker_compose
 from support.shell import find_script_bash
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -126,9 +126,9 @@ def test_deploy_failure_prints_gateway_diagnostics_and_never_claims_success(tmp_
     assert " logs --no-color --tail 100 gateway" in calls
 
 
-# 仅手只读给真正的客户调用: `up`, `down` 和 `logs` 成为同全球旗上 `config --quiet` 的调用，因此 Compose 准确地描述了入口不会触碰跑起堆的项目。
-# 其它的都响亮地失败了，而不是到达真正的守护进程。
+# 生产入口测试只允许真实的只读配置渲染和版本检查，不会启动、关闭或修改现有容器。
 _READ_ONLY_COMPOSE = """#!/usr/bin/env bash
+if [[ "$SC_TEST_STANDALONE" == 1 && "$1" == compose ]]; then shift; fi
 args=()
 for arg in "$@"; do
   case "$arg" in
@@ -156,7 +156,8 @@ def test_production_entry_points_parse_the_compose_project_without_env_files(tmp
     so each must get past Compose's parse on such a checkout.
     """
     worktree, env = _deploy_fixture(tmp_path, docker_script=_READ_ONLY_COMPOSE)
-    env["REAL_DOCKER"] = DOCKER
+    env["REAL_DOCKER"] = Path(COMPOSE_COMMAND[0]).as_posix()
+    env["SC_TEST_STANDALONE"] = "1" if len(COMPOSE_COMMAND) == 1 else "0"
     env["DEER_FLOW_HOME"] = str(tmp_path / "deer-flow-home")
     assert not (worktree / ".env").exists()
     assert not (worktree / "frontend" / ".env").exists()

@@ -12,7 +12,7 @@ from app.gateway.deps import get_user_repository, require_admin_user
 from app.gateway.organization.accounts import EmployeeAssignment, active_employees, bind_employee, directory, links, people, roles
 from app.gateway.organization.controls import actor, advance, audit
 from app.gateway.organization.management import check_account, check_assignment, grantable_roles, managed_companies, managed_users, regional, require_manager, set_account_role
-from app.gateway.organization.role_policy import BusinessRole, resources, save_role
+from app.gateway.organization.role_policy import BusinessRole, resources, role_detail, role_summary, save_role
 from app.gateway.routers.auth import require_session_source
 from deerflow.persistence.applications import member_apps
 from deerflow.persistence.user.model import UserRow
@@ -34,7 +34,7 @@ router = APIRouter(prefix="/api/v1/admin/directory", tags=["admin-users"], depen
 
 @router.get("")
 async def list_directory(request: Request, repo: SQLiteUserRepository = Depends(get_user_repository), company: str = "", offset: int = Query(0, ge=0), limit: int | None = Query(None, ge=1, le=201)):
-    async with repo._sf() as session:
+    async with repo.session_factory() as session:
         uid = regional(request)
         from app.gateway.organization.accounts import page_users
 
@@ -43,7 +43,8 @@ async def list_directory(request: Request, repo: SQLiteUserRepository = Depends(
         if uid:
             tree = managed_companies(uid)
             companies = set(await session.scalars(select(tree.c.id)))
-            users = set(await session.scalars(managed_users(uid)))
+            # 只复核当前页内的账号，避免分级管理员翻页时再读整个辖区。
+            users = set(await session.scalars(page))
             result["units"] = [dict(unit, parent_id=unit["parent_id"] if unit["parent_id"] in companies else None) for unit in result["units"] if unit["id"] in companies]
             result["accounts"] = {key: value for key, value in result["accounts"].items() if key in users}
             result["grantable_roles"] = list(await session.scalars(grantable_roles(uid)))
@@ -63,7 +64,7 @@ async def employee_search(request: Request, company_id: UUID, q: str = Query("",
     query = active_employees(company_id)
     if q.strip():
         query = query.where(or_(people.c.psnname.contains(q.strip(), autoescape=True), people.c.psncode.contains(q.strip(), autoescape=True)))
-    async with repo._sf() as session:
+    async with repo.session_factory() as session:
         if uid := regional(request):
             tree = managed_companies(uid)
             if not await session.scalar(select(tree.c.id).where(tree.c.id == str(company_id))):
@@ -78,7 +79,7 @@ class EditAccount(EmployeeAssignment):
 @router.put("/accounts/{user_id}")
 async def edit_account(request: Request, user_id: UUID, body: EditAccount, repo: SQLiteUserRepository = Depends(get_user_repository)):
     try:
-        async with repo._sf.begin() as session:
+        async with repo.session_factory.begin() as session:
             await repo._serialize_account_role_mutation(session)
             await check_account(session, regional(request), str(user_id))
             await check_assignment(session, regional(request), body, str(user_id))
@@ -102,11 +103,29 @@ async def edit_account(request: Request, user_id: UUID, body: EditAccount, repo:
     return {"success": True}
 
 
+@router.get("/roles", dependencies=[Depends(_role_guard)])
+async def list_roles(repo: SQLiteUserRepository = Depends(get_user_repository)):
+    async with repo.session_factory() as session:
+        return await role_summary(session)
+
+
+@router.get("/roles/{key}", dependencies=[Depends(_role_guard)])
+async def read_role(key: str, repo: SQLiteUserRepository = Depends(get_user_repository)):
+    async with repo.session_factory() as session:
+        return await role_detail(session, key)
+
+
+@router.get("/role-resources", dependencies=[Depends(_role_guard)])
+async def list_role_resources(app_id: str = Query(min_length=1, max_length=36), repo: SQLiteUserRepository = Depends(get_user_repository)):
+    async with repo.session_factory() as session:
+        return await resources(session, app_id)
+
+
 @router.post("/roles", status_code=201, dependencies=[Depends(_role_guard)])
 async def create_role(body: BusinessRole, repo: SQLiteUserRepository = Depends(get_user_repository)):
     key = str(uuid4())
     try:
-        async with repo._sf.begin() as session:
+        async with repo.session_factory.begin() as session:
             await save_role(session, key, body, create=True)
     except IntegrityError:
         raise HTTPException(409, "角色名称已存在") from None
@@ -116,7 +135,7 @@ async def create_role(body: BusinessRole, repo: SQLiteUserRepository = Depends(g
 @router.put("/roles/{key}", dependencies=[Depends(_role_guard)])
 async def update_role(key: str, body: BusinessRole, repo: SQLiteUserRepository = Depends(get_user_repository)):
     try:
-        async with repo._sf.begin() as session:
+        async with repo.session_factory.begin() as session:
             await save_role(session, key, body)
     except IntegrityError:
         raise HTTPException(409, "角色名称已存在") from None
@@ -125,7 +144,7 @@ async def update_role(key: str, body: BusinessRole, repo: SQLiteUserRepository =
 
 @router.delete("/roles/{key}", dependencies=[Depends(_role_guard)])
 async def remove_role(key: str, revision: int = Query(0, ge=0), repo: SQLiteUserRepository = Depends(get_user_repository)):
-    async with repo._sf.begin() as session:
+    async with repo.session_factory.begin() as session:
         await repo._serialize_account_role_mutation(session)
         if not await session.scalar(select(roles.c.id).where(roles.c.id == key).with_for_update()):
             raise HTTPException(404, "角色不存在")

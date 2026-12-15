@@ -6,17 +6,16 @@ import { describe, expect, it } from "@rstest/core";
 const frontendRoot = join(import.meta.dirname, "../../../..");
 
 describe("decorative animation scheduling", () => {
-  it("suspends the Galaxy render loop when its container is inactive", () => {
+  it("首页使用静态品牌图，不启动后台动画循环", () => {
     const source = readFileSync(
       join(frontendRoot, "src/components/landing/hero.tsx"),
       "utf8",
     );
 
-    expect(source).toContain("useRenderActivity");
-    expect(source).toContain("renderGalaxy && (");
-    expect(source).toContain(
-      'dynamic(() => import("@/components/ui/galaxy"), { ssr: false })',
-    );
+    expect(source).toContain('src="/images/gorilla.svg"');
+    expect(source).not.toContain("@/components/ui/galaxy");
+    expect(source).not.toContain("requestAnimationFrame");
+    expect(source).not.toContain('"use client"');
   });
 
   it("scopes and coalesces Magic Bento spotlight pointer work", () => {

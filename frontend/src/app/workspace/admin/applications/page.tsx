@@ -9,7 +9,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sources } from "@/components/workspace/administration/applications/sources";
 import { AudienceEditor } from "@/components/workspace/administration/audience-editor";
+import { PageTabs } from "@/components/workspace/administration/page-tabs";
 import { useAuth } from "@/core/auth/AuthProvider";
+import { useI18n } from "@/core/i18n/hooks";
 import { ORGANIZATION_QUERY_KEY } from "@/core/organization/api";
 import {
   splitWords,
@@ -37,9 +39,19 @@ export default function ApplicationPage() {
   const [id, choose] = useState<string>();
   const [editingAgent, setEditingAgent] = useState("");
   const [draft, setDraft] = useState<Application>();
-  const [tab, select] = useState<"sources" | "members" | "agents" | "basic">(
-    "sources",
-  );
+  const { t } = useI18n();
+  const nav = t.administration.navigation;
+  const sections = [
+    ["basic", nav.basic],
+    ["members", nav.members],
+    ["agents", nav.assignedAgents],
+    ["sources", nav.sources],
+    ["knowledge", nav.knowledge],
+    ["metrics", nav.metrics],
+    ["joint", nav.joint],
+    ["quality", nav.quality],
+  ] as const;
+  const [tab, select] = useState<(typeof sections)[number][0]>("sources");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [words, setWords] = useState("");
@@ -166,7 +178,7 @@ export default function ApplicationPage() {
       )}
       {app && (
         <div className="space-y-5">
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid gap-3 sm:grid-cols-3">
             {[
               {
                 icon: UsersRound,
@@ -199,37 +211,22 @@ export default function ApplicationPage() {
               </div>
             ))}
           </div>
-          <nav
-            aria-label="应用配置"
-            className="flex flex-wrap gap-1 border-b pb-2"
-          >
-            {(
-              [
-                ["basic", "基本设置"],
-                ["members", "应用成员"],
-                ["agents", "所属智能体"],
-                ["sources", "数据源与知识"],
-              ] as const
-            ).map(([key, name]) => (
-              <Button
-                key={key}
-                variant={tab === key ? "secondary" : "ghost"}
-                aria-pressed={tab === key}
-                size="sm"
-                disabled={
-                  busy ||
-                  (!app.id && key === "sources") ||
-                  (!!draft && key === "sources")
-                }
-                onClick={() => {
-                  select(key);
-                  if (key === "basic") setWords(app.keywords.join("，"));
-                }}
-              >
-                {name}
-              </Button>
-            ))}
-          </nav>
+          <PageTabs
+            label={nav.applications}
+            tabs={sections}
+            active={tab}
+            disabled={(key) =>
+              busy ||
+              ((!app.id || !!draft) &&
+                key !== "basic" &&
+                key !== "agents" &&
+                key !== "members")
+            }
+            select={(key) => {
+              select(key);
+              if (key === "basic") setWords(app.keywords.join("，"));
+            }}
+          />
           {tab === "basic" && (
             <div className="space-y-4 rounded-xl border p-4 text-sm">
               <label className="block">
@@ -397,8 +394,17 @@ export default function ApplicationPage() {
               })}
             </div>
           )}
-          {tab === "sources" && (
-            <Sources key={app.id} app={app} refresh={refresh} />
+          {(tab === "sources" ||
+            tab === "knowledge" ||
+            tab === "metrics" ||
+            tab === "joint" ||
+            tab === "quality") && (
+            <Sources
+              key={app.id + "/" + tab}
+              app={app}
+              refresh={refresh}
+              tab={tab}
+            />
           )}
           {error && (
             <p role="alert" className="text-destructive text-sm">

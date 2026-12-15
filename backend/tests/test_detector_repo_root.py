@@ -51,3 +51,25 @@ def test_cli_shims_delegate_to_their_detectors(capsys: pytest.CaptureFixture[str
             shim.main(["--help"])
         assert excinfo.value.code == 0
         assert description_fragment in capsys.readouterr().out
+
+
+def test_only_full_inventory_may_use_complete_source_archive(tmp_path: Path):
+    root = tmp_path / "SinopharmClaw-sinopharm"
+    detector = root / "backend/tests/support/detectors/blocking_io_static.py"
+    markers = [
+        detector,
+        root / "backend/pyproject.toml",
+        root / "backend/app/gateway/app.py",
+        root / "backend/packages/harness/deerflow/__init__.py",
+        root / "backend/scripts/secure_sqlite_backup.py",
+    ]
+    for marker in markers:
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.touch()
+    (tmp_path / ".git").mkdir()
+    assert resolve_repo_root(detector, allow_archive=True) == root
+    with pytest.raises(RuntimeError, match=r"\.git"):
+        resolve_repo_root(detector)
+    markers[-1].unlink()
+    with pytest.raises(RuntimeError, match=r"\.git"):
+        resolve_repo_root(detector, allow_archive=True)
