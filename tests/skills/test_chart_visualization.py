@@ -100,8 +100,11 @@ def _chart_type_map():
 def test_generate_spreadsheet_is_mapped_and_prints_url(tmp_path):
     chart_types = _chart_type_map()
     skill = SKILL.read_text(encoding="utf-8-sig")
-    assert "26 available options" in skill
+    # 逐项核对工具映射、技能正文和参数说明，避免文案翻译后误报或漏列工具。
     assert len(chart_types) == 26
+    assert set(chart_types) == {path.stem for path in (SKILL.parent / "references").glob("generate_*.md")}
+    for name in chart_types:
+        assert f"`{name}`" in skill
     assert chart_types["generate_spreadsheet"] == "spreadsheet"
 
     spec = {

@@ -9,12 +9,12 @@ file and the code disagree, fix one of them in the same change.
 
 The app has four surfaces that share one token set:
 
-| Surface            | Routes                             | Character                                                                          |
-| ------------------ | ---------------------------------- | ---------------------------------------------------------------------------------- |
-| Workspace (app UI) | `/workspace/*`, `/login`, `/setup` | Dense, calm, task-focused. Most UI work happens here.                              |
-| Administration     | `/workspace/admin` and child routes | Full-window layout with top navigation. Business trees collapse independently.      |
-| Docs               | `/[lang]/docs/*` (Nextra 4)        | Reading-first. Nextra theme with the landing `Header` in place of Nextra's navbar. |
-| Landing and blog   | `/`, `/blog/*`                     | Brand-forward. The only place decorative effects are allowed.                      |
+| Surface            | Routes                              | Character                                                                          |
+| ------------------ | ----------------------------------- | ---------------------------------------------------------------------------------- |
+| Workspace (app UI) | `/workspace/*`, `/login`, `/setup`  | Dense, calm, task-focused. Most UI work happens here.                              |
+| Administration     | `/workspace/admin` and child routes | Full-window layout with top navigation. Business trees collapse independently.     |
+| Docs               | `/[lang]/docs/*` (Nextra 4)         | Reading-first. Nextra theme with the landing `Header` in place of Nextra's navbar. |
+| Landing and blog   | `/`, `/blog/*`                      | Brand-forward. The only place decorative effects are allowed.                      |
 
 ### 管理后台
 
