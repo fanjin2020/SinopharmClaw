@@ -1897,6 +1897,7 @@ async def start_run(
         # 在知识范围、数据库读取器和历史权限快照确定前，统一决定本轮使用的智能体。
         preferences = await _load_browser_run_preferences(request, user)
         dispatch_choice = None
+        skill_plan = None
         if (
             user is not None
             and getattr(request.state, "auth_source", None) == AUTH_SOURCE_SESSION
@@ -1912,7 +1913,23 @@ async def start_run(
 
             locked = scope_assistant_id if scope_assistant_id != _DEFAULT_ASSISTANT_ID else ""
             dispatch_choice = await admit(request, current_human_message, thread_id, locked, preferences=preferences)
-            if preferences is not None and dispatch_choice and dispatch_choice.state in {"ambiguous", "multi_task", "skill_ambiguous"}:
+            if dispatch_choice and (dispatch_choice.skill or "").startswith("studio-"):
+                from app.gateway.skill_studio.execution import prepare as prepare_studio
+
+                if dispatch_choice.compose or dispatch_choice.state != "skill":
+                    raise HTTPException(409, "业务技能需要单独执行，请在工坊中确认目标。")
+                skill_plan = await prepare_studio(dispatch_choice, str(user.id), thread_id, current_human_message)
+            if dispatch_choice and dispatch_choice.compose and preferences is not None and body.assistant_id in (None, _DEFAULT_ASSISTANT_ID):
+                from app.gateway.dispatching.composition import prepare
+
+                try:
+                    async with asyncio.timeout(8):
+                        skill_plan = await prepare(dispatch_choice, str(user.id), thread_id, preferences)
+                    dispatch_choice.reference = skill_plan.bindings[0][0]
+                except (ValueError, PermissionError, HTTPException, TimeoutError, OSError):
+                    # 任何一个步骤不可用，都保留澄清流程，不退化成单一应用的部分查询。
+                    dispatch_choice.compose = False
+            if skill_plan is None and preferences is not None and dispatch_choice and dispatch_choice.state in {"ambiguous", "multi_task", "skill_ambiguous", "cancelled", "clarify"}:
                 from deerflow.config.browser_run_preferences import DispatchPreferences
 
                 preferences = DispatchPreferences(**preferences.model_dump(), clarify=dispatch_choice.state)
@@ -1986,9 +2003,13 @@ async def start_run(
 
             # 关闭查询工具后仍须核对旧业务会话，防止历史上下文被继续利用。
             await authorize_history(thread_id, str(data_actor.id))
-            if getattr(agent_config, "database_source_ids", None) and getattr(getattr(agent_config, "database_capabilities", None), "data_query", True):
+            if skill_plan is not None or getattr(agent_config, "database_source_ids", None) and getattr(getattr(agent_config, "database_capabilities", None), "data_query", True):
                 guarded_actor = str(data_actor.id)
                 reader = _prepare_hr_database_reader(scope_assistant_id, guarded_actor, thread_id)
+                if skill_plan is not None:
+                    if not agent_config or skill_plan.bindings[0][0] != scope_assistant_id or getattr(agent_config, "_application_id", None) != skill_plan.bindings[0][1]:
+                        raise HTTPException(409, "组合计划的主应用已变化，请重新提问")
+                    reader.skill_plan = skill_plan
                 if dispatch_choice and dispatch_choice.agent:
                     if dispatch_choice.app != getattr(agent_config, "_application_id", None):
                         raise HTTPException(409, "智能体所属应用发生变化，请重新提问")
@@ -2295,7 +2316,17 @@ async def start_run(
                     if guarded_actor:
                         from app.gateway.organization.result_scope import freeze
 
-                        await freeze(record.run_id, thread_id, guarded_actor, scope_assistant_id, getattr(agent_config, "_application_id", None), config=agent_config, skill=getattr(dispatch_choice, "skill", None))
+                        await freeze(
+                            record.run_id,
+                            thread_id,
+                            guarded_actor,
+                            scope_assistant_id,
+                            getattr(agent_config, "_application_id", None),
+                            config=agent_config,
+                            skill=skill_plan.bindings[0][2] if skill_plan else getattr(dispatch_choice, "skill", None),
+                            bindings=skill_plan.bindings[1:] if skill_plan else (),
+                            studio=getattr(skill_plan, "studio", None),
+                        )
                         # 仅在授权快照成功写入后绑定本轮编号，避免并发会话串用客户端上下文。
                         run_ctx.hr_database_reader.run_id = record.run_id
                     if dispatch_choice and dispatch_choice.tracked:

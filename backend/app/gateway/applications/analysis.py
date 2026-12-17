@@ -70,6 +70,17 @@ def statement(row, m, period, group, dim, scope, schema):
     if system and "personnel_records" in metadata.tables:
         person = metadata.tables["personnel_records"].c.psncode
         sample = sa.func.count(sa.distinct(person if op == "记录数" else sa.case((key.is_not(None), person))))
+    if person_key := row.get("studio_person_key"):
+        person = main.c[person_key]
+        minimum = max(minimum, row.get("minimum_people", 1), fields[person_key].get("minimum", 1))
+        # 不完整的人员键不得用于证明人群规模，也不能让无键金额混入已披露的合计。
+        valid = sa.and_(person.is_not(None), sa.func.trim(sa.cast(person, sa.String)) != "")
+        stmt = stmt.having(sa.func.count(sa.case((valid, 1))) == sa.func.count())
+        sample = sa.func.count(sa.distinct(person if op == "记录数" else sa.case((key.is_not(None), person))))
+    elif row.get("minimum_people", 1) > 1:
+        if not system or "personnel_records" not in metadata.tables:
+            raise ValueError("缺少可核验的人员键")
+        minimum = max(minimum, row["minimum_people"])
     stmt = stmt.having(sample >= minimum)
     cents = salary and op in ("合计", "平均值", "最大值", "最小值")
     return stmt.limit(10001), cents

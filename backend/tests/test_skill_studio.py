@@ -1,0 +1,422 @@
+"""工坊沿用已审核的业务目录，以本次调用人的角色和公司重新取数。"""
+
+import pytest
+import test_intelligence_suite as fixtures
+from fastapi import HTTPException
+
+from app.gateway.applications import federation
+from app.gateway.skill_studio import access, assets, workflow
+from app.gateway.skill_studio.contracts import Asset, Blueprint, Trial
+from deerflow.persistence.applications import app_users
+
+hr_data = fixtures.hr_data
+
+
+async def setup(data, monkeypatch):
+    uid, app, other, sid, sf, rule, _ = await fixtures.prepare(data, monkeypatch)
+    monkeypatch.setenv("SC_ROUTER_INTERNAL_API_IDS", sid)
+    joint = await federation.save(app, rule)
+    await federation.publish(app, joint["id"], joint["revision"])
+    ordinary = await assets.register("admin", app, Asset(name="月销售", meaning="当期确认营业额", source_id=rule.parts[0].source_id, metric="营业额"))
+    ratio = await assets.register("admin", app, Asset(name="单均收入", meaning="确认收入除以有效订单", joint_id=joint["id"]))
+    await access.grant("admin", app, rule.roles[0], ["author"])
+    body = Blueprint(title="月度经营分析", purpose="同时核对销售与单均收入", steps=[{"asset_id": i["id"], "version": 1} for i in (ordinary, ratio)])
+    return uid, app, other, sf, body
+
+
+@pytest.mark.asyncio
+async def test_joint_as_actor_and_revocation(hr_data, monkeypatch):
+    uid, app, other, sf, body = await setup(hr_data, monkeypatch)
+    result = await assets.run(uid, app, body, Trial(month="2026-01"))
+    assert [c["value"] for c in result["cells"]] == ["80", "20"]
+    assert "7000" not in str(result) and "9000" not in str(result)
+    assert not result["export_allowed"]
+    async with sf.begin() as db:
+        await db.execute(app_users.delete().where(app_users.c.app_id == other, app_users.c.user_id == uid))
+    with pytest.raises(HTTPException):
+        await assets.run(uid, app, body, Trial(month="2026-01"))
+
+
+@pytest.mark.asyncio
+async def test_draft_is_private_and_revision_is_immutable(hr_data, monkeypatch):
+    uid, app, _, _, body = await setup(hr_data, monkeypatch)
+    draft = await workflow.save(uid, app, body)
+    await workflow.save(uid, app, body.model_copy(update={"title": "销售简报"}), draft["id"], 1)
+    with pytest.raises(HTTPException) as exc:
+        await workflow.save(uid, app, body, draft["id"], 1)
+    assert exc.value.status_code == 409
+    with pytest.raises(HTTPException):
+        await workflow.load("outsider", app, draft["id"], 1)
+    assert (await workflow.load(uid, app, draft["id"], 1))["body"]["title"] == body.title
+
+
+@pytest.mark.asyncio
+async def test_review_scope_and_rollback(hr_data, monkeypatch):
+    from app.gateway.skill_studio import release
+    from app.gateway.skill_studio.contracts import Apply, Case, Decision
+    from deerflow.persistence.agents.model import AgentRow
+    from deerflow.persistence.applications import app_agents
+
+    uid, app, _, sf, body = await setup(hr_data, monkeypatch)
+    async with sf.begin() as db:
+        db.add(AgentRow(id="selling", user_id=uid, name="selling", config={}))
+        await db.flush()
+        await db.execute(app_agents.insert().values(agent_id="selling", app_id=app, all_members=False))
+    body = body.model_copy(update={"cases": [Case(month="2026-01")], "questions": ["统计月度经营分析报告"]})
+    draft = await workflow.save(uid, app, body)
+    key = draft["id"]
+    request = Apply(revision=1, agent_id="selling", ticket="once", automatic=True)
+    with pytest.raises(HTTPException):
+        await release.submit(uid, app, key, request)
+    await workflow.test(uid, app, key, 1, Trial(month="2026-01"))
+
+    async def unavailable(*args):
+        raise TimeoutError
+
+    monkeypatch.setattr(release.CandidateScanner, "scan", unavailable)
+    with pytest.raises(HTTPException) as scan_error:
+        await release.submit(uid, app, key, request)
+    assert scan_error.value.status_code == 503
+
+    async def verified(*args):
+        return "policy"
+
+    monkeypatch.setattr(release, "scan", verified)
+    ticket = await release.submit(uid, app, key, request)
+    assert (await release.submit(uid, app, key, request))["id"] == ticket["id"]
+
+    async def act(action, epoch=0, who="operator"):
+        return await release.decide(who, app, ticket["id"], Decision(action=action, epoch=epoch, reason="核验通过"), admin=True)
+
+    with pytest.raises(HTTPException):
+        await act("approve", who=uid)
+    await act("approve")
+    await act("publish")
+    import sqlalchemy as sa
+
+    from app.gateway.skill_studio import execution
+    from deerflow.persistence.intelligence_router import samples
+
+    async with sf.begin() as db:
+        routed = await execution.catalog(db, uid, [app], automatic=True)
+        assert [r["id"] for r in routed] == [key]
+        assert list(await db.scalars(sa.select(samples.c.approved).where(samples.c.skill == release.name(key)))) == [False]
+    assert (await release.bound(uid, app, "selling", key))["body"]["title"] == body.title
+    await act("disable", 1)
+    with pytest.raises(HTTPException):
+        await release.bound(uid, app, "selling", key)
+    await act("rollback", 2)
+    async with sf.begin() as db:
+        await db.execute(app_agents.update().where(app_agents.c.agent_id == "selling").values(all_members=True))
+    with pytest.raises(HTTPException):
+        await release.bound(uid, app, "selling", key)
+
+
+@pytest.mark.asyncio
+async def test_preview_never_reads_and_unauthorized_union_fails(hr_data, monkeypatch):
+    from app.gateway.applications import analysis
+
+    uid, app, _, _, body = await setup(hr_data, monkeypatch)
+
+    async def forbidden(*args, **kwargs):
+        pytest.fail("此路径不得连接业务数据库或接口")
+
+    monkeypatch.setattr(analysis, "collect", forbidden)
+    view = await assets.run(uid, app, body, Trial(month="2026-01", mode="synthetic", perspective="group"))
+    assert view["cells"][0]["state"] == "sample" and not view["export_allowed"]
+    with pytest.raises(HTTPException):
+        await assets.run(uid, app, body, Trial(month="2026-01", companies=["61003", "61001"]))
+    with pytest.raises(HTTPException):
+        await assets.run(uid, app, body, Trial(month="2026-01"), export=True)
+
+
+def test_strict_evidence_and_incomplete_period():
+    from app.gateway.skill_studio.execution import parameters
+    from deerflow.tools.skill_plan import matches_studio
+
+    cells = [dict(id="s1.1", label="收入", group="甲", value="20", unit="元", period="2026-01", state="value")]
+    assert matches_studio(cells, "[s1.1] 2026-01 收入 甲 20元")
+    assert not matches_studio(cells, "[s1.1] 2026-01 收入 乙 20元")
+    assert not matches_studio(cells, "[s1.1] 2026-01 收入 甲 20人")
+    assert parameters("2026年1月 月度报告", ["月度报告"]).month == "2026-01"
+    for text in ["月度报告", "2026年1月 按性别 月度报告", "2026年1月和2月 月度报告"]:
+        with pytest.raises(HTTPException):
+            parameters(text, ["月度报告"])
+
+
+@pytest.mark.asyncio
+async def test_export_and_interview(hr_data, monkeypatch):
+    from app.gateway.skill_studio import authoring, delivery
+    from app.gateway.skill_studio.contracts import Interview
+
+    uid, app, _, _, body = await setup(hr_data, monkeypatch)
+    answer = await authoring.interview(uid, app, Interview(message="帮我按公司看月销售，柱状图"))
+    assert answer["proposal"]["steps"][0]["group"] == "公司"
+    single = body.model_copy(update={"steps": body.steps[:1]})
+    result = await assets.run(uid, app, single, Trial(month="2026-01"))
+    for kind, header in [("docx", b"PK"), ("pdf", b"%PDF"), ("xlsx", b"PK")]:
+        assert delivery.render(single, 1, result, kind).startswith(header)
+
+
+@pytest.mark.asyncio
+async def test_http_directory_privacy_and_export_proof(hr_data, monkeypatch):
+    from fastapi import FastAPI, Request
+    from httpx import ASGITransport, AsyncClient
+
+    from app.gateway.auth_disabled import AUTH_SOURCE_SESSION
+    from app.gateway.routers import skill_studio
+
+    uid, app, _, _, body = await setup(hr_data, monkeypatch)
+    site = FastAPI()
+    site.include_router(skill_studio.router)
+
+    @site.middleware("http")
+    async def authenticate(request: Request, call_next):
+        request.state.user = hr_data[0][request.headers.get("x-role", "branch")]
+        request.state.auth_source = AUTH_SOURCE_SESSION
+        return await call_next(request)
+
+    root = "/api/v1/skill-studio"
+    async with AsyncClient(transport=ASGITransport(app=site), base_url="http://test") as client:
+        result = await client.get(root)
+        assert app in {a["id"] for a in result.json()["apps"]}
+        result = await client.get(root + "/" + app)
+        assert result.status_code == 200 and "no-store" in result.headers["cache-control"]
+        assert len(result.json()["assets"]) == 2 and "source_id" not in result.text
+        assert (await client.get(root + "/" + app + "/registry")).status_code == 403
+        assert (await client.get(root + "/" + app + "/registry", headers={"x-role": "admin"})).status_code == 200
+        save = await client.post(root + "/" + app + "/drafts", json={"body": body.model_dump()})
+        assert save.status_code == 200
+        url = root + "/" + app + "/drafts/" + save.json()["id"] + "/1"
+        bad = await client.post(url + "/test", json={"month": "2026-01", "user_id": "admin"})
+        assert bad.status_code == 422
+        ok = await client.post(url + "/test", json={"month": "2026-01"})
+        assert ok.status_code == 200
+        assert (await client.post(url + "/download", json={"trial": {"month": "2026-01"}, "proof": ok.json()["proof"], "format": "xlsx"})).status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_same_snapshot_two_recipients_and_disclosure_limit(hr_data, monkeypatch):
+    from datetime import date
+    from uuid import uuid4
+
+    import sqlalchemy as sa
+
+    from app.gateway.applications import service
+    from app.gateway.applications.contracts import Knowledge
+    from deerflow.persistence.applications import app_users
+    from deerflow.persistence.organization.model import OrganizationUnitRow
+    from deerflow.persistence.organization.personnel import personnel_records
+
+    users, units, sf = hr_data
+    uid, app, sid, _, _ = await fixtures.base.prepare_app(hr_data)
+    admin = str(users["admin"].id)
+    target = str(uuid4())
+    async with sf.begin() as db:
+        await db.execute(app_users.insert().values(app_id=app, user_id=admin))
+        await db.execute(sa.insert(OrganizationUnitRow).values(id=target, code="R2", name="第二部门", kind="department", parent_id=units["61003"], company_id=units["61003"], active=True))
+        deps = {code: await db.scalar(sa.select(OrganizationUnitRow.id).where(OrganizationUnitRow.company_id == units[code], OrganizationUnitRow.code == "HR")) for code in ("61003", "61004")}
+        # 已有 A、B 各一人。D 在 9 月转出、E 在 9 月离职，两人都不能进入 11 月主职快照。
+        await db.execute(
+            personnel_records.insert(),
+            [
+                dict(
+                    psncode="T" + str(i),
+                    psnname="合成员工",
+                    begindate=date(2026, 1, 1),
+                    company_unit_id=units[c],
+                    department_unit_id=department,
+                    ismainjob="主职",
+                    effstatus="有效",
+                    trnsevent="1",
+                    birthdate=date(1990, 1, 1),
+                    education="本科",
+                    sex="男",
+                    isjw=0,
+                )
+                for i, (c, department) in enumerate([("61003", deps["61003"])] * 11 + [("61003", target)] * 8 + [("61004", deps["61004"])] * 14)
+            ],
+        )
+    draft = await service.learn(app, sid)
+    for col in ["department_unit_id", "begindate", "psncode"]:
+        draft["tables"]["personnel_records"]["fields"][col]["enabled"] = True
+    rule = dict(name="月末主职数", table="personnel_records", field="psncode", operation="去重数", time_key="begindate", time_mode="期末在职", unit="人")
+    await service.publish(app, sid, Knowledge(**{k: draft[k] for k in ("tables", "relations", "revision")}, metrics=[rule]))
+    await fixtures.fixtures.grant_resources(sf, app, sid, [uid, admin], ["personnel_records"])
+
+    async def figure(minimum):
+        return await assets.register(admin, app, Asset(name="月末人数", meaning="月末在职主职", source_id=sid, metric="月末主职数", minimum_people=minimum, groups=["公司", "department_unit_id"]))
+
+    a = await figure(5)
+
+    async def values(who, asset, group=""):
+        body = Blueprint(title="报告", purpose="月末人员", steps=[dict(asset_id=asset["id"], version=1, group=group)])
+        result = await assets.run(who, app, body, Trial(month="2026-11"))
+        return {c["group"]: c["value"] for c in result["cells"]}
+
+    assert await values(uid, a) == {"": "20"}
+    assert await values(admin, a) == {"": "35"}
+    assert await values(uid, a, "department_unit_id") == {deps["61003"]: "12", target: "8"}
+    assert await values(uid, await figure(9), "department_unit_id") == {deps["61003"]: "12"}
+
+
+@pytest.mark.asyncio
+async def test_bound_chat_receipt_and_history_clearance(hr_data, monkeypatch):
+    from types import SimpleNamespace
+
+    from langchain_core.messages import HumanMessage
+
+    from app.gateway import services
+    from app.gateway.organization import result_scope
+    from app.gateway.skill_studio import execution, release
+    from app.gateway.skill_studio.contracts import Apply, Case, Decision
+    from deerflow.persistence.agents.base import parse_agent_config
+    from deerflow.persistence.agents.model import AgentRow
+    from deerflow.persistence.applications import app_agents
+    from deerflow.tools.skill_plan import PlanQuery
+
+    uid, app, _, sf, body = await setup(hr_data, monkeypatch)
+    async with sf.begin() as db:
+        db.add(AgentRow(id="manual", name="report", user_id=str(hr_data[0]["admin"].id), config={}))
+        await db.flush()
+        await db.execute(app_agents.insert().values(agent_id="manual", app_id=app, all_members=True))
+    body = body.model_copy(update={"steps": body.steps[:1], "cases": [Case(month="2026-01")]})
+    draft = await workflow.save(uid, app, body)
+    key = draft["id"]
+    await workflow.test(uid, app, key, 1, Trial(month="2026-01"))
+
+    async def verified(*args):
+        return "policy"
+
+    monkeypatch.setattr(release, "scan", verified)
+    ticket = await release.submit(uid, app, key, Apply(revision=1, agent_id="manual", ticket="onetime"))
+
+    async def act(op, epoch=0):
+        await release.decide("operator", app, ticket["id"], Decision(action=op, reason="审核测试", epoch=epoch), admin=True)
+
+    await act("approve")
+    await act("publish")
+    request = SimpleNamespace(state=SimpleNamespace(user=hr_data[0]["branch"]))
+    msg = HumanMessage(content="/studio-" + key + " 2026-01")
+    choice = await execution.manual(request, msg.content, "")
+    assert choice.reference == "assigned-agent-manual"
+    plan = await execution.prepare(choice, uid, "thread", msg)
+    config = parse_agent_config({}, "report")
+    config._application_id = app
+
+    async def resolve(**kwargs):
+        return config
+
+    monkeypatch.setattr(services, "_load_scope_agent_config", resolve)
+    await result_scope.freeze("run", "thread", uid, choice.reference, app, config=config, studio=plan.studio)
+    receipt = await plan.query([PlanQuery(action="metric", step_id="s1")], "run")
+    assert '"80"' in receipt and await plan.verify(receipt)
+    assert not await plan.verify(receipt + " ")
+    await act("disable", 1)
+    assert not await plan.verify(receipt)
+    with pytest.raises(HTTPException):
+        await result_scope.authorize_history("thread", uid, required=True)
+
+
+def test_api_disclosure_counts_different_people_only():
+    from app.gateway.applications import api_metrics, periods
+    from app.gateway.applications.contracts import Metric
+
+    fields = {"balance": {"numeric": True, "type": "INTEGER"}, "month": {"numeric": True, "type": "INTEGER"}, "person": {"numeric": False, "type": "TEXT"}}
+    row = {"published": {"tables": {"rows": {"fields": fields}}}, "minimum_people": 5, "studio_person_key": "person"}
+    metric = Metric(name="期末余额", field="balance", table="rows", time_key="month", unit="天")
+
+    def totals(people):
+        rows = [("61003", {"month": 202601, "balance": 1, "person": p}) for p in people]
+        return api_metrics.aggregate(rows, row, metric, periods.parse("202601"), "公司", None)
+
+    assert totals("AAAAAA") == {}
+    assert totals("ABCD") == {}
+    assert totals("ABCDE") == {"61003": 5}
+    with pytest.raises(ValueError):
+        totals(["A", "B", "C", "D", "E", None])
+
+
+@pytest.mark.asyncio
+async def test_reference_stops_before_data_read(hr_data, monkeypatch):
+    from app.gateway.applications import analysis
+    from app.gateway.skill_studio import delivery
+    from app.gateway.skill_studio.contracts import Reference
+
+    uid, app, _, _, body = await setup(hr_data, monkeypatch)
+    ref = Reference(dataset="rules", document="leave", edition="年假制度", valid_from="2026-01", valid_until="2026-05", companies=["61001"])
+    await delivery.register("admin", app, ref, True)
+
+    async def forbidden(*args, **kwargs):
+        pytest.fail("公司或月份不适用时不能调用知识服务和业务源")
+
+    monkeypatch.setattr(analysis, "collect", forbidden)
+    monkeypatch.setattr(delivery, "lookup", forbidden)
+    for month in ("2026-01", "2026-06"):
+        with pytest.raises(HTTPException):
+            await assets.run(uid, app, body.model_copy(update={"references": [ref]}), Trial(month=month))
+
+
+@pytest.mark.asyncio
+async def test_0067_upgrade_downgrade_and_reapply(tmp_path):
+    import asyncio
+
+    import sqlalchemy as sa
+    from alembic import command
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    from deerflow.persistence import bootstrap
+    from deerflow.persistence.studio import TABLES
+
+    engine = create_async_engine("sqlite+aiosqlite:///" + (tmp_path / "studio.db").as_posix())
+
+    async def inspect():
+        async with engine.connect() as conn:
+            return set(await conn.run_sync(lambda c: sa.inspect(c).get_table_names()))
+
+    try:
+        cfg = bootstrap._get_alembic_config(engine)
+        await asyncio.to_thread(bootstrap._upgrade, cfg, "0066_dispatch_review")
+        before = await inspect()
+        await asyncio.to_thread(bootstrap._upgrade, cfg, "0067_skill_studio")
+        assert (await inspect()) - before == {t.name for t in TABLES}
+        await asyncio.to_thread(command.downgrade, cfg, "0066_dispatch_review")
+        assert await inspect() == before
+        await asyncio.to_thread(bootstrap._upgrade, cfg, "head")
+        assert (await inspect()) - before == {t.name for t in TABLES}
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_download_rechecks_scope_and_retains_charts(hr_data, monkeypatch):
+    import io
+
+    import sqlalchemy as sa
+    from openpyxl import load_workbook
+
+    from app.gateway.skill_studio import delivery
+    from app.gateway.skill_studio.contracts import Download, Step
+    from deerflow.persistence.governance import fields
+
+    uid, app, sid, sf, _ = await fixtures.base.prepare_app(hr_data)
+    await fixtures.fixtures.grant_resources(sf, app, sid, [uid], ["personnel_records"])
+    async with sf.begin() as db:
+        grants = (await db.execute(sa.select(fields).where(fields.c.source_id == sid))).mappings().one()
+        await db.execute(fields.update().where(fields.c.source_id == sid).values(permissions={k: [*v, "export"] for k, v in grants["permissions"].items()}))
+    item = await assets.register("admin", app, Asset(name="销售", meaning="月销售", source_id=sid, metric="营业额", allow_export=True))
+    body = Blueprint(title="销售分析", purpose="按公司分析", steps=[Step(asset_id=item["id"], version=1, group="公司", chart="bar")])
+    trial = Trial(month="2026-01")
+
+    async def refresh():
+        return await assets.run(uid, app, body, trial, export=True)
+
+    result = await refresh()
+    request = Download(trial=trial, format="xlsx", proof=result["proof"])
+    reply = await delivery.download(uid, app, item["id"], 1, body, request, refresh)
+    book = load_workbook(io.BytesIO(reply.body))
+    assert any(sheet._charts for sheet in book)
+    async with sf.begin() as db:
+        await db.execute(fields.delete().where(fields.c.source_id == sid))
+    with pytest.raises(HTTPException):
+        await delivery.download(uid, app, item["id"], 1, body, request, refresh)

@@ -16,7 +16,7 @@ from fastapi import Request, Response
 from pydantic import BaseModel, Field, ValidationError
 
 from app.gateway.auth.config import get_auth_config
-from app.gateway.csrf_middleware import is_secure_request
+from app.gateway.csrf_middleware import secure_cookie_required
 
 OIDC_STATE_COOKIE_PREFIX = "sc_oidc_state_"
 # 兼容旧 Cookie 名称。签名上下文变更前已发起的登录需重新发起。
@@ -102,7 +102,7 @@ def _cookie_name(provider: str) -> str:
 def set_state_cookie(response: Response, request: Request, payload: OIDCStatePayload) -> None:
     """Set the signed OIDC state cookie on the response."""
     signed = _sign_state_payload(payload)
-    is_https = is_secure_request(request)
+    is_https = secure_cookie_required(request)
     response.set_cookie(
         key=_cookie_name(payload.provider),
         value=signed,
@@ -124,7 +124,7 @@ def get_state_cookie(request: Request, provider: str) -> OIDCStatePayload | None
 
 def delete_state_cookie(response: Response, request: Request, provider: str) -> None:
     """Delete the OIDC state cookie."""
-    is_https = is_secure_request(request)
+    is_https = secure_cookie_required(request)
     names = [_cookie_name(provider)]
     legacy = _LEGACY_STATE_COOKIE_PREFIX + provider
     if legacy in request.cookies:

@@ -244,6 +244,30 @@ export function ApiMapping({ source }: { source?: Source }) {
           />
         </label>
         <label>
+          分页记录唯一键
+          <Input
+            name="record_keys"
+            placeholder="默认 id，组合键如 order_id,line_id"
+            defaultValue={source?.record_keys?.join(",")}
+          />
+        </label>
+        <label>
+          响应页码字段
+          <Input
+            name="page_field"
+            placeholder="如 data.page，选填"
+            defaultValue={source?.page_field}
+          />
+        </label>
+        <label>
+          响应快照字段
+          <Input
+            name="snapshot_field"
+            placeholder="如 data.snapshot，选填"
+            defaultValue={source?.snapshot_field}
+          />
+        </label>
+        <label>
           OAuth 客户端标识
           <Input
             autoComplete="off"

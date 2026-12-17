@@ -438,6 +438,8 @@ def test_release_gate():
     services["gateway"]["deploy"] = {"replicas": 2}
     assert any("副本" in s for s in verify(project))
     services["gateway"]["environment"]["DEER_FLOW_MULTI_INSTANCE"] = "1"
+    assert any("AUTH_JWT_SECRET" in error for error in verify(project))
+    services["gateway"]["environment"]["AUTH_JWT_SECRET"] = "synthetic-release-fixture"
     assert not verify(project)
     services["frontend"]["user"] = "0:0"
     services["gateway"]["environment"]["GATEWAY_ENABLE_DOCS"] = "true"

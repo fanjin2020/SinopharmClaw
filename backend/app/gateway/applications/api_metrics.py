@@ -39,6 +39,14 @@ def aggregate(records, row, metric, period, group, dim):
     if period.start:
         used.add(metric.time_key)
     minimum = max(fields[k].get("minimum", 1) for k in used)
+    # 工坊可明确指定受审人员键。行数和员工人数不能互相替代，缺失键必须拒绝。
+    person = row.get("studio_person_key")
+    if row.get("minimum_people", 1) > 1 and not person:
+        raise ValueError("缺少人员去重键")
+    if person:
+        used.add(person)
+        minimum = max(minimum, row.get("minimum_people", 1), fields[person].get("minimum", 1))
+    subjects = defaultdict(set)
     groups = defaultdict(list)
     for company, entry in records:
         for key in used:
@@ -55,10 +63,15 @@ def aggregate(records, row, metric, period, group, dim):
             continue
         k = company if group == "公司" else entry[dim[1]] if dim else ""
         if metric.operation == "记录数" or entry[metric.field] is not None:
+            if person:
+                identity = entry[person]
+                if isinstance(identity, bool) or not isinstance(identity, (str, int)) or not str(identity).strip():
+                    raise ValueError("接口人员键缺失或无效")
+                subjects[k].add(str(identity).strip())
             groups[k].append(entry[metric.field])
     result = {}
     for k, values in groups.items():
-        if len(values) < minimum:
+        if (len(subjects[k]) if person else len(values)) < minimum:
             continue
         op = metric.operation
         if op == "合计":

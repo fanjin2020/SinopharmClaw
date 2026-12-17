@@ -10,6 +10,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
 from app.data_targets import target_policy
+from app.production_policy import violations
 
 
 def _production_services(name, service, env):
@@ -126,6 +127,7 @@ def verify(config):
                     name + " 需要非 root 数字账号、移除额外能力并禁止获取新权限"
                 )
         if name == "gateway":
+            errors.extend(violations(env))
             if (
                 str(env.get("GATEWAY_ENABLE_DOCS", "false")).lower() != "false"
                 or env.get("DEER_FLOW_AUTH_DISABLED") == "1"

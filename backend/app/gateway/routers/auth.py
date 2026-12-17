@@ -37,7 +37,7 @@ from app.gateway.auth.session_cookie import ACCESS_TOKEN_COOKIE_NAME, SESSION_PE
 from app.gateway.auth.session_cookie_state import SKIP_AUTH_CSRF_COOKIE_STATE_ATTR
 from app.gateway.auth.user_provisioning import get_or_provision_oidc_user
 from app.gateway.auth_disabled import is_explicit_production_environment
-from app.gateway.csrf_middleware import CSRF_COOKIE_NAME, _request_origin, auth_csrf_cookie_settings, generate_csrf_token, is_secure_request
+from app.gateway.csrf_middleware import CSRF_COOKIE_NAME, _request_origin, auth_csrf_cookie_settings, generate_csrf_token, secure_cookie_required
 from app.gateway.deps import get_current_user_from_request, get_local_provider
 from app.gateway.sensitive_input import SensitiveInputRoute
 from app.gateway.utils import constant_time_equals
@@ -487,7 +487,7 @@ async def register(request: Request, response: Response, body: RegisterRequest):
 @router.post("/logout", response_model=MessageResponse)
 async def logout(request: Request, response: Response):
     """Logout current user by clearing the cookie."""
-    is_https = is_secure_request(request)
+    is_https = secure_cookie_required(request)
     response.delete_cookie(key=ACCESS_TOKEN_COOKIE_NAME, secure=is_https, samesite="lax")
     response.delete_cookie(key=CSRF_COOKIE_NAME, secure=is_https, samesite="strict")
     response.delete_cookie(key=SESSION_PERSISTENCE_COOKIE_NAME, secure=is_https, samesite="lax")

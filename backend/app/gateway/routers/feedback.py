@@ -12,6 +12,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from app.enterprise.router_v3.reward_scorer import sync_vote
 from app.gateway.authz import require_permission
 from app.gateway.deps import get_current_user, get_feedback_repo, get_run_store
 from deerflow.utils.thread_id import ThreadId
@@ -81,13 +82,15 @@ async def upsert_feedback(
         raise HTTPException(status_code=404, detail=f"Run {run_id} not found in thread {thread_id}")
 
     feedback_repo = get_feedback_repo(request)
-    return await feedback_repo.upsert(
+    feedback = await feedback_repo.upsert(
         run_id=run_id,
         thread_id=thread_id,
         rating=body.rating,
         user_id=user_id,
         comment=body.comment,
     )
+    await sync_vote(user_id, run_id, body.rating)
+    return feedback
 
 
 @router.delete("/{thread_id}/runs/{run_id}/feedback")
@@ -107,6 +110,7 @@ async def delete_run_feedback(
     )
     if not deleted:
         raise HTTPException(status_code=404, detail="No feedback found for this run")
+    await sync_vote(user_id, run_id, None)
     return {"success": True}
 
 
@@ -133,7 +137,7 @@ async def create_feedback(
         raise HTTPException(status_code=404, detail=f"Run {run_id} not found in thread {thread_id}")
 
     feedback_repo = get_feedback_repo(request)
-    return await feedback_repo.create(
+    feedback = await feedback_repo.create(
         run_id=run_id,
         thread_id=thread_id,
         rating=body.rating,
@@ -141,6 +145,8 @@ async def create_feedback(
         message_id=body.message_id,
         comment=body.comment,
     )
+    await sync_vote(user_id, run_id, body.rating)
+    return feedback
 
 
 @router.get("/{thread_id}/runs/{run_id}/feedback", response_model=list[FeedbackResponse])
@@ -186,4 +192,5 @@ async def delete_feedback(
     deleted = await feedback_repo.delete(feedback_id)
     if not deleted:
         raise HTTPException(status_code=404, detail=f"Feedback {feedback_id} not found")
+    await sync_vote(existing.get("user_id"), run_id, None)
     return {"success": True}

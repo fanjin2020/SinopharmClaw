@@ -115,7 +115,15 @@ async def _check_history(thread_id, uid, *, run_id, required, export):
         used_apps = set()
         used_sources = set()
         complete = True
+        # 一个运行只保存一条记录。组合查询的每个智能体与技能都必须通过历史复核。
+        expanded = []
         for row in rows:
+            saved = dict(row["scope"])
+            additional = saved.pop("bindings", [])
+            expanded.append({**row, "scope": saved})
+            for extra in additional:
+                expanded.append({**row, "app_id": extra["app_id"], "agent": extra["agent"], "scope": extra["scope"]})
+        for row in expanded:
             if not uid or row["user_id"] != str(uid) or not row["app_id"] or row["scope"].get("legacy"):
                 raise denied()
             aid = row["app_id"]
@@ -140,6 +148,17 @@ async def _check_history(thread_id, uid, *, run_id, required, export):
             if "agent_scope" in saved and saved.pop("agent_scope") != agent_scope(config):
                 raise denied()
             # 技能所有者控制启停，调用人的授权决定能否使用。每次读历史都重新核验。
+            studio = saved.pop("studio", None)
+            if studio:
+                from app.gateway.skill_studio import delivery, release
+                from app.gateway.skill_studio.contracts import Blueprint
+
+                if export:
+                    raise denied()
+                item = await release.resolve(db, str(uid), aid, studio["agent"], studio["key"])
+                if item["stamp"] != studio["stamp"]:
+                    raise denied()
+                await delivery.check(db, aid, Blueprint.model_validate(item["body"]), studio["month"])
             skill = saved.pop("selected_skill", None)
             if skill:
                 from app.gateway.dispatching.runtime import enabled_skills
@@ -163,8 +182,13 @@ async def _check_history(thread_id, uid, *, run_id, required, export):
 async def record_sources(db, run_id, uid, aid, sources):
     """在成功查询的审计事务内登记来源。运行编号来自网关，来源取自执行计划。"""
     # 先写入审计记录后再调用本函数，SQLite 此时已持有写锁。PostgreSQL 按运行行串行合并并发取数。
-    where = sa.and_(results.c.run_id == run_id, results.c.user_id == str(uid), results.c.app_id == aid)
-    snapshot = await db.scalar(sa.select(results.c.scope).where(where).with_for_update())
+    where = sa.and_(results.c.run_id == run_id, results.c.user_id == str(uid))
+    row = (await db.execute(sa.select(results.c.app_id, results.c.scope).where(where).with_for_update())).first()
+    if not row:
+        raise denied()
+    root = row.scope
+    binding = next((b for b in root.get("bindings", []) if b["app_id"] == aid), None)
+    snapshot = root if row.app_id == aid else binding["scope"] if binding else None
     if not snapshot or "used_sources" not in snapshot:
         raise denied()
     used = {tuple(pair) for pair in snapshot["used_sources"]}
@@ -172,10 +196,11 @@ async def record_sources(db, run_id, uid, aid, sources):
         if not source_id or (app_id != aid and "linked/" + app_id not in snapshot["sources"]):
             raise denied()
         used.add((app_id, source_id))
-    await db.execute(results.update().where(where).values(scope={**snapshot, "used_sources": sorted(used)}))
+    snapshot["used_sources"] = sorted(used)
+    await db.execute(results.update().where(where).values(scope=root))
 
 
-async def freeze(run_id, thread_id, uid, reference, aid, *, config=None, skill=None):
+async def freeze(run_id, thread_id, uid, reference, aid, *, config=None, skill=None, bindings=(), studio=None):
     async with database.require_session_factory().begin() as db:
         scope = await current(db, uid, aid)
         if scope is None:
@@ -183,7 +208,17 @@ async def freeze(run_id, thread_id, uid, reference, aid, *, config=None, skill=N
         scope["used_sources"] = []
         if config is not None:
             scope["agent_scope"] = agent_scope(config)
-        if skill:
+        if studio:
+            scope["studio"] = studio
+        elif skill:
             scope["selected_skill"] = skill
+        if bindings:
+            scope["bindings"] = []
+            for other_ref, other_app, other_skill, other_config in bindings:
+                attached = await current(db, uid, other_app)
+                if not attached or not other_skill or getattr(other_config, "_application_id", None) != other_app:
+                    raise denied()
+                attached.update(used_sources=[], agent_scope=agent_scope(other_config), selected_skill=other_skill)
+                scope["bindings"].append(dict(agent=other_ref, app_id=other_app, scope=attached))
         await db.execute(results.insert().values(run_id=run_id, thread_id=thread_id, user_id=uid, app_id=aid, agent=reference, scope=scope))
         await audit(db, "业务会话授权", run_id, actor_id=uid, account=uid, app_id=aid, company_count=len(scope["companies"]))

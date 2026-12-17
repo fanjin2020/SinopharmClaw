@@ -1,5 +1,7 @@
 # AGENTS.md
 
+**业务技能工坊**　业务技能工坊使用 `src/components/workspace/skill-studio`，页面 `/workspace/capabilities/studio` 与个人技能分开。真实试跑不提交身份参数，切换应用或编辑后清空结果。对应交互测试为 `skill-studio.dom.test.tsx`。
+
 **智能体共享技能** 输入和展示统一读取 assigned_skills，空数组不可回退个人技能。共享技能仅可使用，能力中心按来源分组。
 报告预览复用单条回答的 PDF 导出。网关鉴权，关闭或切换时释放地址。运行 answer-export-actions.dom.test.tsx。
 
@@ -16,11 +18,7 @@ Core dependencies: `@langchain/langgraph-sdk` ^1.5.3 for orchestration/streaming
 `@langchain/core` ^1.1.15, and `@tanstack/react-query` ^5.90.17 for server state.
 Registry UI: Shadcn, MagicUI, React Bits, Vercel AI SDK (see Code Style).
 
-`pnpm-workspace.yaml` pins vulnerable `@xmldom/xmldom` 0.9.x to patched
-0.9.12 (GHSA-965w-775f-mr7g) and Nextra 4.6.1's Zod dependencies to 4.3.6
-until upstream fixes missing-`children` validation. App schemas use Zod 4.6.6.
-Remove each override after its upstream fix; refresh the lockfile and test
-docs builds after changes.
+`pnpm-workspace.yaml` 将 `@xmldom/xmldom` 的旧 0.9.x 版本统一到 0.9.12，并把 Nextra 4.6.1 及文档主题依赖的 Zod 固定在 4.6.7。应用的 `package.json` 声明为 `^4.6.6`。调整覆盖项时同步更新锁文件、验证文档构建和缺少 `children` 的输入校验。
 
 ## Commands
 
@@ -342,5 +340,7 @@ and attachment buttons share the picker.
 Settings → Models obtains provider form metadata from the admin-only backend `/api/managed-models/providers`; do not copy endpoints, protocols or adapter maps into the UI. New models need only provider, API key and arbitrary model ID, with server-generated stable names. Custom endpoint fields and legacy edits stay supported. Provider/endpoint changes clear test results and saved-key reuse; omitted keys retain only the same connection. Capability overrides belong in Advanced settings. Successful saves/toggles invalidate both managed-model queries and MODELS_QUERY_KEY so existing chat/Agent selectors refresh. Keep locale text and administrator/static-mode restrictions aligned.
 
 ## 智能调度中心
+
+纠错只能携带事件编号，管理员手动填写脱敏问法。控制意图应清空原智能体、技能和应用。监控页将独立验证准确率与线上统计分开显示，缺少验证题或耗时时应保持无数据状态。组合取数、定时回归、上线保护按独立开关保存。
 
 页面入口为 `/workspace/admin/routing`，组件位于 `src/components/workspace/administration/routing`。沿用目录管理接口封装与系统管理员导航。变更样本标签时须同时检查应用、智能体和技能的对应关系。回归用例见 `tests/unit/components/workspace/administration/dispatch.dom.test.tsx`。

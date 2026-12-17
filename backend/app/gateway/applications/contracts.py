@@ -49,6 +49,9 @@ class Source(Strict):
     company_field: str = Field("", max_length=128)
     value_field: str = Field("", max_length=128)
     group_field: str = Field("", max_length=128)
+    record_keys: list[Name] = Field(default_factory=list, max_length=8)
+    snapshot_field: str = Field("", max_length=128)
+    page_field: str = Field("", max_length=128)
     total_field: str = Field("", max_length=128)
     company_map: dict[Name, Name] = Field(default_factory=dict, max_length=5000)
     api_labels: dict[Name, Name] = Field(default_factory=dict, max_length=512)
@@ -81,6 +84,10 @@ class Source(Strict):
             raise ValueError("编码映射仅适用于外部库和接口")
         if self.kind != "database" and self.connection:
             raise ValueError("非数据库来源不能指定数据库连接")
+        if len(set(self.record_keys)) != len(self.record_keys):
+            raise ValueError("记录唯一键不能重复")
+        if (self.record_keys or self.snapshot_field or self.page_field) and not self.page_param:
+            raise ValueError("分页校验字段仅用于分页接口")
         if self.kind != "api" and (self.method != "GET" or self.page_param or self.size_param or self.token_path or self.client_id):
             raise ValueError("只有 API 可以配置调用参数")
         if self.kind == "database":

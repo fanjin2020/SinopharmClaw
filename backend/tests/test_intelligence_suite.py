@@ -221,7 +221,7 @@ async def test_readonly_oauth_and_page_contract(monkeypatch):
             return httpx.Response(200, json={"access_token": "test"})
         assert request.headers["Authorization"] == "Bearer test"
         assert json.loads(request.content) == {"page": len(calls) - 1, "size": 1}
-        return httpx.Response(200, json={"total": 2, "rows": [{"org": "61003", "amt": len(calls)}]})
+        return httpx.Response(200, json={"total": 2, "rows": [{"id": len(calls), "org": "61003", "amt": len(calls)}]})
 
     monkeypatch.setenv("SC_DATA_TARGETS", '{"a":["example.invalid:443"]}')
     monkeypatch.setattr(catalog, "credential", credential)
@@ -307,7 +307,7 @@ async def test_upgrade_0061_without_changing_existing_applications(tmp_path):
         async with engine.connect() as conn:
             assert (await conn.exec_driver_sql("SELECT * FROM system_applications")).all() == original
             assert {t.name for t in TABLES} <= set(await conn.run_sync(lambda c: sa.inspect(c).get_table_names()))
-            assert (await conn.exec_driver_sql("SELECT version_num FROM alembic_version")).scalar_one() == "0064_employee_multi_account"
+            assert (await conn.exec_driver_sql("SELECT version_num FROM alembic_version")).scalar_one() == "0067_skill_studio"
     finally:
         await engine.dispose()
 
@@ -343,7 +343,7 @@ async def test_nested_totals_and_incomplete_batches(monkeypatch):
 
     async def next_page(_, params):
         page = params["page"]
-        return json.dumps({"data": {"total": totals[page - 1], "rows": [{"org": "C1", "amount": page}]}})
+        return json.dumps({"data": {"total": totals[page - 1], "rows": [{"id": page, "org": "C1", "amount": page}]}})
 
     monkeypatch.setattr(execute, "_fetch", next_page)
     assert [r["amount"] for r in await api_catalog.fetch_rows(row)] == [1, 2]

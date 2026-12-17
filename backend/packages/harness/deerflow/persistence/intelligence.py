@@ -25,6 +25,7 @@ joint_rules = sa.Table(
 observations = sa.Table(
     "sc_query_observations",
     Base.metadata,
+    sa.Column("run_id", sa.String(128), nullable=False, server_default="", index=True),
     identity(),
     app_key(),
     created(),

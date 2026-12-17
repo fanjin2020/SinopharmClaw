@@ -124,7 +124,9 @@ def load_files(con: duckdb.DuckDBPyConnection, files: list[str]) -> dict[str, st
 
     Returns unique lookup aliases mapped to their canonical SQL table names.
     """
-    con.execute("INSTALL spatial; LOAD spatial;")
+    # 只有 Excel 的 st_read 需要空间扩展，纯 CSV 在离线环境也应能直接加载。
+    if any(os.path.isfile(path) and os.path.splitext(path)[1].lower() in (".xlsx", ".xls") for path in files):
+        con.execute("INSTALL spatial; LOAD spatial;")
     table_map: dict[str, str] = {}
 
     for file_path in files:

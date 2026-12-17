@@ -1474,7 +1474,7 @@ async def join_existing_run_stream(thread_id: ThreadId, run_id: str, request: Re
 # ---------------------------------------------------------------------------
 
 
-async def _answer_profile(event_store, thread_id, row, user_id, source_ids):
+async def _answer_statistics(event_store, thread_id, row, user_id, source_ids):
     """图表只取同次运行、选中回答之前已可见的统计结果。多份不同的快照不能拼接。"""
     events = await event_store.list_messages_by_run(thread_id, row["run_id"], limit=65, before_seq=row["seq"], user_id=user_id)
     if len(events) > 64:
@@ -1496,17 +1496,19 @@ async def _answer_profile(event_store, thread_id, row, user_id, source_ids):
             result = json.loads(text)
         except (ValueError, RecursionError):
             return None
-        if not isinstance(result, dict) or "profile" not in result:
+        status = message.get("status") if isinstance(message, dict) else getattr(message, "status", None)
+        if not isinstance(result, dict) or "error" in result or status == "error":
+            return None
+        if "summary" not in result:
+            if selected is None:
+                return None
             continue
         if not isinstance(result.get("source"), dict) or result["source"].get("id") not in source_ids:
-            return None
-        snapshot = result["profile"]
-        if not isinstance(snapshot, dict) or result.get("summary") != {"headcount": snapshot.get("total")} or result.get("as_of") != snapshot.get("as_of"):
             return None
         if selected is not None and selected != result:
             return None
         selected = result
-    return selected["profile"] if selected else None
+    return selected
 
 
 @router.get("/{thread_id}/report")
@@ -1551,19 +1553,29 @@ async def export_answer_report(thread_id: ThreadId, request: Request, message_id
     await authorize_history(thread_id, user_id or record.user_id, run_id=run_id, required=bool((user_id or record.user_id) and agent and agent.database_source_ids))
     if agent and agent.database_source_ids and format not in agent.database_capabilities.export_formats:
         raise HTTPException(status_code=403, detail="智能体未开放此格式")
-    if _message_additional_kwargs(row["content"]).get("export_allowed") is False:
+    metadata = _message_additional_kwargs(row["content"])
+    if metadata.get("personal_profile") or metadata.get("export_allowed") is False:
         raise HTTPException(403, "当前指标未获得导出权限")
     content = visible_text(_message_content(row["content"]))
     if not content or _message_additional_kwargs(row["content"]).get("report_download"):
         raise HTTPException(status_code=422, detail="此回答没有可导出正文")
     profile = None
-    # 三种导出共用已授权回答的同一份快照，不因切换文件格式而重新查库。
-    if agent and agent.database_source_ids and agent.database_capabilities.data_query:
+    # 标记过的统计回答不可降级为普通文本导出。快照来源与正文须同时匹配。
+    if metadata.get("statistics_ref") or metadata.get("has_profile"):
         from app.gateway.applications.runtime import hr_sources
+        from deerflow.tools.hr_verification import statistics_ref, verified_body
 
+        if not agent or not agent.database_source_ids or not agent.database_capabilities.data_query:
+            raise HTTPException(403, "当前智能体已关闭统计查询")
         aid = getattr(agent, "_application_id", None)
         sources = await hr_sources(str(user_id), aid) if aid else agent.database_source_ids
-        profile = await _answer_profile(get_run_event_store(request), thread_id, row, user_id, sources)
+        stats = await _answer_statistics(get_run_event_store(request), thread_id, row, user_id, sources)
+        if not stats or metadata.get("statistics_ref") != statistics_ref(stats, content) or not verified_body(content, stats):
+            raise HTTPException(409, "无法核验原统计快照，请重新查询")
+        profile = stats.get("profile")
+        if profile is not None and profile["total"] == 0:
+            # 空快照保留已核验的零人数正文，不绘制没有分母的比例图。
+            profile = None
     try:
         payload = await asyncio.to_thread(render_report, content, format, profile=profile)
     except ValueError as exc:

@@ -72,13 +72,16 @@ def test_export_only_visible_answer_from_selected_thread(monkeypatch):
         stats = PersonnelProfile(date(2026, 12, 12))
         stats.add([tuple(["分类"] * len(GROUP_FIELDS) + [date(1986, 12, 12), date(2010, 12, 12), date(2020, 1, 1), "c", "d", 1, 0])] * 23)
         tool = {"source": {"id": "system-hr"}, "as_of": "2026-12-12", "summary": {"headcount": 23}, "profile": stats.finish()}
+        from deerflow.tools.hr_verification import statistics_ref
+
+        proof = statistics_ref(tool, "总人数 23 人")
         await store.put(thread_id="thread-1", run_id="r5", event_type="llm.tool.result", category="message", content={"type": "tool", "name": "query_hr_database", "id": "stats", "content": json.dumps(tool, ensure_ascii=False)}, metadata={})
         await store.put(
             thread_id="thread-1",
             run_id="r5",
             event_type="llm.ai.response",
             category="message",
-            content={"type": "ai", "id": "target", "content": [{"type": "reasoning", "text": "内部步骤"}, {"type": "text", "text": "<think>思考</think>九月总人数 23 人"}], "additional_kwargs": {}},
+            content={"type": "ai", "id": "target", "content": [{"type": "reasoning", "text": "内部步骤"}, {"type": "text", "text": "<think>思考</think>总人数 23 人"}], "additional_kwargs": {"statistics_ref": proof, "has_profile": True}},
             metadata={"caller": "lead_agent"},
         )
 
@@ -100,7 +103,7 @@ def test_export_only_visible_answer_from_selected_thread(monkeypatch):
         assert "no-store" in response.headers["cache-control"]
         with zipfile.ZipFile(io.BytesIO(response.content)) as z:
             xml = z.read("word/document.xml").decode()
-            assert "九月总人数 23 人" in xml and not any(tag in xml for tag in ["other", "思考", "内部步骤"])
+            assert "总人数 23 人" in xml and not any(tag in xml for tag in ["other", "思考", "内部步骤"])
         import re
 
         def pages():
@@ -116,12 +119,12 @@ def test_export_only_visible_answer_from_selected_thread(monkeypatch):
 
         assert charts("docx") and charts("xlsx")
         scoped.database_source_ids = ["other"]
-        assert pages() == 1
-        assert not charts("docx") and not charts("xlsx")
+        for kind in ("pdf", "docx", "xlsx"):
+            assert get("target", kind).status_code in (403, 409)
         scoped.database_source_ids = ["system-hr"]
         scoped.database_capabilities.data_query = False
-        assert pages() == 1
-        assert not charts("docx") and not charts("xlsx")
+        for kind in ("pdf", "docx", "xlsx"):
+            assert get("target", kind).status_code in (403, 409)
         assert get("target", "bogus").status_code == 422
         scoped.database_capabilities.export_formats = []
         assert get("target").status_code == 403
@@ -145,7 +148,7 @@ def test_visual_report_has_all_fields_and_bounded_groups():
     assert result["groups"]["years"] == [["5–9 年", 1]]
     assert len(compact({str(i): i for i in range(1, 21)}, limit=5)) == 6
     assert sum(item[1] for item in compact({str(i): i for i in range(1, 21)}, limit=5)) == 210
-    assert render_report(SAMPLE, "pdf", profile=result).startswith(b"%PDF-")
+    assert render_report("总人数1人", "pdf", profile=result).startswith(b"%PDF-")
     result["groups"]["sex"][0][1] = 2
     assert not valid_profile(result)
 
@@ -171,7 +174,7 @@ def test_profile_pdf_paginates_every_secondary_company_once(monkeypatch):
         return original(self, rows, *args, **kwargs)
 
     monkeypatch.setattr(ProfilePages, "bars", capture)
-    assert render_report(SAMPLE, "pdf", profile=stats.finish()).startswith(b"%PDF-")
+    assert render_report("总人数1000人", "pdf", profile=stats.finish()).startswith(b"%PDF-")
     assert rendered == units
 
 
@@ -192,7 +195,7 @@ def test_office_charts_are_bound_to_verified_counts(fmt):
     from xml.etree.ElementTree import fromstring
 
     profile = _office_profile()
-    raw = render_report(SAMPLE, fmt, profile=profile)
+    raw = render_report("总人数25人。女性7人，男性18人。", fmt, profile=profile)
     with zipfile.ZipFile(io.BytesIO(raw)) as archive:
         assert archive.testzip() is None
         charts = [n for n in archive.namelist() if "/charts/chart" in n and n.endswith(".xml")]
@@ -218,5 +221,12 @@ def test_office_charts_are_bound_to_verified_counts(fmt):
             assert any(c.value == "=1+2" and c.data_type == "s" for c in cells)
             assert all(c.data_type != "f" for c in cells)
     profile["total"] += 1
-    with zipfile.ZipFile(io.BytesIO(render_report(SAMPLE, fmt, profile=profile))) as invalid:
-        assert not any("/charts/" in name for name in invalid.namelist())
+    with pytest.raises(ValueError, match="核验"):
+        render_report(SAMPLE, fmt, profile=profile)
+
+
+@pytest.mark.parametrize("kind", ["docx", "xlsx", "pdf"])
+@pytest.mark.parametrize("body", ["总人数约为99人。", "本次统计共有99名员工。", "总人数为25人，其中女性18人、男性7人。", "总人数为25人。另有99人。"])
+def test_conflicting_report_never_becomes_a_file(kind, body):
+    with pytest.raises(ValueError, match="核验"):
+        render_report(body, kind, profile=_office_profile())

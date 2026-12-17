@@ -80,7 +80,7 @@ def shape(rest):
     return monthly, group
 
 
-def build(row, names, period):
+def build(row, names, period, *, fixed_group=None):
     pub = row["published"]
     graph = metrics.Graph(pub["metrics"])
     required = tuple(dict.fromkeys(k for name in names for k in graph.leaves(name)))
@@ -96,7 +96,7 @@ def build(row, names, period):
             raise ValueError("比较单位与已发布指标不一致")
         threshold = (LIMITS.get(op, op), Decimal(num) * (weight[unit] if unit in weight and expected == "元" else 1))
         residual = residual[: match.start()] + " " + residual[match.end() :]
-    monthly, group = shape(residual)
+    monthly, group = shape(residual) if fixed_group is None else (False, fixed_group)
     if monthly and not period.start:
         raise ValueError("按月分析请提供年度、季度或月份区间")
     count = len(required) * (period.length if monthly else 1) * (2 if period.comparison else 1)
@@ -183,17 +183,24 @@ async def choose(db, uid, text, sources, scope, resolve, rank, only=None):
         if conditions:
             remaining += " " + "".join(conditions[0])
 
-        plan, tables = build(row, names, replace(period, rest=remaining))
-        if row["config"].get("connection") == "system-hr":
-            for table in ("payroll_records", "personnel_records"):
-                if table in tables and not await business_access(db, uid, payroll=table == "payroll_records"):
-                    raise PermissionError
-        if any(row["published"]["tables"][t]["mode"] == "code" for t in tables):
-            conflict = sa.select(Unit.code).where(Unit.kind == "company", Unit.active.is_(True), Unit.code.in_(list(limited.values()))).group_by(Unit.code).having(sa.func.count() > 1).limit(1)
-            if await db.scalar(conflict) is not None:
-                return {"deny": "公司编码重复，无法安全匹配数据。"}
-        return row, plan, limited
+        return await authorized(db, uid, row, names, replace(period, rest=remaining), limited)
     except PermissionError:
         return {"deny": "当前账号缺少该指标所需的角色、业务表或字段权限。"}
     except ValueError as exc:
         return {"answer": str(exc) if type(exc) is ValueError else "请重新核验已发布的指标口径。"}
+
+
+async def authorized(db, uid, row, names, period, limited, *, group=None):
+    """结构化计划和自然语言计划共用同一套表、字段及公司匹配检查。"""
+    if not limited or not row["permissions"] or not catalog.fresh_enough(row):
+        raise PermissionError
+    plan, tables = build(row, names, period, fixed_group=group)
+    if row["config"].get("connection") == "system-hr":
+        for table in ("payroll_records", "personnel_records"):
+            if table in tables and not await business_access(db, uid, payroll=table == "payroll_records"):
+                raise PermissionError
+    if any(row["published"]["tables"][t]["mode"] == "code" for t in tables):
+        conflict = sa.select(Unit.code).where(Unit.kind == "company", Unit.active.is_(True), Unit.code.in_(list(limited.values()))).group_by(Unit.code).having(sa.func.count() > 1).limit(1)
+        if await db.scalar(conflict) is not None:
+            return {"deny": "公司编码重复，无法安全匹配数据。"}
+    return row, plan, limited

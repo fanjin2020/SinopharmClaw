@@ -1472,8 +1472,8 @@ def test_database_agent_reuses_runtime_controls_without_adding_tools(model_contr
 
 
 @pytest.mark.asyncio
-async def test_personal_route_uses_authorized_browser_reader(model_control_assembly, monkeypatch):
-    """对受限智能体做真实装配，确保直答沿用本轮账号的读取器，拒绝工具后不发起查询。"""
+async def test_personal_route_never_reads_without_a_dedicated_skill(model_control_assembly, monkeypatch):
+    """本人 Skill 尚未开放，即便账号具有普通业务工具权限，也不能用账号档案直答。"""
     from langchain.agents.middleware.types import ModelRequest
     from langchain_core.messages import AIMessage, HumanMessage
 
@@ -1492,9 +1492,9 @@ async def test_personal_route_uses_authorized_browser_reader(model_control_assem
         mid = next(item for item in graph["middleware"] if isinstance(item, HRDatabaseHistoryMiddleware))
         request = ModelRequest(model=object(), messages=[HumanMessage("你是谁？"), AIMessage("旧档案"), HumanMessage("你把我的个人基本信息介绍下")], tools=graph["tools"])
         result = await mid.awrap_model_call(request, AsyncMock(side_effect=AssertionError("本人档案问题不应触发模型")))
-        assert ("本人员工" in result.result[0].text) is authorized
-        assert reader.await_count == 1
-        assert reader.await_args.args[0].action == "my_profile"
+        assert result.result[0].additional_kwargs["delivery_blocked"] is True
+        assert "本人员工" not in result.result[0].text and "旧档案" not in result.result[0].text
+        reader.assert_not_awaited()
 
 
 def test_assigned_database_agent_reads_selected_owner_skill_only(model_control_assembly, monkeypatch, tmp_path):
@@ -1539,7 +1539,8 @@ def test_assigned_database_agent_reads_selected_owner_skill_only(model_control_a
     assert "人力系统指令" not in graph["system_prompt"]
     middleware = next(item for item in graph["middleware"] if isinstance(item, lead_agent_module.HRDatabaseHistoryMiddleware))
     request = ModelRequest(model=object(), messages=[HumanMessage("本轮问题")])
-    projected = middleware._current_data_view(request).messages[0].content
+    assert "按最高学历和性别交叉统计" not in middleware._current_data_view(request).messages[0].content
+    projected = middleware._current_data_view(request, selected=["statistics"]).messages[0].content
     assert "按最高学历和性别交叉统计" in projected and "人力系统指令" in projected
     assert "无激活权限的口径" not in projected
     assert "未勾选的口径" not in projected
@@ -1769,3 +1770,30 @@ def test_internal_make_lead_agent_applies_the_required_thinking_contract(monkeyp
     assert captured == {"thinking_enabled": True, "reasoning_effort": "low"}
     assert config["metadata"]["thinking_enabled"] is True
     assert config["metadata"]["reasoning_effort"] == "low"
+
+
+def test_composed_database_agent_exposes_only_authorized_plan_tool(model_control_assembly, monkeypatch):
+    """组合请求必须同时满足数据库和组合工具授权，不能把通用工具并入本轮。"""
+    from deerflow.config.browser_run_preferences import BROWSER_RUN_PREFERENCES_KEY, BrowserRunPreferences
+
+    app_config, _, _, _ = model_control_assembly
+    agent_config = _make_agent_config(database_source_ids=["system-hr"], skills=[])
+    monkeypatch.setattr(lead_agent_module, "load_agent_config", lambda *args, **kwargs: agent_config)
+    monkeypatch.setattr(lead_agent_module, "load_runnable_agent_soul", lambda *args, **kwargs: "")
+    requests = []
+
+    def check(tools, **kwargs):
+        requests.append([tool.name for tool in tools])
+        return tools, None
+
+    monkeypatch.setattr(lead_agent_module, "apply_tool_authorization", check)
+    reader = AsyncMock()
+    reader.skill_plan = SimpleNamespace(guidance="授权技能", plan=SimpleNamespace(steps=[SimpleNamespace(step_id=s) for s in ("s1", "s2")]), verify=AsyncMock())
+    config = {"context": {"agent_name": "researcher", "user_id": "recipient", HR_DATABASE_READER_KEY: reader, BROWSER_RUN_PREFERENCES_KEY: BrowserRunPreferences()}}
+    graph = lead_agent_module._make_lead_agent(config, app_config=app_config)
+    assert requests == [["query_hr_database"], ["query_skill_plan"]]
+    assert [tool.name for tool in graph["tools"]] == ["query_skill_plan"]
+    names = [type(item).__name__ for item in graph["middleware"]]
+    assert "SkillPlanMiddleware" in names and "HRDatabaseHistoryMiddleware" not in names
+    monkeypatch.setattr(lead_agent_module, "apply_tool_authorization", lambda *args, **kwargs: ([], None))
+    assert not lead_agent_module._make_lead_agent(config, app_config=app_config)["tools"]

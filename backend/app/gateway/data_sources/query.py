@@ -22,7 +22,7 @@ from app.gateway.data_sources.database import (
     require_session_factory,
     source_tables,
 )
-from app.gateway.data_sources.employee_profile import read_employee_profile
+from app.gateway.data_sources.employee_profile import project_employee_fields, read_employee_month
 from app.gateway.data_sources.payroll import business_access, payroll_summary
 from app.gateway.data_sources.profile import personnel_profile
 from deerflow.persistence.organization.access import grant_active, organization_user_grants
@@ -202,7 +202,7 @@ def _current_primary_record_id(people, as_of: date):
 
 def _allowed_people(people, departments, request: HRDatabaseQuery, as_of: date):
     if request.action == "movement":
-        if request.start_date is None or request.end_date is None or request.start_date > request.end_date:
+        if request.as_of is not None or request.start_date is None or request.end_date is None or request.start_date > request.end_date:
             raise DataScopeError("请提供有效的统计开始日期和结束日期")
         source = people
         conditions = (
@@ -373,6 +373,12 @@ async def _read(user_id: str, source_ids: list[str], request: HRDatabaseQuery) -
     from deerflow.persistence.organization.employment import employment_ok
     from deerflow.persistence.organization.role_scope import assigned_roles
 
+    # 内部调用方可能复制后修改参数。进入任何数据源前重新验证，避免忽略额外条件。
+    try:
+        request = HRDatabaseQuery.model_validate(request.model_dump())
+    except ValueError as exc:
+        raise DataScopeError("查询参数无效，请核对统计操作、快照日及起止日期。") from exc
+
     # 旧会话和导入的智能体可能还保留失效绑定，每次取数都以当前登记状态为准。
     sources = [source for source in await list_database_sources() if source.registered and source.id in source_ids]
     if not sources:
@@ -398,7 +404,7 @@ async def _read(user_id: str, source_ids: list[str], request: HRDatabaseQuery) -
     async with require_session_factory()() as session, session.begin():
         if not await session.scalar(select(employment_ok(user_id))) or not await session.scalar(assigned_roles(user_id, "hr").limit(1)):
             raise DataScopeError("当前账号没有人力应用或业务角色查询权限")
-        salary = request.action == "payroll" or request.section == "pay"
+        salary = request.action == "payroll" or request.month is not None
         if request.action not in {"companies", "departments", "schema"} and not await business_access(session, user_id, payroll=salary):
             raise DataScopeError("当前账号没有薪资查询权限" if salary else "当前业务角色无人员查询权限")
         if source.id == SYSTEM_HR_SOURCE_ID:
@@ -410,7 +416,10 @@ async def _read(user_id: str, source_ids: list[str], request: HRDatabaseQuery) -
                 today = datetime.now(ZoneInfo("Asia/Shanghai")).date()
                 _, departments = _directories(ORGANIZATION_UNITS, scope, request)
                 records = _allowed_people(personnel_records, departments, request, today)
-                result = await read_employee_profile(app_connection, records, user_id, request.section, today, request.month)
+                if request.month is not None:
+                    result = await read_employee_month(app_connection, records, user_id, request.month)
+                else:
+                    result = await project_employee_fields(app_connection, records, user_id, request.profile_fields, today)
             else:
                 result = await _query(app_connection, ORGANIZATION_UNITS, personnel_records, scope, request)
             return {"source": {"id": source.id, "name": SYSTEM_HR_SOURCE.name}, **result}

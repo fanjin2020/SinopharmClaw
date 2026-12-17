@@ -391,8 +391,8 @@ def test_get_auth_config_missing_env_var_generates_ephemeral(caplog):
     old = cfg._auth_config
     cfg._auth_config = None
     try:
-        with patch.dict(os.environ, {}, clear=True):
-            os.environ.pop("AUTH_JWT_SECRET", None)
+        # 仅替换本测试看见的映射，避免清空整个进程环境后丢失 Windows 上的空值变量。
+        with patch.object(os, "environ", {}), patch("deerflow.env.load_selected_env_file", return_value=True):
             with caplog.at_level(logging.WARNING):
                 config = cfg.get_auth_config()
             assert config.jwt_secret

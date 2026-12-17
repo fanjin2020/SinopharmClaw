@@ -33,6 +33,13 @@ def is_secure_request(request: Request) -> bool:
     return _request_scheme(request) == "https"
 
 
+def secure_cookie_required(request: Request) -> bool:
+    """生产会话一律标记 Secure，不改变对请求来源与代理的独立判断。"""
+    from app.gateway.auth_disabled import is_explicit_production_environment
+
+    return is_explicit_production_environment() or is_secure_request(request)
+
+
 def generate_csrf_token() -> str:
     """Generate a secure random CSRF token."""
     return secrets.token_urlsafe(CSRF_TOKEN_LENGTH)
@@ -204,11 +211,11 @@ def auth_csrf_cookie_settings(request: Request) -> tuple[bool, int | None]:
     session_cookie_issued = getattr(request.state, SESSION_COOKIE_ISSUED_STATE_ATTR, False)
     if session_cookie_issued:
         return (
-            bool(getattr(request.state, SESSION_COOKIE_SECURE_STATE_ATTR, is_secure_request(request))),
+            secure_cookie_required(request) or bool(getattr(request.state, SESSION_COOKIE_SECURE_STATE_ATTR, False)),
             getattr(request.state, SESSION_COOKIE_MAX_AGE_STATE_ATTR, None),
         )
 
-    secure = is_secure_request(request)
+    secure = secure_cookie_required(request)
     max_age = get_auth_config().token_expiry_days * 24 * 3600 if secure else None
     return secure, max_age
 

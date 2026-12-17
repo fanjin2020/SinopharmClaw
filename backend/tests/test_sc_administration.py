@@ -7,21 +7,6 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 
-def test_identity_intent_and_no_overreach():
-    from deerflow.agents.middlewares.account_identity import identity_intent, identity_reply
-
-    for value in ["请问你是谁？", "你的身份是谁", "你叫什么名字？", "你能告诉我你是谁吗？"]:
-        assert identity_intent(value) == "assistant"
-    for value in ["我叫什么名字", "我是谁？", "我属于哪个公司", "我的姓名是什么", "我的身份是谁"]:
-        assert identity_intent(value) == "self"
-    for value in ["你是谁的上级", "帮我查同事张三是谁", "我公司的人数", "我的工资是多少", "你是谁？另外统计人数", "请翻译“我是谁”", "谁是我的下属"]:
-        assert identity_intent(value) is None
-    self_reply = identity_reply("self", ("张三", "北京公司", "综合部"))
-    assert "张三" in self_reply and "北京公司" in self_reply and "智能助手" not in self_reply
-    assert "国药云智" in identity_reply("assistant", ("张三", "北京公司", "综合部"))
-    assert "绑定" in identity_reply("self", None)
-
-
 def test_history_longer_than_six():
     from langchain_core.messages import AIMessage, HumanMessage
 
@@ -71,12 +56,10 @@ async def test_regional_boundary_and_usage(tmp_path, monkeypatch):
     from uuid import uuid4
 
     from fastapi import HTTPException
-    from langchain_core.messages import HumanMessage
     from starlette.requests import Request
 
     from app.gateway.organization.management import check_account, managed_users
     from app.gateway.routers import management
-    from deerflow.agents.middlewares.account_identity import AccountIdentityMiddleware
     from deerflow.persistence import bootstrap
     from deerflow.persistence import engine as engine_module
     from deerflow.persistence.agents.model import AgentRow
@@ -115,11 +98,11 @@ async def test_regional_boundary_and_usage(tmp_path, monkeypatch):
         agents = await management.list_managed_agents(request, repo)
         assert {row["display_name"] for row in agents} == {"one", "two"}
 
-        async def never(_):
-            pytest.fail("身份问答不应调用模型")
+        from deerflow.persistence.organization.administration import account_profile
 
-        result = await AccountIdentityMiddleware("two").awrap_model_call(SimpleNamespace(messages=[HumanMessage("你的身份是谁？")]), never)
-        assert "员工two" in result.result[0].content and "公司child" in result.result[0].content
+        async with sf() as session:
+            profile = (await session.execute(account_profile("two"))).one()
+            assert "员工two" in profile and "公司child" in profile
         runs = RunRepository(sf)
         for uid in ["one", "two", "outside"]:
             tag = login_origin.set((uid, "192.0.2.18", datetime.now(UTC)))

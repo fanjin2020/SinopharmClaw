@@ -152,7 +152,23 @@ async def save_source(aid, body: Source, sid=None):
             previous = {**defaults.model_dump(include=set(config)), **previous}
         # 新增可选字段为空时保持旧数据源语义。
         if old:
-            previous = {"group_field": "", "total_field": "", "method": "GET", "readonly_post": False, "page_param": "", "size_param": "", "page_size": 500, "client_id": "", "token_path": "", "company_map": {}, "api_labels": {}, **previous}
+            previous = {
+                "group_field": "",
+                "record_keys": [],
+                "snapshot_field": "",
+                "page_field": "",
+                "total_field": "",
+                "method": "GET",
+                "readonly_post": False,
+                "page_param": "",
+                "size_param": "",
+                "page_size": 500,
+                "client_id": "",
+                "token_path": "",
+                "company_map": {},
+                "api_labels": {},
+                **previous,
+            }
         if previous.get("require_dictionary"):
             # 已转入指标授权的接口不可因更换连接、重学或结构失效退回整接口授权。
             config["require_dictionary"] = True

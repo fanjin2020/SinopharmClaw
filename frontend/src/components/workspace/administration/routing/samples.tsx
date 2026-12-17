@@ -4,9 +4,17 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-import { label, selectStyle, type Props, type Sample } from "./types";
+import {
+  label,
+  selectStyle,
+  intentLabels,
+  type Intent,
+  type Props,
+  type Sample,
+} from "./types";
 
 interface Input {
+  event_id?: string;
   agent_id: string;
   skill: string;
   question: string;
@@ -35,11 +43,21 @@ export function SampleManager({
     .filter(Boolean);
   const invalid =
     !lines.length ||
-    lines.length > (draft.id ? 1 : 1000) ||
+    lines.length > (draft.id || draft.event_id ? 1 : 1000) ||
     lines.some((s) => s.length < 2 || s.length > 300);
+  const [reviewFilter, filter] = useState("all");
+  const kind = draft.intent ?? "route";
+  const control = kind !== "route" && kind !== "correction";
   const agent = state.agents.find((a) => a.id === draft.agent_id);
-  const match = state.samples.filter((s) =>
-    (s.question + label(state, s.agent_id, s.skill)).includes(query.trim()),
+  const match = state.samples.filter(
+    (s) =>
+      (reviewFilter === "all" ||
+        (reviewFilter === "pending"
+          ? !s.approved
+          : reviewFilter === "approved"
+            ? s.approved
+            : reviewFilter === (s.intent ?? "route"))) &&
+      (s.question + label(state, s.agent_id, s.skill)).includes(query.trim()),
   );
   const start =
     Math.min(page, Math.max(0, Math.ceil(match.length / 20) - 1)) * 20;
@@ -49,10 +67,12 @@ export function SampleManager({
     .map(({ id, revision }) => ({ id, revision }));
   async function submit() {
     const { id, agent_id, skill, validation, revision } = draft;
-    if (invalid || !agent) return;
+    if (invalid || (!control && !agent)) return;
+    const intent = kind === "route" ? {} : { intent: kind };
     if (!id && lines.length > 1) {
       const rows = lines.map((question) => ({
         question,
+        ...intent,
         agent_id,
         skill,
         validation,
@@ -62,8 +82,19 @@ export function SampleManager({
     }
     if (
       await save(
-        id ? "samples/" + id : "samples",
-        { question: lines[0], agent_id, skill, validation, revision },
+        id
+          ? "samples/" + id
+          : draft.event_id
+            ? "corrections/" + encodeURIComponent(draft.event_id)
+            : "samples",
+        {
+          question: lines[0],
+          agent_id,
+          skill,
+          validation,
+          revision,
+          ...intent,
+        },
         id ? "PUT" : "POST",
       )
     )
@@ -113,40 +144,72 @@ export function SampleManager({
               : "同一目标和用途的问法每行一条，单次最多 1000 条。重复项会跳过，冲突时整批退回。"}
             每条 2 至 300 字。只提交脱敏问法。
           </p>
+          {draft.event_id && (
+            <p className="text-muted-foreground text-xs md:col-span-2">
+              正在纠正一条调度记录。请手动填写一条脱敏问法，核对正确意图后送审。
+            </p>
+          )}
           <label>
-            目标智能体
+            标注意图
             <select
               className={selectStyle}
-              value={agent?.id ?? ""}
-              required
-              onChange={(e) =>
-                set({ ...draft, agent_id: e.target.value, skill: "" })
-              }
+              value={kind}
+              onChange={(e) => {
+                const intent = e.target.value as Intent;
+                set({
+                  ...draft,
+                  intent,
+                  ...(intent === "route" || intent === "correction"
+                    ? {}
+                    : { agent_id: "", skill: "" }),
+                });
+              }}
             >
-              <option value="">请选择</option>
-              {state.agents.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            目标技能
-            <select
-              className={selectStyle}
-              value={draft.skill}
-              disabled={!agent}
-              onChange={(e) => set({ ...draft, skill: e.target.value })}
-            >
-              <option value="">只选择智能体</option>
-              {Object.keys(agent?.skills ?? {}).map((k) => (
+              {Object.entries(intentLabels).map(([k, v]) => (
                 <option key={k} value={k}>
-                  {k}
+                  {v}
                 </option>
               ))}
             </select>
           </label>
+          {!control && (
+            <>
+              <label>
+                目标智能体
+                <select
+                  className={selectStyle}
+                  value={agent?.id ?? ""}
+                  required
+                  onChange={(e) =>
+                    set({ ...draft, agent_id: e.target.value, skill: "" })
+                  }
+                >
+                  <option value="">请选择</option>
+                  {state.agents.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                目标技能
+                <select
+                  className={selectStyle}
+                  value={draft.skill}
+                  disabled={!agent}
+                  onChange={(e) => set({ ...draft, skill: e.target.value })}
+                >
+                  <option value="">只选择智能体</option>
+                  {Object.keys(agent?.skills ?? {}).map((k) => (
+                    <option key={k} value={k}>
+                      {k}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
           <label className="flex items-center gap-2">
             <input
               type="checkbox"
@@ -156,7 +219,7 @@ export function SampleManager({
             独立验证集，不用于训练
           </label>
           <div className="flex justify-end gap-2">
-            {draft.id && (
+            {(draft.id || draft.event_id) && (
               <Button
                 type="button"
                 variant="outline"
@@ -167,7 +230,7 @@ export function SampleManager({
             )}
             <Button
               disabled={
-                !agent ||
+                (!agent && !control) ||
                 invalid ||
                 (!!draft.skill &&
                   !Object.keys(agent?.skills ?? {}).includes(draft.skill))
@@ -213,6 +276,24 @@ export function SampleManager({
           </Button>
         </div>
       )}
+      <select
+        aria-label="筛选样本"
+        className={selectStyle + " max-w-xs"}
+        value={reviewFilter}
+        onChange={(e) => {
+          filter(e.target.value);
+          go(0);
+        }}
+      >
+        <option value="all">全部样本</option>
+        <option value="pending">待审核</option>
+        <option value="approved">已审核</option>
+        {Object.entries(intentLabels).map(([k, v]) => (
+          <option value={k} key={k}>
+            {v}
+          </option>
+        ))}
+      </select>
       <div className="divide-y">
         {visible.map((s) => (
           <article
@@ -222,7 +303,8 @@ export function SampleManager({
             <div className="min-w-0 flex-1 basis-52">
               <p className="font-medium break-all">{s.question}</p>
               <p className="text-muted-foreground text-xs">
-                {label(state, s.agent_id, s.skill)} ·{" "}
+                {intentLabels[s.intent ?? "route"]}{" "}
+                {s.agent_id && label(state, s.agent_id, s.skill)} ·{" "}
                 {s.validation ? "验证" : "训练"} ·{" "}
                 {s.approved ? "已审核" : "待审核"}
               </p>

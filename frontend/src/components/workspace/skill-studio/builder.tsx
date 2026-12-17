@@ -1,0 +1,577 @@
+import { ArrowUp, ArrowDown, Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
+
+import { Button } from "@/components/ui/button";
+
+import {
+  api,
+  type Blueprint,
+  type Context,
+  type Draft,
+  type Version,
+  type Step,
+  type Case,
+} from "./api";
+import { field, month, panel, split } from "./fields";
+import { TrialPanel } from "./trial";
+
+const blank: Blueprint = {
+  title: "",
+  purpose: "",
+  steps: [],
+  rules: [],
+  questions: [],
+  references: [],
+  cases: [],
+};
+const labels: Record<string, string> = {
+  title: "名称",
+  purpose: "任务",
+  steps: "取数规则",
+  rules: "报告规则",
+  questions: "调度问法",
+  cases: "回归案例",
+  references: "制度依据",
+};
+
+export function Builder({
+  context,
+  initial,
+  onClose,
+}: {
+  context: Context;
+  initial?: Draft;
+  onClose: () => void;
+}) {
+  const { data, root, run, busy, reload } = context;
+  const [record, setRecord] = useState(initial);
+  const [body, setBody] = useState(initial?.body ?? blank);
+  const [ask, setAsk] = useState("");
+  const [answer, setAnswer] = useState<{
+    message: string;
+    proposal?: Blueprint;
+  }>();
+  const [query, setQuery] = useState("");
+  const [history, setHistory] = useState<Version>();
+  const [agentId, setAgent] = useState("");
+  const [auto, setAuto] = useState(false);
+  const [passed, setPassed] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [ticket, setTicket] = useState("");
+  const agent = data.agents.find((a) => a.id === agentId);
+  const clean = !!record && record.body === body;
+  function change(patch: Partial<Blueprint>) {
+    setBody({ ...body, ...patch });
+    setAnswer(undefined);
+    setPassed(false);
+    setNotice("");
+    setTicket("");
+  }
+  function step(index: number, patch: Partial<Step>) {
+    change({
+      steps: body.steps.map((s, i) => (i === index ? { ...s, ...patch } : s)),
+    });
+  }
+  function move(index: number, dir: number) {
+    const next = body.steps.slice();
+    const item = next.splice(index, 1)[0];
+    if (item) {
+      next.splice(index + dir, 0, item);
+      change({ steps: next });
+    }
+  }
+  const ready =
+    body.steps.length > 0 &&
+    body.title.trim() &&
+    body.purpose.trim().length >= 2;
+  const normalized = {
+    ...body,
+    rules: split(body.rules.join("\n")),
+    questions: split(body.questions.join("\n")),
+  };
+  const save = () =>
+    run(async () => {
+      const saved = await api<Draft>(root + "/drafts", {
+        body: normalized,
+        draft_id: record?.id,
+        revision: record?.revision ?? 0,
+      });
+      setRecord(saved);
+      setBody(saved.body);
+      setPassed(false);
+      setHistory(undefined);
+      setNotice("已保存修订 " + saved.revision);
+      await reload();
+    });
+  const apply = () =>
+    run(async () => {
+      if (!record || !agent) return;
+      const id =
+        ticket ||
+        Array.from(crypto.getRandomValues(new Uint8Array(16)), (v) =>
+          v.toString(16).padStart(2, "0"),
+        ).join("");
+      setTicket(id);
+      await api(root + "/drafts/" + record.id + "/submit", {
+        agent_id: agent.id,
+        revision: record.revision,
+        ticket: id,
+        automatic: auto,
+      });
+      setNotice("已提交，在审批与版本中查看进度。");
+      setPassed(false);
+      await reload();
+    });
+  const interview = () =>
+    run(async () => {
+      const suggestion = await api<{ message: string; proposal?: Blueprint }>(
+        root + "/interview",
+        { message: ask, current: ready ? normalized : undefined },
+      );
+      setAnswer(suggestion);
+    });
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button variant="outline" size="sm" onClick={onClose}>
+          草稿列表
+        </Button>
+        <h2 className="mr-auto font-semibold">
+          {record ? "修订 " + record.revision : "创建业务技能"}
+          {clean ? "" : " · 未保存"}
+        </h2>
+        {notice && (
+          <span
+            role="status"
+            className="text-sm text-teal-700 dark:text-teal-300"
+          >
+            {notice}
+          </span>
+        )}
+        <Button disabled={busy || !ready || clean} onClick={() => void save()}>
+          保存修订
+        </Button>
+      </div>
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(220px,0.7fr)_minmax(360px,1.4fr)_minmax(350px,1fr)]">
+        <section className={panel}>
+          <h3 className="font-semibold">可用指标</h3>
+          <input
+            className={field}
+            type="search"
+            placeholder="搜索名称或含义"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {data.assets.length === 0 && (
+            <p className="text-muted-foreground text-sm">
+              没有可用指标，请检查角色和资产发布状态。
+            </p>
+          )}
+          <div className="max-h-[60vh] space-y-3 overflow-y-auto">
+            {data.assets
+              .filter((a) => (a.name + a.meaning).includes(query))
+              .map((a) => (
+                <article
+                  key={a.id + a.version}
+                  className="space-y-2 rounded-lg border p-3 text-sm"
+                >
+                  <div className="flex items-center justify-between">
+                    <b>{a.name}</b>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label={"添加" + a.name}
+                      disabled={
+                        body.steps.length >= 6 ||
+                        body.steps.some((s) => s.asset_id === a.id)
+                      }
+                      onClick={() =>
+                        change({
+                          steps: [
+                            ...body.steps,
+                            {
+                              asset_id: a.id,
+                              version: a.version,
+                              group: "",
+                              chart: "table",
+                            },
+                          ],
+                        })
+                      }
+                    >
+                      <Plus size={15} />
+                    </Button>
+                  </div>
+                  <p>{a.meaning}</p>
+                  <p className="text-muted-foreground text-xs">
+                    V{a.version} · {a.unit} · {a.groups.join(" / ") || "仅汇总"}
+                  </p>
+                </article>
+              ))}
+          </div>
+        </section>
+        <div className="min-w-0 space-y-4">
+          <section className={panel}>
+            <h3 className="font-semibold">描述你要做的报告</h3>
+            <textarea
+              className={field}
+              aria-label="访谈需求"
+              value={ask}
+              maxLength={1000}
+              onChange={(e) => setAsk(e.target.value)}
+              placeholder="例如，按公司看月末人数，用柱状图展示。"
+            />
+            <Button
+              variant="outline"
+              disabled={busy || ask.trim().length === 0}
+              onClick={() => void interview()}
+            >
+              生成候选卡片
+            </Button>
+            {answer && (
+              <div className="space-y-2 rounded-lg bg-teal-600/5 p-3 text-sm">
+                <p>{answer.message}</p>
+                {answer.proposal && (
+                  <>
+                    <b>{answer.proposal.title}</b>
+                    {answer.proposal.steps.map((s) => (
+                      <p key={s.asset_id}>
+                        {
+                          data.assets.find(
+                            (a) =>
+                              a.id === s.asset_id && s.version === a.version,
+                          )?.name
+                        }{" "}
+                        · {s.group || "汇总"} · V{s.version}
+                      </p>
+                    ))}
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        if (answer.proposal) change(answer.proposal);
+                      }}
+                    >
+                      采用候选
+                    </Button>
+                  </>
+                )}
+              </div>
+            )}
+          </section>
+          <section className={panel + " text-sm"}>
+            <h3 className="font-semibold">技能与规则</h3>
+            <label className="block space-y-1">
+              技能名称
+              <input
+                maxLength={80}
+                className={field}
+                value={body.title}
+                onChange={(e) => change({ title: e.target.value })}
+              />
+            </label>
+            <label className="block space-y-1">
+              业务任务
+              <textarea
+                maxLength={600}
+                className={field}
+                value={body.purpose}
+                onChange={(e) => change({ purpose: e.target.value })}
+              />
+            </label>
+            {!body.steps.length && (
+              <p className="text-muted-foreground">
+                从左侧添加 1 至 6 项指标，或先描述需求。
+              </p>
+            )}
+            {body.steps.map((s, i) => {
+              const a = data.assets.find(
+                (v) => v.id === s.asset_id && v.version === s.version,
+              );
+              return (
+                <div
+                  key={s.asset_id}
+                  className="space-y-3 rounded-lg border p-3"
+                >
+                  <div className="flex items-center gap-1">
+                    <b className="mr-auto">
+                      {i + 1}. {a?.name ?? "口径已不可用"} · V{s.version}
+                    </b>
+                    <Button
+                      aria-label="上移"
+                      variant="ghost"
+                      size="icon"
+                      disabled={!i}
+                      onClick={() => move(i, -1)}
+                    >
+                      <ArrowUp />
+                    </Button>
+                    <Button
+                      aria-label="下移"
+                      variant="ghost"
+                      size="icon"
+                      disabled={i === body.steps.length - 1}
+                      onClick={() => move(i, 1)}
+                    >
+                      <ArrowDown />
+                    </Button>
+                    <Button
+                      aria-label="移除指标"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() =>
+                        change({ steps: body.steps.filter((_, n) => n !== i) })
+                      }
+                    >
+                      <Trash2 />
+                    </Button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <select
+                      aria-label="分组"
+                      className={field}
+                      value={s.group}
+                      onChange={(e) => step(i, { group: e.target.value })}
+                    >
+                      <option value="">授权汇总</option>
+                      {a?.groups.map((g) => (
+                        <option key={g} value={g}>
+                          按{g}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      className={field}
+                      aria-label="图表样式"
+                      value={s.chart}
+                      onChange={(e) =>
+                        step(i, { chart: e.target.value as Step["chart"] })
+                      }
+                    >
+                      <option value="table">表格</option>
+                      <option value="bar">柱状图</option>
+                      <option value="pie">饼图</option>
+                    </select>
+                  </div>
+                  {s.chart !== "table" && (
+                    <p className="text-muted-foreground text-xs">
+                      仅完整且非负的分组数据绘图。超过 8
+                      组时饼图改用条形图，超过 24 组保留表格。
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+            {(["rules", "questions"] as const).map((k) => (
+              <label key={k} className="block space-y-1">
+                {labels[k]}（每行一条）
+                <textarea
+                  className={field}
+                  value={body[k].join("\n")}
+                  placeholder={
+                    k === "rules"
+                      ? "描述关注重点，不在此处配置数据权限"
+                      : "只填写脱敏示例，发布后进入待审核区"
+                  }
+                  onChange={(e) => change({ [k]: e.target.value.split("\n") })}
+                />
+              </label>
+            ))}
+            {data.documents.length > 0 && (
+              <fieldset className="space-y-1">
+                <legend>适用制度</legend>
+                {data.documents.map((d) => (
+                  <label key={d.document + d.edition} className="flex gap-2">
+                    <input
+                      type="checkbox"
+                      checked={body.references.some(
+                        (r) =>
+                          r.dataset === d.dataset && r.document === d.document,
+                      )}
+                      onChange={(e) =>
+                        change({
+                          references: e.target.checked
+                            ? [...body.references, d]
+                            : body.references.filter(
+                                (r) =>
+                                  r.dataset !== d.dataset ||
+                                  r.document !== d.document,
+                              ),
+                        })
+                      }
+                    />
+                    {d.edition} · {d.valid_from} 至 {d.valid_until}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+          </section>
+          <section className={panel}>
+            <h3 className="font-semibold">回归案例</h3>
+            <p className="text-muted-foreground text-xs">
+              共享前至少验证一个月份。按本人完整授权范围运行，检查结果状态。
+            </p>
+            {body.cases.map((c, i) => {
+              const patch = (p: Partial<Case>) =>
+                change({
+                  cases: body.cases.map((v, n) =>
+                    n === i ? { ...v, ...p } : v,
+                  ),
+                });
+              return (
+                <div className="flex flex-wrap gap-2" key={i}>
+                  <input
+                    aria-label="回归月份"
+                    type="month"
+                    className={field + " flex-1"}
+                    value={c.month}
+                    onChange={(e) => patch({ month: e.target.value })}
+                  />
+                  <select
+                    aria-label="预期状态"
+                    className={field + " flex-1"}
+                    value={c.expected}
+                    onChange={(e) =>
+                      patch({ expected: e.target.value as Case["expected"] })
+                    }
+                  >
+                    <option value="available">有值</option>
+                    <option value="empty">无可用值</option>
+                    <option value="pending">待结账</option>
+                  </select>
+                  <Button
+                    variant="ghost"
+                    aria-label="移除案例"
+                    size="icon"
+                    onClick={() =>
+                      change({ cases: body.cases.filter((_, n) => n !== i) })
+                    }
+                  >
+                    <Trash2 />
+                  </Button>
+                </div>
+              );
+            })}
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={body.cases.length >= 5}
+              onClick={() =>
+                change({
+                  cases: [
+                    ...body.cases,
+                    { month: month(), expected: "available" },
+                  ],
+                })
+              }
+            >
+              添加案例
+            </Button>
+          </section>
+        </div>
+        <div className="min-w-0 space-y-4">
+          <section className={panel}>
+            <h3 className="font-semibold">在线试跑</h3>
+            <TrialPanel
+              key={String(clean) + record?.revision}
+              context={context}
+              record={clean ? record : undefined}
+              steps={body.steps}
+              onPassed={setPassed}
+            />
+          </section>
+          <section className={panel + " text-sm"}>
+            <h3 className="font-semibold">共享到智能体</h3>
+            <select
+              className={field}
+              aria-label="目标智能体"
+              value={agentId}
+              onChange={(e) => {
+                setAgent(e.target.value);
+                setAuto(false);
+                setTicket("");
+              }}
+            >
+              <option value="">选择目标智能体</option>
+              {data.agents.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name} · {a.everyone ? "应用全员" : "指定成员"}
+                </option>
+              ))}
+            </select>
+            <label className="flex gap-2">
+              <input
+                type="checkbox"
+                checked={auto}
+                disabled={!agent?.auto}
+                onChange={(e) => {
+                  setAuto(e.target.checked);
+                  setTicket("");
+                }}
+              />
+              申请自动调度
+            </label>
+            <p className="text-muted-foreground text-xs">
+              默认手选。已通过本次修订的本人试跑及回归后，提交独立审核。
+            </p>
+            <Button
+              disabled={busy || !clean || !agent || !passed}
+              onClick={() => void apply()}
+            >
+              提交审核
+            </Button>
+          </section>
+          {record && (
+            <section className={panel}>
+              <h3 className="font-semibold">修订差异</h3>
+              <select
+                aria-label="查看修订"
+                value={history?.revision ?? ""}
+                className={field}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v)
+                    void run(async () =>
+                      setHistory(
+                        await api<Version>(
+                          root + "/drafts/" + record.id + "/" + v,
+                        ),
+                      ),
+                    );
+                }}
+              >
+                <option value="">选择修订</option>
+                {Array.from(
+                  { length: record.revision },
+                  (_, i) => record.revision - i,
+                ).map((v) => (
+                  <option key={v} value={v}>
+                    修订 {v}
+                  </option>
+                ))}
+              </select>
+              {history?.diff.map((d) => (
+                <div key={d.field} className="space-y-1 text-sm break-all">
+                  <b>{labels[d.field]}</b>
+                  <p className="text-muted-foreground line-through">
+                    {JSON.stringify(d.before)}
+                  </p>
+                  <p>{JSON.stringify(d.after)}</p>
+                </div>
+              ))}
+              {history && (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    change(history.body);
+                  }}
+                >
+                  作为新修订编辑
+                </Button>
+              )}
+            </section>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -61,13 +61,16 @@ export function AudienceEditor({
   });
   // 批量操作只改变当前筛选到的账号，不重置其他公司的分配，也不修改账号角色。
   function change(ids: string[], add: boolean) {
-    ids.forEach((id) => (add ? people.add(id) : people.delete(id)));
-    onChange({ ...value, user_ids: [...people] });
+    // 事件处理只修改新集合，当前渲染使用的选中状态在下一次提交前始终保持一致。
+    const next = new Set(people);
+    ids.forEach((id) => (add ? next.add(id) : next.delete(id)));
+    onChange({ ...value, user_ids: [...next] });
   }
   function toggleCompany(id: string) {
-    if (companies.has(id)) companies.delete(id);
-    else companies.add(id);
-    onChange({ ...value, company_ids: [...companies] });
+    const next = new Set(companies);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    onChange({ ...value, company_ids: [...next] });
   }
   const pageSize = 50;
   const lastPage = Math.max(0, Math.ceil(visible.length / pageSize) - 1);

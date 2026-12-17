@@ -51,6 +51,13 @@ def _load_or_create_secret() -> str:
         raise RuntimeError(f"Failed to read or persist the JWT secret at {secret_file}. Set AUTH_JWT_SECRET explicitly or fix DEER_FLOW_HOME/base directory permissions so SinopharmClaw can keep a stable auth secret.") from exc
 
 
+def validate_shared_key() -> None:
+    """已在进程内初始化的配置也要一致，避免扩容时继续使用本机签名密钥。"""
+    value = os.environ.get("AUTH_JWT_SECRET")
+    if not value or not value.strip() or (_auth_config is not None and _auth_config.jwt_secret != value):
+        raise ValueError("多实例共享的 AUTH_JWT_SECRET 未配置或与当前进程配置不一致")
+
+
 def get_auth_config() -> AuthConfig:
     """Get the global AuthConfig instance. Parses from env on first call."""
     global _auth_config
@@ -62,9 +69,13 @@ def get_auth_config() -> AuthConfig:
         if not load_selected_env_file():
             load_dotenv()
         jwt_secret = os.environ.get("AUTH_JWT_SECRET")
-        if not jwt_secret:
+        if not jwt_secret or not jwt_secret.strip():
+            from app.production_policy import violations
+
+            if errors := violations(os.environ):
+                raise ValueError("、".join(errors))
+            # 本机持久化密钥只用于单实例，不回填环境变量冒充显式共享配置。
             jwt_secret = _load_or_create_secret()
-            os.environ["AUTH_JWT_SECRET"] = jwt_secret
             logger.warning(
                 "⚠ AUTH_JWT_SECRET is not set — using an auto-generated secret "
                 "persisted to .jwt_secret. Sessions will survive restarts. "

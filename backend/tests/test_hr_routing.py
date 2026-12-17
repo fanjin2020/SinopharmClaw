@@ -36,7 +36,7 @@ from deerflow.tools.hr_routing import decide_turn
         ("请给我出一份本月人力资源报告", "report"),
         ("我们公司有多少人？", "data"),
         ("查询 61003 的人员", "data"),
-        ("我属于哪个公司", "data"),
+        ("我属于哪个公司", "personal"),
         ("其中研究生有多少？", "data"),
         ("那女生呢？", "data"),
         ("查询公司列表", "data"),
@@ -62,7 +62,9 @@ def ask(question, *, tools=True, **options):
     messages = [HumanMessage("上轮查部门"), ToolMessage("内部工具原始数据", tool_call_id="old"), previous, AIMessage("隐藏内容", additional_kwargs={"hide_from_ui": True}), HumanMessage(question)]
     req = ModelRequest(model=object(), messages=messages, tools=[query_hr_database] if tools else [])
     handler = Mock(return_value=ModelResponse(result=[AIMessage("已答复")]))
-    mid = HRDatabaseHistoryMiddleware(thread_id="t1", guidance="报告技能要求查询数据库", **options)
+    if decide_turn(question).kind in ("report", "data", "supplement"):
+        messages[-1].additional_kwargs["skill_references"] = ["approved"]
+    mid = HRDatabaseHistoryMiddleware(thread_id="t1", guidance="报告技能要求查询数据库", skill_documents={"approved": "授权资料"}, **options)
     res = mid.wrap_model_call(req, handler)
     assert messages[-1].text == question
     return res.result[-1].text, handler
@@ -71,10 +73,12 @@ def ask(question, *, tools=True, **options):
 def test_previous_question_does_not_run_previous_query():
     for query in ("我刚才问了什么？", "上一个问题是什么", "你还记得我上个问题是什么吗", "上一轮我问的是什么？"):
         result, handler = ask(query)
-        assert "上轮查部门" in result and "内部工具原始数据" not in result and "70 人" not in result
-        handler.assert_not_called()
-    assert "上轮查部门" not in ask("我刚才问了什么", history_turns=0)[0]
-    assert "上轮查部门" not in ask("我刚才问了什么", follow_up_context=False)[0]
+        current = handler.call_args.args[0]
+        assert result == "已答复" and not current.tools
+        assert "上轮查部门" in current.messages[0].text
+        assert "内部工具原始数据" not in current.messages[0].text and "70 人" not in current.messages[0].text
+    for opts in ({"history_turns": 0}, {"follow_up_context": False}):
+        assert "上轮查部门" not in ask("我刚才问了什么", **opts)[1].call_args.args[0].messages[0].text
     assert ask("将我刚才问过的部门按人数拆分")[1].called
 
 
@@ -138,11 +142,13 @@ def test_reference_window_does_not_cross_failed_turns():
 
 
 def test_connected_history_and_new_topic():
-    mid = HRDatabaseHistoryMiddleware()
+    mid = HRDatabaseHistoryMiddleware(skill_documents={"approved": "授权资料"})
     turns = [HumanMessage("请查询61003公司薪酬情况"), AIMessage("上轮汇总结果"), HumanMessage("按部门拆一下"), AIMessage("部门汇总结果")]
 
     def project(messages, current, middleware=mid):
         request = ModelRequest(model=object(), messages=[*messages, HumanMessage(current)], tools=[query_hr_database])
+        if middleware is mid:
+            request.messages[-1].additional_kwargs["skill_references"] = ["approved"]
         view, _, _ = middleware._prepare(request)
         return view.messages[0].text, view.tools
 

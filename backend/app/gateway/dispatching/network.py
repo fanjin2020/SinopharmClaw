@@ -43,7 +43,7 @@ def _inputs(tokens, vectors):
     return [(v, w / norm) for v, w in parts]
 
 
-def train(rows):
+def train(rows, hard_negatives=None):
     """小批量负采样控制类别很多时的开销。只用训练集构造词表、隐层和输出权重。"""
     data = [(label, _tokens(text)) for label, text in rows]
     names = sorted({label for label, t in data if t})
@@ -54,6 +54,8 @@ def train(rows):
     vectors = {k: [0.0] * WIDTH for k, _ in counts.most_common(VOCABULARY)}
     outputs = {name: [rng.uniform(-0.45, 0.45) for _ in range(WIDTH)] for name in names}
     index = {k: i for i, k in enumerate(names)}
+    # 最多一半负类来自已审核的历史混淆对，其他负类继续随机抽取，保留未见类别的覆盖。
+    hard = {index[k]: sorted({index[x] for x in others if x in index and x != k}) for k, others in (hard_negatives or {}).items() if k in index}
     encoded = [(index[k], _inputs(tokens, vectors)) for k, tokens in data if tokens]
     for epoch in range(EPOCHS):
         rng.shuffle(encoded)
@@ -65,9 +67,17 @@ def train(rows):
             # 正类始终参与更新。负类按固定种子重采样，保证同一批数据可复算。
             if len(names) <= 5:
                 subset = range(len(names))
-            else:
+            elif target not in hard:
                 other = rng.sample(range(len(names) - 1), 4)
                 subset = [target, *(i + (i >= target) for i in other)]
+            else:
+                similar = hard.get(target, [])
+                subset = [target, *rng.sample(similar, min(2, len(similar)))]
+                for other in rng.sample(range(len(names)), 5):
+                    if other not in subset:
+                        subset.append(other)
+                    if len(subset) == 5:
+                        break
             logits = [(i, _dot(hidden, outputs[names[i]])) for i in subset]
             peak = max(x for _, x in logits)
             denom = sum(math.exp(x - peak) for _, x in logits)

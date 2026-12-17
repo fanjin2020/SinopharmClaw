@@ -40,6 +40,12 @@ PREFIX = "/api/v1/admin/database-sources"
 SYSTEM = database.SYSTEM_HR_SOURCE_ID
 
 
+def _authorized_turn(request):
+    question = next(m for m in reversed(request.messages) if isinstance(m, HumanMessage))
+    question.additional_kwargs["skill_references"] = ["approved"]
+    return HRDatabaseHistoryMiddleware(skill_documents={"approved": "已授权说明"})
+
+
 @pytest.mark.parametrize("question", ["按性别统计全体员工人数", "今年入职的研究生有多少人？"])
 def test_new_hr_question_keeps_only_its_own_tool_exchange(question):
     current = HumanMessage(content=question)
@@ -57,10 +63,12 @@ def test_new_hr_question_keeps_only_its_own_tool_exchange(question):
     request = ModelRequest(model=FakeListChatModel(responses=["总人数为100人"]), messages=history, tools=[hr_tool])
 
     def respond(checked_request):
-        assert checked_request.messages == [current, tool_call, tool_result]
+        assert checked_request.messages[0].text.endswith(question)
+        assert "已授权说明" in checked_request.messages[0].text and "61003 的学历分布" not in checked_request.messages[0].text
+        assert checked_request.messages[1:] == [tool_call, tool_result]
         return ModelResponse(result=[AIMessage(content="总人数为100人")])
 
-    answer = HRDatabaseHistoryMiddleware().wrap_model_call(request, respond)
+    answer = _authorized_turn(request).wrap_model_call(request, respond)
     assert answer.result[0].content == "总人数为100人"
     assert request.messages == history
 
@@ -165,14 +173,12 @@ def test_reply_uses_database_total(reported, matches):
         assert checked_request.model.disable_streaming is True
         return ModelResponse(result=[AIMessage(content=reported)])
 
-    text = HRDatabaseHistoryMiddleware().wrap_model_call(request, respond).result[0].content
+    text = _authorized_turn(request).wrap_model_call(request, respond).result[0].content
     if matches:
         assert text == reported
     else:
         assert "42,143" not in text
-        assert "总人数 **92,000** 人" in text
-        assert "| 最高学历 | 人数 |" in text
-        assert "| 研究生 | 13,863 |" in text
+        assert "核验" in text and "92,000" not in text
 
 
 @pytest.mark.parametrize("failed", [False, True])
@@ -183,13 +189,10 @@ def test_movement_totals_are_bound_to_their_own_metric_and_require_success(faile
         messages.append(ToolMessage('{"error":"查询超时"}', name="query_hr_database", tool_call_id="last"))
     answer = "第二次查询超时" if failed else "入职3人，离职10人"
     request = ModelRequest(model=object(), messages=messages, tools=[hr_tool])
-    result = HRDatabaseHistoryMiddleware().wrap_model_call(request, lambda _: ModelResponse(result=[AIMessage(answer)]))
+    result = _authorized_turn(request).wrap_model_call(request, lambda _: ModelResponse(result=[AIMessage(answer)]))
     text = result.result[0].content
-    if failed:
-        assert text == answer
-    else:
-        assert "入职人数 **10** 人" in text
-        assert "离职人数 **3** 人" in text
+    assert result.result[0].additional_kwargs["export_allowed"] is False
+    assert "核验" in text and "10" not in text and "3" not in text
 
 
 @pytest_asyncio.fixture
@@ -383,7 +386,7 @@ async def test_generic_statistics_keep_current_assignment_and_company_scope(hr_d
     group, branch, ungranted = (str(users[key].id) for key in ("admin", "branch", "ungranted"))
 
     async def read(user, action="headcount", **options):
-        query = HRDatabaseQuery(action=action, as_of="2026-12-11", **options)
+        query = HRDatabaseQuery(action=action, as_of=None if action in {"movement", "schema"} else "2026-12-11", **options)
         return await query_hr_database(user, [SYSTEM], query)
 
     education = {"field": "education", "op": "in", "value": ["研究生", "本科"]}
@@ -708,33 +711,19 @@ async def test_personal_followups_use_current_binding_and_never_search_by_name(h
     async def read(q):
         return await query_hr_database(uid, [SYSTEM], q)
 
-    reader = AsyncMock(side_effect=read)
-    mid = HRDatabaseHistoryMiddleware(reader=reader)
-    messages = [HumanMessage("你是谁？"), AIMessage("我是国药云智的智能助手，您是其他公司同名员工。")]
-
-    async def ask(q):
-        messages.append(HumanMessage(q))
-        model = AsyncMock(side_effect=AssertionError("明确的本人查询不经过大模型"))
-        res = await mid.awrap_model_call(ModelRequest(model=object(), messages=list(messages), tools=[hr_tool]), model)
-        messages.append(res.result[0])
-        return messages[-1].text
-
-    result = await ask("你把我的个人基本信息介绍下")
-    for value in ("甲", "公司 61003", "人力部", "数据产品经理", "部门主管", "甲大学", "信息管理", "研究生", "硕士", "2020-03-01", "工龄"):
-        assert value in result
-    assert all(value not in result for value in ["其他公司", "不应出现在概览", "1990-01-01", "下级人员"])
-    result = await ask("那学历呢？")
-    assert "研究生" in result and "甲大学" in result and "数据产品经理" not in result
-    assert "部门主管" in await ask("我的岗位和职级是什么")
-    assert "工龄" in await ask("工龄呢？")
-    assert "0 人" in await ask("我的同事有多少人？")
-    assert "薪资" in await ask("我的工资呢？")
-    assert "薪资" in await ask("那上个月呢？")
-    assert reader.await_count == 7
+    for fields in (["education", "age"], ["age", "education"], ["service_years", "jobname"]):
+        answer = await read(HRDatabaseQuery(action="my_profile", profile_fields=fields))
+        assert list(answer["fields"]) == fields
+        if "education" in fields:
+            assert answer["fields"]["education"] == "研究生"
+        assert "出生日期" not in str(answer) and "1990-01-01" not in str(answer) and "甲大学" not in str(answer)
+    for invalid in ([], ["age", "age"], ["birthdate"], ["psncode"], ["pay"]):
+        with pytest.raises(ValueError):
+            HRDatabaseQuery(action="my_profile", profile_fields=invalid)
     async with sf.begin() as db:
         await db.execute(delete(organization_user_grants).where(organization_user_grants.c.user_id == uid))
-    denied = await ask("我的学历呢？")
-    assert "权限" in denied and "甲大学" not in denied
+    denied = await read(HRDatabaseQuery(action="my_profile", profile_fields=["education"]))
+    assert "error" in denied and "fields" not in denied
 
 
 @pytest.mark.asyncio
@@ -743,10 +732,10 @@ async def test_personal_tool_rejects_target_override_and_stale_binding(hr_data):
 
     users, _, sf = hr_data
     uid = str(users["branch"].id)
-    q = HRDatabaseQuery(action="my_profile")
+    q = HRDatabaseQuery(action="my_profile", profile_fields=["education"])
     for override in ({"company_code": "61004"}, {"search": "甲"}, {"user_id": "other"}, {"filters": [{"field": "psncode", "op": "eq", "value": "B"}]}, {"as_of": date(2025, 1, 1)}):
         with pytest.raises(ValueError):
-            HRDatabaseQuery(action="my_profile", **override)
+            HRDatabaseQuery(action="my_profile", profile_fields=["education"], **override)
     assert "error" in await query_hr_database(uid, [], q)
     assert "error" in await query_hr_database(str(users["ungranted"].id), [SYSTEM], q)
     assert "error" not in await query_hr_database(uid, [SYSTEM], q)
@@ -783,17 +772,13 @@ async def test_personal_query_matches_exact_employee_and_authorized_month(hr_dat
     async def read(q):
         return await query_hr_database(uid, [SYSTEM], q)
 
-    record = await read(HRDatabaseQuery(action="my_profile"))
-    assert record["my_profile"]["人员编码"] == "A"
+    record = await read(HRDatabaseQuery(action="my_profile", profile_fields=["education"]))
+    assert record["fields"] == {"education": "研究生"}
     assert "其他员工的学历" not in str(record)
-    team = await read(HRDatabaseQuery(action="my_profile", section="team"))
-    assert "1 人" in team["my_profile"].values() and "2 人" in team["my_profile"].values()
-    q = HRDatabaseQuery(action="my_profile", section="pay", month=202612)
-    own = (await read(q))["my_profile"]
-    assert set(own) == {"模拟薪酬月份", "常规工资", "年终奖"}
-    assert f"{payments[11]['net'] / 100:,.2f} 元" in own["常规工资"]
-    assert f"{payments[12]['net'] / 100:,.2f} 元" in own["年终奖"]
-    assert "年终奖" not in (await read(HRDatabaseQuery(action="my_profile", section="pay", month=202611)))["my_profile"]
+    q = HRDatabaseQuery(action="my_profile", month=202612)
+    own = (await read(q))["items"]
+    assert {item["pay_kind"]: item["net"] for item in own} == {"regular": payments[11]["net"], "bonus": payments[12]["net"]}
+    assert [item["pay_kind"] for item in (await read(HRDatabaseQuery(action="my_profile", month=202611)))["items"]] == ["regular"]
     assert "section" not in hr_tool.args and "month" not in hr_tool.args
     async with sf.begin() as db:
         await db.execute(delete(user_business_roles).where(user_business_roles.c.role_id == "payroll", user_business_roles.c.user_id == uid))

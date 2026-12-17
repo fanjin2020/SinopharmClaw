@@ -268,6 +268,8 @@ def project_api(row, payload, scope, text):
         dim = cfg.get("group_field")
         if not dim:
             return prefix + "尚未配置分组字段，无法展示分布。"
+        if any(dim not in item for item in items):
+            raise ValueError("接口分组字段缺失，已停止统计")
         counts = Counter(str(x[dim]) if x[dim] is not None else "未记录" for x in items)
         if len(counts) > 10000:
             raise ValueError("分组超出上限")

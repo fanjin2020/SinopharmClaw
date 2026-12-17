@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { directoryApi } from "@/core/organization/directory";
 
+import { Preferences, tierName, failures } from "./governance";
+import { Monitor } from "./monitor";
 import { Versions, Policy } from "./policy";
 import { SampleManager } from "./samples";
 import {
@@ -25,7 +27,9 @@ const tabs = [
   "能力目录",
   "训练样本",
   "模型版本",
+  "偏好审核",
   "调度记录",
+  "效果监控",
   "策略设置",
 ] as const;
 type Tab = (typeof tabs)[number];
@@ -43,6 +47,14 @@ function Preview({
   const [error, fail] = useState("");
   const [running, pending] = useState(false);
   async function preview() {
+    const history = previous
+      .split(/\r?\n/)
+      .map((q) => q.trim())
+      .filter(Boolean);
+    if (history.length > 12 || history.some((q) => q.length > 2000)) {
+      fail("临时上文最多 12 轮，每轮不超过 2000 字。");
+      return;
+    }
     pending(true);
     fail("");
     render(undefined);
@@ -50,7 +62,11 @@ function Preview({
       render(
         await directoryApi<Trial>("dispatch/preview", "POST", {
           question: text.trim(),
-          ...(previous.trim() ? { previous_question: previous.trim() } : {}),
+          ...(history.length > 1
+            ? { previous_questions: history }
+            : history.length
+              ? { previous_question: history[0] }
+              : {}),
           ...(candidate ? { model_id: candidate } : {}),
         }),
       );
@@ -76,10 +92,12 @@ function Preview({
         }}
       >
         <div className="grid w-full gap-2 md:grid-cols-[minmax(0,1fr)_14rem]">
-          <Input
+          <textarea
             aria-label="上一轮问题"
-            placeholder="可选，输入上一轮问题以测试追问"
-            maxLength={2000}
+            rows={2}
+            className="bg-background rounded-md border px-3 py-2 text-sm"
+            placeholder="可选，每行一轮，按时间顺序填入最多 12 轮临时上文"
+            maxLength={24012}
             disabled={running}
             value={previous}
             onChange={(e) => {
@@ -132,19 +150,23 @@ function Preview({
         <div className="space-y-4 rounded-xl border p-4">
           <div className="flex flex-wrap items-center gap-2">
             <span>{statusNames[result.state]}</span>
-            {!result.tasks?.length && (
-              <>
-                <ArrowRight size={16} />
-                <strong>
-                  {result.state === "ambiguous"
-                    ? "等待确认"
-                    : label(state, result.agent, result.skill)}
-                </strong>
-                <span className="text-muted-foreground">
-                  {percent(result.score)} 匹配分
-                </span>
-              </>
+            {result.routing_tier && (
+              <span>{tierName(result.routing_tier)}</span>
             )}
+            {!result.tasks?.length &&
+              !["cancelled", "clarify"].includes(result.state) && (
+                <>
+                  <ArrowRight size={16} />
+                  <strong>
+                    {result.state === "ambiguous"
+                      ? "等待确认"
+                      : label(state, result.agent, result.skill)}
+                  </strong>
+                  <span className="text-muted-foreground">
+                    {percent(result.score)} 匹配分
+                  </span>
+                </>
+              )}
             {result.elapsed_ms !== undefined && (
               <span className="text-muted-foreground ml-auto text-xs">
                 调度耗时 {result.elapsed_ms} ms
@@ -156,6 +178,9 @@ function Preview({
               result.intent,
               result.period,
               result.company,
+              result.group && "按" + result.group,
+              result.depth ? "继承 " + result.depth + " 轮" : null,
+              result.compose ? "可组合执行，试问未取数" : null,
               versionName(result.version),
               result.app && "应用 " + result.app,
               result.source_names?.length
@@ -166,6 +191,18 @@ function Preview({
               .filter(Boolean)
               .join(" · ")}
           </p>
+          {!!result.plan_json?.steps.length && (
+            <ol className="space-y-1 text-xs">
+              {result.plan_json.steps.map((node) => (
+                <li key={node.step_id} className="break-all">
+                  {node.step_id} · {node.target} · {node.source_kind} ·{" "}
+                  {node.depends_on.length
+                    ? "依赖 " + node.depends_on.join("、")
+                    : "可独立执行"}
+                </li>
+              ))}
+            </ol>
+          )}
           {!!result.tasks?.length && (
             <ol className="list-decimal space-y-2 pl-5">
               {result.tasks.map((t) => (
@@ -211,9 +248,19 @@ export function DispatchConsole() {
   const [tab, select] = useState<Tab>("调度测试");
   const [error, fail] = useState("");
   const [busy, pending] = useState(false);
-  const [prefill, fill] = useState({ agent_id: "", skill: "", question: "" });
-  function correct(agent_id: string, skill: string, question: string) {
-    fill({ agent_id, skill, question });
+  const [prefill, fill] = useState<{
+    agent_id: string;
+    skill: string;
+    question: string;
+    event_id?: string;
+  }>({ agent_id: "", skill: "", question: "" });
+  function correct(
+    agent_id: string,
+    skill: string,
+    question: string,
+    event_id?: string,
+  ) {
+    fill({ agent_id, skill, question, event_id });
     select("训练样本");
   }
   useEffect(() => {
@@ -243,15 +290,17 @@ export function DispatchConsole() {
       setState(await directoryApi<State>("dispatch"));
       if (path)
         toast.success(
-          path === "train"
-            ? "训练完成，请核对验证集结果后启用"
-            : path === "samples/import"
-              ? "已送审 " +
-                (result?.count ?? 0) +
-                " 条，跳过重复 " +
-                (result?.skipped ?? 0) +
-                " 条"
-              : "配置已更新",
+          path === "evolve/run"
+            ? "重演完成，新增 " + (result?.count ?? 0) + " 条待审偏好对"
+            : path === "train"
+              ? "训练完成，请核对验证集结果后启用"
+              : path === "samples/import"
+                ? "已送审 " +
+                  (result?.count ?? 0) +
+                  " 条，跳过重复 " +
+                  (result?.skipped ?? 0) +
+                  " 条"
+                : "配置已更新",
         );
       return true;
     } catch (e) {
@@ -366,6 +415,9 @@ export function DispatchConsole() {
               initial={prefill}
             />
           )}
+          {tab === "偏好审核" && (
+            <Preferences state={state} busy={busy} save={save} />
+          )}
           {tab === "模型版本" && (
             <Versions state={state} busy={busy} save={save} />
           )}
@@ -377,6 +429,7 @@ export function DispatchConsole() {
               save={save}
             />
           )}
+          {tab === "效果监控" && <Monitor key={state.revision} />}
           {tab === "调度记录" && (
             <section>
               <p className="text-muted-foreground pb-3 text-xs">
@@ -397,14 +450,22 @@ export function DispatchConsole() {
                     </p>
                   </div>
                   <span>
-                    {statusNames[e.state]} · {percent(e.score)}
+                    {tierName(e.routing_tier)} · {statusNames[e.state]} ·{" "}
+                    {percent(e.score)}
+                    {e.reward_score != null &&
+                      " · 评分 " + e.reward_score.toFixed(2)}
+                    {e.inherited && " · 继承上文"}
+                    {e.elapsed_ms != null && " · " + e.elapsed_ms + " ms"}
+                    {e.failure_type &&
+                      " · " + (failures[e.failure_type] ?? e.failure_type)}
                   </span>
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => correct(e.agent_id, e.skill, "")}
+                    disabled={busy || e.corrected}
+                    onClick={() => correct(e.agent_id, e.skill, "", e.id)}
                   >
-                    纠正
+                    {e.corrected ? "已送审" : "纠正"}
                   </Button>
                 </div>
               ))}

@@ -5,7 +5,17 @@ export interface Agent {
   app: string;
   skills: Record<string, string>;
 }
+export const intentLabels = {
+  route: "业务查询",
+  correction: "改查其他目标",
+  cancel: "取消或禁止取数",
+  clarify: "缺少前文，先澄清",
+  general: "普通问答",
+} as const;
+export type Intent = keyof typeof intentLabels;
 export interface Sample {
+  intent?: Intent;
+  event_id?: string;
   id: string;
   agent_id: string;
   skill: string;
@@ -22,6 +32,14 @@ export interface Settings {
   margin: number;
   inherit: boolean;
   scheduled: boolean;
+  router_v3: boolean;
+  local_planner: boolean;
+  learn_routes: boolean;
+  history_limit?: number;
+  history_hours?: number;
+  auto_compose?: boolean;
+  auto_evaluate?: boolean;
+  auto_rollback?: boolean;
 }
 export interface Evaluation {
   total: number;
@@ -30,7 +48,22 @@ export interface Evaluation {
   abstain: number;
   confusion: [string, string, string, string, number][];
 }
+export interface Plan {
+  mode: string;
+  steps: {
+    step_id: string;
+    target: string;
+    source_kind: string;
+    depends_on: string[];
+  }[];
+}
 export interface Version {
+  status: string;
+  engine_type: string;
+  parent_id: string;
+  shadow_at?: string;
+  window_complete?: boolean;
+  comparison?: { count: number; changed: number; invalid: number };
   id: string;
   created_at: string;
   summary: {
@@ -46,6 +79,14 @@ export interface Version {
   };
 }
 export interface EventRow {
+  id?: string;
+  elapsed_ms?: number | null;
+  inherited?: boolean;
+  corrected?: boolean;
+  routing_tier?: string;
+  reward_score?: number | null;
+  failure_type?: string;
+  l0_retries?: number;
   created_at: string;
   agent_id: string;
   skill: string;
@@ -72,6 +113,13 @@ export interface Props {
   ) => Promise<boolean>;
 }
 export interface Trial {
+  group?: string;
+  depth?: number;
+  compose?: boolean;
+  operation?: string;
+  routing_tier?: string;
+  plan_json?: Plan;
+  invalid_plan?: boolean;
   app?: string;
   elapsed_ms?: number;
   reasons?: string[];
@@ -93,7 +141,9 @@ export const statusNames: Record<string, string> = {
   skill: "命中技能",
   unmatched: "未命中",
   general: "普通问答",
-  multi_task: "多个任务，需确认顺序",
+  multi_task: "多个任务",
+  cancelled: "已取消取数",
+  clarify: "需补充条件",
   ambiguous: "多个智能体接近",
   skill_ambiguous: "需澄清技能",
   off: "调度关闭",

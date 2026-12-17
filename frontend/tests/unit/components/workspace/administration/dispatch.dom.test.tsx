@@ -162,3 +162,193 @@ test("同一分类可按行导入多条问法并统一送审", async () => {
     ),
   );
 });
+
+test("新候选只允许先回归评估，不能直接启用", async () => {
+  rs.mocked(directoryApi)
+    .mockResolvedValueOnce({
+      ...seed,
+      settings: { ...seed.settings, router_v3: true },
+      versions: [
+        {
+          id: "draft",
+          status: "candidate",
+          engine_type: "sc_router_2_5",
+          summary: { size: 8, validation: { total: 0 } },
+        },
+      ],
+    })
+    .mockResolvedValueOnce({ passed_gate: false, failures: ["标准用例回退"] });
+  render(<DispatchConsole />);
+  fireEvent.click(await screen.findByText("模型版本"));
+  expect(screen.queryByText("启用此版本")).toBeNull();
+  fireEvent.click(screen.getByText("运行回归评估"));
+  expect(await screen.findByText(/标准用例回退/)).toBeTruthy();
+});
+
+test("偏好对由管理员选择审核，不自动通过", async () => {
+  rs.mocked(directoryApi)
+    .mockResolvedValueOnce(seed)
+    .mockResolvedValueOnce({
+      items: [
+        {
+          id: "p1",
+          review: "pending",
+          prompt_messages: [{ content: "人员梯队" }],
+          chosen_dag: { steps: [{ target: "hr::a::staff" }] },
+          rejected_dag: { steps: [] },
+          failure_type: "MISS_APP",
+        },
+      ],
+      more: false,
+    });
+  render(<DispatchConsole />);
+  fireEvent.click(await screen.findByText("偏好审核"));
+  expect(await screen.findByText("人员梯队")).toBeTruthy();
+  expect(directoryApi).toHaveBeenCalledTimes(2);
+});
+
+test("查看效果时区分实际调度量和独立验证准确率，空分母不显示百分比", async () => {
+  rs.mocked(directoryApi)
+    .mockResolvedValueOnce(seed)
+    .mockResolvedValueOnce({
+      active: "",
+      total: 4,
+      states: { skill: 3, clarify: 1 },
+      tiers: { stage1: 4 },
+      versions: { "": 4 },
+      failures: { FALSE_INHERIT: 1 },
+      measured: 4,
+      inherited: 1,
+      mean_ms: 3,
+      p95_ms: 7,
+      corrected: 0,
+      validation_accuracy: null,
+      validation_count: 0,
+    });
+  render(<DispatchConsole />);
+  fireEvent.click(await screen.findByText("效果监控"));
+  expect(await screen.findByText("暂无验证题")).toBeTruthy();
+  expect(screen.getByText("错误继承")).toBeTruthy();
+  expect(screen.getByText("7 ms")).toBeTruthy();
+  expect(directoryApi).toHaveBeenCalledWith(
+    "dispatch/metrics?hours=24",
+    "GET",
+    undefined,
+    expect.anything(),
+  );
+});
+
+test("从调度事件纠正为取消意图时清空技能，显式填写脱敏样本", async () => {
+  rs.mocked(directoryApi).mockResolvedValue({
+    ...seed,
+    events: [
+      {
+        id: "event-1",
+        agent_id: "a",
+        skill: "payroll",
+        state: "skill",
+        version: "",
+        score: 0.9,
+        created_at: "2026-12-17T05:48:00Z",
+      },
+    ],
+  });
+  render(<DispatchConsole />);
+  fireEvent.click(await screen.findByText("调度记录"));
+  fireEvent.click(screen.getByText("纠正"));
+  fireEvent.change(screen.getByLabelText("标注意图"), {
+    target: { value: "cancel" },
+  });
+  expect(screen.queryByLabelText("目标技能")).toBeNull();
+  fireEvent.change(screen.getByLabelText("样本问法"), {
+    target: { value: "不要再统计工资" },
+  });
+  fireEvent.click(screen.getByText("保存待审样本"));
+  await waitFor(() =>
+    expect(directoryApi).toHaveBeenCalledWith(
+      "dispatch/corrections/event-1",
+      "POST",
+      expect.objectContaining({
+        question: "不要再统计工资",
+        intent: "cancel",
+        agent_id: "",
+        skill: "",
+      }),
+    ),
+  );
+});
+
+test("试问支持多轮临时上下文", async () => {
+  rs.mocked(directoryApi).mockResolvedValueOnce(seed).mockResolvedValueOnce({
+    state: "clarify",
+    agent: "",
+    skill: "",
+    score: 0,
+    candidates: [],
+    sources: [],
+  });
+  render(<DispatchConsole />);
+  fireEvent.change(await screen.findByLabelText("上一轮问题"), {
+    target: { value: "去年工资总额\n按公司统计" },
+  });
+  fireEvent.change(screen.getByLabelText("试问内容"), {
+    target: { value: "换成按季度" },
+  });
+  fireEvent.click(screen.getByText("测试调度"));
+  await waitFor(() =>
+    expect(directoryApi).toHaveBeenCalledWith("dispatch/preview", "POST", {
+      previous_questions: ["去年工资总额", "按公司统计"],
+      question: "换成按季度",
+    }),
+  );
+});
+
+test("版本回归分别显示控制题和追问用例，跨应用题缺失时不显示分数", async () => {
+  const metrics = {
+    totals: {
+      golden: 3,
+      quality: 0,
+      errors: 0,
+      dag: 0,
+      followups: 2,
+      controls: 1,
+    },
+    confusion: [],
+    control_errors: 0,
+    followup_errors: 1,
+    golden_acc: 1,
+    dag_f1: 0,
+    cases_pass_rate: 0,
+    regression_fix_rate: 0,
+    recurrence_rate: 0,
+    p95_ms: 13,
+    auth_leak_count: 0,
+    invalid_json_count: 0,
+  };
+  rs.mocked(directoryApi)
+    .mockResolvedValueOnce({
+      ...seed,
+      settings: { ...seed.settings, router_v3: true },
+      versions: [
+        {
+          id: "draft",
+          status: "candidate",
+          engine_type: "sc_router_2_5",
+          summary: { size: 8, validation: { total: 0 } },
+        },
+      ],
+    })
+    .mockResolvedValueOnce({
+      passed_gate: false,
+      failures: ["缺少跨应用题"],
+      baseline: metrics,
+      candidate: metrics,
+    });
+  render(<DispatchConsole />);
+  fireEvent.click(await screen.findByText("模型版本"));
+  fireEvent.click(screen.getByText("运行回归评估"));
+  expect(await screen.findByText(/缺少跨应用题/)).toBeTruthy();
+  expect(screen.getByText(/追问与取消 2 组，失败 1 组/)).toBeTruthy();
+  expect(screen.getByText(/控制意图 1 题，失败 0 题/)).toBeTruthy();
+  expect(screen.getAllByText("暂无跨应用题")).toHaveLength(2);
+});

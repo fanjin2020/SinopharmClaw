@@ -269,10 +269,10 @@ def render_report(markdown: str, kind: ReportFormat, *, profile: dict | None = N
         raise ValueError("未知的导出格式")
     if profile is not None:
         from app.gateway.report_charts import valid_profile
+        from deerflow.tools.hr_verification import verified_body
 
-        # 部分汇总、无效分母或错位维度不能被绘制成有效报告。
-        if not valid_profile(profile):
-            profile = None
+        if not valid_profile(profile) or not verified_body(markdown, {"profile": profile, "summary": {"headcount": profile["total"]}, "as_of": profile["as_of"]}):
+            raise ValueError("报告正文与图表快照未通过核验")
     blocks = _blocks(markdown)
     output = io.BytesIO()
     if kind == "pdf":

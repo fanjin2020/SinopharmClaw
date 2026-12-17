@@ -2,6 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, Database, Plus, UsersRound } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -149,6 +150,9 @@ export default function ApplicationPage() {
             配置应用、成员、智能体和数据源。在角色管理中授权业务数据，再到用户管理为账号分配应用与角色。
           </p>
         </div>
+        <Button asChild variant="outline" className="ml-auto">
+          <Link href="/workspace/capabilities/studio">业务技能工坊</Link>
+        </Button>
         <Button disabled={busy} onClick={() => open(blank)}>
           <Plus size={15} />
           新增应用

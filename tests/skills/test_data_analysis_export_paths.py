@@ -104,3 +104,21 @@ def test_cli_exports_basename_from_real_read_only_cache(tmp_path, extension):
     assert "Cache hit!" in completed.stderr
     assert f"Results exported to {output} (1 rows)" in completed.stdout
     assert_export(tmp_path / output, extension)
+
+
+def test_csv_only_uses_builtin_reader_without_spatial_extension(tmp_path):
+    """财务汇总 CSV 由 DuckDB 内置读取器解析，离线执行时不安装空间扩展。"""
+    source = tmp_path / "ledger.csv"
+    source.write_text("records,gross_fen\n2,135\n3,210\n", encoding="utf-8")
+    analysis = runpy.run_path(str(SCRIPT))
+    settings = {
+        "extension_directory": str(tmp_path / "extensions"),
+        "allow_unsigned_extensions": False,
+        "autoinstall_known_extensions": False,
+        "autoload_known_extensions": False,
+        "custom_extension_repository": str(tmp_path / "offline"),
+    }
+    with duckdb.connect(config=settings) as con:
+        assert analysis["load_files"](con, [str(source)]) == {"ledger": "ledger"}
+        assert con.execute("SELECT sum(records), sum(gross_fen) FROM ledger").fetchone() == (5, 345)
+        assert not con.execute("SELECT loaded FROM duckdb_extensions() WHERE extension_name='spatial'").fetchone()[0]

@@ -233,3 +233,15 @@ async def test_query_timeouts_distinguish_denial_and_cancellation():
                 await asyncio.sleep(0)
     snapshot = window.snapshot()
     assert snapshot["queries"] == snapshot["query_errors"] == snapshot["query_timeouts"] == 1
+
+
+def test_statistics_delivery_window(monkeypatch):
+    from app.gateway import operations
+
+    monkeypatch.setattr(operations, "monotonic", lambda: 100)
+    window = operations.RequestWindow()
+    window.verification(True)
+    window.verification(False)
+    result = window.snapshot()
+    assert result["verifications"] == 2 and result["verification_failures"] == 1
+    assert window.snapshot(401)["verifications"] == 0

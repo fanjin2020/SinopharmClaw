@@ -1,5 +1,7 @@
 # AGENTS.md
 
+**业务技能工坊**　工坊路由位于 `app/gateway/routers/skill_studio.py`，服务位于 `app/gateway/skill_studio`。所有取数复用 `applications.planner.authorized` 和当前账号授权。版本快照不携带作者权限。涉及该路径时回归 `tests/test_skill_studio.py`。
+
 **智能体技能继承**  授权查询只通过私有属性传递创建者标识。创建者的技能只能按明确绑定、启用状态和接收者权限读取。接收者同名技能不得覆盖共享正文，不得把创建者身份传入数据库、工具、沙箱或委派任务。回归覆盖账号分配、技能激活和数据库调度。
 
 ## Project Overview
@@ -34,7 +36,7 @@ user-facing behavior and the relevant `AGENTS.md` for development changes.
 
 - 应用成员资格优先于智能体名单，公司分配不裁剪数据范围。查询与历史导出复核角色、公司及技能。运行 test_business_apps.py、test_agent_account_grants.py、test_enterprise_hardening.py。
 
-- 本人档案使用现有受限读取器和系统人力库。固定使用本轮登录账号、绑定的人员编码与记录主键及当前有效主职，不能按对话中的姓名或员工编码替换。模型只可选择 my_profile 概览，不能提交 section 或 month。本人月薪仅在明确本人问题和薪资授权同时满足时直答，禁止将结果自动作为后续模型输入。
+- 聊天入口仅使用当轮获准的 Skill。网关只校验访问，后台试算结果不可拼成聊天答复。本人查询暂未开放，内部读取按登录账号、有效主职与公司范围定位，只接收白名单字段或经薪资角色核验的明确月份。公开模型工具不得传入本人查询、账号或薪资行。不得将历史私密答复自动注入模型。
 - 调整本人问答后运行 test_employee_questions.py、test_hr_database_sources.py 和 test_hr_routing.py，核对撤权、同名员工、无权限的下级公司及切换话题。
 - 账号角色和启停状态的组合变更通过 `update_account_access` 一次提交。在同一事务内检查是否还有其他在用管理员。
 - 草稿和数据库智能体沿用受限工具列表。修改运行中间件时，同步核对授权、输入清理、可选脱敏、令牌预算及手动压缩。创建者可编辑的技能正文只放入当次请求视图。
@@ -153,5 +155,7 @@ Jina logging tests use dummy keys; the Jina redirect regression runs offline via
 配置、架构、接口、部署、文件上传、路径、上下文压缩和计划模式详见 [后端文档](docs/)。
 
 ## 应用调度
+
+`dispatching/composition.py` 按当前调用人逐步验证来源和成员关系，`deerflow/tools/skill_plan.py` 仅承接已绑定的只读步骤。组合历史由 `result_scope.py` 逐一检查。调度日志不记录问题原文，控制样本不绑定业务目标。调整路由、授权、样本或自动回滚时，补跑 `tests/test_dispatch_improvements.py` 和 `tests/test_router_v3.py`，同时检查 `0066_dispatch_review` 的迁移及回退。
 
 调度算法、训练管理和会话选择位于 `app/gateway/dispatching/`。调度必须先核对当前应用与角色，再使用智能体所有者的启用技能目录。运行结果通过受信读取器传递，禁止将客户端上下文字段用作授权。修改后运行 `tests/test_light_router.py`、`tests/test_gateway_services.py` 和 `tests/test_hr_routing.py`。

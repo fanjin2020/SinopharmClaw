@@ -1,0 +1,344 @@
+import { useState } from "react";
+
+import { Button } from "@/components/ui/button";
+
+import {
+  api,
+  download,
+  type Cell,
+  type Context,
+  type Draft,
+  type Published,
+  type Result,
+  type Step,
+  type Trial,
+} from "./api";
+import { field, month } from "./fields";
+
+const status: Record<string, string> = {
+  pending: "待结账",
+  undefined: "不可计算",
+  unavailable: "无可披露数据",
+  sample: "合成",
+  value: "已核验",
+  mixed: "混合结果",
+  available: "有值",
+  empty: "无可用值",
+};
+const colors = [
+  "#0e9186",
+  "#3680c8",
+  "#eeac42",
+  "#8371bb",
+  "#dc786a",
+  "#679765",
+  "#1d5a80",
+  "#bc6987",
+];
+
+function Chart({ values, kind }: { values: Cell[]; kind: string }) {
+  if (
+    kind === "table" ||
+    !values.length ||
+    values.length > 24 ||
+    values.some(
+      (c) => !c.group || c.value === null || !Number.isFinite(Number(c.value)),
+    )
+  )
+    return null;
+  const nums = values.map((c) => Number(c.value));
+  const sum = nums.reduce((a, b) => a + b, 0);
+  const max = Math.max(...nums);
+  if (max <= 0 || Math.min(...nums) < 0) return null;
+  const pie = kind === "pie" && values.length <= 8;
+  const slices = nums
+    .map((n, i) => {
+      const start =
+        (nums.slice(0, i).reduce((total, item) => total + item, 0) / sum) * 100;
+      const turn = start + (n / sum) * 100;
+      return colors[i % colors.length] + " " + start + "% " + turn + "%";
+    })
+    .join(",");
+  return (
+    <figure className="space-y-3 rounded-lg border p-4">
+      <figcaption className="font-medium">
+        {values[0]?.label} · {values[0]?.dimension}
+      </figcaption>
+      <div className="flex flex-wrap items-center gap-6">
+        {pie && (
+          <div
+            aria-hidden="true"
+            className="size-32 rounded-full"
+            style={{ background: "conic-gradient(" + slices + ")" }}
+          />
+        )}
+        <div className="min-w-44 flex-1 space-y-2">
+          {values.map((c, i) => (
+            <div className="flex items-center gap-3 text-xs" key={c.id}>
+              {pie && (
+                <span
+                  className="size-3 rounded-sm"
+                  style={{ background: colors[i % colors.length] }}
+                />
+              )}
+              <span className="min-w-20">{c.group}</span>
+              {!pie && (
+                <span className="bg-muted h-2 flex-1 overflow-hidden rounded">
+                  <span
+                    className="block h-full rounded bg-teal-600"
+                    style={{ width: (Number(c.value) / max) * 100 + "%" }}
+                  />
+                </span>
+              )}
+              <span className="ml-auto tabular-nums">
+                {c.value} {c.unit}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </figure>
+  );
+}
+
+export function TrialPanel({
+  context,
+  record,
+  published,
+  steps,
+  onPassed,
+}: {
+  context: Context;
+  record?: Draft;
+  published?: Published;
+  steps: Step[];
+  onPassed?: (passed: boolean) => void;
+}) {
+  const { root, data, busy, run } = context;
+  const [period, setPeriod] = useState(month);
+  const [codes, setCodes] = useState<string[]>([]);
+  const [term, setTerm] = useState("");
+  const [perspective, setPerspective] = useState("self");
+  const [result, setResult] = useState<Result>();
+  const [request, setRequest] = useState<Trial>();
+  const path = published
+    ? root + "/published/" + published.agent_id + "/" + published.id
+    : record
+      ? root + "/drafts/" + record.id + "/" + record.revision
+      : "";
+  const reset = () => {
+    setResult(undefined);
+    setRequest(undefined);
+    onPassed?.(false);
+  };
+  const execute = (mode: Trial["mode"]) =>
+    run(async () => {
+      reset();
+      const query: Trial = {
+        mode,
+        month: period,
+        companies: mode === "live" ? codes : [],
+        perspective: mode === "live" ? "self" : perspective,
+      };
+      const reply = await api<Result>(
+        path + (published ? "/execute" : "/test"),
+        query,
+      );
+      setResult(reply);
+      setRequest(query);
+      onPassed?.(!!reply.checks?.length && reply.checks.every((c) => c.passed));
+    });
+  const disabled = !path || busy || !period;
+  const visible = data.companies
+    .filter((c) => (c.code + c.name).includes(term))
+    .slice(0, 100);
+  return (
+    <div className="space-y-4 text-sm">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="space-y-1">
+          统计月份
+          <input
+            type="month"
+            className={field}
+            value={period}
+            onChange={(e) => {
+              reset();
+              setPeriod(e.target.value);
+            }}
+          />
+        </label>
+        <details className="relative self-end">
+          <summary className={field + " cursor-pointer"}>
+            {codes.length ? "已选 " + codes.length + " 家公司" : "全部授权公司"}
+          </summary>
+          <div className="bg-popover mt-2 max-h-60 space-y-2 overflow-y-auto rounded-lg border p-3">
+            <input
+              type="search"
+              placeholder="搜索名称或编码"
+              aria-label="搜索公司"
+              className={field}
+              value={term}
+              onChange={(e) => setTerm(e.target.value)}
+            />
+            {codes.length > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  reset();
+                  setCodes([]);
+                }}
+              >
+                恢复授权范围
+              </Button>
+            )}
+            {visible.map((c) => (
+              <label key={c.code} className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={codes.includes(c.code)}
+                  onChange={(e) => {
+                    reset();
+                    setCodes(
+                      e.target.checked
+                        ? [...codes, c.code]
+                        : codes.filter((x) => x !== c.code),
+                    );
+                  }}
+                />
+                {c.name} · {c.code}
+              </label>
+            ))}
+            {data.companies.length > 100 && (
+              <p>最多显示 100 项，请搜索定位。</p>
+            )}
+          </div>
+        </details>
+      </div>
+      {!published && (
+        <div className="bg-muted/40 flex flex-wrap items-center gap-2 rounded-lg p-3">
+          <select
+            className={field + " max-w-48"}
+            aria-label="模拟视角"
+            value={perspective}
+            onChange={(e) => {
+              reset();
+              setPerspective(e.target.value);
+            }}
+          >
+            <option value="self">合成样例</option>
+            <option value="company">单公司视角</option>
+            <option value="group">多公司视角</option>
+            <option value="denied">无权限视角</option>
+          </select>
+          <Button
+            variant="outline"
+            disabled={disabled}
+            onClick={() => void execute("synthetic")}
+          >
+            模拟预览
+          </Button>
+          <span className="text-muted-foreground text-xs">
+            只看合成数据，不计入回归
+          </span>
+        </div>
+      )}
+      <Button disabled={disabled} onClick={() => void execute("live")}>
+        {published ? "立即执行" : "本人试跑"}
+      </Button>
+      {!path && <p className="text-muted-foreground">请先保存本次修订。</p>}
+      {published && (
+        <details className="text-muted-foreground">
+          <summary className="cursor-pointer">在该智能体聊天中手动调用</summary>
+          <code className="mt-2 block break-all">
+            /{published.skill} {period}{" "}
+            {codes.map((c) => "公司=" + c).join(" ")}
+          </code>
+        </details>
+      )}
+      {result && request && (
+        <div className="space-y-4">
+          {result.mode === "synthetic" ? (
+            <p className="rounded-lg bg-amber-500/10 p-3">
+              {result.cells.length
+                ? "合成演示，不代表业务数据"
+                : "模拟拒绝，未读取业务数据"}
+            </p>
+          ) : (
+            <p>
+              实际查询 {result.companies.length} 家公司 · {result.cells.length}{" "}
+              个单元格
+            </p>
+          )}
+          {steps.map((s) => (
+            <Chart
+              key={s.asset_id}
+              kind={s.chart}
+              values={result.cells.filter((c) => c.asset_id === s.asset_id)}
+            />
+          ))}
+          <div className="max-h-96 overflow-auto rounded-lg border">
+            <table className="w-full text-left text-xs whitespace-nowrap">
+              <thead className="bg-muted sticky top-0">
+                <tr>
+                  {["证据", "指标", "分组", "数值", "口径"].map((t) => (
+                    <th key={t} className="p-3">
+                      {t}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {result.cells.map((c) => (
+                  <tr key={c.id} className="border-t">
+                    <td className="p-3">{c.id}</td>
+                    <td className="p-3">{c.label}</td>
+                    <td className="p-3">{c.group || "授权汇总"}</td>
+                    <td className="p-3 tabular-nums">
+                      {c.value === null
+                        ? status[c.state]
+                        : c.value + " " + c.unit}
+                    </td>
+                    <td className="p-3">V{c.version}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {result.checks?.map((check) => (
+            <p key={check.month}>
+              {check.month} · {status[check.actual]} ·{" "}
+              {check.passed ? "回归通过" : "回归未通过"}
+            </p>
+          ))}
+          {result.citations.map((c) => (
+            <p key={c.title}>
+              制度依据　{c.title} {c.page ? "第 " + c.page + " 页" : ""}
+            </p>
+          ))}
+          {result.export_allowed ? (
+            <div className="flex flex-wrap gap-2">
+              {["pdf", "docx", "xlsx"].map((kind) => (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  key={kind}
+                  onClick={() =>
+                    void run(() => download(path, request, result.proof, kind))
+                  }
+                >
+                  导出 {kind.toUpperCase()}
+                </Button>
+              ))}
+            </div>
+          ) : result.mode === "live" ? (
+            <p className="text-muted-foreground">
+              当前口径或账号没有导出权限。
+            </p>
+          ) : null}
+        </div>
+      )}
+    </div>
+  );
+}

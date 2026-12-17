@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
+import { ReleaseGate } from "./governance";
 import { label, versionName, percent, type Props } from "./types";
 
 export function Versions({ state, busy, save }: Props) {
@@ -30,6 +31,18 @@ export function Versions({ state, busy, save }: Props) {
         >
           恢复内置模型
         </Button>
+        {state.active && (
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => {
+              if (window.confirm("确认恢复上一代稳定模型？"))
+                void save("rollback", { revision: state.revision });
+            }}
+          >
+            回滚上一代
+          </Button>
+        )}
       </div>
       <p className="text-muted-foreground text-xs">
         SC-Router 在本机 CPU
@@ -40,21 +53,31 @@ export function Versions({ state, busy, save }: Props) {
       )}
       {state.versions.map((v) => {
         const r = v.summary.validation;
+        const gated =
+          v.engine_type === "sc_router_2_5" ||
+          v.engine_type === "local_slm_lora";
         return (
           <div className="space-y-3 rounded-xl border p-4" key={v.id}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <strong>
                 {versionName(v.id)} · {v.summary.size} 条训练样本
               </strong>
-              <Button
-                variant="outline"
-                disabled={busy || v.id === state.active}
-                size="sm"
-                onClick={() => activate(v.id)}
-              >
-                {v.id === state.active ? "使用中" : "启用此版本"}
-              </Button>
+              {!gated && (
+                <Button
+                  variant="outline"
+                  disabled={
+                    busy || v.id === state.active || state.settings.router_v3
+                  }
+                  size="sm"
+                  onClick={() => activate(v.id)}
+                >
+                  {v.id === state.active ? "使用中" : "启用此版本"}
+                </Button>
+              )}
             </div>
+            {gated && (
+              <ReleaseGate version={v} state={state} busy={busy} save={save} />
+            )}
             <p className="text-muted-foreground text-xs">
               {new Date(v.created_at).toLocaleString()} ·{" "}
               {v.summary.algorithm ?? "旧版质心模型"}
@@ -152,6 +175,36 @@ export function Policy({ state, busy, save }: Props) {
     >
       {(
         [
+          [
+            "router_v3",
+            "启用 SC-Router 3",
+            "先校验目录，再分配技能。新候选通过回归与 24 小时旁路对比后由管理员确认上线。",
+          ],
+          [
+            "local_planner",
+            "使用本机小模型规划",
+            "第三版开启后对歧义、跨应用和复杂追问启用。需要本机推理服务。",
+          ],
+          [
+            "auto_compose",
+            "组合多个只读技能",
+            "需开启第三版和自动技能。仅在全部步骤具备当前权限时执行，缺少授权或数据时整轮停止。",
+          ],
+          [
+            "auto_evaluate",
+            "定时训练后自动回归",
+            "需开启第三版、自动技能和每日训练。会按配置管理员当前权限重跑已通过的只读标准用例，正式发布仍需确认。",
+          ],
+          [
+            "auto_rollback",
+            "上线异常时自动回滚",
+            "新版本上线后 24 小时内，最近 100 次调度中至少有 20 次且无效计划达到 20% 时，复核权限后回到上一版本。",
+          ],
+          [
+            "learn_routes",
+            "启用已审核问法学习",
+            "仅将匹配审核样本的执行结果用于锚点和错题重演，不采集聊天原文。",
+          ],
           ["enabled", "启用本地调度", "关闭后沿用原有会话和技能流程。"],
           [
             "auto_agents",
@@ -161,7 +214,7 @@ export function Policy({ state, busy, save }: Props) {
           [
             "auto_skills",
             "在应用智能体内匹配技能",
-            "每轮仅加载最匹配的可用技能。明确指定技能时优先按用户选择。",
+            "仅加载选中的已授权技能。明确指定技能时优先按用户选择。",
           ],
           [
             "inherit",
@@ -179,7 +232,7 @@ export function Policy({ state, busy, save }: Props) {
           <input
             className="mt-1"
             type="checkbox"
-            checked={policy[key]}
+            checked={!!policy[key]}
             onChange={(e) => set({ ...policy, [key]: e.target.checked })}
           />
           <div>
@@ -189,6 +242,34 @@ export function Policy({ state, busy, save }: Props) {
         </label>
       ))}
       <div className="grid gap-3 sm:grid-cols-2">
+        <label>
+          连续追问轮数上限
+          <Input
+            type="number"
+            required
+            min={0}
+            max={500}
+            step={1}
+            value={policy.history_limit ?? 12}
+            onChange={(e) =>
+              set({ ...policy, history_limit: Number(e.target.value) })
+            }
+          />
+        </label>
+        <label>
+          上一轮有效期（小时）
+          <Input
+            type="number"
+            required
+            min={1}
+            max={168}
+            step={1}
+            value={policy.history_hours ?? 6}
+            onChange={(e) =>
+              set({ ...policy, history_hours: Number(e.target.value) })
+            }
+          />
+        </label>
         <label>
           最低匹配分
           <Input

@@ -24,7 +24,6 @@ from langchain_core.runnables import RunnableConfig
 from deerflow.agents.interaction_policy import resolve_run_interaction_policy
 from deerflow.agents.lead_agent.draft_prompt import AGENT_DRAFT_PROMPT
 from deerflow.agents.lead_agent.prompt import apply_lead_prompt_overlay, apply_prompt_template, has_bash_tool
-from deerflow.agents.middlewares.account_identity import AccountIdentityMiddleware
 from deerflow.agents.middlewares.clarification_middleware import ClarificationMiddleware
 from deerflow.agents.middlewares.configured_extensions import load_configured_extension_middlewares
 from deerflow.agents.middlewares.dispatch_clarification import DispatchClarificationMiddleware
@@ -566,7 +565,6 @@ def build_middlewares(
     middlewares = build_lead_runtime_middlewares(**runtime_middleware_kwargs)
     preferences = browser_run_preferences(config.get("context"))
     if preferences is not None and user_id:
-        middlewares.insert(0, AccountIdentityMiddleware(user_id))
         if isinstance(preferences, DispatchPreferences):
             middlewares.insert(0, DispatchClarificationMiddleware(preferences.clarify))
     if preferences is not None and preferences.chat_history_turns is not None:
@@ -978,7 +976,9 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
     agent_name = validate_agent_name(cfg.get("agent_name"))
 
     agent_config = load_agent_config(agent_name, user_id=resolved_user_id) if not is_bootstrap else None
-    is_database_agent = bool(getattr(agent_config, "database_source_ids", []))
+    # 组合工具由网关在本轮读取器上绑定，不接受客户端传入的计划或技能正文。
+    skill_plan = getattr(hr_database_reader(runtime_context), "__dict__", {}).get("skill_plan")
+    is_database_agent = bool(getattr(agent_config, "database_source_ids", [])) or skill_plan is not None
     is_restricted_run = is_bootstrap_draft or is_database_agent
     is_plan_mode = is_plan_mode and not is_database_agent
     memory_enabled = not is_bootstrap_draft and agent_memory_allowed(agent_config)
@@ -1162,11 +1162,10 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
             if preferences is not None and resolved_user_id:
                 if isinstance(preferences, DispatchPreferences):
                     middlewares.insert(0, DispatchClarificationMiddleware(preferences.clarify))
-                middlewares.append(AccountIdentityMiddleware(resolved_user_id, reader=profile_reader, database_agent=True))
             soul = load_runnable_agent_soul(agent_name, user_id=resolved_user_id) or ""
             documents = {}
             oversized = []
-            if scoped_tools and available_skills and (db_options is None or db_options.skill_guidance):
+            if skill_plan is None and scoped_tools and available_skills and (db_options is None or db_options.skill_guidance):
                 from deerflow.agents.lead_agent.prompt import load_bound_skill_guidance
 
                 allowed_skills = {name for name in available_skills if skill_activation_allowed(skill_authorization, name)}
@@ -1181,18 +1180,27 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
                     max_context_bytes=preferences.skill_context_bytes if preferences is not None else None,
                 )
             system_prompt = HR_DATABASE_PROMPT
-            middlewares.append(
-                HRDatabaseHistoryMiddleware(
-                    reader=profile_reader,
-                    guidance=soul,
-                    skill_documents=documents,
-                    oversized_skills=oversized,
-                    capabilities=db_options,
-                    thread_id=(runtime_context or {}).get("thread_id", ""),
-                    follow_up_context=agent_config.database_follow_up_context,
-                    history_turns=preferences.chat_history_turns if preferences is not None else None,
+            if skill_plan is not None:
+                from deerflow.tools.skill_plan import SkillPlanMiddleware, query_skill_plan
+
+                if scoped_tools and profile_reader:
+                    scoped_tools, authorization_provider = apply_tool_authorization([query_skill_plan], context=cfg, app_config=resolved_app_config)
+                else:
+                    scoped_tools = []
+                middlewares.append(SkillPlanMiddleware(skill_plan.guidance, [step.step_id for step in skill_plan.plan.steps], skill_plan.verify, studio=bool(getattr(skill_plan, "studio", None))))
+            else:
+                middlewares.append(
+                    HRDatabaseHistoryMiddleware(
+                        reader=profile_reader,
+                        guidance=soul,
+                        skill_documents=documents,
+                        oversized_skills=oversized,
+                        capabilities=db_options,
+                        thread_id=(runtime_context or {}).get("thread_id", ""),
+                        follow_up_context=agent_config.database_follow_up_context,
+                        history_turns=preferences.chat_history_turns if preferences is not None else None,
+                    )
                 )
-            )
             if not scoped_tools:
                 system_prompt += "\n当前运行没有数据查询权限。不得声称查询过数据库。"
         # 先构造包含本轮业务资料的视图，再统一处理输入与授权。系统提示仅允许框架和部署方提供。

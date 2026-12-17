@@ -51,6 +51,7 @@ from app.gateway.routers import (
     runs,
     scheduled_tasks,
     skill_mutations,
+    skill_studio,
     skills,
     subagent_batches,
     subagents,
@@ -1288,6 +1289,7 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
     app.include_router(management.router)
     app.include_router(organization.router)
     app.include_router(database_sources.router)
+    app.include_router(skill_studio.router)
     app.include_router(applications.router)
     from app.gateway.routers import application_intelligence
 

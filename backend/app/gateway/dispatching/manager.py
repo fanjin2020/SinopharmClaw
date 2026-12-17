@@ -7,6 +7,7 @@ import logging
 import re
 from collections import Counter
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 from uuid import uuid4
 
 import sqlalchemy as sa
@@ -29,11 +30,20 @@ class Policy(Strict):
     margin: float = Field(0.07, ge=0.01, le=0.35)
     inherit: bool = True
     scheduled: bool = False
+    router_v3: bool = False
+    local_planner: bool = False
+    learn_routes: bool = False
+    auto_compose: bool = False
+    auto_evaluate: bool = False
+    auto_rollback: bool = False
+    history_limit: int = Field(12, ge=0, le=500)
+    history_hours: int = Field(6, ge=1, le=168)
 
 
 class Sample(Strict):
     question: str = Field(min_length=2, max_length=300)
-    agent_id: str = Field(min_length=1, max_length=64)
+    intent: Literal["route", "correction", "cancel", "clarify", "general"] = "route"
+    agent_id: str = Field("", max_length=64)
     skill: str = Field("", max_length=256)
     validation: bool = False
     revision: int = Field(0, ge=0)
@@ -58,7 +68,7 @@ async def policy(db):
 
 
 async def change_policy(db, settings, active, revision):
-    values = dict(settings=settings.model_dump(), active=active, revision=revision + 1, schedule_user=operator.get() if settings.scheduled else "")
+    values = dict(settings=settings.model_dump(), active=active, revision=revision + 1, schedule_user=operator.get() if settings.scheduled or settings.auto_rollback else "")
     if revision:
         update = options.update().where(options.c.id == 1, options.c.revision == revision)
         if (await db.execute(update.values(**values))).rowcount != 1:
@@ -73,28 +83,57 @@ def eligible(agents, key, skill, aid=None):
     return next((a for a in agents if a.id == key and (aid is None or a.app == aid) and (not skill or skill in a.skills)), None)
 
 
+CONTROL_STATES = {"cancel": "cancelled", "clarify": "clarify", "general": "general"}
+
+
 def checked(row, agents):
+    if row.get("intent") in CONTROL_STATES:
+        return not (row["agent_id"] or row["skill"] or row["app_id"])
     return eligible(agents, row["agent_id"], row["skill"], row["app_id"]) is not None
 
 
 def validate_question(q):
     if not engine.features(q):
         raise ValueError("请填写包含明确业务用语的完整问题")
-    if re.search(r"@|(?:密码|密钥|身份证|手机号|银行卡|access_token|Bearer )|\d{8,}", q, re.I):
+    if re.search(r"@|://|(?:密码|密钥|身份证|手机号|银行卡|工号|员工编码|人员编码|姓名[为是：:]|住址|电话|令牌|password|secret|token|api[_ -]?key|Bearer\s|sk-)|(?:\d[\s-]*){7,}|[a-z]+[-_]?\d{4,}|\d[\d,.]*\s*(?:元|万元|人民币)", q, re.I):
         raise ValueError("训练样本请使用脱敏的业务问法，不能含个人标识或凭据")
 
 
 def values_for(body, agents):
     validate_question(body.question)
-    target = eligible(agents, body.agent_id, body.skill)
-    if not target:
+    from deerflow.tools.dispatch_intent import classify
+
+    if body.intent in CONTROL_STATES:
+        if body.agent_id or body.skill:
+            raise ValueError("控制意图不能绑定业务目标")
+        target = None
+    else:
+        if classify(body.question).kind in {"cancel", "general"}:
+            raise ValueError("明确禁止取数的问法不能标为业务查询")
+        target = eligible(agents, body.agent_id, body.skill)
+    if not target and body.intent not in CONTROL_STATES:
         raise ValueError("目标智能体或技能未绑定、停用或当前不可用")
-    return dict(question=body.question, agent_id=body.agent_id, skill=body.skill, app_id=target.app, fingerprint=hashlib.sha256(engine.clean(body.question).encode()).hexdigest(), approved=False, validation=body.validation)
+    return dict(
+        question=body.question,
+        agent_id=body.agent_id,
+        skill=body.skill,
+        app_id=target.app if target else "",
+        intent=body.intent,
+        fingerprint=hashlib.sha256(engine.clean(body.question).encode()).hexdigest(),
+        approved=False,
+        validation=body.validation,
+    )
 
 
-async def sample(body, agents, key=None):
+async def sample(body, agents, key=None, *, event_id=None):
     values = values_for(body, agents)
     async with database.require_session_factory().begin() as db:
+        if event_id:
+            # 纠错关联只使用事件编号和当时的调度目标，不读取聊天内容。
+            event = await db.scalar(sa.select(traces.c.id).where(traces.c.id == event_id, traces.c.agent_id.in_(["", *(a.id for a in agents)])))
+            if not event or await db.scalar(sa.select(samples.c.id).where(samples.c.origin_event == event_id)):
+                raise HTTPException(409, "调度记录已纠正或当前不可见")
+            values["origin_event"] = event_id
         if key:
             stmt = samples.update().where(samples.c.id == key, samples.c.revision == body.revision)
             if (await db.execute(stmt.values(**values, revision=body.revision + 1))).rowcount != 1:
@@ -111,7 +150,7 @@ async def import_samples(body, agents):
     pending = {}
 
     def check(old, new):
-        if any(old[k] != new[k] for k in ("app_id", "agent_id", "skill", "validation")):
+        if any(old[k] != new[k] for k in ("app_id", "agent_id", "skill", "validation", "intent")):
             raise ValueError("同一问法的目标或用途冲突，请在样本列表中核对")
 
     for sample in body.rows:
@@ -197,6 +236,10 @@ def evaluate(rows, agents, model, cfg):
     errors = Counter()
     for row in checks:
         result = engine.route(row["question"], agents, model=model, threshold=cfg.threshold, margin=cfg.margin)
+        state = CONTROL_STATES.get(row.get("intent"))
+        if state:
+            correct += int(result.state == state and not result.agent and not result.tasks)
+            continue
         agent_hits += result.agent == row["agent_id"]
         if result.state in {"agent", "skill"} and (result.agent, result.skill) == (row["agent_id"], row["skill"]):
             correct += 1
@@ -206,28 +249,37 @@ def evaluate(rows, agents, model, cfg):
     return dict(total=len(checks), correct=correct, agent_hits=agent_hits, abstain=abstain, confusion=[[*key, n] for key, n in errors.most_common(15)])
 
 
-def build(rows, agents, cfg):
+def build(rows, agents, cfg, hard_negatives=None):
     train = [e for e in rows if not e["validation"]]
     if not train:
         raise ValueError("请先审核至少一条训练样本")
     if len(rows) > 10000:
         raise ValueError("单次最多一万条样本，请精简重复问法")
-    model = engine.train(train)
+    routes = [r for r in train if r.get("intent") not in CONTROL_STATES]
+    controls = [dict(question=r["question"], agent_id=CONTROL_STATES[r["intent"]]) for r in train if r.get("intent") in CONTROL_STATES]
+    model = engine.train(routes, hard_negatives)
+    if controls:
+        model["controls"] = engine.fit(controls)
+    if cfg.router_v3:
+        from app.enterprise.router_v3 import calibrator
+
+        model.update(semantic=True, calibration=calibrator.fit(routes, agents, cfg))
     legacy = {**model, "schema": 1, "network": {}}
     model_bytes = len(json.dumps(model, ensure_ascii=False, separators=(",", ":")).encode())
     if model_bytes > 100 * 1024 * 1024:
         raise ValueError("模型超过 100 MiB，请精简样本或减少重复业务类别")
-    bindings = sorted({(e["app_id"], e["agent_id"], e["skill"]) for e in train})
+    bindings = sorted({(e["app_id"], e["agent_id"], e["skill"]) for e in routes})
     # 去掉日期或语气词后，有些验证题仍会退化为训练集中的相同向量，单独提示管理员。
     signatures = {frozenset(engine.features(r["question"])) for r in train}
     same = sum(frozenset(engine.features(r["question"])) in signatures for r in rows if r["validation"])
     brief = dict(
         same_features=same,
-        algorithm=network.ALGORITHM,
+        algorithm="SC-Router 2.5" if cfg.router_v3 else network.ALGORITHM,
         model_bytes=model_bytes,
         epochs=model["network"].get("epochs", 0),
         classes=len(model["classes"]),
         size=len(train),
+        controls=len(controls),
         targets=bindings,
         centroid=evaluate(rows, agents, legacy, cfg),
         validation=evaluate(rows, agents, model, cfg),
@@ -238,46 +290,101 @@ def build(rows, agents, cfg):
 
 async def train(agents, *, automatic=False):
     async with database.require_session_factory()() as db:
-        cfg, _, _ = await policy(db)
+        cfg, active, _ = await policy(db)
+        hard = {}
+        if cfg.router_v3:
+            from app.enterprise.router_v3 import trainer_pipeline
+
+            pairs = await trainer_pipeline.pairs(db, agents)
+            hard = trainer_pipeline.confusion(pairs)
         rows = [r for r in (await db.execute(sa.select(samples).where(samples.c.approved.is_(True)).order_by(samples.c.id).limit(10001))).mappings() if checked(r, agents)]
+    if cfg.router_v3:
+        # 错题只在审核通过后按问法分组留出。普通样本仍可用于冷启动。
+        held = {r["sample_id"] for r in pairs if trainer_pipeline.held_out(r["prompt_messages"][0]["content"])}
+        for row in rows:
+            validate_question(row["question"])
+        rows = [r for r in rows if r["id"] not in held]
     if automatic and not (cfg.scheduled and rows and any(not r["validation"] for r in rows)):
         return
     directory = sorted((a.id, a.app, a.name, a.description, sorted(a.skills.items()), a.sources, a.joints) for a in agents)
-    fingerprint = digest([network.ALGORITHM, [(r["id"], r["revision"]) for r in rows], cfg.threshold, cfg.margin, directory, engine.EXAMPLES, engine.SKILL_HINTS])
+    fingerprint = digest(
+        ["dispatch-review-1", network.ALGORITHM, cfg.router_v3, hard, sorted(held) if cfg.router_v3 else [], [(r["id"], r["revision"]) for r in rows], cfg.threshold, cfg.margin, directory, engine.EXAMPLES, engine.SKILL_HINTS]
+    )
     async with database.require_session_factory()() as db:
-        existing = await db.scalar(sa.select(models.c.id).where(models.c.fingerprint == fingerprint))
+        existing = (await db.execute(sa.select(models.c.id, models.c.parent_id, models.c.status).where(models.c.fingerprint == fingerprint))).first()
         if existing:
-            return {"id": existing, "reused": True}
-    weights, brief = await asyncio.to_thread(build, rows, agents, cfg)
+            if not cfg.router_v3 or existing.id == active or existing.parent_id == active and existing.status in {"candidate", "shadow"}:
+                return {"id": existing.id, "reused": True}
+            # 旧候选的基线不同或已经回滚，不复用它的门禁结论。
+            fingerprint = digest([fingerprint, active, existing.id])
+            reused = await db.scalar(sa.select(models.c.id).where(models.c.fingerprint == fingerprint))
+            if reused:
+                return {"id": reused, "reused": True}
+    weights, brief = await asyncio.to_thread(build, rows, agents, cfg, hard)
     key = str(uuid4())
     async with database.require_session_factory().begin() as db:
-        await db.execute(models.insert().values(id=key, weights=weights, summary=brief, fingerprint=fingerprint))
+        await db.execute(models.insert().values(id=key, parent_id=active, engine_type="sc_router_2_5" if cfg.router_v3 else "sc_router_2", weights=weights, summary=brief, fingerprint=fingerprint))
         await audit(db, "训练调度模型", key, 数量=brief["size"], 定时=automatic)
     return dict(id=key, summary=brief)
 
 
 async def activate(key, agents, revision=None):
     async with database.require_session_factory().begin() as db:
-        cfg, _, current = await policy(db)
+        from app.enterprise.router_v3 import rollout
+
+        cfg, active, current = await policy(db)
         if revision is not None and revision != current:
             raise HTTPException(409, "策略已发生变化")
+        if key == active:
+            return {"revision": current}
         if key:
-            info = await db.scalar(sa.select(models.c.summary).where(models.c.id == key))
-            if not info or any(not eligible(agents, k, s, a) for a, k, s in info["targets"]):
+            row = await rollout.model(db, key)
+            if any(not eligible(agents, k, s, a) for a, k, s in row["summary"]["targets"]):
                 raise ValueError("此版本的目标已发生变化，请重新训练")
+            if cfg.router_v3 or row["engine_type"] != "sc_router_2":
+                await rollout.promote(db, row, agents, cfg, active)
+        await db.execute(models.update().where(models.c.id == active).values(status="superseded"))
+        await db.execute(models.update().where(models.c.status == "shadow").values(status="candidate", shadow_at=None))
+        if key:
+            summary = {**row["summary"], "activated_at": datetime.now(UTC).isoformat()}
+            await db.execute(models.update().where(models.c.id == key).values(status="active", summary=summary))
         return await change_policy(db, cfg, key, current)
 
 
 async def dashboard(agents):
     async with database.require_session_factory()() as db:
         cfg, active, revision = await policy(db)
-        versions = (await db.execute(sa.select(models.c.id, models.c.created_at, models.c.summary).order_by(models.c.created_at.desc()))).mappings().all()
+        versions = (await db.execute(sa.select(models.c.id, models.c.created_at, models.c.summary, models.c.engine_type, models.c.status, models.c.parent_id, models.c.shadow_at).order_by(models.c.created_at.desc()))).mappings().all()
+        from app.enterprise.router_v3 import rollout
+
+        versions = [dict(r) for r in versions]
+        for row in versions:
+            if row["status"] == "shadow":
+                row["comparison"] = await rollout.stats(db, row)
+                row["window_complete"] = bool(row["shadow_at"] and row["shadow_at"].replace(tzinfo=UTC) <= datetime.now(UTC) - timedelta(hours=24))
+                if row["shadow_at"]:
+                    row["shadow_at"] = row["shadow_at"].replace(tzinfo=UTC)
         items = (await db.execute(sa.select(samples).order_by(samples.c.created_at.desc()).limit(10001))).mappings()
-        examples = [{k: v for k, v in r.items() if k != "fingerprint"} for r in items if any(a.id == r["agent_id"] for a in agents)]
+        examples = [{k: v for k, v in r.items() if k not in {"fingerprint", "origin_event"}} for r in items if r["intent"] in CONTROL_STATES or any(a.id == r["agent_id"] for a in agents)]
         recent = (
             (
                 await db.execute(
-                    sa.select(traces.c.created_at, traces.c.state, traces.c.score, traces.c.agent_id, traces.c.skill, traces.c.version)
+                    sa.select(
+                        traces.c.id,
+                        traces.c.elapsed_ms,
+                        traces.c.inherited,
+                        sa.exists().where(samples.c.origin_event == traces.c.id).label("corrected"),
+                        traces.c.created_at,
+                        traces.c.state,
+                        traces.c.score,
+                        traces.c.agent_id,
+                        traces.c.skill,
+                        traces.c.version,
+                        traces.c.routing_tier,
+                        traces.c.reward_score,
+                        traces.c.failure_type,
+                        traces.c.l0_retries,
+                    )
                     .where(traces.c.agent_id.in_(["", *(a.id for a in agents)]))
                     .order_by(traces.c.created_at.desc())
                     .limit(100)
@@ -298,7 +405,7 @@ async def scheduled_training():
 
     async with database.require_session_factory()() as db:
         cfg, _, _ = await policy(db)
-        if not cfg.scheduled:
+        if not cfg.scheduled or not cfg.enabled:
             return
         last = await db.scalar(sa.select(sa.func.max(models.c.created_at)))
         if last and last.replace(tzinfo=UTC) > datetime.now(UTC) - timedelta(days=1):
@@ -309,14 +416,128 @@ async def scheduled_training():
             return
         actor = SimpleNamespace(id=uid, system_role=user.system_role, oauth_provider=user.oauth_provider, oauth_id=user.oauth_id)
     agents = await catalog(SimpleNamespace(state=SimpleNamespace(user=actor)))
-    return await train(agents, automatic=True)
+    token = operator.set(uid)
+    try:
+        if cfg.router_v3 and cfg.learn_routes:
+            from app.enterprise.router_v3.sandbox_replay import evolve
+
+            # 后台只能核验既有成功证据，真实标准用例由管理员主动发起。
+            await evolve(agents, allow_cases=False)
+        result = await train(agents, automatic=True)
+        if result and cfg.router_v3 and cfg.auto_evaluate and cfg.auto_skills:
+            from app.enterprise.router_v3 import rollout
+
+            async with database.require_session_factory()() as db:
+                candidate = await rollout.model(db, result["id"])
+                old = await rollout.latest(db, result["id"])
+                signature, *_ = await rollout.evidence(db, agents, cfg)
+            if candidate["status"] == "candidate" and (not old or old["report_json"].get("signature") != signature):
+                result["evaluation"] = await rollout.evaluate(result["id"], agents)
+        return result
+    finally:
+        operator.reset(token)
+
+
+async def scheduled_guard():
+    """只统计当前版本上线后产生的无效计划，权限拒绝、普通问答和无标签不等同于错误。"""
+    from types import SimpleNamespace
+
+    from app.enterprise.router_v3 import rollout
+    from app.gateway.dispatching.runtime import catalog
+    from deerflow.persistence.user.model import UserRow
+
+    async with database.require_session_factory()() as db:
+        cfg, active, revision = await policy(db)
+        if not (cfg.enabled and cfg.auto_rollback and cfg.router_v3 and active):
+            return False
+        row = await rollout.model(db, active)
+        when = row["summary"].get("activated_at")
+        if not when or row["status"] != "active" or row["engine_type"] == "sc_router_2":
+            return False
+        start = datetime.fromisoformat(when)
+        if not timedelta(0) <= datetime.now(UTC) - start <= timedelta(hours=24):
+            return False
+        events = list(await db.scalars(sa.select(traces.c.context).where(traces.c.version == active, traces.c.created_at >= start).order_by(traces.c.created_at.desc(), traces.c.id.desc()).limit(100)))
+        invalid = sum(bool(e.get("invalid_plan")) for e in events)
+        if len(events) < 20 or invalid * 5 < len(events):
+            return False
+        uid = await db.scalar(sa.select(options.c.schedule_user).where(options.c.id == 1))
+        user = await db.get(UserRow, uid) if uid else None
+        if not user or user.disabled or user.system_role != "admin":
+            return False
+        actor = SimpleNamespace(id=uid, system_role="admin", oauth_provider=user.oauth_provider, oauth_id=user.oauth_id)
+    agents = await catalog(SimpleNamespace(state=SimpleNamespace(user=actor)))
+    token = operator.set(uid)
+    try:
+        await rollout.rollback(agents, revision, automatic={"total": len(events), "invalid": invalid})
+        return True
+    finally:
+        operator.reset(token)
 
 
 async def watch():
-    """每小时检查一次。训练只产生候选版本，管理员确认前不切换线上模型。"""
+    """每分钟检查上线保护，每小时检查是否需要训练。定时任务不能自行发布。"""
+    ticks = 0
     while True:
-        await asyncio.sleep(3600)
+        await asyncio.sleep(60)
+        ticks += 1
+        try:
+            await scheduled_guard()
+        except Exception as exc:
+            logging.getLogger(__name__).warning("上线保护未完成，类型=%s", type(exc).__name__)
+        if ticks % 60:
+            continue
         try:
             await scheduled_training()
         except Exception as exc:
             logging.getLogger(__name__).warning("定时训练未完成，类型=%s", type(exc).__name__)
+
+
+async def metrics(agents, hours=24):
+    """只聚合当前目录可见的事件。命中与准确率必须分开，没有标签不能判成答对。"""
+    from math import ceil
+
+    from app.enterprise.router_v3.rollout import latest
+
+    c = traces.c
+    window = sa.and_(c.created_at >= datetime.now(UTC) - timedelta(hours=hours), c.agent_id.in_(["", *(a.id for a in agents)]))
+    async with database.require_session_factory()() as db:
+        cfg, active, _ = await policy(db)
+
+        async def counts(column):
+            return dict((await db.execute(sa.select(column, sa.func.count()).where(window).group_by(column))).all())
+
+        states = await counts(c.state)
+        tiers = await counts(c.routing_tier)
+        failures = await counts(c.failure_type)
+        failures.pop("", None)
+        versions = await counts(c.version)
+        total = sum(states.values())
+        measured, avg, inherited = (await db.execute(sa.select(sa.func.count(c.elapsed_ms), sa.func.avg(c.elapsed_ms), sa.func.sum(sa.case((c.inherited, 1), else_=0))).where(window))).one()
+        p95 = await db.scalar(sa.select(c.elapsed_ms).where(window, c.elapsed_ms.is_not(None)).order_by(c.elapsed_ms).offset(ceil(0.95 * measured) - 1).limit(1)) if measured else None
+        last = await latest(db, active) if active else None
+        summary = await db.scalar(sa.select(models.c.summary).where(models.c.id == active)) if active else None
+        evaluation = (summary or {}).get("validation", {})
+        acc = evaluation["correct"] / evaluation["total"] if evaluation.get("total") else None
+        checked = int(evaluation.get("total", 0))
+        if last:
+            checked = last["report_json"].get("candidate", {}).get("totals", {}).get("golden", 0)
+            acc = last["golden_acc"] if checked else None
+        n = await db.scalar(sa.select(sa.func.count()).select_from(samples).where(samples.c.origin_event.in_(sa.select(c.id).where(window))))
+    return dict(
+        hours=hours,
+        active=active,
+        total=total,
+        states=states,
+        tiers=tiers,
+        versions=versions,
+        failures=failures,
+        measured=measured,
+        inherited=int(inherited or 0),
+        mean_ms=round(avg, 2) if measured else None,
+        p95_ms=p95,
+        corrected=n,
+        validation_accuracy=acc,
+        validation_count=checked,
+        scheduled=cfg.scheduled,
+    )

@@ -62,14 +62,18 @@ def diagnose(response):
     return "condition"
 
 
-async def observe(uid, aid, result, ms):
+async def observe(uid, aid, result, ms, *, run_id=None, outcome=None):
     ctx = result.get("query_context") or {}
     key = str(uuid4())
     try:
         async with database.require_session_factory().begin() as db:
             if not await db.scalar(member_apps(uid).where(applications.c.id == aid)):
                 return
-            await db.execute(events.insert().values(id=key, app_id=aid, user_id=uid, outcome=diagnose(result), duration_ms=ms, source_id=ctx.get("source", ""), metric=(ctx.get("metric") or "")[:255]))
+            await db.execute(events.insert().values(id=key, app_id=aid, user_id=uid, run_id=run_id or "", outcome=outcome or diagnose(result), duration_ms=ms, source_id=ctx.get("source", ""), metric=(ctx.get("metric") or "")[:255]))
+            if run_id:
+                from app.enterprise.router_v3.reward_scorer import refresh
+
+                await refresh(db, run_id, uid)
         if "answer" in result:
             result["query_context"] = {**ctx, "feedback_id": key}
     except Exception as exc:
@@ -88,6 +92,11 @@ async def feedback(uid, key, body):
             raise ValueError("请填写希望补充的业务用语")
         if (await db.execute(update.values(rating=body.rating, suggestion=body.suggestion, review="done" if body.rating == "good" else "pending"))).rowcount != 1:
             raise HTTPException(404, "未找到可反馈的本人查询，或已经提交")
+        run_id = await db.scalar(sa.select(events.c.run_id).where(events.c.id == key))
+        if run_id:
+            from app.enterprise.router_v3.reward_scorer import refresh
+
+            await refresh(db, run_id, uid)
     return {"ok": True}
 
 
@@ -149,7 +158,7 @@ async def add_case(uid, aid, body):
     return {"id": key}
 
 
-async def run_case(uid, aid, key):
+async def run_case(uid, aid, key, *, persist=True):
     from app.gateway.applications.runtime import dispatch
 
     where = (cases.c.owner == uid) & (cases.c.id == key) & (cases.c.app_id == aid)
@@ -171,6 +180,8 @@ async def run_case(uid, aid, key):
     else:
         passed = bool(code == "ok" and len(values) == 1 and values[0] is not None and abs(values[0] - Decimal(expected)) <= Decimal(row["tolerance"]))
     result = dict(passed=passed, outcome=code, at=datetime.now(UTC).isoformat())
+    if not persist:
+        return result
     async with database.require_session_factory().begin() as db:
         await db.execute(cases.update().where(where).values(last_result=result))
         await audit(db, "运行标准问答用例", key, 应用=aid, 通过=passed)

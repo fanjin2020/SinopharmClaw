@@ -159,7 +159,6 @@ class JointPlan:
 
 
 async def choose(db, uid, aid, text, policy):
-    from app.gateway.applications import runtime
 
     roles, scope, _ = policy
     candidates = []
@@ -175,6 +174,13 @@ async def choose(db, uid, aid, text, policy):
     if len(winners) != 1:
         return {"answer": "请一次指定一个明确的联合指标。"}
     _, item, rest = winners[0]
+    return await resolve(db, uid, aid, policy, item, rest)
+
+
+async def resolve(db, uid, aid, policy, item, rest="", *, period=None, group="", codes=None):
+    from app.gateway.applications import runtime
+
+    roles, scope, _ = policy
     definition = Definition.model_validate(item["published"]["rule"])
     denied = {"deny": "当前账号缺少联合分析角色、来源应用或底层数据权限。"}
     if not roles.intersection(definition.roles) or not scope:
@@ -194,7 +200,15 @@ async def choose(db, uid, aid, text, policy):
             return denied
         if signature(row["published"]) != item["published"]["snapshots"].get(part.source_id):
             return {"answer": "来源口径已变化，联合指标暂停使用。请管理员复核后重新发布。"}
-        choice = await planner.choose(db, uid, rest + " " + part.metric, [row], access[1], runtime.resolve_companies, runtime._match)
+        if period is not None:
+            # 工坊固定指标与期间，禁止拼接自然语言重新猜测来源。
+            limited = {unit.id: unit.code for unit in access[1] if not codes or unit.code in codes}
+            if codes and set(limited.values()) != set(codes):
+                return denied
+            row["target_codes"] = sorted(codes or ())
+            choice = await planner.authorized(db, uid, row, (part.metric,), period, limited, group=group)
+        else:
+            choice = await planner.choose(db, uid, rest + " " + part.metric, [row], access[1], runtime.resolve_companies, runtime._match)
         if not isinstance(choice, tuple):
             if choice and "answer" in choice:
                 return choice
@@ -215,7 +229,7 @@ async def choose(db, uid, aid, text, policy):
     return head, JointPlan(definition, inputs, item["revision"], item["id"]), common
 
 
-async def run(joint, scope, measurement):
+async def collect_joint(joint, scope, *, strict=False):
     graph = graph_for(joint.rule)
     by_period = {}
     names = []
@@ -242,6 +256,13 @@ async def run(joint, scope, measurement):
                 for key, value in metrics_by_name[ref.metric].items():
                     by_period.setdefault(period, {}).setdefault(key, {})[ref.label] = value
     name = joint.rule.name
+    if strict and (not by_period or any(len(values) != len(joint.inputs) or None in values.values() for groups in by_period.values() for values in groups.values())):
+        raise ValueError("联合来源缺少分组或对应期间的数据")
     merged = {period: {name: {key: graph.value(name, values) for key, values in groups.items()}} for period, groups in by_period.items()}
     source = dict(name="联合分析 · " + "、".join(dict.fromkeys(names)), published={"metrics": [m.model_dump() for m in graph.items.values()]})
-    return analysis.render(source, replace(joint.template, names=(name,)), scope, merged, measurement)
+    return source, replace(joint.template, names=(name,)), merged
+
+
+async def run(joint, scope, measurement):
+    source, plan, merged = await collect_joint(joint, scope)
+    return analysis.render(source, plan, scope, merged, measurement)

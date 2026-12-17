@@ -1,6 +1,5 @@
 """只读接口学习。解析文档不联网，联网取数只使用管理员已保存的固定来源。"""
 
-import hashlib
 import json
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -139,13 +138,22 @@ def _rows(cfg, payload):
     return cursor
 
 
+def _key_part(value) -> str:
+    # 将同一编号的整数和字符串视为同一键，空值和浮点数不能证明记录身份。
+    if type(value) not in (str, int) or not str(value).strip():
+        raise ValueError("接口记录唯一键或快照标识缺失，请核对分页配置")
+    return str(value).strip()
+
+
 async def fetch_rows(row):
     cfg = row["config"]
     token = await _token(row)
     paging = bool(cfg.get("page_param"))
     rows = []
     total = None
-    seen = set()
+    seen: set[tuple[str, ...]] = set()
+    keys = cfg.get("record_keys") or ["id"]
+    snapshot = None
     size = 0
     for page in range(1, 101):
         kwargs = {"access_token": token} if token else {}
@@ -168,10 +176,21 @@ async def fetch_rows(row):
                 raise ValueError("接口分页记录总数无效或已变化")
             total = int(info)
         if paging:
-            sig = hashlib.sha256(json.dumps(batch, sort_keys=True, default=str).encode()).digest()
-            if sig in seen or len(batch) > cfg["page_size"]:
-                raise ValueError("接口返回重复页或页大小不匹配")
-            seen.add(sig)
+            if len(batch) > cfg["page_size"]:
+                raise ValueError("接口返回的记录数超过页大小")
+            if cfg.get("page_field") and _key_part(_path(root, cfg["page_field"])) != str(page):
+                raise ValueError("响应页码与请求不一致，已停止统计")
+            if cfg.get("snapshot_field"):
+                version = _key_part(_path(root, cfg["snapshot_field"]))
+                if snapshot is not None and snapshot != version:
+                    raise ValueError("接口快照已变化，已停止统计")
+                snapshot = version
+            # 总记录数相同也可能出现缺行和重行，不能去重后把残缺数据当成全量。
+            for item in batch:
+                key = tuple(_key_part(item.get(column)) for column in keys)
+                if key in seen:
+                    raise ValueError("接口分页记录唯一键重复，已停止统计")
+                seen.add(key)
         rows.extend(batch)
         if len(rows) > 100000:
             raise ValueError("接口超过记录上限")

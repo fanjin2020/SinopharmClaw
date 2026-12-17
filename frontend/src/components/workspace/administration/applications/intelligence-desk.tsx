@@ -14,18 +14,22 @@ import {
 import { JointEditor } from "./joint-editor";
 import { QualityPanel } from "./quality-panel";
 
-export function IntelligenceDesk({
-  aid,
-  tab,
-}: {
+type View = {
   aid: string;
   tab: "joint" | "quality";
-}) {
+};
+
+export function IntelligenceDesk(props: View) {
+  // 切换应用或标签时丢弃上一个视图的草稿，防止把旧目录提交到新应用。
+  return <DeskView key={props.aid + "/" + props.tab} {...props} />;
+}
+
+function DeskView({ aid, tab }: View) {
   const [state, setState] = useState<{ catalog: Catalog; data?: Quality }>();
   const [error, fail] = useState("");
   const [busy, pending] = useState(false);
   const base = "applications/" + aid + "/";
-  const reload = useCallback(
+  const fetchDesk = useCallback(
     async (signal?: AbortSignal) => {
       const [catalog, data] = await Promise.all([
         directoryApi<Catalog>(base + "joint", "GET", undefined, signal),
@@ -33,18 +37,22 @@ export function IntelligenceDesk({
           ? directoryApi<Quality>(base + "quality", "GET", undefined, signal)
           : undefined,
       ]);
-      if (!signal?.aborted) setState({ catalog, data });
+      return { catalog, data };
     },
     [base, tab],
   );
   useEffect(() => {
     const stop = new AbortController();
-    void reload(stop.signal).catch((e: unknown) => {
-      if (!stop.signal.aborted)
-        fail(e instanceof Error ? e.message : "加载失败");
-    });
+    void fetchDesk(stop.signal)
+      .then((next) => {
+        if (!stop.signal.aborted) setState(next);
+      })
+      .catch((e: unknown) => {
+        if (!stop.signal.aborted)
+          fail(e instanceof Error ? e.message : "加载失败");
+      });
     return () => stop.abort();
-  }, [reload]);
+  }, [fetchDesk]);
 
   const run: DeskProps["run"] = async (path, method, body) => {
     if (busy) return false;
@@ -53,7 +61,7 @@ export function IntelligenceDesk({
     try {
       if (path) await directoryApi(base + path, method, body);
       try {
-        await reload();
+        setState(await fetchDesk());
       } catch {
         fail("请刷新列表确认最新状态，避免重复提交");
         setState(undefined);

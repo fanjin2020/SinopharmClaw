@@ -1,0 +1,170 @@
+import { useState } from "react";
+
+import { Button } from "@/components/ui/button";
+
+import { api, type Context, type Review } from "./api";
+import { field, panel } from "./fields";
+
+const states: Record<string, string> = {
+  approved: "待发布",
+  pending: "待审核",
+  published: "历史版本",
+  rejected: "已驳回",
+};
+const operations: Record<string, string> = {
+  approve: "审核通过",
+  reject: "驳回",
+  publish: "发布",
+  disable: "停用",
+  rollback: "回滚到此版本",
+  save: "保存",
+  test: "试跑",
+  submit: "申请",
+  execute: "执行",
+  grant: "调整角色",
+  register: "登记资产",
+  download: "导出",
+  reference: "制度变更",
+  enable: "启用",
+};
+
+function Card({ context, item }: { context: Context; item: Review }) {
+  const { root, data, run, reload, busy } = context;
+  const [reason, setReason] = useState("");
+  const canReview = data.actions.includes("review") && !item.own;
+  const canPublish = data.actions.includes("publish");
+  const [notice, setNotice] = useState("");
+  const buttons: string[] = [];
+  if (item.status === "pending" && canReview) buttons.push("approve", "reject");
+  if (canPublish) {
+    if (item.live) buttons.push("disable");
+    else if (!item.own && item.status === "approved") buttons.push("publish");
+    else if (!item.own && item.status === "published") buttons.push("rollback");
+  }
+  const act = (action: string) =>
+    run(async () => {
+      const r = await api<{ conflicts: number }>(root + "/reviews/" + item.id, {
+        action,
+        reason,
+        epoch: item.epoch,
+      });
+      setReason("");
+      setNotice(
+        r.conflicts
+          ? "有 " + r.conflicts + " 条重复问法，已跳过。"
+          : "操作已记录。",
+      );
+      await reload();
+    });
+  return (
+    <article className={panel}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <b>
+          {item.body.title} · V{item.revision}
+        </b>
+        <span className="text-teal-700 dark:text-teal-300">
+          {item.live ? "已绑定" : states[item.status]}
+        </span>
+      </div>
+      <p>{item.body.purpose}</p>
+      <p className="text-muted-foreground">
+        {item.target ?? "目标已失效"} ·{" "}
+        {item.everyone ? "应用全员" : "指定成员"} ·{" "}
+        {item.automatic ? "自动调度和手选" : "仅手选"}
+        {item.own ? " · 我的申请" : ""}
+      </p>
+      {item.changed && (
+        <p className="text-destructive">
+          受众或能力已变化，无法执行或发布，请重新提交。
+        </p>
+      )}
+      <details>
+        <summary className="cursor-pointer">查看审核内容</summary>
+        <div className="space-y-2 pt-3 break-all">
+          {item.body.steps.map((s, i) => (
+            <p key={s.asset_id}>
+              指标 {i + 1}　{item.asset_names?.[i] ?? s.asset_id} · V{s.version}{" "}
+              · {s.group || "汇总"}
+            </p>
+          ))}
+          <p>报告规则　{item.body.rules.join("、") || "无"}</p>
+          <p>调度问法　{item.body.questions.join("、") || "无"}</p>
+          <p>回归月份　{item.body.cases.map((c) => c.month).join("、")}</p>
+          <p>
+            制度　
+            {item.body.references.map((r) => r.edition).join("、") || "无"}
+          </p>
+          <p>申请账号编号　{item.author}</p>
+          <p>申请单　{item.id}</p>
+        </div>
+      </details>
+      {item.reason && <p>审核意见　{item.reason}</p>}
+      {buttons.length > 0 && (
+        <>
+          <input
+            className={field}
+            placeholder="填写审核或变更理由"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+          <div className="flex flex-wrap gap-2">
+            {buttons.map((action) => (
+              <Button
+                key={action}
+                variant={
+                  action === "reject" || action === "disable"
+                    ? "outline"
+                    : "default"
+                }
+                disabled={
+                  busy ||
+                  reason.trim().length < 2 ||
+                  (item.changed && !["disable", "reject"].includes(action))
+                }
+                onClick={() => void act(action)}
+              >
+                {operations[action]}
+              </Button>
+            ))}
+          </div>
+        </>
+      )}
+      {notice && <p role="status">{notice}</p>}
+    </article>
+  );
+}
+
+export function Reviews({ context }: { context: Context }) {
+  const { data } = context;
+  return (
+    <div className="grid items-start gap-4 text-sm xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="space-y-4">
+        {!data.reviews.length && <p className={panel}>当前没有共享申请</p>}
+        {data.reviews.map((item) => (
+          <Card key={item.id} context={context} item={item} />
+        ))}
+      </div>
+      {data.events.length > 0 && (
+        <section className={panel}>
+          <h2 className="font-semibold">近期操作</h2>
+          <div className="max-h-[65vh] space-y-3 overflow-auto">
+            {data.events.map((e, i) => (
+              <div className="flex justify-between gap-3 border-b pb-2" key={i}>
+                <div>
+                  {operations[e.operation] ?? e.operation} ·{" "}
+                  {e.outcome === "ok" ? "成功" : e.outcome}
+                  <p className="text-muted-foreground text-xs">
+                    {e.target.slice(0, 8)}
+                  </p>
+                </div>
+                <time className="text-muted-foreground text-xs">
+                  {new Date(e.created_at).toLocaleString("zh-CN")}
+                </time>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

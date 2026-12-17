@@ -104,6 +104,12 @@ export function SourceEditor({
             company_field: read("company_field"),
             value_field: read("value_field"),
             group_field: read("group_field"),
+            record_keys: read("record_keys")
+              .split(/[,，]/)
+              .map((key) => key.trim())
+              .filter(Boolean),
+            snapshot_field: read("snapshot_field"),
+            page_field: read("page_field"),
             total_field: read("total_field"),
           }
         : {}),

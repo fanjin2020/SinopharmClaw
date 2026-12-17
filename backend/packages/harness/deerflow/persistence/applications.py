@@ -5,6 +5,7 @@ import sqlalchemy as sa
 from deerflow.persistence.base import Base
 from deerflow.persistence.organization.access import grant_active, organization_user_grants
 from deerflow.persistence.organization.model import OrganizationUnitRow
+from deerflow.persistence.studio import TABLES as STUDIO_TABLES
 from deerflow.persistence.user.model import UserRow
 
 applications = sa.Table(
@@ -53,7 +54,7 @@ app_sources = sa.Table(
     sa.Column("revision", sa.Integer, nullable=False, default=1),
     sa.UniqueConstraint("app_id", "name", name="uq_app_source_name"),
 )
-TABLES = (applications, agent_companies, app_users, app_companies, app_agents, app_sources)
+TABLES = (applications, agent_companies, app_users, app_companies, app_agents, app_sources, *STUDIO_TABLES)
 
 
 def company_ids(uid: str):

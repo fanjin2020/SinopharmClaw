@@ -36,13 +36,14 @@ from fastapi import APIRouter, Header, HTTPException, Request
 
 from app.gateway.github.dispatcher import fanout_event
 from app.gateway.utils import constant_time_equals
+from app.production_policy import UNVERIFIED, development_exception
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/webhooks", tags=["webhooks"])
 
 _SECRET_ENV_VAR = "GITHUB_WEBHOOK_SECRET"
-_ALLOW_UNVERIFIED_ENV_VAR = "DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS"
+_ALLOW_UNVERIFIED_ENV_VAR = UNVERIFIED
 
 # 我们明确承认的事件。 其他的都仍然返回200(所以
 # GitHub 不会重试),而是被记录为“未处理”的能见度。
@@ -79,8 +80,7 @@ def _unverified_webhooks_allowed() -> bool:
     Truthy values: ``1``, ``true``, ``yes``, ``on`` (case-insensitive).
     Anything else (including unset) is False.
     """
-    raw = os.environ.get(_ALLOW_UNVERIFIED_ENV_VAR, "").strip().lower()
-    return raw in {"1", "true", "yes", "on"}
+    return development_exception(os.environ, UNVERIFIED)
 
 
 def is_route_enabled() -> bool:

@@ -1,7 +1,7 @@
 "use client";
 
 import { DownloadIcon, FileArchiveIcon, LoaderIcon } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -21,13 +21,24 @@ import {
   SkillExportRequestError,
 } from "@/core/skills/export";
 
-export default function SkillExportDialog({
+type ExportProps = { name: string; onClose: () => void };
+
+export default function SkillExportDialog(props: ExportProps) {
+  const [attempt, retry] = useState(0);
+  return (
+    <ExportAttempt
+      key={props.name + "/" + attempt}
+      {...props}
+      onRetry={() => retry((n) => n + 1)}
+    />
+  );
+}
+
+function ExportAttempt({
   name,
   onClose,
-}: {
-  name: string;
-  onClose: () => void;
-}) {
+  onRetry,
+}: ExportProps & { onRetry: () => void }) {
   const { t, locale } = useI18n();
   const text = t.settings.skills;
   const [manifest, setManifest] = useState<SkillExportManifest | null>(null);
@@ -39,29 +50,23 @@ export default function SkillExportDialog({
   const active = useRef<AbortController | null>(null);
   const downloading = useRef(false);
 
-  const load = useCallback(async () => {
-    active.current?.abort();
+  useEffect(() => {
+    // 切换技能、重试或卸载时连同下载一起取消，旧清单不能更新新对话框。
     const controller = new AbortController();
     active.current = controller;
-    setManifest(null);
-    setError(null);
-    setPhase("loading");
-    setVisible(0);
-    try {
-      const result = await loadSkillExportManifest(name, controller.signal);
-      if (controller.signal.aborted || active.current !== controller) return;
-      setManifest(result);
-      setPhase("ready");
-    } catch (error) {
-      if (controller.signal.aborted || active.current !== controller) return;
-      setError(error);
-      setPhase("error");
-    }
-  }, [name]);
-  useEffect(() => {
-    void load();
+    void loadSkillExportManifest(name, controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted || active.current !== controller) return;
+        setManifest(result);
+        setPhase("ready");
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted || active.current !== controller) return;
+        setError(error);
+        setPhase("error");
+      });
     return () => active.current?.abort();
-  }, [load]);
+  }, [name]);
 
   const close = () => {
     active.current?.abort();
@@ -293,7 +298,7 @@ export default function SkillExportDialog({
             {t.common.close}
           </Button>
           {(phase === "error" || (manifest && !manifest.can_export)) && (
-            <Button variant="outline" onClick={() => void load()}>
+            <Button variant="outline" onClick={onRetry}>
               {text.exportRefresh}
             </Button>
           )}

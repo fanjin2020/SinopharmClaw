@@ -263,5 +263,6 @@ async def test_application_general_question_uses_selected_skill_without_data_too
     assert "合同材料检查步骤" in seen[-1]
     decision.clear()
     decision["deny"] = "角色已撤销"
-    await middleware.awrap_model_call(request, handle)
-    assert "合同材料检查步骤" not in seen[-1]
+    result = await middleware.awrap_model_call(request, handle)
+    assert len(seen) == 1
+    assert result.result[0].additional_kwargs["delivery_blocked"] and result.result[0].text == "角色已撤销"

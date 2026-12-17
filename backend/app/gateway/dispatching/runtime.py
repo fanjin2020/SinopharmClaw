@@ -2,20 +2,24 @@
 
 import asyncio
 import logging
+import os
 import re
 from datetime import UTC, datetime, timedelta
+from random import random
 from time import perf_counter
 
 import sqlalchemy as sa
 from fastapi import HTTPException
 
+from app.enterprise.router_v3 import anchor_memory, routing
 from app.gateway.applications import federation, metrics
 from app.gateway.applications.catalog import fresh_enough
-from app.gateway.applications.runtime import SALARY, _policy
+from app.gateway.applications.runtime import SALARY, _policy, _visible
 from app.gateway.authz import _route_authz_context
 from app.gateway.data_sources import database
 from app.gateway.data_sources.payroll import business_access
 from app.gateway.dispatching import engine, manager
+from app.gateway.organization.result_scope import digest
 from deerflow.authz.skill_filter import filter_available_skills_by_authorization, resolve_skill_authorization, skill_activation_allowed
 from deerflow.config.agents_config import ASSIGNED_AGENT_PREFIX
 from deerflow.config.app_config import get_app_config
@@ -26,6 +30,7 @@ from deerflow.persistence.applications import app_agents, applications, member_a
 from deerflow.persistence.intelligence import joint_rules, terms
 from deerflow.persistence.intelligence_router import models, traces
 from deerflow.skills.storage import get_or_new_user_skill_storage
+from deerflow.tools.dispatch_intent import classify, needs_previous
 from deerflow.utils.messages import get_original_user_content_text
 
 logger = logging.getLogger(__name__)
@@ -67,6 +72,16 @@ def _metrics(row):
         for item in items:
             if item.get("formula") and set(graph.leaves(item["name"])) <= visible:
                 yield item
+
+
+def source_kind(row):
+    """来源字典只证明字段已审核。内部接口还需在部署环境按来源编号明确标识。"""
+    if row["kind"] == "web":
+        return "web_reference"
+    if row["kind"] == "api":
+        internal = {k.strip() for k in os.getenv("SC_ROUTER_INTERNAL_API_IDS", "").split(",") if k.strip()}
+        return "api" if row["published"] and row["id"] in internal else "external_api"
+    return row["kind"]
 
 
 def available_sources(rows, reviewed=()):
@@ -130,6 +145,9 @@ async def catalog(request, lock="", questions=()):
         sources = {}
         joints = {}
         names = {}
+        kinds = {}
+        signatures = {}
+        blocked = set()
         rights = {}
         for aid in {e[1] for e in entries}:
             policy = await _policy(db, uid, aid)
@@ -138,11 +156,35 @@ async def catalog(request, lock="", questions=()):
             aliases = (await db.execute(sa.select(terms).where(terms.c.app_id == aid))).mappings().all() if policy[1] else []
             current = [r for r in policy[2] if fresh_enough(r)]
             sources[aid] = available_sources(current, aliases) if policy[1] else {}
+
+            kinds[aid] = {}
+            signatures[aid] = {"@scope": digest([sorted(policy[0]), sorted(r[0] for r in policy[1])])}
+            for r in current:
+                if not policy[1] or not _visible(r, policy[0]):
+                    continue
+                sid = r["id"]
+                if r["kind"] == "web" or r["kind"] == "api" and not r["published"]:
+                    sources[aid][sid] = [r["name"], *r["config"].get("keywords", [])]
+                if sid not in sources[aid]:
+                    continue
+                kinds[aid][sid] = source_kind(r)
+                signatures[aid][sid] = digest([kinds[aid][sid], r["revision"], r["published"], sorted(r["permissions"]), sorted((k, sorted(v)) for k, v in r["columns"].items())])
             names[aid] = {r["id"]: r["name"] for r in current if r["id"] in sources[aid]}
+            # 命中已发布公式但底层鉴权失败时禁止把问题再拆分给模型。
+            if questions and questions[0]:
+                decision = await federation.choose(db, uid, aid, questions[0], policy)
+                if decision is not None and not isinstance(decision, tuple):
+                    blocked.add(aid)
             joints[aid] = await _joints(db, uid, aid, policy, questions)
+            if questions and questions[0] and isinstance(decision, tuple) and not any(k in questions[0] for k in joints[aid]):
+                # 联合指标服务还支持英文大小写和别名匹配。没有精确交集时宁可澄清。
+                blocked.add(aid)
             if aid == "hr":
                 rights["payroll-report"] = await business_access(db, uid, payroll=True)
                 rights["hr-organization-personnel-report"] = await business_access(db, uid)
+        from app.gateway.skill_studio.execution import catalog as studio_catalog
+
+        published = await studio_catalog(db, uid, list(sources), automatic=True)
     owners = {}
     result = []
     for row, aid, title, words in entries:
@@ -166,11 +208,34 @@ async def catalog(request, lock="", questions=()):
                 if any((name == k or name.startswith(k + "-v")) and (aid != "hr" or not rights.get(k)) for k in ("payroll-report", "hr-organization-personnel-report")):
                     continue
                 skills[name] = descriptions[name]
-        result.append(engine.Agent(row.id, aid, cfg.display_name or row.name, " ".join([title, *(words or []), cfg.description])[:800], skills, reference, cfg.database_follow_up_context, sources[aid], joints[aid], names[aid]))
+        stamps = []
+        if capabilities.skill_guidance:
+            for item in published:
+                if item["agent_id"] == row.id:
+                    body = item["body"]
+                    skills[item["skill"]] = " ".join([body["title"], body["purpose"]])[:800]
+                    stamps.append(item["stamp"])
+        result.append(
+            engine.Agent(
+                row.id,
+                aid,
+                cfg.display_name or row.name,
+                " ".join([title, *(words or []), cfg.description])[:800],
+                skills,
+                reference,
+                cfg.database_follow_up_context,
+                sources[aid],
+                joints[aid],
+                names[aid],
+                kinds[aid],
+                {**signatures[aid], "@agent": digest([aid, row.id, skills, cfg.display_name, *sorted(stamps)])},
+                aid in blocked,
+            )
+        )
     return result
 
 
-async def plan(request, text, *, thread="", lock="", preview=False, previous_question="", model_id=""):
+async def plan(request, text, *, thread="", lock="", preview=False, previous_question="", model_id="", history_limit=None, previous_questions=()):
     start = perf_counter()
     uid = str(request.state.user.id)
     async with database.require_session_factory()() as db:
@@ -178,28 +243,71 @@ async def plan(request, text, *, thread="", lock="", preview=False, previous_que
         if not preview and (not cfg.enabled or (not lock and not cfg.auto_agents)):
             return engine.Choice(state="off")
         previous = None
-        if thread and cfg.inherit and not preview:
-            previous = await db.scalar(sa.select(traces.c.context).where(traces.c.user_id == uid, traces.c.thread_id == thread, traces.c.created_at >= datetime.now(UTC) - timedelta(hours=6)).order_by(traces.c.created_at.desc()).limit(1))
+        limit = cfg.history_limit if history_limit is None else min(cfg.history_limit, history_limit)
+        if thread and cfg.inherit and limit and not preview:
+            previous = await db.scalar(
+                sa.select(traces.c.context)
+                .where(traces.c.user_id == uid, traces.c.thread_id == thread, traces.c.created_at >= datetime.now(UTC) - timedelta(hours=cfg.history_hours))
+                .order_by(traces.c.created_at.desc(), traces.c.id.desc())
+                .limit(1)
+            )
+            if previous and previous.get("depth", 0) >= limit:
+                previous = None
         if preview and model_id:
             version = "" if model_id == "builtin" else model_id
         weights = await db.scalar(sa.select(models.c.weights).where(models.c.id == version)) if version else None
         if preview and version and not weights:
             raise ValueError("试问版本不存在，请刷新后重试")
-    agents = await catalog(request, lock, (text, previous_question))
+    operation = classify(text)
+    effective = operation.text if operation.kind == "correction" else text
+    history = [*previous_questions, *([previous_question] if previous_question else [])][-limit:] if preview and cfg.inherit and limit else []
+    agents = await catalog(request, lock, (effective, *history))
+    anchor = sample = None
+    shadow_id = ""
+    if cfg.router_v3 and agents and cfg.auto_skills:
+        async with database.require_session_factory().begin() as db:
+            if cfg.learn_routes and operation.kind == "normal" and not needs_previous(text, engine.PERIOD.sub(" ", text)):
+                anchor = await anchor_memory.lookup(db, agents, text, count=not preview)
+                if not preview:
+                    sample = await anchor_memory.linked_sample(db, text)
+            if not preview and random() < 0.20:
+                shadow_id = await db.scalar(sa.select(models.c.id).where(models.c.status == "shadow", models.c.parent_id == version))
     if previous and not any(a.id == previous.get("agent") and a.app == previous.get("app") and (not previous.get("skill") or previous["skill"] in a.skills) for a in agents):
         previous = None
     # 无薪资角色时不推荐薪酬技能。明确的工资问题仍交给获授权的人力应用，由查询层返回缺少权限的提示。
-    if not lock and SALARY.search(text) and not any("payroll-report" in a.skills for a in agents):
+    if not lock and operation.kind not in {"cancel", "general"} and SALARY.search(effective) and not any("payroll-report" in a.skills for a in agents):
         hr = [a for a in agents if a.app == "hr"]
         if len(hr) == len(agents) == 1:
             lock = hr[0].reference
     locked = next((a.id for a in agents if lock and a.reference == lock), "")
-    settings = dict(model=weights, threshold=cfg.threshold, margin=cfg.margin, inherit=cfg.inherit)
-    if preview and previous_question and cfg.inherit:
-        # 试问只在当前请求中回放上一轮，既不读取真实会话，也不创建聊天记录。
-        prior = await asyncio.to_thread(engine.route, previous_question, agents, **settings)
+    for earlier in history:
+        prior = await routing.select(earlier, agents, cfg, weights, locked=locked, previous=previous)
         previous = prior.context() if prior.state in {"agent", "skill"} else None
-    choice = await asyncio.to_thread(engine.route, text, agents, previous=previous, locked=locked, **settings)
+    choice = await routing.select(text, agents, cfg, weights, locked=locked, previous=previous, anchor=anchor)
+    if choice.routing_tier in {"anchor", "stage2_slm"} or choice.tasks and cfg.router_v3:
+        choice = await routing.preflight(choice, lambda: catalog(request, lock, (effective,)))
+    if cfg.router_v3 and cfg.auto_compose and cfg.auto_skills and choice.tasks:
+        from app.gateway.dispatching.composition import eligible
+
+        choice.compose = eligible(choice)
+        if choice.compose:
+            choice.reasons.append("准备按已授权技能组合查询")
+    if sample:
+        choice.sample_id = sample["id"]
+        choice.sample_revision = sample["revision"]
+        choice.signatures = next((a.signatures for a in agents if a.id == choice.agent), {})
+    if shadow_id:
+
+        async def compare():
+            # 只保存候选的结构和差异。旁路不执行技能，不写查询台账，不改变正式选择。
+            async with database.require_session_factory()() as db:
+                trial = await db.scalar(sa.select(models.c.weights).where(models.c.id == shadow_id, models.c.status == "shadow"))
+            if trial:
+                alternative = await routing.select(text, agents, cfg, trial, previous=previous, locked=locked, anchor=anchor)
+                return shadow_id, dict(plan=alternative.plan_json, invalid=alternative.invalid_plan, changed=alternative.plan_json != choice.plan_json)
+
+        choice.shadow_version = shadow_id
+        choice.shadow = compare
     if preview:
         names = {sid: name for a in agents for sid, name in a.source_names.items()}
         choice.source_names = [names[sid] for sid in choice.sources if sid in names]
@@ -224,6 +332,14 @@ async def admit(request, message, thread, reference, *, preferences=None):
     if any(message.additional_kwargs.get(k) for k in ("skill_references", "referenced_message_contexts", "human_input_response", "files")):
         return None
     text = get_original_user_content_text(message.content, message.additional_kwargs).strip()
+    if text.startswith("/studio-"):
+        from app.gateway.routers.agents import _require_agents_api_enabled
+        from app.gateway.skill_studio.execution import manual
+
+        if len(text) > 3000:
+            raise HTTPException(422, "技能请求过长。")
+        _require_agents_api_enabled()
+        return await manual(request, text, reference)
     if not text or text.startswith("/") or len(text) > 3000:
         return None
     try:
@@ -232,7 +348,9 @@ async def admit(request, message, thread, reference, *, preferences=None):
         _require_agents_api_enabled()
         async with asyncio.timeout(6):
             use_history = getattr(preferences, "chat_history_turns", None) != 0
-            return await plan(request, text, thread=thread if use_history else "", lock=reference)
+            if not use_history:
+                return await plan(request, text, thread="", lock=reference)
+            return await plan(request, text, thread=thread, lock=reference, history_limit=getattr(preferences, "chat_history_turns", None))
     except (HTTPException, TimeoutError, sa.exc.SQLAlchemyError, OSError, ValueError, database.DatabaseSourceError) as exc:
         logger.warning("调度不可用，沿用用户原始入口，类型=%s", type(exc).__name__)
         return None
@@ -241,10 +359,56 @@ async def admit(request, message, thread, reference, *, preferences=None):
 async def record(choice, run_id):
     if not choice or not choice.tracked:
         return
+    context = choice.context()
+    context.update(inherited=choice.inherited, operation=choice.operation, composed=choice.compose, invalid_plan=choice.invalid_plan)
+    if choice.sample_id:
+        context.update(sample_id=choice.sample_id, sample_revision=choice.sample_revision, signatures=choice.signatures, inherited=choice.inherited)
     try:
         async with database.require_session_factory().begin() as db:
             await db.execute(
-                traces.insert().values(id=run_id, user_id=choice.user, thread_id=choice.thread, agent_id=choice.agent, skill=choice.skill, score=choice.score, version=choice.version, state=choice.state, context=choice.context())
+                traces.insert().values(
+                    id=run_id,
+                    user_id=choice.user,
+                    thread_id=choice.thread,
+                    agent_id=choice.agent,
+                    skill=choice.skill,
+                    score=choice.score,
+                    version=choice.version,
+                    state=choice.state,
+                    failure_type="INVALID_PLAN" if choice.invalid_plan else "",
+                    context=context,
+                    plan_json=choice.plan_json,
+                    # 先记录抽中的样本。超时、队列已满或中途重启均不能把缺失的对比当成通过。
+                    shadow_version=choice.shadow_version,
+                    shadow_plan_json={"invalid": True, "changed": False} if choice.shadow_version else None,
+                    routing_tier=choice.routing_tier,
+                    l0_retries=choice.l0_retries,
+                    elapsed_ms=choice.elapsed_ms,
+                    inherited=choice.inherited,
+                )
             )
+        if choice.shadow and len(_comparisons) < 8:
+            task = asyncio.create_task(_compare(choice, run_id, choice.shadow))
+            _comparisons.add(task)
+            task.add_done_callback(_comparisons.discard)
     except (sa.exc.SQLAlchemyError, database.DatabaseSourceError) as exc:
         logger.warning("未写入本轮调度结果，类型=%s", type(exc).__name__)
+    finally:
+        # 旁路任务接管临时输入后，受信读取器无需保留用户问题的闭包。
+        choice.shadow = None
+
+
+_comparisons = set()
+
+
+async def _compare(choice, run_id, compare):
+    try:
+        async with asyncio.timeout(5):
+            outcome = await compare()
+            if not outcome:
+                return
+            key, plan = outcome
+            async with database.require_session_factory().begin() as db:
+                await db.execute(traces.update().where(traces.c.id == run_id, traces.c.user_id == choice.user, traces.c.version == choice.version, traces.c.shadow_version == key).values(shadow_plan_json=plan))
+    except Exception as exc:
+        logger.warning("旁路对比失败，类型=%s", type(exc).__name__)

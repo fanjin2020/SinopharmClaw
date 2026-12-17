@@ -1,0 +1,174 @@
+import { throwGatewayApiError } from "@/core/api/errors";
+import { fetch } from "@/core/api/fetcher";
+import { getBackendBaseURL } from "@/core/config";
+
+async function send(path: string, body?: unknown) {
+  const result = await fetch(
+    getBackendBaseURL() + "/api/v1/skill-studio" + path,
+    {
+      method: body === undefined ? "GET" : "POST",
+      cache: "no-store",
+      ...(body === undefined
+        ? {}
+        : {
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          }),
+    },
+  );
+  if (!result.ok)
+    await throwGatewayApiError(result, "操作失败，请检查授权、版本和数据源。");
+  return result;
+}
+export async function api<T>(path: string, body?: unknown): Promise<T> {
+  return (await send(path, body)).json() as Promise<T>;
+}
+
+export async function download(
+  path: string,
+  trial: Trial,
+  proof: string,
+  format: string,
+) {
+  // 导出只提交查询条件与回执，服务端复查当前账号，不接收页面拼装的正文。
+  const file = await send(path + "/download", { trial, proof, format });
+  const url = URL.createObjectURL(await file.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `业务报告-` + trial.month + "." + format;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+export type Entry = { id: string; name: string };
+export type Ref = {
+  dataset: string;
+  document: string;
+  edition: string;
+  valid_from: string;
+  valid_until: string;
+  companies: string[];
+};
+export type Asset = Entry & {
+  version: number;
+  meaning: string;
+  unit: string;
+  groups: string[];
+  enabled: boolean;
+  allow_export: boolean;
+  person_key?: string;
+  minimum_people: number;
+  closed_through?: string;
+};
+export type Step = {
+  asset_id: string;
+  version: number;
+  group: string;
+  chart: "bar" | "pie" | "table";
+};
+export type Case = {
+  month: string;
+  expected: "available" | "pending" | "empty";
+};
+export type Blueprint = {
+  title: string;
+  purpose: string;
+  steps: Step[];
+  rules: string[];
+  questions: string[];
+  cases: Case[];
+  references: Ref[];
+};
+export type Draft = { id: string; revision: number; body: Blueprint };
+export type Version = Draft & {
+  diff: { field: string; before: unknown; after: unknown }[];
+};
+export type Trial = {
+  mode: "live" | "synthetic";
+  month: string;
+  companies: string[];
+  perspective: string;
+};
+export type Cell = {
+  id: string;
+  label: string;
+  asset_id: string;
+  version: number;
+  unit: string;
+  period: string;
+  dimension: string;
+  group: string;
+  value: string | null;
+  state: string;
+};
+export type Result = {
+  cells: Cell[];
+  proof: string;
+  mode: string;
+  companies: string[];
+  export_allowed: boolean;
+  checks?: { month: string; passed: boolean; actual: string }[];
+  citations: { title: string; page: number | null }[];
+};
+export type Published = {
+  id: string;
+  skill: string;
+  title: string;
+  purpose: string;
+  agent_name: string;
+  agent_id: string;
+  revision: number;
+  automatic: boolean;
+  charts: Step[];
+};
+export type Review = Draft & {
+  asset_names?: string[];
+  author: string;
+  target?: string;
+  agent_id: string;
+  own: boolean;
+  status: string;
+  epoch: number;
+  automatic: boolean;
+  live: boolean;
+  everyone: boolean;
+  changed: boolean;
+  reason: string;
+};
+export type Workspace = {
+  actions: string[];
+  assets: Asset[];
+  companies: { code: string; name: string }[];
+  agents: (Entry & { everyone: boolean; auto: boolean })[];
+  drafts: Draft[];
+  published: Published[];
+  reviews: Review[];
+  documents: Ref[];
+  events: {
+    created_at: string;
+    operation: string;
+    target: string;
+    outcome: string;
+  }[];
+};
+export type Task = (work: () => Promise<void>) => Promise<void>;
+export type Context = {
+  root: string;
+  data: Workspace;
+  busy: boolean;
+  run: Task;
+  reload: () => Promise<void>;
+};
+export type Choice = {
+  name: string;
+  unit: string;
+  source: string;
+  source_id?: string;
+  metric?: string;
+  joint_id?: string;
+};
+export type RegistryData = {
+  choices: Choice[];
+  roles: (Entry & { actions: string[] })[];
+  history: Asset[];
+};

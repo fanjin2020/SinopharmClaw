@@ -314,6 +314,24 @@ async def complete_followup(db, uid, aid, text, context):
     return " ".join(words)
 
 
+async def check_skill_access(uid, aid, text, kind):
+    """聊天预检只解析权限和能力，不读取数据源凭据，也不触发后台指标试算。"""
+    try:
+        async with asyncio.timeout(15), database.require_session_factory()() as db:
+            choice = await _choose(db, uid, aid, text, kind, None)
+            if choice is None:
+                return None
+            if isinstance(choice, dict):
+                if choice.get("deny"):
+                    return {"deny": choice["deny"]}
+                if choice.get("general"):
+                    return {"general": True, "allow_guidance": bool(choice.get("allow_guidance"))}
+            # 已发布的应用指标需由后续专用 Skill 按受控契约发起，不能把试算结果回填到聊天。
+            return {"requires_skill": True}
+    except (TimeoutError, sa.exc.SQLAlchemyError, ValueError):
+        return {"deny": "未能确认应用权限，本次未查询数据。"}
+
+
 async def trial(uid, aid, sid, body):
     result = await dispatch(uid, aid, body.question, "data", only=sid, revision=body.revision)
     return {"answer": (result or {}).get("answer") or (result or {}).get("deny") or "请输入已发布的指标名称。"}
@@ -325,7 +343,7 @@ async def dispatch(uid, aid, text, kind, personal=None, context=None, *, only=No
     started = time.monotonic()
     result = await _dispatch(uid, aid, text, kind, personal, context, only, revision, measurement, run_id)
     if aid and not personal and not only and measurement is None and result and ("answer" in result or "deny" in result):
-        await experiences.observe(uid, aid, result, int((time.monotonic() - started) * 1000))
+        await experiences.observe(uid, aid, result, int((time.monotonic() - started) * 1000), run_id=run_id)
     return result
 
 

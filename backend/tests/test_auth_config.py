@@ -24,7 +24,7 @@ def test_auth_config_token_expiry_range():
 
 def test_auth_config_from_env():
     env = {"AUTH_JWT_SECRET": "test-jwt-secret-from-env"}
-    with patch.dict(os.environ, env, clear=False):
+    with patch.object(os, "environ", {**os.environ, **env}):
         old = cfg._auth_config
         cfg._auth_config = None
         try:
@@ -43,8 +43,8 @@ def test_auth_config_missing_secret_generates_and_persists(tmp_path, caplog):
     cfg._auth_config = None
     secret_file = tmp_path / ".jwt_secret"
     try:
-        with patch.dict(os.environ, {}, clear=True):
-            os.environ.pop("AUTH_JWT_SECRET", None)
+        # 仅替换本测试看见的映射，避免清空整个进程环境后丢失 Windows 上的空值变量。
+        with patch.object(os, "environ", {}), patch("deerflow.env.load_selected_env_file", return_value=True):
             with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=tmp_path)), caplog.at_level(logging.WARNING):
                 config = cfg.get_auth_config()
             assert config.jwt_secret
@@ -63,8 +63,8 @@ def test_auth_config_reuses_persisted_secret(tmp_path):
     persisted = "persisted-secret-from-file-min-32-chars!!"
     (tmp_path / ".jwt_secret").write_text(persisted, encoding="utf-8")
     try:
-        with patch.dict(os.environ, {}, clear=True):
-            os.environ.pop("AUTH_JWT_SECRET", None)
+        # 仅替换本测试看见的映射，避免清空整个进程环境后丢失 Windows 上的空值变量。
+        with patch.object(os, "environ", {}), patch("deerflow.env.load_selected_env_file", return_value=True):
             with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=tmp_path)):
                 config = cfg.get_auth_config()
             assert config.jwt_secret == persisted
@@ -79,8 +79,8 @@ def test_auth_config_empty_secret_file_generates_new(tmp_path):
     cfg._auth_config = None
     (tmp_path / ".jwt_secret").write_text("", encoding="utf-8")
     try:
-        with patch.dict(os.environ, {}, clear=True):
-            os.environ.pop("AUTH_JWT_SECRET", None)
+        # 仅替换本测试看见的映射，避免清空整个进程环境后丢失 Windows 上的空值变量。
+        with patch.object(os, "environ", {}), patch("deerflow.env.load_selected_env_file", return_value=True):
             with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=tmp_path)):
                 config = cfg.get_auth_config()
             assert config.jwt_secret

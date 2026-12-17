@@ -9,69 +9,12 @@ from langchain_core.messages import AIMessage, HumanMessage
 
 from app.gateway.data_sources.employee_profile import completed_years
 from deerflow.config.database_capabilities import DatabaseCapabilities
-from deerflow.tools.employee_questions import personal_question
 from deerflow.tools.hr_database import HRDatabaseHistoryMiddleware, query_hr_database
 
 TODAY = date(2026, 12, 13)
 
 
-@pytest.mark.parametrize(
-    ("question", "previous", "section"),
-    [
-        ("你把我的个人基本信息介绍下", [], "overview"),
-        ("详细介绍一下我", [], "overview"),
-        ("能否详细介绍一下我的个人信息？", [], "overview"),
-        ("请介绍一下我的个人档案", [], "overview"),
-        ("还有呢？", [], None),
-        ("我今年多大了？", [], "age"),
-        ("我的岗位和职级是什么？", [], "job"),
-        ("我的学历呢？", [], "education"),
-        ("我毕业于哪所学校", [], "education"),
-        ("那我的工龄是多少？", [], "service"),
-        ("我在哪个大学毕业的", [], "education"),
-        ("我什么时候参加工作的？", [], "service"),
-        ("我的入职时间", [], "entry"),
-        ("我的工号是多少", [], "code"),
-        ("我的同事有多少人", [], "team"),
-        ("我所在部门有多少人", [], "team"),
-        ("我的工资呢", [], "pay"),
-        ("你把我的个人资料介绍下", ["新问题"], "overview"),
-        ("详细介绍一下", ["你是谁？"], "overview"),
-        ("再详细一点", ["我是谁"], "overview"),
-        ("学历呢", ["详细介绍一下", "你是谁"], "education"),
-        ("我的详细信息呢？", ["你是谁"], "overview"),
-        ("把我的详细信息告诉我", ["你是谁"], "overview"),
-        ("能再详细一点吗？", ["我是谁"], "overview"),
-        ("详细说说", ["你是谁"], "overview"),
-        ("再具体一些吧", ["你是谁"], "overview"),
-        ("详细介绍一下", ["换个话题", "我是谁"], None),
-        ("学历呢", ["统计公司人数", "我是谁"], None),
-        ("说说我的同事的学历", [], None),
-        ("你能介绍下你的详细信息吗？", ["我是谁"], None),
-        ("你有什么能力", ["我是谁"], None),
-        ("我部门有多少人是研究生", [], None),
-        ("翻译“我的详细信息”", ["我是谁"], None),
-        ("我的公司薪酬分布", [], None),
-        ("我个人的工资怎么算", [], None),
-        ("我们公司有多少人", ["我是谁"], None),
-        ("我的个人信息不要查库", [], None),
-        ("我公司职级数据", [], None),
-        ("查询张三的工资", ["我的工资"], None),
-        ("我的学历和李四相比如何", [], None),
-        ("帮我写一份个人简历模板", ["你是谁"], None),
-        ("上个月呢", ["今年人力报告"], None),
-        ("上个月呢", ["学历呢", "我的工资"], None),
-    ],
-)
-def test_personal_subject(question, previous, section):
-    intent = personal_question(question, previous, TODAY)
-    assert (intent.section if intent else None) == section
-
-
-def test_month_and_anniversary():
-    assert personal_question("那上个月呢？", ["我的工资呢？"], TODAY).month == 202611
-    assert personal_question("那上个月呢？", ["上月呢", "我的12月工资"], TODAY).month == 202610
-    assert personal_question("上月呢", ["我的2026年1月工资"], TODAY).month == 202512
+def test_anniversary():
     assert completed_years(date(2020, 12, 14), TODAY) == 5
     assert completed_years(date(2020, 12, 13), TODAY) == 6
     assert completed_years(date(2027, 1, 1), TODAY) is None
@@ -102,26 +45,39 @@ async def test_context_controls_and_tool_permissions():
     assert not model.await_args.args[0].tools
 
 
-def test_ambiguous_self_question_only_allows_my_profile():
-    mid = HRDatabaseHistoryMiddleware(reader=AsyncMock())
-    question = req("请结合我的教育背景给我一些职业发展建议")
-    for action in ("my_profile", "people"):
-        answer = AIMessage("", tool_calls=[{"name": "query_hr_database", "args": {"action": action}, "id": "choice"}])
-        model = Mock(return_value=ModelResponse(result=[answer]))
-        result = mid.wrap_model_call(question, model)
-        current = model.call_args.args[0]
-        assert current.tools and "my_profile" in current.system_message.text
-        assert "上次的私密资料" not in current.messages[0].text
-        assert bool(result.result[0].tool_calls) == (action == "my_profile")
-    plain = Mock(return_value=ModelResponse(result=[AIMessage("答复")]))
-    mid.wrap_model_call(req("什么是学历？"), plain)
-    assert not plain.call_args.args[0].tools
+@pytest.mark.asyncio
+@pytest.mark.parametrize("manual", [True, False])
+async def test_private_scope_needs_its_own_authorized_adapter(manual):
+    from types import SimpleNamespace
+
+    reader, model = AsyncMock(), AsyncMock()
+    reader.dispatch_selection = SimpleNamespace(skill=None if manual else "approved", state="matched", inherited=False)
+    question = req("我的学历和年龄")
+    if manual:
+        question.messages[-1].additional_kwargs["skill_references"] = ["approved"]
+    mid = HRDatabaseHistoryMiddleware(reader=reader, skill_documents={"approved": "已获准的业务说明"})
+    result = (await mid.awrap_model_call(question, model)).result[-1]
+    assert result.additional_kwargs["delivery_blocked"] and result.additional_kwargs["export_allowed"] is False
+    reader.assert_not_awaited()
+    model.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("text", ["我的工资呢", "我今年的工资", "我是谁", "我的学历和年龄", "我的基本信息"])
+async def test_no_personal_defaults_without_skill(text):
+    reader, model = AsyncMock(), AsyncMock()
+    result = await HRDatabaseHistoryMiddleware(reader=reader).awrap_model_call(req(text), model)
+    assert result.result[-1].additional_kwargs["export_allowed"] is False
+    reader.assert_not_awaited()
+    model.assert_not_awaited()
 
 
 @pytest.mark.parametrize("question", ["你有什么能力？", "你的详细信息", "你能介绍下你的详细信息吗？", "介绍一下你的详细信息", "请详细介绍一下你自己。", "你把你的详细信息介绍下"])
 def test_capabilities_describe_access_without_query(question):
     reader = AsyncMock()
     mid = HRDatabaseHistoryMiddleware(reader=reader, skill_documents={"员工报告": "正文不回显"}, capabilities=DatabaseCapabilities(export_formats=["pdf"]))
-    answer = mid.wrap_model_call(req(question), Mock(side_effect=AssertionError("不应查库或调用模型"))).result[0].text
-    assert "国药云智" in answer and "员工报告" in answer and "PDF" in answer and "正文不回显" not in answer and "Excel" not in answer
+    model = Mock(return_value=ModelResponse(result=[AIMessage("助手由模型介绍")]))
+    answer = mid.wrap_model_call(req(question), model).result[0].text
+    assert answer == "助手由模型介绍"
+    assert not model.call_args.args[0].tools
     reader.assert_not_awaited()

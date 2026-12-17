@@ -112,7 +112,7 @@ import { SkillUsageMenu } from "../skill-usage/skill-usage-menu";
 import { Tooltip } from "../tooltip";
 
 import { AnalysisFeedback } from "./analysis-feedback";
-import { AnswerExportActions } from "./answer-export-actions";
+import { AnswerExportActions, canExportAnswer } from "./answer-export-actions";
 import { ConversationOutline } from "./conversation-outline";
 import {
   HumanInputCard,
@@ -1006,7 +1006,7 @@ export function MessageList({
         answerExportFormats?.includes("pdf") &&
         actionTarget?.type === "ai" &&
         !actionTarget.tool_calls?.length &&
-        !actionTarget.additional_kwargs?.report_download &&
+        canExportAnswer(actionTarget.additional_kwargs) &&
         !isHiddenFromUIMessage(actionTarget) &&
         /报告|人员画像|人力分析|月报|年报|季报|周报|\breport\b/i.test(
           extractContentFromMessage(actionTarget),
@@ -1039,7 +1039,7 @@ export function MessageList({
           actionTarget?.id &&
           actionTarget.type === "ai" &&
           !actionTarget.tool_calls?.length &&
-          !actionTarget.additional_kwargs?.report_download &&
+          canExportAnswer(actionTarget.additional_kwargs) &&
           !isHiddenFromUIMessage(actionTarget) &&
           extractContentFromMessage(actionTarget).trim() ? (
             <AnswerExportActions

@@ -13,11 +13,12 @@ from app.gateway.auth.session_cookie_state import (
     SESSION_COOKIE_MAX_AGE_STATE_ATTR,
     SESSION_COOKIE_SECURE_STATE_ATTR,
 )
-from app.gateway.csrf_middleware import is_secure_request
+from app.gateway.csrf_middleware import secure_cookie_required
+from app.production_policy import INSECURE_COOKIE, development_exception
 
 ACCESS_TOKEN_COOKIE_NAME = "access_token"
 SESSION_PERSISTENCE_COOKIE_NAME = "deerflow_session_persistent"
-ALLOW_INSECURE_PERSISTENT_COOKIE_ENV = "DEER_FLOW_AUTH_ALLOW_INSECURE_PERSISTENT_COOKIE"
+ALLOW_INSECURE_PERSISTENT_COOKIE_ENV = INSECURE_COOKIE
 
 logger = logging.getLogger(__name__)
 
@@ -29,10 +30,6 @@ class SessionCookiePolicy:
     secure: bool
     max_age: int | None
     reason: str
-
-
-def _env_flag_enabled(name: str) -> bool:
-    return os.environ.get(name, "").strip().lower() in {"1", "true", "yes", "on"}
 
 
 def _request_hostname(request: Request) -> str:
@@ -65,7 +62,7 @@ def _remember_me_from_cookie(request: Request, *, default: bool) -> bool:
 def resolve_session_cookie_policy(request: Request, *, remember_me: bool | None = None, default_remember_me: bool = True) -> SessionCookiePolicy:
     """Resolve session cookie settings from user intent and deployment context."""
     remember = _remember_me_from_cookie(request, default=default_remember_me) if remember_me is None else remember_me
-    secure = is_secure_request(request)
+    secure = secure_cookie_required(request)
     lifetime_seconds = get_auth_config().token_expiry_days * 24 * 3600
 
     if not remember:
@@ -77,7 +74,7 @@ def resolve_session_cookie_policy(request: Request, *, remember_me: bool | None 
     if is_local_browser_origin(request):
         return SessionCookiePolicy(secure=False, max_age=lifetime_seconds, reason="localhost_persistent")
 
-    if _env_flag_enabled(ALLOW_INSECURE_PERSISTENT_COOKIE_ENV):
+    if development_exception(os.environ, INSECURE_COOKIE):
         return SessionCookiePolicy(secure=False, max_age=lifetime_seconds, reason="operator_insecure_persistent")
 
     return SessionCookiePolicy(secure=False, max_age=None, reason="public_http_session")

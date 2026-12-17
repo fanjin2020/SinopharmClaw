@@ -38,7 +38,7 @@ class BrowserRunPreferences(BaseModel):
 class DispatchPreferences(BrowserRunPreferences):
     """只在服务端本轮调度完成后创建，用户偏好表和请求参数均不能设置此字段。"""
 
-    clarify: Literal["ambiguous", "multi_task", "skill_ambiguous"]
+    clarify: Literal["ambiguous", "multi_task", "skill_ambiguous", "cancelled", "clarify"]
 
 
 def browser_run_preferences(context: object) -> BrowserRunPreferences | None:

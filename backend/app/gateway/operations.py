@@ -25,6 +25,7 @@ class RequestWindow:
         # 仅保留按秒聚合的计数与用时，不记录请求、公司、模型和数据源名称。
         self._decisions = deque()
         self._queries = deque()
+        self._verifications = deque()
         self._checked = None
         self._last_alert = None
         self._lock = Lock()
@@ -35,7 +36,7 @@ class RequestWindow:
             self._active += change
 
     def _expire(self, now):
-        for records in (self._counts, self._latency, self._decisions, self._queries):
+        for records in (self._counts, self._latency, self._decisions, self._queries, self._verifications):
             while records and records[0][0] <= now - WINDOW_SECONDS:
                 records.popleft()
 
@@ -50,6 +51,10 @@ class RequestWindow:
             bucket[2] += int(success)
             bucket[3] += elapsed
             bucket[4] += int(timeout)
+
+    def verification(self, passed: bool):
+        # 窗口内只保留次数，不采集员工字段、原始问题、模型正文或任何工资值。
+        self._business(self._verifications, 0, passed)
 
     def decision(self, matched, elapsed_ms):
         self._business(self._decisions, elapsed_ms, matched)
@@ -121,6 +126,8 @@ class RequestWindow:
             client_errors=sum(r[3] for r in self._counts),
             rate_limited=sum(r[4] for r in self._counts),
             total_p95_ms=round(complete[math.ceil(len(complete) * 0.95) - 1]) if complete else None,
+            verifications=sum(r[1] for r in self._verifications),
+            verification_failures=sum(r[1] - r[2] for r in self._verifications),
             queries=queries,
             query_errors=queries - sum(r[2] for r in self._queries),
             query_timeouts=sum(r[4] for r in self._queries),

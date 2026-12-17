@@ -29,7 +29,14 @@ _BUSINESS = re.compile(
     r"我(?:们)?(?:属于|在哪|所在|的公司|的部门|能查|可以查|有权)|(?:哪些|哪家|哪个|所属)(?:公司|部门)|(?:公司|部门|人员|员工|组织)(?:有哪些|列表|信息|架构|情况|数量|有几|总计)"
     r"|多少|入离职|男女比例|离职率|年龄段|在岗率|画像|趋势|结构|分析|对比|现状|规模|字段|数据源|数据库|同比|环比|headcount|turnover rate"
 )
-_KIND = Literal["personal", "chat", "data", "report", "supplement", "rewrite", "export"]
+# 只收紧本人请求的工具权限，不从问句推导查询字段、日期、金额或答复内容。
+_PRIVATE = re.compile(
+    r"我是谁|我叫什|我属于|我在哪|我所在|我(?:的|本人|个人)?(?:身份|姓名|名字|个人|基本信息|详细信息|档案|年龄|学历|学位|专业|工龄|司龄|毕业|岗位|职级|教育|同事|员工号|人员编码)"
+    r"|本人|我(?:的|本人|个人)?(?!们|公司|部门|单位|集团|团队|权限|授权)[^，。？]{0,14}(?:工资|薪资|实发|年终奖|工资单)(?!分布|汇总|报告)"
+)
+_RECALL = re.compile(r"(?:刚才|刚刚|上个问题|上一个问题|上一轮|上次).{0,12}(?:问|说|是什么|啥)")
+
+_KIND = Literal["recall", "personal", "chat", "data", "report", "supplement", "rewrite", "export"]
 
 
 @dataclass(frozen=True)
@@ -49,6 +56,10 @@ def decide_turn(question: str) -> Turn:
         if formats and not editing:
             return Turn("export", formats)
         return Turn("rewrite" if reference or editing else "chat", formats)
+    if _RECALL.search(text) and not editing and not _READ.search(text):
+        return Turn("recall")
+    if _PRIVATE.search(text) and not editing and not re.search(r"怎么算|如何计算|怎么计算|制度|模板|公司薪酬分布", text):
+        return Turn("personal", formats)
     if _METHOD.search(text) and not re.search(r"(?:帮我|请|再|并|实际)(?:查|统计|计算|生成)|查询.+(?:人数|名单)|我属于|我在哪|发了多少|实发多少|应发多少", text):
         return Turn("chat")
     if _REFRESH.search(text):

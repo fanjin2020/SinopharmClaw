@@ -159,8 +159,8 @@ def test_online_source_projection_and_scope():
 
 
 @pytest.mark.asyncio
-async def test_general_fallback_isolation():
-    from langchain.agents.middleware.types import ModelRequest, ModelResponse
+async def test_denied_data_never_uses_general_fallback():
+    from langchain.agents.middleware.types import ModelRequest
     from langchain_core.messages import AIMessage, HumanMessage
 
     from deerflow.tools.hr_database import HRDatabaseHistoryMiddleware, query_hr_database
@@ -175,11 +175,11 @@ async def test_general_fallback_isolation():
     req = ModelRequest(model=object(), tools=[query_hr_database], messages=[HumanMessage("旧请求"), AIMessage("旧资料"), HumanMessage("查询公司薪资")])
 
     async def respond(current):
-        assert len(current.messages) == 1 and not current.tools
-        return ModelResponse(result=[AIMessage("一般知识")])
+        pytest.fail("拒绝查询后不能调用普通模型补写答案")
 
-    result = await HRDatabaseHistoryMiddleware(reader=read).awrap_model_call(req, respond)
-    assert result.result[0].text.startswith("无应用权限") and result.result[0].text.endswith("一般知识")
+    req.messages[-1].additional_kwargs["skill_references"] = ["approved"]
+    result = await HRDatabaseHistoryMiddleware(reader=read, skill_documents={"approved": "授权资料"}).awrap_model_call(req, respond)
+    assert result.result[0].text == "无应用权限" and result.result[0].additional_kwargs["delivery_blocked"]
 
 
 @pytest.mark.asyncio

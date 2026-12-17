@@ -21,6 +21,9 @@ export interface Source {
   company_field?: string;
   value_field?: string;
   group_field?: string;
+  record_keys?: string[];
+  snapshot_field?: string;
+  page_field?: string;
   total_field?: string;
   company_map?: Record<string, string>;
   api_labels?: Record<string, string>;

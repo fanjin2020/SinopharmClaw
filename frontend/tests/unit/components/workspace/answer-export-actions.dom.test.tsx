@@ -8,7 +8,10 @@ import {
 } from "@testing-library/react";
 
 import { AgentDatabaseCapabilities } from "@/components/workspace/agents/agent-database-capabilities";
-import { AnswerExportActions } from "@/components/workspace/messages/answer-export-actions";
+import {
+  AnswerExportActions,
+  canExportAnswer,
+} from "@/components/workspace/messages/answer-export-actions";
 import { defaultDatabaseCapabilities } from "@/core/agents/types";
 import { zhCN } from "@/core/i18n/locales/zh-CN";
 
@@ -114,4 +117,13 @@ test("预览只显示已授权的 PDF，关闭后释放对象地址", async () =
   expect(calls.fetch).toHaveBeenCalledTimes(1);
   view.unmount();
   expect(revoke).toHaveBeenCalledWith("blob:preview");
+});
+
+test("本人、不可导出和核验失败的回答不提供下载或预览", () => {
+  expect(canExportAnswer(undefined)).toBe(true);
+  expect(canExportAnswer({ export_allowed: true })).toBe(true);
+  expect(canExportAnswer({ personal_profile: true })).toBe(false);
+  expect(canExportAnswer({ export_allowed: false })).toBe(false);
+  expect(canExportAnswer({ delivery_blocked: true })).toBe(false);
+  expect(canExportAnswer({ report_download: true })).toBe(false);
 });

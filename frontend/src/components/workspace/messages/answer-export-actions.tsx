@@ -9,6 +9,16 @@ import { fetch as fetchWithAuth } from "@/core/api/fetcher";
 import { getBackendBaseURL } from "@/core/config";
 import { useI18n } from "@/core/i18n/hooks";
 
+// 网关会再次核对来源和权限。受限答复在页面上也不提供预览与下载入口。
+export function canExportAnswer(meta?: Record<string, unknown>) {
+  return (
+    !meta?.personal_profile &&
+    !meta?.delivery_blocked &&
+    !meta?.report_download &&
+    meta?.export_allowed !== false
+  );
+}
+
 export function AnswerExportActions({
   threadId,
   messageId,
