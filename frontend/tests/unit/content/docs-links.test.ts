@@ -81,7 +81,11 @@ describe("documentation content links", () => {
     const read = (name: string) => readFileSync(join(directory, name), "utf8");
     const menu = read("_meta.ts");
     const home = read("../index.mdx");
-    for (const name of ["intelligent-dispatch", "business-metrics"]) {
+    for (const name of [
+      "intelligent-dispatch",
+      "business-metrics",
+      "skill-studio",
+    ]) {
       expect(menu).toContain('"' + name + '"');
       expect(home).toContain("/docs/application/" + name);
       expect(read("index.mdx")).toContain("/docs/application/" + name);
