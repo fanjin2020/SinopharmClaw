@@ -13,6 +13,9 @@ from app.gateway.applications.targets import check_target
 
 def translate(row, scope):
     """配置了异构编码时使用完整映射。映射缺项不能回退到同名编码。"""
+    # 通用来源只发布了公司键，不能把一个部门的权限扩展到同一公司的其他部门。
+    if row["config"].get("connection") != "system-hr" and row.get("_partial_companies", set()).intersection(scope):
+        raise ValueError("该来源只支持公司级过滤，当前部门授权无法安全匹配，请配置部门级数据源")
     mapping = row["config"].get("company_map")
     if not mapping:
         return scope

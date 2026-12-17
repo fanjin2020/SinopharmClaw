@@ -1,4 +1,4 @@
-"""管理后台的公司范围智能体维护和 Token 用量，所有读取、保存都重新核对权限。"""
+"""管理后台的部门范围智能体维护和 Token 用量，所有读取、保存都重新核对权限。"""
 
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Literal
@@ -141,7 +141,7 @@ async def grant_agent(agent_id: UUID, body: GrantBody, repo: SQLiteUserRepositor
         try:
             users = sorted({str(v) for v in body.user_ids} - {agent.user_id})
             await db.run_sync(AgentGrantStore.write_lists, agent.id, users, {str(v) for v in body.company_ids})
-            await audit(db, "分配智能体", agent.id, app_id=body.app_id, all_members=body.all_members, account_ids=users, company_ids=sorted(str(c) for c in body.company_ids))
+            await audit(db, "分配智能体", agent.id, app_id=body.app_id, all_members=body.all_members, account_ids=users, department_ids=sorted(str(c) for c in body.company_ids))
         except InvalidGrantAccounts as exc:
             raise HTTPException(422, str(exc)) from None
     return {"success": True}
@@ -245,7 +245,7 @@ async def token_usage(
     if uid := regional(request):
         # 使用发生时的公司快照，历史未知归属的记录仅系统管理员可见。
         scope = managed_companies(uid)
-        where.append(t.company_id.in_(select(scope.c.id)))
+        where.append(t.department_id.in_(select(scope.c.id)))
     for key, col in [(company_id, t.company_id), (user_id, t.user_id)]:
         if key is not None:
             where.append(col == key if key else col.is_(None))

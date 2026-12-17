@@ -14,6 +14,7 @@ const labels = new Map(
     app_id: "应用",
     app_ids: "涉及应用",
     company_ids: "公司",
+    department_ids: "部门",
     company_count: "公司数量",
     department_count: "部门数量",
     kind: "组织类别",

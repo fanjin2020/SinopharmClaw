@@ -71,14 +71,22 @@ class OrganizationRepository:
             await lock_organization_writes(session, read_before_write=False)
             await persist_units(session, units)
 
-    async def list_children(self, parent_id: str | None, offset: int, limit: int) -> list[tuple[OrganizationUnitRow, bool]]:
-        child = aliased(OrganizationUnitRow)
-        has_children = select(child.id).where(child.parent_id == OrganizationUnitRow.id).exists()
-        statement = select(OrganizationUnitRow, has_children).where(OrganizationUnitRow.parent_id == parent_id).order_by(OrganizationUnitRow.kind, OrganizationUnitRow.name, OrganizationUnitRow.id).offset(offset).limit(limit)
+    async def list_children(self, parent_id: str | None, offset: int, limit: int, *, departments_only: bool = False) -> list[tuple[OrganizationUnitRow, bool]]:
+        unit = OrganizationUnitRow
+        child = aliased(unit)
+        children = select(child.id).where(child.parent_id == unit.id)
+        branch = unit.parent_id == parent_id
+        if departments_only:
+            # 部门根在旧存储中指向所属法人。法人只作归属，不能通过其 ID 展开权限树。
+            parent = aliased(unit)
+            parent_is_department = select(parent.id).where(parent.id == unit.parent_id, parent.kind == "department").exists()
+            branch = (unit.kind == "department") & ((branch & parent_is_department) if parent_id else ~parent_is_department)
+            children = children.where(child.kind == "department")
+        statement = select(unit, children.exists()).where(branch).order_by(unit.kind, unit.name, unit.id).offset(offset).limit(limit)
         async with self._sessions() as session:
             return [(row, expandable) for row, expandable in (await session.execute(statement)).tuples()]
 
-    async def list_directory(self, kind: OrganizationKind, query: str, offset: int, limit: int) -> list[RowMapping]:
+    async def list_directory(self, kind: OrganizationKind, query: str, offset: int, limit: int, *, department_id: str | None = None) -> list[RowMapping]:
         """按类型查组织名录，并返回列表展示所需的上级和所属公司名称。"""
         unit = OrganizationUnitRow
         parent = aliased(unit)
@@ -98,6 +106,11 @@ class OrganizationRepository:
             .outerjoin(company, company.id == unit.company_id)
             .where(unit.kind == kind)
         )
+        if department_id:
+            # 选中一个部门后，公司管理定位所属法人；部门管理展示本节点与直属下级。
+            chosen = aliased(unit)
+            pick = select(chosen.company_id if kind == "company" else chosen.id).where(chosen.id == department_id, chosen.kind == "department")
+            statement = statement.where(unit.id.in_(pick) if kind == "company" else or_(unit.id.in_(pick), unit.parent_id.in_(pick)))
         if query:
             search_fields = (unit.name, unit.code, company.name, company.code) if kind == "department" else (unit.name, unit.code)
             statement = statement.where(or_(*(field.icontains(query, autoescape=True) for field in search_fields)))

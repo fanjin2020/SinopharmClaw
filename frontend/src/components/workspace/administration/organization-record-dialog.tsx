@@ -183,12 +183,12 @@ function RecordForm({
     setError("");
     try {
       if (
-        kind === "company" &&
+        kind === "department" &&
         action.mode === "edit" &&
-        ("spg_org_parent" in payload || "eff_status" in payload)
+        ("parent_node_name" in payload || "eff_status" in payload)
       ) {
         const params = new URLSearchParams({
-          parent: values.spg_org_parent ?? "",
+          parent: values.parent_node_name ?? "",
           active: String(values.eff_status === "A"),
         });
         const impact = await directoryApi<{
@@ -200,7 +200,7 @@ function RecordForm({
         }>("organization-impact/" + action.id + "?" + params.toString());
         if (
           !window.confirm(
-            `涉及 ${impact.companies} 家公司、${impact.accounts} 个已绑定账号，${impact.direct} 个账号在此范围有直接授权。按上级继承路径估计，新增涉及 ${impact.added} 个账号，移除涉及 ${impact.removed} 个账号。其他授权可能重叠，确认保存？`,
+            `涉及 ${impact.companies} 个部门节点、${impact.accounts} 个已绑定账号，${impact.direct} 个账号在此范围有直接授权。按上级继承路径估计，新增涉及 ${impact.added} 个账号，移除涉及 ${impact.removed} 个账号。其他授权可能重叠，确认保存？`,
           )
         )
           return;

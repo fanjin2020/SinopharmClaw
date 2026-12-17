@@ -54,44 +54,24 @@ function DirectoryContent({
   const [offset, setOffset] = useState(0);
   const [action, setAction] = useState<DirectoryAction | null>(null);
   const [result, setResult] = useState("");
+  const [selection, setSelection] = useState("");
   const directory = useQuery({
     queryKey: [
       ORGANIZATION_QUERY_KEY,
       viewerId,
       "directory",
+      selection,
       kind,
       search,
       offset,
     ],
     queryFn: ({ signal }) =>
-      loadOrganizationDirectory(kind, search, offset, signal),
+      loadOrganizationDirectory(kind, search, offset, signal, selection),
   });
   const tree = useDirectory(viewerId);
-  const [selection, setSelection] = useState("");
   const units = tree.data?.units ?? [];
-  const names = new Map(units.map((row) => [row.id, row.name]));
-  const filtered = selection
-    ? units.filter(
-        (row) =>
-          row.kind === kind &&
-          (row.id === selection ||
-            (isDepartment && row.company_id === selection) ||
-            row.parent_id === selection) &&
-          (!search || (row.name + row.code).includes(search)),
-      )
-    : null;
-  const rows = filtered
-    ? filtered.slice(offset, offset + DIRECTORY_PAGE_SIZE).map((row) => ({
-        ...row,
-        parent_name: names.get(row.parent_id ?? ""),
-        company_name: names.get(row.company_id ?? ""),
-      }))
-    : (directory.data?.items ?? []);
-  const next = filtered
-    ? offset + DIRECTORY_PAGE_SIZE < filtered.length
-      ? offset + DIRECTORY_PAGE_SIZE
-      : null
-    : (directory.data?.next_offset ?? null);
+  const rows = directory.data?.items ?? [];
+  const next = directory.data?.next_offset ?? null;
 
   return (
     <>
@@ -112,7 +92,6 @@ function DirectoryContent({
           <CompanyTree
             units={units}
             selected={selection}
-            showDepartments={isDepartment}
             onSelect={(id) => {
               setSelection(id);
               setSearch("");
@@ -126,7 +105,9 @@ function DirectoryContent({
         <div className="min-w-0 space-y-4">
           {tree.isError && <p role="alert">组织树暂时无法加载</p>}
           {selection && (
-            <h3 className="font-semibold">{names.get(selection)}</h3>
+            <h3 className="font-semibold">
+              {units.find((unit) => unit.id === selection)?.name}
+            </h3>
           )}
           {result && (
             <p role="status" className="text-muted-foreground text-sm">

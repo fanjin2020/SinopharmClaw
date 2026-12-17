@@ -30,7 +30,7 @@ rs.mock("@/core/data-sources/api", () => ({
 rs.mock("@/core/i18n/hooks", () => ({ useI18n: () => ({ t: zhCN }) }));
 rs.mock("sonner", () => ({ toast: { success: rs.fn() } }));
 
-test("管理员在能力中心给选定账号设置公司和下级范围", async () => {
+test("管理员按部门授权并保留原有截止日和修订号", async () => {
   const user: AdminUser = {
     id: "branch",
     email: "branch@example.com",
@@ -40,12 +40,22 @@ test("管理员在能力中心给选定账号设置公司和下级范围", async
   rs.mocked(loadAdminUsers).mockResolvedValue([user]);
   rs.mocked(loadGrantCompanies).mockResolvedValue([
     { id: "a", code: "61001", name: "甲公司", active: true },
-    { id: "b", code: "61003", name: "乙公司", active: true },
+    { id: "b", code: "61003", name: "乙公司", parent_id: "a", active: true },
   ]);
-  rs.mocked(loadCompanyGrants).mockResolvedValue([
-    { company_unit_id: "b", include_descendants: false },
-  ]);
-  rs.mocked(saveCompanyGrants).mockImplementation(async (_user, next) => next);
+  rs.mocked(loadCompanyGrants).mockResolvedValue({
+    revision: 7,
+    grants: [
+      {
+        company_unit_id: "b",
+        include_descendants: false,
+        valid_until: "2028-03-01",
+      },
+    ],
+  });
+  rs.mocked(saveCompanyGrants).mockImplementation(async (_user, next) => ({
+    revision: 8,
+    grants: next,
+  }));
 
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -72,9 +82,17 @@ test("管理员在能力中心给选定账号设置公司和下级范围", async
   );
   fireEvent.click(dialog.getByRole("button", { name: zhCN.common.save }));
   await waitFor(() =>
-    expect(saveCompanyGrants).toHaveBeenCalledWith(user.id, [
-      { company_unit_id: "b", include_descendants: true },
-    ]),
+    expect(saveCompanyGrants).toHaveBeenCalledWith(
+      user.id,
+      [
+        {
+          company_unit_id: "b",
+          include_descendants: true,
+          valid_until: "2028-03-01",
+        },
+      ],
+      7,
+    ),
   );
   cleanup();
 });
@@ -89,16 +107,20 @@ test("授权刷新失败时禁用旧缓存，重试成功后才可编辑", async
     system_role: "user",
     needs_setup: false,
   } satisfies AdminUser;
-  cache.setQueryData(["hr-company-grants", "admin", account.id], []);
+  cache.setQueryData(["hr-company-grants", "admin", account.id], {
+    revision: 3,
+    grants: [],
+  });
   rs.mocked(loadAdminUsers).mockResolvedValue([account]);
   rs.mocked(loadGrantCompanies).mockResolvedValue([
     { id: "a", code: "61001", name: "甲公司", active: true },
   ]);
   rs.mocked(loadCompanyGrants)
     .mockRejectedValueOnce(new Error("读取失败"))
-    .mockResolvedValueOnce([
-      { company_unit_id: "a", include_descendants: false },
-    ]);
+    .mockResolvedValueOnce({
+      revision: 4,
+      grants: [{ company_unit_id: "a", include_descendants: false }],
+    });
   render(
     <QueryClientProvider client={cache}>
       <CompanyPermissionsDialog />

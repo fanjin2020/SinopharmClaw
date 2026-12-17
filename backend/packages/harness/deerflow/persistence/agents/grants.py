@@ -10,7 +10,8 @@ from deerflow.config.agents_config import ASSIGNED_AGENT_PREFIX, AgentConfig
 from deerflow.persistence.agents.access_model import agent_account_grants
 from deerflow.persistence.agents.base import parse_agent_config
 from deerflow.persistence.agents.model import AgentRow
-from deerflow.persistence.applications import agent_companies, app_agents, applications, company_ids, member_apps
+from deerflow.persistence.applications import agent_departments, app_agents, applications, member_apps
+from deerflow.persistence.organization.access import active_department, department_ids
 from deerflow.persistence.organization.model import OrganizationUnitRow
 from deerflow.persistence.user.model import UserRow
 
@@ -26,9 +27,9 @@ class AgentGrantStore:
     @staticmethod
     def _for_recipient(statement, user_id: str):
         # 公司仅决定使用资格。应用成员资格在外层，不能被单独分配绕过。
-        scope = company_ids(user_id)
+        scope = department_ids(user_id)
         direct = select(agent_account_grants.c.agent_id).where(agent_account_grants.c.user_id == user_id)
-        company = select(agent_companies.c.agent_id).where(agent_companies.c.company_unit_id.in_(scope))
+        company = select(agent_departments.c.agent_id).where(agent_departments.c.department_unit_id.in_(scope))
         link = app_agents.c
         return (
             statement.add_columns(link.app_id)
@@ -91,7 +92,7 @@ class AgentGrantStore:
     def selection(self, owner_id: str, name: str):
         with self._sessions() as session:
             aid = self._owned_agent(session, owner_id, name)
-            companies = list(session.scalars(select(agent_companies.c.company_unit_id).where(agent_companies.c.agent_id == aid).order_by(agent_companies.c.company_unit_id)))
+            companies = list(session.scalars(select(agent_departments.c.department_unit_id).where(agent_departments.c.agent_id == aid).order_by(agent_departments.c.department_unit_id)))
             users = list(session.scalars(select(agent_account_grants.c.user_id).where(agent_account_grants.c.agent_id == aid).order_by(agent_account_grants.c.user_id)))
             mode = session.scalar(select(app_agents.c.all_members).where(app_agents.c.agent_id == aid))
             return {"user_ids": users, "company_ids": companies or None, "all_members": mode}
@@ -123,11 +124,11 @@ class AgentGrantStore:
         if companies is not None:
             targets = sorted(set(companies))
             for batch in batched(targets, 500):
-                if set(session.scalars(select(OrganizationUnitRow.id).where(OrganizationUnitRow.id.in_(batch), OrganizationUnitRow.kind == "company", OrganizationUnitRow.active.is_(True)))) != set(batch):
-                    raise InvalidGrantAccounts("存在已停用或无效的公司")
-            session.execute(delete(agent_companies).where(agent_companies.c.agent_id == agent_id))
+                if set(session.scalars(select(OrganizationUnitRow.id).where(OrganizationUnitRow.id.in_(batch), active_department(OrganizationUnitRow.__table__)))) != set(batch):
+                    raise InvalidGrantAccounts("存在已停用或无效的部门")
+            session.execute(delete(agent_departments).where(agent_departments.c.agent_id == agent_id))
             if targets:
-                session.execute(insert(agent_companies), [{"agent_id": agent_id, "company_unit_id": key} for key in targets])
+                session.execute(insert(agent_departments), [{"agent_id": agent_id, "department_unit_id": key} for key in targets])
         for batch in batched(recipients, 500):
             if set(session.scalars(select(UserRow.id).where(UserRow.id.in_(batch)))) != set(batch):
                 raise InvalidGrantAccounts("分配名单中存在已删除的账号，请刷新后重试")

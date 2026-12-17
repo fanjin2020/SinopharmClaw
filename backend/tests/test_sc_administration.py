@@ -83,12 +83,13 @@ async def test_regional_boundary_and_usage(tmp_path, monkeypatch):
         async with sf.begin() as session:
             for cid, parent in [("root", None), ("child", "root"), ("other", None)]:
                 session.add(Unit(id=cid, name="公司" + cid, kind="company", code=cid, active=True, parent_id=parent))
+                session.add(Unit(id="dept-" + cid, name="部门" + cid, kind="department", code=cid, active=True, parent_id="dept-" + parent if parent else cid, company_id=cid))
             for n, (uid, role, cid) in enumerate([("manager", "regional_admin", "root"), ("one", "user", "root"), ("two", "user", "child"), ("outside", "user", "other"), ("admin", "admin", "root")], 1):
                 session.add(UserRow(id=uid, email=uid + "@example.com", system_role=role))
-                await session.execute(persons.insert().values(record_id=n, psncode=uid, psnname="员工" + uid, company_unit_id=cid, department_unit_id="dept", begindate=date(2020, 1, 1), effstatus="有效", ismainjob="主职"))
+                await session.execute(persons.insert().values(record_id=n, psncode=uid, psnname="员工" + uid, company_unit_id=cid, department_unit_id="dept-" + cid, begindate=date(2020, 1, 1), effstatus="有效", ismainjob="主职"))
                 await session.execute(binding.insert().values(user_id=uid, psncode=uid, record_id=n))
                 session.add(AgentRow(id=uuid4().hex, user_id=uid, name="shared-name", config={"display_name": uid}, soul=uid + "的指令"))
-            await session.execute(grants.insert().values(user_id="manager", company_unit_id="root", include_descendants=False))
+            await session.execute(grants.insert().values(user_id="manager", department_unit_id="dept-root", include_descendants=False))
         async with sf.begin() as session:
             assert set(await session.scalars(managed_users("manager"))) == {"one"}
             with pytest.raises(HTTPException):

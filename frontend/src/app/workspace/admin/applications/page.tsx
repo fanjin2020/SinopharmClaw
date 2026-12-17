@@ -191,7 +191,7 @@ export default function ApplicationPage() {
                   app.user_ids.length +
                   " 账号 / " +
                   app.company_ids.length +
-                  " 公司",
+                  " 部门",
               },
               {
                 icon: Bot,
@@ -347,7 +347,7 @@ export default function ApplicationPage() {
                           })
                         }
                       >
-                        <option value="limited">指定账号／公司</option>
+                        <option value="limited">指定账号／部门</option>
                         <option value="all">应用全员</option>
                       </select>
                     )}

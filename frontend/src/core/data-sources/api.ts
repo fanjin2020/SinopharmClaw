@@ -19,14 +19,19 @@ const companySchema = z.object({
   code: z.string(),
   name: z.string(),
   active: z.boolean(),
+  parent_id: z.string().nullish(),
 });
 
 const grantSchema = z.object({
   company_unit_id: z.string(),
   include_descendants: z.boolean(),
+  valid_until: z.string().nullish(),
 });
 
-const grantsSchema = z.object({ grants: z.array(grantSchema) });
+const grantsSchema = z.object({
+  grants: z.array(grantSchema),
+  revision: z.number().int().nonnegative().optional(),
+});
 
 export type CompanyGrant = z.infer<typeof grantSchema>;
 export type DatabaseSource = z.infer<typeof sourceSchema>;
@@ -100,16 +105,17 @@ export async function loadCompanyGrants(userId: string, signal?: AbortSignal) {
     `/authorization/users/${encodeURIComponent(userId)}`,
     { signal },
   );
-  return grantsSchema.parse(result).grants;
+  return grantsSchema.parse(result);
 }
 
 export async function saveCompanyGrants(
   userId: string,
   grants: CompanyGrant[],
+  revision?: number,
 ) {
   const result = await request(
     `/authorization/users/${encodeURIComponent(userId)}`,
-    mutation("PUT", { grants }),
+    mutation("PUT", { grants, revision }),
   );
-  return grantsSchema.parse(result).grants;
+  return grantsSchema.parse(result);
 }

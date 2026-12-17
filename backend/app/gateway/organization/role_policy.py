@@ -1,4 +1,4 @@
-"""账号只分配应用和对应角色。可查询的资源属于角色，查询范围沿用公司授权。"""
+"""账号只分配应用和对应角色。可查询的资源属于角色，查询范围沿用部门授权。"""
 
 from typing import Literal
 
@@ -7,12 +7,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import and_, delete, func, insert, select, update
 
 from app.gateway.organization.controls import advance, audit
-from deerflow.persistence.applications import app_companies, app_sources, app_users, applications, company_ids
+from deerflow.persistence.applications import app_departments, app_sources, app_users, applications
 from deerflow.persistence.governance import fields, policies
-from deerflow.persistence.organization.access import grant_active
-from deerflow.persistence.organization.access import organization_user_grants as grants
+from deerflow.persistence.organization.access import department_ids, department_scope
 from deerflow.persistence.organization.business import business_roles, user_business_roles
-from deerflow.persistence.organization.model import OrganizationUnitRow as Unit
 from deerflow.persistence.organization.role_scope import role_apps, role_resources
 
 
@@ -97,12 +95,12 @@ async def save_role(db, key, body, *, create=False):
 
 
 async def account_apps(db, uid, app_ids, selected):
-    """保存直接授权。公司继承的入口单独生效，不把继承资格固化成个人授权。"""
+    """保存直接授权。部门继承的入口单独生效，不把继承资格固化成个人授权。"""
     role_map = dict((await db.execute(select(role_apps.c.role_id, role_apps.c.app_id).where(role_apps.c.role_id.in_(selected)).with_for_update())).all())
     current = set(await db.scalars(select(app_users.c.app_id).where(app_users.c.user_id == uid)))
     # 老版表单没有应用字段，不能通过旧请求新增应用成员。
     wanted = current if app_ids is None else set(app_ids)
-    inherited = set(await db.scalars(select(app_companies.c.app_id).where(app_companies.c.company_unit_id.in_(company_ids(uid)))))
+    inherited = set(await db.scalars(select(app_departments.c.app_id).where(app_departments.c.department_unit_id.in_(department_ids(uid)))))
     if set(role_map) != selected or not set(role_map.values()) <= wanted | inherited:
         raise ValueError("业务角色与所选应用不匹配")
     added = wanted - current
@@ -172,19 +170,11 @@ async def role_directory(db, accounts, *, managed=None):
     for uid, app in await db.execute(app_query):
         if uid in accounts:
             accounts[uid]["app_ids"].append(app)
-    # 一次递归取得公司继承的应用，避免逐账号调用权限接口。
+    # 一次递归取得部门继承的应用，避免逐账号调用权限接口。
     for item in accounts.values():
         item["inherited_app_ids"] = []
-    g = grants.c
-    scope = (
-        select(g.user_id, g.company_unit_id.label("cid"), g.include_descendants)
-        .join(Unit, Unit.id == g.company_unit_id)
-        .where(grant_active(), Unit.active.is_(True), Unit.kind == "company")
-        .where(g.user_id.in_(managed) if managed is not None else True)
-        .cte(recursive=True)
-    )
-    scope = scope.union(select(scope.c.user_id, Unit.id, scope.c.include_descendants).join(Unit, Unit.parent_id == scope.c.cid).where(scope.c.include_descendants.is_(True), Unit.active.is_(True), Unit.kind == "company"))
-    for uid, aid in await db.execute(select(scope.c.user_id, app_companies.c.app_id).join(app_companies, app_companies.c.company_unit_id == scope.c.cid).distinct()):
+    scope = department_scope(users=managed)
+    for uid, aid in await db.execute(select(scope.c.user_id, app_departments.c.app_id).join(app_departments, app_departments.c.department_unit_id == scope.c.id).distinct()):
         if uid in accounts:
             accounts[uid]["inherited_app_ids"].append(aid)
     return dict(roles=list(catalog.values()), applications=await _application_options(db))

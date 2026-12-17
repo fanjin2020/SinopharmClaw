@@ -156,7 +156,7 @@ def test_profile_parameters_are_structured(kind, dialect):
 async def test_company_inheritance_does_not_create_direct_membership(hr_data):
     from app.gateway.applications.runtime import _policy
     from app.gateway.organization.role_policy import Resource, save_role
-    from deerflow.persistence.applications import app_companies, app_users
+    from deerflow.persistence.applications import app_departments, app_users
 
     users, companies, sf = await setup(hr_data)
     target = users["branch"]
@@ -174,7 +174,7 @@ async def test_company_inheritance_does_not_create_direct_membership(hr_data):
         assert item["inherited_app_ids"] == [key] and item["app_ids"] == []
         assert not await db.scalar(sa.select(app_users.c.app_id).where(app_users.c.user_id == target))
         assert (await _policy(db, target, key))[0] == {"ops"}
-        await db.execute(app_companies.delete().where(app_companies.c.app_id == key))
+        await db.execute(app_departments.delete().where(app_departments.c.app_id == key))
         assert await _policy(db, target, key) is None
 
 
@@ -191,7 +191,7 @@ async def test_regional_scope_applies_to_totals_and_delegation(hr_data):
         await (await db.connection()).run_sync(lambda c: usage.create(c, checkfirst=True))
         await db.execute(sa.update(UserRow).where(UserRow.id == uid).values(system_role="regional_admin"))
         for num, code in enumerate(("61003", "61004")):
-            await db.execute(usage.insert().values(run_id=str(num), company_id=companies[code], user_id=uid, created_at=datetime.now(UTC), status="success", total_tokens=10 + num))
+            await db.execute(usage.insert().values(run_id=str(num), company_id=code, department_id=companies[code], user_id=uid, created_at=datetime.now(UTC), status="success", total_tokens=10 + num))
         for apps, roles in [(["hr", "outside"], ["hr"]), (["hr"], ["payroll"])]:
             with pytest.raises(HTTPException):
                 await check_assignment(db, uid, EmployeeAssignment(company_id=companies["61003"], record_id=1, app_ids=apps, role_ids=roles))
@@ -308,8 +308,8 @@ async def test_regional_directory_rechecks_only_visible_page(hr_data):
     uid, current = users["admin"], companies["61003"]
     async with sf.begin() as db:
         await db.execute(sa.update(UserRow).where(UserRow.id == uid).values(system_role="regional_admin"))
-        await db.execute(sa.update(people).where(people.c.psncode == "B").values(company_unit_id=current))
-        await db.execute(sa.update(grants).where(grants.c.user_id == uid).values(company_unit_id=current, include_descendants=False))
+        await db.execute(sa.update(people).where(people.c.psncode == "B").values(company_unit_id=sa.select(people.c.company_unit_id).where(people.c.psncode == "A").scalar_subquery(), department_unit_id=current))
+        await db.execute(sa.update(grants).where(grants.c.user_id == uid).values(department_unit_id=current, include_descendants=False))
     caller = SimpleNamespace(state=SimpleNamespace(user=SimpleNamespace(id=uid, system_role="regional_admin", disabled=False)))
     repo = SimpleNamespace(session_factory=sf)
     first = await business_roles.list_directory(caller, repo, company=current, offset=0, limit=1)

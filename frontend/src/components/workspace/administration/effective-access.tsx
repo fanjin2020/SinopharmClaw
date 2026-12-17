@@ -57,7 +57,7 @@ export function EffectiveAccess({
         <DialogContent className="max-h-[82dvh] overflow-y-auto sm:max-w-2xl">
           <DialogTitle>有效权限 · {account}</DialogTitle>
           <DialogDescription>
-            显示当前生效的授权路径。公司决定查询范围，智能体名单只决定使用资格。
+            显示当前生效的授权路径。部门决定查询范围，智能体名单只决定使用资格。
           </DialogDescription>
           {query.isFetching ? (
             <p>正在核验…</p>
@@ -69,12 +69,12 @@ export function EffectiveAccess({
             <>
               {result.partial && (
                 <p className="text-sm">
-                  仅显示你管理范围内的公司、应用及智能体。
+                  仅显示你管理范围内的部门、应用及智能体。
                 </p>
               )}
               <details>
                 <summary className="cursor-pointer">
-                  公司范围 · {result.companies.length} 家
+                  部门范围 · {result.companies.length} 个
                 </summary>
                 {result.companies.map((c) => (
                   <div key={c.code + c.name} className="p-1 text-sm">

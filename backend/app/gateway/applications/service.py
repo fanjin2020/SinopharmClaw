@@ -18,8 +18,9 @@ from deerflow.config.credentials_key import get_credentials_cipher
 from deerflow.persistence.agents.access_model import agent_account_grants
 from deerflow.persistence.agents.grants import AgentGrantStore
 from deerflow.persistence.agents.model import AgentRow
-from deerflow.persistence.applications import agent_companies, app_agents, app_companies, app_sources, app_users, applications, member_apps
+from deerflow.persistence.applications import agent_departments, app_agents, app_departments, app_sources, app_users, applications, member_apps
 from deerflow.persistence.governance import fields as column_grants
+from deerflow.persistence.organization.access import active_department
 from deerflow.persistence.organization.model import OrganizationUnitRow
 from deerflow.persistence.organization.role_scope import role_resources
 from deerflow.persistence.user.model import UserRow
@@ -35,7 +36,7 @@ async def _check(db, col, ids, condition=sa.true()):
 async def listing():
     async with database.require_session_factory()() as db:
         apps = {r["id"]: {**r, "user_ids": [], "company_ids": [], "agents": {}, "sources": []} for r in (await db.execute(sa.select(applications).order_by(applications.c.name))).mappings()}
-        for table, key in [(app_users, "user_ids"), (app_companies, "company_ids")]:
+        for table, key in [(app_users, "user_ids"), (app_departments, "company_ids")]:
             for aid, value in await db.execute(sa.select(table)):
                 if aid in apps:
                     apps[aid][key].append(value)
@@ -43,7 +44,7 @@ async def listing():
             if aid in apps:
                 apps[aid]["agents"][agent] = enabled
                 apps[aid].setdefault("selections", {})[agent] = {"user_ids": [], "company_ids": []}
-        for table, key, column in [(agent_account_grants, "user_ids", agent_account_grants.c.user_id), (agent_companies, "company_ids", agent_companies.c.company_unit_id)]:
+        for table, key, column in [(agent_account_grants, "user_ids", agent_account_grants.c.user_id), (agent_departments, "company_ids", agent_departments.c.department_unit_id)]:
             query = sa.select(app_agents.c.app_id, app_agents.c.agent_id, column).join_from(app_agents, table, table.c.agent_id == app_agents.c.agent_id)
             for aid, agent, target in await db.execute(query):
                 if aid in apps and agent in apps[aid]["agents"]:
@@ -76,13 +77,13 @@ async def save_app(body: Application, aid=None):
         else:
             await db.execute(applications.insert().values(id=key, **values))
         await _check(db, UserRow.id, users)
-        await _check(db, OrganizationUnitRow.id, companies, (OrganizationUnitRow.kind == "company") & OrganizationUnitRow.active.is_(True))
+        await _check(db, OrganizationUnitRow.id, companies, active_department(OrganizationUnitRow.__table__))
         await _check(db, AgentRow.id, body.agents)
         if not set(body.selections) <= set(body.agents):
             raise ValueError("分配名单只能修改本应用的智能体")
         old_agents = set(await db.scalars(sa.select(app_agents.c.agent_id).where(app_agents.c.app_id == key)))
         previous_users = set(await db.scalars(sa.select(app_users.c.user_id).where(app_users.c.app_id == key)))
-        previous_companies = set(await db.scalars(sa.select(app_companies.c.company_unit_id).where(app_companies.c.app_id == key)))
+        previous_companies = set(await db.scalars(sa.select(app_departments.c.department_unit_id).where(app_departments.c.app_id == key)))
         await advance_many(db, ["user/" + uid for uid in users ^ previous_users])
         # 移除关联前在同一事务清空两类名单，避免落入个人分享的兼容分支。
         for removed in sorted(old_agents - set(body.agents)):
@@ -106,7 +107,7 @@ async def save_app(body: Application, aid=None):
             await db.run_sync(AgentGrantStore.write_lists, agent, recipients, {str(x) for x in selection.company_ids})
         for table, values in [
             (app_users, [dict(app_id=key, user_id=v) for v in users]),
-            (app_companies, [dict(app_id=key, company_unit_id=v) for v in companies]),
+            (app_departments, [dict(app_id=key, department_unit_id=v) for v in companies]),
             (app_agents, [dict(app_id=key, agent_id=k, all_members=v) for k, v in body.agents.items()]),
         ]:
             await db.execute(table.delete().where(table.c.app_id == key))

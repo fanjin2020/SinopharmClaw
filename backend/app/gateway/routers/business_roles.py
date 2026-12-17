@@ -68,7 +68,7 @@ async def employee_search(request: Request, company_id: UUID, q: str = Query("",
         if uid := regional(request):
             tree = managed_companies(uid)
             if not await session.scalar(select(tree.c.id).where(tree.c.id == str(company_id))):
-                raise HTTPException(403, "公司不在授权范围")
+                raise HTTPException(403, "部门不在授权范围")
         return (await session.execute(query.order_by(people.c.psncode).limit(40))).mappings().all()
 
 

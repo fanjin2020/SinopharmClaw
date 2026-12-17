@@ -14,7 +14,7 @@ export function AccountApplications({
   const [direct, setDirect] = useState(initial?.app_ids ?? []);
   const [selected, setSelected] = useState(initial?.role_ids ?? []);
   const inherited = initial?.inherited_app_ids ?? [];
-  // 只提交当前勾选的应用。公司继承单独展示，不转为个人长期授权。
+  // 只提交当前勾选的应用。部门继承单独展示，不转为个人长期授权。
   function toggle(id: string, checked: boolean) {
     setDirect(checked ? [...direct, id] : direct.filter((x) => x !== id));
     if (!checked && !inherited.includes(id)) {
@@ -29,7 +29,7 @@ export function AccountApplications({
       <div>
         <h3 className="font-semibold">应用与业务角色</h3>
         <p className="text-muted-foreground mt-1 text-xs">
-          勾选应用后分配业务角色。取消直接授权会移除该应用角色，仍由公司继承的应用除外。
+          勾选应用后分配业务角色。取消直接授权会移除该应用角色，仍由部门继承的应用除外。
         </p>
       </div>
       {directory.applications?.map((app) => {
@@ -54,7 +54,7 @@ export function AccountApplications({
               {checked && <input type="hidden" name="app_ids" value={app.id} />}
               {fromCompany && (
                 <span className="text-xs text-teal-700 dark:text-teal-300">
-                  公司继承
+                  部门继承
                 </span>
               )}
               {!app.enabled && (

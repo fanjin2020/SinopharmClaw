@@ -39,13 +39,13 @@ async def test_home_scope_is_explicit(hr_data, state, change):
     async with sf.begin() as db:
         await db.execute(g.delete().where(g.c.user_id == uid))
         if state is not None:
-            await db.execute(g.insert().values(user_id=uid, company_unit_id=cid, include_descendants=state))
-        await db.execute(g.insert().values(user_id=uid, company_unit_id=companies["62001"], include_descendants=False))
+            await db.execute(g.insert().values(user_id=uid, department_unit_id=cid, include_descendants=state))
+        await db.execute(g.insert().values(user_id=uid, department_unit_id=companies["62001"], include_descendants=False))
         rid = await db.scalar(sa.select(employee_accounts.c.record_id).where(employee_accounts.c.user_id == uid))
         assignment = accounts.EmployeeAssignment(record_id=rid, company_id=cid, role_ids=["hr"], app_ids=["hr"], scope_action=change, revision=await revision(db, "user/" + uid))
         await accounts.bind_employee(db, uid, assignment)
         expected = {"keep": state, "none": None, "company": False, "tree": True}[change]
-        selected = dict((await db.execute(sa.select(g.c.company_unit_id, g.c.include_descendants).where(g.c.user_id == uid))).all())
+        selected = dict((await db.execute(sa.select(g.c.department_unit_id, g.c.include_descendants).where(g.c.user_id == uid))).all())
         assert selected.get(cid) == expected and selected[companies["62001"]] is False
         assert await db.scalar(sa.select(audit_events.c.id).where(audit_events.c.action == "账号调整"))
         with pytest.raises(HTTPException) as exc:
@@ -142,7 +142,7 @@ async def test_cross_company_rebind_resets_grants_and_requires_review(hr_data):
         db.add(AgentRow(id=aid, name="prior", user_id=users["admin"], config={}))
         await db.flush()
         await db.execute(agent_account_grants.insert().values(agent_id=aid, user_id=uid))
-        await db.execute(accounts.grants.insert().values(user_id=uid, company_unit_id=org["61004"], include_descendants=False))
+        await db.execute(accounts.grants.insert().values(user_id=uid, department_unit_id=org["61004"], include_descendants=False))
         change = accounts.EmployeeAssignment(company_id=org["62001"], record_id=other, role_ids=[], revision=await revision(db, "user/" + uid))
         with pytest.raises(ValueError, match="重新确认"):
             await accounts.bind_employee(db, uid, change)
@@ -152,7 +152,7 @@ async def test_cross_company_rebind_resets_grants_and_requires_review(hr_data):
                 await accounts.bind_employee(db, uid, change)
         change.app_ids = []
         await accounts.bind_employee(db, uid, change)
-        assert list(await db.scalars(sa.select(accounts.grants.c.company_unit_id).where(accounts.grants.c.user_id == uid))) == [org["62001"]]
+        assert list(await db.scalars(sa.select(accounts.grants.c.department_unit_id).where(accounts.grants.c.user_id == uid))) == [org["62001"]]
         for table in (app_users, user_business_roles, agent_account_grants):
             assert not await db.scalar(sa.select(table.c.user_id).where(table.c.user_id == uid))
 
@@ -236,7 +236,7 @@ async def test_approval_version_and_effective_permissions(hr_data, monkeypatch):
         assert row.soul == "原指令" and row.config["skills"] == ["keep"]
     repo = SimpleNamespace(session_factory=sf)
     access = await governance.effective(uid, req, repo)
-    assert [v["code"] for v in access["companies"]] == ["61003"]
+    assert [v["code"] for v in access["companies"]] == ["HR"]
     assert access["applications"][0]["roles"] == ["人事"]
     monkeypatch.setattr(management, "_require_agents_api_enabled", lambda: None)
     assert all("soul" not in item for item in await management.list_managed_agents(req, repo))
@@ -356,7 +356,7 @@ async def test_expired_scope_binding_and_impact(hr_data):
     from datetime import date
 
     from app.gateway.organization.impact import preview
-    from deerflow.persistence.applications import company_ids
+    from deerflow.persistence.organization.access import department_ids
     from deerflow.persistence.organization.details import company_details
     from deerflow.persistence.organization.employment import verified_employee
 
@@ -368,7 +368,10 @@ async def test_expired_scope_binding_and_impact(hr_data):
         result = await preview(db, org["61003"], "", False)
         assert result["accounts"] >= 1 and result["direct"] >= 1
         with pytest.raises(HTTPException):
-            await preview(db, org["61003"], "61003", True)
+            await preview(db, org["61003"], "HR", True)
+        from deerflow.persistence.organization.model import OrganizationUnitRow
+
+        org = {node.code: node.id for node in await db.scalars(sa.select(OrganizationUnitRow).where(OrganizationUnitRow.kind == "company"))}
         await db.execute(company_details.update().where(company_details.c.unit_id == org["61003"]).values(descrshort="北区药业", sp_ifc_field02="801234567890ABCDE"))
         scope = [(org["61003"], "61003", "示例公司")]
         for label in ("北区药业", "801234567890ABCDE", "61003"):
@@ -377,7 +380,7 @@ async def test_expired_scope_binding_and_impact(hr_data):
         assert "不唯一" in (await runtime.resolve_companies(db, "北区药业合计", scope))["answer"]
         grant = accounts.grants
         await db.execute(grant.update().where(grant.c.user_id == uid).values(valid_until=date(2000, 1, 1)))
-        assert not list(await db.scalars(company_ids(uid)))
+        assert not list(await db.scalars(department_ids(uid)))
         assert not (await runtime._policy(db, uid, "hr"))[1]
 
 

@@ -1,4 +1,4 @@
-"""在同一事务内保存登录账号、任职记录、业务角色和所属公司的数据授权。"""
+"""在同一事务内保存登录账号、任职记录、业务角色和所属部门的数据授权。"""
 
 from datetime import date, datetime
 from typing import Literal
@@ -10,6 +10,7 @@ from sqlalchemy import and_, delete, insert, or_, select
 
 from app.gateway.organization.controls import advance, audit, versions_for
 from app.gateway.organization.role_policy import account_apps, role_directory
+from deerflow.persistence.organization.access import active_department
 from deerflow.persistence.organization.access import organization_user_grants as grants
 from deerflow.persistence.organization.business import business_roles as roles
 from deerflow.persistence.organization.business import employee_accounts as bindings
@@ -22,6 +23,7 @@ from deerflow.persistence.user.model import UserRow
 class EmployeeAssignment(BaseModel):
     model_config = ConfigDict(extra="forbid")
     system_role: Literal["user", "admin", "regional_admin"] | None = None
+    # 沿用客户端字段名，值必须是部门树节点 ID，不能传法人记录 ID。
     company_id: UUID
     record_id: int = Field(gt=0)
     include_descendants: bool = False
@@ -42,8 +44,10 @@ def active_employees(company_id):
     )
     return (
         select(p.record_id, p.psncode, p.psnname, p.deptname, p.postname)
-        .join(Unit, Unit.id == p.company_unit_id)
-        .where(Unit.kind == "company", Unit.active.is_(True), p.company_unit_id == str(company_id), p.effstatus == "有效", p.ismainjob == "主职", p.record_id == current, or_(p.enddate.is_(None), p.enddate > today))
+        .join(Unit, Unit.id == p.department_unit_id)
+        .where(
+            active_department(Unit.__table__), Unit.company_id == p.company_unit_id, p.department_unit_id == str(company_id), p.effstatus == "有效", p.ismainjob == "主职", p.record_id == current, or_(p.enddate.is_(None), p.enddate > today)
+        )
     )
 
 
@@ -53,19 +57,19 @@ async def bind_employee(session, user_id: str, assignment: EmployeeAssignment, *
     cid = str(assignment.company_id)
     employee = (await session.execute(active_employees(cid).where(people.c.record_id == assignment.record_id).with_for_update())).first()
     if not employee:
-        raise ValueError("所选员工不是该公司当前有效主职员工")
+        raise ValueError("所选员工不是该部门当前有效主职员工")
     selected = set(assignment.role_ids)
     if selected != set(await session.scalars(select(roles.c.id).where(roles.c.id.in_(selected)).with_for_update())):
         raise ValueError("业务角色已变更，请刷新后重试")
-    old = (await session.execute(select(bindings.c.psncode, bindings.c.record_id, people.c.company_unit_id).join_from(bindings, people, people.c.record_id == bindings.c.record_id).where(bindings.c.user_id == uid))).first()
+    old = (await session.execute(select(bindings.c.psncode, bindings.c.record_id, people.c.department_unit_id).join_from(bindings, people, people.c.record_id == bindings.c.record_id).where(bindings.c.user_id == uid))).first()
     rebound = bool(old and old.psncode != employee.psncode)
     changed = rebound or not old or old.record_id != employee.record_id
-    moved = bool(old and old.company_unit_id != cid)
+    moved = bool(old and old.department_unit_id != cid)
     if moved and (assignment.scope_action == "keep" or assignment.app_ids is None):
-        raise ValueError("跨公司换绑或调动需要重新确认公司权限、应用和角色")
+        raise ValueError("跨部门换绑或调动需要重新确认部门权限、应用和角色")
     await advance(session, "user/" + uid, assignment.revision)
     previous_roles = sorted(await session.scalars(select(links.c.role_id).where(links.c.user_id == uid)))
-    before = dict((await session.execute(select(grants.c.company_unit_id, grants.c.include_descendants).where(grants.c.user_id == uid))).all())
+    before = dict((await session.execute(select(grants.c.department_unit_id, grants.c.include_descendants).where(grants.c.user_id == uid))).all())
     # 任职身份改变后立即使本账号旧会话失效，其他账号即使绑定相同员工也不受影响。
     if not creating and changed:
         row = await session.get(UserRow, uid, with_for_update=True)
@@ -82,7 +86,7 @@ async def bind_employee(session, user_id: str, assignment: EmployeeAssignment, *
         await session.execute(bindings.update().where(bindings.c.user_id == uid).values(record_id=employee.record_id, psncode=employee.psncode))
     if selected:
         await session.execute(insert(links), [{"user_id": uid, "role_id": key} for key in sorted(selected)])
-    # 资料编辑默认不写授权，避免将已撤销的权限恢复为本公司。
+    # 资料编辑默认不写授权，避免将已撤销的权限恢复为本部门。
     action = assignment.scope_action
     if creating and action == "keep":
         action = "tree" if assignment.include_descendants else "company"
@@ -91,47 +95,51 @@ async def bind_employee(session, user_id: str, assignment: EmployeeAssignment, *
         raise ValueError("请明确选择授权范围，且有效期不得早于今天")
     if action != "keep":
         drop = delete(grants).where(grants.c.user_id == uid)
-        await session.execute(drop if moved else drop.where(grants.c.company_unit_id == cid))
+        await session.execute(drop if moved else drop.where(grants.c.department_unit_id == cid))
         after.pop(cid, None)
         if action != "none":
             after[cid] = action == "tree"
-            await session.execute(insert(grants).values(user_id=uid, company_unit_id=cid, include_descendants=after[cid], valid_until=assignment.valid_until))
+            await session.execute(insert(grants).values(user_id=uid, department_unit_id=cid, include_descendants=after[cid], valid_until=assignment.valid_until))
     await account_apps(session, uid, assignment.app_ids, selected)
     await audit(
         session,
         "账号开户" if creating else "员工换绑" if rebound else "账号调整",
         uid,
-        原公司=before,
-        现公司=after,
+        原部门=before,
+        现部门=after,
         原角色=previous_roles,
         现角色=sorted(selected),
         应用=assignment.app_ids,
-        本公司授权操作=action,
+        本部门授权操作=action,
         截止日=assignment.valid_until.isoformat() if assignment.valid_until else None,
         任职变化=changed,
-        **({"原任职记录": old.record_id, "现任职记录": employee.record_id, "跨公司": moved} if rebound else {}),
+        **({"原任职记录": old.record_id, "现任职记录": employee.record_id, "跨部门": moved} if rebound else {}),
     )
 
 
 async def directory(session, *, managed=None, tree=None):
-    """批量读取账号摘要，员工候选单独按公司检索，避免加载全员明细。"""
-    units_query = select(Unit.id, Unit.kind, Unit.name, Unit.code, Unit.set_id, Unit.parent_id, Unit.company_id, Unit.active).where(Unit.kind == "company")
+    """批量读取账号摘要，员工候选单独按部门检索，避免加载全员明细。"""
+    units_query = select(Unit.id, Unit.kind, Unit.name, Unit.code, Unit.set_id, Unit.parent_id, Unit.company_id, Unit.active).where(Unit.kind == "department")
     if tree is not None:
         units_query = units_query.where(Unit.id.in_(select(tree.c.id)))
     units = (await session.execute(units_query.order_by(Unit.code, Unit.name))).mappings().all()
+
+    # 所属法人只用来定位公司档案。根部门和分级管理员不可见的祖先在返回时断开。
+    visible = {node["id"] for node in units}
+    units = [{**node, "parent_id": node["parent_id"] if node["parent_id"] in visible else None} for node in units]
 
     def scoped(stmt, col):
         return stmt.where(col.in_(managed)) if managed is not None else stmt
 
     p = people.c
     b = bindings.c
-    stmt = select(b.user_id, b.record_id, b.psncode, p.psnname, p.deptname, p.company_unit_id.label("company_id"), grants.c.include_descendants, grants.c.valid_until).select_from(
-        bindings.join(people, p.record_id == b.record_id).outerjoin(grants, and_(b.user_id == grants.c.user_id, p.company_unit_id == grants.c.company_unit_id))
+    stmt = select(b.user_id, b.record_id, b.psncode, p.psnname, p.deptname, p.department_unit_id.label("company_id"), grants.c.include_descendants, grants.c.valid_until).select_from(
+        bindings.join(people, p.record_id == b.record_id).outerjoin(grants, and_(b.user_id == grants.c.user_id, p.department_unit_id == grants.c.department_unit_id))
     )
     accounts = {item["user_id"]: {**item, "role_ids": [], "app_ids": []} for item in (await session.execute(scoped(stmt, b.user_id))).mappings()}
-    # 存量账号没有员工记录。只有单一公司授权时才可预填，避免把多公司中的任意一家当成所属公司。
+    # 存量账号没有员工记录。只有单一部门授权时才可预填，避免把多部门中的任意一个当成所属部门。
     pending = {}
-    for uid, company, includes, until in await session.execute(scoped(select(grants.c.user_id, grants.c.company_unit_id, grants.c.include_descendants, grants.c.valid_until), grants.c.user_id)):
+    for uid, company, includes, until in await session.execute(scoped(select(grants.c.user_id, grants.c.department_unit_id, grants.c.include_descendants, grants.c.valid_until), grants.c.user_id)):
         if uid not in accounts:
             pending[uid] = (company, includes, until) if uid not in pending else ("", None, None)
     for uid, (company, includes, until) in pending.items():
@@ -139,7 +147,7 @@ async def directory(session, *, managed=None, tree=None):
     for uid, role in await session.execute(scoped(select(links), links.c.user_id)):
         if uid in accounts:
             accounts[uid]["role_ids"].append(role)
-    # 无公司且尚未绑人的存量账号也需要带回版本，撤权后可重新打开表单补绑。
+    # 无部门且尚未绑人的存量账号也需要带回版本，撤权后可重新打开表单补绑。
     if managed is not None:
         for uid in await session.scalars(select(UserRow.id).where(UserRow.id.in_(managed))):
             accounts.setdefault(uid, dict(user_id=uid, company_id="", include_descendants=None, record_id=None, role_ids=[], app_ids=[]))
@@ -165,14 +173,14 @@ async def remove_account(session, uid: str):
 
 
 def page_users(manager, company, offset, limit):
-    """账号清单和授权摘要使用同一排序与分页，先过滤所属公司再分页。"""
+    """账号清单和授权摘要使用同一排序与分页，先过滤所属部门再分页。"""
     from app.gateway.organization.management import managed_users
 
     stmt = select(UserRow.id)
     if manager:
         stmt = stmt.where(UserRow.id.in_(managed_users(manager)))
     if company:
-        bound = select(bindings.c.user_id).join_from(bindings, people, people.c.record_id == bindings.c.record_id).where(people.c.company_unit_id == company)
-        pending = select(grants.c.user_id).where(grants.c.company_unit_id == company, grants.c.user_id.not_in(select(bindings.c.user_id)))
+        bound = select(bindings.c.user_id).join_from(bindings, people, people.c.record_id == bindings.c.record_id).where(people.c.department_unit_id == company)
+        pending = select(grants.c.user_id).where(grants.c.department_unit_id == company, grants.c.user_id.not_in(select(bindings.c.user_id)))
         stmt = stmt.where(or_(UserRow.id.in_(bound), UserRow.id.in_(pending)))
     return stmt.order_by(UserRow.created_at, UserRow.id).offset(offset).limit(limit)

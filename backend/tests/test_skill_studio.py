@@ -214,8 +214,9 @@ async def test_same_snapshot_two_recipients_and_disclosure_limit(hr_data, monkey
     target = str(uuid4())
     async with sf.begin() as db:
         await db.execute(app_users.insert().values(app_id=app, user_id=admin))
-        await db.execute(sa.insert(OrganizationUnitRow).values(id=target, code="R2", name="第二部门", kind="department", parent_id=units["61003"], company_id=units["61003"], active=True))
-        deps = {code: await db.scalar(sa.select(OrganizationUnitRow.id).where(OrganizationUnitRow.company_id == units[code], OrganizationUnitRow.code == "HR")) for code in ("61003", "61004")}
+        deps = units
+        legal = {code: await db.scalar(sa.select(OrganizationUnitRow.company_id).where(OrganizationUnitRow.id == units[code])) for code in ("61003", "61004")}
+        await db.execute(sa.insert(OrganizationUnitRow).values(id=target, code="R2", name="第二部门", kind="department", parent_id=units["61003"], company_id=legal["61003"], active=True))
         # 已有 A、B 各一人。D 在 9 月转出、E 在 9 月离职，两人都不能进入 11 月主职快照。
         await db.execute(
             personnel_records.insert(),
@@ -224,7 +225,7 @@ async def test_same_snapshot_two_recipients_and_disclosure_limit(hr_data, monkey
                     psncode="T" + str(i),
                     psnname="合成员工",
                     begindate=date(2026, 1, 1),
-                    company_unit_id=units[c],
+                    company_unit_id=legal[c],
                     department_unit_id=department,
                     ismainjob="主职",
                     effstatus="有效",
@@ -254,9 +255,10 @@ async def test_same_snapshot_two_recipients_and_disclosure_limit(hr_data, monkey
         result = await assets.run(who, app, body, Trial(month="2026-11"))
         return {c["group"]: c["value"] for c in result["cells"]}
 
-    assert await values(uid, a) == {"": "20"}
+    assert await values(uid, a) == {"": "12"}
     assert await values(admin, a) == {"": "35"}
-    assert await values(uid, a, "department_unit_id") == {deps["61003"]: "12", target: "8"}
+    assert await values(uid, a, "department_unit_id") == {deps["61003"]: "12"}
+    assert await values(admin, a, "department_unit_id") == {deps["61003"]: "12", target: "8", deps["61004"]: "15"}
     assert await values(uid, await figure(9), "department_unit_id") == {deps["61003"]: "12"}
 
 
@@ -393,7 +395,7 @@ async def test_0067_upgrade_downgrade_and_reapply(tmp_path):
         await asyncio.to_thread(command.downgrade, cfg, "0066_dispatch_review")
         assert await inspect() == before
         await asyncio.to_thread(bootstrap._upgrade, cfg, "head")
-        assert (await inspect()) - before == {t.name for t in TABLES}
+        assert (await inspect()) - before == {t.name for t in TABLES} | {"application_departments", "account_department_grants", "agent_department_grants"}
     finally:
         await engine.dispose()
 

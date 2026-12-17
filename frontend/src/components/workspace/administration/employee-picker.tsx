@@ -43,7 +43,7 @@ export function EmployeePicker({
   const [selected, setSelected] = useState<Employee | undefined>(
     initial?.record_id ? initial : undefined,
   );
-  // 切换员工不改变账号权限。只有调到另一家公司时才要求重新选择范围、应用和角色。
+  // 切换员工不改变账号权限。只有调到另一个部门时才要求重新选择范围、应用和角色。
   const moved = initial?.record_id != null && company !== initial.company_id;
   const changed =
     initial?.record_id != null &&
@@ -57,7 +57,7 @@ export function EmployeePicker({
   return (
     <div className="space-y-3 text-sm">
       <label className="block">
-        所属公司
+        所属部门
         <select
           required
           name="company_id"
@@ -78,9 +78,9 @@ export function EmployeePicker({
           }}
           className="bg-background mt-1 w-full rounded-md border p-2"
         >
-          <option value="">请选择公司</option>
+          <option value="">请选择部门</option>
           {directory.units
-            .filter((x) => x.active && x.kind === "company")
+            .filter((x) => x.active && x.kind === "department")
             .map((x) => (
               <option key={x.id} value={x.id}>
                 {x.code} · {x.name}
@@ -89,7 +89,7 @@ export function EmployeePicker({
         </select>
       </label>
       <label className="block">
-        公司数据权限
+        部门数据权限
         <select
           name="scope_action"
           required
@@ -97,21 +97,21 @@ export function EmployeePicker({
           value={scope}
           onChange={(event) => setScope(event.target.value)}
         >
-          {moved && <option value="">请选择新公司的数据权限</option>}
+          {moved && <option value="">请选择新部门的数据权限</option>}
           {initial && !moved && (
             <option value="keep">
               保持原授权（
               {initial.include_descendants == null
-                ? "未授予本公司"
+                ? "未授予本部门"
                 : initial.include_descendants
                   ? "包含下级"
-                  : "仅本公司"}
+                  : "仅本部门"}
               ）
             </option>
           )}
-          <option value="none">不授予本公司</option>
-          <option value="company">仅本公司</option>
-          <option value="tree">本公司及全部下级</option>
+          <option value="none">不授予本部门</option>
+          <option value="company">仅本部门</option>
+          <option value="tree">本部门及全部下级</option>
         </select>
       </label>
       {scope === "keep" && initial?.valid_until && (
@@ -137,7 +137,7 @@ export function EmployeePicker({
       </p>
       {moved && (
         <p role="status" className="text-sm">
-          跨公司保存将清除旧公司范围和直接分配的智能体。请重新选择应用、业务角色和公司数据权限。
+          跨部门保存将清除旧部门范围和直接分配的智能体。请重新选择应用、业务角色和部门数据权限。
         </p>
       )}
       <Input
@@ -180,7 +180,7 @@ export function EmployeePicker({
         <p role="status" className="bg-muted rounded-md p-3">
           原员工 {initial.psnname}（{initial.psncode}），改为 {selected.psnname}
           （{selected.psncode}）。
-          {!moved && "同公司默认保留账号原有授权。"}
+          {!moved && "同部门默认保留账号原有授权。"}
           保存后该账号的旧登录会话将失效，其他账号不受影响。
         </p>
       )}
@@ -192,7 +192,7 @@ export function EmployeePicker({
       {moved && (
         <label className="flex items-center gap-2">
           <input key={company + "/" + employee} type="checkbox" required />
-          已核对新公司的数据权限、应用和业务角色
+          已核对新部门的数据权限、应用和业务角色
         </label>
       )}
     </div>

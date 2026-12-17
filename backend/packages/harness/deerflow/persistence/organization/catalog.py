@@ -31,6 +31,14 @@ class CatalogTransaction:
     async def unit(self, unit_id: str) -> OrganizationUnitRow | None:
         return await self.session.get(OrganizationUnitRow, unit_id)
 
+    async def company_node_parent(self, code: str, set_id: str | None) -> str | None:
+        """跨公司挂接只认同集合中唯一的部门表公司节点，禁止按名称推测父级。"""
+        unit = OrganizationUnitRow
+        detail = department_details.c
+        stmt = select(unit.id).join(department_details, detail.unit_id == unit.id).where(unit.kind == "department", unit.code == code, unit.set_id == set_id, detail.spg_dept_class == "公司")
+        matches = (await self.session.scalars(stmt.limit(2))).all()
+        return matches[0] if len(matches) == 1 else None
+
     async def company_codes(self, unit_ids: set[str]) -> dict[str, str | None]:
         """在组织写事务内分批读取本次增量导入需要保留的公司三字码。"""
         codes = {}

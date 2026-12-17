@@ -8,7 +8,7 @@ import operator
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import and_, case, distinct, func, literal, or_, select
+from sqlalchemy import and_, case, distinct, func, or_, select, tuple_
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.gateway.data_sources.database import (
@@ -25,7 +25,7 @@ from app.gateway.data_sources.database import (
 from app.gateway.data_sources.employee_profile import project_employee_fields, read_employee_month
 from app.gateway.data_sources.payroll import business_access, payroll_summary
 from app.gateway.data_sources.profile import personnel_profile
-from deerflow.persistence.organization.access import grant_active, organization_user_grants
+from deerflow.persistence.organization.access import active_department, department_ids
 from deerflow.persistence.organization.personnel import personnel_records
 from deerflow.tools.hr_database import HRDatabaseQuery, HRFieldFilter
 
@@ -138,35 +138,29 @@ def _personnel_filter(records, published: set[str], condition: HRFieldFilter):
     return COMPARISONS[condition.op](column, value)
 
 
-def _company_tree(roots, name: str):
-    """递归展开公司节点，重叠授权和异常环路由 UNION 去重。"""
-    tree = roots.cte(name, recursive=True)
-    child = ORGANIZATION_UNITS.alias(f"{name}_child")
-    return tree.union(select(child.c.id, tree.c.include_descendants).join(tree, child.c.parent_id == tree.c.id).where(tree.c.include_descendants.is_(True), child.c.kind == "company", child.c.active.is_(True)))
-
-
-def _authorized_companies(user_id: str, request: HRDatabaseQuery):
+def _authorized_departments(user_id: str, request: HRDatabaseQuery):
+    """先展开账号授权，再与业务筛选取交集。请求包含下级不能扩展授权。"""
     org = ORGANIZATION_UNITS
-    grants = organization_user_grants
-    permissions = _company_tree(
-        select(org.c.id, grants.c.include_descendants).join(grants, grants.c.company_unit_id == org.c.id).where(grant_active(), grants.c.user_id == user_id, org.c.kind == "company", org.c.active.is_(True)),
-        "company_permissions",
-    )
-    result = select(org.c.id, org.c.code).where(org.c.id.in_(select(permissions.c.id)))
-    if request.company_code and request.include_subcompanies:
-        target = _company_tree(result.where(org.c.code == request.company_code).with_only_columns(org.c.id, literal(True).label("include_descendants")), "requested_companies")
-        return result.where(org.c.id.in_(select(target.c.id)))
-    if request.company_code:
-        return result.where(org.c.code == request.company_code)
-    return result
+    allowed = select(org.c.id, org.c.company_id, org.c.code).where(org.c.id.in_(department_ids(user_id)))
+    if not request.company_code:
+        return allowed
+    company = org.alias()
+    target = select(company.c.id).where(company.c.kind == "company", company.c.code == request.company_code, company.c.active.is_(True))
+    if not request.include_subcompanies:
+        return allowed.where(org.c.company_id.in_(target))
+    # 按所属法人找到起点，向下只走部门表中的父子边，不沿法人表展开。
+    roots = select(org.c.id).where(active_department(org), org.c.company_id.in_(target)).cte(recursive=True)
+    child = org.alias()
+    tree = roots.union(select(child.c.id).join(roots, child.c.parent_id == roots.c.id).where(active_department(child)))
+    return allowed.where(org.c.id.in_(select(tree.c.id)))
 
 
-def _directories(org, company_scope, request: HRDatabaseQuery):
+def _directories(org, company_scope, request: HRDatabaseQuery, *, department_scope):
     companies = select(org.c.id, org.c.code, org.c.name, org.c.parent_id).where(org.c.kind == "company", org.c.active.is_(True), company_scope).cte("allowed_companies")
     departments = (
         select(org.c.id, org.c.code, org.c.name, org.c.company_id, companies.c.code.label("company_code"), companies.c.name.label("company_name"))
         .join(companies, companies.c.id == org.c.company_id)
-        .where(org.c.kind == "department", org.c.active.is_(True))
+        .where(org.c.kind == "department", org.c.active.is_(True), department_scope)
     )
     if request.department_code:
         departments = departments.where(org.c.code == request.department_code)
@@ -268,11 +262,11 @@ def _metrics(people, request: HRDatabaseQuery):
     return (func.count(distinct(people.c.psncode)).label("headcount"),)
 
 
-async def _query(connection, org, people, scope, request: HRDatabaseQuery) -> dict:
+async def _query(connection, org, people, scope, request: HRDatabaseQuery, *, department_scope) -> dict:
     if request.action == "schema":
         return _personnel_schema(people)
 
-    companies, departments = _directories(org, scope, request)
+    companies, departments = _directories(org, scope, request, department_scope=department_scope)
     if request.department_code or request.department_unit_id:
         matching = await connection.scalar(select(func.count()).select_from(departments))
         if matching == 0:
@@ -400,7 +394,9 @@ async def _read(user_id: str, source_ids: list[str], request: HRDatabaseQuery) -
     if len(matches) != 1:
         raise DataScopeError("请从当前智能体绑定的数据源中指定一个数据源")
     source = matches[0]
-    limits = _authorized_companies(user_id, request)
+    allowed = _authorized_departments(user_id, request).cte("authorized_departments")
+    units = ORGANIZATION_UNITS
+    limits = select(units.c.id, units.c.code).where(units.c.id.in_(select(allowed.c.company_id)))
     async with require_session_factory()() as session, session.begin():
         if not await session.scalar(select(employment_ok(user_id))) or not await session.scalar(assigned_roles(user_id, "hr").limit(1)):
             raise DataScopeError("当前账号没有人力应用或业务角色查询权限")
@@ -409,24 +405,28 @@ async def _read(user_id: str, source_ids: list[str], request: HRDatabaseQuery) -
             raise DataScopeError("当前账号没有薪资查询权限" if salary else "当前业务角色无人员查询权限")
         if source.id == SYSTEM_HR_SOURCE_ID:
             if not await session.scalar(select(limits.exists())):
-                raise DataScopeError("当前账号没有该公司范围的人力数据查询权限")
+                raise DataScopeError("当前账号没有该组织范围的人力数据查询权限")
             app_connection = await session.connection()
-            scope = ORGANIZATION_UNITS.c.id.in_(limits.with_only_columns(ORGANIZATION_UNITS.c.id))
+            scope = units.c.id.in_(select(allowed.c.company_id))
+            department_scope = units.c.id.in_(select(allowed.c.id))
             if request.action == "my_profile":
                 today = datetime.now(ZoneInfo("Asia/Shanghai")).date()
-                _, departments = _directories(ORGANIZATION_UNITS, scope, request)
+                _, departments = _directories(ORGANIZATION_UNITS, scope, request, department_scope=department_scope)
                 records = _allowed_people(personnel_records, departments, request, today)
                 if request.month is not None:
                     result = await read_employee_month(app_connection, records, user_id, request.month)
                 else:
                     result = await project_employee_fields(app_connection, records, user_id, request.profile_fields, today)
             else:
-                result = await _query(app_connection, ORGANIZATION_UNITS, personnel_records, scope, request)
+                result = await _query(app_connection, ORGANIZATION_UNITS, personnel_records, scope, request, department_scope=department_scope)
             return {"source": {"id": source.id, "name": SYSTEM_HR_SOURCE.name}, **result}
-        # 外部视图使用与应用组织树一致的稳定公司编码。
-        codes = (await session.execute(limits)).scalars(index=1).all()
+        # 外部视图的 UUID 可以不同。只允许按双方均唯一的“公司编码 + 部门编码”复核，重码时停止。
+        pairs = set((await session.execute(select(units.c.code, allowed.c.code).join(allowed, allowed.c.company_id == units.c.id))).tuples())
+        codes = {company for company, _ in pairs}
+        await _check_company_mapping(session, units, codes)
+        await _mapped_departments(session, units, pairs)
     if not codes:
-        raise DataScopeError("当前账号没有该公司范围的人力数据查询权限")
+        raise DataScopeError("当前账号没有该组织范围的人力数据查询权限")
     from app.gateway.data_sources.database import check_hr_target
 
     _, profile = await load_external_source(source.id)
@@ -435,7 +435,8 @@ async def _read(user_id: str, source_ids: list[str], request: HRDatabaseQuery) -
     scope = org.c.code.in_(set(codes))
     async with external_read_connection(profile) as connection:
         await _check_company_mapping(connection, org, set(codes))
-        data = await _query(connection, org, people, scope, request)
+        ids = await _mapped_departments(connection, org, pairs)
+        data = await _query(connection, org, people, scope, request, department_scope=org.c.id.in_(ids))
     return {"source": {"id": source.id, "name": source.name}, **data}
 
 
@@ -447,3 +448,24 @@ async def _check_company_mapping(connection, org, authorized_codes: set[str]) ->
         raise DatabaseSourceError("外部组织视图存在重复的公司编码，请联系管理员核对")
     if counts.keys() != authorized_codes:
         raise DatabaseSourceError("外部组织视图缺少授权公司的有效映射，本次无法提供完整统计，请联系管理员核对")
+
+
+async def _mapped_departments(connection, org, pairs):
+    """只在授权公司内匹配部门。不允许把集合重码或未匹配节点降级成整公司授权。"""
+    from itertools import batched
+
+    legal = org.alias()
+    ids = set()
+    for batch in batched(sorted(pairs), 400):
+        stmt = (
+            select(legal.c.code, org.c.code, org.c.id)
+            .join(legal, legal.c.id == org.c.company_id)
+            .where(legal.c.kind == "company", legal.c.active.is_(True), org.c.kind == "department", org.c.active.is_(True), tuple_(legal.c.code, org.c.code).in_(batch))
+        )
+        rows = (await connection.execute(stmt)).all()
+        if len(rows) != len(batch) or {(c, d) for c, d, _ in rows} != set(batch):
+            raise DataScopeError("公司与部门编码映射缺失或不唯一，已停止查询")
+        ids.update(key for _, _, key in rows)
+    if len(ids) != len(pairs):
+        raise DataScopeError("部门标识重复，已停止查询")
+    return ids

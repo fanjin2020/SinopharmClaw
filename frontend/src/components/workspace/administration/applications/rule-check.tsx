@@ -127,7 +127,7 @@ export function RuleCheck({
       <div className="space-y-3 rounded-xl border p-4">
         <h3 className="font-semibold">已发布指标试问</h3>
         <p className="text-muted-foreground">
-          只按当前账号的应用、业务角色和公司范围查询已发布版本。草稿和试算值均不参与。
+          只按当前账号的应用、业务角色和部门范围查询已发布版本。草稿和试算值均不参与。
         </p>
         <div className="flex gap-2">
           <Input

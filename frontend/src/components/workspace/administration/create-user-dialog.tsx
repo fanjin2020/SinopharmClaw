@@ -80,7 +80,7 @@ export function CreateUserDialog({
           .filter((item): item is string => typeof item === "string"),
       };
       if (!assignment.company_id || !assignment.record_id) {
-        setError("请选择公司和有效员工");
+        setError("请选择部门和有效员工");
         return;
       }
       if (target)
@@ -185,7 +185,7 @@ export function CreateUserDialog({
                     )}
                 </select>
                 <span className="text-muted-foreground mt-2 block text-xs font-normal">
-                  分级管理员按所选公司及“包含下级”管理普通账号。薪资数据仍由业务角色授权。
+                  分级管理员按所选部门及“包含下级”管理普通账号。薪资数据仍由业务角色授权。
                 </span>
               </label>
             )}

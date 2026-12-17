@@ -1,4 +1,4 @@
-"""验证动态公司授权、应用隔离、数据字典学习和只读调度。"""
+"""验证动态部门授权、应用隔离、数据字典学习和只读调度。"""
 
 import json
 from uuid import uuid4
@@ -333,3 +333,22 @@ async def test_automatic_refresh_creates_draft_without_publishing(hr_data):
     assert entry["has_draft"] and not entry["published"]
     await service.refresh_catalogs()
     assert next(x for x in await service.listing() if x["id"] != "hr")["sources"][0]["revision"] == entry["revision"]
+
+
+@pytest.mark.asyncio
+async def test_partial_department_scope_cannot_use_company_only_source(hr_data):
+    from app.gateway.applications import runtime
+    from app.gateway.applications.api_catalog import translate
+    from deerflow.persistence.organization.model import OrganizationUnitRow as Unit
+
+    users, departments, sf = await setup(hr_data)
+    await service.save_source("hr", Source(kind="database", connection="system-hr", name="部门验证"))
+    async with sf.begin() as session:
+        legal = await session.scalar(sa.select(Unit.company_id).where(Unit.id == departments["61003"]))
+        session.add(Unit(id=str(uuid4()), code="peer", name="未授权平级部门", kind="department", active=True, company_id=legal, parent_id=legal))
+        await session.flush()
+        _, _, sources = await runtime._policy(session, users["branch"], "hr")
+        assert sources and all(legal in src["_partial_companies"] for src in sources)
+        row = {**sources[0], "config": {"connection": "external"}}
+        with pytest.raises(ValueError, match="部门授权"):
+            translate(row, {legal: "61003"})

@@ -1,5 +1,7 @@
 """公司和部门的单条维护规则。"""
 
+from dataclasses import replace
+
 from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
 
@@ -65,6 +67,11 @@ async def save_record(
                 validate_company_code(source, company["company"])
             except OrganizationImportError as exc:
                 raise OrganizationChangeError(422, str(exc)) from None
+            if source.parent_node_name and source.spg_dept_class == "公司" and not await catalog.unit(node.parent_id):
+                parent_id = await catalog.company_node_parent(source.parent_node_name, node.set_id)
+                if parent_id:
+                    node = replace(node, parent_id=parent_id)
+                    record = replace(record, unit=node)
         if node.parent_id:
             if node.parent_id == node.id or await catalog.contains_ancestor(node.parent_id, node.id):
                 raise OrganizationChangeError(422, "上级组织会造成循环，请选择其他上级")

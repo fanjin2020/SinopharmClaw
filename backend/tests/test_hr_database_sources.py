@@ -275,7 +275,10 @@ async def hr_data(tmp_path, monkeypatch):
             )
             await session.execute(
                 insert(OrganizationUnitRow),
-                [{"id": dept_ids[code], "kind": "department", "code": "HR", "name": "人力部", "company_id": unit_id, "parent_id": unit_id, "active": True} for code, unit_id in company_ids.items()],
+                [
+                    {"id": dept_ids[code], "kind": "department", "code": "HR", "name": "人力部", "company_id": unit_id, "parent_id": dept_ids.get({"61003": "61001", "61004": "61003"}.get(code), unit_id), "active": True}
+                    for code, unit_id in company_ids.items()
+                ],
             )
             await session.execute(insert(company_details), [{"unit_id": unit_id} for unit_id in company_ids.values()])
             await session.execute(insert(department_details), [{"unit_id": unit_id} for unit_id in dept_ids.values()])
@@ -299,10 +302,10 @@ async def hr_data(tmp_path, monkeypatch):
         for user, code, include in (("admin", "61001", True), ("branch", "61003", False)):
             await save_account_grants(
                 str(users[user].id),
-                AccountGrants(grants=[CompanyGrant(company_unit_id=company_ids[code], include_descendants=include)]),
+                AccountGrants(grants=[CompanyGrant(company_unit_id=dept_ids[code], include_descendants=include)]),
             )
         await database.save_system_database_source()
-        yield users, company_ids, sessions
+        yield users, dept_ids, sessions
     finally:
         await engine.dispose()
 
@@ -328,11 +331,17 @@ async def test_same_department_code_can_be_resolved_by_scope_checked_id(hr_data)
     branch = str(users["branch"].id)
     empty_department = str(uuid4())
     async with sessions.begin() as session:
-        await session.execute(insert(OrganizationUnitRow).values(id=empty_department, kind="department", code="HR", set_id="S02", company_id=company_ids["61003"], parent_id=company_ids["61003"], name="第二人力部", active=True))
+        legal = await session.scalar(select(OrganizationUnitRow.company_id).where(OrganizationUnitRow.id == company_ids["61003"]))
+        await session.execute(insert(OrganizationUnitRow).values(id=empty_department, kind="department", code="HR", set_id="S02", company_id=legal, parent_id=company_ids["61003"], name="第二人力部", active=True))
 
     async def read(user, action, **options):
         return await query_hr_database(user, [SYSTEM], HRDatabaseQuery(action=action, **options))
 
+        await session.execute(insert(department_details).values(unit_id=empty_department))
+
+    assert (await read(branch, "departments"))["total"] == 1
+    assert "error" in await read(branch, "people", department_unit_id=empty_department)
+    await save_account_grants(branch, AccountGrants(grants=[CompanyGrant(company_unit_id=company_ids["61003"]), CompanyGrant(company_unit_id=empty_department)]))
     directory = await read(branch, "departments")
     assert directory["total"] == 2
     assert "department_unit_id" in (await read(branch, "headcount", department_code="HR"))["error"]
@@ -365,7 +374,7 @@ async def test_directory_people_movement_and_revocation_share_scope(hr_data):
     assert list(row) == list(personnel_records.c.keys())
     assert row["birthdate"] == date(1990, 1, 1)
     assert row["un2name"] is None
-    assert row["company_unit_id"] == company_ids["61003"]
+    assert row["department_unit_id"] == company_ids["61003"] and row["company_unit_id"] != row["department_unit_id"]
     assert (await read(branch, "people", company_code="62001", as_of="2026-12-11"))["error"]
     assert (await read(branch, "headcount", as_of="2026-08-30"))["summary"] == {"headcount": 3}
     summary = await read(group, "headcount", group_by="company", as_of="2026-12-11")
@@ -528,15 +537,16 @@ async def test_company_grant_batches_validate_before_replacing_existing_grants(h
     owner = str(users["branch"].id)
     companies = [str(uuid4()) for _ in range(1001)]
     async with sessions.begin() as session:
-        await session.execute(insert(OrganizationUnitRow), [{"id": key, "kind": "company", "code": str(i), "name": f"公司{i}", "active": True} for i, key in enumerate(companies)])
-        await session.execute(insert(company_details), [{"unit_id": key} for key in companies])
+        legal = await session.scalar(select(OrganizationUnitRow.id).where(OrganizationUnitRow.kind == "company"))
+        await session.execute(insert(OrganizationUnitRow), [{"id": key, "kind": "department", "company_id": legal, "code": str(i), "name": f"公司{i}", "active": True} for i, key in enumerate(companies)])
+        await session.execute(insert(department_details), [{"unit_id": key} for key in companies])
     selection = AccountGrants(grants=[CompanyGrant(company_unit_id=key) for key in companies])
     await save_account_grants(owner, selection)
     selection.grants.append(CompanyGrant(company_unit_id="ffffffff-ffff-ffff-ffff-ffffffffffff"))
-    with pytest.raises(ValueError, match="公司已不存在"):
+    with pytest.raises(ValueError, match="部门不存在"):
         await save_account_grants(owner, selection)
     async with sessions() as session:
-        remaining = await session.scalars(select(organization_user_grants.c.company_unit_id).where(organization_user_grants.c.user_id == owner))
+        remaining = await session.scalars(select(organization_user_grants.c.department_unit_id).where(organization_user_grants.c.user_id == owner))
         assert set(remaining) == set(companies)
 
 
@@ -783,3 +793,23 @@ async def test_personal_query_matches_exact_employee_and_authorized_month(hr_dat
     async with sf.begin() as db:
         await db.execute(delete(user_business_roles).where(user_business_roles.c.role_id == "payroll", user_business_roles.c.user_id == uid))
     assert "薪资" in (await read(q))["error"]
+
+
+@pytest.mark.asyncio
+async def test_reject_legal_company_grant_and_stale_department_edit(hr_data):
+    """旧法人 ID 不能重新激活公司权限，过期草稿不能覆盖新授权。"""
+    from fastapi import HTTPException
+
+    from app.gateway.data_sources.grants import load_account_grants
+
+    users, nodes, sessions = hr_data
+    uid = str(users["branch"].id)
+    async with sessions() as session:
+        legal = await session.scalar(select(OrganizationUnitRow.company_id).where(OrganizationUnitRow.id == nodes["61003"]))
+    old = await load_account_grants(uid)
+    with pytest.raises(ValueError, match="部门不存在"):
+        await save_account_grants(uid, AccountGrants(grants=[CompanyGrant(company_unit_id=legal)]))
+    await save_account_grants(uid, AccountGrants(grants=[], revision=old.revision))
+    with pytest.raises(HTTPException) as error:
+        await save_account_grants(uid, old)
+    assert error.value.status_code == 409 and not (await load_account_grants(uid)).grants

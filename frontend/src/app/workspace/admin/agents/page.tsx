@@ -173,7 +173,7 @@ export default function ManagedAgents() {
                     {item.app_id
                       ? item.all_members
                         ? "应用全员"
-                        : "指定账号／公司"
+                        : "指定账号／部门"
                       : "未关联"}
                   </span>
                 </div>

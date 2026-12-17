@@ -82,7 +82,7 @@ description: 按部署方式准备运行环境，配置数据存储、认证与�
 | `/workspace/admin/agents`、`/workspace/admin/context` | 智能体目录、授权与聊天上下文 |
 | `/workspace/admin/routing`、`/workspace/admin/tokens` | 智能调度中心与用量统计 |
 | `/workspace/admin/audit` | 用户权限管理下的权限审计，仅系统管理员可见 |
-| `/workspace/admin/organization` | 组织树与批量导入 |
+| `/workspace/admin/organization` | 部门树与批量导入 |
 | `/workspace/admin/companies`、`/workspace/admin/departments` | 公司名录、部门名录与来源字段维护 |
 | `/workspace/capabilities`、`/workspace/agents` | 能力中心、智能体列表与创建入口 |
 | `/workspace/chats`、`/workspace/projects/{id}` | 对话与项目资料 |
@@ -97,7 +97,7 @@ description: 按部署方式准备运行环境，配置数据存储、认证与�
 | `GET /auth/me`、`GET /auth/providers` | 当前账号与可用登录方式 |
 | `GET /auth/preferences/runtime`、`PATCH /auth/preferences/runtime` | 读取限制与偏好、保存账号设置 |
 | `GET /admin/users`、`POST /admin/users`、`PATCH /admin/users/{user_id}` | 查账号、开户、调整角色或启停 |
-| `GET /admin/directory` | 分页补充账号资料。多公司授权且尚未绑定员工时，所属公司可为空，列表以账号接口为准。 |
+| `GET /admin/directory` | 分页补充账号资料。多部门授权且尚未绑定员工时，所属部门可为空，列表以账号接口为准。 |
 | `GET /admin/directory/roles` | 系统管理员读取角色绑定账号数和资源数。停用账号仍计入绑定。 |
 | `GET /admin/directory/roles/{key}`、`GET /admin/directory/role-resources?app_id={id}` | 系统管理员读取角色授权、版本和所属应用的可选资源。 |
 | `POST /admin/organization/import` | 提交公司和部门 JSON |
@@ -143,7 +143,7 @@ description: 按部署方式准备运行环境，配置数据存储、认证与�
 | `GET /api/v1/admin/database-sources/system-hr/verify` | 检查内置库表结构 |
 | `PUT /api/v1/admin/database-sources/system-hr` | 登记系统连接 |
 | `GET /api/v1/admin/database-sources/authorization/companies` | 查询可供授权的公司 |
-| `GET /api/v1/admin/database-sources/authorization/users/{user_id}` | 读取该账号的公司范围。用 PUT 提交 `grants` 列表，每项含公司标识和是否包含下级。 |
+| `GET /api/v1/admin/database-sources/authorization/users/{user_id}` | 读取该账号的部门范围。用 PUT 提交 `grants` 列表，每项含部门节点标识、是否包含下级和可选截止日。 |
 | `GET /api/agents`、`POST /api/agents` | 查看可用智能体、创建智能体 |
 | `GET /api/agents/{name}`、`PUT /api/agents/{name}` | 读取或更新设置，含连接绑定 |
 | `GET /api/agents/{name}/assignments`、`PUT /api/agents/{name}/assignments` | 查看和保存账号分配名单 |
@@ -204,3 +204,9 @@ description: 按部署方式准备运行环境，配置数据存储、认证与�
 生产部署显式设置 `SC_PRODUCTION=1`。启动时会阻止关闭认证、跳过 Webhook 验签和使用不安全持久 Cookie 的配置。未配置签名密钥时不开放未验证的交付。登录、续期及注销均使用安全 Cookie，实际访问须通过 HTTPS。检查代理链路时要分别验证客户端协议与受信代理配置。
 
 多实例网关必须使用同一份 `AUTH_JWT_SECRET`，由部署平台提供。单实例自动持久化在本机的密钥不能充当共享配置。升级前在测试环境验证会话跨副本、注销和密钥轮换，避免把密钥值写进版本记录或日志。
+
+### 部门树授权升级
+
+升级到 `0068_department_scope` 前先备份数据库。旧公司授权表保留用于历史核对，不自动转成部门授权。已有账号直授和业务角色保留。请按部门树重新配置范围，并用普通账号验证同部门、下级、同法人平级部门和越权请求。历史用量没有部门快照时仅供系统管理员查看。
+
+组织接口 `GET /api/v1/admin/organization/units` 默认只返回部门。名录接口可传 `department_id` 定位所属法人或部门分支。为兼容旧客户端，账号和分配接口中的 `company_id`、`company_ids`、`company_unit_id` 在授权场景传部门节点 UUID。人员任职、法人档案和用量中的公司字段仍然表示法人，不能将其用作授权目标。

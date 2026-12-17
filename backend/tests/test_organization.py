@@ -88,6 +88,7 @@ async def org_repository(tmp_path):
 async def _units(client: AsyncClient, parent: str | None = None, **page) -> dict:
     if parent is not None:
         page["parent_id"] = parent
+    page.setdefault("departments_only", False)
     response = await client.get(f"{PREFIX}/units", params=page)
     assert response.status_code == 200, response.text
     assert response.headers["cache-control"] == "private, no-store"
@@ -312,21 +313,21 @@ async def test_personnel_history_keeps_organization_links(org_repository):
 
 
 @pytest.mark.asyncio
-async def test_organization_grants_store_user_and_company_identity(org_repository):
+async def test_organization_grants_store_user_and_department_identity(org_repository):
     async with AsyncClient(transport=ASGITransport(app=_app(org_repository)), base_url="http://test") as client:
         assert (await client.post(f"{PREFIX}/import", json=_batch())).status_code == 200
-        companies = (await client.get(f"{PREFIX}/directory", params={"kind": "company"})).json()["items"]
+        companies = (await client.get(f"{PREFIX}/directory", params={"kind": "department"})).json()["items"]
         by_code = {company["code"]: company["id"] for company in companies}
     first, second = str(uuid4()), str(uuid4())
     async with org_repository.write() as catalog:
         await catalog.session.execute(sa.insert(UserRow.__table__), [{"id": first, "email": "group@example.com"}, {"id": second, "email": "company@example.com"}])
-        await catalog.session.execute(sa.insert(organization_user_grants), {"user_id": first, "company_unit_id": by_code["00001"], "include_descendants": True})
-        await catalog.session.execute(sa.insert(organization_user_grants), {"user_id": second, "company_unit_id": by_code["00003"]})
+        await catalog.session.execute(sa.insert(organization_user_grants), {"user_id": first, "department_unit_id": by_code["001"], "include_descendants": True})
+        await catalog.session.execute(sa.insert(organization_user_grants), {"user_id": second, "department_unit_id": by_code["002"]})
     async with org_repository.write() as catalog:
         query = sa.select(organization_user_grants)
-        assert set((await catalog.session.execute(query)).tuples()) == {(first, by_code["00001"], True, None), (second, by_code["00003"], False, None)}
+        assert set((await catalog.session.execute(query)).tuples()) == {(first, by_code["001"], True, None), (second, by_code["002"], False, None)}
         await catalog.session.execute(sa.delete(UserRow).where(UserRow.id == first))
-        assert (await catalog.session.execute(query)).one() == (second, by_code["00003"], False, None)
+        assert (await catalog.session.execute(query)).one() == (second, by_code["002"], False, None)
 
 
 @pytest.mark.asyncio
@@ -356,7 +357,7 @@ async def test_upgrade_existing_database_preserves_user_and_thread(tmp_path, par
             assert any(index["name"] == "ix_organization_units_kind_code" and index["column_names"] == ["kind", "code"] for index in indexes)
             personnel_indexes = await connection.run_sync(lambda conn: sa.inspect(conn).get_indexes("personnel_records"))
             assert any(index["name"] == "ix_personnel_records_movement_date" and index["column_names"] == ["ismainjob", "trnsevent", "begindate"] for index in personnel_indexes)
-            assert (await connection.execute(sa.text("SELECT version_num FROM alembic_version"))).scalar_one() == "0067_skill_studio"
+            assert (await connection.execute(sa.text("SELECT version_num FROM alembic_version"))).scalar_one() == "0068_department_scope"
             assert not await connection.run_sync(lambda conn: sa.inspect(conn).get_unique_constraints("employee_accounts"))
             lookup = await connection.run_sync(lambda conn: sa.inspect(conn).get_indexes("employee_accounts"))
             assert {index["name"] for index in lookup if not index["unique"]} >= {"ix_employee_accounts_record_id", "ix_employee_accounts_psncode"}
@@ -441,3 +442,43 @@ async def test_organization_audit_failure_rolls_back(org_repository, monkeypatch
         response = await client.post(PREFIX + "/records/company", json=_company("00025", "回滚测试"))
         assert response.status_code == 500
         assert (await _units(client))["items"] == []
+
+
+@pytest.mark.asyncio
+async def test_department_only_tree_and_cross_company_scope(org_repository):
+    """法人从属与组织挂接相反时，管理目录、普通查询和授权均以部门边为准。"""
+    from deerflow.persistence.organization.access import department_ids
+
+    batch = _batch()
+    batch["departments"] = [
+        dict(_department("00001", "10", "集团"), spg_dept_class="公司"),
+        dict(_department("00002", "20", "区域公司", parent="10"), spg_dept_class="公司"),
+        dict(_department("00003", "30", "平级公司", parent="10"), spg_dept_class="公司"),
+        dict(_department("00002", "21", "区域本部", parent="20"), spg_dept_class="公司本部"),
+        _department("00002", "22", "人事部", parent="21"),
+    ]
+    batch["companies"][1]["spg_org_parent"] = "00002"
+    async with AsyncClient(transport=ASGITransport(app=_app(org_repository)), base_url="http://test") as client:
+        response = await client.post(f"{PREFIX}/import", json=batch)
+        assert response.status_code == 200, response.text
+        (root,) = (await _units(client, departments_only=True))["items"]
+        assert root["code"] == "10" and root["parent_id"] is None and root["kind"] == "department"
+        nodes = {item["code"]: item for item in (await _units(client, root["id"], departments_only=True))["items"]}
+        assert set(nodes) == {"20", "30"}
+        region = nodes["20"]
+        assert not (await _units(client, region["company_id"], departments_only=True))["items"]
+        node_path = f"{PREFIX}/records/department/{region['id']}"
+        assert (await client.patch(node_path, json={"descr": "区域公司新名称"})).status_code == 200
+        result = await client.get(f"{PREFIX}/directory", params={"kind": "company", "department_id": region["id"]})
+        assert [item["code"] for item in result.json()["items"]] == ["00002"]
+        bad = _department("00003", "31", "跨公司误挂", parent="21")
+        assert (await client.post(f"{PREFIX}/records/department", json=bad)).status_code == 422
+    uid = str(uuid4())
+    async with org_repository.write() as catalog:
+        db = catalog.session
+        await db.execute(sa.insert(UserRow.__table__).values(id=uid, email="regional@example.com"))
+        await db.execute(organization_user_grants.insert().values(user_id=uid, department_unit_id=region["id"]))
+        assert set(await db.scalars(department_ids(uid))) == {region["id"]}
+        await db.execute(organization_user_grants.update().values(include_descendants=True))
+        expanded = set(await db.scalars(department_ids(uid)))
+        assert len(expanded) == 3 and nodes["30"]["id"] not in expanded

@@ -8,8 +8,9 @@ import sqlalchemy as sa
 from app.gateway.applications import analysis, catalog, execute, experiences, federation, periods, planner
 from app.gateway.data_sources import database
 from app.gateway.data_sources.payroll import business_access
-from deerflow.persistence.applications import app_sources, applications, company_ids, member_apps
+from deerflow.persistence.applications import app_sources, applications, member_apps
 from deerflow.persistence.governance import fields as field_grants
+from deerflow.persistence.organization.access import department_ids
 from deerflow.persistence.organization.business import business_roles
 from deerflow.persistence.organization.employment import employment_ok
 from deerflow.persistence.organization.model import OrganizationUnitRow as Unit
@@ -26,7 +27,13 @@ async def _policy(db, uid, aid):
     if not aid or not await db.scalar(sa.select(employment_ok(uid))) or not await db.scalar(member_apps(uid).where(applications.c.id == aid)):
         return None
     roles = set(await db.scalars(assigned_roles(uid, aid)))
-    scope = list((await db.execute(sa.select(Unit.id, Unit.code, Unit.name).where(Unit.id.in_(company_ids(uid))))).all())
+    # 法人列表只用于解析用户指定的公司。精确部门集合随本次策略传入各取数入口，不能由请求覆盖。
+    permitted = department_ids(uid).cte()
+    selected = sa.select(Unit.company_id).where(Unit.id.in_(sa.select(permitted.c.id)))
+    scope = list((await db.execute(sa.select(Unit.id, Unit.code, Unit.name).where(Unit.id.in_(selected)))).all())
+    nodes = frozenset(await db.scalars(sa.select(permitted.c.id)))
+    missing = sa.select(Unit.company_id).where(Unit.kind == "department", Unit.company_id.in_(selected), Unit.id.not_in(sa.select(permitted.c.id)))
+    partial = frozenset(await db.scalars(missing.distinct()))
     sources = (await db.execute(sa.select(*(c for c in app_sources.c if c.name not in ("draft", "secret"))).where(app_sources.c.app_id == aid, app_sources.c.enabled.is_(True)))).mappings().all()
     # 权限独立存放，连接的配置和字典均不参与授权。所有多跳关联表逐一检查。
     r = role_resources.c
@@ -37,7 +44,7 @@ async def _policy(db, uid, aid):
     for sid, table, granted in await db.execute(sa.select(field_grants.c.source_id, field_grants.c.table_key, field_grants.c.permissions).where(field_grants.c.role_id.in_(roles))):
         for name, actions in granted.items():
             available.setdefault(sid, {}).setdefault((table, name), set()).update(actions)
-    return roles, scope, [{**row, "permissions": permissions.get(row["id"], set()), "columns": available.get(row["id"], {})} for row in sources]
+    return roles, scope, [{**row, "_department_ids": nodes, "_partial_companies": partial, "permissions": permissions.get(row["id"], set()), "columns": available.get(row["id"], {})} for row in sources]
 
 
 def _visible(row, roles):
@@ -151,7 +158,7 @@ async def _choose(db, uid, aid, text, kind, personal, only=None):
             return {"answer": "请切换到该应用下已授权的智能体查询，当前会话不会跨系统取数。"}
         return {"deny": NO_APP}
     if not scope and (wanted or personal or kind != "chat"):
-        return {"deny": "当前账号没有公司数据权限。"}
+        return {"deny": "当前账号没有部门数据权限。"}
     # 明确点名某业务角色时，在模型调用前校验。通用方法提问由上层处理。
     if kind != "chat":
         for role, name in await db.execute(sa.select(business_roles.c.id, business_roles.c.name).join(role_apps).where(role_apps.c.app_id == aid)):
@@ -237,7 +244,7 @@ async def _choose(db, uid, aid, text, kind, personal, only=None):
         return {"answer": "匹配到多个已发布指标或来源，请补充数据源名称、业务表或字段别名。"}
     _, row, fields = options[0]
     if not scope:
-        return {"deny": "当前账号没有公司数据权限。"}
+        return {"deny": "当前账号没有部门数据权限。"}
     resolved = await resolve_companies(db, text, scope)
     if isinstance(resolved, dict):
         return resolved

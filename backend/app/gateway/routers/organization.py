@@ -134,11 +134,12 @@ async def import_organization(
 async def list_organization_units(
     repository: Annotated[OrganizationRepository, Depends(get_organization_repository)],
     parent_id: UUID | None = None,
+    departments_only: bool = True,
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=200)] = 100,
 ) -> OrganizationPage:
     """按页读取直属下级，省略上级参数时读取根节点。"""
-    rows = await repository.list_children(str(parent_id) if parent_id is not None else None, offset, limit + 1)
+    rows = await repository.list_children(str(parent_id) if parent_id is not None else None, offset, limit + 1, departments_only=departments_only)
     return OrganizationPage(
         items=[
             OrganizationNodeResponse(
@@ -147,7 +148,7 @@ async def list_organization_units(
                 code=row.code,
                 name=row.name,
                 set_id=row.set_id,
-                parent_id=row.parent_id,
+                parent_id=None if departments_only and parent_id is None else row.parent_id,
                 company_id=row.company_id,
                 active=row.active,
                 has_children=has_children,
@@ -165,9 +166,10 @@ async def list_organization_directory(
     q: Annotated[str, Query(max_length=255)] = "",
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    department_id: UUID | None = None,
 ) -> OrganizationDirectoryPage:
     """按公司或部门分页检索，部门同时支持所属公司名称和编码。"""
-    rows = await repository.list_directory(kind, q.strip(), offset, limit + 1)
+    rows = await repository.list_directory(kind, q.strip(), offset, limit + 1, department_id=str(department_id) if department_id else None)
     return OrganizationDirectoryPage(
         items=[OrganizationDirectoryEntry.model_validate(row) for row in rows[:limit]],
         next_offset=offset + limit if len(rows) > limit else None,

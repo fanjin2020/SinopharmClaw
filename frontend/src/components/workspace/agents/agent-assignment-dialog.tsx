@@ -80,7 +80,7 @@ export function AgentAssignmentDialog({
             {text.action} · {agent.display_name ?? agent.name}
           </DialogTitle>
           <DialogDescription>
-            左侧选择公司，右侧勾选账号或启用公司动态授权。批量选择管理员只授予使用权，不会修改账号角色。
+            左侧选择部门，右侧勾选账号或启用部门动态授权。批量选择管理员只授予使用权，不会修改账号角色。
           </DialogDescription>
         </DialogHeader>
         {assignment.error ? (
@@ -110,7 +110,7 @@ export function AgentAssignmentDialog({
                           setDraft({ ...current, all_members: all })
                         }
                       />
-                      {all ? "应用全员" : "指定账号／公司"}
+                      {all ? "应用全员" : "指定账号／部门"}
                     </label>
                   ))}
                 </div>

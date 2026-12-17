@@ -166,7 +166,7 @@ export function KnowledgeEditor({
       )}
       {source.kind === "api" && (
         <p className="text-muted-foreground text-xs">
-          接口对应一张响应表，公司范围按来源配置的公司编码过滤。请选择允许使用的字段并添加指标，发布后在角色管理中按用途授权。
+          接口对应一张响应表，仅配置公司编码时不能查询局部部门数据。请选择允许使用的字段并添加指标，发布后在角色管理中按用途授权。
         </p>
       )}
       <div className="flex flex-wrap gap-2">
@@ -609,7 +609,7 @@ export function KnowledgeEditor({
         <div className="flex items-center justify-between gap-3">
           <p className="text-muted-foreground text-xs">
             审核本来源的字段、公司路径与 {draft.metrics?.length ?? 0}{" "}
-            个指标。发布后仍受角色与公司范围限制。
+            个指标。发布后仍受角色与部门范围限制。
           </p>
           <Button
             variant="outline"

@@ -24,14 +24,16 @@ def employment_ok(uid):
     b = bindings.alias("login_binding")
     p = records.alias("login_job")
     u = Unit.__table__.alias("login_company")
+    dept = Unit.__table__.alias("login_department")
     bound = sa.select(b.c.user_id).where(b.c.user_id == uid).exists()
     original = records.alias("original_job")
     live = (
         sa.select(b.c.user_id)
         .select_from(
             b.join(original, sa.and_(original.c.record_id == b.c.record_id, original.c.psncode == b.c.psncode))
-            .join(p, sa.and_(p.c.psncode == b.c.psncode, p.c.company_unit_id == original.c.company_unit_id))
+            .join(p, sa.and_(p.c.psncode == b.c.psncode, p.c.company_unit_id == original.c.company_unit_id, p.c.department_unit_id == original.c.department_unit_id))
             .join(u, u.c.id == p.c.company_unit_id)
+            .join(dept, sa.and_(dept.c.id == p.c.department_unit_id, dept.c.company_id == u.c.id, dept.c.kind == "department", dept.c.active.is_(True)))
         )
         .where(b.c.user_id == uid, u.c.active.is_(True), u.c.kind == "company", current_job(p.c))
         .exists()

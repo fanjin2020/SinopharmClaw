@@ -5,7 +5,7 @@ from fastapi import HTTPException
 
 from app.gateway.organization.controls import audit, operator
 from deerflow.persistence.agents.access_model import agent_account_grants
-from deerflow.persistence.applications import agent_companies, app_agents
+from deerflow.persistence.applications import agent_departments, app_agents
 from deerflow.persistence.governance import versions
 
 
@@ -19,7 +19,7 @@ async def audience(db, key):
         app_revision=app_revision,
         all_members=bool(link and link.all_members),
         users=sorted(await db.scalars(sa.select(agent_account_grants.c.user_id).where(agent_account_grants.c.agent_id == key))),
-        companies=sorted(await db.scalars(sa.select(agent_companies.c.company_unit_id).where(agent_companies.c.agent_id == key))),
+        companies=sorted(await db.scalars(sa.select(agent_departments.c.department_unit_id).where(agent_departments.c.agent_id == key))),
     )
 
 

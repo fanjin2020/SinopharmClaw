@@ -14,8 +14,9 @@ from app.gateway.organization.management import check_account, managed_companies
 from app.gateway.routers.business_roles import _role_guard
 from deerflow.persistence.agents.access_model import agent_account_grants
 from deerflow.persistence.agents.model import AgentRow
-from deerflow.persistence.applications import agent_companies, app_agents, app_companies, app_users, applications, company_ids, member_apps
+from deerflow.persistence.applications import agent_departments, app_agents, app_departments, app_users, applications, member_apps
 from deerflow.persistence.governance import audit_events, calls, prices, statements
+from deerflow.persistence.organization.access import department_ids
 from deerflow.persistence.organization.business import business_roles
 from deerflow.persistence.organization.employment import employment_ok
 from deerflow.persistence.organization.model import OrganizationUnitRow as Unit
@@ -44,7 +45,7 @@ async def effective(user_id: UUID, request: Request, repo: SQLiteUserRepository 
         if not row:
             raise HTTPException(404, "账号不存在")
         active = not row.disabled and bool(await db.scalar(sa.select(employment_ok(uid))))
-        scope = company_ids(uid)
+        scope = department_ids(uid)
         allowed = member_apps(uid)
         if manager:
             tree = managed_companies(manager)
@@ -55,13 +56,13 @@ async def effective(user_id: UUID, request: Request, repo: SQLiteUserRepository 
         if active:
             for aid, name in await db.execute(sa.select(applications.c.id, applications.c.name).where(applications.c.id.in_(allowed)).order_by(applications.c.name)):
                 direct = await db.scalar(sa.select(app_users.c.app_id).where(app_users.c.app_id == aid, app_users.c.user_id == uid))
-                inherited = await db.scalar(sa.select(app_companies.c.app_id).where(app_companies.c.app_id == aid, app_companies.c.company_unit_id.in_(scope)).limit(1))
+                inherited = await db.scalar(sa.select(app_departments.c.app_id).where(app_departments.c.app_id == aid, app_departments.c.department_unit_id.in_(scope)).limit(1))
                 if not direct and not inherited:
                     continue
                 roles = list(await db.scalars(sa.select(business_roles.c.name).where(business_roles.c.id.in_(assigned_roles(uid, aid)))))
                 link = app_agents.c
                 assigned = sa.select(agent_account_grants.c.agent_id).where(agent_account_grants.c.user_id == uid)
-                grouped = sa.select(agent_companies.c.agent_id).where(agent_companies.c.company_unit_id.in_(scope))
+                grouped = sa.select(agent_departments.c.agent_id).where(agent_departments.c.department_unit_id.in_(scope))
                 agents = (
                     sa.select(AgentRow.name, AgentRow.config)
                     .join(app_agents, link.agent_id == AgentRow.id)
@@ -104,7 +105,7 @@ async def effective(user_id: UUID, request: Request, repo: SQLiteUserRepository 
                                     continue
                             metrics.append(dict(source=src["name"], name=field["label"], actions=sorted(actions), minimum=field.get("minimum", 1)))
                 items.append(
-                    dict(app=name, metrics=metrics, source="直接与公司继承" if direct and inherited else "直接授权" if direct else "公司继承", roles=roles, agents=[cfg.get("display_name") or key for key, cfg in await db.execute(agents)])
+                    dict(app=name, metrics=metrics, source="直接与部门继承" if direct and inherited else "直接授权" if direct else "部门继承", roles=roles, agents=[cfg.get("display_name") or key for key, cfg in await db.execute(agents)])
                 )
         return dict(active=active, companies=companies if active else [], applications=items, partial=bool(manager))
 

@@ -12,7 +12,7 @@ from deerflow.persistence.agents.access_model import agent_account_grants
 from deerflow.persistence.agents.base import parse_agent_config
 from deerflow.persistence.agents.grants import AgentGrantStore
 from deerflow.persistence.agents.model import AgentRow
-from deerflow.persistence.applications import agent_companies, app_agents, member_apps
+from deerflow.persistence.applications import agent_departments, app_agents, member_apps
 from deerflow.persistence.studio import bindings, reviews, versions
 from deerflow.skills.mutations.assets import PackageFile, PackageSnapshot
 from deerflow.skills.mutations.scanner import CandidateScanner
@@ -58,7 +58,7 @@ async def audience(db, app, agent):
     if not target:
         deny()
     users = sorted(await db.scalars(sa.select(agent_account_grants.c.user_id).where(agent_account_grants.c.agent_id == agent)))
-    companies = sorted(await db.scalars(sa.select(agent_companies.c.company_unit_id).where(agent_companies.c.agent_id == agent)))
+    companies = sorted(await db.scalars(sa.select(agent_departments.c.department_unit_id).where(agent_departments.c.agent_id == agent)))
     return digest([app, target, users, companies])
 
 

@@ -11,9 +11,10 @@ from app.gateway.auth_disabled import is_explicit_production_environment
 from app.gateway.data_sources import database
 from app.gateway.organization.controls import audit
 from deerflow.config.app_config import peek_loaded_app_config
-from deerflow.persistence.applications import app_sources, applications, company_ids, member_apps
+from deerflow.persistence.applications import app_sources, applications, member_apps
 from deerflow.persistence.engine import get_engine
 from deerflow.persistence.governance import fields, policies, results
+from deerflow.persistence.organization.access import department_ids
 from deerflow.persistence.organization.business import business_roles, employee_accounts
 from deerflow.persistence.organization.employment import employment_ok
 from deerflow.persistence.organization.role_scope import assigned_roles, role_resources
@@ -51,7 +52,7 @@ async def current(db, uid, aid, *, linked=True):
             published["linked/" + target] = digest(await current(db, uid, target, linked=False))
     return dict(
         employee=await db.scalar(sa.select(employee_accounts.c.record_id).where(employee_accounts.c.user_id == uid)),
-        companies=sorted(set(await db.scalars(company_ids(uid)))),
+        departments=sorted(set(await db.scalars(department_ids(uid)))),
         roles=digest(roles),
         resources=digest([resources, columns]),
         rules=rules,
@@ -221,4 +222,4 @@ async def freeze(run_id, thread_id, uid, reference, aid, *, config=None, skill=N
                 attached.update(used_sources=[], agent_scope=agent_scope(other_config), selected_skill=other_skill)
                 scope["bindings"].append(dict(agent=other_ref, app_id=other_app, scope=attached))
         await db.execute(results.insert().values(run_id=run_id, thread_id=thread_id, user_id=uid, app_id=aid, agent=reference, scope=scope))
-        await audit(db, "业务会话授权", run_id, actor_id=uid, account=uid, app_id=aid, company_count=len(scope["companies"]))
+        await audit(db, "业务会话授权", run_id, actor_id=uid, account=uid, app_id=aid, department_count=len(scope["departments"]))

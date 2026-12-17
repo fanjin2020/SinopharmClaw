@@ -1,10 +1,9 @@
-"""应用成员和智能体分配只决定使用资格，数据范围始终取账号的实时公司权限。"""
+"""应用成员和智能体分配只决定使用资格，数据范围始终取账号的实时部门权限。"""
 
 import sqlalchemy as sa
 
 from deerflow.persistence.base import Base
-from deerflow.persistence.organization.access import grant_active, organization_user_grants
-from deerflow.persistence.organization.model import OrganizationUnitRow
+from deerflow.persistence.organization.access import department_ids
 from deerflow.persistence.studio import TABLES as STUDIO_TABLES
 from deerflow.persistence.user.model import UserRow
 
@@ -29,9 +28,12 @@ def _membership(name, owner, target, key, reference, size):
     )
 
 
-agent_companies = _membership("agent_company_grants", "agent_id", "agents.id", "company_unit_id", "organization_company_details.unit_id", 36)
+legacy_agent_companies = _membership("agent_company_grants", "agent_id", "agents.id", "company_unit_id", "organization_company_details.unit_id", 36)
 app_users = _membership("application_users", "app_id", "system_applications.id", "user_id", "users.id", 36)
-app_companies = _membership("application_companies", "app_id", "system_applications.id", "company_unit_id", "organization_company_details.unit_id", 36)
+legacy_app_companies = _membership("application_companies", "app_id", "system_applications.id", "company_unit_id", "organization_company_details.unit_id", 36)
+# 分配表的目标只能是部门明细。保留原表供升级前后的审计比对，不能由公司关系推算授权。
+agent_departments = _membership("agent_department_grants", "agent_id", "agents.id", "department_unit_id", "organization_department_details.unit_id", 36)
+app_departments = _membership("application_departments", "app_id", "system_applications.id", "department_unit_id", "organization_department_details.unit_id", 36)
 app_agents = sa.Table(
     "application_agents",
     Base.metadata,
@@ -54,25 +56,14 @@ app_sources = sa.Table(
     sa.Column("revision", sa.Integer, nullable=False, default=1),
     sa.UniqueConstraint("app_id", "name", name="uq_app_source_name"),
 )
-TABLES = (applications, agent_companies, app_users, app_companies, app_agents, app_sources, *STUDIO_TABLES)
-
-
-def company_ids(uid: str):
-    """仅展开授权包含的在用子公司，递归去重以容忍组织数据中的环。"""
-    u = OrganizationUnitRow.__table__
-    g = organization_user_grants.c
-    root = sa.select(u.c.id, g.include_descendants).join(organization_user_grants, g.company_unit_id == u.c.id).where(grant_active(), g.user_id == uid, u.c.kind == "company", u.c.active.is_(True))
-    tree = root.cte(recursive=True)
-    child = u.alias()
-    tree = tree.union(sa.select(child.c.id, tree.c.include_descendants).join(tree, child.c.parent_id == tree.c.id).where(tree.c.include_descendants.is_(True), child.c.kind == "company", child.c.active.is_(True)))
-    return sa.select(tree.c.id)
+TABLES = (applications, legacy_agent_companies, legacy_app_companies, agent_departments, app_users, app_departments, app_agents, app_sources, *STUDIO_TABLES)
 
 
 def member_apps(uid: str, scope=None):
     if scope is None:
-        scope = company_ids(uid)
+        scope = department_ids(uid)
     a = applications.c
     direct = sa.select(app_users.c.app_id).where(app_users.c.user_id == uid)
-    indirect = sa.select(app_companies.c.app_id).where(app_companies.c.company_unit_id.in_(scope))
+    indirect = sa.select(app_departments.c.app_id).where(app_departments.c.department_unit_id.in_(scope))
     active = sa.select(UserRow.id).where(UserRow.id == uid, UserRow.disabled.is_(False)).correlate(None).exists()
     return sa.select(a.id).where(active, a.enabled.is_(True), sa.or_(a.id.in_(direct), a.id.in_(indirect)))

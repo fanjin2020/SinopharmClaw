@@ -163,7 +163,7 @@ function UserAccountList({ viewerId }: { viewerId: string }) {
             {offset > 0
               ? "本页已无账号，请返回上一页。"
               : company
-                ? "该公司还没有账号。"
+                ? "该部门还没有账号。"
                 : text.empty}
           </p>
         )}

@@ -14,7 +14,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { loadAdminUsers } from "@/core/auth/admin-users";
 import { useAuth } from "@/core/auth/AuthProvider";
 import {
@@ -24,6 +23,8 @@ import {
   type CompanyGrant,
 } from "@/core/data-sources/api";
 import { useI18n } from "@/core/i18n/hooks";
+
+import { CompanyTree } from "../administration/company-tree";
 
 export function CompanyPermissionsDialog() {
   const { t } = useI18n();
@@ -85,7 +86,7 @@ function CompanyGrantEditor({ accountId }: { accountId: string }) {
   const { t } = useI18n();
   const { user } = useAuth();
   const cache = useQueryClient();
-  const [filter, setFilter] = useState("");
+  const [revision, setRevision] = useState<number>();
   const [edits, setEdits] = useState<CompanyGrant[] | null>(null);
   const queryKey = ["hr-company-grants", user?.id, accountId];
   const companies = useQuery({
@@ -98,7 +99,8 @@ function CompanyGrantEditor({ accountId }: { accountId: string }) {
     refetchOnMount: "always",
   });
   const save = useMutation({
-    mutationFn: (next: CompanyGrant[]) => saveCompanyGrants(accountId, next),
+    mutationFn: (next: CompanyGrant[]) =>
+      saveCompanyGrants(accountId, next, revision),
     onSuccess: (next) => {
       cache.setQueryData(queryKey, next);
       void cache.invalidateQueries({ queryKey: ["agents"] });
@@ -107,14 +109,17 @@ function CompanyGrantEditor({ accountId }: { accountId: string }) {
       toast.success(t.dataSources.grantsSaved);
     },
   });
-  const selected = edits ?? grants.data ?? [];
+  const selected = edits ?? grants.data?.grants ?? [];
   const valueByCompany = new Map(
     selected.map((grant) => [grant.company_unit_id, grant]),
   );
-  const needle = filter.trim().toLowerCase();
-  const visible = companies.data?.filter(({ code, name }) =>
-    `${name} ${code}`.toLowerCase().includes(needle),
-  );
+  const units = (companies.data ?? []).map((unit) => ({
+    ...unit,
+    kind: "department" as const,
+    company_id: null,
+    set_id: null,
+    parent_id: unit.parent_id ?? null,
+  }));
   // 刷新失败时查询缓存可能仍持有旧权限。数据核实前不允许用旧名单覆盖线上授权。
   const busy =
     !companies.data ||
@@ -125,12 +130,21 @@ function CompanyGrantEditor({ accountId }: { accountId: string }) {
     grants.isFetching ||
     save.isPending;
 
-  function changeGrant(id: string, selected: boolean, descendants = false) {
+  function changeGrant(
+    id: string,
+    selected: boolean,
+    descendants = false,
+    until?: string | null,
+  ) {
+    // 第一次编辑时固定版本，后台刷新不能把旧草稿伪装成新授权。
+    if (!edits) setRevision(grants.data?.revision);
     const updated = new Map(valueByCompany);
     if (selected)
       updated.set(id, {
         company_unit_id: id,
         include_descendants: descendants,
+        valid_until:
+          until === undefined ? valueByCompany.get(id)?.valid_until : until,
       });
     else updated.delete(id);
     setEdits([...updated.values()]);
@@ -139,13 +153,6 @@ function CompanyGrantEditor({ accountId }: { accountId: string }) {
   return (
     <div className="flex min-h-0 flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Input
-          aria-label={t.dataSources.searchCompanies}
-          placeholder={t.dataSources.searchCompanies}
-          className="min-w-52 flex-1"
-          value={filter}
-          onChange={(event) => setFilter(event.target.value)}
-        />
         <span className="text-muted-foreground text-sm">
           {t.dataSources.chosenCompanies.replace(
             "{count}",
@@ -179,48 +186,65 @@ function CompanyGrantEditor({ accountId }: { accountId: string }) {
         </p>
       )}
       <div className="max-h-[44dvh] min-h-32 overflow-y-auto rounded-md border">
-        {visible?.map((company) => {
-          const granted = valueByCompany.get(company.id);
-          return (
-            <div
-              key={company.id}
-              className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 last:border-b-0"
-            >
-              <label className="flex min-w-0 items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={!!granted}
-                  disabled={busy}
-                  onChange={(event) =>
-                    changeGrant(company.id, event.target.checked)
-                  }
-                />
-                <span className="wrap-break-word">
-                  {company.code} · {company.name}
-                  {company.active ? "" : ` · ${t.dataSources.inactive}`}
-                </span>
-              </label>
-              {granted && (
-                <label className="text-muted-foreground flex items-center gap-2 text-sm">
+        <CompanyTree
+          units={units}
+          selected=""
+          onSelect={() => undefined}
+          renderNode={(company) => {
+            const granted = valueByCompany.get(company.id);
+            return (
+              <div
+                key={company.id}
+                className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 last:border-b-0"
+              >
+                <label className="flex min-w-0 items-center gap-2 text-sm">
                   <input
                     type="checkbox"
-                    checked={granted.include_descendants}
-                    disabled={busy}
+                    checked={!!granted}
+                    disabled={busy || (!company.active && !granted)}
                     onChange={(event) =>
-                      changeGrant(company.id, true, event.target.checked)
+                      changeGrant(company.id, event.target.checked)
                     }
                   />
-                  {t.dataSources.includeDescendants}
+                  <span className="wrap-break-word">
+                    {company.code} · {company.name}
+                    {company.active ? "" : ` · ${t.dataSources.inactive}`}
+                  </span>
                 </label>
-              )}
-            </div>
-          );
-        })}
-        {visible?.length === 0 && (
-          <p className="text-muted-foreground px-3 py-2 text-sm">
-            {t.dataSources.noCompanyResults}
-          </p>
-        )}
+                {granted && (
+                  <>
+                    <label className="text-muted-foreground flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={granted.include_descendants}
+                        disabled={busy}
+                        onChange={(event) =>
+                          changeGrant(company.id, true, event.target.checked)
+                        }
+                      />
+                      {t.dataSources.includeDescendants}
+                    </label>
+                    <input
+                      type="date"
+                      aria-label={company.name + " 授权截止日"}
+                      disabled={busy}
+                      className="bg-background rounded border px-1 py-0.5 text-sm"
+                      value={granted.valid_until ?? ""}
+                      onChange={(e) =>
+                        changeGrant(
+                          company.id,
+                          true,
+                          granted.include_descendants,
+                          e.target.value || null,
+                        )
+                      }
+                    />
+                  </>
+                )}
+              </div>
+            );
+          }}
+        />
       </div>
       <DialogFooter>
         <Button

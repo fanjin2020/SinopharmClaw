@@ -59,7 +59,7 @@ export function AudienceEditor({
         .includes(filter.trim().toLowerCase())
     );
   });
-  // 批量操作只改变当前筛选到的账号，不重置其他公司的分配，也不修改账号角色。
+  // 批量操作只改变当前筛选到的账号，不重置其他部门的分配，也不修改账号角色。
   function change(ids: string[], add: boolean) {
     // 事件处理只修改新集合，当前渲染使用的选中状态在下一次提交前始终保持一致。
     const next = new Set(people);
@@ -89,10 +89,10 @@ export function AudienceEditor({
         </span>
         <span className="bg-muted flex items-center gap-2 rounded-md px-3 py-2">
           <Building2 size={15} />
-          动态公司 {companies.size}
+          动态部门 {companies.size}
         </span>
         <span className="text-muted-foreground text-xs">
-          任一方式命中即可。授权公司只决定使用资格，不会扩大或缩小数据范围。
+          任一方式命中即可。授权部门只决定使用资格，不会扩大或缩小数据范围。
         </span>
       </div>
       <div className="grid min-w-0 gap-3 md:grid-cols-[minmax(185px,32%)_1fr]">
@@ -108,7 +108,7 @@ export function AudienceEditor({
         </div>
         <div className="min-w-0 space-y-2">
           {directory.isError && (
-            <p role="alert">组织加载失败，请刷新后再选公司。</p>
+            <p role="alert">组织加载失败，请刷新后再选部门。</p>
           )}
           {selected && (
             <label className="bg-muted flex items-center gap-2 rounded-md p-2 text-xs">
@@ -266,12 +266,12 @@ export function AudienceEditor({
             <button
               type="button"
               className="bg-primary/10 text-primary rounded-md px-2 py-1 text-xs"
-              title="取消公司授权"
+              title="取消部门授权"
               key={id}
               onClick={() => toggleCompany(id)}
             >
               {directory.data?.units.find((u) => u.id === id)?.name ??
-                "待核对公司"}{" "}
+                "待核对部门"}{" "}
               ×
             </button>
           ))}

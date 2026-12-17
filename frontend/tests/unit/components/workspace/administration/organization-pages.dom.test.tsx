@@ -41,7 +41,7 @@ rs.mock("@/core/organization/api", () => ({
 const text = enUS.administration;
 const root = {
   id: "root",
-  kind: "company" as const,
+  kind: "department" as const,
   name: "Example group",
   code: "00001",
   set_id: null,
@@ -130,6 +130,7 @@ test("department directory shows company and obtains results through server sear
       "",
       50,
       expect.any(AbortSignal),
+      "",
     ),
   );
 
@@ -144,6 +145,7 @@ test("department directory shows company and obtains results through server sear
       "Example company",
       0,
       expect.any(AbortSignal),
+      "",
     ),
   );
 });
@@ -164,6 +166,7 @@ test("company maintenance imports through the shared endpoint and reloads the di
     "",
     0,
     expect.any(AbortSignal),
+    "",
   );
   fireEvent.click(
     screen.getByRole("button", { name: text.importOrganization.title }),

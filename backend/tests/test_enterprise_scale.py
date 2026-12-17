@@ -6,9 +6,9 @@ import test_business_apps as fixtures
 
 from app.gateway.organization.accounts import directory, page_users
 from app.gateway.organization.controls import advance_many
-from deerflow.persistence.applications import company_ids
+from deerflow.persistence.organization.access import department_ids
 from deerflow.persistence.organization.access import organization_user_grants as grants
-from deerflow.persistence.organization.details import company_details
+from deerflow.persistence.organization.details import department_details
 from deerflow.persistence.organization.model import OrganizationUnitRow as Unit
 from deerflow.persistence.user.model import UserRow
 
@@ -19,18 +19,19 @@ hr_data = fixtures.hr_data
 async def test_thousand_companies_page_filter_and_recursive_dedup(hr_data):
     users, org, sessions = await fixtures.setup(hr_data)
     async with sessions.begin() as db:
-        rows = [dict(id=f"org-{i}", code=str(70000 + i), name=f"分公司{i}", parent_id=org["61001"] if i < 20 else f"org-{i % 20}", kind="company", active=True) for i in range(1000)]
+        legal = await db.scalar(sa.select(Unit.company_id).where(Unit.id == org["61001"]))
+        rows = [dict(id=f"org-{i}", code=str(70000 + i), name=f"分公司{i}", parent_id=org["61001"] if i < 20 else f"org-{i % 20}", kind="department", company_id=legal, active=True) for i in range(1000)]
         await db.execute(sa.insert(Unit.__table__), rows)
-        await db.execute(company_details.insert(), [dict(unit_id=r["id"]) for r in rows])
+        await db.execute(department_details.insert(), [dict(unit_id=r["id"]) for r in rows])
         accounts = [dict(id=f"legacy-{i:05d}", email=f"sample{i}@example.invalid") for i in range(5000)]
         await db.execute(sa.insert(UserRow.__table__), accounts)
-        await db.execute(grants.insert(), [dict(user_id=u["id"], company_unit_id=f"org-{i % 1000}", include_descendants=False) for i, u in enumerate(accounts)])
-        await db.execute(grants.insert().values(user_id=users["admin"], company_unit_id="org-0", include_descendants=True))
+        await db.execute(grants.insert(), [dict(user_id=u["id"], department_unit_id=f"org-{i % 1000}", include_descendants=False) for i, u in enumerate(accounts)])
+        await db.execute(grants.insert().values(user_id=users["admin"], department_unit_id="org-0", include_descendants=True))
         await advance_many(db, ["user/" + u["id"] for u in accounts])
-        scope = list(await db.scalars(company_ids(users["admin"])))
+        scope = list(await db.scalars(department_ids(users["admin"])))
         assert len(scope) == len(set(scope))
         assert {r["id"] for r in rows} <= set(scope)
-        assert list(await db.scalars(company_ids(users["branch"]))) == [org["61003"]]
+        assert list(await db.scalars(department_ids(users["branch"]))) == [org["61003"]]
 
         def page(company, offset):
             return page_users(None, company, offset, 50).subquery().select()

@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, ChevronDown, ChevronRight, Network } from "lucide-react";
+import { ChevronDown, ChevronRight, Network } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { Input } from "@/components/ui/input";
@@ -9,12 +9,12 @@ import { cn } from "@/lib/utils";
 
 export function CompanyTree({
   units,
-  showDepartments = false,
+  renderNode,
   selected,
   onSelect,
 }: {
   units: Unit[];
-  showDepartments?: boolean;
+  renderNode?: (unit: Unit) => React.ReactNode;
   selected: string;
   onSelect: (id: string) => void;
 }) {
@@ -23,14 +23,10 @@ export function CompanyTree({
   const { children, matches } = useMemo(() => {
     const children = new Map<string, Unit[]>(),
       matches = new Set<string>();
-    const active = units.filter((u) => showDepartments || u.kind === "company");
+    const active = units.filter((u) => u.kind === "department");
     const byId = new Map(active.map((u) => [u.id, u]));
     const parent = (u: Unit) =>
-      u.parent_id && byId.has(u.parent_id)
-        ? u.parent_id
-        : u.kind === "department" && u.company_id && byId.has(u.company_id)
-          ? u.company_id
-          : "";
+      u.parent_id && byId.has(u.parent_id) ? u.parent_id : "";
     for (const unit of active) {
       const key = parent(unit);
       if (!children.has(key)) children.set(key, []);
@@ -50,7 +46,7 @@ export function CompanyTree({
       }
     }
     return { children, matches };
-  }, [units, showDepartments, query]);
+  }, [units, query]);
   function branch(id: string, depth: number): React.ReactNode {
     return children.get(id)?.map((unit) => {
       if (query.trim() && !matches.has(unit.id)) return null;
@@ -59,7 +55,6 @@ export function CompanyTree({
         (depth === 0 && !expanded.has(unit.id)) ||
         (depth > 0 && expanded.has(unit.id));
       const has = children.has(unit.id);
-      const Icon = unit.kind === "company" ? Building2 : Network;
       return (
         <li key={unit.id}>
           <div
@@ -89,19 +84,23 @@ export function CompanyTree({
             ) : (
               <span className="w-[22px] shrink-0" />
             )}
-            <button
-              type="button"
-              aria-pressed={selected === unit.id}
-              className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm"
-              title={unit.name + " · " + unit.code}
-              onClick={() => onSelect(unit.id)}
-            >
-              <Icon size={15} className="shrink-0" />
-              <span className="truncate">
-                {unit.name}
-                {!unit.active ? "（停用）" : ""}
-              </span>
-            </button>
+            {renderNode ? (
+              renderNode(unit)
+            ) : (
+              <button
+                type="button"
+                aria-pressed={selected === unit.id}
+                className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm"
+                title={unit.name + " · " + unit.code}
+                onClick={() => onSelect(unit.id)}
+              >
+                <Network size={15} className="shrink-0" />
+                <span className="truncate">
+                  {unit.name}
+                  {!unit.active ? "（停用）" : ""}
+                </span>
+              </button>
+            )}
           </div>
           {open && has && <ul>{branch(unit.id, depth + 1)}</ul>}
         </li>
@@ -119,13 +118,15 @@ export function CompanyTree({
         onChange={(e) => setQuery(e.target.value)}
         placeholder="名称或编码"
       />
-      <button
-        type="button"
-        className="my-2 text-sm font-medium"
-        onClick={() => onSelect("")}
-      >
-        全部组织
-      </button>
+      {!renderNode && (
+        <button
+          type="button"
+          className="my-2 text-sm font-medium"
+          onClick={() => onSelect("")}
+        >
+          全部组织
+        </button>
+      )}
       {query.trim() && !matches.size ? (
         <p className="text-muted-foreground text-sm">未找到匹配组织</p>
       ) : (

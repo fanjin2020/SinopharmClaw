@@ -30,16 +30,16 @@ rs.mock("@/core/organization/directory", () => ({
       units: [
         {
           id: "c1",
-          name: "华北公司",
+          name: "华北部门",
           code: "61001",
-          kind: "company",
+          kind: "department",
           active: true,
         },
         {
           id: "c2",
-          name: "华南公司",
+          name: "华南部门",
           code: "61002",
-          kind: "company",
+          kind: "department",
           active: true,
         },
       ],
@@ -216,7 +216,7 @@ test("the admin creates a local account and the directory refreshes", async () =
   fireEvent.change(dialog.getByLabelText(text.initialPassword), {
     target: { value: password },
   });
-  fireEvent.change(dialog.getByLabelText(/所属公司/), {
+  fireEvent.change(dialog.getByLabelText(/所属部门/), {
     target: { value: "c1" },
   });
   await dialog.findByRole("option", { name: /王明/ });
@@ -269,7 +269,7 @@ test("a duplicate email keeps the form open and shows the translated error", asy
   fireEvent.change(dialog.getByLabelText(text.initialPassword), {
     target: { value: "Cedar-Maple-10" },
   });
-  fireEvent.change(dialog.getByLabelText(/所属公司/), {
+  fireEvent.change(dialog.getByLabelText(/所属部门/), {
     target: { value: "c1" },
   });
   await dialog.findByRole("option", { name: /王明/ });
@@ -380,11 +380,11 @@ test("a failed load shows one alert with the localized copy", async () => {
   expect(screen.queryByText("gateway down")).toBeNull();
 });
 
-test("多公司授权的待绑定账号以服务端公司筛选结果为准", async () => {
+test("多部门授权的待绑定账号以服务端部门筛选结果为准", async () => {
   mount();
   await screen.findByText(admin.email);
   rs.mocked(loadAdminUsers).mockResolvedValueOnce([legacyRow]);
-  fireEvent.click(screen.getByRole("button", { name: /华北公司/ }));
+  fireEvent.click(screen.getByRole("button", { name: /华北部门/ }));
   await waitFor(() => {
     expect(loadAdminUsers).toHaveBeenLastCalledWith(
       expect.anything(),
@@ -398,19 +398,19 @@ test("多公司授权的待绑定账号以服务端公司筛选结果为准", as
       enUS.administration.users.unbound,
     ),
   ).toBeTruthy();
-  expect(screen.queryByText("该公司还没有账号。")).toBeNull();
+  expect(screen.queryByText("该部门还没有账号。")).toBeNull();
 });
 
-test("公司账号查询失败时不能显示空账号提示", async () => {
+test("部门账号查询失败时不能显示空账号提示", async () => {
   mount();
   await screen.findByText(admin.email);
   rs.mocked(loadAdminUsers).mockRejectedValueOnce(new Error("查询失败"));
-  fireEvent.click(screen.getByRole("button", { name: /华北公司/ }));
+  fireEvent.click(screen.getByRole("button", { name: /华北部门/ }));
   await screen.findByText(enUS.administration.users.failed);
-  expect(screen.queryByText("该公司还没有账号。")).toBeNull();
+  expect(screen.queryByText("该部门还没有账号。")).toBeNull();
 });
 
-test("同公司更正绑定保留账号授权并提交所选任职及原版本", async () => {
+test("同部门更正绑定保留账号授权并提交所选任职及原版本", async () => {
   mount();
   await screen.findByText(suspended.email);
   fireEvent.click(within(rowFor(suspended.email)).getByText("修改"));
@@ -419,7 +419,7 @@ test("同公司更正绑定保留账号授权并提交所选任职及原版本",
   fireEvent.change(dialog.getByLabelText(/绑定员工/), {
     target: { value: "8" },
   });
-  expect(dialog.getByText(/同公司默认保留账号原有授权/)).toBeTruthy();
+  expect(dialog.getByText(/同部门默认保留账号原有授权/)).toBeTruthy();
   fireEvent.click(dialog.getByText("保存修改"));
   await waitFor(() =>
     expect(saveBinding).toHaveBeenCalledWith(
@@ -436,19 +436,19 @@ test("同公司更正绑定保留账号授权并提交所选任职及原版本",
   );
 });
 
-test("跨公司换绑要求重选数据范围、核对权限，不沿用原应用和角色", async () => {
+test("跨部门换绑要求重选数据范围、核对权限，不沿用原应用和角色", async () => {
   mount();
   await screen.findByText(suspended.email);
   fireEvent.click(within(rowFor(suspended.email)).getByText("修改"));
   const dialog = within(screen.getByRole("dialog"));
-  fireEvent.change(dialog.getByLabelText(/所属公司/), {
+  fireEvent.change(dialog.getByLabelText(/所属部门/), {
     target: { value: "c2" },
   });
   await dialog.findByRole("option", { name: /王明/ });
   fireEvent.change(dialog.getByLabelText(/绑定员工/), {
     target: { value: "8" },
   });
-  const scope = dialog.getByLabelText(/^公司数据权限/);
+  const scope = dialog.getByLabelText(/^部门数据权限/);
   expect(dialog.queryByRole("option", { name: /保持原授权/ })).toBeNull();
   expect((scope as HTMLSelectElement).value).toBe("");
   expect(dialog.getByLabelText<HTMLInputElement>("人力资源系统").checked).toBe(
@@ -456,7 +456,7 @@ test("跨公司换绑要求重选数据范围、核对权限，不沿用原应�
   );
   expect(dialog.queryByLabelText("人事")).toBeNull();
   fireEvent.change(scope, { target: { value: "company" } });
-  fireEvent.click(dialog.getByLabelText(/已核对新公司/));
+  fireEvent.click(dialog.getByLabelText(/已核对新部门/));
   fireEvent.click(dialog.getByText("保存修改"));
   await waitFor(() =>
     expect(saveBinding).toHaveBeenCalledWith(

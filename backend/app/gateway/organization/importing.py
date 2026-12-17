@@ -1,6 +1,8 @@
 """把来源公司和部门记录映射为可安全发布的组织树。"""
 
 import json
+from collections import defaultdict
+from dataclasses import replace
 from graphlib import CycleError, TopologicalSorter
 from uuid import NAMESPACE_URL, uuid5
 
@@ -86,16 +88,24 @@ def prepare_import_records(batch: OrganizationImport) -> list[OrganizationRecord
         record = company_record(company)
         records[record.unit.id] = record
 
+    # 同公司同集合的上级优先。跨公司仅允许部门表中的“公司”节点相连，不读取法人上下级。
+    company_nodes = defaultdict(list)
+    for (company_code, set_id, code), department in departments.items():
+        if department.spg_dept_class == "公司":
+            company_nodes[set_id, code].append(department)
+
     for (company_code, set_id, code), department in departments.items():
         company = companies.get(company_code)
         if company is None:
             raise OrganizationImportError(f"部门 {code} 的所属公司 {company_code} 未出现在导入批次中")
         validate_company_code(department, company.company)
-        if department.parent_node_name:
-            parent_key = (company_code, set_id, department.parent_node_name)
-            if parent_key not in departments:
-                raise OrganizationImportError(f"部门 {company_code}/{code} 的上级 {department.parent_node_name} 未出现在该公司和集合中")
         record = department_record(department)
+        parent = department.parent_node_name
+        if parent and (company_code, set_id, parent) not in departments:
+            candidates = company_nodes[set_id, parent]
+            if department.spg_dept_class != "公司" or len(candidates) != 1:
+                raise OrganizationImportError(f"部门 {company_code}/{code} 的上级 {parent} 未出现在该公司和集合中，或跨公司上级不唯一")
+            record = replace(record, unit=replace(record.unit, parent_id=department_record(candidates[0]).unit.id))
         records[record.unit.id] = record
 
     tree = TopologicalSorter({unit_id: (record.unit.parent_id,) if record.unit.parent_id else () for unit_id, record in records.items()})

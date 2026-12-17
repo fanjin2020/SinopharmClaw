@@ -79,7 +79,10 @@ export async function loadOrganizationUnits(
   offset: number,
   signal?: AbortSignal,
 ) {
-  const query = new URLSearchParams({ offset: String(offset) });
+  const query = new URLSearchParams({
+    offset: String(offset),
+    departments_only: "true",
+  });
   if (parentId) query.set("parent_id", parentId);
   return organizationPageSchema.parse(
     await requestOrganization(`/units?${query}`, { signal }),
@@ -91,6 +94,7 @@ export async function loadOrganizationDirectory(
   q: string,
   offset: number,
   signal?: AbortSignal,
+  departmentId?: string,
 ) {
   const query = new URLSearchParams({
     kind,
@@ -98,6 +102,7 @@ export async function loadOrganizationDirectory(
     offset: String(offset),
     limit: String(DIRECTORY_PAGE_SIZE),
   });
+  if (departmentId) query.set("department_id", departmentId);
   return directoryPageSchema.parse(
     await requestOrganization(`/directory?${query}`, { signal }),
   );

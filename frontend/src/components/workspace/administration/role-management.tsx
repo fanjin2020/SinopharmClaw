@@ -84,7 +84,7 @@ export function RoleManagement() {
     <>
       <AdministrationHeading
         title="角色管理"
-        description="业务角色决定可查的数据类型。公司授权决定范围，多角色取并集。业务角色不能授予系统管理权限。"
+        description="业务角色决定可查的数据类型。部门授权决定范围，多角色取并集。业务角色不能授予系统管理权限。"
         actions={
           <Button
             disabled={busy || !data?.applications.length}

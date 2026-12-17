@@ -197,9 +197,9 @@ export function ManagedAgentDialog({
           </DialogTitle>
           <DialogDescription>
             {mode === "grant"
-              ? "仅应用成员可使用。公司授权控制使用资格，数据范围沿用账号权限。"
+              ? "仅应用成员可使用。部门授权控制使用资格，数据范围沿用账号权限。"
               : mode === "create"
-                ? "默认指定账号或公司，创建后请单独授权。"
+                ? "默认指定账号或部门，创建后请单独授权。"
                 : mode === "edit"
                   ? "修改对所有使用此智能体的账号生效。"
                   : "将删除智能体、授权及其专属记忆，无法撤销。业务库和员工记录不会被删除。"}
@@ -331,7 +331,7 @@ export function ManagedAgentDialog({
                                   版本受众　
                                   {preview.audience.all_members
                                     ? "应用全员"
-                                    : `指定 ${preview.audience.users.length} 个账号、${preview.audience.companies.length} 家公司`}
+                                    : `指定 ${preview.audience.users.length} 个账号、${preview.audience.companies.length} 个部门`}
                                 </p>
                               )}
                               <p>
@@ -385,7 +385,7 @@ export function ManagedAgentDialog({
                           setAudience({ ...audience, all_members: all })
                         }
                       />
-                      {all ? "应用全员" : "指定账号／公司"}
+                      {all ? "应用全员" : "指定账号／部门"}
                     </label>
                   ))}
                 </div>

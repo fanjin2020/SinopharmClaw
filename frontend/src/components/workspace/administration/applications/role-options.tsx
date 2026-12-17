@@ -132,7 +132,7 @@ export function RoleOptions({
         );
       })}
       <p className="text-muted-foreground text-xs leading-5">
-        这里只列出本应用已发布的业务表、网页和接口。涉及多表关联时，请同时授权关联路径上的表。公司范围沿用用户管理的配置。
+        这里只列出本应用已发布的业务表、网页和接口。涉及多表关联时，请同时授权关联路径上的表。部门范围沿用用户管理的配置。
       </p>
     </fieldset>
   );
