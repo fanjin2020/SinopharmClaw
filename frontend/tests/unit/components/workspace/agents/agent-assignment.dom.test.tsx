@@ -145,12 +145,7 @@ test("按部门树批量选中本部门的分级管理员，同时保留独立�
     </QueryClientProvider>,
   );
   const panel = within(await screen.findByRole("dialog"));
-  fireEvent.click(
-    await panel.findByRole("button", {
-      name: "华东事业部",
-      company_id: "legal-b",
-    }),
-  );
+  fireEvent.click(await panel.findByRole("button", { name: "华东事业部" }));
   fireEvent.click(
     await panel.findByRole("button", { name: "批量选管理员（1）" }),
   );
