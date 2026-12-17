@@ -16,6 +16,8 @@ TARGETS = (
 
 
 def upgrade():
+    # 旧库可能先由模型创建完整结构，再补录迁移版本。逐项核对，保留已有部门授权和历史用量。
+    inspector = sa.inspect(op.get_bind())
     for name, key, target, size in TARGETS:
         account = key == "user_id"
         options = (
@@ -31,11 +33,13 @@ def upgrade():
             sa.Column(key, sa.String(size), sa.ForeignKey(target, ondelete="CASCADE"), primary_key=True),
             sa.Column("department_unit_id", sa.String(36), sa.ForeignKey("organization_department_details.unit_id", ondelete="RESTRICT" if account else "CASCADE"), primary_key=True),
             *options,
+            if_not_exists=True,
         )
-        op.create_index(f"ix_{name}_department_unit_id", name, ["department_unit_id"])
+        op.create_index(f"ix_{name}_department_unit_id", name, ["department_unit_id"], if_not_exists=True)
     # 历史用量没有可靠的部门快照，保留为空，不能按今天的任职推算。
-    op.add_column("account_token_usage", sa.Column("department_id", sa.String(36)))
-    op.create_index("ix_account_token_usage_department_id", "account_token_usage", ["department_id"])
+    if "department_id" not in {c["name"] for c in inspector.get_columns("account_token_usage")}:
+        op.add_column("account_token_usage", sa.Column("department_id", sa.String(36)))
+    op.create_index("ix_account_token_usage_department_id", "account_token_usage", ["department_id"], if_not_exists=True)
 
 
 def downgrade():

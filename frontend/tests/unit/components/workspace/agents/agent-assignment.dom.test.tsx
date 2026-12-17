@@ -23,20 +23,24 @@ rs.mock("@/core/organization/directory", () => ({
       units: [
         {
           id: "a",
-          kind: "company",
-          name: "北方公司",
+          kind: "department",
+          name: "集团本部",
+          parent_id: null,
+          company_id: "legal-a",
           code: "10",
           active: true,
         },
         {
           id: "b",
           parent_id: "a",
-          kind: "company",
-          name: "华东公司",
+          kind: "department",
+          name: "华东事业部",
+          company_id: "legal-b",
           code: "11",
           active: true,
         },
       ],
+      // 目录接口保留原字段名，账号的 company_id 和动态授权的 company_ids 都传部门节点标识。
       accounts: {
         lead: { company_id: "b", psnname: "张华" },
         sibling: { company_id: "a" },
@@ -104,7 +108,7 @@ test("按邮箱查找账号后可以替换智能体分配名单", async () => {
   });
 });
 
-test("按公司树批量选中当前公司的分级管理员，保留独立账号和公司两种授权", async () => {
+test("按部门树批量选中本部门的分级管理员，同时保留独立账号和动态部门授权", async () => {
   rs.mocked(loadAdminUsers).mockResolvedValue(
     ["lead", "sibling", "member"].map((id) => ({
       id,
@@ -141,12 +145,17 @@ test("按公司树批量选中当前公司的分级管理员，保留独立账�
     </QueryClientProvider>,
   );
   const panel = within(await screen.findByRole("dialog"));
-  fireEvent.click(await panel.findByRole("button", { name: "华东公司" }));
+  fireEvent.click(
+    await panel.findByRole("button", {
+      name: "华东事业部",
+      company_id: "legal-b",
+    }),
+  );
   fireEvent.click(
     await panel.findByRole("button", { name: "批量选管理员（1）" }),
   );
   fireEvent.click(
-    panel.getByRole("checkbox", { name: /动态授权给有 华东公司/ }),
+    panel.getByRole("checkbox", { name: /动态授权给有 华东事业部/ }),
   );
   fireEvent.click(panel.getByRole("button", { name: enUS.common.save }));
   await waitFor(() => expect(close).toHaveBeenCalledTimes(1));

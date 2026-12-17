@@ -10,6 +10,7 @@ depends_on = None
 
 
 def upgrade():
+    # 兼容已有模型表却缺少迁移版本的旧库，重放时不覆盖已有审批或验证结果。
     op.create_table(
         "application_database_targets",
         sa.Column("app_id", sa.String(36), sa.ForeignKey("system_applications.id", ondelete="CASCADE"), primary_key=True),
@@ -19,6 +20,7 @@ def upgrade():
         sa.Column("revision", sa.Integer, nullable=False),
         sa.Column("tls_name", sa.String(255)),
         sa.Column("tls_certificate", sa.Text),
+        if_not_exists=True,
     )
     op.create_table(
         "application_database_checks",
@@ -26,6 +28,7 @@ def upgrade():
         sa.Column("checked_at", sa.String(40), nullable=False),
         sa.Column("ok", sa.Boolean, nullable=False),
         sa.Column("message", sa.String(255), nullable=False),
+        if_not_exists=True,
     )
 
 

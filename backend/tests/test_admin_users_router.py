@@ -157,7 +157,7 @@ def test_admin_creates_local_user_without_switching_session(monkeypatch, tmp_pat
             )
 
     asyncio.run(prepare())
-    body["assignment"] = {"company_id": company, "record_id": 91, "include_descendants": True, "role_ids": ["hr"], "app_ids": ["hr"]}
+    body["assignment"] = {"company_id": department, "record_id": 91, "include_descendants": True, "role_ids": ["hr"], "app_ids": ["hr"]}
     response = client.post("/api/v1/admin/users", json=body)
 
     assert response.status_code == 201
@@ -173,8 +173,10 @@ def test_admin_creates_local_user_without_switching_session(monkeypatch, tmp_pat
     assert duplicate.status_code == 409
     assert duplicate.json()["detail"]["code"] == "email_already_exists"
     prefix = "/api/v1/admin/directory"
-    assert client.get(prefix).json()["accounts"][str(new_user.id)]["role_ids"] == ["hr"]
-    assert client.get(prefix + "/employees", params={"company_id": company, "q": "TEST"}).json()[0]["psncode"] == "TEST91"
+    account = client.get(prefix).json()["accounts"][str(new_user.id)]
+    assert account["role_ids"] == ["hr"]
+    assert account["company_id"] == department
+    assert client.get(prefix + "/employees", params={"company_id": department, "q": "TEST"}).json()[0]["psncode"] == "TEST91"
     role = {"name": "薪资复核", "payroll_access": True}
     key = client.post(prefix + "/roles", json=role).json()["id"]
     current = client.get(prefix).json()

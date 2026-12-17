@@ -11,10 +11,12 @@ from fastapi import FastAPI, Request
 from httpx import ASGITransport, AsyncClient
 
 from app.gateway.applications import catalog, database_access, database_browser, service
-from app.gateway.applications.contracts import Application, Source
+from app.gateway.applications.contracts import Application, Knowledge, Source, TableSelection
 from app.gateway.auth_disabled import AUTH_SOURCE_SESSION
 from app.gateway.routers import applications
 from deerflow.config.credentials_key import CredentialsCipher
+from deerflow.persistence.governance import fields
+from deerflow.persistence.organization.role_scope import role_resources
 
 hr_data = hr_fixtures.hr_data
 
@@ -116,3 +118,35 @@ def test_database_errors_and_trust():
     assert "test-secret" not in database_browser.safe_error(ValueError("test-secret"))
     with pytest.raises(ValueError, match="证书"):
         database_access._local_context({"host": "db.test", "tls_name": "local", "tls_certificate": "invalid"})
+
+
+@pytest.mark.asyncio
+async def test_rebuild_and_remove(hr_data):
+    """补选新表和重学不会扩大原授权，移除已发布对象必须同时收回角色及字段授权。"""
+    users, _, sf = await hr_fixtures.setup(hr_data)
+    uid = users["branch"]
+    aid = (await service.save_app(Application(name="系统选表", user_ids=[uid])))["id"]
+    sid = (await service.save_source(aid, Source(kind="database", connection="system-hr", name="测试来源", tables=["personnel_records"])))["id"]
+
+    async def current():
+        async with sf.begin() as db:
+            return await service.source_row(db, aid, sid), [len((await db.execute(sa.select(t).where(t.c.source_id == sid))).all()) for t in (role_resources, fields)]
+
+    d = await service.learn(aid, sid, mode="full", revision=1)
+    t = d["tables"]["personnel_records"]
+    t.update(enabled=True)
+    t["fields"]["psncode"].update(label="测试编码", enabled=True, sensitive=False)
+    await service.publish(aid, sid, Knowledge(**{k: d[k] for k in ["tables", "relations", "revision"]}))
+    await hr_fixtures.grant_resources(sf, aid, sid, [uid], ["personnel_records"])
+    row, grants = await current()
+    assert all(grants), grants
+    await service.select_tables(aid, sid, TableSelection(tables=["personnel_records", "organization_units"], revision=row["revision"]))
+    new, retained = await current()
+    assert new["published"] == row["published"] and retained == grants
+    for mode in ("incremental", "full", "incremental"):
+        await service.learn(aid, sid, revision=new["revision"], mode=mode)
+        new, existing = await current()
+        assert new["published"]["tables"] == row["published"]["tables"] and existing == grants
+    await service.select_tables(aid, sid, TableSelection(tables=["organization_units"], revision=new["revision"]))
+    withdrawn, gone = await current()
+    assert not withdrawn["published"] and not withdrawn["draft"] and gone == [0, 0]

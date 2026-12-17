@@ -289,7 +289,9 @@ async def test_independent_database_explicitly_enables_tls(kind, monkeypatch):
     from app.gateway.data_sources import database
 
     @asynccontextmanager
-    async def inspect_profile(profile):
+    async def inspect_profile(profile, *, trusted_context=None):
+        # 普通连接使用系统信任链，不能继承其他实例的本机专用证书。
+        assert trusted_context is None
         assert profile.tls is True
         yield profile.host
 
