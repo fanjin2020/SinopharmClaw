@@ -380,6 +380,16 @@ async def test_0067_upgrade_downgrade_and_reapply(tmp_path):
         before = await inspect()
         await asyncio.to_thread(bootstrap._upgrade, cfg, "0067_skill_studio")
         assert (await inspect()) - before == {t.name for t in TABLES}
+        # 模拟按最新模型补表但版本号丢失，重放后仍应保持原表和已有记录。
+        async with engine.begin() as conn:
+            await conn.exec_driver_sql("UPDATE alembic_version SET version_num='0065_router_v3'")
+            await conn.exec_driver_sql("DROP INDEX ix_dispatch_review_event")
+            await conn.exec_driver_sql("DROP INDEX ix_studio_author")
+            await conn.exec_driver_sql("INSERT INTO sc_studio_drafts (id,created_at,app_id,author,revision) VALUES ('existing', CURRENT_TIMESTAMP,'a','u',1)")
+        await asyncio.to_thread(bootstrap._upgrade, cfg, "0067_skill_studio")
+        async with engine.connect() as conn:
+            assert (await conn.exec_driver_sql("SELECT id FROM sc_studio_drafts")).scalar_one() == "existing"
+            assert (await conn.exec_driver_sql("SELECT count(*) FROM sqlite_master WHERE type='index' AND name IN ('ix_dispatch_review_event','ix_studio_author')")).scalar_one() == 2
         await asyncio.to_thread(command.downgrade, cfg, "0066_dispatch_review")
         assert await inspect() == before
         await asyncio.to_thread(bootstrap._upgrade, cfg, "head")

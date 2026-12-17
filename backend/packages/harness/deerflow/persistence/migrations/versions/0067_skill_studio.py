@@ -72,7 +72,12 @@ TABLES = (documents, permissions, assets, drafts, versions, trials, reviews, bin
 
 
 def upgrade():
-    metadata.create_all(op.get_bind(), checkfirst=False)
+    # 无版本号旧库可能已经按当前模型建过工坊表。保留现有数据，补齐缺失表和显式索引。
+    bind = op.get_bind()
+    metadata.create_all(bind, checkfirst=True)
+    for table in metadata.sorted_tables:
+        for index in table.indexes:
+            index.create(bind, checkfirst=True)
 
 
 def downgrade():

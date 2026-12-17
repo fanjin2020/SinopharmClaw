@@ -10,11 +10,26 @@ depends_on = None
 
 
 def upgrade():
-    op.add_column("sc_dispatch_samples", sa.Column("intent", sa.String(16), nullable=False, server_default="route"))
-    op.add_column("sc_dispatch_samples", sa.Column("origin_event", sa.String(128), nullable=True))
-    op.create_index("ix_dispatch_review_event", "sc_dispatch_samples", ["origin_event"], unique=True)
-    op.add_column("sc_dispatch_events", sa.Column("elapsed_ms", sa.Float, nullable=True))
-    op.add_column("sc_dispatch_events", sa.Column("inherited", sa.Boolean, nullable=False, server_default=sa.false()))
+    # 旧库可能缺少版本记录，启动时已按当前模型补建过部分表和列。
+    # 逐列判断，避免重复建列，也不能因第一列存在就漏掉后面的字段或索引。
+    inspector = sa.inspect(op.get_bind())
+    columns = {
+        "sc_dispatch_samples": (
+            sa.Column("intent", sa.String(16), nullable=False, server_default="route"),
+            sa.Column("origin_event", sa.String(128), nullable=True),
+        ),
+        "sc_dispatch_events": (
+            sa.Column("elapsed_ms", sa.Float, nullable=True),
+            sa.Column("inherited", sa.Boolean, nullable=False, server_default=sa.false()),
+        ),
+    }
+    for table, additions in columns.items():
+        existing = {entry["name"] for entry in inspector.get_columns(table)}
+        for column in additions:
+            if column.name not in existing:
+                op.add_column(table, column)
+    if not any(index["name"] == "ix_dispatch_review_event" for index in inspector.get_indexes("sc_dispatch_samples")):
+        op.create_index("ix_dispatch_review_event", "sc_dispatch_samples", ["origin_event"], unique=True)
 
 
 def downgrade():
