@@ -1,0 +1,290 @@
+"use client";
+
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import {
+  sourcePath,
+  type EditorProps,
+  type Knowledge,
+  type Source,
+} from "@/core/organization/applications";
+import { directoryApi } from "@/core/organization/directory";
+
+import { DatabaseBrowser } from "./database-browser";
+import { engines } from "./database-catalog";
+
+export type DictionaryTab = "fields" | "relations" | "metrics";
+type Operation = "verify" | "full" | "incremental" | "remove" | DictionaryTab;
+
+function time(instant?: string | null) {
+  return instant
+    ? new Date(instant).toLocaleString("zh-CN", {
+        dateStyle: "short",
+        timeStyle: "short",
+      })
+    : "—";
+}
+
+export function DatabaseRow({
+  app,
+  source,
+  refresh,
+  manage,
+  edit,
+  authorize,
+}: EditorProps & {
+  source: Source;
+  manage: (initial: Knowledge, tab: DictionaryTab) => void;
+  edit: () => void;
+  authorize: () => void;
+}) {
+  const [busy, setBusy] = useState<Operation>();
+  const [error, setError] = useState("");
+  const [browser, setBrowser] = useState<"browse" | "select">();
+  const target = app.database_targets?.find(
+    (t) => t.host === source.host && t.port === source.port,
+  );
+  const builtin = source.connection === "system-hr";
+  const engine = engines.find((e) => e.id === source.connection);
+  const restricted = !!engine && !target?.active;
+  const checks = source.last_check;
+  const selected = source.selected_count ?? source.tables?.length ?? 0;
+  const ready = !restricted && (!engine || !!selected);
+  const hasDraft = source.has_draft;
+  const hint = restricted
+    ? target?.blocked
+      ? "超出部署清单，请联系部署管理员核对服务器和端口。"
+      : "请先在数据源访问授权中批准此地址。"
+    : !ready
+      ? "请浏览数据库并选择业务表。"
+      : !hasDraft
+        ? "先执行全量学习，完成后可增量学习和管理字段、关联、指标。"
+        : "";
+  async function run(action: Operation) {
+    if (
+      action === "remove" &&
+      !window.confirm(
+        "移除“" + source.name + "”和对应字典？业务库中的表和数据会保留。",
+      )
+    )
+      return;
+    if (
+      action === "full" &&
+      hasDraft &&
+      !window.confirm(
+        "全量学习将重建草稿，未发布的字段说明、关联、指标会被重置。需要保留时请选择增量学习。继续？",
+      )
+    )
+      return;
+    setBusy(action);
+    setError("");
+    const path = sourcePath(app.id, source.id);
+    try {
+      if (action === "verify") {
+        const result = await directoryApi<{ message: string }>(
+          path + "/verify",
+          "POST",
+        );
+        await refresh();
+        toast.success(result.message);
+      } else if (action === "remove") {
+        await directoryApi(path + "/remove", "POST", {
+          revision: source.revision,
+        });
+        await refresh();
+        toast.success("来源已移除");
+      } else if (action === "full" || action === "incremental") {
+        const draft = await directoryApi<Knowledge>(
+          path + "/learn?mode=" + action + "&revision=" + source.revision,
+          "POST",
+        );
+        await refresh();
+        toast.success(
+          "已学习 " +
+            Object.keys(draft.tables).length +
+            " 个对象，请审核字段和关联",
+        );
+        manage(draft, "fields");
+      } else {
+        manage(await directoryApi<Knowledge>(path + "/knowledge"), action);
+      }
+    } catch (e) {
+      if (action === "verify") await refresh().catch(() => undefined);
+      setError(e instanceof Error ? e.message : "操作失败");
+    } finally {
+      setBusy(undefined);
+    }
+  }
+  const labels = {
+    fields: "字段管理",
+    relations: "关联管理",
+    metrics: "指标管理",
+  } as const;
+  return (
+    <article
+      aria-label={source.name}
+      className="space-y-3 border-t p-4 text-sm"
+    >
+      {browser && (
+        <DatabaseBrowser
+          app={app}
+          refresh={refresh}
+          source={source}
+          selecting={browser === "select"}
+          close={() => setBrowser(undefined)}
+        />
+      )}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <h4 className="font-semibold break-all">{source.name}</h4>
+            {!source.enabled && (
+              <span className="text-muted-foreground text-xs">已停用</span>
+            )}
+            <span className="bg-muted rounded px-2 py-0.5 text-xs">
+              {restricted
+                ? "未获授权"
+                : !checks
+                  ? "未验证"
+                  : checks.ok
+                    ? "连接正常"
+                    : "验证失败"}
+            </span>
+            <span className="text-muted-foreground text-xs">
+              {source.published
+                ? "已有发布版本"
+                : hasDraft
+                  ? "待审核"
+                  : ready
+                    ? "待学习"
+                    : "待选表"}
+            </span>
+          </div>
+          <p className="text-muted-foreground text-xs break-all">
+            {builtin
+              ? "系统人力库 · SQLite"
+              : engine
+                ? [
+                    engine.name,
+                    source.database,
+                    source.db_schema !== source.database
+                      ? source.db_schema
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" / ")
+                : "已登记连接"}
+            {source.keywords?.length ? " · " + source.keywords.join("、") : ""}
+          </p>
+        </div>
+        <div className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums">
+          <span>
+            已选 {selected || (!engine && !builtin ? "默认" : 0)} · 已学习{" "}
+            {source.learned_count ?? 0}
+          </span>
+          <span>上次验证 {time(checks?.checked_at)}</span>
+          <span>上次学习 {time(source.learned_at)}</span>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap gap-1.5">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!!busy || restricted}
+            onClick={() => void run("verify")}
+          >
+            验证连接
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!!busy || restricted}
+            onClick={() => setBrowser("browse")}
+          >
+            浏览数据库
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!!busy || restricted}
+            onClick={() => setBrowser("select")}
+          >
+            选择业务表
+          </Button>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          <Button
+            size="sm"
+            variant={hasDraft ? "outline" : "default"}
+            disabled={!!busy || !ready}
+            onClick={() => void run("full")}
+          >
+            全量学习
+          </Button>
+          <Button
+            size="sm"
+            variant={hasDraft ? "default" : "outline"}
+            disabled={!!busy || !ready || !hasDraft}
+            onClick={() => void run("incremental")}
+          >
+            增量学习
+          </Button>
+        </div>
+        <div className="flex flex-wrap gap-1">
+          {(["fields", "relations", "metrics"] as const).map((tab) => (
+            <Button
+              key={tab}
+              size="sm"
+              variant="ghost"
+              disabled={!!busy || !hasDraft}
+              onClick={() => void run(tab)}
+            >
+              {labels[tab]}
+            </Button>
+          ))}
+        </div>
+        <div className="ml-auto flex">
+          <Button size="sm" variant="ghost" disabled={!!busy} onClick={edit}>
+            编辑
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="text-destructive"
+            disabled={!!busy}
+            onClick={() => void run("remove")}
+          >
+            移除
+          </Button>
+        </div>
+      </div>
+      {busy ? (
+        <p role="status" className="text-muted-foreground text-xs">
+          正在处理…
+        </p>
+      ) : (
+        hint && (
+          <p className="text-muted-foreground text-xs">
+            {hint}
+            {restricted && !target?.blocked && (
+              <button
+                className="text-foreground ml-2 underline underline-offset-4"
+                onClick={authorize}
+              >
+                去授权
+              </button>
+            )}
+          </p>
+        )
+      )}
+      {!busy && (error || (!checks?.ok && checks?.message)) && (
+        <p role="alert" className="text-destructive break-words">
+          {error || checks?.message}
+        </p>
+      )}
+    </article>
+  );
+}

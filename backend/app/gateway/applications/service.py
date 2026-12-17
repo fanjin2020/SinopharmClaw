@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from fastapi import HTTPException
 from starlette.concurrency import run_in_threadpool
 
-from app.gateway.applications import api_catalog, catalog, learning, metrics
+from app.gateway.applications import api_catalog, catalog, database_access, database_browser, learning, metrics
 from app.gateway.applications.contracts import EXTERNAL_DATABASES, Application, Knowledge, Source
 from app.gateway.data_sources import database
 from app.gateway.organization.controls import advance_many, audit
@@ -18,7 +18,7 @@ from deerflow.config.credentials_key import get_credentials_cipher
 from deerflow.persistence.agents.access_model import agent_account_grants
 from deerflow.persistence.agents.grants import AgentGrantStore
 from deerflow.persistence.agents.model import AgentRow
-from deerflow.persistence.applications import agent_departments, app_agents, app_departments, app_sources, app_users, applications, member_apps
+from deerflow.persistence.applications import agent_departments, app_agents, app_departments, app_sources, app_users, applications, database_checks, member_apps
 from deerflow.persistence.governance import fields as column_grants
 from deerflow.persistence.organization.access import active_department
 from deerflow.persistence.organization.model import OrganizationUnitRow
@@ -57,6 +57,13 @@ async def listing():
             config.pop("role_ids", None)
             config.pop("require_dictionary", None)
             apps[row["app_id"]]["sources"].append({**config, **{k: row[k] for k in ("name", "id", "revision", "enabled", "kind")}, "has_secret": bool(row["secret"]), "has_draft": bool(row["draft"]), "published": bool(row["published"])})
+            if row["kind"] == "database":
+                draft = row["draft"] or {}
+                item = apps[row["app_id"]]["sources"][-1]
+                item.update(learned_at=draft.get("scanned_at"), learned_count=len(draft.get("tables", {})))
+                if config["connection"] == "system-hr" and not item.get("tables"):
+                    item["selected_count"] = len(catalog.SYSTEM_TABLES)
+        await database_access.annotate(db, apps)
         return list(apps.values())
 
 
@@ -135,6 +142,14 @@ async def _update(db, aid, sid, revision, **values):
         conflict()
 
 
+async def _withdraw(db, aid, sid):
+    previous_roles = [list(r) for r in await db.execute(sa.select(role_resources.c.role_id, role_resources.c.table_key).where(role_resources.c.source_id == sid))]
+    await advance_many(db, ["role/" + role for role, _ in previous_roles])
+    await audit(db, "来源变更待复核", sid, 原资源=previous_roles, 应用=aid)
+    await db.execute(column_grants.delete().where(column_grants.c.source_id == sid))
+    await db.execute(role_resources.delete().where(role_resources.c.source_id == sid))
+
+
 async def save_source(aid, body: Source, sid=None):
     key = sid or str(uuid4())
     config = body.model_dump(exclude={"kind", "name", "secret", "clear_secret", "enabled", "revision"})
@@ -198,7 +213,12 @@ async def save_source(aid, body: Source, sid=None):
                 # 同一个数据库主体必须先用新口令核对已批准的表结构。校验错误整笔回滚。
                 candidate = {**old, **values}
                 if body.kind == "database" and body.connection in EXTERNAL_DATABASES:
-                    fresh = await catalog.discover(candidate)
+                    if not old["published"] and not body.tables:
+                        async with catalog.connection(candidate) as (conn, _):
+                            await conn.execute(sa.select(1))
+                        fresh = None
+                    else:
+                        fresh = await catalog.discover(candidate)
                     if old["published"] and not catalog.compatible(old["published"], fresh):
                         raise ValueError("目标库结构或关联已变化，未切换凭据")
                 elif body.kind == "api":
@@ -208,12 +228,10 @@ async def save_source(aid, body: Source, sid=None):
                 else:
                     raise ValueError("该来源不支持设置口令")
             if changed or body.clear_secret:
-                previous_roles = [list(r) for r in await db.execute(sa.select(role_resources.c.role_id, role_resources.c.table_key).where(role_resources.c.source_id == sid))]
-                await advance_many(db, ["role/" + role for role, _ in previous_roles])
-                await audit(db, "来源变更待复核", sid, 原资源=previous_roles, 应用=aid)
-                await db.execute(column_grants.delete().where(column_grants.c.source_id == sid))
+                await _withdraw(db, aid, sid)
                 values.update(draft=None, published=None)
-                await db.execute(role_resources.delete().where(role_resources.c.source_id == sid))
+            if changed or token or body.clear_secret:
+                await db.execute(database_checks.delete().where(database_checks.c.source_id == sid))
             await _update(db, aid, sid, body.revision, **values)
         else:
             await db.execute(app_sources.insert().values(id=key, app_id=aid, **values))
@@ -221,9 +239,54 @@ async def save_source(aid, body: Source, sid=None):
     return {"id": key}
 
 
-async def learn(aid, sid, *, automatic=False):
+async def browse_database(aid, sid, requested=None):
     async with database.require_session_factory()() as db:
         row = await source_row(db, aid, sid)
+    return await database_browser.browse(row, requested)
+
+
+async def select_tables(aid, sid, body):
+    # 确认时重新读取目录，避免沿用另一个模式、旧地址或已删除的表。
+    result = await browse_database(aid, sid, body.db_schema)
+    if body.revision != result["revision"]:
+        conflict()
+    names = set(body.tables)
+    if len(names) != len(body.tables) or not names <= {item["name"] for item in result["objects"]}:
+        raise ValueError("只能选择当前模式可见且不重复的表或视图")
+    async with database.require_session_factory()() as db, db.begin():
+        row = await source_row(db, aid, sid)
+        if row["revision"] != body.revision:
+            conflict()
+        config = dict(row["config"])
+        schema = result["db_schema"]
+        switched = schema != result["saved_schema"]
+        old = set(config.get("tables") or (row["draft"] or {}).get("tables", {}))
+        config["tables"] = sorted(names)
+        if schema and config["connection"] in EXTERNAL_DATABASES:
+            config["db_schema"] = schema
+            if config["connection"] == "dameng":
+                config["database"] = schema
+        values = dict(config=config)
+        # 增加对象不动已有审核。换模式或移除对象时，同名字段也不能继承已发布权限。
+        if switched or old - names:
+            await _withdraw(db, aid, sid)
+            values.update(draft=None, published=None)
+        await _update(db, aid, sid, body.revision, **values)
+        await audit(db, "选择业务表", sid, 应用=aid, 模式=schema, 表=config["tables"], 重新审核=bool(switched or old - names))
+    return {"revision": body.revision + 1}
+
+
+async def learn(aid, sid, *, automatic=False, mode=None, revision=None):
+    async with database.require_session_factory()() as db:
+        row = await source_row(db, aid, sid)
+    if revision is not None and row["revision"] != revision:
+        conflict()
+    if mode and row["kind"] != "database":
+        raise ValueError("只有数据库支持指定学习方式")
+    if mode == "incremental" and not row["draft"]:
+        raise ValueError("请先执行全量学习")
+    if automatic and row["config"].get("connection") in EXTERNAL_DATABASES and not row["config"].get("tables"):
+        return None
     if automatic and (not row["enabled"] or (row["kind"] == "api" and not row["draft"])):
         return None
     if automatic and row["draft"] and datetime.fromisoformat(row["draft"]["scanned_at"]) > datetime.now(UTC) - timedelta(hours=24):
@@ -233,7 +296,11 @@ async def learn(aid, sid, *, automatic=False):
             raise ValueError("请先启用接口")
         draft = api_catalog.describe(row, await api_catalog.fetch_rows(row))
     else:
-        draft = await catalog.discover(row)
+        # 全量重建候选，不把未发布的手工修改当成物理结构。历史版本保留，线上另行核验。
+        draft = await catalog.discover({**row, "draft": None} if mode == "full" else row)
+        if mode == "full" and row["draft"]:
+            draft["editions"] = row["draft"].get("editions", [])
+            draft["saved_at"] = datetime.now(UTC).isoformat()
     # 未发布草稿允许暂时取消字段或更换公司路径。兼容性只比较物理结构与线上版本。
     changes = catalog.differences(row["published"] or row["draft"], draft)
     if changes:
@@ -241,11 +308,13 @@ async def learn(aid, sid, *, automatic=False):
     elif not row["published"] and (row["draft"] or {}).get("changes"):
         draft["changes"] = row["draft"]["changes"]
     verification = draft
-    if row["published"] and (row["draft"] or {}).get("saved_at"):
+    if row["published"] and (mode == "full" or (row["draft"] or {}).get("saved_at")):
         verification = catalog.verify_published(row["published"], draft)
     async with database.require_session_factory()() as db, db.begin():
         # 使用乐观锁，防止扫描过程中用旧结果覆盖管理员刚刚修改的连接。
         updates = {"draft": draft}
+        if mode:
+            await audit(db, "学习数据库结构", sid, 应用=aid, 方式="全量" if mode == "full" else "增量", 表数=len(draft["tables"]))
         if row["published"] and not catalog.compatible(row["published"], verification):
             updates["published"] = None
             await db.execute(column_grants.delete().where(column_grants.c.source_id == sid))

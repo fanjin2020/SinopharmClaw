@@ -16,6 +16,8 @@ import {
 } from "@/core/organization/applications";
 import { directoryApi } from "@/core/organization/directory";
 
+import { DatabaseAccess } from "./database-access";
+import { DatabaseRow, type DictionaryTab } from "./database-row";
 import { IntelligenceDesk } from "./intelligence-desk";
 import { KnowledgeEditor } from "./knowledge-editor";
 import { SourceEditor } from "./source-editor";
@@ -29,9 +31,14 @@ export function Sources({
 }: EditorProps & { tab?: SourceTab }) {
   const { app, refresh } = props;
   const [editor, open] = useState<{ kind: SourceKind; source?: Source }>();
-  const [knowledge, show] = useState<{ source: Source; initial: Knowledge }>();
+  const [access, setAccess] = useState(false);
+  const [knowledge, show] = useState<{
+    source: Source;
+    initial: Knowledge;
+    initialTab?: DictionaryTab;
+  }>();
   const [busy, setBusy] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState<{ id: string; message: string }>();
   async function action(
     source: Source,
     kind: "verify" | "learn" | "knowledge" | "remove",
@@ -46,7 +53,7 @@ export function Sources({
     )
       return;
     setBusy(source.id);
-    setError("");
+    setError(undefined);
     const path = sourcePath(app.id, source.id) + "/" + kind;
     try {
       if (kind === "learn" || kind === "knowledge") {
@@ -65,7 +72,10 @@ export function Sources({
         toast.success("来源已移除");
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "操作失败");
+      setError({
+        id: source.id,
+        message: e instanceof Error ? e.message : "操作失败",
+      });
     } finally {
       setBusy("");
     }
@@ -87,123 +97,148 @@ export function Sources({
       <DictionaryList
         sources={app.sources}
         busy={!!busy}
-        error={error}
+        error={error?.message ?? ""}
         open={(source) => void action(source, "knowledge")}
       />
     );
   }
   return (
     <div className="space-y-6">
+      {access && <DatabaseAccess {...props} close={() => setAccess(false)} />}
       {editor && (
         <SourceEditor {...props} {...editor} close={() => open(undefined)} />
       )}
       <p className="text-muted-foreground text-sm">
-        数据库学习表结构，API
-        根据响应生成字段草稿。审核指标并发布后，请到角色管理核对字段授权。网页仅保留资料配置。
+        保存数据库连接后，批准访问地址并验证连接。选择业务表并学习结构后，审核字段、关联和指标，再到角色管理分配权限。API
+        可根据响应生成草稿，网页仅保存资料配置。
       </p>
-      {error && (
-        <p role="alert" className="text-destructive text-sm">
-          {error}
-        </p>
-      )}
       {(["database", "web", "api"] as const).map((kind) => {
         const Icon = icons[kind];
         const sources = app.sources.filter((x) => x.kind === kind);
         return (
           <section className="rounded-xl border" key={kind}>
-            <div className="bg-muted/40 flex items-center justify-between rounded-t-xl p-3">
+            <div className="bg-muted/40 flex flex-wrap items-center justify-between gap-2 rounded-t-xl p-3">
               <h3 className="flex items-center gap-2 text-sm font-semibold">
                 <Icon size={16} />
                 {kinds[kind]} · {sources.length}
               </h3>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={!!busy}
-                onClick={() => open({ kind })}
-              >
-                新增{kinds[kind]}
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                {kind === "database" && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setAccess(true)}
+                  >
+                    数据源访问授权
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!!busy}
+                  onClick={() => open({ kind })}
+                >
+                  新增{kinds[kind]}
+                </Button>
+              </div>
             </div>
             {sources.length === 0 && (
               <p className="text-muted-foreground p-4 text-sm">
                 尚未添加{kinds[kind]}
               </p>
             )}
-            {sources.map((src) => (
-              <div
-                key={src.id}
-                className="flex flex-wrap items-center justify-between gap-2 border-t p-3 text-sm"
-              >
-                <div>
-                  <strong>{src.name}</strong>
-                  <p className="text-muted-foreground mt-1 text-xs">
-                    {busy === src.id
-                      ? "处理中…"
-                      : !src.enabled
-                        ? "已停用"
-                        : kind === "web"
-                          ? "资料配置"
-                          : src.published
-                            ? "字典已发布"
-                            : src.has_draft
-                              ? "待审核"
-                              : src.connection === "system-hr"
-                                ? "系统人力库"
-                                : "待学习"}{" "}
-                    · {src.keywords?.join("、") || "无附加关键词"}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-1">
-                  <Button
-                    disabled={!!busy}
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => void action(src, "verify")}
-                  >
-                    验证连接
-                  </Button>
-                  {kind !== "web" && (
-                    <>
-                      <Button
-                        disabled={!!busy}
-                        size="sm"
-                        variant="outline"
-                        onClick={() => void action(src, "learn")}
-                      >
-                        {src.has_draft ? "增量学习" : "学习结构"}
-                      </Button>
-                      {src.has_draft && (
+            {sources.map((src) =>
+              kind === "database" ? (
+                <DatabaseRow
+                  key={src.id}
+                  {...props}
+                  source={src}
+                  edit={() => open({ kind, source: src })}
+                  authorize={() => setAccess(true)}
+                  manage={(initial, initialTab) =>
+                    show({ source: src, initial, initialTab })
+                  }
+                />
+              ) : (
+                <div
+                  key={src.id}
+                  className="flex flex-wrap items-center justify-between gap-2 border-t p-3 text-sm"
+                >
+                  <div>
+                    <strong>{src.name}</strong>
+                    {error?.id === src.id && (
+                      <p role="alert" className="text-destructive text-sm">
+                        {error.message}
+                      </p>
+                    )}
+                    <p className="text-muted-foreground mt-1 text-xs">
+                      {busy === src.id
+                        ? "处理中…"
+                        : !src.enabled
+                          ? "已停用"
+                          : kind === "web"
+                            ? "资料配置"
+                            : src.published
+                              ? "字典已发布"
+                              : src.has_draft
+                                ? "待审核"
+                                : src.connection === "system-hr"
+                                  ? "系统人力库"
+                                  : "待学习"}{" "}
+                      · {src.keywords?.join("、") || "无附加关键词"}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <Button
+                      disabled={!!busy}
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => void action(src, "verify")}
+                    >
+                      验证连接
+                    </Button>
+                    {kind !== "web" && (
+                      <>
                         <Button
                           disabled={!!busy}
                           size="sm"
-                          onClick={() => void action(src, "knowledge")}
+                          variant="outline"
+                          onClick={() => void action(src, "learn")}
                         >
-                          字段与关联 · 指标中心
+                          {src.has_draft ? "增量学习" : "学习结构"}
                         </Button>
-                      )}
-                    </>
-                  )}
-                  <Button
-                    disabled={!!busy}
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => open({ kind, source: src })}
-                  >
-                    编辑
-                  </Button>
-                  <Button
-                    disabled={!!busy}
-                    size="sm"
-                    variant="ghost"
-                    className="text-destructive"
-                    onClick={() => void action(src, "remove")}
-                  >
-                    移除
-                  </Button>
+                        {src.has_draft && (
+                          <Button
+                            disabled={!!busy}
+                            size="sm"
+                            onClick={() => void action(src, "knowledge")}
+                          >
+                            字段与关联 · 指标中心
+                          </Button>
+                        )}
+                      </>
+                    )}
+                    <Button
+                      disabled={!!busy}
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => open({ kind, source: src })}
+                    >
+                      编辑
+                    </Button>
+                    <Button
+                      disabled={!!busy}
+                      size="sm"
+                      variant="ghost"
+                      className="text-destructive"
+                      onClick={() => void action(src, "remove")}
+                    >
+                      移除
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ),
+            )}
           </section>
         );
       })}

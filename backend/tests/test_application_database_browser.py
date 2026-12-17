@@ -1,0 +1,118 @@
+"""覆盖应用级连接审批、目录选择、草稿学习与角色隔离。"""
+
+import ssl
+from contextlib import asynccontextmanager
+
+import pytest
+import sqlalchemy as sa
+import test_business_apps as hr_fixtures
+from cryptography.fernet import Fernet
+from fastapi import FastAPI, Request
+from httpx import ASGITransport, AsyncClient
+
+from app.gateway.applications import catalog, database_access, database_browser, service
+from app.gateway.applications.contracts import Application, Source
+from app.gateway.auth_disabled import AUTH_SOURCE_SESSION
+from app.gateway.routers import applications
+from deerflow.config.credentials_key import CredentialsCipher
+
+hr_data = hr_fixtures.hr_data
+
+
+@pytest.mark.asyncio
+async def test_database_workflow(hr_data, monkeypatch):
+    await hr_fixtures.setup(hr_data)
+    users, _, factory = hr_data
+    monkeypatch.delenv("SC_DATA_TARGETS", raising=False)
+    monkeypatch.delenv("SC_ALLOW_DEV_TARGETS", raising=False)
+    cipher = CredentialsCipher.from_keys([Fernet.generate_key()])
+    monkeypatch.setattr(service, "get_credentials_cipher", lambda: cipher)
+    monkeypatch.setattr(catalog, "get_credentials_cipher", lambda: cipher)
+    aid = (await service.save_app(Application(name="部门数据")))["id"]
+    body = Source(kind="database", name="业务连接", connection="postgresql", host="DB.test", port=5433, username="reader", database="hr", db_schema="main", secret="test-secret")
+    sid = (await service.save_source(aid, body))["id"]
+    async with factory.begin() as db:
+        await db.execute(sa.text("CREATE TABLE 业务表 (编号 INTEGER PRIMARY KEY,名称 VARCHAR)"))
+        await db.execute(sa.text("CREATE VIEW 名称视图 AS SELECT 名称 FROM 业务表"))
+    calls = []
+
+    @asynccontextmanager
+    async def independent(cfg, name, password, *, trusted_context=None):
+        assert password == "test-secret" and trusted_context is None
+        calls.append(cfg["host"])
+        async with factory.begin() as db:
+            yield await db.connection(), "main"
+
+    monkeypatch.setattr(catalog, "independent", independent)
+    app = FastAPI()
+    app.include_router(applications.router)
+
+    @app.middleware("http")
+    async def user(request: Request, call_next):
+        request.state.user = users[request.headers.get("role", "admin")]
+        request.state.auth_source = AUTH_SOURCE_SESSION
+        return await call_next(request)
+
+    root = "/api/v1/admin/applications"
+    path = root + "/" + aid + "/sources/" + sid
+    target = root + "/" + aid + "/database-targets"
+    grant = dict(host="db.test", port=5433, enabled=True, revision=0)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        assert (await client.put(target, headers={"role": "branch"}, json=grant)).status_code == 403
+        assert (await client.post(path + "/browse", headers={"role": "branch"}, json={})).status_code == 403
+        assert (await client.post(path + "/verify")).status_code == 422
+        assert (await client.put(target, json={**grant, "port": 5434})).status_code == 422
+        assert not calls
+        monkeypatch.setenv("SC_DATA_TARGETS", "{}")
+        assert (await client.put(target, json=grant)).status_code == 422
+        monkeypatch.delenv("SC_DATA_TARGETS")
+        assert (await client.put(target, json=grant)).status_code == 200
+        with pytest.raises(ValueError):
+            await database_access.authorize("another", body.model_dump())
+        assert (await client.post(path + "/verify")).status_code == 200
+        assert (await client.post(path + "/learn?mode=full&revision=1")).status_code == 422
+        rows = (await client.post(path + "/browse", json={})).json()
+        assert {"name": "业务表", "kind": "table"} in rows["objects"]
+        assert {"name": "名称视图", "kind": "view"} in rows["objects"]
+        assert (await client.post(path + "/browse", json={"db_schema": "pg_catalog"})).status_code == 422
+        selection = dict(revision=1, tables=["业务表", "名称视图"], db_schema="main")
+        assert (await client.put(path + "/selection", json={**selection, "tables": ["不存在"]})).status_code == 422
+        assert (await client.put(path + "/selection", json=selection)).status_code == 200
+        assert (await client.put(path + "/selection", json=selection)).status_code == 409
+        assert (await client.post(path + "/learn?mode=incremental&revision=2")).status_code == 422
+        full = (await client.post(path + "/learn?mode=full&revision=2")).json()
+        assert set(full["tables"]) == set(selection["tables"])
+        assert (await client.post(path + "/learn?mode=full&revision=2")).status_code == 409
+        full["tables"]["业务表"]["fields"]["名称"]["label"] = "人工名称"
+        draft = {k: full[k] for k in ("tables", "revision", "relations")}
+        saved = await client.put(path + "/draft", json=draft)
+        assert saved.status_code == 200, saved.text
+        inc = (await client.post(path + "/learn?mode=incremental&revision=4")).json()
+        assert inc["tables"]["业务表"]["fields"]["名称"]["label"] == "人工名称"
+        fresh = (await client.post(path + "/learn?mode=full&revision=5")).json()
+        assert fresh["tables"]["业务表"]["fields"]["名称"]["label"] == "名称"
+        listing = await client.get(root)
+        assert listing.status_code == 200, listing.text
+        assert "test-secret" not in listing.text and "tls_certificate" not in listing.text
+        src = next(a for a in listing.json() if a["id"] == aid)["sources"][0]
+        assert src["last_check"]["ok"] and src["learned_count"] == 2 and not src["published"]
+        assert (await client.put(target, json={**grant, "enabled": False, "revision": 1})).status_code == 200
+        assert (await client.put(target, json={**grant, "revision": 1})).status_code == 409
+        count = len(calls)
+        assert (await client.post(path + "/browse", json={})).status_code == 422
+        assert len(calls) == count
+
+
+@pytest.mark.asyncio
+async def test_builtin_never_exposes_admin_tables(hr_data):
+    row = {"kind": "database", "config": {"connection": "system-hr"}, "revision": 1}
+    result = await database_browser.browse(row)
+    assert {x["name"] for x in result["objects"]} == catalog.SYSTEM_TABLES
+    assert result["selected"] == sorted(catalog.SYSTEM_TABLES)
+
+
+def test_database_errors_and_trust():
+    assert "TLS" in database_browser.safe_error(ssl.SSLCertVerificationError("test-secret"))
+    assert "test-secret" not in database_browser.safe_error(ValueError("test-secret"))
+    with pytest.raises(ValueError, match="证书"):
+        database_access._local_context({"host": "db.test", "tls_name": "local", "tls_certificate": "invalid"})

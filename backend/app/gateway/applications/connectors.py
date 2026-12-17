@@ -49,11 +49,11 @@ def driver_settings(cfg, password):
 
 
 @asynccontextmanager
-async def independent(cfg, name, password):
+async def independent(cfg, name, password, *, trusted_context=None):
     """不兼容只读事务时直接报错，禁止静默切换至读写连接或其他数据库。"""
     if cfg["connection"] in {"postgresql", "vastbase"}:
         profile = database.DatabaseConnection(name=name, host=cfg["host"], database=cfg["database"], port=cfg["port"], username=cfg["username"], password=password, db_schema=cfg["db_schema"], tls=True)
-        async with database.external_read_connection(profile) as conn:
+        async with database.external_read_connection(profile, trusted_context=trusted_context) as conn:
             yield conn, profile.db_schema
         return
 

@@ -31,11 +31,13 @@ export function KnowledgeEditor({
   refresh,
   close,
   startOnMetrics = false,
+  initialTab,
 }: EditorProps & {
   source: Source;
   initial: Knowledge;
   close: () => void;
   startOnMetrics?: boolean;
+  initialTab?: "fields" | "relations" | "metrics";
 }) {
   const { t } = useI18n();
   const [draft, setDraft] = useState(initial);
@@ -43,7 +45,7 @@ export function KnowledgeEditor({
   const [term, filter] = useState("");
   const [tab, setTab] = useState<
     "fields" | "relations" | "learning" | "metrics" | "check"
-  >(startOnMetrics ? "metrics" : "fields");
+  >(initialTab ?? (startOnMetrics ? "metrics" : "fields"));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [created, setCreated] = useState<Relation>({

@@ -56,7 +56,26 @@ app_sources = sa.Table(
     sa.Column("revision", sa.Integer, nullable=False, default=1),
     sa.UniqueConstraint("app_id", "name", name="uq_app_source_name"),
 )
-TABLES = (applications, legacy_agent_companies, legacy_app_companies, agent_departments, app_users, app_departments, app_agents, app_sources, *STUDIO_TABLES)
+database_targets = sa.Table(
+    "application_database_targets",
+    Base.metadata,
+    sa.Column("app_id", sa.String(36), sa.ForeignKey("system_applications.id", ondelete="CASCADE"), primary_key=True),
+    sa.Column("host", sa.String(255), primary_key=True),
+    sa.Column("port", sa.Integer, primary_key=True),
+    sa.Column("enabled", sa.Boolean, nullable=False),
+    sa.Column("revision", sa.Integer, nullable=False),
+    sa.Column("tls_name", sa.String(255)),
+    sa.Column("tls_certificate", sa.Text),
+)
+database_checks = sa.Table(
+    "application_database_checks",
+    Base.metadata,
+    sa.Column("source_id", sa.String(36), sa.ForeignKey("application_sources.id", ondelete="CASCADE"), primary_key=True),
+    sa.Column("checked_at", sa.String(40), nullable=False),
+    sa.Column("ok", sa.Boolean, nullable=False),
+    sa.Column("message", sa.String(255), nullable=False),
+)
+TABLES = (database_targets, database_checks, applications, legacy_agent_companies, legacy_app_companies, agent_departments, app_users, app_departments, app_agents, app_sources, *STUDIO_TABLES)
 
 
 def member_apps(uid: str, scope=None):

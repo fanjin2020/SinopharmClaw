@@ -1,12 +1,14 @@
 """系统管理员配置应用，应用成员只通过当前智能体使用受限读取器。"""
 
 import asyncio
+import ssl
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
-from app.gateway.applications import api_catalog, catalog, execute, service
-from app.gateway.applications.contracts import Advice, Application, Inspection, Knowledge, Source, Trial, Version
+from app.gateway.applications import api_catalog, database_access, database_browser, execute, service
+from app.gateway.applications.contracts import Advice, Application, BrowseDatabase, DatabaseTarget, Inspection, Knowledge, Source, TableSelection, Trial, Version
 from app.gateway.data_sources import database
 from app.gateway.routers.database_sources import require_database_source_admin
 from app.gateway.sensitive_input import SensitiveInputRoute
@@ -31,7 +33,9 @@ async def _run(operation, *, timeout_seconds=30):
     except (ValueError, database.DatabaseSourceError) as exc:
         message = str(exc) if type(exc) in (ValueError, database.DatabaseSourceError) and len(str(exc)) <= 90 else "请检查连接或字段配置"
         raise HTTPException(422, message) from None
-    except (OSError, SQLAlchemyError, TimeoutError, ImportError):
+    except (ssl.SSLError, SQLAlchemyError, ConnectionError, TimeoutError) as exc:
+        raise HTTPException(422, database_browser.safe_error(exc)) from None
+    except (OSError, ImportError):
         # 驱动异常可能包含主机、连接串或响应文本，不能返回给客户端。
         raise HTTPException(422, "操作失败，请核查数据源、只读权限和配置版本。") from None
 
@@ -74,6 +78,21 @@ async def remove_source(aid: str, sid: str, body: Version):
     return {"removed": True}
 
 
+@router.put("/{aid}/database-targets")
+async def authorize_target(aid: str, body: DatabaseTarget):
+    return await _run(database_access.decide(aid, body))
+
+
+@router.post("/{aid}/sources/{sid}/browse")
+async def browse_database(aid: str, sid: str, body: BrowseDatabase):
+    return await _run(service.browse_database(aid, sid, body.db_schema))
+
+
+@router.put("/{aid}/sources/{sid}/selection")
+async def select_tables(aid: str, sid: str, body: TableSelection):
+    return await _run(service.select_tables(aid, sid, body))
+
+
 @router.post("/{aid}/sources/{sid}/verify")
 async def verify_source(aid: str, sid: str):
     async with database.require_session_factory()() as db:
@@ -81,8 +100,7 @@ async def verify_source(aid: str, sid: str):
 
     async def check():
         if row["kind"] == "database":
-            result = await catalog.discover(row)
-            return {"message": f"结构可读，识别到 {len(result['tables'])} 张业务表或视图。上线前还需核对公司映射及统计口径。"}
+            return await database_browser.verify(row)
         if row["kind"] == "api":
             rows = await api_catalog.fetch_rows(row)
             for field in ("value_field", "group_field"):
@@ -111,8 +129,10 @@ async def import_api(body: dict):
 
 
 @router.post("/{aid}/sources/{sid}/learn")
-async def learn_source(aid: str, sid: str):
-    return await _run(service.learn(aid, sid))
+async def learn_source(aid: str, sid: str, mode: Literal["full", "incremental"] | None = None, revision: int | None = None):
+    if mode and revision is None:
+        raise HTTPException(422, "请提供当前连接版本")
+    return await _run(service.learn(aid, sid, mode=mode, revision=revision))
 
 
 @router.get("/{aid}/sources/{sid}/knowledge")

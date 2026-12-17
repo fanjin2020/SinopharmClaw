@@ -1,4 +1,12 @@
 export type SourceKind = "database" | "web" | "api";
+export interface DatabaseTarget {
+  host: string;
+  port: number;
+  revision: number;
+  active: boolean;
+  enabled: boolean;
+  blocked: boolean;
+}
 export interface Source {
   id: string;
   name: string;
@@ -15,6 +23,10 @@ export interface Source {
   port?: number;
   db_schema?: string;
   tables?: string[];
+  last_check?: { ok: boolean; checked_at: string; message: string } | null;
+  learned_at?: string | null;
+  learned_count?: number;
+  selected_count?: number;
   username?: string;
   database?: string;
   path?: string;
@@ -47,6 +59,7 @@ export interface Application {
   selections?: Record<string, { user_ids: string[]; company_ids: string[] }>;
   revision: number;
   sources: Source[];
+  database_targets?: DatabaseTarget[];
 }
 export interface ManagedAgent {
   id: string;

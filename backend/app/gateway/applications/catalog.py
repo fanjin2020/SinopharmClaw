@@ -6,8 +6,9 @@ from datetime import UTC, datetime
 import sqlalchemy as sa
 from starlette.concurrency import run_in_threadpool
 
+from app.gateway.applications import database_access
 from app.gateway.applications.connectors import independent
-from app.gateway.applications.contracts import EXTERNAL_DATABASES
+from app.gateway.applications.contracts import EXTERNAL_DATABASES, business_schema
 from app.gateway.applications.targets import check_target
 from app.gateway.data_sources import database
 from app.gateway.data_sources.query import PERSONNEL_FIELD_LABELS
@@ -30,8 +31,8 @@ async def connection(row):
             yield await db.connection(), None
         return
     if cfg["connection"] in EXTERNAL_DATABASES:
-        check_target(row["app_id"], cfg)
-        async with independent(cfg, row["name"], await credential(row)) as handle:
+        context = await database_access.authorize(row["app_id"], cfg)
+        async with independent(cfg, row["name"], await credential(row), trusted_context=context) as handle:
             yield handle
         return
     _, profile = await database.load_external_source(cfg["connection"])
@@ -118,9 +119,17 @@ async def discover(row):
         names = names or SYSTEM_TABLES
         if not names <= SYSTEM_TABLES:
             raise ValueError("系统连接仅允许指定的业务表")
-    elif not names:
+    elif cfg["connection"] in EXTERNAL_DATABASES:
+        if not names:
+            raise ValueError("请先浏览数据库并选择业务表")
+        if not business_schema(cfg.get("db_schema", "public")):
+            raise ValueError("请选择业务模式，系统模式不开放学习")
+    else:
         _, profile = await database.load_external_source(cfg["connection"])
-        names = {profile.organization_view, profile.personnel_view}
+        permitted = {profile.organization_view, profile.personnel_view}
+        names = names or permitted
+        if not names <= permitted:
+            raise ValueError("已登记的人力连接仅允许学习指定视图")
     async with connection(row) as (conn, schema):
         return await conn.run_sync(_scan, names, schema, row["draft"] or {}, system)
 

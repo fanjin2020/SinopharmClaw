@@ -67,6 +67,17 @@ export function SourceEditor({
       setError(e instanceof Error ? e.message : "请核对公司编码映射");
       return;
     }
+    // 切换实例、库或模式时需要重新选表，避免自动沿用原库的同名对象。
+    const moved =
+      kind === "database" &&
+      !!source &&
+      (!profile ||
+        (own &&
+          (source.host !== read("host") ||
+            source.port !== Number(read("port")) ||
+            (connection !== "dameng" && source.database !== read("database")) ||
+            (connection !== "mysql" &&
+              source.db_schema !== read("db_schema")))));
     const record = {
       company_map,
       name: read("name"),
@@ -76,7 +87,7 @@ export function SourceEditor({
       revision: source?.revision ?? 0,
       connection: kind === "database" ? connection : "",
       ...(kind === "database"
-        ? { tables: splitWords(read("tables")) }
+        ? { tables: moved ? [] : (profile?.tables ?? []) }
         : { url: read("url") }),
       ...(own
         ? {
@@ -118,7 +129,8 @@ export function SourceEditor({
     };
     if (
       source &&
-      (record.clear_secret ||
+      (moved ||
+        record.clear_secret ||
         record.secret ||
         JSON.stringify(source.company_map ?? {}) !==
           JSON.stringify(company_map) ||
@@ -216,18 +228,11 @@ export function SourceEditor({
             </label>
             {kind === "database" ? (
               <>
-                <label>
-                  可学习的表或视图
-                  <Input
-                    key={connection}
-                    name="tables"
-                    required={own}
-                    placeholder={
-                      own ? "例如 balance, account" : "留空使用已登记的业务表"
-                    }
-                    defaultValue={profile?.tables?.join("，")}
-                  />
-                </label>
+                <p className="bg-muted/50 text-muted-foreground col-span-full rounded-lg p-3 text-xs leading-5">
+                  {own
+                    ? "保存后在“数据源访问授权”中确认地址，验证连接，再从数据库目录勾选业务表或视图。更换实例、库或模式需要重新选表。"
+                    : "已登记的连接只显示获准的业务对象。保存后可在“选择业务表”中调整。"}
+                </p>
                 {own && (
                   <div className="contents" key={connection}>
                     <label>

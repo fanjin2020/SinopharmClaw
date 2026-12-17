@@ -203,10 +203,10 @@ def source_tables(connection: DatabaseConnection) -> tuple[Table, Table]:
 
 
 @asynccontextmanager
-async def external_read_connection(profile: DatabaseConnection) -> AsyncIterator[AsyncConnection]:
+async def external_read_connection(profile: DatabaseConnection, *, trusted_context: ssl.SSLContext | None = None) -> AsyncIterator[AsyncConnection]:
     """每次调用使用限定超时的只读事务。"""
     # 加载系统证书可能涉及文件读取，放到工作线程，避免阻塞其他会话。
-    tls_context = await run_in_threadpool(ssl.create_default_context) if profile.tls else False
+    tls_context = trusted_context or (await run_in_threadpool(ssl.create_default_context) if profile.tls else False)
     engine = create_async_engine(
         URL.create(
             "postgresql+asyncpg",

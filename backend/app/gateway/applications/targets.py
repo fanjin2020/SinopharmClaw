@@ -1,4 +1,4 @@
-"""数据出口策略由部署方维护，不允许前台表单自行扩大范围。"""
+"""部署清单是访问上限。没有清单时，数据库还可以使用按应用审批的独立授权。"""
 
 import os
 from urllib.parse import urlsplit
@@ -8,7 +8,7 @@ from app.gateway.applications.contracts import EXTERNAL_DATABASES
 from app.gateway.auth_disabled import is_explicit_production_environment
 
 
-def check_target(aid, cfg):
+def check_target(aid, cfg, *, database_grant=False):
     host = cfg.get("host")
     port = cfg.get("port")
     # 数据库配置中即使同时存在 URL，也必须核对驱动实际使用的主机和端口。
@@ -26,7 +26,7 @@ def check_target(aid, cfg):
     if not raw and not production and os.getenv("SC_ALLOW_DEV_TARGETS") == "1":
         return
     try:
-        allowed = target_policy(raw).get(aid, set())
+        allowed = {(normalize_host(host), port)} if not raw and database_grant and not online else target_policy(raw).get(aid, set())
         if type(port) is not int or (normalize_host(host), port) not in allowed:
             raise ValueError
     except (ValueError, TypeError):

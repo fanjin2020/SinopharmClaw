@@ -35,6 +35,13 @@ class Application(Strict):
 EXTERNAL_DATABASES = frozenset({"postgresql", "oracle", "mysql", "dameng", "vastbase"})
 
 
+_INTERNAL = {"information_schema", "mysql", "sys", "performance_schema", "system", "sysaux", "xdb", "outln", "dbsnmp", "mdsys", "ctxsys", "ords_metadata"}
+
+
+def business_schema(name):
+    return bool(name and name == name.strip() and len(name) <= 63 and name.lower() not in _INTERNAL and not name.lower().startswith(("pg_", "sys$", "apex_")))
+
+
 class Source(Strict):
     name: Name
     kind: Literal["database", "web", "api"]
@@ -97,8 +104,10 @@ class Source(Strict):
                 self.database = self.db_schema
             if self.connection == "mysql":
                 self.db_schema = self.database
-            if self.connection in EXTERNAL_DATABASES and not all([self.host, self.username, self.database, self.db_schema, self.tables]):
-                raise ValueError("请填写数据库信息和准许学习的表或视图")
+            if self.connection in EXTERNAL_DATABASES and not all([self.host, self.username, self.database, self.db_schema]):
+                raise ValueError("请填写数据库主机、只读账号、数据库和模式")
+            if self.connection in EXTERNAL_DATABASES and not business_schema(self.db_schema):
+                raise ValueError("请选择业务模式，系统模式不开放学习")
         else:
             import httpx
 
@@ -171,3 +180,19 @@ class Inspection(Knowledge):
 
 class Version(Strict):
     revision: int
+
+
+class DatabaseTarget(Strict):
+    host: str = Field(min_length=1, max_length=255)
+    port: int = Field(ge=1, le=65535, strict=True)
+    revision: int = Field(ge=0, strict=True)
+    enabled: bool = Field(strict=True)
+
+
+class BrowseDatabase(Strict):
+    db_schema: str | None = Field(None, min_length=1, max_length=63)
+
+
+class TableSelection(BrowseDatabase):
+    revision: int = Field(ge=1)
+    tables: list[Name] = Field(min_length=1, max_length=128)

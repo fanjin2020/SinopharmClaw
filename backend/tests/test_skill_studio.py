@@ -395,7 +395,7 @@ async def test_0067_upgrade_downgrade_and_reapply(tmp_path):
         await asyncio.to_thread(command.downgrade, cfg, "0066_dispatch_review")
         assert await inspect() == before
         await asyncio.to_thread(bootstrap._upgrade, cfg, "head")
-        assert (await inspect()) - before == {t.name for t in TABLES} | {"application_departments", "account_department_grants", "agent_department_grants"}
+        assert (await inspect()) - before == {t.name for t in TABLES} | {"application_departments", "account_department_grants", "agent_department_grants", "application_database_targets", "application_database_checks"}
     finally:
         await engine.dispose()
 
