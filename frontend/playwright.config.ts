@@ -31,7 +31,8 @@ export default defineConfig({
         command: "pnpm exec next build && pnpm exec next start",
         url: baseURL,
         reuseExistingServer: !process.env.CI,
-        timeout: 120_000,
+        // CI 预留完整冷构建和启动时间，单条用例仍按上面的 30 秒超时执行。
+        timeout: process.env.CI ? 300_000 : 120_000,
         env: {
           SKIP_ENV_VALIDATION: "1",
           DEER_FLOW_AUTH_DISABLED: "1",
