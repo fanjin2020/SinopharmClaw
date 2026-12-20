@@ -38,10 +38,18 @@ async def joint(db, app, key):
 
 async def mapping(db, app, spec):
     if spec.joint_id:
-        row = await joint(db, app, spec.joint_id)
-        rule = row["published"]["rule"]
-        return {"joint_id": row["id"], "unit": rule["unit"], "signature": digest(row["published"])}
-    row = await service.source_row(db, app, spec.source_id)
+        return joint_mapping(await joint(db, app, spec.joint_id))
+    return source_mapping(await service.source_row(db, app, spec.source_id), spec)
+
+
+def joint_mapping(row):
+    if not row or not row["published"]:
+        stale()
+    rule = row["published"]["rule"]
+    return {"joint_id": row["id"], "unit": rule["unit"], "signature": digest(row["published"])}
+
+
+def source_mapping(row, spec):
     check_source(row)
     pub = row["published"]
     graph = metrics.Graph(pub.get("metrics", []))

@@ -1,6 +1,7 @@
 """画像性能基准。计划模式只构造 SQL。实测沿用来源审批和版本检查，禁止把基准结果写进学习快照。"""
 
 import math
+from itertools import batched
 from time import perf_counter
 
 import sqlalchemy as sa
@@ -40,8 +41,8 @@ def plan(scales, widths):
             for width in widths:
                 table = sa.table("sc_profile_fixture", *(sa.column("c" + str(i), sa.Integer) for i in range(width)))
                 budget = profile_policy.budget(size, width)
-                for key in table.c.keys():
-                    stmt = statement(table, key, True, db, budget)
+                for batch in batched(table.c.keys(), 8):
+                    stmt = profile_policy.batched_query(table, dict.fromkeys(batch, True), db, budget.target)
                     stmt.compile(dialect=dialect)
                 cases.append(dict(engine=db, compile_as=dialect.name, rows=size, columns=width, method=budget.mode, target=budget.target, executed=False, observed_rows=None, scan_rows=None, p95_ms=None, failure_rate=None))
     return cases

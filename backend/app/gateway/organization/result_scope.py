@@ -161,10 +161,13 @@ async def _check_history(thread_id, uid, *, run_id, required, export):
                     raise denied()
                 await delivery.check(db, aid, Blueprint.model_validate(item["body"]), studio["month"])
             skill = saved.pop("selected_skill", None)
+            skill_names = set(saved.pop("used_skills", []))
             if skill:
+                skill_names.add(skill)
+            if skill_names:
                 from app.gateway.dispatching.runtime import enabled_skills
 
-                if not config.database_capabilities.skill_guidance or skill not in (config.skills or ()):
+                if not config.database_capabilities.skill_guidance or not skill_names <= set(config.skills or ()):
                     raise denied()
                 owner = getattr(config, "_assigned_owner_id", None) or str(uid)
                 if owner not in available:
@@ -172,7 +175,7 @@ async def _check_history(thread_id, uid, *, run_id, required, export):
                     if viewer is None or viewer.disabled:
                         raise denied()
                     available[owner] = await asyncio.to_thread(enabled_skills, owner, viewer)
-                if skill not in available[owner]:
+                if not skill_names <= set(available[owner]):
                     raise denied()
             if not cache[aid] or cache[aid] != saved:
                 raise denied()
@@ -180,24 +183,30 @@ async def _check_history(thread_id, uid, *, run_id, required, export):
             await audit(db, "导出授权通过", run_id or thread_id, actor_id=uid, account=str(uid), app_ids=sorted(used_apps), source_ids=sorted(used_sources), source_history_complete=complete)
 
 
-async def record_sources(db, run_id, uid, aid, sources):
+async def record_sources(db, run_id, uid, aid, sources, *, reference=None, skill=None, position=None, skills=()):
     """在成功查询的审计事务内登记来源。运行编号来自网关，来源取自执行计划。"""
     # 先写入审计记录后再调用本函数，SQLite 此时已持有写锁。PostgreSQL 按运行行串行合并并发取数。
     where = sa.and_(results.c.run_id == run_id, results.c.user_id == str(uid))
-    row = (await db.execute(sa.select(results.c.app_id, results.c.scope).where(where).with_for_update())).first()
+    row = (await db.execute(sa.select(results.c.app_id, results.c.agent, results.c.scope).where(where).with_for_update())).first()
     if not row:
         raise denied()
     root = row.scope
-    binding = next((b for b in root.get("bindings", []) if b["app_id"] == aid), None)
-    snapshot = root if row.app_id == aid else binding["scope"] if binding else None
-    if not snapshot or "used_sources" not in snapshot:
+    entries = [dict(app_id=row.app_id, agent=row.agent, scope=root), *root.get("bindings", [])]
+    # 同一应用的不同智能体或技能各自记录来源。身份不明确时停止交付。
+    if position is not None:
+        entries = entries[position : position + 1] if position >= 0 else []
+    candidates = [e["scope"] for e in entries if e["app_id"] == aid and (reference is None or e["agent"] == reference) and (skill is None or e["scope"].get("selected_skill") == skill)]
+    if len(candidates) != 1 or "used_sources" not in candidates[0]:
         raise denied()
+    snapshot = candidates[0]
     used = {tuple(pair) for pair in snapshot["used_sources"]}
     for app_id, source_id in sources:
         if not source_id or (app_id != aid and "linked/" + app_id not in snapshot["sources"]):
             raise denied()
         used.add((app_id, source_id))
     snapshot["used_sources"] = sorted(used)
+    if skills:
+        snapshot["used_skills"] = sorted(set(snapshot.get("used_skills", ())).union(skills))
     await db.execute(results.update().where(where).values(scope=root))
 
 

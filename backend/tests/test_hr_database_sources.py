@@ -335,27 +335,23 @@ async def test_same_department_code_can_be_resolved_by_scope_checked_id(hr_data)
     async with sessions.begin() as session:
         legal = await session.scalar(select(OrganizationUnitRow.company_id).where(OrganizationUnitRow.id == company_ids["61003"]))
         await session.execute(insert(OrganizationUnitRow).values(id=empty_department, kind="department", code="HR", set_id="S02", company_id=legal, parent_id=company_ids["61003"], name="第二人力部", active=True))
-
-    async def read(user, action, **options):
-        return await query_hr_database(user, [SYSTEM], HRDatabaseQuery(action=action, **options))
-
         await session.execute(insert(department_details).values(unit_id=empty_department))
 
-    assert (await read(branch, "departments"))["total"] == 1
-    assert "error" in await read(branch, "people", department_unit_id=empty_department)
+    async def read(user, **options):
+        return await query_hr_database(user, [SYSTEM], HRDatabaseQuery(action="departments", **options))
+
+    assert (await read(branch))["total"] == 1
+    assert "error" in await read(branch, department_unit_id=empty_department)
     await save_account_grants(branch, AccountGrants(grants=[CompanyGrant(company_unit_id=company_ids["61003"]), CompanyGrant(company_unit_id=empty_department)]))
-    directory = await read(branch, "departments")
-    assert directory["total"] == 2
-    assert "department_unit_id" in (await read(branch, "headcount", department_code="HR"))["error"]
-    assert (await read(branch, "headcount", department_unit_id=empty_department, as_of="2026-12-11"))["summary"]["headcount"] == 0
-    original = next(row["department_unit_id"] for row in directory["rows"] if row["department_unit_id"] != empty_department)
-    assert (await read(branch, "headcount", department_unit_id=original, as_of="2026-12-11"))["summary"]["headcount"] == 1
-    outside = (await read(str(users["admin"].id), "departments", company_code="61004"))["rows"][0]
-    assert "error" in await read(branch, "people", department_unit_id=outside["department_unit_id"])
+    assert (await read(branch))["total"] == 2
+    assert "department_unit_id" in (await read(branch, department_code="HR"))["error"]
+    assert (await read(branch, department_unit_id=empty_department))["total"] == 1
+    outside = (await read(str(users["admin"].id), company_code="61004"))["rows"][0]
+    assert "error" in await read(branch, department_unit_id=outside["department_unit_id"])
 
 
 @pytest.mark.asyncio
-async def test_directory_people_movement_and_revocation_share_scope(hr_data):
+async def test_directory_and_revocation_share_scope(hr_data):
     users, company_ids, _ = hr_data
     group, branch, ungranted = (str(users[key].id) for key in ("admin", "branch", "ungranted"))
 
@@ -367,74 +363,11 @@ async def test_directory_people_movement_and_revocation_share_scope(hr_data):
     assert (await read(group, "companies", company_code="61003", include_subcompanies=True))["total"] == 2
     assert (await read(branch, "departments", company_code="61004"))["error"]
     assert (await read(group, "departments", department_code="HR"))["error"]
-    assert (await read(ungranted, "headcount"))["error"]
-
-    detail = await read(branch, "people", as_of="2026-12-11")
-    assert [row["psnname"] for row in detail["rows"]] == ["甲"]
-    row = detail["rows"][0]
-    assert len(row) == 29
-    assert list(row) == list(personnel_records.c.keys())
-    assert row["birthdate"] == date(1990, 1, 1)
-    assert row["un2name"] is None
-    assert row["department_unit_id"] == company_ids["61003"] and row["company_unit_id"] != row["department_unit_id"]
-    assert (await read(branch, "people", company_code="62001", as_of="2026-12-11"))["error"]
-    assert (await read(branch, "headcount", as_of="2026-08-30"))["summary"] == {"headcount": 3}
-    summary = await read(group, "headcount", group_by="company", as_of="2026-12-11")
-    assert summary["summary"] == {"headcount": 2}
-    assert [(row["code"], row["headcount"]) for row in summary["rows"]] == [("61001", 0), ("61003", 1), ("61004", 1)]
-    movement = await read(branch, "movement", start_date="2026-09-01", end_date="2026-09-30")
-    assert movement["summary"] == {"hires": 0, "departures": 1}
-
+    assert (await read(ungranted, "companies"))["error"]
     await save_account_grants(branch, AccountGrants(grants=[CompanyGrant(company_unit_id=company_ids["61004"])]))
-    assert [row["psnname"] for row in (await read(branch, "people", as_of="2026-12-11"))["rows"]] == ["下级人员"]
+    assert [row["code"] for row in (await read(branch, "companies"))["rows"]] == ["61004"]
     await save_account_grants(branch, AccountGrants(grants=[]))
     assert (await read(branch, "companies"))["error"]
-
-
-@pytest.mark.asyncio
-async def test_generic_statistics_keep_current_assignment_and_company_scope(hr_data):
-    users, _, _ = hr_data
-    group, branch, ungranted = (str(users[key].id) for key in ("admin", "branch", "ungranted"))
-
-    async def read(user, action="headcount", **options):
-        query = HRDatabaseQuery(action=action, as_of=None if action in {"movement", "schema"} else "2026-12-11", **options)
-        return await query_hr_database(user, [SYSTEM], query)
-
-    education = {"field": "education", "op": "in", "value": ["研究生", "本科"]}
-    schema = await read(branch, "schema")
-    fields = {field["name"]: field for field in schema["fields"]}
-    assert fields["education"]["label"] == "最高学历"
-    assert fields["birthdate"]["type"] == "date"
-    assert "gte" in fields["birthdate"]["operators"]
-    assert (await read(ungranted, "schema"))["error"]
-
-    scoped = await read(branch, group_by=["education", "sex"], filters=[education])
-    assert scoped["summary"] == {"headcount": 1}
-    assert scoped["rows"] == [{"education": "研究生", "sex": "女", "headcount": 1}]
-
-    subsequent_group = await read(group, group_by=["education", "sex"], filters=[education], limit=1, offset=1)
-    assert subsequent_group["summary"] == {"headcount": 2}
-    assert subsequent_group["total"] == 2
-    assert subsequent_group["rows"] == scoped["rows"]
-
-    filters = [
-        {"field": "birthdate", "op": "gte", "value": "1990-01-01"},
-        {"field": "isjw", "value": 0},
-        {"field": "school", "op": "is_null"},
-        {"field": "company_code", "value": "61004"},
-    ]
-    assert (await read(branch, filters=filters))["summary"] == {"headcount": 0}
-    assert (await read(branch, company_code="61004", filters=filters))["error"]
-    assert (await read(group, "people", filters=filters))["rows"][0]["psncode"] == "B"
-    assert (await read(group, group_by=["school"], filters=filters))["rows"] == [{"school": None, "headcount": 1}]
-    assert (await read(group, group_by="company", filters=filters))["rows"][-1]["headcount"] == 1
-    assert (await read(branch, filters=[{"field": "psnname", "op": "contains", "value": "%"}]))["summary"] == {"headcount": 0}
-    assert (await read(branch, group_by=["unpublished_field"]))["error"]
-    assert (await read(branch, filters=[{"field": "isjw", "value": "0"}]))["error"]
-    assert (await read(branch, filters=[{"field": "birthdate", "value": "2026-02-30"}]))["error"]
-    assert (await read(branch, filters=[{"field": "birthdate", "op": "contains", "value": "1990"}]))["error"]
-    movement = await read(branch, "movement", group_by=["education"], start_date="2026-09-01", end_date="2026-09-30")
-    assert movement["rows"] == [{"education": "研究生", "hires": 0, "departures": 1}]
 
 
 @pytest.mark.asyncio
@@ -456,17 +389,23 @@ async def test_system_query_selects_latest_primary_record_at_cutoff(hr_data):
         )
 
     actor = str(users["branch"].id)
-    grouped = await query_hr_database(actor, [SYSTEM], HRDatabaseQuery(action="headcount", group_by=["education"], as_of=as_of))
-    assert grouped["summary"] == {"headcount": 1}
-    assert grouped["rows"] == [{"education": "大专", "headcount": 1}]
-    details = await query_hr_database(actor, [SYSTEM], HRDatabaseQuery(action="people", as_of=as_of))
-    assert [(row["psncode"], row["education"]) for row in details["rows"]] == [("A", "大专")]
+    req = HRDatabaseQuery(action="departments")
+    _, departments = database_query._directories(
+        database.ORGANIZATION_UNITS,
+        database.ORGANIZATION_UNITS.c.kind == "company",
+        req,
+        department_scope=database.ORGANIZATION_UNITS.c.id.in_(select(database_query._authorized_departments(actor, req).subquery().c.id)),
+    )
+    selected = database_query.scoped_assignments(personnel_records, departments, as_of=as_of)
+    async with sessions() as session:
+        rows = await session.execute(select(personnel_records.c.psncode, personnel_records.c.education).where(personnel_records.c.record_id.in_(selected)))
+        assert rows.all() == [("A", "大专")]
 
 
 @pytest.mark.asyncio
 async def test_timeout_reports_the_query_failure_reason(monkeypatch):
     monkeypatch.setattr(database_query, "_read", AsyncMock(side_effect=TimeoutError))
-    result = await query_hr_database("account", [SYSTEM], HRDatabaseQuery(action="headcount", group_by=["sex"]))
+    result = await query_hr_database("account", [SYSTEM], HRDatabaseQuery(action="departments", department_code="HR"))
     assert result == {"error": "本次数据库查询超时（20 秒）", "error_code": "query_timeout"}
 
 
@@ -563,7 +502,7 @@ async def test_hr_paging_counts_short_pages_and_empty_offsets(hr_data):
 @pytest.mark.parametrize("options", [{"search": "张三"}, {"company_code": " "}, {"department_code": ""}, {"start_date": "2026-01-01"}])
 def test_statistics_reject_conditions_that_would_be_ignored(options):
     with pytest.raises(ValueError):
-        HRDatabaseQuery(action="headcount", **options)
+        HRDatabaseQuery(action="metric", metrics=["人数"], **options)
 
 
 @pytest.mark.asyncio
@@ -625,63 +564,31 @@ async def test_external_credentials_are_encrypted_and_query_requires_binding(hr_
 
 
 @pytest.mark.asyncio
-async def test_hr_profile_is_scoped_deduplicated_and_aggregate_only(hr_data):
-    users, company_ids, _ = hr_data
-
-    async def read(key, **opts):
-        return await query_hr_database(str(users[key].id), [SYSTEM], HRDatabaseQuery(action="profile", as_of="2026-12-11", **opts))
-
-    assert "error" in await read("ungranted")
-    assert "error" in await read("branch", company_code="61004")
-    data = await read("branch")
-    assert data["summary"] == {"headcount": 1}
-    assert "rows" not in data
-    profile = data["profile"]
-    assert profile["companies"] == profile["departments"] == profile["names"] == 1
-    assert profile["groups"]["sex"] == [["女", 1]]
-    assert profile["groups"]["un2name"] == [["未填报", 1]]
-    assert profile["groups"]["age"] == [["35–44 岁", 1]]
-    assert "甲" not in str(profile) and company_ids["61003"] not in str(profile)
-    assert "1990-01-01" not in str(profile)
-    assert (await read("admin"))["summary"] == {"headcount": 2}
-    assert (await read("branch", filters=[{"field": "sex", "value": "男"}]))["summary"] == {"headcount": 0}
-
-
-@pytest.mark.asyncio
 async def test_business_scope_salary_and_employee_binding(hr_data):
+    from app.gateway.data_sources.access import business_access
     from app.gateway.organization.accounts import EmployeeAssignment, bind_employee
     from deerflow.persistence.organization.business import user_business_roles
-    from deerflow.persistence.organization.payroll import payroll_records, simulate_salary
 
     users, companies, sessions = hr_data
     branch = str(users["branch"].id)
     other = str(users["ungranted"].id)
 
-    async def report(**args):
-        return await query_hr_database(branch, [SYSTEM], HRDatabaseQuery(action="payroll", **args))
-
-    assert "error" in await report()
     async with sessions.begin() as session:
+        assert not await business_access(session, branch, payroll=True)
         await session.execute(user_business_roles.insert().values(user_id=branch, role_id="payroll"))
-        for rid in (1, 2, 3):
-            await session.execute(payroll_records.insert(), [dict(zip(payroll_records.c.keys(), x, strict=True)) for x in simulate_salary(rid, "主管")])
-        # 第二个账号可以绑定同一员工，但不能继承首个账号的薪酬角色。
+        assert await business_access(session, branch, payroll=True)
+        # 同一任职记录可以绑定两个账号。业务角色仍各自独立。
         await bind_employee(session, other, EmployeeAssignment(company_id=companies["61003"], record_id=1, role_ids=["hr"], app_ids=["hr"]))
         with pytest.raises(ValueError):
             await bind_employee(session, other, EmployeeAssignment(company_id=companies["61003"], record_id=3, role_ids=["hr"]))
-    assert "error" in await query_hr_database(other, [SYSTEM], HRDatabaseQuery(action="payroll"))
-    assert (await report())["totals"]["records"] == 13
-    assert "error" in await report(company_code="62001")
-    await save_account_grants(branch, AccountGrants(grants=[CompanyGrant(company_unit_id=companies["61003"], include_descendants=True)]))
-    assert (await report())["totals"]["records"] == 26
-    async with sessions.begin() as session:
+        assert not await business_access(session, other, payroll=True)
         await session.execute(user_business_roles.delete().where(user_business_roles.c.role_id == "payroll"))
-    assert "error" in await report()
+        assert not await business_access(session, branch, payroll=True)
 
 
 @pytest.mark.asyncio
 async def test_existing_accounts_pending_employee(hr_data):
-    from app.gateway.data_sources.payroll import business_access
+    from app.gateway.data_sources.access import business_access
     from app.gateway.organization.accounts import directory
     from deerflow.persistence.organization.business import employee_accounts, user_business_roles
 
@@ -697,104 +604,6 @@ async def test_existing_accounts_pending_employee(hr_data):
         info = await directory(session)
         assert info["accounts"][branch]["record_id"] is None
         assert info["accounts"][branch]["role_ids"]
-
-
-@pytest.mark.asyncio
-async def test_personal_followups_use_current_binding_and_never_search_by_name(hr_data):
-    users, _, sf = hr_data
-    uid = str(users["branch"].id)
-    async with sf.begin() as db:
-        await db.execute(
-            personnel_records.update()
-            .where(personnel_records.c.psncode == "A")
-            .values(
-                postname="数据产品经理",
-                jobname="部门主管",
-                degree="硕士",
-                school="甲大学",
-                major="信息管理",
-                joinworkdate=date(2020, 3, 1),
-                jobadress="北京",
-                statename="在岗职工",
-                political="不应出现在概览",
-            )
-        )
-
-    async def read(q):
-        return await query_hr_database(uid, [SYSTEM], q)
-
-    for fields in (["education", "age"], ["age", "education"], ["service_years", "jobname"]):
-        answer = await read(HRDatabaseQuery(action="my_profile", profile_fields=fields))
-        assert list(answer["fields"]) == fields
-        if "education" in fields:
-            assert answer["fields"]["education"] == "研究生"
-        assert "出生日期" not in str(answer) and "1990-01-01" not in str(answer) and "甲大学" not in str(answer)
-    for invalid in ([], ["age", "age"], ["birthdate"], ["psncode"], ["pay"]):
-        with pytest.raises(ValueError):
-            HRDatabaseQuery(action="my_profile", profile_fields=invalid)
-    async with sf.begin() as db:
-        await db.execute(delete(organization_user_grants).where(organization_user_grants.c.user_id == uid))
-    denied = await read(HRDatabaseQuery(action="my_profile", profile_fields=["education"]))
-    assert "error" in denied and "fields" not in denied
-
-
-@pytest.mark.asyncio
-async def test_personal_tool_rejects_target_override_and_stale_binding(hr_data):
-    from deerflow.persistence.organization.business import user_business_roles
-
-    users, _, sf = hr_data
-    uid = str(users["branch"].id)
-    q = HRDatabaseQuery(action="my_profile", profile_fields=["education"])
-    for override in ({"company_code": "61004"}, {"search": "甲"}, {"user_id": "other"}, {"filters": [{"field": "psncode", "op": "eq", "value": "B"}]}, {"as_of": date(2025, 1, 1)}):
-        with pytest.raises(ValueError):
-            HRDatabaseQuery(action="my_profile", profile_fields=["education"], **override)
-    assert "error" in await query_hr_database(uid, [], q)
-    assert "error" in await query_hr_database(str(users["ungranted"].id), [SYSTEM], q)
-    assert "error" not in await query_hr_database(uid, [SYSTEM], q)
-    async with sf.begin() as db:
-        await db.execute(delete(user_business_roles).where(user_business_roles.c.user_id == uid))
-    assert "error" in await query_hr_database(uid, [SYSTEM], q)
-    async with sf.begin() as db:
-        await db.execute(insert(user_business_roles).values(user_id=uid, role_id="hr"))
-        a = dict((await db.execute(select(personnel_records).where(personnel_records.c.psncode == "A"))).mappings().one())
-        a.pop("record_id")
-        await db.execute(insert(personnel_records).values(**{**a, "begindate": date(2026, 2, 1), "effstatus": "无效"}))
-    assert "error" in await query_hr_database(uid, [SYSTEM], q)
-
-
-@pytest.mark.asyncio
-async def test_personal_query_matches_exact_employee_and_authorized_month(hr_data):
-    """同名员工不能串档，薪资按本人任职记录和月份定位，撤销角色后下一次查询立即拒绝。"""
-    from deerflow.persistence.organization.business import user_business_roles
-    from deerflow.persistence.organization.payroll import payroll_records, simulate_salary
-
-    users, _, sf = hr_data
-    uid = str(users["branch"].id)
-    async with sf.begin() as db:
-        left = dict((await db.execute(select(personnel_records).where(personnel_records.c.psncode == "A"))).mappings().one())
-        other = {**left, "record_id": 101, "psncode": "OTHER", "education": "其他员工的学历"}
-        await db.execute(insert(personnel_records).values(**other))
-        await db.execute(insert(user_business_roles).values(user_id=uid, role_id="payroll"))
-        payments = []
-        for key in (left["record_id"], 101):
-            for entry in simulate_salary(key, "主管"):
-                payments.append(dict(zip(payroll_records.c.keys(), entry, strict=True)))
-        await db.execute(insert(payroll_records), payments)
-
-    async def read(q):
-        return await query_hr_database(uid, [SYSTEM], q)
-
-    record = await read(HRDatabaseQuery(action="my_profile", profile_fields=["education"]))
-    assert record["fields"] == {"education": "研究生"}
-    assert "其他员工的学历" not in str(record)
-    q = HRDatabaseQuery(action="my_profile", month=202612)
-    own = (await read(q))["items"]
-    assert {item["pay_kind"]: item["net"] for item in own} == {"regular": payments[11]["net"], "bonus": payments[12]["net"]}
-    assert [item["pay_kind"] for item in (await read(HRDatabaseQuery(action="my_profile", month=202611)))["items"]] == ["regular"]
-    assert "section" not in hr_tool.args and "month" not in hr_tool.args
-    async with sf.begin() as db:
-        await db.execute(delete(user_business_roles).where(user_business_roles.c.role_id == "payroll", user_business_roles.c.user_id == uid))
-    assert "薪资" in (await read(q))["error"]
 
 
 @pytest.mark.asyncio

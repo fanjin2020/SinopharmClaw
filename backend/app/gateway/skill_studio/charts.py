@@ -163,3 +163,28 @@ def image(spec):
     img.save(result, format="PNG", dpi=(300, 300))
     result.seek(0)
     return result
+
+
+def from_evidence(body, batches):
+    """证据编号用来限制导出的图表，只允许采用正文确认引用的证据。"""
+    from types import SimpleNamespace
+
+    lines = {line.strip() for line in body.splitlines()}
+    result = []
+    for batch in batches:
+        kind = batch.get("chart")
+        if kind not in ("trend", "bar", "pie"):
+            continue
+        values = batch.get("values", [])
+        cells = []
+        steps = {}
+        for value, line in zip(values, batch["evidence"]["lines"], strict=True):
+            if line not in lines:
+                continue
+            label = value["metric"]
+            steps.setdefault(label, SimpleNamespace(asset_id=label, chart=kind))
+            cells.append(dict(value, asset_id=label, label=label))
+        result.extend(specs(SimpleNamespace(steps=steps.values()), cells))
+        if len(result) >= 6:
+            break
+    return result[:6]

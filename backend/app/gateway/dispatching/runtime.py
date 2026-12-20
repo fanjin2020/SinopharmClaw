@@ -17,7 +17,7 @@ from app.gateway.applications.catalog import fresh_enough
 from app.gateway.applications.runtime import SALARY, _policy, _visible
 from app.gateway.authz import _route_authz_context
 from app.gateway.data_sources import database
-from app.gateway.data_sources.payroll import business_access
+from app.gateway.data_sources.access import business_access
 from app.gateway.dispatching import engine, manager
 from app.gateway.organization.result_scope import digest
 from deerflow.authz.skill_filter import filter_available_skills_by_authorization, resolve_skill_authorization, skill_activation_allowed

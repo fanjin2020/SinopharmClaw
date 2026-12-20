@@ -1,24 +1,18 @@
 """本人档案使用原始用户问题和已授权读取器，不能把旧回复当作新授权。"""
 
-from datetime import date
 from unittest.mock import AsyncMock, Mock
 
 import pytest
 from langchain.agents.middleware.types import ModelRequest, ModelResponse
 from langchain_core.messages import AIMessage, HumanMessage
 
-from app.gateway.data_sources.employee_profile import completed_years
 from deerflow.config.database_capabilities import DatabaseCapabilities
-from deerflow.tools.hr_database import HRDatabaseHistoryMiddleware, query_hr_database
-
-TODAY = date(2026, 12, 13)
+from deerflow.tools.hr_database import HRDatabaseHistoryMiddleware, HRDatabaseQuery, query_hr_database
 
 
-def test_anniversary():
-    assert completed_years(date(2020, 12, 14), TODAY) == 5
-    assert completed_years(date(2020, 12, 13), TODAY) == 6
-    assert completed_years(date(2027, 1, 1), TODAY) is None
-    assert completed_years(None, TODAY) is None
+def test_legacy_personal_read_is_unavailable():
+    with pytest.raises(ValueError):
+        HRDatabaseQuery(action="my_profile")
 
 
 def req(q, *, tools=True):

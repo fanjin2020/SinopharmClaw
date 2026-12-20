@@ -2,13 +2,20 @@ import { throwGatewayApiError } from "@/core/api/errors";
 import { fetch } from "@/core/api/fetcher";
 import { getBackendBaseURL } from "@/core/config";
 
-async function send(path: string, body?: unknown, signal?: AbortSignal) {
+async function send(
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+  timeoutMs = 30_000,
+) {
+  const deadline = AbortSignal.timeout(timeoutMs);
+  const requestSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
   const result = await fetch(
     getBackendBaseURL() + "/api/v1/skill-studio" + path,
     {
       method: body === undefined ? "GET" : "POST",
       cache: "no-store",
-      ...(signal ? { signal } : {}),
+      signal: requestSignal,
       ...(body === undefined
         ? {}
         : {
@@ -29,18 +36,59 @@ export async function api<T>(
   return (await send(path, body, signal)).json() as Promise<T>;
 }
 
+function reportFilename(
+  header: string | null,
+  fallback: string,
+  format: string,
+) {
+  const encoded = header?.match(/(?:^|;)\s*filename\*=UTF-8''([^;]+)/i)?.[1];
+  const plain = header?.match(/(?:^|;)\s*filename=(?:"([^"]+)"|([^;]+))/i);
+  let name = (plain?.[1] ?? plain?.[2] ?? "").trim();
+  if (encoded) {
+    try {
+      name = decodeURIComponent(encoded);
+    } catch {
+      // 非法编码时使用合法的普通文件名。
+    }
+  }
+  if (
+    name.length > 0 &&
+    name.length <= 160 &&
+    !Array.from(name).some((char) => {
+      const code = char.charCodeAt(0);
+      return code < 32 || code === 127 || '<>:"/\\|?*'.includes(char);
+    }) &&
+    name.toLowerCase().endsWith("." + format.toLowerCase())
+  ) {
+    return name;
+  }
+  return fallback;
+}
+
 export async function download(
   path: string,
   trial: Trial,
   proof: string,
   format: string,
+  signal?: AbortSignal,
 ) {
   // 导出只提交查询条件与回执，服务端复查当前账号，不接收页面拼装的正文。
-  const file = await send(path + "/download", { trial, proof, format });
-  const url = URL.createObjectURL(await file.blob());
+  const file = await send(
+    path + "/download",
+    { trial, proof, format },
+    signal,
+    90_000,
+  );
+  const blob = await file.blob();
+  if (!blob.size) throw new Error("报告文件为空，请重新生成。");
+  const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `业务报告-` + trial.month + "." + format;
+  a.download = reportFilename(
+    file.headers.get("Content-Disposition"),
+    "业务报告-" + trial.month + "." + format,
+    format,
+  );
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }

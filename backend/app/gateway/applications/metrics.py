@@ -187,6 +187,8 @@ def validate(pub, items, system):
                 raise ValueError("工资单需经 record_id 关联人员任职记录")
             if m.field not in MONEY or m.time_key != "pay_month" or m.time_mode not in ("自动", "年月"):
                 raise ValueError("薪酬指标需选择金额及工资月份")
+            if m.operation not in ("合计", "平均值", "记录数", "非空数"):
+                raise ValueError("薪酬指标不允许通过金额最值或去重数披露工资")
             if any(c.field != "pay_kind" or c.op != "=" or c.value not in ("regular", "bonus") for c in m.filters):
                 raise ValueError("薪酬仅允许按常规工资或年终奖筛选")
     return [m.model_dump() for m in graph.items.values()]

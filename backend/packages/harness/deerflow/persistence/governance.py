@@ -12,6 +12,11 @@ def now():
     return datetime.now(UTC)
 
 
+def as_utc(value: datetime) -> datetime:
+    """SQLite 无时区的持久化时间按 UTC 解释，其他时间保留其所代表的时刻。"""
+    return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+
+
 def identity():
     return sa.Column("id", sa.String(36), primary_key=True, default=lambda: str(uuid4()))
 

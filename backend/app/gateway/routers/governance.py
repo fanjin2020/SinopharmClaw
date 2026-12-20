@@ -76,7 +76,7 @@ async def effective(user_id: UUID, request: Request, repo: SQLiteUserRepository 
                 if not manager:
                     # 显示经逐跳表授权与列用途过滤的结果。不为解释权限而执行任何业务查询。
                     from app.gateway.applications import catalog, runtime
-                    from app.gateway.data_sources.payroll import business_access
+                    from app.gateway.data_sources.access import business_access
 
                     _, _, sources = await runtime._policy(db, uid, aid)
                     # 按应用只复核一次人事、薪酬角色，不随字段数量重复查库。

@@ -7,7 +7,7 @@ from decimal import Decimal
 import sqlalchemy as sa
 
 from app.gateway.applications import catalog, metrics, periods
-from app.gateway.data_sources.payroll import business_access
+from app.gateway.data_sources.access import business_access
 from deerflow.persistence.organization.model import OrganizationUnitRow as Unit
 
 
@@ -80,7 +80,7 @@ def shape(rest):
     return monthly, group
 
 
-def build(row, names, period, *, fixed_group=None):
+def build(row, names, period, *, fixed_group=None, fixed_monthly=False):
     pub = row["published"]
     graph = metrics.Graph(pub["metrics"])
     required = tuple(dict.fromkeys(k for name in names for k in graph.leaves(name)))
@@ -96,7 +96,7 @@ def build(row, names, period, *, fixed_group=None):
             raise ValueError("比较单位与已发布指标不一致")
         threshold = (LIMITS.get(op, op), Decimal(num) * (weight[unit] if unit in weight and expected == "元" else 1))
         residual = residual[: match.start()] + " " + residual[match.end() :]
-    monthly, group = shape(residual) if fixed_group is None else (False, fixed_group)
+    monthly, group = shape(residual) if fixed_group is None else (fixed_monthly, fixed_group)
     if monthly and not period.start:
         raise ValueError("按月分析请提供年度、季度或月份区间")
     count = len(required) * (period.length if monthly else 1) * (2 if period.comparison else 1)
@@ -129,6 +129,8 @@ def build(row, names, period, *, fixed_group=None):
         uses.extend((m.table, c.field, "aggregate") for c in m.filters)
         if dims[name]:
             t, k, edge = dims[name]
+            if pub["tables"][t]["fields"][k].get("sensitive"):
+                raise PermissionError("敏感字段不能作为报告分组")
             if t not in row["permissions"]:
                 raise PermissionError
             if edge and row["config"].get("connection") == "system-hr":
@@ -190,17 +192,30 @@ async def choose(db, uid, text, sources, scope, resolve, rank, only=None):
         return {"answer": str(exc) if type(exc) is ValueError else "请重新核验已发布的指标口径。"}
 
 
-async def authorized(db, uid, row, names, period, limited, *, group=None):
+async def authorized(db, uid, row, names, period, limited, *, group=None, monthly=False):
     """结构化计划和自然语言计划共用同一套表、字段及公司匹配检查。"""
     if not limited or not row["permissions"] or not catalog.fresh_enough(row):
         raise PermissionError
-    plan, tables = build(row, names, period, fixed_group=group)
+    plan, tables = build(row, names, period, fixed_group=group, fixed_monthly=monthly)
     if row["config"].get("connection") == "system-hr":
+        if "payroll_records" in tables:
+            graph = metrics.Graph(row["published"]["metrics"])
+            if any(graph.items[name].table == "payroll_records" and graph.items[name].operation not in ("合计", "平均值", "记录数", "非空数") for name in plan.required):
+                raise PermissionError("系统薪酬不允许按个人极值或金额去重披露")
+            # 工资披露以完整获准的法人和独立月份为单位，禁止同时发布可相减的跨组小计。
+            if row.get("_partial_companies", set()).intersection(limited):
+                raise PermissionError("当前部门范围不满足薪酬披露条件")
+            if len(limited) > 1 and plan.group != "公司":
+                raise ValueError("多公司薪酬查询须按公司分组")
+            if not period.start or period.length > 1 and not plan.monthly:
+                raise ValueError("薪酬请指定月份，多月请按月查询")
         for table in ("payroll_records", "personnel_records"):
             if table in tables and not await business_access(db, uid, payroll=table == "payroll_records"):
                 raise PermissionError
     if any(row["published"]["tables"][t]["mode"] == "code" for t in tables):
-        conflict = sa.select(Unit.code).where(Unit.kind == "company", Unit.active.is_(True), Unit.code.in_(list(limited.values()))).group_by(Unit.code).having(sa.func.count() > 1).limit(1)
+        from .sql_bounds import in_batches
+
+        conflict = sa.select(Unit.code).where(Unit.kind == "company", Unit.active.is_(True), in_batches(Unit.code, limited.values())).group_by(Unit.code).having(sa.func.count() > 1).limit(1)
         if await db.scalar(conflict) is not None:
             return {"deny": "公司编码重复，无法安全匹配数据。"}
     return row, plan, limited

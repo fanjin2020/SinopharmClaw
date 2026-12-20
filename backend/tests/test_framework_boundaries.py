@@ -1,7 +1,7 @@
 """框架可以拒绝不安全的交付，但不能代替模型编写业务答案。"""
 
 import json
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from langchain.agents.middleware.types import ModelRequest, ModelResponse
@@ -52,16 +52,15 @@ async def test_no_aggregate_shortcut_or_implicit_answer():
 )
 def test_inconsistent_periods(params):
     with pytest.raises(ValidationError):
-        HRDatabaseQuery(action="movement", **params)
+        HRDatabaseQuery(action="metric", **params)
 
 
 @pytest.mark.asyncio
 async def test_revalidate_before_io(monkeypatch):
-    day = "2026-06-01"
-    valid = HRDatabaseQuery(action="movement", start_date=day, end_date=day)
+    valid = HRDatabaseQuery(action="departments")
     forbidden = AsyncMock(side_effect=AssertionError("无效条件不应进入数据层"))
     monkeypatch.setattr(query, "list_database_sources", forbidden)
-    invalid = valid.model_copy(update={"as_of": valid.end_date})
+    invalid = valid.model_copy(update={"action": "movement"})
     assert "error" in await query.query_hr_database("u", ["s"], invalid)
     forbidden.assert_not_awaited()
 
@@ -137,7 +136,7 @@ async def test_only_a_bound_skill_can_plan_a_tool_call(manual):
     question = request("统计公司人数")
     if manual:
         question.messages[-1].additional_kwargs["skill_references"] = ["approved"]
-    call = AIMessage(content="", tool_calls=[{"name": "query_hr_database", "args": {"action": "headcount"}, "id": "t1"}])
+    call = AIMessage(content="", tool_calls=[{"name": "query_hr_database", "args": {"action": "metric", "metrics": ["期末在职人数"]}, "id": "t1"}])
     handler = AsyncMock(return_value=ModelResponse(result=[call]))
     response = await HRDatabaseHistoryMiddleware(reader=reader, skill_documents={"approved": "已授权资料", "another": "不相关内容"}).awrap_model_call(question, handler)
     assert response.result[0].tool_calls == call.tool_calls
@@ -156,7 +155,7 @@ async def test_skill_preflight_never_executes_a_suggested_metric(monkeypatch):
     monkeypatch.setattr(runtime.database, "require_session_factory", lambda: factory)
     monkeypatch.setattr(runtime, "_choose", AsyncMock(return_value=({"id": "source"}, ("table", "value", None), {"c": "A"})))
     run = AsyncMock(side_effect=AssertionError("聊天预检不能执行试算"))
-    monkeypatch.setattr(runtime.execute, "query", run)
+    monkeypatch.setattr(runtime.analysis, "collect", run)
     assert await runtime.check_skill_access("u", "app", "统计金额", "data") == {"requires_skill": True}
     factory.return_value.__aenter__.return_value.scalar.assert_not_called()
     run.assert_not_awaited()
@@ -175,3 +174,37 @@ async def test_empty_skill_does_not_grant_access():
     model.assert_not_awaited()
     reader.application_route.assert_not_awaited()
     reader.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_bound_skill_can_proceed_after_read_only_preflight():
+    reader = AsyncMock()
+    reader.application_route = AsyncMock(return_value={"requires_skill": True})
+    reader.authorize_skills = Mock()
+    question = request("统计公司人数")
+    question.messages[-1].additional_kwargs["skill_references"] = ["approved"]
+    tool = AIMessage(content="", tool_calls=[{"name": "query_hr_database", "args": {"action": "metric", "metrics": ["期末在职人数"]}, "id": "current"}])
+    answer = await HRDatabaseHistoryMiddleware(reader=reader, skill_documents={"approved": "已核准取数说明"}).awrap_model_call(question, AsyncMock(return_value=ModelResponse(result=[tool])))
+    assert answer.result[0].tool_calls == tool.tool_calls
+    reader.authorize_skills.assert_called_once_with(["approved"])
+    reader.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_skill_metric_tool_keeps_injected_runtime_out_of_public_schema():
+    from langgraph.graph import START, MessagesState, StateGraph
+    from langgraph.prebuilt import ToolNode
+
+    from deerflow.constants import HR_DATABASE_READER_KEY
+
+    assert "runtime" not in query_hr_database.tool_call_schema.model_json_schema()["properties"]
+    reader = AsyncMock(return_value={"metadata_only": True})
+    graph = StateGraph(MessagesState, context_schema=dict)
+    graph.add_node("tool", ToolNode([query_hr_database]))
+    graph.add_edge(START, "tool")
+    call = AIMessage(content="", tool_calls=[{"name": "query_hr_database", "args": {"action": "metric", "metrics": ["核对"], "company_code": "61003"}, "id": "probe"}])
+    result = await graph.compile().ainvoke({"messages": [call]}, context={HR_DATABASE_READER_KEY: reader})
+    assert result["messages"][-1].status == "success"
+    reader.assert_awaited_once()
+    actual = reader.await_args.args[0]
+    assert actual.metrics == ["核对"] and actual.company_code == "61003"

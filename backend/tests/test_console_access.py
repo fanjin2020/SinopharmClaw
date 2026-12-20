@@ -30,7 +30,7 @@ async def test_role_requires_matching_application_and_revocation(hr_data):
         await business_roles.create_role(BusinessRole(name="错配", app_id=finance, payroll_access=True), repo)
     async with sf.begin() as db:
         from app.gateway.applications.runtime import _policy
-        from app.gateway.data_sources.payroll import business_access
+        from app.gateway.data_sources.access import business_access
         from deerflow.persistence.applications import app_users
 
         # 批量分配应用也会更新账号版本，模拟管理页读取最新版本后提交。

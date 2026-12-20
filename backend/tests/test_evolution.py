@@ -263,3 +263,30 @@ def test_training_labels_are_never_features():
     normal = experimental.compare(**options)
     assert [v for _, v in pair] == [1, 0]
     assert normal["target"] == "test/k2" and normal["features"] == pair[1][0]
+
+
+def test_semantic_neighbors_cross_alphabetical_pages():
+    from app.gateway.applications.learning_jobs import semantic_groups
+
+    names = ["a_total", *(f"m{i:03}" for i in range(260)), "z_total"]
+    vectors = {name: (1, 0) if name.endswith("total") else (0, 1) for name in names}
+    groups = semantic_groups(names, vectors)
+    assert any(set(names) == {"a_total", "z_total"} for _, names in groups)
+    assert sorted(k for _, names in groups for k in names) == names
+    assert all(len(names) <= 24 for _, names in groups)
+
+
+def test_profiles_share_bounded_scan_without_exporting_samples():
+    import sqlalchemy as sa
+    from sqlalchemy.dialects import mysql, oracle, postgresql
+
+    from app.gateway.applications import profile_policy
+
+    table = sa.table("sc_profile", sa.column("a"), sa.column("b"))
+    for name, dialect in [("postgresql", postgresql.dialect()), ("vastbase", postgresql.dialect()), ("oracle", oracle.dialect()), ("mysql", mysql.dialect()), ("dameng", oracle.dialect())]:
+        stmt = profile_policy.batched_query(table, {"a": True, "b": False}, name, 50_000)
+        sql = str(stmt.compile(dialect=dialect)).lower()
+        assert sql.count("from sc_profile") == 1 and len(stmt.selected_columns) == 17
+    assert profile_policy.restricted_field("employee_email", {"label": "联系渠道"})
+    assert profile_policy.restricted_field("custom", {"label": "身份证号"})
+    assert not profile_policy.restricted_field("serial_number", {"label": "业务流水号"})

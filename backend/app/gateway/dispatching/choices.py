@@ -7,16 +7,43 @@ from uuid import uuid4
 import sqlalchemy as sa
 from fastapi import HTTPException
 from pydantic import Field
+from sqlalchemy.dialects import postgresql, sqlite
 
 from app.enterprise.router_v3 import experimental, schemas
 from app.gateway.applications.contracts import Strict
 from app.gateway.data_sources import database
 from app.gateway.organization.result_scope import digest
 from deerflow.persistence.governance import now
-from deerflow.persistence.intelligence_router import choice_cards
+from deerflow.persistence.intelligence_router import choice_cards, choice_limits
 from deerflow.tools.dispatch_intent import classify
 
 from . import engine, manager, runtime
+
+REQUESTS_PER_MINUTE = 20
+ACTIVE_CARDS = 5
+CARD_TTL = 120
+
+
+def actor_key(uid):
+    return digest(["dispatch-choice", uid])
+
+
+def active_cards(key):
+    return sa.select(sa.func.count()).select_from(choice_cards).where(choice_cards.c.actor_key == key, choice_cards.c.expires_at > now(), choice_cards.c.binding != "")
+
+
+async def admit(db, key):
+    """使用共享数据库按账号串行计数，在计算业务候选前拒绝超配额请求。"""
+    minute = int(now().timestamp()) // 60
+    insert = (postgresql.insert if db.bind.dialect.name == "postgresql" else sqlite.insert)(choice_limits)
+    expired = choice_limits.c.window_start < minute
+    statement = insert.values(actor_key=key, window_start=minute, requests=1).on_conflict_do_update(
+        index_elements=[choice_limits.c.actor_key],
+        set_={"window_start": minute, "requests": sa.case((expired, 1), else_=choice_limits.c.requests + 1)},
+        where=sa.or_(expired, choice_limits.c.requests < REQUESTS_PER_MINUTE),
+    )
+    if (await db.execute(statement)).rowcount != 1:
+        raise HTTPException(429, "候选请求过于频繁，请稍后重试。", headers={"Retry-After": "60"})
 
 
 class Prompt(Strict):
@@ -53,6 +80,13 @@ async def offer(request, body, history_limit=None):
         cfg, active, revision = await manager.policy(db)
     if not (cfg.enabled and cfg.chat_choices and cfg.auto_skills and (body.reference or cfg.auto_agents)):
         return None
+    uid = str(request.state.user.id)
+    key = actor_key(uid)
+    async with sf.begin() as db:
+        await admit(db, key)
+        already_open = await db.scalar(active_cards(key)) >= ACTIVE_CARDS
+    if already_open:
+        return None
     # 预检不计入调度量、锚点命中或旁路数据，且不发起外部模型调用。
     agents = await runtime.catalog(request, body.reference, (text,))
     if any(a.joint_blocked or any(k in text for k in a.joints) for a in agents) or sum(len(a.skills) for a in agents) < (1 if active else 2):
@@ -64,13 +98,15 @@ async def offer(request, body, history_limit=None):
     choices = [(a, k) for a in agents for k in sorted(a.skills) if a.id + "/" + k in wanted and (choice.state != "skill_ambiguous" or a.id == choice.agent)]
     if not choices or len(choices) == 1 and choice.routing_tier != "bge":
         return None
-    uid = str(request.state.user.id)
     card = str(uuid4())
-    when = now()
     bound = binding(card, uid, body.thread, text, body.reference, revision, agents)
     async with sf.begin() as db:
-        await db.execute(choice_cards.insert().values(id=card, outcome="issued" if cfg.collect_signals else "", binding=bound, members=[[a.app, a.id, k] for a, k in choices], expires_at=when + timedelta(seconds=120)))
-    return dict(expires_in=120, items=[dict(agent=a.name, skill=k, title=a.skills[k][:100], token=f"{card}.{i}") for i, (a, k) in enumerate(choices)])
+        # 计算候选时不持锁。写入前锁定同一配额行并复核在途卡片数与策略。
+        updated = await db.execute(choice_limits.update().where(choice_limits.c.actor_key == key).values(requests=choice_limits.c.requests))
+        if updated.rowcount != 1 or (await manager.policy(db))[2] != revision or await db.scalar(active_cards(key)) >= ACTIVE_CARDS:
+            return None
+        await db.execute(choice_cards.insert().values(id=card, actor_key=key, outcome="issued" if cfg.collect_signals else "", binding=bound, members=[[a.app, a.id, k] for a, k in choices], expires_at=now() + timedelta(seconds=CARD_TTL)))
+    return dict(expires_in=CARD_TTL, items=[dict(agent=a.name, skill=k, title=a.skills[k][:100], token=f"{card}.{i}") for i, (a, k) in enumerate(choices)])
 
 
 async def consume(request, text, thread, reference, token, *, use_history=True):
@@ -84,10 +120,15 @@ async def consume(request, text, thread, reference, token, *, use_history=True):
         stale()
     sf = database.require_session_factory()
     uid = str(request.state.user.id)
+    owner = sa.or_(choice_cards.c.actor_key == actor_key(uid), choice_cards.c.actor_key.is_(None))
+    live = sa.and_(owner, choice_cards.c.id == card, choice_cards.c.expires_at > now(), choice_cards.c.binding != "")
+    async with sf() as db:
+        if not await db.scalar(sa.select(choice_cards.c.id).where(live)):
+            stale()
     agents = await runtime.catalog(request, reference, (text,))
     async with sf.begin() as db:
         cfg, active, revision = await manager.policy(db)
-        where = sa.and_(choice_cards.c.id == card, choice_cards.c.expires_at > now(), choice_cards.c.binding == binding(card, uid, thread, text, reference, revision, agents))
+        where = sa.and_(live, choice_cards.c.expires_at > now(), choice_cards.c.binding == binding(card, uid, thread, text, reference, revision, agents))
         items = await db.scalar(sa.select(choice_cards.c.members).where(where))
         if not cfg.enabled or not cfg.auto_skills or not cfg.chat_choices or not items or int(index) >= len(items):
             stale()
@@ -96,7 +137,7 @@ async def consume(request, text, thread, reference, token, *, use_history=True):
         if not a or a.joint_blocked or reference and a.reference != reference:
             stale()
         # 启用统计时保留匿名状态，立即清除绑定和选项。条件更新保证并发提交只接受一次。
-        consume_row = choice_cards.update().values(binding="", members=[], outcome="selected") if cfg.collect_signals else choice_cards.delete()
+        consume_row = choice_cards.update().values(binding="", members=[], actor_key=None, outcome="selected") if cfg.collect_signals else choice_cards.delete()
         if (await db.execute(consume_row.where(where, choice_cards.c.expires_at > now()))).rowcount != 1:
             stale()
     # 只替换业务目标，不替换原句、范围或用户。实际执行仍走服务层权限与工坊预检。

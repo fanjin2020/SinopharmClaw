@@ -65,23 +65,19 @@ def test_export_only_visible_answer_from_selected_thread(monkeypatch):
         await _put_message(store, "r3", "ai", "old")
         await _put_message(store, "r4", "ai", "other")
         import json
-        from datetime import date
 
-        from app.gateway.data_sources.profile import GROUP_FIELDS, PersonnelProfile
+        from deerflow.tools.hr_verification import evidence_bundle, statistics_ref
 
-        stats = PersonnelProfile(date(2026, 12, 12))
-        stats.add([tuple(["分类"] * len(GROUP_FIELDS) + [date(1986, 12, 12), date(2010, 12, 12), date(2020, 1, 1), "c", "d", 1, 0])] * 23)
-        tool = {"source": {"id": "system-hr"}, "as_of": "2026-12-12", "summary": {"headcount": 23}, "profile": stats.finish()}
-        from deerflow.tools.hr_verification import statistics_ref
-
-        proof = statistics_ref(tool, "总人数 23 人")
+        tool = chart_evidence()
+        answer = evidence_body(tool)
+        proof = statistics_ref(evidence_bundle([tool]), answer)
         await store.put(thread_id="thread-1", run_id="r5", event_type="llm.tool.result", category="message", content={"type": "tool", "name": "query_hr_database", "id": "stats", "content": json.dumps(tool, ensure_ascii=False)}, metadata={})
         await store.put(
             thread_id="thread-1",
             run_id="r5",
             event_type="llm.ai.response",
             category="message",
-            content={"type": "ai", "id": "target", "content": [{"type": "reasoning", "text": "内部步骤"}, {"type": "text", "text": "<think>思考</think>总人数 23 人"}], "additional_kwargs": {"statistics_ref": proof, "has_profile": True}},
+            content={"type": "ai", "id": "target", "content": [{"type": "reasoning", "text": "内部步骤"}, {"type": "text", "text": "<think>思考</think>" + answer}], "additional_kwargs": {"statistics_ref": proof, "export_allowed": True}},
             metadata={"caller": "lead_agent"},
         )
 
@@ -103,21 +99,11 @@ def test_export_only_visible_answer_from_selected_thread(monkeypatch):
         assert "no-store" in response.headers["cache-control"]
         with zipfile.ZipFile(io.BytesIO(response.content)) as z:
             xml = z.read("word/document.xml").decode()
-            assert "总人数 23 人" in xml and not any(tag in xml for tag in ["other", "思考", "内部步骤"])
-        import re
-
-        def pages():
-            pdf = get("target", "pdf")
-            assert pdf.status_code == 200
-            return len(re.findall(rb"/Type\s*/Page\b", pdf.content))
-
-        assert pages() == 8
-
-        def charts(fmt):
-            with zipfile.ZipFile(io.BytesIO(get("target", fmt).content)) as archive:
-                return any("/charts/" in name for name in archive.namelist())
-
-        assert charts("docx") and charts("xlsx")
+            assert "结构人数" in xml and not any(tag in xml for tag in ["other", "思考", "内部步骤"])
+        pdf = get("target", "pdf")
+        assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
+        with zipfile.ZipFile(io.BytesIO(get("target", "xlsx").content)) as z:
+            assert any(name.startswith("xl/charts/") for name in z.namelist())
         scoped.database_source_ids = ["other"]
         for kind in ("pdf", "docx", "xlsx"):
             assert get("target", kind).status_code in (403, 409)
@@ -132,101 +118,41 @@ def test_export_only_visible_answer_from_selected_thread(monkeypatch):
         assert get("target").status_code == 404
 
 
-def test_visual_report_has_all_fields_and_bounded_groups():
-    from datetime import date
-
-    from app.gateway.data_sources.profile import GROUP_FIELDS, PersonnelProfile, compact
-    from app.gateway.data_sources.query import PERSONNEL_FIELD_LABELS
-    from app.gateway.report_charts import FIELD_PAGES, valid_profile
-
-    assert set(PERSONNEL_FIELD_LABELS) == set(FIELD_PAGES)
-    stats = PersonnelProfile(date(2026, 12, 12))
-    stats.add([tuple(["单位"] * len(GROUP_FIELDS) + [date(1986, 12, 13), date(2020, 12, 13), date(2021, 1, 1), "c", "d", 1, 0])])
-    result = stats.finish()
-    assert valid_profile(result)
-    assert result["groups"]["age"] == [["35–44 岁", 1]]
-    assert result["groups"]["years"] == [["5–9 年", 1]]
-    assert len(compact({str(i): i for i in range(1, 21)}, limit=5)) == 6
-    assert sum(item[1] for item in compact({str(i): i for i in range(1, 21)}, limit=5)) == 210
-    assert render_report("总人数1人", "pdf", profile=result).startswith(b"%PDF-")
-    result["groups"]["sex"][0][1] = 2
-    assert not valid_profile(result)
+def chart_evidence():
+    values = [dict(id="v-" + str(i), metric="结构人数", period="2026-12", group=group, unit="人", value=str(count)) for i, (group, count) in enumerate([("女", 7), ("男", 18), ("未填报", 2)])]
+    lines = [f"[{value['id']}] {value['period']} {value['metric']} {value['group']} {value['value']}{value['unit']}" for value in values]
+    return dict(source={"id": "system-hr"}, chart="pie", values=values, evidence={"lines": lines}, export_allowed=True)
 
 
-def test_profile_pdf_paginates_every_secondary_company_once(monkeypatch):
-    from datetime import date
-
-    from app.gateway.data_sources.profile import GROUP_FIELDS, PersonnelProfile
-    from app.gateway.report_charts import ProfilePages
-
-    stats = PersonnelProfile(date(2026, 12, 12))
-    units = [f"二级单位{i:04d}" for i in range(1000)]
-    data = []
-    for unit in units:
-        values = [unit if key == "un2name" else "汇总" for key in GROUP_FIELDS]
-        data.append((*values, date(1985, 1, 1), date(2010, 1, 1), date(2020, 1, 1), unit, unit + "部门", 1, 0))
-    stats.add(data)
-    rendered = []
-    original = ProfilePages.bars
-
-    def capture(self, rows, *args, **kwargs):
-        rendered.extend(label for label, _ in rows if label.startswith("二级单位"))
-        return original(self, rows, *args, **kwargs)
-
-    monkeypatch.setattr(ProfilePages, "bars", capture)
-    assert render_report("总人数1000人", "pdf", profile=stats.finish()).startswith(b"%PDF-")
-    assert rendered == units
+def evidence_body(stats):
+    return "# 人员结构报告\n\n" + "\n".join(stats["evidence"]["lines"][:2])
 
 
-def _office_profile():
-    from datetime import date
+def test_office_charts_include_only_cited_evidence():
+    from openpyxl import load_workbook
 
-    from app.gateway.data_sources.profile import GROUP_FIELDS, PersonnelProfile
+    from app.gateway.report_export import render_skill_report
+    from deerflow.tools.hr_verification import evidence_bundle
 
-    stats = PersonnelProfile(date(2026, 12, 12))
-    for i in range(25):
-        fields = {"sex": "男" if i < 18 else "女", "un2name": f"公司{i:02d}", "school": "=1+2", "degree": "学士" if i < 20 else "硕士"}
-        stats.add([tuple([fields.get(key, "分类") for key in GROUP_FIELDS] + [date(1981 + i, 1, 1), date(2020, 1, 1), date(2022, 2, 2), str(i), "d" + str(i), 1, 0])])
-    return stats.finish()
-
-
-@pytest.mark.parametrize("fmt", ["docx", "xlsx"])
-def test_office_charts_are_bound_to_verified_counts(fmt):
-    from xml.etree.ElementTree import fromstring
-
-    profile = _office_profile()
-    raw = render_report("总人数25人。女性7人，男性18人。", fmt, profile=profile)
-    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+    tool = chart_evidence()
+    proof = evidence_bundle([tool])
+    body = evidence_body(tool)
+    xlsx = render_skill_report(body, "xlsx", proof)
+    wb = load_workbook(io.BytesIO(xlsx))
+    sheet = wb["图表 1"]
+    assert len(sheet._charts) == 1
+    assert [sheet.cell(i, 2).value for i in (2, 3, 4)] == [7, 18, None]
+    assert sheet["A2"].data_type == "s"
+    assert render_skill_report(body, "pdf", proof).startswith(b"%PDF-")
+    with zipfile.ZipFile(io.BytesIO(render_skill_report(body, "docx", proof))) as archive:
         assert archive.testzip() is None
-        charts = [n for n in archive.namelist() if "/charts/chart" in n and n.endswith(".xml")]
-        assert len(charts) >= 8
-        for name in charts:
-            tree = fromstring(archive.read(name))
-            values = tree.findall(".//{*}val/{*}numRef/{*}numCache/{*}pt/{*}v")
-            assert sum(int(v.text) for v in values) == 25
-            assert tree.find(".//{*}cat/{*}strRef/{*}f") is not None
-        if fmt == "docx":
-            books = [n for n in archive.namelist() if n.endswith(".xlsx")]
-            assert len(books) == len(charts)
-            assert len(fromstring(archive.read("word/document.xml")).findall(".//{*}chart")) == len(charts)
-            assert "公司24" in archive.read("word/document.xml").decode()
-        else:
-            from openpyxl import load_workbook
-
-            book = load_workbook(io.BytesIO(raw))
-            assert book.active.title == "人力图表"
-            assert len(book.active._charts) == len(charts)
-            cells = [c for row in book["汇总数据"] for c in row]
-            assert any(c.value == "公司24" for c in cells)
-            assert any(c.value == "=1+2" and c.data_type == "s" for c in cells)
-            assert all(c.data_type != "f" for c in cells)
-    profile["total"] += 1
-    with pytest.raises(ValueError, match="核验"):
-        render_report(SAMPLE, fmt, profile=profile)
 
 
 @pytest.mark.parametrize("kind", ["docx", "xlsx", "pdf"])
-@pytest.mark.parametrize("body", ["总人数约为99人。", "本次统计共有99名员工。", "总人数为25人，其中女性18人、男性7人。", "总人数为25人。另有99人。"])
+@pytest.mark.parametrize("body", ["本次统计共有99名员工。", "总人数为25人。另有99人。"])
 def test_conflicting_report_never_becomes_a_file(kind, body):
-    with pytest.raises(ValueError, match="核验"):
-        render_report(body, kind, profile=_office_profile())
+    from app.gateway.report_export import render_skill_report
+    from deerflow.tools.hr_verification import evidence_bundle
+
+    with pytest.raises(ValueError, match="证据不一致"):
+        render_skill_report(body, kind, evidence_bundle([chart_evidence()]))

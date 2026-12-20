@@ -186,10 +186,10 @@ async def test_multiple_skill_tool_requires_complete_plan_and_rechecks_permissio
         return agents
 
     async def read(step, query):
-        seen.append((step.step_id, query.action))
-        return {"summary": {"headcount": 9}} if query.action == "headcount" else {"values": [dict(metric="营业收入", value="20")]}
+        seen.append((step.step_id, query.metrics[0]))
+        return {"values": [dict(metric=query.metrics[0], value="20")]}
 
-    calls = [PlanQuery(step_id="s1", action="headcount"), PlanQuery(step_id="s2", action="metric")]
+    calls = [PlanQuery(step_id="s1", metrics=["期末人数"]), PlanQuery(step_id="s2", metrics=["营业收入"])]
     assert (await execute_bound(plan, calls[:1], refresh, read)).outcome == "condition"
     assert (await execute_bound(plan, [calls[0], calls[0]], refresh, read)).outcome == "condition"
     assert not seen
@@ -198,7 +198,7 @@ async def test_multiple_skill_tool_requires_complete_plan_and_rechecks_permissio
             PlanQuery(step_id="s1", **fields)
     answer = await execute_bound(plan, calls, refresh, read)
     assert answer.outcome == "ok" and len(answer.internal_data_blocks) == 2
-    assert seen == [("s1", "headcount"), ("s2", "metric")]
+    assert seen == [("s1", "期末人数"), ("s2", "营业收入")]
 
     async def revoked(step, query):
         data = await read(step, query)
@@ -227,6 +227,14 @@ async def test_composition_history_rejects_second_agent_revocation(hr_data, monk
     monkeypatch.setattr(services, "_load_scope_agent_config", resolve)
     monkeypatch.setattr(runtime, "enabled_skills", lambda *args: {"staff": "", "pay": ""})
     await scope.freeze("run-multi", "thread-multi", uid, "staff", "hr", config=cfg, skill="staff", bindings=[("pay", "hr", "pay", cfg)])
+    from deerflow.persistence.governance import results
+
+    async with sf.begin() as db:
+        await scope.record_sources(db, "run-multi", uid, "hr", [("hr", "human-data")], reference="staff", skill="staff", position=0)
+        await scope.record_sources(db, "run-multi", uid, "hr", [("hr", "payroll-data")], reference="pay", skill="pay", position=1)
+        saved = await db.scalar(sa.select(results.c.scope).where(results.c.run_id == "run-multi"))
+        assert saved["used_sources"] == [["hr", "human-data"]]
+        assert saved["bindings"][0]["scope"]["used_sources"] == [["hr", "payroll-data"]]
     await scope.authorize_history("thread-multi", uid, required=True)
     del configs["pay"]
     with pytest.raises(HTTPException):
@@ -283,10 +291,12 @@ async def test_preview_chain_and_boundaries(hr_data, monkeypatch):
     assert q.skill == "staff" and q.period == "2026年" and q.depth == 2
     assert (await runtime.plan(r, "请按季度", preview=True, previous_questions=["统计人员结构", "按部门拆分", "请再算一次"])).state == "clarify"
     q = await runtime.plan(r, "统计人员结构和营业收入", preview=True)
-    assert not q.compose  # 非人力应用缺少确定的来源时不能发起查询。
+    assert not q.compose  # 自动组合要求各步骤都有固定来源。
 
     async def complete_catalog(*args, **kwargs):
         agents = demo()
+        agents[0].sources["staff-data"] = ["人员结构"]
+        agents[0].source_kinds["staff-data"] = "database"
         agents[1].sources["sales-data"] = ["营业收入"]
         agents[1].source_kinds["sales-data"] = "database"
         return agents
@@ -394,7 +404,10 @@ async def test_composed_sqlite_and_api_apply_both_company_scopes(hr_data, monkey
     bindings = [(a.reference, a.app, next(iter(a.skills)), configs[a.id]) for a in agents]
     await scope.freeze("run-both", "thread-both", uid, "sales", home, config=configs["sales"], skill="income", bindings=bindings[1:])
     bound = BoundPlan(uid, "thread-both", plan, bindings, choice.parts, "", refresh, {"s1": {}, "s2": {}})
-    raw = await bound.query([PlanQuery(step_id=s.step_id, action="metric") for s in plan.steps], "run-both")
+    raw = await bound.query(
+        [PlanQuery(step_id=step.step_id, metrics=[metric], period_start=202601, period_end=202601) for step, metric in zip(plan.steps, ("营业额", "有效单量"), strict=True)],
+        "run-both",
+    )
     blocks = json.loads(raw)["blocks"]
     assert [[float(v["value"]) for v in item["data"]["values"]] for item in blocks] == [[80], [4]]
     assert await bound.verify(raw)
@@ -472,3 +485,65 @@ def test_monitor_distinguishes_stopped_turns_invalid_plans_and_reader_failures()
         assert result["failure_type"] == reason and result["reward_score"] < 0.90
     fallback = score(dict(trace, context={"invalid_plan": True}), [dict(outcome="ok", rating="good")])
     assert fallback["failure_type"] == "INVALID_PLAN" and fallback["reward_score"] < 0.90
+
+
+@pytest.mark.asyncio
+async def test_choice_admission_persists_across_sessions(hr_data, monkeypatch):
+    import asyncio
+
+    from fastapi import HTTPException
+
+    from app.gateway.dispatching import choices
+
+    _, _, sf = await fixtures.setup(hr_data)
+    monkeypatch.setattr(choices, "REQUESTS_PER_MINUTE", 3)
+
+    async def request(key):
+        try:
+            async with sf.begin() as db:
+                await choices.admit(db, choices.actor_key(key))
+        except HTTPException as exc:
+            return exc.status_code
+        return 200
+
+    codes = await asyncio.gather(*(request("account-1") for _ in range(7)))
+    assert codes.count(200) == 3 and codes.count(429) == 4
+    assert await request("account-2") == 200
+
+
+@pytest.mark.asyncio
+async def test_failed_adapter_registration_keeps_recoverable_record(hr_data, monkeypatch):
+    import httpx
+    from fastapi import HTTPException
+
+    from app.enterprise.router_v3 import rollout
+
+    _, _, sf = await fixtures.setup(hr_data)
+    async with sf.begin() as db:
+        await manager.change_policy(db, policy(local_planner=True), "", 0)
+    aliases = []
+
+    async def load(alias, name):
+        async with sf.begin() as db:
+            await manager.change_policy(db, policy(local_planner=True), "", 1)
+
+    async def unavailable(alias):
+        aliases.append(alias)
+        raise httpx.ConnectError("test")
+
+    monkeypatch.setattr(slm_planner, "load_adapter", load)
+    monkeypatch.setattr(slm_planner, "unload_adapter", unavailable)
+    with pytest.raises(HTTPException) as failed:
+        await rollout.register("fixture", demo())
+    assert failed.value.status_code == 409 and len(aliases) == 1
+    async with sf() as db:
+        row = (await db.execute(sa.select(models).where(models.c.engine_type == "local_slm_lora"))).mappings().one()
+        assert row["status"] == "rolled_back" and not row["summary"].get("adapter_released")
+
+    async def unload(alias):
+        aliases.append(alias)
+
+    monkeypatch.setattr(slm_planner, "unload_adapter", unload)
+    await rollout.recover_adapters()
+    await rollout.recover_adapters()
+    assert aliases == [aliases[0], aliases[0]]

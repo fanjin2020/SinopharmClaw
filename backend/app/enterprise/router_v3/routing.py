@@ -85,7 +85,7 @@ async def select(text, agents, cfg, weights=None, *, previous=None, locked="", a
                 if previous:
                     priority.append(previous["agent"])
                 candidates = sorted(agents, key=lambda a: a.id not in priority)[:12]
-                async with asyncio.timeout(2.8):
+                async with asyncio.timeout(slm_planner.timeout_budget() + 0.5):
                     dag, confidence = await slm_planner.plan_with_local_slm(text, candidates, previous, model=weights.get("adapter", ""))
                 validate(dag, candidates)
                 # 多目标问题不允许被低置信度计划静默缩成单目标。

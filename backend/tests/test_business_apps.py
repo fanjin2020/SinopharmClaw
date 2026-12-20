@@ -94,7 +94,7 @@ async def test_incremental_knowledge_and_automatic_query(hr_data):
     assert not t["fields"]["test_budget"]["enabled"]
     t.update(enabled=True)
     t["fields"]["test_budget"].update(label="年度预算", aliases="测试费用", enabled=True)
-    body = Knowledge(**{k: draft[k] for k in ["tables", "relations", "revision"]})
+    body = Knowledge(**{k: draft[k] for k in ["tables", "relations", "revision"]}, metrics=[dict(name="年度预算合计", aliases="测试费用合计", table="personnel_records", field="test_budget", operation="合计")])
     await service.publish(aid, sid, body)
     assert "deny" in await runtime.dispatch(uid, aid, "测试费用合计", "data")
     await grant_resources(sf, aid, sid, [uid], ["personnel_records"])
@@ -145,17 +145,17 @@ def test_scope_paths_cannot_cycle_or_branch():
         catalog.scope_path(tables, links + [dict(left="a", right="c", enabled=True)], "a")
 
 
-def test_online_source_projection_and_scope():
-    from app.gateway.applications.execute import _project
+def test_online_source_requires_published_mapping_and_department_scope():
+    from app.gateway.applications import api_catalog, api_metrics
 
-    item = {"kind": "api", "name": "财务", "config": {"path": "data", "company_field": "code", "value_field": "amt"}}
-    raw = '{"data":[{"code":"A","amt":12},{"code":"B","amt":50}]}'
-    assert "12.00" in _project(item, raw, {"x": "A"}, "合计") and "50" not in _project(item, raw, {"x": "A"}, "合计")
-    with pytest.raises(ValueError):
-        _project(item, '{"data":[{}]}', {"x": "A"}, "合计")
-    row = {"kind": "web", "name": "制度", "config": {"keywords": ["差旅"]}}
-    body = _project(row, "<script>差旅隐蔽</script><p>差旅报销须知</p>", {}, "差旅制度")
-    assert "差旅报销" in body and "隐蔽" not in body
+    row = {"kind": "api", "config": {"company_field": "code", "company_map": {"区域一": "A"}}}
+    rows = [{"code": "A", "amt": 12}, {"code": "B", "amt": 50}]
+    assert api_metrics.restrict(row, {"x": "区域一"}, rows) == [("区域一", rows[0])]
+    with pytest.raises(ValueError, match="未映射"):
+        api_catalog.translate(row, {"x": "区域二"})
+    row["_partial_companies"] = {"x"}
+    with pytest.raises(ValueError, match="部门授权"):
+        api_catalog.translate(row, {"x": "区域一"})
 
 
 @pytest.mark.asyncio
@@ -224,14 +224,14 @@ async def test_200_fields_two_hop_scope_and_drift(hr_data, monkeypatch):
     metrics = draft["tables"]["receivables"]["fields"]
     metrics["metric_204"].update(enabled=True, label="应收金额", aliases="赊销余额")
     metrics["region"].update(enabled=True, label="销售大区")
-    settings = Knowledge(**{k: draft[k] for k in ("tables", "revision", "relations")})
+    settings = Knowledge(**{k: draft[k] for k in ("tables", "revision", "relations")}, metrics=[dict(name="应收金额合计", aliases="赊销余额合计", table="receivables", field="metric_204", operation="合计")])
     await service.publish(aid, sid, settings)
     await grant_resources(sf, aid, sid, [uid, users["admin"]], list(schema.tables))
     result = await runtime.dispatch(uid, aid, "按销售大区统计赊销余额合计", "data")
     assert "70" in result["answer"] and "北区" in result["answer"] and "东区" not in result["answer"]
     assert "120" in (await runtime.dispatch(users["admin"], aid, "应收金额合计", "data"))["answer"]
     assert "deny" in await runtime.dispatch(uid, aid, "61004 的应收金额合计", "data")
-    assert "未使用全量" in (await runtime.dispatch(uid, aid, "去年应收金额合计", "data"))["answer"]
+    assert "尚未配置时间字段" in (await runtime.dispatch(uid, aid, "去年应收金额合计", "data"))["answer"]
     async with sf.begin() as db:
         await db.execute(sa.text("ALTER TABLE receivables RENAME COLUMN metric_204 TO old_metric"))
     new = await service.learn(aid, sid)
@@ -315,12 +315,32 @@ async def test_application_api_is_admin_only_and_hides_secrets(hr_data, monkeypa
         assert "demo-token" not in listing.text and next(item for item in listing.json() if item["id"] == aid)["sources"][0]["has_secret"]
         assert "no-store" in listing.headers["cache-control"]
         assert (await client.post(target, headers=admin, json={**body, "url": "http://localhost/rows"})).status_code == 422
+        from app.gateway.applications.contracts import Knowledge
+        from app.gateway.applications.metric_read import read
+        from deerflow.tools.hr_database import MetricRequest
+
+        sid = result.json()["id"]
         assert "deny" in await runtime.dispatch(uid, aid, "欠款合计", "data")
-        await grant_resources(sf, aid, result.json()["id"], [uid])
-        answer = await runtime.dispatch(uid, aid, "欠款合计", "data")
-        assert "8.00" in answer["answer"] and "120" not in answer["answer"]
-        assert (await client.post(target + "/" + result.json()["id"] + "/remove", headers=member, json={"revision": 1})).status_code == 403
-        assert (await client.post(target + "/" + result.json()["id"] + "/remove", headers=admin, json={"revision": 1})).status_code == 200
+        draft = await service.learn(aid, sid)
+        draft["tables"]["rows"].update(enabled=True, label="应收记录")
+        draft["tables"]["rows"]["fields"]["amount"].update(enabled=True, label="余额")
+        await service.publish(
+            aid,
+            sid,
+            Knowledge(
+                **{k: draft[k] for k in ("tables", "relations", "revision")},
+                metrics=[
+                    dict(name="欠款合计", table="rows", field="amount", operation="合计"),
+                ],
+            ),
+        )
+        await grant_resources(sf, aid, sid, [uid], ["rows"])
+        answer = await read(uid, aid, MetricRequest(metrics=["欠款合计"]))
+        assert [v["value"] for v in answer["values"]] == ["8"]
+        async with sf() as db:
+            revision = (await service.source_row(db, aid, sid))["revision"]
+        assert (await client.post(target + "/" + result.json()["id"] + "/remove", headers=member, json={"revision": revision})).status_code == 403
+        assert (await client.post(target + "/" + result.json()["id"] + "/remove", headers=admin, json={"revision": revision})).status_code == 200
 
 
 @pytest.mark.asyncio

@@ -22,9 +22,24 @@ def blocked(reason: str) -> ModelResponse:
     return ModelResponse(result=[AIMessage(content=reason, additional_kwargs={"export_allowed": False, "delivery_blocked": True})])
 
 
+def evidence_bundle(batches):
+    """模型校验和下载使用同一份有序证据。多个查询的证据编号彼此独立。"""
+    lines = [line for batch in batches for line in batch["evidence"]["lines"]]
+    if len(batches) > 16 or len(lines) > 960 or len(set(lines)) != len(lines):
+        return INVALID
+    return {
+        "evidence": {"lines": lines},
+        "batches": batches,
+        "export_allowed": all(batch.get("export_allowed") is True for batch in batches),
+        "simulated": any(batch.get("simulated") is True for batch in batches),
+    }
+
+
 def current_statistics(messages) -> dict:
     """只认可本轮已完成的查询，拒绝以更早的成功结果掩盖最近的失败。"""
     selected = None
+    batches = []
+    metadata = False
     for message in reversed(messages):
         if is_real_user_message(message):
             break
@@ -35,20 +50,24 @@ def current_statistics(messages) -> dict:
         except (ValueError, RecursionError):
             return INVALID
         if message.status == "error" or not isinstance(data, dict) or "error" in data or not data:
-            return INVALID if selected is None else selected
+            return INVALID
+        if isinstance(data.get("evidence"), dict) and data["evidence"].get("lines"):
+            batches.append(data)
+            continue
         if "summary" not in data:
             # 元数据只用于制定下一次调用，不能证明业务数值。明细不冒充汇总。
             if selected is None:
                 if "profile" in data:
                     return INVALID
                 if data.get("fields") or data.get("sources"):
-                    return {"metadata_only": True}
+                    metadata = True
+                    continue
                 return {"unaggregated": True} if data.get("rows") or data.get("totals") else INVALID
             continue
         if selected is not None and selected != data:
             return INVALID
         selected = data
-    return selected or INVALID
+    return evidence_bundle(list(reversed(batches))) if batches else selected or ({"metadata_only": True} if metadata else INVALID)
 
 
 def statistics_ref(data: dict, body: str) -> str:
@@ -102,6 +121,8 @@ _CLAIM = re.compile(r"(?P<label>[^，,、。！？；;\n]{1,540}?)(?:为|是|[:�
 
 
 def verified_body(body: str, data: dict) -> bool:
+    if evidence := (data.get("evidence") or {}).get("lines"):
+        return matches_metric_evidence(body, evidence) and (not data.get("simulated") or "模拟" in body)
     facts = _facts(data)
     if not facts:
         return False
@@ -121,6 +142,21 @@ def verified_body(body: str, data: dict) -> bool:
     return not remaining
 
 
+def matches_metric_evidence(body: str, lines: list[str]) -> bool:
+    """允许技能编写解释，金额等数字只能放在与本轮授权事实一致的证据行。"""
+    expected = set(lines)
+    used = set()
+    for line in body.splitlines():
+        text = line.strip()
+        if text in expected:
+            if text in used:
+                return False
+            used.add(text)
+        elif re.search(r"[0-9%％]|[零〇一二两三四五六七八九十百千万亿]+(?:名|人|元|成|倍)|百分之", text):
+            return False
+    return bool(used)
+
+
 def verify_statistics(response: ModelCallResult, data: dict | None) -> ModelCallResult:
     if data is None:
         return response
@@ -131,6 +167,11 @@ def verify_statistics(response: ModelCallResult, data: dict | None) -> ModelCall
         # 模型仍在申请工具时不向界面透传未经核验的中间草稿。
         return ModelResponse(result=[final.model_copy(update={"content": ""})])
     body = visible_text(final.content)
+    if evidence := (data.get("evidence") or {}).get("lines"):
+        if final.invalid_tool_calls or not matches_metric_evidence(body, evidence) or data.get("simulated") and "模拟" not in body:
+            return blocked(FAILURE)
+        kwargs = {"statistics_ref": statistics_ref(data, body), "export_allowed": data.get("export_allowed") is True}
+        return ModelResponse(result=[AIMessage(id=final.id, content=body, additional_kwargs=kwargs)])
     if data.get("metadata_only") and not final.invalid_tool_calls and body and not re.search(r"\d", body):
         return ModelResponse(result=[AIMessage(id=final.id, content=body, additional_kwargs={"export_allowed": False})])
     if data.get("unaggregated") and body and not final.invalid_tool_calls:

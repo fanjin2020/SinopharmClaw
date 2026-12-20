@@ -10,8 +10,8 @@ from app.enterprise.router_v3 import experimental, ranker, rollout, trainer_pipe
 from app.gateway.data_sources import database
 from app.gateway.organization.controls import operator
 from app.gateway.organization.result_scope import digest
-from deerflow.persistence.governance import now
-from deerflow.persistence.intelligence_router import behaviors, choice_cards, models, options, samples, traces
+from deerflow.persistence.governance import as_utc, now
+from deerflow.persistence.intelligence_router import behaviors, choice_cards, choice_limits, models, options, traces
 
 from . import manager
 
@@ -44,8 +44,7 @@ def snapshot(rows, pairs, agents):
 
 
 async def current_snapshot(db, agents):
-    rows = (await db.execute(sa.select(samples).where(samples.c.approved.is_(True)).order_by(samples.c.id).limit(10001))).mappings()
-    current = await grouped(db, [r for r in rows if manager.checked(r, agents)])
+    current = await grouped(db, await manager.approved_samples(db, agents))
     return snapshot(current, await trainer_pipeline.pairs(db, agents), agents)
 
 
@@ -103,9 +102,7 @@ async def release():
         if not last or not last["passed_gate"]:
             return False
         if shadow:
-            from datetime import UTC
-
-            if not row["shadow_at"] or row["shadow_at"].replace(tzinfo=UTC) > now() - timedelta(hours=24):
+            if not row["shadow_at"] or as_utc(row["shadow_at"]) > now() - timedelta(hours=24):
                 return False
             stats = await rollout.stats(db, row)
             if not stats["count"] or stats["invalid"]:
@@ -126,6 +123,7 @@ async def clean_expired():
     async with database.require_session_factory().begin() as db:
         await expire_cards(db)
         await db.execute(behaviors.delete().where(behaviors.c.created_at < now() - timedelta(days=30)))
+    await rollout.recover_adapters()
 
 
 async def expire_cards(db):
@@ -133,4 +131,5 @@ async def expire_cards(db):
     when = now()
     expired = choice_cards.c.expires_at <= when
     await db.execute(choice_cards.delete().where(sa.or_(sa.and_(expired, choice_cards.c.outcome == ""), choice_cards.c.created_at < when - timedelta(days=30))))
-    await db.execute(choice_cards.update().where(expired, choice_cards.c.outcome == "issued").values(binding="", members=[], outcome="expired"))
+    await db.execute(choice_cards.update().where(expired, choice_cards.c.outcome == "issued").values(binding="", members=[], actor_key=None, outcome="expired"))
+    await db.execute(choice_limits.delete().where(choice_limits.c.window_start < int(when.timestamp()) // 60 - 10))

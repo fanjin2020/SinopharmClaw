@@ -138,7 +138,17 @@ choice_cards = sa.Table(
     sa.Column("binding", sa.String(64), nullable=False),
     sa.Column("members", sa.JSON, nullable=False),
     sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("actor_key", sa.String(64), nullable=True),
     sa.Index("ix_dispatch_choices_expiry", "expires_at"),
+    sa.Index("ix_dispatch_choices_actor", "actor_key", "expires_at"),
+)
+choice_limits = sa.Table(
+    "sc_dispatch_choice_limits",
+    Base.metadata,
+    sa.Column("actor_key", sa.String(64), primary_key=True),
+    sa.Column("window_start", sa.BigInteger, nullable=False),
+    sa.Column("requests", sa.Integer, nullable=False),
+    sa.Index("ix_dispatch_choice_limits_window", "window_start"),
 )
 behaviors = sa.Table(
     "sc_dispatch_behaviors",
@@ -154,4 +164,4 @@ behaviors = sa.Table(
     sa.Index("ix_dispatch_behavior_time", "created_at"),
 )
 
-TABLES = (choice_cards, behaviors, options, samples, models, traces, anchors, dpo_pairs, eval_runs)
+TABLES = (choice_cards, choice_limits, behaviors, options, samples, models, traces, anchors, dpo_pairs, eval_runs)

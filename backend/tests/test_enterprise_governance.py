@@ -11,7 +11,7 @@ import test_business_apps as fixtures
 from fastapi import HTTPException, Request
 from sqlalchemy.orm import sessionmaker
 
-from app.gateway.applications import catalog, execute, runtime, service
+from app.gateway.applications import catalog, runtime, service
 from app.gateway.applications.contracts import Application, Knowledge, Recipients, Source
 from app.gateway.applications.targets import check_target
 from app.gateway.organization import accounts, billing, releases, result_scope
@@ -243,22 +243,26 @@ async def test_approval_version_and_effective_permissions(hr_data, monkeypatch):
 
 
 def test_scope_integrity_and_distribution():
-    item = {"kind": "api", "name": "合成", "config": {"company_field": "code", "value_field": "amt", "group_field": "cat", "path": "rows"}}
-    rows = [dict(code="A", cat="东", amt=1), dict(code="A", cat="东", amt=None), dict(code="A", cat="西", amt=3), dict(code="B", cat="北", amt=100)]
+    from app.gateway.applications import api_catalog, api_metrics
+    from app.gateway.applications.metrics import Metric
+    from app.gateway.applications.periods import Period
 
-    def answer(t):
-        return execute.project_api(item, rows, {"local": "A"}, t)
-
-    assert "东 | 2" in answer("分布") and "西 | 1" in answer("分布") and "北" not in answer("分布")
-    assert "共 3 条" in answer("记录数") and "非空数为 2" in answer("非空数")
-    assert "4.00" in answer("合计")
-    with pytest.raises(ValueError, match="分页"):
-        execute.api_rows(item["config"], '{"rows":[],"total":3}')
-    with pytest.raises(ValueError):
-        execute.api_rows(item["config"], '{"rows":[{"amt":20}]}')
+    fields = {"cat": dict(type="TEXT", numeric=False, minimum=2), "amt": dict(type="INT", numeric=True)}
+    row = {"kind": "api", "config": {"company_field": "code", "path": "rows"}, "published": {"tables": {"rows": {"fields": fields}}}}
+    records = [dict(code="A", cat="东", amt=1), dict(code="A", cat="东", amt=None), dict(code="A", cat="西", amt=3), dict(code="B", cat="北", amt=100)]
+    allowed = api_metrics.restrict(row, {"local": "A"}, records)
+    metric = Metric(name="笔数", table="rows", field="amt", operation="记录数")
+    assert api_metrics.aggregate(allowed, row, metric, Period(), "分类", ("rows", "cat", None)) == {"东": 2}
+    row["_partial_companies"] = {"local"}
+    with pytest.raises(ValueError, match="部门授权"):
+        api_catalog.translate(row, {"local": "A"})
 
 
 def test_distinct_null_groups_and_suppression():
+    from app.gateway.applications.analysis import statement
+    from app.gateway.applications.metrics import Metric
+    from app.gateway.applications.periods import Period
+
     fields = {k: dict(numeric=k == "v") for k in ("cid", "v", "category")}
     pub = {"tables": {"measure": {"enabled": True, "mode": "code", "company_key": "cid", "fields": fields}}, "relations": []}
     row = {"config": {"connection": "test"}, "published": pub}
@@ -266,15 +270,17 @@ def test_distinct_null_groups_and_suppression():
         db.exec_driver_sql("create table measure(cid text,v integer,category text)")
         db.exec_driver_sql("insert into measure values ('A',3,'北'),('A',null,'南'),('A',3,'北'),('B',9,'西')")
 
-        def query(op, col="v"):
-            stmt, *_ = execute.aggregate((row, "measure", col, None), op, {"org": "A"}, None)
+        def query(op, *, grouped=False):
+            m = Metric(name="核对指标", table="measure", field="v", operation=op)
+            stmt, _ = statement(row, m, Period(), "类目" if grouped else "", ("measure", "category", None) if grouped else None, {"org": "A"}, None)
             return db.execute(stmt).all()
 
         assert query("记录数") == [(3,)] and query("非空数") == [(2,)] and query("去重数") == [(1,)]
         fields["v"]["minimum"] = 3
         assert query("合计") == []
+        fields["v"]["minimum"] = 1
         db.execute(sa.text("insert into measure values ('A',1,:label)"), [dict(label=f"公司{i}") for i in range(1001)])
-        assert len(query("分布", "category")) == 1003
+        assert len(query("记录数", grouped=True)) == 1003
     assert not catalog.compatible({"tables": {}, "relations": [dict(left="a", right="b", column="id", target="ref", enabled=True)]}, {"tables": {}, "relations": []})
 
 
@@ -289,16 +295,27 @@ async def test_column_acl_and_company_clarification(hr_data):
     table["enabled"] = True
     table["fields"]["education"].update(enabled=True, label="学历")
     table["fields"]["major"].update(enabled=True, label="专业", sensitive=True)
-    await service.publish(aid, sid, Knowledge(**{k: draft[k] for k in ("tables", "relations", "revision")}))
+    await service.publish(
+        aid,
+        sid,
+        Knowledge(
+            **{k: draft[k] for k in ("tables", "relations", "revision")},
+            metrics=[
+                dict(name="学历统计", table="personnel_records", field="education", operation="记录数"),
+                dict(name="专业统计", table="personnel_records", field="major", operation="记录数"),
+            ],
+        ),
+    )
     await fixtures.grant_resources(sf, aid, sid, [uid], ["personnel_records"])
-    assert "deny" in await runtime.dispatch(uid, aid, "专业分布", "data")
-    answer = await runtime.dispatch(uid, aid, "学历分布", "data")
-    assert answer["category"] == "aggregate" and answer["export_allowed"] is False
-    assert "公司" in (await runtime.dispatch(uid, aid, "不明公司学历分布", "data"))["answer"]
-    ctx = answer["query_context"]
-    assert ctx["metric"] == "学历" and "query" not in ctx
-    changed = await runtime.dispatch(uid, aid, "那去重数呢", "data", context=ctx)
-    assert changed["query_context"]["operation"] == "去重数"
+    from app.gateway.applications import metric_read
+    from deerflow.tools.hr_database import MetricRequest
+
+    with pytest.raises(PermissionError):
+        await metric_read.read(uid, aid, MetricRequest(metrics=["专业统计"]))
+    answer = await metric_read.read(uid, aid, MetricRequest(metrics=["学历统计"], group="学历"))
+    assert answer["values"][0]["group"] == "研究生" and answer["export_allowed"] is False
+    with pytest.raises(PermissionError):
+        await metric_read.read(uid, aid, MetricRequest(metrics=["学历统计"], company_code="61004"))
     req = Request({"type": "http", "headers": []})
     req.state.user = SimpleNamespace(id=users["admin"], system_role="admin", disabled=False)
     access = await governance.effective(uid, req, SimpleNamespace(session_factory=sf))

@@ -23,7 +23,7 @@ def statement(row, m, period, group, dim, scope, schema):
     metadata, main, expr, conditions, company = execute.bound_source(row, m.table, scope, schema, as_of=instant, movement=movement, route=m.route)
     system = row["config"]["connection"] == "system-hr"
     salary = system and m.table == "payroll_records"
-    if period.start and not snapshot and not movement:
+    if period.start and not snapshot:
         date = main.c[m.time_key]
         field = fields[m.time_key]
         if m.time_mode == "年月" or (m.time_mode == "自动" and field["numeric"]):
@@ -49,6 +49,11 @@ def statement(row, m, period, group, dim, scope, schema):
         metric = sa.func.count(sa.distinct(key))
     else:
         metric = {"合计": sa.func.sum, "平均值": sa.func.avg, "最大值": sa.func.max, "最小值": sa.func.min, "非空数": sa.func.count}[op](key)
+    if salary and op not in ("合计", "平均值", "记录数", "非空数"):
+        raise PermissionError("系统薪酬不允许按个人极值或金额去重披露")
+    # 金额先保留整数分。均值用精确的分子和分母，避免 SQLite AVG 提前转为浮点。
+    if salary and op == "平均值":
+        metric = sa.func.sum(key)
     dimension = None
     if group == "公司":
         dimension = company
@@ -63,15 +68,25 @@ def statement(row, m, period, group, dim, scope, schema):
         used.append(tables[t]["fields"][col])
         dimension = next(obj.c[col] for obj in metadata.tables.values() if obj.name == t)
     columns = [dimension, metric] if dimension is not None else [metric]
+    if salary and op == "平均值":
+        columns.append(sa.func.count(key))
     stmt = sa.select(*columns).select_from(expr).where(*conditions)
     if dimension is not None:
         stmt = stmt.group_by(dimension)
-    minimum = max(f.get("minimum", 1) for f in used)
+    minimum = max([5 if salary else 1, *(f.get("minimum", 1) for f in used)])
     # 汇总空集不能充当已知零值。系统人力及薪酬始终按不同员工人数核验披露阈值。
     sample = sa.func.count() if op == "记录数" else sa.func.count(key)
     if system and "personnel_records" in metadata.tables:
         person = metadata.tables["personnel_records"].c.psncode
         sample = sa.func.count(sa.distinct(person if op == "记录数" else sa.case((key.is_not(None), person))))
+    if salary and not any(f.field == "pay_kind" for f in m.filters):
+        # 未按工资类型筛选时，各非空类型必须分别达到阈值，防止以合计减去公开类型推回小组。
+        for kind in ("regular", "bonus"):
+            included = main.c.pay_kind == kind
+            if op != "记录数":
+                included = sa.and_(included, key.is_not(None))
+            n = sa.func.count(sa.distinct(sa.case((included, person))))
+            stmt = stmt.having(sa.or_(n == 0, n >= minimum))
     if person_key := row.get("studio_person_key"):
         person = main.c[person_key]
         minimum = max(minimum, row.get("minimum_people", 1), fields[person_key].get("minimum", 1))
@@ -102,8 +117,12 @@ async def aggregate(conn, schema, row, m, period, group, dim, scope):
                 raise ValueError("公司编码与授权目录不一致")
         if k in out:
             raise ValueError("分组编码不唯一，请核对来源映射")
-        v = record[-1]
-        out[k] = None if v is None else Decimal(str(v)) / (100 if cents else 1)
+        if cents and m.operation == "平均值":
+            total, count = record[-2:]
+            out[k] = Decimal(total) / (100 * count) if total is not None and count else None
+        else:
+            v = record[-1]
+            out[k] = None if v is None else Decimal(str(v)) / (100 if cents else 1)
     return out
 
 

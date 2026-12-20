@@ -1,5 +1,6 @@
 """验证草稿隔离、模型建议的信任范围和人力跨表指标的实际结果。"""
 
+from datetime import date
 from decimal import Decimal
 
 import pytest
@@ -61,13 +62,34 @@ async def test_hr_employee_snapshots_bonus_and_salary_permissions(hr_data):
     sid = (await service.save_source(aid, Source(name="薪资统计", kind="database", connection="system-hr")))["id"]
     async with sf.begin() as db:
         await db.execute(user_business_roles.insert().values(user_id=admin, role_id="payroll"))
-        rid = await db.scalar(sa.text("select record_id from personnel_records where psncode='A'"))
-        slips = list(simulate_salary(rid, "专员"))
-        await db.execute(payroll_records.insert(), [dict(zip(payroll_records.c.keys(), s, strict=True)) for s in slips])
-        # 一月已发工资的老员工九月离职。按单据任职归属入账，不能因当前无效从历史薪酬中消失。
+        from deerflow.persistence.organization.personnel import personnel_records
+
+        history = dict((await db.execute(sa.select(personnel_records).where(personnel_records.c.psncode == "A"))).mappings().one())
+        rid = history.pop("record_id")
+        ids = [rid]
+        for n in range(4):
+            row = dict(history, psncode=f"PAY{n}", effstatus="无效", enddate=date(2026, 2, 1))
+            inserted = await db.execute(personnel_records.insert().values(**row))
+            ids.append(inserted.inserted_primary_key[0])
+        # 一月工资按单据关联的历史任职与部门取数，即使该记录现在已离职。
         left = await db.scalar(sa.text("select record_id from personnel_records where psncode='E' and effstatus='有效'"))
-        earlier = next(iter(simulate_salary(left, "主管")))
-        await db.execute(payroll_records.insert().values(**dict(zip(payroll_records.c.keys(), earlier, strict=True))))
+        ids.append(left)
+        amounts = []
+        for record_id in ids:
+            slips = list(simulate_salary(record_id, "专员"))
+            january = list(slips[0])
+            for col in (7, 9, 18):
+                january[col] += 1
+            amounts.append(january[9])
+            future_bonus = list(slips[-1])
+            future_bonus[1] = 202712
+            future_regular = list(slips[-2])
+            future_regular[1] = 202712
+            sample = [january, slips[-2], slips[-1], future_regular] + ([future_bonus] if record_id == rid else [])
+            await db.execute(payroll_records.insert(), [dict(zip(payroll_records.c.keys(), row, strict=True)) for row in sample])
+        # 八月只有一位员工，必须抑制，即使存在更多月份的工资单。
+        august = list(simulate_salary(rid, "专员"))[7]
+        await db.execute(payroll_records.insert().values(**dict(zip(payroll_records.c.keys(), august, strict=True))))
     d = await service.learn(aid, sid)
     for tab, cols in {"payroll_records": ["gross", "pay_month", "pay_kind"], "personnel_records": ["begindate", "psncode", "trnsevent"]}.items():
         d["tables"][tab]["enabled"] = True
@@ -82,6 +104,8 @@ async def test_hr_employee_snapshots_bonus_and_salary_permissions(hr_data):
         metrics=[
             dict(**pay, name="常规工资", filters=[dict(field="pay_kind", value="regular")]),
             dict(**pay, name="年终奖合计", filters=[dict(field="pay_kind", value="bonus")]),
+            dict(**pay, name="应发金额", operation="合计"),
+            dict(**pay, name="常规平均工资", operation="平均值", filters=[dict(field="pay_kind", value="regular")]),
             dict(**staff, name="期末在职人数", time_mode="期末在职"),
             dict(**staff, name="离职人数", time_mode="变动事件", filters=[dict(field="trnsevent", value="4")]),
             dict(name="总应发", formula="[常规工资]+[年终奖合计]", unit="元"),
@@ -89,15 +113,40 @@ async def test_hr_employee_snapshots_bonus_and_salary_permissions(hr_data):
     )
     await service.publish(aid, sid, body)
     await fixtures.grant_resources(sf, aid, sid, [admin, other], ["payroll_records", "personnel_records"])
-    assert "deny" in await runtime.dispatch(other, aid, "202612总应发", "data")
+    from sqlalchemy.dialects import postgresql
 
-    async def ask(text):
-        return (await runtime.dispatch(admin, aid, text, "data"))["answer"]
+    from app.gateway.applications import analysis, metric_read, metrics, periods
+    from deerflow.tools.hr_database import HRDatabaseQuery, MetricRequest
 
-    actual = await ask("2026年12月总应发")
-    assert f"{sum(s[9] for s in slips[-2:]) / 100:,.2f}".rstrip("0").rstrip(".") + "元" in actual
-    assert "1人" in await ask("61003 2026年12月期末在职人数")
-    assert "3人" in await ask("61003 2026年8月期末在职人数")
-    assert "1人" in await ask("61003 2026年9月离职人数")
-    expected = Decimal(slips[0][9] + earlier[9]) / 100
-    assert f"{expected:,.2f}".rstrip("0").rstrip(".") + "元" in await ask("2026年1月常规工资")
+    async def ask(month, name, who=admin, **options):
+        return await metric_read.read(who, aid, MetricRequest(metrics=[name], period_start=month, period_end=month, **options))
+
+    with pytest.raises(PermissionError):
+        await ask(202612, "总应发", who=other, company_code="61003")
+    with pytest.raises(ValueError):
+        HRDatabaseQuery(action="payroll")
+    sources = await metric_read.describe(admin, aid)
+    assert "常规工资" in {m["name"] for row in sources["sources"] for m in row["metrics"]}
+    with pytest.raises(ValueError, match="按公司"):
+        await ask(202612, "总应发")
+    actual = await ask(202612, "总应发", company_code="61003")
+    assert actual["simulated"] and len(actual["values"]) == 1
+    assert (await ask(202608, "常规工资", company_code="61003"))["error"]
+    # 一笔低于阈值的奖金会隐藏包含它的工资总额，防止两个可见合计相减。
+    assert (await ask(202712, "应发金额", company_code="61003"))["error"]
+    assert (await ask(202712, "年终奖合计", company_code="61003"))["error"]
+    expected = Decimal(sum(amounts)) / 100
+    actual = await ask(202601, "常规工资", company_code="61003")
+    assert Decimal(actual["values"][0]["value"]) == expected
+    actual = await ask(202601, "常规平均工资", company_code="61003")
+    assert Decimal(actual["values"][0]["value"]) == expected / len(amounts)
+    # 编译 PostgreSQL 时也只在数据库里聚合整数分。
+    async with sf() as db:
+        row, plan, scope = await metric_read.select_plan(db, admin, aid, MetricRequest(metrics=["常规平均工资"], company_code="61003", period_start=202601, period_end=202601))
+    metric = metrics.Graph(row["published"]["metrics"]).items["常规平均工资"]
+    statement, cents = analysis.statement(row, metric, periods.Period(202601, 202602), plan.group, None, scope, None)
+    pg = str(statement.compile(dialect=postgresql.dialect()))
+    assert cents and "sum(payroll_records.gross)" in pg and "count(payroll_records.gross)" in pg and " / " not in pg
+    assert (await ask(202612, "期末在职人数", company_code="61003"))["values"][0]["value"] == "1"
+    assert (await ask(202608, "期末在职人数", company_code="61003"))["values"][0]["value"] == "3"
+    assert (await ask(202609, "离职人数", company_code="61003"))["values"][0]["value"] == "1"

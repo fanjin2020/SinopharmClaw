@@ -125,7 +125,7 @@ async def test_review_and_regression(hr_data, monkeypatch):
     assert not (await experiences.run_case(uid, other, cid))["passed"]
     async with sf.begin() as db:
         events = (await db.execute(sa.select(observations))).mappings().all()
-        assert len(events) >= 3
+        assert len(events) >= 2  # 未匹配且未发起查询时不记录已执行事件。
         assert "9000" not in str(events) and "202601有效单量" not in str(events)
     records[0]["orders"] = "bad"
     error = await runtime.dispatch(uid, other, "202601有效单量", "data")
@@ -307,7 +307,7 @@ async def test_upgrade_0061_without_changing_existing_applications(tmp_path):
         async with engine.connect() as conn:
             assert (await conn.exec_driver_sql("SELECT * FROM system_applications")).all() == original
             assert {t.name for t in TABLES} <= set(await conn.run_sync(lambda c: sa.inspect(c).get_table_names()))
-            assert (await conn.exec_driver_sql("SELECT version_num FROM alembic_version")).scalar_one() == "0073_dispatch_learning"
+            assert (await conn.exec_driver_sql("SELECT version_num FROM alembic_version")).scalar_one() == "0074_choice_budget"
     finally:
         await engine.dispose()
 

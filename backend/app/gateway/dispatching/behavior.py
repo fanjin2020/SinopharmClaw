@@ -2,14 +2,14 @@
 
 import logging
 from collections import Counter, defaultdict
-from datetime import UTC, timedelta
+from datetime import timedelta
 
 import sqlalchemy as sa
 
 from app.enterprise.router_v3.validation import behavioral_signal
 from app.gateway.data_sources import database
 from app.gateway.organization.result_scope import digest
-from deerflow.persistence.governance import now
+from deerflow.persistence.governance import as_utc, now
 from deerflow.persistence.intelligence_router import behaviors, choice_cards, traces
 
 from . import manager
@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 
 async def add(db, row, kind, nonce, *, same=True):
-    elapsed = max(0, int((now() - row["created_at"].replace(tzinfo=UTC)).total_seconds()))
+    elapsed = max(0, int((now() - as_utc(row["created_at"])).total_seconds()))
     if elapsed > 600 and kind not in {"good", "wrong", "remove_vote"}:
         return False
     key = digest([row["id"], kind, nonce])

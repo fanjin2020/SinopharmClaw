@@ -59,11 +59,10 @@ def should_check_csrf(request: Request) -> bool:
 
     route_path = get_request_route_path(request)
     path = route_path.rstrip("/")
-    # 豁免执行自己要求的状态的宿主拥有的终点。
+    # 这些入口由宿主服务核对自己的请求状态。
     if path in _CSRF_EXEMPT_EXACT_PATHS:
         return False
-    # 入站 Webhook 通过提供商特定签名 e.g 自我认证。 GitHub
-    # 的X-Hub-Signature-256),而不是 CSRF 双子子饼。
+    # 入站 Webhook 由对应服务核验提供商签名。
     if route_path.startswith("/api/webhooks/"):
         return False
     return True
@@ -135,14 +134,7 @@ def get_configured_cors_origins() -> set[str]:
     return _configured_cors_origins()
 
 
-# 响应头标一个分块源浏览器客户端必须能够读取。 CORS- 安
-# 全列表集可见于 JS 默认情况下，创建的运行的 ID 将运
-# 行于 `Content-Location` —— 已经
-# LangGraph SDK 解析运行元数据无法从中得知自己的身份
-# 列出 `X-Trace-Id` 的原因与相同:
-# TraceMiddleware 将其作为关联ID
-# 在错误报告中引用，未暴露在同源正金刚部署上，但对无
-# 法看到网关分出日志的完全分出客户来说是看不见的。
+# 跨域客户端从 Content-Location 读取新运行标识，从 X-Trace-Id 取得排查日志的关联号。
 CORS_EXPOSED_HEADERS: tuple[str, ...] = ("Content-Location", TRACE_ID_HEADER)
 
 

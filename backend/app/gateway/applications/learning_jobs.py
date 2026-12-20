@@ -11,6 +11,7 @@ from pydantic import Field
 
 from app.gateway.organization.result_scope import digest
 from deerflow.persistence.evolution import batches, jobs
+from deerflow.persistence.governance import as_utc
 
 from . import learning
 from .advice import normalize_advice
@@ -64,46 +65,35 @@ async def current(db, aid, sid, body):
 
 
 def semantic_groups(keys, vectors):
-    """平均余弦相似度凝聚。先检查容量，按固定字段顺序处理并列，限定单次矩阵的大小。"""
-    import heapq
-
+    """全表搜索每列最相近的 16 个邻居，再合并容量允许且仍相似的分组。"""
     import numpy as np
 
-    ordered = sorted(keys)
-    groups = []
-    # 按稳定顺序分块防止宽表构造百万条 Python 候选边。
-    for start in range(0, len(ordered), 240):
-        names = ordered[start : start + 240]
-        x = np.asarray([vectors[k] for k in names], dtype=float)
-        norms = np.linalg.norm(x, axis=1, keepdims=True)
-        if not np.isfinite(x).all() or (norms <= 0).any():
-            raise ValueError("列向量无效")
-        x = x / norms
-        clusters = {i: ([k], x[i]) for i, k in enumerate(names)}
-        matrix = x @ x.T
-        queue = [(-float(matrix[i, j]), i, j) for i in range(len(names)) for j in range(i + 1, len(names))]
-        heapq.heapify(queue)
-        serial = len(names)
-        while queue:
-            neg, i, j = heapq.heappop(queue)
-            # 无正相关的剩余小簇保持分离，不得为填满容量强行合并。
-            if neg >= 0:
-                break
-            if i not in clusters or j not in clusters:
-                continue
-            a, u = clusters[i]
-            b, v = clusters[j]
-            if len(a) + len(b) > 24:
-                continue
-            del clusters[i], clusters[j]
-            center = (len(a) * u + len(b) * v) / (len(a) + len(b))
-            for k, (other, w) in clusters.items():
-                if len(a) + len(b) + len(other) <= 24:
-                    heapq.heappush(queue, (-float(center @ w), k, serial))
-            clusters[serial] = (a + b, center)
-            serial += 1
-        groups.extend(sorted(sorted(ks) for ks, _ in clusters.values()))
-    return [(f"语义组{i}", ks) for i, ks in enumerate(groups, 1)]
+    names = sorted(keys)
+    x = np.asarray([vectors[k] for k in names], dtype=np.float32)
+    norms = np.linalg.norm(x, axis=1, keepdims=True)
+    if not np.isfinite(x).all() or (norms <= 0).any():
+        raise ValueError("列向量无效")
+    x /= norms
+    similarities = x @ x.T
+    np.fill_diagonal(similarities, -1)
+    neighbors = np.argsort(-similarities, axis=1, kind="stable")[:, :16]
+    edges = sorted((-float(similarities[i, j]), i, int(j)) for i, row in enumerate(neighbors) for j in row if similarities[i, j] > 0)
+    membership = list(range(len(names)))
+    groups = {i: [i] for i in membership}
+    sums = x.copy()
+    for _, i, j in edges:
+        left, right = membership[i], membership[j]
+        if left == right or len(groups[left]) + len(groups[right]) > 24 or float(sums[left] @ sums[right]) <= 0:
+            continue
+        if left > right:
+            left, right = right, left
+        merged = groups.pop(right)
+        for idx in merged:
+            membership[idx] = left
+        groups[left].extend(merged)
+        sums[left] += sums[right]
+    grouped = sorted(sorted(names[i] for i in group) for group in groups.values())
+    return [(f"语义组{i}", group) for i, group in enumerate(grouped, 1)]
 
 
 def model_revision(semantic):
@@ -131,15 +121,11 @@ def plan_groups(table, body):
     if body.semantic:
         from app.enterprise.router_v3 import embedder, experimental
 
-        vectors = {}
-        for key in sorted(body.columns):
-            field = table["fields"][key]
-            vec = embedder.encode(key + " " + field.get("label", ""), root=experimental.experiment_dir())
-            if not vec:
-                break
-            vectors[key] = vec
-        if len(vectors) == len(body.columns):
-            return semantic_groups(body.columns, vectors), "semantic"
+        ordered = sorted(body.columns)
+        labels = [key + " " + (table["fields"][key].get("label") or "") for key in ordered]
+        vectors = embedder.encode_many(labels, root=experimental.experiment_dir())
+        if vectors and len(vectors) == len(ordered):
+            return semantic_groups(ordered, dict(zip(ordered, vectors, strict=True))), "semantic"
     return cluster(table, body.columns), "rules"
 
 
@@ -258,7 +244,7 @@ async def run(aid, sid, uid, body):
         if target["status"] == "done":
             return target["result"]
         now = datetime.now(UTC)
-        if target["status"] == "running" and target["started"].replace(tzinfo=UTC) > now - timedelta(minutes=2):
+        if target["status"] == "running" and as_utc(target["started"]) > now - timedelta(minutes=2):
             raise HTTPException(409, "本批次仍在分析，请稍后恢复。")
         if target["status"] != "ready" and not body.retry:
             raise HTTPException(409, "上次响应未确认，重新调用可能产生费用。")

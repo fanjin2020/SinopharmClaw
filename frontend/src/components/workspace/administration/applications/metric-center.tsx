@@ -24,53 +24,6 @@ function options(entries: string[]) {
   ));
 }
 
-// 模板只引用业务字段，不会自动勾选表、关联、角色权限。
-function payrollTemplates(): BusinessMetric[] {
-  const pay = {
-    table: "payroll_records",
-    field: "gross",
-    time_key: "pay_month",
-    operation: "合计",
-    unit: "元",
-  };
-  const staff = {
-    table: "personnel_records",
-    field: "psncode",
-    time_key: "begindate",
-    operation: "去重数",
-    unit: "人",
-  };
-  return [
-    { ...pay, name: "应发薪酬", aliases: "应发总额" },
-    { ...pay, name: "实发薪酬", field: "net" },
-    {
-      ...pay,
-      name: "常规工资",
-      filters: [{ field: "pay_kind", op: "=", value: "regular" }],
-    },
-    {
-      ...pay,
-      name: "年终奖总额",
-      filters: [{ field: "pay_kind", op: "=", value: "bonus" }],
-    },
-    { ...staff, name: "期初在职人数", time_mode: "期初在职" },
-    { ...staff, name: "期末在职人数", time_mode: "期末在职" },
-    {
-      ...staff,
-      name: "离职人数",
-      time_mode: "变动事件",
-      filters: [{ field: "trnsevent", op: "=", value: "4" }],
-    },
-    {
-      name: "平均在职人数",
-      formula: "([期初在职人数]+[期末在职人数])/2",
-      unit: "人",
-    },
-    { name: "离职率", formula: "[离职人数]/[平均在职人数]*100", unit: "%" },
-    { name: "人均应发薪酬", formula: "[应发薪酬]/[平均在职人数]", unit: "元" },
-  ];
-}
-
 export function MetricCenter({
   draft,
   update,
@@ -176,42 +129,6 @@ export function MetricCenter({
           value={term}
           onChange={(e) => search(e.target.value)}
         />
-        {system && (
-          <details>
-            <summary className="cursor-pointer">人力与薪酬模板</summary>
-            <p className="text-muted-foreground my-2 text-xs">
-              按需加入。请核对有效主职、工资类型、离职事件和期初期末平均口径，涉及字段需另行启用和授权。
-            </p>
-            {payrollTemplates().map((m) => (
-              <div
-                key={m.name}
-                className="flex items-center justify-between gap-2 py-1"
-              >
-                <span>{m.name}</span>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={
-                    dirty ||
-                    (!items.some((x) => x.name === m.name) &&
-                      (items.length >= MAX_METRICS ||
-                        !!missingColumns(draft, m).length))
-                  }
-                  onClick={() => {
-                    update(
-                      items.some((x) => x.name === m.name)
-                        ? removeMetric(draft, m.name)
-                        : { ...draft, metrics: [...items, m] },
-                    );
-                    reset();
-                  }}
-                >
-                  {items.some((x) => x.name === m.name) ? "移除" : "加入"}
-                </Button>
-              </div>
-            ))}
-          </details>
-        )}
         {!items.length && (
           <p className="text-muted-foreground">
             先创建合计、去重人数等基础指标，再组合成比率或人均值。

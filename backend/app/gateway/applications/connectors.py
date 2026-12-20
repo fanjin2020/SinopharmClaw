@@ -15,7 +15,8 @@ from app.gateway.data_sources import database
 
 def _dameng_options():
     """只接受部署侧证书目录。目录检查在建连线程执行，不能代替真实握手和实例验收。"""
-    options = {"connection_timeout": 6}
+    # 达梦分别使用毫秒登录超时和秒级执行超时。
+    options = {"login_timeout": 6000, "connection_timeout": 8}
     directory = os.getenv("SC_DM_SSL_PATH", "").strip()
     if is_explicit_production_environment() and (not directory or os.getenv("SC_DM_TLS_VERIFIED") != "1"):
         raise ValueError("达梦生产连接必须配置证书目录并完成加密通道验收")

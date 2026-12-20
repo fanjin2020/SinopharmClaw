@@ -32,7 +32,10 @@ async def register(uid, app, ref, enabled):
 async def check(db, app, body, month=None):
     if not body.references:
         return
-    approved = await directory(db, app)
+    check_references(await directory(db, app), body, month)
+
+
+def check_references(approved, body, month=None):
     if any(ref.model_dump(exclude_none=True) not in approved or month and not ref.valid_from <= month <= ref.valid_until for ref in body.references):
         raise HTTPException(409, "制度引用已停用、未审核或不适用本期。")
 

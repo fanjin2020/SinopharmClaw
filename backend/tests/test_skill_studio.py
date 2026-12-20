@@ -424,7 +424,7 @@ async def test_0067_upgrade_downgrade_and_reapply(tmp_path):
         assert (await inspect()) - prior == {"employees"}
         await asyncio.to_thread(bootstrap._upgrade, cfg, "head")
         assert prior | {"employees"} <= await inspect()
-        added = {"sc_column_profiles", "sc_router_conformal_states", "sc_studio_confirmations", "sc_dispatch_choices", "sc_dispatch_behaviors"}
+        added = {"sc_column_profiles", "sc_router_conformal_states", "sc_studio_confirmations", "sc_dispatch_choices", "sc_dispatch_behaviors", "sc_dispatch_choice_limits"}
         current = await inspect()
         assert added <= current
         await asyncio.to_thread(command.downgrade, cfg, "0071_evolution")

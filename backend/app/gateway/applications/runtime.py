@@ -1,13 +1,15 @@
 """先校验应用及角色，再按当前智能体的发布目录选择来源。业务数据不能跨应用兜底。"""
 
 import asyncio
+import logging
 import re
 
+import httpx
 import sqlalchemy as sa
 
-from app.gateway.applications import analysis, catalog, execute, experiences, federation, periods, planner
+from app.gateway.applications import analysis, experiences, federation, periods, planner
 from app.gateway.data_sources import database
-from app.gateway.data_sources.payroll import business_access
+from app.gateway.data_sources.access import business_access
 from deerflow.persistence.applications import app_sources, applications, member_apps
 from deerflow.persistence.governance import fields as field_grants
 from deerflow.persistence.organization.access import department_ids
@@ -20,7 +22,6 @@ NO_APP = "当前账号或智能体没有该应用的使用权限。"
 NO_ROLE = "当前账号没有该业务的角色权限。"
 SALARY = re.compile(r"工资|薪资|年终奖|实发|应发|薪酬|公积金|五险二金")
 GENERAL = re.compile(r"不查|无需查询|不要查|不用查|(?:什么是|如何|怎么|解释|模板|翻译|改写|原理|公式|口径|定义)")
-LIMITED = re.compile(r"去年|今年|上月|上个|本月|本年|今年|昨天|昨日|今天|近\d|\d{4}年|\d+月|\d{6}|季度|同比|环比|高于|低于|大于|小于|等于|超过|只看|仅看|[<>=]")
 
 
 async def _policy(db, uid, aid):
@@ -32,10 +33,10 @@ async def _policy(db, uid, aid):
     selected = sa.select(Unit.company_id).where(Unit.id.in_(sa.select(permitted.c.id)))
     scope = list((await db.execute(sa.select(Unit.id, Unit.code, Unit.name).where(Unit.id.in_(selected)))).all())
     nodes = frozenset(await db.scalars(sa.select(permitted.c.id)))
-    missing = sa.select(Unit.company_id).where(Unit.kind == "department", Unit.company_id.in_(selected), Unit.id.not_in(sa.select(permitted.c.id)))
+    missing = sa.select(Unit.company_id).where(Unit.kind == "department", Unit.active.is_(True), Unit.company_id.in_(selected), Unit.id.not_in(sa.select(permitted.c.id)))
     partial = frozenset(await db.scalars(missing.distinct()))
     department_map = {}
-    for company_id, unit_id, code in await db.execute(sa.select(Unit.company_id, Unit.id, Unit.code).where(Unit.company_id.in_(partial), Unit.kind == "department")):
+    for company_id, unit_id, code in await db.execute(sa.select(Unit.company_id, Unit.id, Unit.code).where(Unit.company_id.in_(partial), Unit.kind == "department", Unit.active.is_(True))):
         department_map.setdefault(company_id, []).append((unit_id, code))
     sources = (await db.execute(sa.select(*(c for c in app_sources.c if c.name not in ("draft", "secret"))).where(app_sources.c.app_id == aid, app_sources.c.enabled.is_(True)))).mappings().all()
     # 权限独立存放，连接的配置和字典均不参与授权。所有多跳关联表逐一检查。
@@ -77,33 +78,6 @@ def _match(text, names):
         return term.lower() in text.lower()
 
     return max((len(k) for k in names if k and contains(k)), default=0)
-
-
-def _fields(row, text):
-    results = []
-    for name, table in (row["published"] or {}).get("tables", {}).items():
-        if not table["enabled"]:
-            continue
-        hits = {}
-        for col, field in table["fields"].items():
-            if not field["enabled"]:
-                continue
-            terms = [field["label"], col, *re.split(r"[,，、;；\s]+", field["aliases"])]
-            score = _match(text, terms)
-            if score:
-                hits[col] = score
-        if not hits:
-            continue
-        op = execute.operation(text)
-        if len(hits) > 1 and op not in {"计数", "分布"}:
-            numbers = [k for k in hits if table["fields"][k]["numeric"]]
-            if len(numbers) == 1 and len(hits) == 2:
-                value = numbers[0]
-                results.append((name, value, next(k for k in hits if k != value), sum(hits.values())))
-                continue
-        for key, score in hits.items():
-            results.append((name, key, None, score))
-    return results
 
 
 async def resolve_companies(db, text, scope):
@@ -191,76 +165,11 @@ async def _choose(db, uid, aid, text, kind, personal, only=None):
         return choice
     if only:
         return {"answer": "未匹配本来源的已发布指标，请确认指标名称、别名和发布状态。"}
-    candidates = []
-    denied = 0
-    for row in sources:
-        # 企业业务问题仅走数据库及授权接口。保留已有网页配置，禁止将网页摘录当作经营数据。
-        if row["kind"] == "web" or row["kind"] == "api" and (row["published"] or row["config"].get("require_dictionary")):
-            continue
-        cfg = row["config"]
-        rank = _match(text, [row["name"], *cfg.get("keywords", [])])
-        if not _visible(row, roles):
-            denied = max(denied, rank, max((hit[-1] for hit in _fields(row, text)), default=0))
-            continue
-        if row["kind"] != "database":
-            if rank:
-                candidates.append((rank, row, None))
-            continue
-        if not catalog.fresh_enough(row):
-            if rank or _fields(row, text):
-                return {"answer": "该外库已超过 72 小时未核验结构，请管理员重新学习并核对关联。"}
-            continue
-        for table, field, group, score in _fields(row, text):
-            pub = row["published"]
-            tables = pub["tables"]
-            _, path = catalog.scope_path(tables, pub["relations"], table)
-            chain = [table, *[edge["right"] for edge in path]]
-            score += rank + _match(text, [tables[table]["label"]])
-            op = execute.metric_operation(text, tables[table]["fields"][field])
-            required = "group" if op == "分布" else "aggregate"
-            if required not in row["columns"].get((table, field), set()) or (group and "group" not in row["columns"].get((table, group), set())):
-                denied = max(denied, score)
-                continue
-            if not set(chain) <= row["permissions"]:
-                denied = max(denied, score)
-                continue
-            if cfg["connection"] == "system-hr":
-                if "payroll_records" in chain and not await business_access(db, uid, payroll=True):
-                    denied = max(denied, score)
-                    continue
-                if "personnel_records" in chain and not await business_access(db, uid):
-                    denied = max(denied, score)
-                    continue
-            candidates.append((score, row, (table, field, group)))
-    best = max((c[0] for c in candidates), default=0)
-    if denied and denied >= best:
-        return {"deny": NO_ROLE}
-    if not best:
-        if not hr and (kind != "chat" or wanted or re.search("查询|统计|多少|数据|报表|情况", text)):
-            return {"deny": NO_ROLE} if sources and not allowed else {"answer": "该应用还没有可匹配的已发布指标。请说明具体指标，或请管理员核对数据源与字段字典。"}
-        if hr and kind != "chat" and not pay and not await business_access(db, uid):
-            return {"deny": NO_ROLE}
-        # 已授权应用的通用任务可以使用技能说明，不能把这种许可扩展为数据读取权限。
-        return None if hr else {"general": True, "allow_guidance": bool(roles) and kind == "chat"}
-    options = [v for v in candidates if v[0] == best]
-    if len(options) != 1:
-        return {"answer": "匹配到多个已发布指标或来源，请补充数据源名称、业务表或字段别名。"}
-    _, row, fields = options[0]
-    if not scope:
-        return {"deny": "当前账号没有部门数据权限。"}
-    resolved = await resolve_companies(db, text, scope)
-    if isinstance(resolved, dict):
-        return resolved
-    limited_scope, remaining = resolved
-    row["target_codes"] = sorted(set(limited_scope.values())) if text != remaining else []
-    if row["kind"] != "web" and LIMITED.search(remaining):
-        return {"answer": "该指标暂不支持当前时间或筛选条件，请先选择已按该口径发布的视图。未使用全量数据代替。"}
-    if row["kind"] == "api" or fields and any(t["enabled"] and t["mode"] == "code" for t in row["published"]["tables"].values()):
-        # 外部系统只传公司编码时，一个编码必须唯一对应一家在用公司。
-        ambiguous = sa.select(Unit.code).where(Unit.kind == "company", Unit.active.is_(True), Unit.code.in_(list(limited_scope.values()))).group_by(Unit.code).having(sa.func.count() > 1).limit(1)
-        if await db.scalar(ambiguous) is not None:
-            return {"answer": "公司编码存在重复，无法安全匹配外部数据。"}
-    return row, fields, limited_scope
+    if roles and scope and any(row["published"] and row["permissions"] for row in allowed):
+        return None
+    if kind != "chat":
+        return {"deny": "当前应用没有可用的已发布指标或数据权限"}
+    return {"general": True, "allow_guidance": bool(roles)}
 
 
 async def complete_followup(db, uid, aid, text, context):
@@ -283,7 +192,7 @@ async def complete_followup(db, uid, aid, text, context):
         return None
     if context.get("operation") in ("指标", "联合指标"):
         names, _, _ = planner.matches(text, (source["published"] or {}).get("metrics", []))
-        if names or any(_fields(row, text) for row in sources):
+        if names:
             return text
         try:
             period = periods.parse(text.replace("同比", "").replace("环比", ""))
@@ -303,25 +212,8 @@ async def complete_followup(db, uid, aid, text, context):
                 return None
             words.extend(sorted(codes))
         return " ".join(words)
-    words = [text]
-    resolved = await resolve_companies(db, text, scope)
-    if isinstance(resolved, dict):
-        return text
-    if text == resolved[1] and not re.search(r"全集团|全部公司|所有公司|各公司", text):
-        codes = set(context.get("codes", []))
-        if not codes <= {code for _, code, _ in scope}:
-            return None
-        words.extend(sorted(codes))
-    if not any(_fields(row, text) for row in sources):
-        words.append(source["name"])
-        if source["kind"] == "database":
-            field = context.get("metric")
-            if not field:
-                return None
-            words.append(field)
-    if execute.operation(text) == "分布" and not re.search("分布|分组|占比", text):
-        words.append(context.get("operation", ""))
-    return " ".join(words)
+    # 历史的逐字段统计口径已经退役，下一轮只能按当前 Skill 重新选择发布指标。
+    return text
 
 
 async def check_skill_access(uid, aid, text, kind):
@@ -348,6 +240,7 @@ async def trial(uid, aid, sid, body):
 
 
 async def dispatch(uid, aid, text, kind, personal=None, context=None, *, only=None, revision=None, measurement=None, run_id=None):
+    """数据管理员试问或回归用例入口。用户聊天通过 Skill 调用 metric_read。"""
     import time
 
     started = time.monotonic()
@@ -383,10 +276,8 @@ async def _dispatch(uid, aid, text, kind, personal, context, only, revision, mea
                     summary = await federation.run(fields, scope, measurement)
                 elif isinstance(fields, planner.Plan):
                     summary = await analysis.run(row, fields, scope, measurement)
-                elif fields:
-                    summary = await execute.query((row, *fields), text, scope)
                 else:
-                    summary = await execute.online(row, text, scope)
+                    return {"deny": "查询未绑定已发布的指标"}
             # 慢查询完成后再次核对权限和发布版本，变更时丢弃在途结果。
             async with database.require_session_factory()() as db:
                 current = await _choose(db, uid, aid, text, kind, personal, only)
@@ -409,11 +300,6 @@ async def _dispatch(uid, aid, text, kind, personal, context, only, revision, mea
                     group=("按" + fields.group if fields.group else ""),
                     monthly="按月" if fields.monthly else "",
                 )
-            else:
-                export_allowed = not fields or all("export" in row["columns"].get((fields[0], name), set()) for name in fields[1:] if name)
-                metric = row["published"]["tables"][fields[0]]["fields"][fields[1]] if fields else None
-                operation = execute.metric_operation(text, metric) if metric else execute.operation(text)
-                context = dict(app=aid, source=row["id"], codes=row["target_codes"], metric=metric["label"] if metric else None, operation=operation)
             from app.gateway.organization.controls import audit
 
             async with database.require_session_factory().begin() as db:
@@ -427,8 +313,6 @@ async def _dispatch(uid, aid, text, kind, personal, context, only, revision, mea
             return {"answer": summary, "category": "aggregate", "export_allowed": export_allowed, "query_context": context}
     except TimeoutError:
         return {"answer": "业务查询超时，未使用部分结果。请缩短期间或检查来源响应时间。"}
-    except Exception as exc:
-        import logging
-
-        logging.getLogger(__name__).warning("系统应用读取失败，类型=%s", type(exc).__name__)
+    except (ValueError, PermissionError, sa.exc.SQLAlchemyError, httpx.HTTPError, OSError) as exc:
+        logging.getLogger(__name__).warning("系统应用试算失败，类型=%s", type(exc).__name__)
         return {"answer": "应用数据源读取失败，请管理员检查连接、字段类型和公司映射。未使用其他来源代替。"}

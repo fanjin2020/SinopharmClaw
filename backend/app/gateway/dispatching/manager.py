@@ -261,6 +261,14 @@ def evaluate(rows, agents, model, cfg):
     return dict(total=len(checks), correct=correct, agent_hits=agent_hits, abstain=abstain, confusion=[[*key, n] for key, n in errors.most_common(15)])
 
 
+async def approved_samples(db, agents):
+    """训练、快照和发布验证使用相同的顺序及容量边界。"""
+    rows = (await db.execute(sa.select(samples).where(samples.c.approved.is_(True)).order_by(samples.c.id).limit(10001))).mappings().all()
+    if len(rows) > 10000:
+        raise ValueError("已审核样本超过一万条，请整理后重新训练和验证")
+    return [row for row in rows if checked(row, agents)]
+
+
 def build(rows, agents, cfg, hard_negatives=None):
     train = [e for e in rows if not e["validation"]]
     if not train:
@@ -323,7 +331,7 @@ async def train(agents, *, automatic=False):
 
             pairs = await trainer_pipeline.pairs(db, agents)
             hard = trainer_pipeline.confusion(pairs)
-        rows = [r for r in (await db.execute(sa.select(samples).where(samples.c.approved.is_(True)).order_by(samples.c.id).limit(10001))).mappings() if checked(r, agents)]
+        rows = await approved_samples(db, agents)
         if gated:
             rows = await learning.grouped(db, rows)
             stamp = learning.snapshot(rows, pairs, agents)

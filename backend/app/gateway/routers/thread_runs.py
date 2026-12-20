@@ -1482,11 +1482,14 @@ async def join_existing_run_stream(thread_id: ThreadId, run_id: str, request: Re
 
 
 async def _answer_statistics(event_store, thread_id, row, user_id, source_ids):
-    """图表只取同次运行、选中回答之前已可见的统计结果。多份不同的快照不能拼接。"""
+    """只复核同次运行中选中回答之前可见的工具证据。"""
+    from deerflow.tools.hr_verification import evidence_bundle
+
     events = await event_store.list_messages_by_run(thread_id, row["run_id"], limit=65, before_seq=row["seq"], user_id=user_id)
     if len(events) > 64:
         return None
     selected = None
+    batches = []
     for event in reversed(events):
         message = event.get("content")
         caller = str((event.get("metadata") or {}).get("caller", ""))
@@ -1506,23 +1509,27 @@ async def _answer_statistics(event_store, thread_id, row, user_id, source_ids):
         status = message.get("status") if isinstance(message, dict) else getattr(message, "status", None)
         if not isinstance(result, dict) or "error" in result or status == "error":
             return None
-        if "summary" not in result:
-            if selected is None:
-                return None
-            continue
+        evidence = result.get("evidence")
+        if "summary" not in result and not evidence:
+            if result.get("metadata_only"):
+                continue
+            return None
         if not isinstance(result.get("source"), dict) or result["source"].get("id") not in source_ids:
             return None
+        if isinstance(evidence, dict) and evidence.get("lines"):
+            batches.append(result)
+            continue
         if selected is not None and selected != result:
             return None
         selected = result
-    return selected
+    return evidence_bundle(list(reversed(batches))) if batches else selected
 
 
 @router.get("/{thread_id}/report")
 @require_permission("runs", "read", owner_check=True)
 async def export_answer_report(thread_id: ThreadId, request: Request, message_id: Annotated[str, Query(min_length=1, max_length=512)], format: ReportFormat) -> Response:
     """只从已授权会话读取指定的最终答复，不接受客户端传入正文、账号或文件路径。"""
-    from app.gateway.report_export import MEDIA_TYPES, render_report
+    from app.gateway.report_export import MEDIA_TYPES
     from app.gateway.services import _load_scope_agent_config
     from deerflow.tools.hr_routing import visible_text
 
@@ -1566,25 +1573,25 @@ async def export_answer_report(thread_id: ThreadId, request: Request, message_id
     content = visible_text(_message_content(row["content"]))
     if not content or _message_additional_kwargs(row["content"]).get("report_download"):
         raise HTTPException(status_code=422, detail="此回答没有可导出正文")
-    profile = None
-    # 标记过的统计回答不可降级为普通文本导出。快照来源与正文须同时匹配。
+    stats = None
+    # 统计回答须核验原始来源、可见证据及正文。
     if metadata.get("statistics_ref") or metadata.get("has_profile"):
-        from app.gateway.applications.runtime import hr_sources
+        from app.gateway.applications.metric_read import source_ids_for_export
         from deerflow.tools.hr_verification import statistics_ref, verified_body
 
         if not agent or not agent.database_source_ids or not agent.database_capabilities.data_query:
             raise HTTPException(403, "当前智能体已关闭统计查询")
         aid = getattr(agent, "_application_id", None)
-        sources = await hr_sources(str(user_id), aid) if aid else agent.database_source_ids
+        sources = await source_ids_for_export(str(user_id), aid) if aid else set(agent.database_source_ids)
         stats = await _answer_statistics(get_run_event_store(request), thread_id, row, user_id, sources)
         if not stats or metadata.get("statistics_ref") != statistics_ref(stats, content) or not verified_body(content, stats):
             raise HTTPException(409, "无法核验原统计快照，请重新查询")
-        profile = stats.get("profile")
-        if profile is not None and profile["total"] == 0:
-            # 空快照保留已核验的零人数正文，不绘制没有分母的比例图。
-            profile = None
+        if stats.get("evidence") and stats.get("export_allowed") is not True:
+            raise HTTPException(403, "当前指标未获得导出权限")
     try:
-        payload = await asyncio.to_thread(render_report, content, format, profile=profile)
+        from app.gateway.report_export import render_skill_report
+
+        payload = await asyncio.to_thread(render_skill_report, content, format, stats)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail="正文或表格超出导出限制，请缩短内容或选择其他格式") from exc
     except Exception as exc:

@@ -29,7 +29,6 @@ def test_simulation():
 async def test_migration_and_payroll(tmp_path):
     import asyncio
 
-    from app.gateway.data_sources.payroll import payroll_allowed, payroll_summary
     from deerflow.persistence.organization.payroll import payroll_records, simulate_salary
 
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'pay.db'}")
@@ -38,26 +37,14 @@ async def test_migration_and_payroll(tmp_path):
         await bootstrap.bootstrap_schema(engine, backend="sqlite")
         async with engine.begin() as conn:
             assert await conn.scalar(sa.text("select count(*) from business_roles")) == 4
-            assert not await payroll_allowed(conn, "missing")
             for i in [1, 2]:
                 await conn.execute(
                     sa.text("insert into personnel_records (record_id,psncode,begindate,company_unit_id,department_unit_id,jobname) values (:i,:code,'2026-01-01',:org,:dept,'专员')"), dict(i=i, code=f"p{i}", org=f"c{i}", dept=f"d{i}")
                 )
                 await conn.execute(payroll_records.insert(), [dict(zip(payroll_records.c.keys(), row, strict=True)) for row in simulate_salary(i, "专员")])
-            departments = sa.select(
-                sa.literal("d1").label("id"),
-                sa.literal("c1").label("company_id"),
-                sa.literal("公司").label("company_name"),
-                sa.literal("公司编码").label("company_code"),
-                sa.literal("部门").label("name"),
-                sa.literal("部门编码").label("code"),
-            ).cte()
-            report = await payroll_summary(conn, departments, HRDatabaseQuery(action="payroll"))
-            assert report["totals"]["employees"] == 1 and report["totals"]["records"] == 13
-            assert len(report["rows"]) == 13
-            assert all(row["employees"] == 1 for row in report["rows"])
-            dec = await payroll_summary(conn, departments, HRDatabaseQuery(action="payroll", pay_start=202612, pay_end=202612, pay_kind="bonus"))
-            assert dec["totals"]["records"] == 1
-            assert dec["totals"]["bonus"] == dec["totals"]["gross"]
+            actual = await conn.execute(sa.select(payroll_records.c.record_id, sa.func.count()).group_by(payroll_records.c.record_id))
+            assert actual.all() == [(1, 13), (2, 13)]
+            with pytest.raises(ValueError):
+                HRDatabaseQuery(action="payroll")
     finally:
         await engine.dispose()

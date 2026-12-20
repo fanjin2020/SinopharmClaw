@@ -1,5 +1,7 @@
 """版本门禁、旁路验证与回滚。候选只引用本机权重，在线变更沿用策略版本的乐观锁。"""
 
+import asyncio
+import logging
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from uuid import uuid4
@@ -14,10 +16,13 @@ from app.gateway.dispatching import manager
 from app.gateway.dispatching.engine import clean
 from app.gateway.organization.controls import audit, operator
 from app.gateway.organization.result_scope import digest
+from deerflow.persistence.governance import as_utc
 from deerflow.persistence.intelligence import cases
-from deerflow.persistence.intelligence_router import eval_runs, models, samples, traces
+from deerflow.persistence.intelligence_router import eval_runs, models, traces
 
 from . import regression_gate, slm_planner, trainer_pipeline
+
+logger = logging.getLogger(__name__)
 
 
 async def model(db, key):
@@ -28,7 +33,7 @@ async def model(db, key):
 
 
 async def evidence(db, agents, cfg):
-    rows = [r for r in (await db.execute(sa.select(samples).where(samples.c.approved).order_by(samples.c.id))).mappings() if manager.checked(r, agents)]
+    rows = await manager.approved_samples(db, agents)
     checks = [r for r in rows if r["validation"]]
     # 留出错题从训练时就隔离，不能拿分类器背过的整句充当修复证明。
     pairs = [r for r in await trainer_pipeline.pairs(db, agents) if trainer_pipeline.held_out(r["prompt_messages"][0]["content"])]
@@ -154,7 +159,7 @@ async def stats(db, row):
 
 
 async def promote(db, row, agents, cfg, active):
-    if row["status"] != "shadow" or not row["shadow_at"] or row["shadow_at"].replace(tzinfo=UTC) > datetime.now(UTC) - timedelta(hours=24):
+    if row["status"] != "shadow" or not row["shadow_at"] or as_utc(row["shadow_at"]) > datetime.now(UTC) - timedelta(hours=24):
         raise ValueError("候选必须通过门禁并完成至少 24 小时旁路对比")
     await require_gate(db, row, agents, cfg, active)
     summary = await stats(db, row)
@@ -178,7 +183,65 @@ async def rollback(agents, revision, *, automatic=None):
         await db.execute(models.update().where(models.c.id == active).values(status="rolled_back"))
         await db.execute(models.update().where(models.c.status == "shadow").values(status="candidate", shadow_at=None))
         await audit(db, "自动回滚调度模型" if automatic else "回滚调度模型", active, 恢复版本=key or "内置", 触发条件=automatic)
-        return await manager.change_policy(db, cfg, key, current)
+        changed = await manager.change_policy(db, cfg, key, current)
+    if row["engine_type"] == "local_slm_lora" and row["weights"].get("adapter"):
+        await release_rolled_back(key=active, alias=row["weights"]["adapter"])
+    return changed
+
+
+async def release_rolled_back(key, alias):
+    """仅回收已回滚的候选。保留正式版本及可用于回滚的上一代。"""
+    try:
+        await slm_planner.unload_adapter(alias)
+        async with database.require_session_factory().begin() as db:
+            row = await model(db, key)
+            await db.execute(models.update().where(models.c.id == key, models.c.status == "rolled_back").values(summary={**row["summary"], "adapter_released": True}))
+    except (httpx.HTTPError, ValueError, sa.exc.SQLAlchemyError):
+        logger.warning("本地调度适配器回收待重试，版本=%s", key)
+
+
+async def recover_adapters():
+    """加载中的孤儿版本和回滚后未释放的版本均有持久化记录。"""
+    async with database.require_session_factory().begin() as db:
+        await db.execute(
+            models.update()
+            .where(
+                models.c.status == "loading",
+                models.c.engine_type == "local_slm_lora",
+                models.c.created_at < datetime.now(UTC) - timedelta(minutes=10),
+            )
+            .values(status="rolled_back")
+        )
+        rows = (
+            (
+                await db.execute(
+                    sa.select(models.c.id, models.c.weights)
+                    .where(
+                        models.c.engine_type == "local_slm_lora",
+                        models.c.status == "rolled_back",
+                        models.c.summary["adapter_released"].as_boolean().is_not(True),
+                    )
+                    .order_by(models.c.created_at)
+                    .limit(10)
+                )
+            )
+            .mappings()
+            .all()
+        )
+    for row in rows:
+        if alias := row["weights"].get("adapter"):
+            await release_rolled_back(row["id"], alias)
+
+
+async def discard_unregistered(key, alias):
+    """仅清理未提交为候选的版本，保留已通过事务的候选。"""
+    try:
+        async with database.require_session_factory().begin() as db:
+            changed = await db.execute(models.update().where(models.c.id == key, models.c.status == "loading").values(status="rolled_back"))
+        if changed.rowcount == 1:
+            await release_rolled_back(key, alias)
+    except sa.exc.SQLAlchemyError:
+        logger.warning("本地候选回收待核对，版本=%s", key)
 
 
 async def register(name, agents):
@@ -195,15 +258,28 @@ async def register(name, agents):
             summary = dict(size=0, targets=[], validation=manager.evaluate([], agents, None, cfg))
     key = str(uuid4())
     alias = "sc-" + key
-    try:
-        await slm_planner.load_adapter(alias, name)
-    except httpx.HTTPError:
-        raise ValueError("本机推理服务未加载候选适配器") from None
-    weights["adapter"] = alias
+    summary.pop("adapter_released", None)
     summary["algorithm"] = "SC-Router 3 · LoRA"
+    weights["adapter"] = alias
     async with database.require_session_factory().begin() as db:
         if (await manager.policy(db))[2] != revision:
             raise HTTPException(409, "策略已发生变化")
-        await db.execute(models.insert().values(id=key, engine_type="local_slm_lora", base_model=slm_planner.base_name(), artifact_uri=name, parent_id=active, weights=weights, summary=summary, fingerprint=digest([active, name, alias])))
-        await audit(db, "注册本地调度适配器", key)
+        await db.execute(
+            models.insert().values(id=key, status="loading", engine_type="local_slm_lora", base_model=slm_planner.base_name(), artifact_uri=name, parent_id=active, weights=weights, summary=summary, fingerprint=digest([active, name, alias]))
+        )
+    try:
+        async with asyncio.timeout(40):
+            await slm_planner.load_adapter(alias, name)
+        async with database.require_session_factory().begin() as db:
+            if (await manager.policy(db))[2] != revision:
+                raise HTTPException(409, "策略已发生变化")
+            changed = await db.execute(models.update().where(models.c.id == key, models.c.status == "loading").values(status="candidate"))
+            if changed.rowcount != 1:
+                raise HTTPException(409, "候选状态已变化")
+            await audit(db, "注册本地调度适配器", key)
+    except (Exception, asyncio.CancelledError) as exc:
+        await asyncio.shield(discard_unregistered(key, alias))
+        if isinstance(exc, (httpx.HTTPError, TimeoutError)):
+            raise ValueError("本机推理服务未加载候选适配器") from None
+        raise
     return dict(id=key)

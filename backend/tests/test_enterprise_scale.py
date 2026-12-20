@@ -57,40 +57,28 @@ async def test_synthetic_payroll_check(tmp_path):
 
 @pytest.mark.parametrize("size", [0, 1, 50, 51, 52, 1003])
 def test_approved_sql_and_api_have_same_totals(size):
-    """数据库与完整接口使用同一合成样本。每组含一条空值，另加一条范围外记录。"""
-    import json
+    from app.gateway.applications import analysis, api_metrics
+    from app.gateway.applications.metrics import Metric
+    from app.gateway.applications.periods import Period
 
-    from app.gateway.applications import execute
-
-    cfg = dict(company_field="cid", value_field="amt", group_field="region", path="items", total_field="total")
-    api = dict(name="经营汇总", kind="api", config=cfg)
     rows = [dict(cid="A", region=f"区{i}", amt=amount) for i in range(size) for amount in (None, 5)]
     rows.append(dict(cid="B", region="不在范围", amt=99))
-    payload = execute.api_rows(cfg, json.dumps(dict(items=rows, total=len(rows))))
+    fields = {name: dict(numeric=name == "amt", type="INT" if name == "amt" else "TEXT") for name in ("cid", "amt", "region")}
+    table = dict(enabled=True, fields=fields, company_key="cid", mode="code")
+    sql = dict(config=dict(connection="test"), published=dict(tables=dict(business=table), relations=[]))
+    api = dict(kind="api", config=dict(company_field="cid"), published=dict(tables=dict(rows=table)))
     scope = {"local": "A"}
-
-    def reply(question):
-        return execute.project_api(api, payload, scope, question)
-
-    attrs = {name: dict(numeric=name == "amt") for name in ("cid", "amt", "region")}
-    meta = dict(enabled=True, fields=attrs, company_key="cid", mode="code")
-    source = dict(config=dict(connection="test"), published=dict(tables=dict(business=meta), relations=[]))
+    records = api_metrics.restrict(api, scope, rows)
     with sa.create_engine("sqlite://").begin() as db:
         db.exec_driver_sql("CREATE TABLE business(cid text, region text, amt integer)")
         db.execute(sa.text("INSERT INTO business VALUES(:cid,:region,:amt)"), rows)
-
-        def query(question, column="amt"):
-            stmt, *_ = execute.aggregate((source, "business", column, None), question, scope, None)
-            return db.execute(stmt).all()
-
-        assert query("记录数") == [(2 * size,)] and f"共 {size * 2} 条" in reply("记录数")
-        assert query("非空数") == [(size,)] and f"非空数为 {size}" in reply("非空数")
-        assert query("去重数") == [(int(size > 0),)] and f"去重数为 {int(size > 0)}" in reply("去重数")
-        expected = {f"区{i}": 2 for i in range(size)}
-        assert dict(query("分布", "region")) == expected
-        text = reply("分布")
-        assert "不在范围" not in text and {k: int(v) for k, v in (line.strip("| ").split(" | ") for line in text.splitlines()[4:])} == expected
-        if size:
-            assert query("合计") == [(5 * size,)] and f"合计为 {5 * size:,.2f}" in reply("合计")
-        else:
-            assert query("合计") == [(None,)] and "无有效数值" in reply("合计")
+        for operation in ("记录数", "非空数", "去重数", "合计"):
+            metric = Metric(name="核对", table="business", field="amt", operation=operation)
+            query, _ = analysis.statement(sql, metric, Period(), "", None, scope, None)
+            actual = {"": row[0] for row in db.execute(query)}
+            expected = api_metrics.aggregate(records, api, metric, Period(), "", None)
+            assert actual == expected
+        metric = Metric(name="分布", table="business", field="amt", operation="记录数")
+        query, _ = analysis.statement(sql, metric, Period(), "区", ("business", "region", None), scope, None)
+        actual = dict(db.execute(query).tuples().all())
+        assert actual == api_metrics.aggregate(records, api, metric, Period(), "区", ("rows", "region", None))

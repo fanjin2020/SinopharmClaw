@@ -1,12 +1,15 @@
 """应用发布独立于个人技能文件。只替换经过审核的绑定指针，历史版本不被覆盖。"""
 
 import json
+from collections import defaultdict
+from itertools import batched
 from uuid import uuid4
 
 import sqlalchemy as sa
 from fastapi import HTTPException
 
 from app.gateway.organization.result_scope import digest
+from app.gateway.organization.writes import insert_unique
 from deerflow.config.app_config import get_app_config
 from deerflow.persistence.agents.access_model import agent_account_grants
 from deerflow.persistence.agents.base import parse_agent_config
@@ -53,13 +56,23 @@ async def targets(db, uid, app, *, all_agents=False):
     return result
 
 
+async def audience_map(db, app, targets_by_id):
+    if not targets_by_id:
+        return {}
+    users, departments = defaultdict(list), defaultdict(list)
+    for ids in batched(targets_by_id, 900):
+        for agent, uid in await db.execute(sa.select(agent_account_grants.c.agent_id, agent_account_grants.c.user_id).where(agent_account_grants.c.agent_id.in_(ids))):
+            users[agent].append(uid)
+        for agent, dep in await db.execute(sa.select(agent_departments.c.agent_id, agent_departments.c.department_unit_id).where(agent_departments.c.agent_id.in_(ids))):
+            departments[agent].append(dep)
+    return {key: digest([app, target, sorted(users[key]), sorted(departments[key])]) for key, target in targets_by_id.items()}
+
+
 async def audience(db, app, agent):
     target = (await targets(db, None, app, all_agents=True)).get(agent)
     if not target:
         deny()
-    users = sorted(await db.scalars(sa.select(agent_account_grants.c.user_id).where(agent_account_grants.c.agent_id == agent)))
-    companies = sorted(await db.scalars(sa.select(agent_departments.c.department_unit_id).where(agent_departments.c.agent_id == agent)))
-    return digest([app, target, users, companies])
+    return (await audience_map(db, app, {agent: target}))[agent]
 
 
 async def submit(uid, app, key, request, *, admin=False):
@@ -104,11 +117,15 @@ async def queue(db, uid, app, grants):
     if not grants.intersection({"review", "publish"}):
         stmt = stmt.where(reviews.c.author == uid)
     targets_by_id = await targets(db, None, app, all_agents=True)
-    from deerflow.persistence.studio import assets as definitions
+    from .review_directory import load
 
-    labels = {(asset, ver): spec["name"] for asset, ver, spec in await db.execute(sa.select(definitions.c.asset_id, definitions.c.version, definitions.c.definition).where(definitions.c.app_id == app))}
     result = []
     rows = (await db.execute(stmt.order_by(reviews.c.created_at.desc()).limit(200))).mappings().all()
+    if not rows:
+        return result
+    directory = await load(db, app, [item["body"] for item in rows])
+    selected = {item["agent_id"] for item in rows}
+    scopes = await audience_map(db, app, {k: t for k, t in targets_by_id.items() if k in selected})
     counts = {k: v.get("compared", 0) for k, v in await db.execute(sa.select(events.c.target, events.c.details).where(events.c.app_id == app, events.c.operation == "submit", events.c.target.in_([r["id"] for r in rows])))}
     active = {(b["agent_id"], b["draft_id"]): b for b in (await db.execute(sa.select(bindings).where(bindings.c.app_id == app))).mappings()}
     for item in rows:
@@ -118,20 +135,20 @@ async def queue(db, uid, app, grants):
         issue = ""
         if live:
             try:
-                await verify_mapping(db, app, item["body"])
+                directory.verify(item["body"])
             except (HTTPException, ValueError, KeyError):
                 issue = "资产、制度或已发布来源发生变化，请复核映射与版本。"
         result.append(
             dict(
                 **item,
-                asset_names=[labels.get((s["asset_id"], s["version"]), "已失效") for s in item["body"]["steps"]],
+                asset_names=[directory.label(s["asset_id"], s["version"]) for s in item["body"]["steps"]],
                 live=live,
                 issue=issue,
                 compared=counts.get(item["id"]),
                 epoch=binding["epoch"] if binding else 0,
                 target=target and target["name"],
                 everyone=bool(target and target["everyone"]),
-                changed=not target or item["audience"] != await audience(db, app, item["agent_id"]),
+                changed=not target or item["audience"] != scopes.get(item["agent_id"]),
                 own=item["author"] == uid,
             )
         )
@@ -154,10 +171,8 @@ async def propose(db, row):
             sample = manager.values_for(manager.Sample(question=question, agent_id=agent.id, skill=skill), [agent])
         except ValueError as exc:
             raise HTTPException(422, "调度问法未通过脱敏或意图校验，请修改后重新提交。") from exc
-        if await db.scalar(sa.select(samples.c.id).where(samples.c.fingerprint == sample["fingerprint"])):
+        if not await insert_unique(db, samples, [samples.c.fingerprint], **sample):
             conflicts += 1
-            continue
-        await db.execute(samples.insert().values(**sample))
     return conflicts
 
 
@@ -209,8 +224,8 @@ async def decide(uid, app, rid, decision, *, admin=False):
             if old:
                 if (await db.execute(bindings.update().where(bindings.c.id == old["id"], bindings.c.epoch == decision.epoch).values(**update))).rowcount != 1:
                     workflow.conflict()
-            else:
-                await db.execute(bindings.insert().values(app_id=app, draft_id=key, agent_id=agent, **update))
+            elif not await insert_unique(db, bindings, [bindings.c.draft_id, bindings.c.agent_id], app_id=app, draft_id=key, agent_id=agent, **update):
+                workflow.conflict()
             if op == "publish" and row["automatic"]:
                 conflicts = await propose(db, row)
         await log(db, uid, app, op, rid, epoch=decision.epoch, conflicts=conflicts, reason=decision.reason)
@@ -218,35 +233,10 @@ async def decide(uid, app, rid, decision, *, admin=False):
 
 
 async def verify_mapping(db, app, body):
-    from deerflow.persistence.studio import assets as registry
+    from .review_directory import load
 
-    from .contracts import Asset
-    from .delivery import check
-
-    await check(db, app, Blueprint.model_validate(body))
-    for step in body["steps"]:
-        data = (await db.execute(sa.select(registry).where(registry.c.app_id == app, registry.c.asset_id == step["asset_id"], registry.c.version == step["version"], registry.c.enabled.is_(True)))).mappings().first()
-        if not data:
-            deny()
-        meta = data["mapping"]
-        spec = Asset(**data["definition"], **{k: meta[k] for k in ("source_id", "metric", "joint_id", "person_key") if k in meta})
-        fresh = await assets.mapping(db, app, spec)
-        # 老版本资产仍用原签名验真，只有来源、已审口径、单位和人员键均等价才允许复用。
-        if "groups" not in meta and "groups" in fresh:
-            from app.gateway.applications import federation, service
-
-            original = await service.source_row(db, app, meta["source_id"])
-            fresh.pop("groups")
-            fresh.update(signature=federation.signature(original["published"]), contract=federation.published_stamp(original))
-        if "revision" in meta and "contract" in fresh:
-            from app.gateway.applications.service import source_row
-
-            if not assets.matches_source(meta, await source_row(db, app, meta["source_id"])):
-                assets.stale()
-            fresh.pop("contract")
-            fresh["revision"] = meta["revision"]
-        if digest(fresh) != data["signature"]:
-            assets.stale()
+    directory = await load(db, app, [body])
+    directory.verify(body)
 
 
 async def resolve(db, uid, app, agent, key, *, automatic=False):

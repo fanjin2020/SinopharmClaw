@@ -1,9 +1,9 @@
 """离线语义特征。仅加载运维配置的本地文件，编码器缺失时保留原字符模型。"""
 
 import logging
-import math
 import os
 from functools import lru_cache
+from itertools import batched
 from pathlib import Path
 
 
@@ -37,25 +37,64 @@ def _load(root, version):
         return None
 
 
-def encode(text, *, root=None):
+def encode_many(texts, *, root=None):
+    """动态批次按实际长度补齐。固定批大小的 ONNX 图使用声明的形状。"""
     root = os.getenv("SC_ROUTER_BGE_DIR", "") if root is None else root
     model = _load(root, file_version(root))
     if not model:
         return []
+    tokenizer, session = model
     try:
         import numpy as np
 
-        tokenizer, session = model
-        ids = tokenizer.encode(text[:600])
-        feed = {"input_ids": ids.ids, "attention_mask": ids.attention_mask, "token_type_ids": ids.type_ids}
-        vector = session.run(None, {i.name: np.array([feed[i.name]], dtype=np.int64) for i in session.get_inputs()})[0]
-        x = vector[0, 0] if vector.ndim == 3 else vector[0]
-        norm = float(np.linalg.norm(x))
-        if len(x) == 512 and math.isfinite(norm) and norm > 0:
-            return (x / norm).tolist()
+        inputs = session.get_inputs()
+        fixed = {item.shape[0] for item in inputs if isinstance(item.shape[0], int)}
+        if len(fixed) > 1 or any(not 1 <= size <= 64 for size in fixed):
+            raise ValueError("编码器批次形状不兼容")
+        size = next(iter(fixed), 64)
+        pad_id = tokenizer.token_to_id("[PAD]") or 0
+        result = []
+        for batch in batched(texts, size):
+            tokens = tokenizer.encode_batch([text[:600] for text in batch])
+            lengths = {item.shape[1] for item in inputs if isinstance(item.shape[1], int)}
+            if len(lengths) > 1:
+                raise ValueError("编码器输入长度不兼容")
+            width = next(iter(lengths), max(len(t.ids) for t in tokens))
+            feed = {
+                "input_ids": (pad_id, [t.ids for t in tokens]),
+                "attention_mask": (0, [t.attention_mask for t in tokens]),
+                "token_type_ids": (0, [t.type_ids for t in tokens]),
+            }
+            count = size if fixed else len(tokens)
+            tensors = {}
+            for item in inputs:
+                filler, rows = feed[item.name]
+                values = np.full((count, width), filler, dtype=np.int64)
+                for i, row in enumerate(rows):
+                    values[i, : min(width, len(row))] = row[:width]
+                tensors[item.name] = values
+            vectors = session.run(None, tensors)[0]
+            out = vectors[: len(tokens), 0] if vectors.ndim == 3 else vectors[: len(tokens)]
+            if out.shape != (len(batch), 512) or not np.isfinite(out).all():
+                raise ValueError("编码器返回向量无效")
+            norms = np.linalg.norm(out, axis=1, keepdims=True)
+            if (norms <= 0).any() or not np.isfinite(norms).all():
+                raise ValueError("编码器返回零向量")
+            result.extend((out / norms).tolist())
+        return result
+    except (ImportError, KeyError, ValueError, RuntimeError) as exc:
+        logging.getLogger(__name__).warning("本地向量计算失败，类型=%s", type(exc).__name__)
     except Exception as exc:
+        # ONNX Runtime 的不同版本通过原生绑定抛出不同的异常类。
+        if type(exc).__module__.split(".")[0] != "onnxruntime":
+            raise
         logging.getLogger(__name__).warning("本地向量计算失败，类型=%s", type(exc).__name__)
     return []
+
+
+def encode(text, *, root=None):
+    vectors = encode_many([text], root=root)
+    return vectors[0] if vectors else []
 
 
 def _description(root, text):
