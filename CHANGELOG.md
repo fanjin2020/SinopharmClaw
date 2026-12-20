@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- 新增普通聊天中的候选技能确认、可选行为反馈、增量触发的本地 BGE 候选训练、回归后旁路与自动切换。增加五库画像测试计划和经确认的只读性能入口。迁移为 `0073_dispatch_learning`，详见[本地集成说明](docs/sc-dispatch-integration-20261220.md)。
+
 - 更新国药云智首页和登录页，修正身份应答与连续追问，增加分级管理、统一上下文策略与公司范围内的用量明细。数据库迁移为 0058_usage_and_policy。
 
 - 修复个人技能、启用的内置报告与智能体共享技能展示不一致的问题。技能变更后同步刷新智能体设置、列表和详情。增加按技能配置智能体绑定的入口，保留账号和数据权限边界。

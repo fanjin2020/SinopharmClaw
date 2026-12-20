@@ -22,6 +22,21 @@ async def pairs(db, agents):
     return [r for r in rows if sandbox_replay.usable(r, agents)]
 
 
+async def review_training(db, agents):
+    """只统计当前获准、通过沙箱、没有参加过训练的偏好。目标和规划错误分别复核。"""
+    from .validation import gate_review
+
+    wrong, planning = set(), set()
+    for pair in await pairs(db, agents):
+        if pair["used_in_model_id"] or pair["review"] != "approved" or held_out(pair["prompt_messages"][0]["content"]):
+            continue
+        if pair["failure_type"] == "BAD_DAG":
+            planning.add(pair["sample_id"])
+        elif confusion([pair]):
+            wrong.add(pair["sample_id"])
+    return gate_review(len(wrong), len(planning))
+
+
 def label(target):
     _, agent, skill = target.split("::")
     return agent + ("/" + skill if skill else "")
@@ -32,9 +47,13 @@ def confusion(rows):
     for p in rows:
         if held_out(p["prompt_messages"][0]["content"]):
             continue
-        name = label(p["chosen_dag"]["steps"][0]["target"])
-        for s in p["rejected_dag"]["steps"]:
-            result[name].add(label(s["target"]))
+        good, bad = p["chosen_dag"]["steps"], p["rejected_dag"]["steps"]
+        # 只选同一已授权目录内唯一且不同的目标，允许跨应用错派。顺序错误只用于规划回放。
+        if len(good) != 1 or len(bad) != 1:
+            continue
+        name, other = label(good[0]["target"]), label(bad[0]["target"])
+        if name != other:
+            result[name].add(other)
     return {k: sorted(v) for k, v in result.items()}
 
 

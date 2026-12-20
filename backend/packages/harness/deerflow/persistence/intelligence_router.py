@@ -129,4 +129,29 @@ eval_runs = sa.Table(
     sa.Column("passed_gate", sa.Boolean, nullable=False),
     sa.Column("report_json", sa.JSON, nullable=False),
 )
-TABLES = (options, samples, models, traces, anchors, dpo_pairs, eval_runs)
+choice_cards = sa.Table(
+    "sc_dispatch_choices",
+    Base.metadata,
+    identity(),
+    created(),
+    sa.Column("outcome", sa.String(16), nullable=False, server_default=""),
+    sa.Column("binding", sa.String(64), nullable=False),
+    sa.Column("members", sa.JSON, nullable=False),
+    sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Index("ix_dispatch_choices_expiry", "expires_at"),
+)
+behaviors = sa.Table(
+    "sc_dispatch_behaviors",
+    Base.metadata,
+    identity(),
+    created(),
+    sa.Column("run_id", sa.String(128), nullable=False),
+    sa.Column("kind", sa.String(24), nullable=False),
+    sa.Column("elapsed", sa.Integer, nullable=False),
+    sa.Column("same_scope", sa.Boolean, nullable=False),
+    sa.Column("dedup", sa.String(64), nullable=False, unique=True),
+    sa.Index("ix_dispatch_behavior_run", "run_id", "created_at"),
+    sa.Index("ix_dispatch_behavior_time", "created_at"),
+)
+
+TABLES = (choice_cards, behaviors, options, samples, models, traces, anchors, dpo_pairs, eval_runs)

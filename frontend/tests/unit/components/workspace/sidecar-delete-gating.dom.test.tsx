@@ -13,17 +13,33 @@ import { AuthProvider, useAuth } from "@/core/auth/AuthProvider";
 import type { User } from "@/core/auth/types";
 import { DEFAULT_LOCALE } from "@/core/i18n";
 import { I18nProvider } from "@/core/i18n/context";
+import type * as Uploads from "@/core/uploads";
 
-// AuthProvider 和面板都伸入下一个/导航。保持它惰
-// 性，处于幸福状态(banner-test system)下。
+// 使用内存中的工作台路径，避免组件触发真实页面跳转。
 rs.mock("next/navigation", () => ({
   useRouter: () => ({ push: rs.fn(), replace: rs.fn(), refresh: rs.fn() }),
   usePathname: () => "/workspace",
   useSearchParams: () => new URLSearchParams(),
 }));
 
-// 面板的模型列表与删除-按钮取出格
-// 无关。使反应-克热机械完全远离。
+// 本组只验证权限变化时删除按钮的显示状态，不依赖模型服务或会话服务。
+rs.mock("@/core/threads/hooks", () => ({
+  useDeleteThread: () => ({ mutateAsync: rs.fn(), isPending: false }),
+  useThreadStream: () => ({
+    thread: { messages: [], values: { artifacts: [] }, isLoading: false },
+    sendMessage: rs.fn(),
+    isUploading: false,
+    isHistoryLoading: false,
+    hasMoreHistory: false,
+    loadMoreHistory: rs.fn(),
+  }),
+}));
+
+rs.mock("@/core/uploads", () => ({
+  ...rs.requireActual<typeof Uploads>("@/core/uploads"),
+  useUploadLimits: () => ({ data: undefined }),
+}));
+
 rs.mock("@/core/models/hooks", () => ({
   useModels: () => ({
     models: [],
@@ -46,8 +62,7 @@ function makeUser(permissions: string[] | null | undefined): User {
   } as User;
 }
 
-/** 设置提供方's sidecarThreadId,所以面
- * 板开关脱离了它的空状态——删除按钮只为活取侧车服务会话。 */
+/** 选中一个已有侧边会话，确保权限是判断删除按钮可见性的唯一条件。 */
 function SidecarThreadProbe() {
   const sidecar = useSidecar();
   useEffect(() => {
@@ -118,10 +133,7 @@ describe("SidecarPanel delete-button permission gating", () => {
   });
 
   it("hides the delete button once the resolved list denies threads:delete", async () => {
-    // 先在出现时锁定，再翻转仅保存的许可列表——然后
-    // 失踪被证明是由地标导致的，而不是由侧车服务会话
-    // 永不上升。 共享 queryClient 保留
-    // 了重置后更新a true 而不是提供方再上架。
+    // 保留同一个查询缓存，确认权限变化能让已显示的按钮立即消失。
     const queryClient = new QueryClient({
       defaultOptions: {
         queries: { retry: false },

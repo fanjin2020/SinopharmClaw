@@ -1,0 +1,4 @@
+# 本地 BGE 候选的 CPU 依赖，已在 Windows 和 Python 3.12 本机验证。模型权重独立放置。
+numpy==2.4.4
+onnxruntime==1.20.1
+tokenizers==0.21.4

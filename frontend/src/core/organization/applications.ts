@@ -25,6 +25,7 @@ export interface Source {
   tables?: string[];
   last_check?: { ok: boolean; checked_at: string; message: string } | null;
   learned_at?: string | null;
+  saved_at?: string | null;
   learned_count?: number;
   selected_count?: number;
   username?: string;
@@ -84,6 +85,10 @@ export interface BusinessField {
   unique: boolean;
 }
 export interface BusinessTable {
+  dept_key?: string;
+  dept_map?: Record<string, string>;
+  keys?: Record<string, string>;
+  composite_keys?: string[][];
   label: string;
   enabled: boolean;
   mode: "code" | "id";
@@ -91,6 +96,7 @@ export interface BusinessTable {
   fields: Record<string, BusinessField>;
 }
 export interface Relation {
+  route?: string;
   origin?: string;
   left: string;
   column: string;
@@ -99,6 +105,7 @@ export interface Relation {
   enabled: boolean;
 }
 export interface BusinessMetric {
+  route?: string;
   name: string;
   aliases?: string;
   definition?: string;
@@ -112,6 +119,7 @@ export interface BusinessMetric {
   filters?: { field: string; op: string; value: string }[];
 }
 export interface Suggestions {
+  warnings?: string[];
   label: string;
   fields: Record<
     string,
@@ -126,7 +134,12 @@ export interface Suggestions {
   >;
   metrics?: BusinessMetric[];
 }
+export type FieldDecision = "local" | "model" | "manual" | "ignored";
 export interface Knowledge {
+  workspace?: {
+    table: string;
+    decisions: Record<string, Record<string, FieldDecision>>;
+  };
   revision: number;
   scanned_at: string;
   changes?: Partial<Record<"added" | "removed" | "changed", string[]>>;
@@ -139,6 +152,7 @@ export interface Knowledge {
 }
 export const knowledgePayload = (draft: Knowledge) => ({
   revision: draft.revision,
+  ...(draft.workspace ? { workspace: draft.workspace } : {}),
   tables: draft.tables,
   relations: draft.relations,
   metrics: draft.metrics ?? [],

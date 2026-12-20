@@ -112,7 +112,8 @@ async def annotate(db, apps):
 async def decide(aid, body: DatabaseTarget):
     host, port = normalize_host(body.host), body.port
     async with database.require_session_factory()() as db, db.begin():
-        rows = (await db.execute(sa.select(app_sources.c.id, app_sources.c.config).where(app_sources.c.app_id == aid, app_sources.c.kind == "database"))).all()
+        sources = sa.select(app_sources.c.id, app_sources.c.config).where(app_sources.c.app_id == aid, app_sources.c.kind == "database")
+        rows = (await db.execute(sources.order_by(app_sources.c.id).with_for_update())).all()
         matched = [sid for sid, cfg in rows if _endpoint({**cfg, "kind": "database"}) == (host, port)]
         if not matched and (body.enabled or not body.revision):
             raise ValueError("请先保存使用此地址的数据库连接")
@@ -128,6 +129,9 @@ async def decide(aid, body: DatabaseTarget):
                 await db.execute(targets.insert().values(app_id=aid, host=host, port=port, **values))
             except IntegrityError:
                 raise HTTPException(409, "授权已变更，请刷新后重试") from None
-        await db.execute(database_checks.delete().where(database_checks.c.source_id.in_(matched)))
+        # 地址授权与连接状态一起提交。变更前发起的验证和学习即使稍后完成，也不能覆盖新状态。
+        if matched:
+            await db.execute(app_sources.update().where(app_sources.c.app_id == aid, app_sources.c.id.in_(matched)).values(revision=app_sources.c.revision + 1))
+            await db.execute(database_checks.delete().where(database_checks.c.source_id.in_(matched)))
         await audit(db, "数据库访问授权", aid, 主机=host, 端口=port, 启用=body.enabled, 版本=values["revision"])
         return _status(aid, host, port, values)

@@ -47,10 +47,14 @@ async def roles(db, app):
     return [{"id": k, "name": n, "actions": current.get(k, [])} for k, n in available]
 
 
-async def grant(uid, app, role, grants):
+async def grant(uid, app, role, grants, expected=None):
     async with session().begin() as db:
-        if role not in {r["id"] for r in await roles(db, app)}:
+        await db.scalar(sa.select(business_roles.c.id).where(business_roles.c.id == role).with_for_update())
+        current = {r["id"]: r["actions"] for r in await roles(db, app)}
+        if role not in current:
             deny()
+        if expected is not None and set(current[role]) != set(expected):
+            raise HTTPException(409, "工坊权限已被修改，请刷新后再操作。")
         await db.execute(permissions.delete().where(permissions.c.app_id == app, permissions.c.role_id == role))
         await db.execute(permissions.insert().values(app_id=app, role_id=role, actions=sorted(set(grants))))
         await log(db, uid, app, "grant", role, actions=grants)

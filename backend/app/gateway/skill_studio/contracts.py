@@ -22,6 +22,7 @@ class Asset(Strict):
     joint_id: Key | None = None
     groups: list[Label] = Field(default_factory=lambda: ["公司"], max_length=12)
     allow_export: bool = False
+    require_balance: bool = False
     person_key: Key | None = None
     minimum_people: int = Field(default=1, ge=1, le=10000)
     closed_through: Month | None = None
@@ -39,7 +40,14 @@ class Step(Strict):
     asset_id: Key
     version: int = Field(ge=1)
     group: str = Field(default="", max_length=80)
-    chart: Literal["table", "bar", "pie"] = "table"
+    chart: Literal["table", "bar", "pie", "trend", "diverging", "stacked", "dual"] = "table"
+    ranking: Literal["", "top", "bottom"] = ""
+    limit: int = Field(default=10, ge=1, le=80)
+    distribution: bool = False
+    # 老蓝图不写入关闭值，保持既有签名和审批记录可重放。
+    diagnostics: bool = Field(False, exclude_if=lambda value: not value)
+    factor_asset: Key | None = None
+    method: Literal["midpoint", "lmdi"] = "midpoint"
 
 
 class Case(Strict):
@@ -47,7 +55,16 @@ class Case(Strict):
     expected: Literal["available", "empty", "pending"] = "available"
 
 
+class Condition(Strict):
+    clause: Label
+    asset_id: Key
+    unit: Label
+    op: Literal["gt", "lt", "ge", "le"]
+    threshold: str = Field(pattern=r"^-?[0-9]{1,22}(?:\.[0-9]{1,10})?$")
+
+
 class Reference(Strict):
+    condition: Condition | None = None
     dataset: Key
     document: Key
     edition: Label
@@ -76,15 +93,39 @@ class Blueprint(Strict):
 
 class Trial(Strict):
     month: Month
+    end_month: Month | None = None
+    comparison: Literal["", "同比", "环比"] = ""
     companies: list[Key] = Field(default_factory=list, max_length=1500)
     mode: Literal["live", "synthetic"] = "live"
     perspective: Literal["self", "company", "group", "denied"] = "self"
 
     @model_validator(mode="after")
     def check(self):
+        if self.end_month:
+            start, end = [int(x[:4]) * 12 + int(x[5:]) for x in (self.month, self.end_month)]
+            if not 0 <= end - start < 12:
+                raise ValueError("统计区间应按时间递增，最多十二个月。")
+        if self.comparison and self.month[:4] == "1900":
+            raise ValueError("比较月份超出支持范围。")
         if self.mode == "live" and self.perspective != "self":
             raise ValueError("切换身份仅可用于合成预览")
         return self
+
+
+class Baseline(Strict):
+    """对账值仅供本次试跑，避免写入蓝图、调度样本、模型提示和审批日志。"""
+
+    month: Month
+    asset_id: Key
+    group: str = Field(default="", max_length=200)
+    unit: str = Field(max_length=80)
+    amount: str = Field(pattern=r"^-?[0-9]{1,22}(?:\.[0-9]{1,10})?$")
+    tolerance: str = Field(default="0", pattern=r"^[0-9]{1,10}(?:\.[0-9]{1,10})?$")
+    basis: Label
+
+
+class Preview(Trial):
+    baselines: list[Baseline] = Field(default_factory=list, max_length=2000)
 
 
 class Save(Strict):
@@ -113,6 +154,7 @@ class Interview(Strict):
 
 class Grant(Strict):
     actions: list[Operation] = Field(max_length=3)
+    expected: list[Operation] | None = Field(default=None, max_length=3)
 
 
 class Download(Strict):

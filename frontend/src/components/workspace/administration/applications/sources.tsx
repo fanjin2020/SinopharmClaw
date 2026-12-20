@@ -27,8 +27,12 @@ type SourceTab = "sources" | "joint" | "quality" | "knowledge" | "metrics";
 
 export function Sources({
   tab = "sources",
+  onDirtyChange,
   ...props
-}: EditorProps & { tab?: SourceTab }) {
+}: EditorProps & {
+  tab?: SourceTab;
+  onDirtyChange?: (value: boolean) => void;
+}) {
   const { app, refresh } = props;
   const [editor, open] = useState<{ kind: SourceKind; source?: Source }>();
   const [access, setAccess] = useState(false);
@@ -85,6 +89,7 @@ export function Sources({
       <KnowledgeEditor
         {...props}
         {...knowledge}
+        onDirtyChange={onDirtyChange}
         startOnMetrics={tab === "metrics"}
         close={() => show(undefined)}
       />
@@ -109,7 +114,7 @@ export function Sources({
         <SourceEditor {...props} {...editor} close={() => open(undefined)} />
       )}
       <p className="text-muted-foreground text-sm">
-        保存数据库连接后，批准访问地址并验证连接。选择业务表并学习结构后，审核字段、关联和指标，再到角色管理分配权限。API
+        保存数据库连接后，批准访问地址并验证连接。在「浏览并选表」勾选表或视图，保存并学习结构后，审核字段、关联和指标，再到角色管理分配权限。API
         可根据响应生成草稿，网页仅保存资料配置。
       </p>
       {(["database", "web", "api"] as const).map((kind) => {
@@ -284,6 +289,12 @@ function DictionaryList({
           >
             <span className="text-sm">
               {source.name} · {kinds[source.kind]}
+              {source.saved_at && (
+                <span className="text-muted-foreground block text-xs">
+                  草稿已保存 ·{" "}
+                  {new Date(source.saved_at).toLocaleString("zh-CN")}
+                </span>
+              )}
             </span>
             <Button
               variant="outline"

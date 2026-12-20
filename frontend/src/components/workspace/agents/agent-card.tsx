@@ -118,6 +118,7 @@ export function AgentCard({ agent }: AgentCardProps) {
   const { t, locale } = useI18n();
   const { names, assigned } = agentSkillScope(agent);
   const skillNames = agent.is_assigned ? names : agent.skills;
+  const hasSkills = (skillNames?.length ?? 0) > 0;
   const skillLabel = agent.is_assigned
     ? locale === "en-US"
       ? "Shared skills"
@@ -215,7 +216,7 @@ export function AgentCard({ agent }: AgentCardProps) {
           )}
         </CardHeader>
 
-        {((agent.tool_groups?.length ?? 0) > 0 || skillNames != null) && (
+        {((agent.tool_groups?.length ?? 0) > 0 || hasSkills) && (
           <CardContent className="pt-0 pb-3">
             <div className="flex flex-wrap gap-1">
               {agent.tool_groups?.map((group) => (
@@ -226,7 +227,7 @@ export function AgentCard({ agent }: AgentCardProps) {
                   className="text-xs"
                 />
               ))}
-              {skillNames != null && (
+              {hasSkills && skillNames && (
                 <p className="text-muted-foreground w-full pt-1 text-xs">
                   {skillLabel} · {skillNames.length}
                 </p>

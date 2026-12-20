@@ -107,7 +107,7 @@ def build(row, names, period, *, fixed_group=None):
     connected = set()
     for name in required:
         m = graph.items[name]
-        _, edges = catalog.scope_path(pub["tables"], pub["relations"], m.table)
+        _, edges = catalog.scope_path(pub["tables"], pub["relations"], m.table, m.route)
         chain = [m.table, *(e["right"] for e in edges)]
         connected.update(chain)
         if not set(chain) <= row["permissions"]:

@@ -59,6 +59,7 @@ test("custom export previews, handles stale content and downloads only after ref
         });
   });
   await page.goto("/workspace/capabilities?tab=skills");
+  await page.getByRole("tab", { name: "All skills", exact: true }).click();
   await page
     .getByRole("button", { name: "View details public-demo", exact: true })
     .click();

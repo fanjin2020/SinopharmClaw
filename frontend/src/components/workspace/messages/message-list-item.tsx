@@ -380,13 +380,19 @@ function MessageImage({
 }
 
 function HumanMessageText({ content }: { content: string }) {
-  // `parseSlashSkillReference` 是一个纯正的
-  // regex门(没有数据订阅),因此绝大多数通用的平文本人类信息从不订阅技
-  // 能查询。只有一个字面上看起来像一个 `/skill …` 激活站
-  // `HumanSlashSkillText`,它拥有 `useSkills()`
-  // 的浏览器。这让一个技能驱动的切换器不再重新给每个人带来机会。
-  // 转会——只有少数斜-candidate会转会对目录变化作出反应。
+  // 普通消息不订阅技能目录。追问消息显示用户确认的条件，隐藏仅用于校验上下文的摘要。
   const reference = useMemo(() => parseSlashSkillReference(content), [content]);
+  const confirmed =
+    /^\/studio-confirm [a-f0-9]{64} (\d{4}-\d{2})((?: 公司=[\p{L}\p{N}_.-]+)*)$/u.exec(
+      content,
+    );
+  if (confirmed)
+    return (
+      <div className="break-words whitespace-pre-wrap">
+        沿用上次技能 · {confirmed[1]} ·{" "}
+        {confirmed[2] ? confirmed[2].trim() : "本人全部授权范围"}
+      </div>
+    );
 
   if (!reference) {
     return <div className="break-words whitespace-pre-wrap">{content}</div>;

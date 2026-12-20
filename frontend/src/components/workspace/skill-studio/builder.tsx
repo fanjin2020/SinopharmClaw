@@ -49,11 +49,14 @@ export function Builder({
   const [ask, setAsk] = useState("");
   const [answer, setAnswer] = useState<{
     message: string;
+    checks?: string[];
     proposal?: Blueprint;
   }>();
   const [query, setQuery] = useState("");
   const [history, setHistory] = useState<Version>();
-  const [agentId, setAgent] = useState("");
+  const [agentId, setAgent] = useState(
+    data.agents.length === 1 ? (data.agents[0]?.id ?? "") : "",
+  );
   const [auto, setAuto] = useState(false);
   const [passed, setPassed] = useState(false);
   const [notice, setNotice] = useState("");
@@ -89,19 +92,27 @@ export function Builder({
     rules: split(body.rules.join("\n")),
     questions: split(body.questions.join("\n")),
   };
+  async function persist(month?: string) {
+    if (clean && (!month || body.cases.length)) return record;
+    const saved = await api<Draft>(root + "/drafts", {
+      body:
+        month && !body.cases.length
+          ? { ...normalized, cases: [{ month, expected: "available" }] }
+          : normalized,
+      draft_id: record?.id,
+      revision: record?.revision ?? 0,
+    });
+    setRecord(saved);
+    setBody(saved.body);
+    setPassed(false);
+    setHistory(undefined);
+    setNotice("已保存修订 " + saved.revision);
+    await reload();
+    return saved;
+  }
   const save = () =>
     run(async () => {
-      const saved = await api<Draft>(root + "/drafts", {
-        body: normalized,
-        draft_id: record?.id,
-        revision: record?.revision ?? 0,
-      });
-      setRecord(saved);
-      setBody(saved.body);
-      setPassed(false);
-      setHistory(undefined);
-      setNotice("已保存修订 " + saved.revision);
-      await reload();
+      await persist();
     });
   const apply = () =>
     run(async () => {
@@ -124,14 +135,21 @@ export function Builder({
     });
   const interview = () =>
     run(async () => {
-      const suggestion = await api<{ message: string; proposal?: Blueprint }>(
-        root + "/interview",
-        { message: ask, current: ready ? normalized : undefined },
-      );
+      const suggestion = await api<{
+        message: string;
+        proposal?: Blueprint;
+        checks?: string[];
+      }>(root + "/interview", {
+        message: ask,
+        current: ready ? normalized : undefined,
+      });
       setAnswer(suggestion);
     });
   return (
-    <div className="space-y-4">
+    <fieldset disabled={busy} className="min-w-0 space-y-4">
+      <p className="text-muted-foreground text-sm">
+        1 描述需求或手选指标 → 2 试跑与核数 → 3 申请共享
+      </p>
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="outline" size="sm" onClick={onClose}>
           草稿列表
@@ -231,6 +249,11 @@ export function Builder({
             {answer && (
               <div className="space-y-2 rounded-lg bg-teal-600/5 p-3 text-sm">
                 <p>{answer.message}</p>
+                {answer.checks?.map((c) => (
+                  <p className="text-muted-foreground" key={c}>
+                    {c}
+                  </p>
+                ))}
                 {answer.proposal && (
                   <>
                     <b>{answer.proposal.title}</b>
@@ -330,7 +353,14 @@ export function Builder({
                       aria-label="分组"
                       className={field}
                       value={s.group}
-                      onChange={(e) => step(i, { group: e.target.value })}
+                      onChange={(e) =>
+                        step(i, {
+                          group: e.target.value,
+                          distribution: false,
+                          diagnostics: false,
+                          ranking: "",
+                        })
+                      }
                     >
                       <option value="">授权汇总</option>
                       {a?.groups.map((g) => (
@@ -350,12 +380,118 @@ export function Builder({
                       <option value="table">表格</option>
                       <option value="bar">柱状图</option>
                       <option value="pie">饼图</option>
+                      <option value="trend">折线趋势</option>
+                      <option value="diverging">正负变化柱图</option>
+                      <option value="dual">金额与变化率双轴图</option>
+                      <option value="stacked">结构堆叠图</option>
                     </select>
                   </div>
+                  {s.group && (
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <select
+                        className={field}
+                        aria-label="排名顺序"
+                        value={s.ranking ?? ""}
+                        onChange={(e) =>
+                          step(i, {
+                            ranking: e.target.value as Step["ranking"],
+                            diagnostics: false,
+                          })
+                        }
+                      >
+                        <option value="">全部可见组</option>
+                        <option value="top">从高到低</option>
+                        <option value="bottom">从低到高</option>
+                      </select>
+                      {s.ranking && (
+                        <label>
+                          显示组数
+                          <input
+                            className={field}
+                            type="number"
+                            min={1}
+                            max={80}
+                            value={s.limit ?? 10}
+                            onChange={(e) =>
+                              step(i, { limit: Number(e.target.value) })
+                            }
+                          />
+                        </label>
+                      )}
+                      {s.group === "公司" && !s.ranking && (
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={s.diagnostics ?? false}
+                            onChange={(e) =>
+                              step(i, { diagnostics: e.target.checked })
+                            }
+                          />{" "}
+                          复核统计偏离与净变化贡献（仅公司合计，需完整分组）
+                        </label>
+                      )}
+                      {s.group === "公司" && (
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={s.distribution ?? false}
+                            onChange={(e) =>
+                              step(i, { distribution: e.target.checked })
+                            }
+                          />{" "}
+                          同时查看合计、结构和累计占比（仅可加指标）
+                        </label>
+                      )}
+                    </div>
+                  )}
+                  {body.steps.length > 1 && (
+                    <details>
+                      <summary className="cursor-pointer">
+                        比较期量价分解
+                      </summary>
+                      <select
+                        className={field}
+                        aria-label="数量指标"
+                        value={s.factor_asset ?? ""}
+                        onChange={(e) =>
+                          step(i, { factor_asset: e.target.value || null })
+                        }
+                      >
+                        <option value="">不分解</option>
+                        {body.steps
+                          .filter((v) => v !== s && v.group === s.group)
+                          .map((v) => (
+                            <option key={v.asset_id} value={v.asset_id}>
+                              {
+                                data.assets.find(
+                                  (a) =>
+                                    a.id === v.asset_id &&
+                                    a.version === v.version,
+                                )?.name
+                              }
+                            </option>
+                          ))}
+                      </select>
+                      <select
+                        className={field}
+                        value={s.method ?? "midpoint"}
+                        aria-label="贡献算法"
+                        onChange={(e) =>
+                          step(i, { method: e.target.value as Step["method"] })
+                        }
+                      >
+                        <option value="midpoint">对称分解</option>
+                        <option value="lmdi">对数平均分解（仅正数）</option>
+                      </select>
+                      <p>
+                        选择同口径的数量指标作为分母。贡献为数学分解，不代表因果关系。
+                      </p>
+                    </details>
+                  )}
                   {s.chart !== "table" && (
                     <p className="text-muted-foreground text-xs">
-                      仅完整且非负的分组数据绘图。超过 8
-                      组时饼图改用条形图，超过 24 组保留表格。
+                      缺数、精度超限或超过 24
+                      组时仅保留证据表。双轴图需要比较期，堆叠图需要完整可加结构。
                     </p>
                   )}
                 </div>
@@ -472,7 +608,8 @@ export function Builder({
           <section className={panel}>
             <h3 className="font-semibold">在线试跑</h3>
             <TrialPanel
-              key={String(clean) + record?.revision}
+              saveForTrial={ready ? persist : undefined}
+              cases={body.cases}
               context={context}
               record={clean ? record : undefined}
               steps={body.steps}
@@ -572,6 +709,6 @@ export function Builder({
           )}
         </div>
       </div>
-    </div>
+    </fieldset>
   );
 }

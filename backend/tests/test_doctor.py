@@ -906,7 +906,9 @@ class TestCheckDelegatedBackends:
         assert doctor.check_web_fetch(cfg).status == "ok"
 
     def test_dotenv_backend_is_screened(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("FETCH_BACKEND", "")  # 后 load_dotenv 年)恢复环境。
+        # 只在该用例中读取临时目录下的测试文件，结束后自动还原环境变量。
+        monkeypatch.delenv("PYTHON_DOTENV_DISABLED", raising=False)
+        monkeypatch.setenv("FETCH_BACKEND", "")
         monkeypatch.delenv("FETCH_BACKEND")
         (tmp_path / ".env").write_text("FETCH_BACKEND=http://10.0.0.5:3000\n", encoding="utf-8")
 

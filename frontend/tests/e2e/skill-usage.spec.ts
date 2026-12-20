@@ -81,11 +81,13 @@ function messages(includeSkills = true) {
 
 async function setup(page: Page, includeSkills = true) {
   await page.addInitScript(() => localStorage.setItem("theme", "dark"));
-  await page
-    .context()
-    .addCookies([
-      { name: "locale", value: "zh-CN", url: "http://localhost:3000" },
-    ]);
+  await page.context().addCookies([
+    {
+      name: "locale",
+      value: "zh-CN",
+      url: process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000",
+    },
+  ]);
   mockLangGraphAPI(page, {
     threads: [
       {
@@ -141,9 +143,10 @@ test("shows one skill menu per run, switches snapshots and restores after reload
   await setup(page);
   const trigger = page.getByRole("button", { name: "使用的技能", exact: true });
   await expect(trigger).toHaveCount(1);
+  // 导出操作含纯文字按钮，单独核对四个图标按钮的尺寸和配色。
   const toolbarSizes = await trigger
     .locator("..")
-    .locator("button")
+    .locator("button:has(svg)")
     .evaluateAll((buttons) =>
       buttons.map((button) => ({
         button: Math.round(button.getBoundingClientRect().width),
@@ -282,11 +285,13 @@ test("terminal-only history keeps original raw copy and scrolls long snapshots s
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   const content = `---\nname: long-report\ndescription: Long report workflow\n---\n# Long report\n\n[Local template](templates/apa.md)\n\n![Local diagram](images/flow.png)\n\n${"Paragraph with instructions.\n\n".repeat(160)}## End of snapshot`;
   const original = { ...skills[0]!, content };
-  await page
-    .context()
-    .addCookies([
-      { name: "locale", value: "zh-CN", url: "http://localhost:3000" },
-    ]);
+  await page.context().addCookies([
+    {
+      name: "locale",
+      value: "zh-CN",
+      url: process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000",
+    },
+  ]);
   mockLangGraphAPI(page, {
     threads: [
       {

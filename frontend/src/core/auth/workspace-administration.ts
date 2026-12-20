@@ -9,6 +9,7 @@ export const ADMIN_PAGES = {
   organization: "/workspace/admin/organization",
   companies: "/workspace/admin/companies",
   departments: "/workspace/admin/departments",
+  employees: "/workspace/admin/employees",
   users: "/workspace/admin/users",
   roles: "/workspace/admin/roles",
   agents: "/workspace/admin/agents",

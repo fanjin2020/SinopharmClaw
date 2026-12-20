@@ -17,14 +17,9 @@ ENTRYPOINTS = {
 
 
 def run_startup(tmp_path, entrypoint="config", selector=None, extra_env=None, prelude=""):
-    # 仅传播翻译的必需品， 绝不是环境证书/ 配置。
+    # 子进程只保留运行 Python 所需的路径，避免继承开发机上的模型和数据库配置。
     env = {key: os.environ[key] for key in ("PATH", "SYSTEMROOT") if key in os.environ}
-    # 剥光的内衣掉下套房 UTF-8个针头(PYTHONUTF8/PYTHONIOENCODING 从 `make test`),所以子会话的翻译写道: stderr 位于主机的 ANSI
-    # 代码页(中文Windows上的cp936),而一个 UTF-8-模版父代码为 UTF-8 ——读者会话死在第一个非...ASCII 字节和 stderr 回来 None。
-    # 将子会话的翻译工作绑定到 UTF-8个像
-    # 套接字是，并明确标出父的捕获，所以即使pytest运行时没
-    # 有Makefile包装器(空地 `uv run pytest`,
-    # 被bug类#6590被消除),圆通也是本地独立的。
+    # 统一子进程和父进程的 UTF-8 编码，避免 Windows 默认代码页影响断言。
     env.update(PYTHONPATH=os.pathsep.join((str(BACKEND), str(BACKEND / "packages/harness"))), AUTH_JWT_SECRET="test-only", PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
     if selector is not None:
         env["DEER_FLOW_ENV_FILE"] = str(selector)
@@ -167,3 +162,10 @@ def test_auth_secret_warning_mentions_selected_env_file(tmp_path):
     assert result.returncode == 0, result.stderr
     assert "DEER_FLOW_ENV_FILE" in result.stderr
     assert ".env by default" in result.stderr
+
+
+def test_pytest_ignores_parent_dotenv(tmp_path):
+    """只把模拟配置交给发现逻辑，确认收集测试时不会引入外层部署状态。"""
+    result = run_startup(tmp_path, prelude=f"import runpy; runpy.run_path({str(BACKEND / 'tests/conftest.py')!r})")
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == [None, None]

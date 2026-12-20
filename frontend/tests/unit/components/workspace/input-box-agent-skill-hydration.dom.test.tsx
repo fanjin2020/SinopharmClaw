@@ -31,7 +31,10 @@ rs.mock("next/navigation", () => ({
 
 rs.mock("@/core/models/hooks", () => ({
   useModels: () => ({
-    models: [],
+    models: [
+      { name: "first", display_name: "First Model" },
+      { name: "research", display_name: "Agent Model" },
+    ],
     tokenUsageEnabled: false,
     isLoading: false,
     isFetching: false,
@@ -57,7 +60,11 @@ const draftKey = buildComposerDraftKey({
 function renderComposer({
   agentSkillsLoading,
   agentSkillNames,
+  onContextChange,
+  defaultModelName,
 }: {
+  onContextChange?: () => void;
+  defaultModelName?: string;
   agentSkillsLoading: boolean;
   agentSkillNames?: string[] | null;
 }) {
@@ -85,6 +92,8 @@ function renderComposer({
                 draftAgentName="researcher"
                 agentSkillNames={agentSkillNames}
                 agentSkillsLoading={agentSkillsLoading}
+                defaultModelName={defaultModelName}
+                onContextChange={onContextChange}
                 context={{ mode: "flash" } as never}
               />
             </PromptInputProvider>
@@ -102,6 +111,27 @@ afterEach(() => {
 });
 
 describe("InputBox agent skill draft hydration", () => {
+  it("模型列表先到时等待智能体配置，避免默认选中第一项", () => {
+    const update = rs.fn();
+    const loading = renderComposer({
+      agentSkillsLoading: true,
+      onContextChange: update,
+    });
+    expect(update).not.toHaveBeenCalled();
+    expect(screen.queryByText("First Model")).toBeNull();
+    loading.unmount();
+    renderComposer({
+      agentSkillsLoading: false,
+      defaultModelName: "research",
+      onContextChange: update,
+    });
+    expect(screen.getByText("Agent Model")).not.toBeNull();
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ model_name: "research" }),
+      { automatic: true },
+    );
+  });
+
   it("waits for the agent scope before restoring a legacy selection as an inline reference", async () => {
     window.sessionStorage.setItem(
       draftKey,

@@ -78,12 +78,16 @@ export interface ExtensionCatalogEntry {
 export function extensionDirectory(
   loaded: LoadedContribution[],
   copy: Translations["extensions"]["catalog"],
+  locale: "en-US" | "zh-CN" = "zh-CN",
 ): ExtensionCatalogEntry[] {
   const entries: ExtensionCatalogEntry[] = extensionCatalog.map((item) => ({
     id: item.namespace ?? `catalog/${item.key}`,
     ...copy[item.key],
     package: item.package,
-    guide: "/zh/docs/harness/extensions/operations",
+    guide:
+      locale === "en-US"
+        ? "/en/docs/harness/extensions/operations"
+        : "/zh/docs/harness/extensions/operations",
     icon: "icon" in item ? item.icon : undefined,
     loaded: loaded.find((entry) => entry.namespace === item.namespace),
   }));

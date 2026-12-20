@@ -58,6 +58,7 @@ export function AdministrationLayout({
         { href: ADMIN_PAGES.organization, label: text.organization.title },
         { href: ADMIN_PAGES.companies, label: text.directory.companies },
         { href: ADMIN_PAGES.departments, label: text.directory.departments },
+        { href: ADMIN_PAGES.employees, label: text.employees.title },
       ],
     },
     {

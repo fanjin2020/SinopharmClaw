@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -14,6 +15,7 @@ import { directoryApi } from "@/core/organization/directory";
 
 import { DatabaseBrowser } from "./database-browser";
 import { engines } from "./database-catalog";
+import { describeImpact, type Impact } from "./impact";
 
 export type DictionaryTab = "fields" | "relations" | "metrics";
 type Operation = "verify" | "full" | "incremental" | "remove" | DictionaryTab;
@@ -42,7 +44,7 @@ export function DatabaseRow({
 }) {
   const [busy, setBusy] = useState<Operation>();
   const [error, setError] = useState("");
-  const [browser, setBrowser] = useState<"browse" | "select">();
+  const [browserOpen, setBrowserOpen] = useState(false);
   const target = app.database_targets?.find(
     (t) => t.host === source.host && t.port === source.port,
   );
@@ -58,30 +60,32 @@ export function DatabaseRow({
       ? "超出部署清单，请联系部署管理员核对服务器和端口。"
       : "请先在数据源访问授权中批准此地址。"
     : !ready
-      ? "请浏览数据库并选择业务表。"
+      ? "请点「浏览并选表」，勾选业务表或视图并保存。"
       : !hasDraft
         ? "先执行全量学习，完成后可增量学习和管理字段、关联、指标。"
         : "";
   async function run(action: Operation) {
-    if (
-      action === "remove" &&
-      !window.confirm(
-        "移除“" + source.name + "”和对应字典？业务库中的表和数据会保留。",
-      )
-    )
-      return;
-    if (
-      action === "full" &&
-      hasDraft &&
-      !window.confirm(
-        "全量学习将重建草稿，未发布的字段说明、关联、指标会被重置。需要保留时请选择增量学习。继续？",
-      )
-    )
-      return;
     setBusy(action);
     setError("");
     const path = sourcePath(app.id, source.id);
     try {
+      let overview: Impact | undefined;
+      if (action === "remove" || (action === "full" && hasDraft)) {
+        if (source.published)
+          overview = await directoryApi<Impact>(
+            path + "/impact?revision=" + source.revision,
+          );
+        const warning =
+          action === "remove"
+            ? "移除“" + source.name + "”和对应字典？业务库中的表和数据会保留。"
+            : "全量学习将重建草稿，未发布的字段说明、关联、指标会被重置。需要保留时请选择增量学习。继续？";
+        if (
+          !window.confirm(
+            (overview ? describeImpact(overview) + "\n" : "") + warning,
+          )
+        )
+          return;
+      }
       if (action === "verify") {
         const result = await directoryApi<{ message: string }>(
           path + "/verify",
@@ -91,6 +95,7 @@ export function DatabaseRow({
         toast.success(result.message);
       } else if (action === "remove") {
         await directoryApi(path + "/remove", "POST", {
+          ...(overview ? { impact_stamp: overview.stamp } : {}),
           revision: source.revision,
         });
         await refresh();
@@ -127,13 +132,13 @@ export function DatabaseRow({
       aria-label={source.name}
       className="space-y-3 border-t p-4 text-sm"
     >
-      {browser && (
+      {browserOpen && (
         <DatabaseBrowser
           app={app}
           refresh={refresh}
           source={source}
-          selecting={browser === "select"}
-          close={() => setBrowser(undefined)}
+          prepare={(draft) => manage(draft, "fields")}
+          close={() => setBrowserOpen(false)}
         />
       )}
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -184,11 +189,47 @@ export function DatabaseRow({
             已选 {selected || (!engine && !builtin ? "默认" : 0)} · 已学习{" "}
             {source.learned_count ?? 0}
           </span>
+          {source.saved_at && <span>草稿已保存 {time(source.saved_at)}</span>}
           <span>上次验证 {time(checks?.checked_at)}</span>
           <span>上次学习 {time(source.learned_at)}</span>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
+        {!restricted &&
+          (hasDraft ? (
+            <Button
+              size="sm"
+              disabled={!!busy}
+              onClick={() => void run("fields")}
+            >
+              维护数据
+            </Button>
+          ) : (
+            ready && (
+              <Button
+                size="sm"
+                disabled={!!busy}
+                onClick={() => void run("full")}
+              >
+                准备字典
+              </Button>
+            )
+          ))}
+        {source.published && (
+          <Button variant="outline" size="sm" asChild>
+            <Link
+              href={
+                "/workspace/capabilities/studio?" +
+                new URLSearchParams({
+                  app: app.id,
+                  source: source.id,
+                }).toString()
+              }
+            >
+              用于业务技能
+            </Link>
+          </Button>
+        )}
         <div className="flex flex-wrap gap-1.5">
           <Button
             size="sm"
@@ -202,64 +243,66 @@ export function DatabaseRow({
             size="sm"
             variant="outline"
             disabled={!!busy || restricted}
-            onClick={() => setBrowser("browse")}
+            onClick={() => setBrowserOpen(true)}
           >
-            浏览数据库
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={!!busy || restricted}
-            onClick={() => setBrowser("select")}
-          >
-            选择业务表
+            浏览并选表
           </Button>
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          <Button
-            size="sm"
-            variant={hasDraft ? "outline" : "default"}
-            disabled={!!busy || !ready}
-            onClick={() => void run("full")}
-          >
-            全量学习
-          </Button>
-          <Button
-            size="sm"
-            variant={hasDraft ? "default" : "outline"}
-            disabled={!!busy || !ready || !hasDraft}
-            onClick={() => void run("incremental")}
-          >
-            增量学习
-          </Button>
-        </div>
-        <div className="flex flex-wrap gap-1">
-          {(["fields", "relations", "metrics"] as const).map((tab) => (
-            <Button
-              key={tab}
-              size="sm"
-              variant="ghost"
-              disabled={!!busy || !hasDraft}
-              onClick={() => void run(tab)}
-            >
-              {labels[tab]}
-            </Button>
-          ))}
-        </div>
-        <div className="ml-auto flex">
-          <Button size="sm" variant="ghost" disabled={!!busy} onClick={edit}>
-            编辑
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="text-destructive"
-            disabled={!!busy}
-            onClick={() => void run("remove")}
-          >
-            移除
-          </Button>
-        </div>
+        <details className="flex-auto">
+          <summary className="cursor-pointer py-1.5 text-sm">更多操作</summary>
+          <div className="mt-2 flex flex-wrap gap-2 rounded-lg border p-2">
+            <div className="flex flex-wrap gap-1.5">
+              <Button
+                size="sm"
+                variant={hasDraft ? "outline" : "default"}
+                disabled={!!busy || !ready}
+                onClick={() => void run("full")}
+              >
+                全量学习
+              </Button>
+              <Button
+                size="sm"
+                variant={hasDraft ? "default" : "outline"}
+                disabled={!!busy || !ready || !hasDraft}
+                onClick={() => void run("incremental")}
+              >
+                增量学习
+              </Button>
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {(["fields", "relations", "metrics"] as const).map((tab) => (
+                <Button
+                  key={tab}
+                  size="sm"
+                  variant="ghost"
+                  disabled={!!busy || !hasDraft}
+                  onClick={() => void run(tab)}
+                >
+                  {labels[tab]}
+                </Button>
+              ))}
+            </div>
+            <div className="ml-auto flex">
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={!!busy}
+                onClick={edit}
+              >
+                编辑
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="text-destructive"
+                disabled={!!busy}
+                onClick={() => void run("remove")}
+              >
+                移除
+              </Button>
+            </div>
+          </div>
+        </details>
       </div>
       {busy ? (
         <p role="status" className="text-muted-foreground text-xs">

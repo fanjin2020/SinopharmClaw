@@ -61,7 +61,8 @@ function group(
     >
       <MessageGroup
         messages={messages}
-        showTokenDebugSummaries={debug}
+        showTokenDebugSummaries={false}
+        showToolDetails={debug}
         toolArtifacts={toolArtifacts}
       />
     </I18nContext.Provider>

@@ -10,6 +10,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.gateway.deps import require_admin_user
 from app.gateway.organization.controls import audit
+from app.gateway.organization.employees import EmployeeForm, EmployeePage, EmployeeRecord, EmployeeUpdate, delete_employee, save_employee
 from app.gateway.organization.importing import OrganizationImport, OrganizationImportError, prepare_import_records, validate_retained_company_codes
 from app.gateway.organization.maintenance import OrganizationChangeError, delete_record, save_record
 from app.gateway.routers.auth import require_session_source
@@ -213,4 +214,61 @@ async def delete_organization_record(request: Request, kind: OrganizationKind, u
         await delete_record(repository, kind, str(unit_id), actor_id=str(request.state.user.id))
     except OrganizationChangeError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from None
+    return Response(status_code=204)
+
+
+class EmployeeDepartment(BaseModel):
+    id: str
+    kind: OrganizationKind
+    name: str
+    code: str
+    parent_id: str | None
+    set_id: str | None
+    active: bool
+    company_id: str
+    company_name: str
+    company_code: str
+    company_active: bool
+
+
+@router.get("/employee-departments")
+async def employee_departments(repository: Catalog) -> list[EmployeeDepartment]:
+    """提供部门树和所属公司，停用节点只供定位历史档案。"""
+    return [EmployeeDepartment.model_validate(row) for row in await repository.employee_departments()]
+
+
+@router.get("/employees")
+async def list_employees(
+    repository: Catalog,
+    q: Annotated[str, Query(max_length=128)] = "",
+    company_id: UUID | None = None,
+    department_id: UUID | None = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> EmployeePage:
+    rows = await repository.list_employees(q.strip(), offset, limit + 1, company_id=str(company_id) if company_id else None, department_id=str(department_id) if department_id else None)
+    return EmployeePage(items=[EmployeeRecord.model_validate(row) for row in rows[:limit]], next_offset=offset + limit if len(rows) > limit else None)
+
+
+@router.get("/employees/{employee_id}")
+async def get_employee(employee_id: UUID, repository: Catalog) -> EmployeeRecord:
+    row = await repository.employee(str(employee_id))
+    if row is None:
+        raise HTTPException(404, "员工档案不存在")
+    return EmployeeRecord.model_validate(row)
+
+
+@router.post("/employees", status_code=201)
+async def create_employee(request: Request, form: EmployeeForm, repository: Catalog) -> EmployeeRecord:
+    return await save_employee(repository, form, actor_id=request.state.user.id)
+
+
+@router.put("/employees/{employee_id}")
+async def update_employee(request: Request, employee_id: UUID, form: EmployeeUpdate, repository: Catalog) -> EmployeeRecord:
+    return await save_employee(repository, form, actor_id=request.state.user.id, employee_id=employee_id)
+
+
+@router.delete("/employees/{employee_id}", status_code=204)
+async def remove_employee(request: Request, employee_id: UUID, revision: Annotated[int, Query(ge=1)], repository: Catalog) -> Response:
+    await delete_employee(repository, employee_id, revision, actor_id=request.state.user.id)
     return Response(status_code=204)

@@ -21,6 +21,8 @@ import {
   type Role,
 } from "@/core/organization/directory";
 
+import { RoleActions } from "../skill-studio/role-actions";
+
 import { AdministrationHeading } from "./administration-heading";
 import { RoleOptions } from "./applications/role-options";
 
@@ -239,6 +241,9 @@ export function RoleManagement() {
                   ))}
                 </select>
               </label>
+              {user?.system_role === "admin" && role.id && role.app_id && (
+                <RoleActions key={role.id} role={role.id} app={role.app_id} />
+              )}
               {role.app_id &&
                 (options.isError ? (
                   <div role="alert">

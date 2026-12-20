@@ -489,7 +489,12 @@ for (const locale of ["en-US", "zh-CN"]) {
       page.getByRole("link", {
         name: zh ? "查看安装说明" : "Installation guide",
       }),
-    ).toHaveAttribute("href", /deerflow-extension-weknora#readme$/);
+    ).toHaveAttribute(
+      "href",
+      zh
+        ? "/zh/docs/harness/extensions/operations"
+        : "/en/docs/harness/extensions/operations",
+    );
     await page
       .getByRole("button", {
         name: zh ? "全部扩展" : "All extensions",
@@ -519,7 +524,12 @@ for (const locale of ["en-US", "zh-CN"]) {
       page.getByRole("link", {
         name: zh ? "查看安装说明" : "Installation guide",
       }),
-    ).toHaveAttribute("href", /deerflow-extension-knowledge#readme$/);
+    ).toHaveAttribute(
+      "href",
+      zh
+        ? "/zh/docs/harness/extensions/operations"
+        : "/en/docs/harness/extensions/operations",
+    );
     await page
       .getByRole("button", {
         name: zh ? "全部扩展" : "All extensions",
@@ -545,7 +555,12 @@ for (const locale of ["en-US", "zh-CN"]) {
       page.getByRole("link", {
         name: zh ? "查看安装说明" : "Installation guide",
       }),
-    ).toHaveAttribute("href", /deerflow-extension-workflows#readme$/);
+    ).toHaveAttribute(
+      "href",
+      zh
+        ? "/zh/docs/harness/extensions/operations"
+        : "/en/docs/harness/extensions/operations",
+    );
     await page
       .getByRole("button", {
         name: zh ? "全部扩展" : "All extensions",
@@ -582,7 +597,12 @@ for (const locale of ["en-US", "zh-CN"]) {
       page.getByRole("link", {
         name: zh ? "查看安装说明" : "Installation guide",
       }),
-    ).toHaveAttribute("href", /deerflow-extension-agent-teams#readme$/);
+    ).toHaveAttribute(
+      "href",
+      zh
+        ? "/zh/docs/harness/extensions/operations"
+        : "/en/docs/harness/extensions/operations",
+    );
     await page
       .getByRole("button", {
         name: zh ? "全部扩展" : "All extensions",
@@ -611,7 +631,12 @@ for (const locale of ["en-US", "zh-CN"]) {
       page.getByRole("link", {
         name: zh ? "查看安装说明" : "Installation guide",
       }),
-    ).toHaveAttribute("href", /deerflow-extension-retrieval#readme$/);
+    ).toHaveAttribute(
+      "href",
+      zh
+        ? "/zh/docs/harness/extensions/operations"
+        : "/en/docs/harness/extensions/operations",
+    );
     await page
       .getByRole("button", {
         name: zh ? "全部扩展" : "All extensions",
@@ -634,7 +659,12 @@ for (const locale of ["en-US", "zh-CN"]) {
       page.getByRole("link", {
         name: zh ? "查看安装说明" : "Installation guide",
       }),
-    ).toHaveAttribute("href", /deerflow-extension-jev-screening#readme$/);
+    ).toHaveAttribute(
+      "href",
+      zh
+        ? "/zh/docs/harness/extensions/operations"
+        : "/en/docs/harness/extensions/operations",
+    );
     await page
       .getByRole("button", {
         name: zh ? "全部扩展" : "All extensions",
@@ -707,5 +737,5 @@ test("catalog remains discoverable when runtime discovery fails", async ({
   ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Installation guide" }),
-  ).toHaveAttribute("href", /deerflow-extension-knowledge#readme$/);
+  ).toHaveAttribute("href", "/en/docs/harness/extensions/operations");
 });

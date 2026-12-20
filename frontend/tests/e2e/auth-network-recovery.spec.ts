@@ -31,14 +31,20 @@ for (const recoveryEvent of [
     });
 
     await page.goto("/workspace/chats/new?settings=account");
-    const dialog = page.getByRole("dialog", { name: "Settings", exact: true });
-    await expect(dialog.getByText("default@test.local")).toBeVisible();
+    // 旧设置链接仍须跳转到独立账号页，断网期间及时隐藏旧身份。
+    await expect(page).toHaveURL(/\/workspace\/account(?:[?#].*)?$/);
+    const account = page.locator("dd");
+    await expect(
+      account.filter({ hasText: "default@test.local" }),
+    ).toBeVisible();
 
     await page.evaluate(() =>
       document.dispatchEvent(new Event("visibilitychange")),
     );
     await expect.poll(() => requests).toBe(1);
-    await expect(dialog.getByText("default@test.local")).toBeHidden();
+    await expect(
+      account.filter({ hasText: "default@test.local" }),
+    ).toBeHidden();
     await expect(page).not.toHaveURL(/\/login/);
 
     if (recoveryEvent === "hidden reconnect") {
@@ -50,7 +56,9 @@ for (const recoveryEvent of [
         window.dispatchEvent(new Event("online"));
       });
       expect(requests).toBe(1);
-      await expect(dialog.getByText("recovered@test.local")).toBeHidden();
+      await expect(
+        account.filter({ hasText: "recovered@test.local" }),
+      ).toBeHidden();
       await page.clock.fastForward(30_000);
       await page.evaluate(() => {
         Object.defineProperty(document, "visibilityState", {
@@ -69,7 +77,9 @@ for (const recoveryEvent of [
       }, recoveryEvent);
     }
 
-    await expect(dialog.getByText("recovered@test.local")).toBeVisible();
+    await expect(
+      account.filter({ hasText: "recovered@test.local" }),
+    ).toBeVisible();
     expect(requests).toBe(2);
     await expect(page).not.toHaveURL(/\/login/);
   });

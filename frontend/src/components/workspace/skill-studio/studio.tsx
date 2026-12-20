@@ -21,6 +21,7 @@ import {
 } from "./api";
 import { Builder } from "./builder";
 import { field, panel } from "./fields";
+import { Parallel } from "./parallel";
 import { Registry } from "./registry";
 import { Reviews } from "./reviews";
 import { TrialPanel } from "./trial";
@@ -40,7 +41,13 @@ export function Studio() {
         if (active) {
           setAdmin(result.admin);
           setApps(result.apps);
-          setApp(result.apps[0]?.id ?? "");
+          const requested = new URLSearchParams(window.location.search).get(
+            "app",
+          );
+          const activeApp = requested
+            ? result.apps.find((v) => v.id === requested)
+            : result.apps[0];
+          setApp(activeApp?.id ?? "");
           setError("");
         }
       })
@@ -83,6 +90,7 @@ export function Studio() {
                 onChange={(e) => setApp(e.target.value)}
                 className={field + " min-w-44"}
               >
+                {!app && <option value="">请选择应用</option>}
                 {apps.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}
@@ -102,7 +110,11 @@ export function Studio() {
         ) : !apps ? (
           <p>正在加载应用…</p>
         ) : !app ? (
-          <p className={panel}>暂无可访问应用，请联系管理员。</p>
+          <p className={panel}>
+            {apps.length
+              ? "链接指定的应用不可用，请在上方重新选择。"
+              : "暂无可访问应用，请联系管理员。"}
+          </p>
         ) : (
           <Desk key={app} root={"/" + encodeURIComponent(app)} admin={admin} />
         )}
@@ -114,7 +126,14 @@ export function Studio() {
 function Desk({ root, admin }: { root: string; admin: boolean }) {
   const [data, setData] = useState<Workspace>();
   const [error, setError] = useState("");
-  const [tab, setTab] = useState("执行技能");
+  const [tab, setTab] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    return admin &&
+      params.has("source") &&
+      "/" + encodeURIComponent(params.get("app") ?? "") === root
+      ? "资产管理"
+      : "执行技能";
+  });
   const [busy, setBusy] = useState(false);
   const [editor, setEditor] = useState(0);
   const [draft, setDraft] = useState<Draft>();
@@ -229,6 +248,7 @@ function Desk({ root, admin }: { root: string; admin: boolean }) {
           正在核验并处理，请稍候…
         </p>
       )}
+      {tab === "执行技能" && <Parallel />}
       {tab === "执行技能" &&
         (choice ? (
           <div className="grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
@@ -249,7 +269,11 @@ function Desk({ root, admin }: { root: string; admin: boolean }) {
                   <b>{p.title}</b>
                   <span className="text-muted-foreground mt-1 block">
                     {p.agent_name} · V{p.revision} ·{" "}
-                    {p.automatic ? "自动 / 手选" : "手选"}
+                    {p.auto_ready === false && p.automatic
+                      ? "可手选 · 自动匹配的全局条件未满足"
+                      : p.automatic
+                        ? "自动 / 手选"
+                        : "手选"}
                   </span>
                 </button>
               ))}

@@ -13,7 +13,7 @@ from deerflow.persistence.agents.base import parse_agent_config
 from deerflow.persistence.agents.grants import AgentGrantStore
 from deerflow.persistence.agents.model import AgentRow
 from deerflow.persistence.applications import agent_departments, app_agents, member_apps
-from deerflow.persistence.studio import bindings, reviews, versions
+from deerflow.persistence.studio import bindings, events, reviews, versions
 from deerflow.skills.mutations.assets import PackageFile, PackageSnapshot
 from deerflow.skills.mutations.scanner import CandidateScanner
 
@@ -74,7 +74,7 @@ async def submit(uid, app, key, request, *, admin=False):
         target = (await targets(db, uid, app)).get(request.agent_id)
         if not target or request.automatic and not target["auto"]:
             deny()
-        await workflow.passed(db, row, uid, app)
+        trial = await workflow.passed(db, row, uid, app)
         signature = await audience(db, app, request.agent_id)
     policy = await scan(row["body"], key)
     async with session().begin() as db:
@@ -88,7 +88,10 @@ async def submit(uid, app, key, request, *, admin=False):
                 id=rid, app_id=app, draft_id=key, version_id=row["id"], agent_id=request.agent_id, author=uid, audience=signature, status="pending", reviewer="", reason="", automatic=request.automatic, ticket=request.ticket, policy=policy
             )
         )
-        await log(db, uid, app, "submit", rid, version=row["id"])
+        if trial["id"] != (await workflow.passed(db, row, uid, app))["id"]:
+            workflow.conflict()
+        # 申请固定到本次核验内容。审批人只看核对项数，不读取金额、分组或独立报表原文。
+        await log(db, uid, app, "submit", rid, version=row["id"], evidence=digest([trial["proof"], trial["checks"]]), compared=sum(c.get("compared", 0) for c in trial["checks"]))
         return dict(id=rid, status="pending")
 
 
@@ -105,15 +108,26 @@ async def queue(db, uid, app, grants):
 
     labels = {(asset, ver): spec["name"] for asset, ver, spec in await db.execute(sa.select(definitions.c.asset_id, definitions.c.version, definitions.c.definition).where(definitions.c.app_id == app))}
     result = []
-    for item in (await db.execute(stmt.order_by(reviews.c.created_at.desc()).limit(200))).mappings():
-        binding = await pointer(db, app, item["agent_id"], item["draft_id"])
+    rows = (await db.execute(stmt.order_by(reviews.c.created_at.desc()).limit(200))).mappings().all()
+    counts = {k: v.get("compared", 0) for k, v in await db.execute(sa.select(events.c.target, events.c.details).where(events.c.app_id == app, events.c.operation == "submit", events.c.target.in_([r["id"] for r in rows])))}
+    active = {(b["agent_id"], b["draft_id"]): b for b in (await db.execute(sa.select(bindings).where(bindings.c.app_id == app))).mappings()}
+    for item in rows:
+        binding = active.get((item["agent_id"], item["draft_id"]))
         target = targets_by_id.get(item["agent_id"])
         live = bool(binding and binding["review_id"] == item["id"] and binding["enabled"])
+        issue = ""
+        if live:
+            try:
+                await verify_mapping(db, app, item["body"])
+            except (HTTPException, ValueError, KeyError):
+                issue = "资产、制度或已发布来源发生变化，请复核映射与版本。"
         result.append(
             dict(
                 **item,
                 asset_names=[labels.get((s["asset_id"], s["version"]), "已失效") for s in item["body"]["steps"]],
                 live=live,
+                issue=issue,
+                compared=counts.get(item["id"]),
                 epoch=binding["epoch"] if binding else 0,
                 target=target and target["name"],
                 everyone=bool(target and target["everyone"]),
@@ -173,7 +187,10 @@ async def decide(uid, app, rid, decision, *, admin=False):
             await verify_mapping(db, app, row["body"])
             if op != "rollback":
                 version = await workflow.owned(db, row["author"], app, key, row["revision"], latest=True)
-                await workflow.passed(db, version, row["author"], app)
+                trial = await workflow.passed(db, version, row["author"], app)
+                evidence = await db.scalar(sa.select(events.c.details).where(events.c.app_id == app, events.c.operation == "submit", events.c.target == rid))
+                if evidence and evidence.get("evidence") and evidence["evidence"] != digest([trial["proof"], trial["checks"]]):
+                    raise HTTPException(409, "申请后的试跑数据或对账依据已改变，请重新提交审核。")
 
         status = {"approve": "approved", "reject": "rejected", "publish": "published"}.get(op)
         if status:
@@ -213,7 +230,22 @@ async def verify_mapping(db, app, body):
             deny()
         meta = data["mapping"]
         spec = Asset(**data["definition"], **{k: meta[k] for k in ("source_id", "metric", "joint_id", "person_key") if k in meta})
-        if digest(await assets.mapping(db, app, spec)) != data["signature"]:
+        fresh = await assets.mapping(db, app, spec)
+        # 老版本资产仍用原签名验真，只有来源、已审口径、单位和人员键均等价才允许复用。
+        if "groups" not in meta and "groups" in fresh:
+            from app.gateway.applications import federation, service
+
+            original = await service.source_row(db, app, meta["source_id"])
+            fresh.pop("groups")
+            fresh.update(signature=federation.signature(original["published"]), contract=federation.published_stamp(original))
+        if "revision" in meta and "contract" in fresh:
+            from app.gateway.applications.service import source_row
+
+            if not assets.matches_source(meta, await source_row(db, app, meta["source_id"])):
+                assets.stale()
+            fresh.pop("contract")
+            fresh["revision"] = meta["revision"]
+        if digest(fresh) != data["signature"]:
             assets.stale()
 
 
@@ -228,9 +260,18 @@ async def resolve(db, uid, app, agent, key, *, automatic=False):
     from .delivery import check
 
     await check(db, app, body)
-    _, scope = await assets.prepare(db, uid, app, body.steps, Trial(month=body.cases[0].month))
+    plans, scope = await assets.prepare(db, uid, app, body.steps, Trial(month=body.cases[0].month))
     proof = digest([row["digest"], row["id"], scope, binding["epoch"]])
-    return dict(id=key, agent_id=agent, revision=row["revision"], body=row["body"], stamp=proof, automatic=row["automatic"])
+    # 只在已完成当前账号授权编译后生成指标视图，未授权资产不进入调度索引。
+    from app.gateway.applications import metrics
+
+    terms = []
+    for plan in plans:
+        terms.append(plan.info["name"])
+        if not plan.joint:
+            graph = metrics.Graph(plan.row["published"]["metrics"])
+            terms.extend(metrics.terms(graph.items[plan.plan.names[0]]))
+    return dict(id=key, agent_id=agent, revision=row["revision"], body=row["body"], stamp=proof, automatic=row["automatic"], single_source=len(plans) == 1 and not plans[0].joint, asset_view=" ".join(dict.fromkeys(terms))[:500])
 
 
 async def bound(uid, app, agent, key, *, automatic=False):

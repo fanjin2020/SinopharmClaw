@@ -21,16 +21,23 @@ async def registry_view(db, app):
     from app.gateway.dispatching.runtime import source_kind
 
     choices = []
+    sources = {}
     columns = [c for c in app_sources.c if c.name not in ("secret", "draft")]
     for row in (await db.execute(sa.select(*columns).where(app_sources.c.app_id == app, app_sources.c.enabled.is_(True)))).mappings():
         if not row["published"] or source_kind(row) not in ("database", "api") or not catalog.fresh_enough(row):
             continue
+        sources[row["id"]] = row
         for item in row["published"].get("metrics", []):
-            choices.append(dict(source_id=row["id"], metric=item["name"], name=item["name"], source=row["name"], unit=item.get("unit", "")))
+            choices.append(dict(source_id=row["id"], metric=item["name"], name=item["name"], source=row["name"], unit=item.get("unit", ""), meaning=item.get("definition", "")))
     for row in (await db.execute(sa.select(joint_rules).where(joint_rules.c.app_id == app, joint_rules.c.published.is_not(None)))).mappings():
         core = row["published"]["rule"]
         choices.append(dict(joint_id=row["id"], name=core["name"], unit=core["unit"], source="跨源联合指标"))
-    history = [{**assets.public(row), "person_key": row["mapping"].get("person_key")} for row in (await db.execute(sa.select(registry).where(registry.c.app_id == app).order_by(registry.c.created_at.desc()))).mappings()]
+    history = []
+    for row in (await db.execute(sa.select(registry).where(registry.c.app_id == app).order_by(registry.c.created_at.desc()))).mappings():
+        meta = row["mapping"]
+        source = sources.get(meta.get("source_id"))
+        stale = bool("source_id" in meta and (not source or not assets.matches_source(meta, source)))
+        history.append({**assets.public(row), "person_key": meta.get("person_key"), "stale": stale, "source_id": meta.get("source_id"), "metric": meta.get("metric"), "joint_id": meta.get("joint_id")})
     return {"choices": choices, "history": history, "roles": await access.roles(db, app)}
 
 
@@ -45,6 +52,29 @@ async def _suggest(message, current, options):
 rules 是简短中文报告呈现要求数组，questions 是脱敏示例问题数组。不能满足时返回只有 clarification 的对象。"""
     msg = await model.ainvoke([SystemMessage(content=guide), HumanMessage(content=json.dumps({"需求": message, "草稿": current, "可选指标": options}, ensure_ascii=False))])
     return json.loads(re.sub(r"^```(?:json)?\s*|\s*```$", "", msg.text.strip())[:16000])
+
+
+def guided(body, options, old, message):
+    # 访谈不替用户选分母、填写基准或批准案例。
+    data = body.model_dump()
+    names = {"title": "标题", "purpose": "目的", "rules": "呈现规则", "questions": "示例问题", "steps": "指标与图表", "cases": "回归期间", "references": "制度引用"}
+    changed = [n for k, n in names.items() if data.get(k) != old.get(k)]
+    assets = [options.get((s.asset_id, s.version), {}) for s in body.steps]
+    dates = {x.get("closed_through") for x in assets}
+    cards = []
+    if None in dates:
+        cards.append("部分指标未声明结账月。请核实可用期间，不能把未来月份当成零。")
+    if len(dates - {None}) > 1:
+        cards.append("结账月不一致。共同已结账期间最晚到 " + min(dates - {None}) + "。")
+    if re.search(r"人均|平均|占比|比率", message + body.purpose + body.title):
+        cards.append("请确认分母是期末数、期间平均数还是去重数。只能选择审批通过的相应指标。")
+    if not body.cases:
+        cards.append("请选已结账月和缺数或未结账月，按独立台账填写预期结果。")
+    if any(s.ranking and not s.group for s in body.steps):
+        cards.append("排名需要明确分组。")
+    if any(x.get("require_balance") for x in assets):
+        cards.append("该口径要求逐组对账，请在本人试跑时提供独立基准。")
+    return dict(proposal=data, mode="PATCH" if old else "DRAFT", changes=changed, checks=cards, message=("拟修改" if old else "拟创建") + "　" + ("、".join(changed) or "无变更") + "。请核对后采纳。")
 
 
 async def interview(uid, app, request, *, admin=False):
@@ -68,7 +98,7 @@ async def interview(uid, app, request, *, admin=False):
             for step in body.steps:
                 if step.group not in ["", *allowed[(step.asset_id, step.version)]["groups"]]:
                     raise ValueError
-            return {"message": "模型已生成候选卡片，请确认统计口径和分组。", "proposal": body.model_dump()}
+            return guided(body, allowed, old, msg)
         except Exception:
             return {"message": "模型未生成可安全采用的规则。原草稿保持不变，请使用下方卡片编辑。"}
     # 未启用外发时使用本地选项匹配。遇到同名资产、未配置分组时先反问，绝不默认扩大查询。
@@ -76,7 +106,7 @@ async def interview(uid, app, request, *, admin=False):
     if len(selected) != len({a["name"] for a in selected}):
         return {"message": "有多个同名指标或版本，请在卡片中确认具体口径。"}
     existing = request.current.steps if request.current else []
-    chart = next((v for k, v in [("柱", "bar"), ("饼", "pie"), ("表格", "table")] if k in msg), None)
+    chart = next((v for k, v in [("趋势", "trend"), ("折线", "trend"), ("堆叠", "stacked"), ("双轴", "dual"), ("正负", "diverging"), ("柱", "bar"), ("饼", "pie"), ("表格", "table")] if k in msg), None)
     if not selected and not existing:
         return {"message": "希望报告统计什么指标？请使用目录里的名称，例如" + "、".join(a["name"] for a in options[:4]) + "。"}
     steps = {s.asset_id: s for s in existing}
@@ -92,8 +122,15 @@ async def interview(uid, app, request, *, admin=False):
         if "按" in msg and len(groups) != 1:
             return {"message": "请确认这个指标的分组方式，可选项为" + ("、".join(a["groups"]) or "仅汇总") + "。"}
         group = groups[0] if groups else previous.group if previous else ""
-        steps[key] = Step(asset_id=key, version=a["version"], group=group, chart=chart or (previous.chart if previous else "table"))
+        params = previous.model_dump() if previous else {}
+        rank = re.search(r"(前|后|倒数|top)\s*([1-9]\d?)", msg, re.I)
+        if rank:
+            if not group or int(rank[2]) > 80:
+                return {"message": "请先选择分组，再指定前后 1 到 80 名。"}
+            params.update(ranking="bottom" if rank[1] in ("后", "倒数") else "top", limit=int(rank[2]))
+        params.update(asset_id=key, version=a["version"], group=group, chart=chart or (previous.chart if previous else "table"))
+        steps[key] = Step.model_validate(params)
     if not 1 <= len(steps) <= 6:
         raise HTTPException(422, "请保留一到六个不同的指标。")
     body = Blueprint.model_validate({"title": selected[0]["name"] + "分析" if selected else "月度分析", "purpose": msg[:600], **old, "steps": list(steps.values())})
-    return {"message": "已按可见指标生成候选。请确认口径，补充呈现规则和回归月份。", "proposal": body.model_dump()}
+    return guided(body, allowed, old, msg)

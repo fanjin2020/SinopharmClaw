@@ -43,6 +43,7 @@ def business_schema(name):
 
 
 class Source(Strict):
+    impact_stamp: str | None = Field(default=None, min_length=64, max_length=64)
     name: Name
     kind: Literal["database", "web", "api"]
     connection: str = ""
@@ -152,9 +153,19 @@ class Metric(Strict):
     time_mode: Literal["自动", "日期", "年月", "期末在职", "期初在职", "变动事件"] = "自动"
     filters: list[Criterion] = Field(default_factory=list, max_length=8)
     formula: str = Field("", max_length=500)
+    route: str = Field("", max_length=64)
+
+
+class ReviewWorkspace(Strict):
+    """仅记录审核位置和结论，不保存模型原文、提示词或数据样本。"""
+
+    table: str = Field(max_length=255)
+    decisions: dict[str, dict[str, Literal["local", "model", "manual", "ignored"]]] = Field(default_factory=dict)
 
 
 class Knowledge(Strict):
+    impact_stamp: str | None = Field(default=None, min_length=64, max_length=64)
+    workspace: ReviewWorkspace | None = None
     revision: int
     tables: dict
     relations: list[dict] = Field(max_length=2048)
@@ -164,6 +175,7 @@ class Knowledge(Strict):
 class Advice(Strict):
     revision: int
     table: Name
+    columns: list[str] | None = Field(default=None, min_length=1, max_length=24)
     offset: int = Field(0, ge=0)
     instruction: str = Field("", max_length=600)
     names: list[Name] = Field(default_factory=list, max_length=256)
@@ -182,6 +194,10 @@ class Version(Strict):
     revision: int
 
 
+class Removal(Version):
+    impact_stamp: str | None = Field(default=None, min_length=64, max_length=64)
+
+
 class DatabaseTarget(Strict):
     host: str = Field(min_length=1, max_length=255)
     port: int = Field(ge=1, le=65535, strict=True)
@@ -194,5 +210,6 @@ class BrowseDatabase(Strict):
 
 
 class TableSelection(BrowseDatabase):
+    impact_stamp: str | None = Field(default=None, min_length=64, max_length=64)
     revision: int = Field(ge=1)
     tables: list[Name] = Field(min_length=1, max_length=128)

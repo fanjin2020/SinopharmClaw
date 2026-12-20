@@ -12,7 +12,7 @@ import { useI18n } from "@/core/i18n/hooks";
 import { PluginRow } from "./plugin-directory";
 
 export function ExtensionGallery({ query = "" }: { query?: string }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const publicQuery = useFrontendExtensions();
   const params = useSearchParams();
   const router = useRouter();
@@ -21,6 +21,7 @@ export function ExtensionGallery({ query = "" }: { query?: string }) {
   const entries = extensionDirectory(
     publicQuery.data ?? [],
     t.extensions.catalog,
+    locale,
   );
   const source = publicQuery;
   function select(namespace?: string) {

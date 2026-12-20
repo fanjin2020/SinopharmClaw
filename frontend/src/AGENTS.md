@@ -169,6 +169,8 @@ Edit-and-rerun is deliberately latest-turn-only. `core/messages/utils.ts::getLat
 
 `MessageGroup` builds its tool-result and browser-preview lookups once per processing group before converting messages to steps. The lookup preserves the first non-empty result and first screenshot-bearing browser view for each tool-call ID, matching the streamed-message display semantics without repeatedly scanning the full group for every tool call.
 
+智能体配置加载完成前不能把模型列表第一项写成会话选择。工具详情通过 `canInspectToolDetails` 核对当前身份、服务端功能开关和调试偏好，身份改变时重新渲染。工具详情和用量摘要分别控制，显示开关不能替代后端数据权限。
+
 Use `core/messages/tool-error.ts` for tool/Debug failures; never classify text or partial results. Scheduler completion needs an object response. Keep details Debug-only via `MessageGroup`. `tool-call-details.tsx` mounts payload previews only while expanded; `core/messages/tool-detail-preview.ts` caps text output at 12,000 characters, visits at most 12,000 values, and limits nesting to six levels. Count escapes, punctuation, indentation, closing delimiters and truncation markers within the budget; never slice structured JSON mid-token. Generic calls keep the original ToolMessage content/status. Text is displayed verbatim (or as a bounded prefix), never passed through JSON.parse: reparsing can round numeric IDs, discard duplicate keys, and alter quoted strings. Format objects/arrays on expansion; retain specialized result conversion. An empty received payload is distinct from a missing message, and neither implies a running/completed state. Copy actions use the shared clipboard fallback, copy the displayed preview, and reset feedback after two seconds. Truncated containers include an inline ellipsis unless an object has already emitted a real ellipsis key; in that case, only the external truncation notice is guaranteed. Arrays stop after a child collapses because the text budget is exhausted, avoiding repeated trailing markers while preserving literal ellipsis elements. Cycle, accessor, and depth-limit markers do not suppress later siblings. Truncated string prefixes preserve complete UTF-16 surrogate pairs. Object traversal stops before a key exceeds the remaining text budget; never shorten property names, since shortened keys can collide with real data. Renderer routing and result conversion share `getToolCallKind`. Disclosure accessible names include the tool name and call ID.
 
 Array previews coalesce consecutive generated markers only at the end into one omitted-suffix notice. The serializer tracks marker provenance and complete entry boundaries; it must not deduplicate literal ellipsis values or shift the indices of later real elements. A cycle/accessor/depth-limit tail can therefore share one notice while the same markers in the middle retain their positions.
@@ -272,3 +274,23 @@ remain usable when a provider fails or times out.
 ### 账号及业务角色管理
 
 用户页按接口返回的公司分页显示，账号资料不参与二次筛选。角色页使用汇总接口，进入编辑时加载当前角色和所在应用的资源。切换应用时重置选择，保存时传递读取到的版本号。
+
+员工名册入口为 `/workspace/admin/employees`，仅系统管理员可进入。页面复用部门树与移动端抽屉，通过 `core/organization/employees.ts` 读取独立名册。开户选人仍使用 `employee-picker.tsx` 和人力任职接口。员工详情在关闭弹窗后释放，编辑时保留读取的版本。
+
+### 数据源字段审核
+
+「浏览并选表」共用一个弹窗。`database-browser.tsx` 按模式保存本次临时勾选，按来源版本提交当前模式。`database-object-list.tsx` 只处理搜索、过滤、分页和勾选。保持 `/browse` 只读，只有点「保存选择」才调用 `/selection`。选表与字段审核分别使用每页 32 个对象和每页 24 个字段。
+
+在 `components/workspace/administration/applications/knowledge-editor.tsx` 保持一份数据源草稿。字段勾选、忽略、采纳及指标依赖检查共用 `core/organization/knowledge-review.ts`。模型分析传本页勾选的列名，不依赖扫描顺序或单独分页。操作标记和当前表只随草稿保存。未采纳的建议、学习说明和试算值留在本次编辑。调整保存或发布协议时同步检查 `tests/unit/components/workspace/administration/semantic.dom.test.tsx`、`backend/tests/test_learning_workflow.py` 及公开的训练与验收手册。
+
+### 2026-12-18 数据学习与技能交付
+
+调度诊断和离线试验入口在 `administration/routing/lab.tsx`。数据学习界面保留显式付费确认。`skill-studio/evidence-chart.tsx` 仅绘制服务端证据序列。`parallel.tsx` 不计算联合公式。变更后运行后台及技能坊的组件测试并同步中文站点文档。
+
+### 2026-12-20 调度与学习交互
+
+调度实验页的集合搜索和翻页仅用于预览。修改试问后清除集合。学习页复核跨批指标时不自动加列。工坊修改追问条件时保留未解析限定，重新请求服务端核验。回归入口为 `tests/unit/components/workspace/review-cards.dom.test.tsx`、工坊和管理端的调度及语义测试。
+
+### 2026-12-20 调度与确认集成
+
+普通聊天在工坊追问确认后再预览授权候选，排除命令、引用和附件。只把 `sc_dispatch_choice` 放在本次消息的附加参数。切换会话、取消、过期必须保留草稿并停止提交。相关测试见 `tests/unit/components/workspace/route-selection.dom.test.tsx` 及管理端调度和语义测试。

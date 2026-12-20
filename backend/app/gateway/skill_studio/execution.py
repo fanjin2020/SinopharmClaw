@@ -1,7 +1,6 @@
 """工坊只提供可核验的业务事实。回答仍由智能体按已审技能生成。"""
 
 import json
-import re
 from dataclasses import dataclass
 from types import SimpleNamespace
 
@@ -16,6 +15,8 @@ from deerflow.persistence.studio import bindings
 from . import assets, delivery, release
 from .access import deny, log, session
 from .contracts import Blueprint, Trial
+from .slots import parameters as parameters
+from .slots import preflight
 
 
 async def catalog(db, uid, apps, *, automatic=False):
@@ -53,24 +54,6 @@ async def manual(request, text, lock):
         raise HTTPException(403, "技能不可用或有多个目标，请在工坊选择已授权的智能体。")
     item = choices[0]
     return Choice(agent=item["agent_id"], skill=skill, app=item["app_id"], reference=item["reference"], user=uid, state="skill", tracked=True, operation="manual")
-
-
-def parameters(text, labels):
-    # 仅接受可无歧义还原的月份和显式公司编码。未识别的限定条件不能被丢弃。
-    text = re.sub(r"^/studio-[\w-]+\s*", "", text.strip())
-    months = list(re.finditer(r"(?<!\d)((?:19|20)\d{2})(?:年|-)?(1[0-2]|0?[1-9])月?(?!\d)", text))
-    if len(months) != 1:
-        raise HTTPException(422, "请指定一个明确的统计月份，例如 2026-01。")
-    m = months[0]
-    text = text[: m.start()] + " " + text[m.end() :]
-    companies = re.findall(r"公司[=＝]([\w.-]+)", text)
-    text = re.sub(r"公司[=＝][\w.-]+", " ", text)
-    for label in sorted(labels, key=len, reverse=True):
-        if not re.search(r"\d", label):
-            text = text.replace(label, " ")
-    if re.sub(r"请|为我|帮我|生成|出具|制作|查询|执行|运行|一份|的|报告|统计|汇总|[，。！？,?!\s]", "", text):
-        raise HTTPException(422, "存在技能未定义的条件。请在工坊按月份和公司选择执行范围。")
-    return Trial(month=f"{m[1]}-{int(m[2]):02d}", companies=companies)
 
 
 async def execute(uid, app, agent, key, trial, *, export=False, stamp=None, automatic=False):
@@ -131,11 +114,40 @@ class StudioRun:
         try:
             await result_scope.authorize_history(self.thread, self.uid, run_id=run_id, required=True)
             data = await execute(self.uid, self.app, self.agent, self.key, self.trial, stamp=self.stamp, automatic=self.automatic)
-            if len(data["cells"]) > 80 or any(c["state"] != "value" for c in data["cells"]):
+            if not 1 <= len(data["cells"]) <= 80:
                 return failed
-            blocks = [{"step_id": s.step_id, "data": {"cells": [{k: c[k] for k in ("id", "label", "group", "period", "unit", "value", "state")} for c in data["cells"] if c["id"].startswith(s.step_id + ".")]}} for s in self.plan.steps]
+            blocks = [
+                {
+                    "step_id": s.step_id,
+                    "data": {
+                        "cells": [
+                            {k: c[k] for k in ("id", "label", "group", "period", "unit", "value", "state", "kind", "evidence", "method", "diagnostic_note", "net", "median", "mad", "threshold", "sample_size") if k in c}
+                            for c in data["cells"]
+                            if c["id"].startswith(s.step_id + ".")
+                        ]
+                    },
+                }
+                for s in self.plan.steps
+            ]
             self.receipt = json.dumps({"blocks": blocks, "references": data["citations"]}, ensure_ascii=False)
             if await self.verify(self.receipt):
+                from .followup import remember
+
+                try:
+                    await remember(self)
+                    from deerflow.persistence.intelligence_router import traces
+
+                    async with session().begin() as db:
+                        where = sa.and_(traces.c.id == run_id, traces.c.user_id == self.uid)
+                        ctx = await db.scalar(sa.select(traces.c.context).where(where))
+                        if ctx:
+                            summary = dict(
+                                periods=len({c["period"] for c in data["cells"]}), status=data["status"], proof=data["proof"][:16], receipt=result_scope.digest(data["proof"]), references=len(data["citations"]), cells=len(data["cells"])
+                            )
+                            await db.execute(traces.update().where(where).values(context={**ctx, "verified_delivery": summary}))
+                except sa.exc.SQLAlchemyError:
+                    # 上下文写入失败时仍可交付本轮已核验结果，下一轮需重新确认范围。
+                    pass
                 return self.receipt
         except HTTPException:
             pass
@@ -155,12 +167,13 @@ async def prepare(choice, uid, thread, message):
     if ref != choice.reference:
         deny()
     body = Blueprint.model_validate(item["body"])
-    # 待审样本不能提前参与意图匹配，也不能吞掉问题中的额外业务条件。
-    from deerflow.persistence.intelligence_router import samples
-
-    async with session()() as db:
-        approved = list(await db.scalars(sa.select(samples.c.question).where(samples.c.approved.is_(True), samples.c.agent_id == choice.agent, samples.c.app_id == choice.app, samples.c.skill == choice.skill)))
-    trial = parameters(get_original_user_content_text(message.content, message.additional_kwargs), [body.title, *approved])
+    if getattr(choice, "continuation", None):
+        trial, stamp = choice.continuation
+        if stamp != item["stamp"]:
+            deny()
+    else:
+        trial = await preflight(uid, choice.app, body, get_original_user_content_text(message.content, message.additional_kwargs))
+    choice.period = trial.month
     steps = [SimpleNamespace(step_id=f"s{i}") for i in range(1, len(body.steps) + 1)]
     guidance = json.dumps(dict(title=body.title, purpose=body.purpose, rules=body.rules, steps=[{"step_id": s.step_id, "action": "metric"} for s in steps]), ensure_ascii=False)
     return StudioRun(uid, choice.app, choice.agent, key, thread, item["stamp"], trial, auto, guidance, [(ref, choice.app, choice.skill, None)], SimpleNamespace(steps=steps))

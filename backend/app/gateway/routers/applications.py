@@ -7,8 +7,8 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
-from app.gateway.applications import api_catalog, database_access, database_browser, execute, service
-from app.gateway.applications.contracts import Advice, Application, BrowseDatabase, DatabaseTarget, Inspection, Knowledge, Source, TableSelection, Trial, Version
+from app.gateway.applications import api_catalog, database_access, database_browser, execute, impact, learning_jobs, lineage, profile_benchmark, profiling, service
+from app.gateway.applications.contracts import Advice, Application, BrowseDatabase, DatabaseTarget, Inspection, Knowledge, Removal, Source, TableSelection, Trial
 from app.gateway.data_sources import database
 from app.gateway.routers.database_sources import require_database_source_admin
 from app.gateway.sensitive_input import SensitiveInputRoute
@@ -66,12 +66,13 @@ async def update_source(aid: str, sid: str, body: Source):
 
 
 @router.post("/{aid}/sources/{sid}/remove")
-async def remove_source(aid: str, sid: str, body: Version):
+async def remove_source(aid: str, sid: str, body: Removal):
     from app.gateway.organization.controls import audit
-    from deerflow.persistence.governance import fields
 
     async with database.require_session_factory()() as db, db.begin():
-        await db.execute(fields.delete().where(fields.c.source_id == sid))
+        row = await service.source_row(db, aid, sid)
+        await impact.confirm(db, row, body.impact_stamp)
+        await service._withdraw(db, aid, sid)
         await audit(db, "删除数据源", sid, 应用=aid)
         if not (await db.execute(app_sources.delete().where(app_sources.c.app_id == aid, app_sources.c.id == sid, app_sources.c.revision == body.revision))).rowcount:
             service.conflict()
@@ -81,6 +82,25 @@ async def remove_source(aid: str, sid: str, body: Version):
 @router.put("/{aid}/database-targets")
 async def authorize_target(aid: str, body: DatabaseTarget):
     return await _run(database_access.decide(aid, body))
+
+
+@router.post("/{aid}/sources/{sid}/impact")
+async def publishing_impact(aid: str, sid: str, body: Knowledge):
+    async def inspect():
+        async with database.require_session_factory()() as db:
+            row = await service.source_row(db, aid, sid)
+            return await impact.overview(db, row, service.reviewed(row, body))
+
+    return await _run(inspect())
+
+
+@router.get("/{aid}/sources/{sid}/impact")
+async def preview_impact(aid: str, sid: str, revision: int):
+    async with database.require_session_factory()() as db:
+        row = await service.source_row(db, aid, sid)
+        if row["revision"] != revision:
+            service.conflict()
+        return await impact.overview(db, row)
 
 
 @router.post("/{aid}/sources/{sid}/browse")
@@ -144,7 +164,7 @@ async def draft(aid: str, sid: str):
 
 @router.post("/{aid}/sources/{sid}/advice")
 async def suggestions(aid: str, sid: str, body: Advice):
-    return await _run(service.suggest(aid, sid, body))
+    return await _run(service.suggest(aid, sid, body), timeout_seconds=65)
 
 
 @router.post("/{aid}/sources/{sid}/inspect")
@@ -168,3 +188,29 @@ async def trial(request: Request, aid: str, sid: str, body: Trial):
 @router.put("/{aid}/sources/{sid}/knowledge")
 async def publish(aid: str, sid: str, body: Knowledge):
     return await _run(service.publish(aid, sid, body))
+
+
+@router.post("/{aid}/sources/{sid}/learning-jobs")
+async def learning_job(request: Request, aid: str, sid: str, body: learning_jobs.RequestBody):
+    return await _run(learning_jobs.run(aid, sid, str(request.state.user.id), body), timeout_seconds=65)
+
+
+@router.get("/{aid}/sources/{sid}/concepts")
+async def versioned_terms(aid: str, sid: str):
+    return await _run(lineage.history(aid, sid))
+
+
+@router.post("/{aid}/sources/{sid}/recommend")
+async def semantic_columns(aid: str, sid: str, body: learning_jobs.RequestBody):
+    return await _run(learning_jobs.recommend(aid, sid, body))
+
+
+@router.post("/{aid}/sources/{sid}/profile-benchmark")
+async def profile_benchmark_source(aid: str, sid: str, body: profile_benchmark.Benchmark):
+    # 仅管理端可提交。每批串行执行，沿用已批准的来源和只读预算。
+    return await _run(profile_benchmark.measure(aid, sid, body), timeout_seconds=body.repeats * 12 + 4)
+
+
+@router.post("/{aid}/sources/{sid}/profile")
+async def profile_source(aid: str, sid: str, body: profiling.Profile):
+    return await _run(profiling.run(aid, sid, body), timeout_seconds=14)

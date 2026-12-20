@@ -8,6 +8,12 @@ import type {
   BusinessMetric,
   Knowledge,
 } from "@/core/organization/applications";
+import {
+  displayName,
+  MAX_METRICS,
+  missingColumns,
+  removeMetric,
+} from "@/core/organization/knowledge-review";
 
 const style = "bg-background block w-full rounded-md border p-2 text-sm";
 function options(entries: string[]) {
@@ -70,26 +76,31 @@ export function MetricCenter({
   update,
   table,
   system,
+  dirty,
+  setDirty,
 }: {
   draft: Knowledge;
   update: (next: Knowledge) => void;
   table: string;
   system: boolean;
+  dirty: boolean;
+  setDirty: (value: boolean) => void;
 }) {
   const items = draft.metrics ?? [];
   function base(key: string): BusinessMetric {
     const t = draft.tables[key];
-    const col =
-      Object.keys(t?.fields ?? {}).find((k) => t?.fields[k]?.enabled) ??
-      Object.keys(t?.fields ?? {})[0] ??
-      "";
+    // 多列时由管理员明确选择，避免按物理顺序把年月、流水号等数值列当成金额。
+    const choices = t?.enabled
+      ? Object.keys(t.fields).filter((k) => t.fields[k]?.enabled)
+      : [];
+    const col = choices.length === 1 ? (choices[0] ?? "") : "";
     const f = t?.fields[col];
     return {
       name: "",
       table: key,
       field: col,
       operation: f?.numeric ? "合计" : "去重数",
-      time_key: f?.time_key ?? "",
+      time_key: f?.time_key,
     };
   }
   const [form, set] = useState(() => base(table));
@@ -99,20 +110,30 @@ export function MetricCenter({
   const composite = !form.table;
   const active = draft.tables[form.table ?? ""];
   function patch(next: Partial<BusinessMetric>) {
+    setDirty(true);
     set({ ...form, ...next });
   }
   function reset() {
+    setDirty(false);
     edit(undefined);
     set(base(table));
     fail("");
   }
   function columns() {
-    return Object.entries(active?.fields ?? {}).map(([k, f]) => (
-      <option value={k} key={k}>
-        {f.label} · {k}
-        {f.enabled ? "" : "（未启用）"}
-      </option>
-    ));
+    return Object.entries(active?.fields ?? {})
+      .filter(
+        ([k, f]) =>
+          f.enabled ||
+          form.field === k ||
+          form.time_key === k ||
+          form.filters?.some((c) => c.field === k),
+      )
+      .map(([k, f]) => (
+        <option value={k} key={k} disabled={!f.enabled}>
+          {displayName(k, f.label)}
+          {f.enabled ? "" : "（未启用）"}
+        </option>
+      ));
   }
   function commit() {
     const name = form.name.trim();
@@ -125,6 +146,11 @@ export function MetricCenter({
       (!form.field || form.filters?.some((c) => !c.field || !c.value.trim()))
     )
       return fail("请补全字段和条件");
+    if (editing === undefined && items.length >= MAX_METRICS)
+      return fail("单个来源最多 256 个指标，请先移除不需要的指标");
+    const missing = missingColumns(draft, form);
+    if (missing.length)
+      return fail("请先在字段字典启用业务表和字段 " + missing.join("、"));
     const next = { ...form, name };
     update({
       ...draft,
@@ -141,7 +167,7 @@ export function MetricCenter({
       <div className="space-y-3 rounded-xl border p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <strong>指标目录 · {items.length}</strong>
-          <Button size="sm" variant="outline" onClick={reset}>
+          <Button size="sm" variant="outline" disabled={dirty} onClick={reset}>
             新增指标
           </Button>
         </div>
@@ -166,12 +192,21 @@ export function MetricCenter({
                   size="sm"
                   variant="outline"
                   disabled={
-                    items.some((x) => x.name === m.name) ||
-                    (!m.formula && !draft.tables[m.table ?? ""])
+                    dirty ||
+                    (!items.some((x) => x.name === m.name) &&
+                      (items.length >= MAX_METRICS ||
+                        !!missingColumns(draft, m).length))
                   }
-                  onClick={() => update({ ...draft, metrics: [...items, m] })}
+                  onClick={() => {
+                    update(
+                      items.some((x) => x.name === m.name)
+                        ? removeMetric(draft, m.name)
+                        : { ...draft, metrics: [...items, m] },
+                    );
+                    reset();
+                  }}
                 >
-                  加入
+                  {items.some((x) => x.name === m.name) ? "移除" : "加入"}
                 </Button>
               </div>
             ))}
@@ -207,10 +242,16 @@ export function MetricCenter({
                           .filter(Boolean)
                           .join(" · ")}
                   </p>
+                  {!!missingColumns(draft, m).length && (
+                    <p className="text-xs text-amber-700 dark:text-amber-300">
+                      未启用或缺失 · {missingColumns(draft, m).join("、")}
+                    </p>
+                  )}
                   <div className="flex gap-1">
                     <Button
                       variant="ghost"
                       size="sm"
+                      disabled={dirty}
                       onClick={() => {
                         edit(i);
                         set(m);
@@ -222,15 +263,14 @@ export function MetricCenter({
                     <Button
                       variant="ghost"
                       size="sm"
+                      disabled={dirty}
+                      aria-label={"移除指标 " + m.name}
                       onClick={() => {
-                        update({
-                          ...draft,
-                          metrics: items.filter((_, j) => j !== i),
-                        });
+                        update(removeMetric(draft, m.name));
                         reset();
                       }}
                     >
-                      移出草稿
+                      移除指标
                     </Button>
                   </div>
                 </div>
@@ -246,14 +286,15 @@ export function MetricCenter({
               key={v}
               variant={composite === Boolean(i) ? "default" : "outline"}
               onClick={() => {
-                if (composite !== Boolean(i))
-                  set({
-                    ...(i ? { formula: "" } : base(table)),
-                    name: form.name,
-                    aliases: form.aliases,
-                    unit: form.unit,
-                    definition: form.definition,
-                  });
+                if (composite === Boolean(i)) return;
+                setDirty(true);
+                set({
+                  ...(i ? { formula: "" } : base(table)),
+                  name: form.name,
+                  aliases: form.aliases,
+                  unit: form.unit,
+                  definition: form.definition,
+                });
               }}
             >
               {v}
@@ -272,6 +313,7 @@ export function MetricCenter({
           <label>
             单位
             <Input
+              maxLength={30}
               placeholder="元、人、%"
               value={form.unit ?? ""}
               onChange={(e) => patch({ unit: e.target.value })}
@@ -280,6 +322,7 @@ export function MetricCenter({
           <label>
             问法别名
             <Input
+              maxLength={300}
               placeholder="用逗号分隔"
               value={form.aliases ?? ""}
               onChange={(e) => patch({ aliases: e.target.value })}
@@ -289,6 +332,7 @@ export function MetricCenter({
             业务口径
             <Input
               value={form.definition ?? ""}
+              maxLength={500}
               placeholder="统计范围、排除条件等"
               onChange={(e) => patch({ definition: e.target.value })}
             />
@@ -338,17 +382,24 @@ export function MetricCenter({
                 <select
                   className={style}
                   value={form.table}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    setDirty(true);
                     set({
                       ...form,
                       ...base(e.target.value),
                       name: form.name,
                       time_mode: "自动",
                       filters: [],
-                    })
-                  }
+                    });
+                  }}
                 >
-                  {options(Object.keys(draft.tables))}
+                  {options(
+                    Object.keys(draft.tables).filter(
+                      (key) =>
+                        draft.tables[key]?.enabled === true ||
+                        form.table === key,
+                    ),
+                  )}
                 </select>
               </label>
               <label>
@@ -356,8 +407,26 @@ export function MetricCenter({
                 <select
                   className={style}
                   value={form.field}
-                  onChange={(e) => patch({ field: e.target.value })}
+                  onChange={(e) => {
+                    const field = e.target.value;
+                    patch({
+                      field,
+                      time_key:
+                        form.time_key ?? active?.fields[field]?.time_key ?? "",
+                      operation: active?.fields[field]?.numeric
+                        ? "合计"
+                        : "去重数",
+                    });
+                  }}
                 >
+                  {!form.field && (
+                    <option value="">
+                      {active?.enabled &&
+                      Object.values(active.fields).some((f) => f.enabled)
+                        ? "请选择统计字段"
+                        : "请先在字段字典勾选字段"}
+                    </option>
+                  )}
                   {columns()}
                 </select>
               </label>
@@ -379,6 +448,34 @@ export function MetricCenter({
                   ])}
                 </select>
               </label>
+              {draft.relations.some(
+                (r) => r.enabled && r.left === form.table && r.route,
+              ) && (
+                <label>
+                  组织归属路径
+                  <input
+                    className={style}
+                    value={form.route ?? ""}
+                    maxLength={64}
+                    list="metric-organization-paths"
+                    placeholder="默认路径留空"
+                    onChange={(e) => patch({ route: e.target.value })}
+                  />
+                  <datalist id="metric-organization-paths">
+                    {draft.relations
+                      .filter(
+                        (r) => r.enabled && r.left === form.table && r.route,
+                      )
+                      .map((r) => (
+                        <option key={r.route} value={r.route} />
+                      ))}
+                  </datalist>
+                  <span className="text-muted-foreground text-xs">
+                    用 → 连接多段已启用的关系名，例如
+                    人员→费用承担。终点需有公司键。
+                  </span>
+                </label>
+              )}
               <label>
                 时间字段
                 <select
@@ -445,6 +542,7 @@ export function MetricCenter({
                   </select>
                   <Input
                     aria-label="条件值"
+                    maxLength={120}
                     className="w-36"
                     value={c.value}
                     onChange={(e) =>
@@ -490,6 +588,11 @@ export function MetricCenter({
           </p>
         )}
         <div className="flex items-center gap-3">
+          {dirty && (
+            <Button variant="outline" onClick={reset}>
+              放弃本次编辑
+            </Button>
+          )}
           <Button onClick={commit}>
             {editing === undefined ? "加入草稿" : "更新草稿"}
           </Button>

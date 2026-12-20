@@ -1,6 +1,19 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import { mockLangGraphAPI, MOCK_THREAD_ID } from "./utils/mock-api";
+
+// 服务端已输出按钮时，客户端可能还未绑定点击事件。等聊天页真正请求模型后再操作。
+async function openHydratedChat(page: Page, url: string) {
+  await Promise.all([page.waitForRequest("**/api/models"), page.goto(url)]);
+  await page
+    .locator("[data-sidebar='sidebar']")
+    .getByRole("button", { name: "Settings", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Settings", exact: true });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(dialog).toBeHidden();
+}
 
 for (const agent of [false, true]) {
   for (const field of ["effort", "mode"] as const) {
@@ -78,14 +91,10 @@ for (const agent of [false, true]) {
           await route.fulfill({ json: server });
         }
       });
-      await page.goto(
+      await openHydratedChat(
+        page,
         `/workspace/${agent ? "agents/researcher/chats" : "chats"}/${MOCK_THREAD_ID}`,
       );
-      await page
-        .locator("[data-sidebar='sidebar']")
-        .getByRole("button", { name: "Settings", exact: true })
-        .click();
-      await page.keyboard.press("Escape");
       await page.evaluate(() =>
         document.dispatchEvent(new Event("visibilitychange")),
       );
@@ -155,8 +164,7 @@ test("custom agent automatic default does not become an account preference", asy
     }),
   );
   await page.route("**/api/models", async (route) => {
-    // 不要让认证无效的测试夹具在账户启动前选择一个模
-    // 型。然后，真实的智能体页面必须选择其配置的模型。
+    // 先加载账号偏好，再返回模型列表，检查自动选择是否污染账号偏好。
     await modelsReady;
     await route.fulfill({
       json: {
@@ -202,12 +210,7 @@ test("custom agent automatic default does not become an account preference", asy
       });
     }
   });
-  await page.goto("/workspace/agents/researcher/chats/new");
-  await page
-    .locator("[data-sidebar='sidebar']")
-    .getByRole("button", { name: "Settings", exact: true })
-    .click();
-  await page.keyboard.press("Escape");
+  await openHydratedChat(page, "/workspace/agents/researcher/chats/new");
   await page.evaluate(() =>
     document.dispatchEvent(new Event("visibilitychange")),
   );
@@ -216,8 +219,7 @@ test("custom agent automatic default does not become an account preference", asy
   await expect(
     page.getByRole("button", { name: "Agent Model", exact: true }),
   ).toBeVisible();
-  // 通过一个读取的服务器来改变本地的发包箱循环，因此这也捕
-  // 获了一个 PATCH,否则在 UI 断言之后就会到达。
+  // 重新聚焦会触发下一轮同步，断言自动选择不会排队写入个人设置。
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect.poll(() => reads).toBe(2);
   expect(patches).toEqual([]);
@@ -277,14 +279,8 @@ test("automatic model fallback cannot overwrite a slowly loaded account preferen
       },
     });
   });
-  await page.goto("/workspace/chats/new");
-  // 等待实际水分，然后将认证无效的测试夹具's AuthProvider
-  // 刷新入会话账户，并故意缓缓地优先使用 GET.
-  await page
-    .locator("[data-sidebar='sidebar']")
-    .getByRole("button", { name: "Settings", exact: true })
-    .click();
-  await page.keyboard.press("Escape");
+  // 等登录状态刷新后再放行账号偏好请求，验证慢响应能替换临时模型。
+  await openHydratedChat(page, "/workspace/chats/new");
   await page.evaluate(() =>
     document.dispatchEvent(new Event("visibilitychange")),
   );

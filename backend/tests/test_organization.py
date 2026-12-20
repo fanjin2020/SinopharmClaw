@@ -357,7 +357,8 @@ async def test_upgrade_existing_database_preserves_user_and_thread(tmp_path, par
             assert any(index["name"] == "ix_organization_units_kind_code" and index["column_names"] == ["kind", "code"] for index in indexes)
             personnel_indexes = await connection.run_sync(lambda conn: sa.inspect(conn).get_indexes("personnel_records"))
             assert any(index["name"] == "ix_personnel_records_movement_date" and index["column_names"] == ["ismainjob", "trnsevent", "begindate"] for index in personnel_indexes)
-            assert (await connection.execute(sa.text("SELECT version_num FROM alembic_version"))).scalar_one() == "0069_database_access"
+            assert (await connection.execute(sa.text("SELECT version_num FROM alembic_version"))).scalar_one() == "0073_dispatch_learning"
+            assert await connection.scalar(sa.text("SELECT count(*) FROM employees")) == 0
             assert not await connection.run_sync(lambda conn: sa.inspect(conn).get_unique_constraints("employee_accounts"))
             lookup = await connection.run_sync(lambda conn: sa.inspect(conn).get_indexes("employee_accounts"))
             assert {index["name"] for index in lookup if not index["unique"]} >= {"ix_employee_accounts_record_id", "ix_employee_accounts_psncode"}
@@ -482,3 +483,176 @@ async def test_department_only_tree_and_cross_company_scope(org_repository):
         await db.execute(organization_user_grants.update().values(include_descendants=True))
         expanded = set(await db.scalars(department_ids(uid)))
         assert len(expanded) == 3 and nodes["30"]["id"] not in expanded
+
+
+async def _employee_form(client):
+    batch = _batch()
+    batch["departments"].append(_department("00003", "007", "停用部门", status="L"))
+    assert (await client.post(PREFIX + "/import", json=batch)).status_code == 200
+    response = await client.get(PREFIX + "/employee-departments")
+    assert response.status_code == 200, response.text
+    departments = response.json()
+    assert len(departments) == 4
+    unit = next(item for item in departments if item["code"] == "002")
+    assert unit["company_name"] == "甲公司" and unit["company_code"] == "00002"
+    return {
+        "employee_no": " 0009 ",
+        "name": " 林小云 ",
+        "company_id": unit["company_id"],
+        "department_id": unit["id"],
+        "position": "统计员",
+        "mobile": "13800138000",
+        "email": "employee@example.com",
+    }, departments
+
+
+EMPLOYEES = PREFIX + "/employees"
+
+
+@pytest.mark.asyncio
+async def test_employee_directory_crud_is_independent_of_onboarding(org_repository):
+    from deerflow.persistence.governance import audit_events
+    from deerflow.persistence.organization.business import employee_accounts
+
+    async with AsyncClient(transport=ASGITransport(app=_app(org_repository)), base_url="http://test") as client:
+        form, departments = await _employee_form(client)
+        assert (await client.get(EMPLOYEES)).json() == {"items": [], "next_offset": None}
+        created = await client.post(EMPLOYEES, json=form)
+        assert created.status_code == 201, created.text
+        assert created.headers["cache-control"] == "private, no-store"
+        row = created.json()
+        url = EMPLOYEES + "/" + row["id"]
+        assert row == {**form, "id": row["id"], "name": "林小云", "employee_no": "0009", "revision": 1, "company_name": "甲公司", "company_code": "00002", "department_name": "薪酬组", "department_code": "002"}
+        assert (await client.get(url)).json() == row
+        assert (await client.post(EMPLOYEES, json={**form, "employee_no": "0009"})).status_code == 409
+        assert (await client.delete(PREFIX + "/records/department/" + form["department_id"])).status_code == 409
+        other = next(unit for unit in departments if unit["company_code"] == "00003" and unit["active"])
+        changes = {**form, "company_id": other["company_id"], "department_id": other["id"], "revision": 1, "mobile": "", "email": None}
+        updated = await client.put(url, json=changes)
+        assert updated.status_code == 200, updated.text
+        assert updated.json()["company_name"] == "乙公司"
+        assert updated.json()["revision"] == 2 and updated.json()["mobile"] is None
+        assert (await client.put(url, json=changes)).status_code == 409
+        assert (await client.delete(url, params={"revision": 1})).status_code == 409
+        async with org_repository.write() as tx:
+            for table in [personnel_records, employee_accounts]:
+                assert await tx.session.scalar(sa.select(sa.func.count()).select_from(table)) == 0
+
+        deleted = await client.delete(url, params={"revision": 2})
+        assert deleted.status_code == 204 and deleted.headers["cache-control"] == "private, no-store"
+        assert (await client.get(url)).status_code == 404
+        assert (await client.get(EMPLOYEES)).json()["items"] == []
+        assert (await client.delete(PREFIX + "/records/department/" + form["department_id"])).status_code == 204
+
+    async with org_repository.write() as tx:
+        logs = (await tx.session.execute(sa.select(audit_events).where(audit_events.c.target == row["id"]))).mappings().all()
+    assert sorted(log["action"] for log in logs) == sorted(["新增员工", "修改员工", "删除员工"])
+    assert not any(part in str(logs) for part in ["林小云", form["mobile"], form["email"]])
+
+
+@pytest.mark.asyncio
+async def test_employees_reject_invalid_fields_and_mismatched_companies(org_repository):
+    async with AsyncClient(transport=ASGITransport(app=_app(org_repository)), base_url="http://test") as client:
+        form, departments = await _employee_form(client)
+        inactive = next(unit for unit in departments if not unit["active"])
+        for invalid in [
+            {"company_id": inactive["company_id"]},
+            {"department_id": inactive["id"], "company_id": inactive["company_id"]},
+            {"department_id": form["company_id"]},
+            {"department_id": str(uuid4())},
+            {"employee_no": " "},
+            {"name": ""},
+            {"email": "无效地址"},
+            {"mobile": "123"},
+            {"psncode": "不写入人力任职记录"},
+        ]:
+            response = await client.post(EMPLOYEES, json={**form, **invalid})
+            assert response.status_code == 422, response.text
+            assert response.headers["cache-control"] == "private, no-store"
+            assert form["mobile"] not in response.text and form["email"] not in response.text
+        assert (await client.get(EMPLOYEES)).json()["items"] == []
+
+
+@pytest.mark.asyncio
+async def test_employee_search_paging_and_write_rollback(org_repository, monkeypatch):
+    async def fail(*args, **kwargs):
+        raise RuntimeError("审计存储不可用")
+
+    async with AsyncClient(transport=ASGITransport(app=_app(org_repository), raise_app_exceptions=False), base_url="http://test") as client:
+        form, departments = await _employee_form(client)
+        with monkeypatch.context() as patch:
+            patch.setattr("app.gateway.organization.employees.audit", fail)
+            assert (await client.post(EMPLOYEES, json=form)).status_code == 500
+        assert (await client.post(EMPLOYEES, json=form)).status_code == 201
+        second = await client.post(EMPLOYEES, json={**form, "employee_no": "0010", "name": "齐安", "position": None})
+        assert second.status_code == 201
+        assert (await client.put(EMPLOYEES + "/" + second.json()["id"], json={**form, "revision": 1})).status_code == 409
+        for q in ["0009", "统计", "小云"]:
+            result = await client.get(EMPLOYEES, params={"q": q})
+            assert [item["employee_no"] for item in result.json()["items"]] == ["0009"]
+        for args in [{"q": "%"}, {"department_id": next(d["id"] for d in departments if d["id"] != form["department_id"])}, {"company_id": str(uuid4())}]:
+            assert not (await client.get(EMPLOYEES, params=args)).json()["items"]
+        first = (await client.get(EMPLOYEES, params={"limit": 1, "company_id": form["company_id"]})).json()
+        assert first["next_offset"] == 1 and first["items"][0]["employee_no"] == "0009"
+        last = (await client.get(EMPLOYEES, params={"limit": 1, "offset": 1})).json()
+        assert last == {"items": [second.json()], "next_offset": None}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("role", "source", "status"), [(None, AUTH_SOURCE_SESSION, 401), ("user", AUTH_SOURCE_SESSION, 403), ("regional_admin", AUTH_SOURCE_SESSION, 403), ("admin", AUTH_SOURCE_PAT, 403)])
+async def test_employee_management_requires_system_admin_session(org_repository, role, source, status):
+    async with AsyncClient(transport=ASGITransport(app=_app(org_repository, role=role, auth_source=source)), base_url="http://test") as client:
+        url = EMPLOYEES + "/" + str(uuid4())
+        for response in [
+            await client.get(PREFIX + "/employee-departments"),
+            await client.get(EMPLOYEES),
+            await client.get(url),
+            await client.post(EMPLOYEES, json={}),
+            await client.put(url, json={}),
+            await client.delete(url, params={"revision": 1}),
+        ]:
+            assert response.status_code == status
+
+
+@pytest.mark.asyncio
+async def test_matching_employee_numbers_never_change_onboarding_or_bindings(org_repository):
+    """独立名册与人力任职表即使有同名工号，也分别维护。"""
+    from app.gateway.organization.accounts import active_employees
+    from deerflow.persistence.organization.business import employee_accounts
+
+    async with AsyncClient(transport=ASGITransport(app=_app(org_repository)), base_url="http://test") as client:
+        form, _ = await _employee_form(client)
+        employee_no = form["employee_no"].strip()
+        binding = dict(user_id=str(uuid4()), record_id=77, psncode=employee_no)
+        async with org_repository.write() as tx:
+            await tx.session.execute(sa.insert(UserRow.__table__), {"id": binding["user_id"], "email": "bound@example.com", "system_role": "user"})
+            await tx.session.execute(
+                personnel_records.insert().values(
+                    record_id=77,
+                    psncode=employee_no,
+                    psnname="原主职人员",
+                    begindate=date(2020, 1, 1),
+                    company_unit_id=form["company_id"],
+                    department_unit_id=form["department_id"],
+                    ismainjob="主职",
+                    effstatus="有效",
+                )
+            )
+            await tx.session.execute(employee_accounts.insert().values(**binding))
+
+        async def check_original():
+            async with org_repository.write() as tx:
+                candidates = (await tx.session.execute(active_employees(form["department_id"]))).mappings().all()
+                assert [(row["psncode"], row["psnname"]) for row in candidates] == [(employee_no, "原主职人员")]
+                assert (await tx.session.execute(sa.select(employee_accounts))).mappings().all() == [binding]
+
+        assert (await client.get(EMPLOYEES)).json()["items"] == []
+        await check_original()
+        created = await client.post(EMPLOYEES, json=form)
+        assert created.status_code == 201
+        await check_original()
+        url = EMPLOYEES + "/" + created.json()["id"]
+        assert (await client.put(url, json={**form, "revision": 1, "employee_no": "0020"})).status_code == 200
+        await check_original()
+        assert (await client.delete(url, params={"revision": 2})).status_code == 204
+        await check_original()

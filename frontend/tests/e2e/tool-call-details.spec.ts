@@ -134,6 +134,31 @@ for (const { debug, content, status, label } of [
     });
     await trigger.click();
     await expect(error).toHaveCount(0);
+
+    // 同一账号降为普通用户后，即使浏览器保留调试偏好，已展开的详情也应随身份刷新立即卸载。
+    await trigger.click();
+    await expect(error).toBeVisible();
+    await page.route("**/api/v1/auth/me", (route) =>
+      route.fulfill({
+        json: {
+          id: "default",
+          email: "default@test.local",
+          system_role: "user",
+          needs_setup: false,
+        },
+      }),
+    );
+    await Promise.all([
+      page.waitForResponse("**/api/v1/auth/me"),
+      page.evaluate(() =>
+        document.dispatchEvent(new Event("visibilitychange")),
+      ),
+    ]);
+    await expect(trigger).toHaveCount(0);
+    await expect(error).toHaveCount(0);
+    await expect(
+      page.getByText("The lookup failed.", { exact: true }),
+    ).toBeVisible();
   });
 }
 

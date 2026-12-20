@@ -50,29 +50,33 @@ test.describe("UI polish mobile regressions", () => {
     page,
   }) => {
     mockLangGraphAPI(page);
-    await page.goto("/workspace/chats/new");
-
-    const readRing = () =>
-      page.evaluate(() =>
+    // 从持久化主题启动页面，避免手动切换 class 的同时被主题组件初始化覆盖。
+    async function readRing(theme: "light" | "dark") {
+      await page.evaluate(
+        (value) => localStorage.setItem("theme", value),
+        theme,
+      );
+      await page.reload();
+      await expect(page.locator("html")).toHaveClass(
+        new RegExp("\\b" + theme + "\\b"),
+      );
+      return page.evaluate(() =>
         getComputedStyle(document.documentElement)
           .getPropertyValue("--ring")
           .trim(),
       );
+    }
 
-    await page.evaluate(() =>
-      document.documentElement.classList.remove("dark"),
-    );
-    const lightRing = await readRing();
+    await page.goto("/workspace/chats/new");
+    const lightRing = await readRing("light");
     expect(lightRing).not.toBe("transparent");
     expect(lightRing).not.toBe("");
 
-    await page.evaluate(() => document.documentElement.classList.add("dark"));
-    const darkRing = await readRing();
+    const darkRing = await readRing("dark");
     expect(darkRing).not.toBe("transparent");
     expect(darkRing).not.toBe("");
 
-    // 这两个主题必须解决不同的环形符号，否则如果
-    // <html>卡在一个模式中，测试会略微通过。
+    // 明暗主题应分别使用对应的焦点颜色。
     expect(darkRing).not.toBe(lightRing);
   });
 });

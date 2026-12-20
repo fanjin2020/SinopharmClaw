@@ -4,11 +4,12 @@ import sqlalchemy as sa
 from fastapi import APIRouter, Depends, Request, Response
 
 from app.gateway.deps import is_admin_user
+from app.gateway.dispatching.choices import Prompt as RoutePrompt
 from app.gateway.routers.auth import require_session_source
 from app.gateway.routers.database_sources import require_database_source_admin
 from app.gateway.sensitive_input import SensitiveInputRoute
-from app.gateway.skill_studio import access, assets, authoring, delivery, execution, release, workflow
-from app.gateway.skill_studio.contracts import Apply, Asset, Blueprint, Decision, Download, Grant, Interview, Reference, Save, Trial
+from app.gateway.skill_studio import access, assets, authoring, delivery, execution, followup, parallel, release, workflow
+from app.gateway.skill_studio.contracts import Apply, Asset, Blueprint, Decision, Download, Grant, Interview, Preview, Reference, Save, Trial
 from deerflow.persistence.applications import applications, member_apps
 from deerflow.persistence.studio import events
 
@@ -37,6 +38,68 @@ async def applications_for_user(request: Request):
         return {"admin": system, "apps": [dict(r) for r in (await db.execute(stmt.order_by(applications.c.name))).mappings()]}
 
 
+@router.post("/route-options")
+async def route_options(request: Request, body: RoutePrompt):
+    from app.gateway.dispatching.choices import offer
+    from app.gateway.organization.runtime_policy import effective_preferences
+    from app.gateway.routers.agents import _require_agents_api_enabled
+
+    _require_agents_api_enabled()
+    prefs = await effective_preferences(access.session(), request.state.user)
+    return await offer(request, body, getattr(prefs, "chat_history_turns", None))
+
+
+@router.post("/follow-up")
+async def follow_up(request: Request, body: followup.FollowUp):
+    from app.gateway.organization.runtime_policy import effective_preferences
+
+    settings = await effective_preferences(access.session(), request.state.user)
+    return await followup.suggest(user(request), body, getattr(settings, "chat_history_turns", None))
+
+
+@router.post("/conditions")
+async def initial_conditions(request: Request, body: followup.Initial):
+    # 只预检明确点选的工坊技能，不把普通聊天送去二次分类。
+    import re
+
+    from fastapi import HTTPException
+
+    command, _, message = body.text.strip().partition(" ")
+    if not re.fullmatch(r"/studio-(?!confirm$)[\w-]{1,64}", command):
+        raise HTTPException(422, "请重新选择工坊技能。")
+    choice = await execution.manual(request, body.text, body.reference)
+    item = await release.bound(user(request), choice.app, choice.agent, choice.skill.removeprefix("studio-"))
+    async with access.session()() as db:
+        units = (await access.policy(db, user(request), choice.app))[1]
+    from app.gateway.skill_studio import slots
+    from app.gateway.skill_studio.contracts import Blueprint
+
+    card = dict(title=item["body"]["title"], month="", previous="", proof="", companies=[], command=command, options=[dict(name=o.name, code=o.code) for o in units[:1500]])
+    if not message.strip():
+        return dict(**card, state="period")
+    if slots.STOP.search(message):
+        return {"state": "cancelled"}
+    try:
+        trial = await slots.preflight(user(request), choice.app, Blueprint.model_validate(item["body"]), body.text)
+    except HTTPException as err:
+        if err.status_code != 422:
+            raise
+        # 原词保留在浏览器供用户修订。尚未确认的条件不生成可执行查询。
+        return dict(**card, state="clarify", reason=err.detail, **slots.clarification(message, units))
+    card.update(state="confirm", month=trial.month, end_month=trial.end_month, companies=trial.companies, comparison=trial.comparison)
+    return card
+
+
+@router.get("/compare/options")
+async def compare_options(request: Request):
+    return await parallel.choices(str(request.state.user.id))
+
+
+@router.post("/compare")
+async def compare(request: Request, body: parallel.Compare):
+    return await parallel.compare(str(request.state.user.id), body)
+
+
 @router.get("/{app}")
 async def workspace(request: Request, app: str):
     uid = user(request)
@@ -49,7 +112,14 @@ async def workspace(request: Request, app: str):
         allowed = await access.policy(db, uid, app) if member else None
         author = "author" in actor and member
         items = await execution.catalog(db, uid, [app]) if member else []
-        published = [{k: v for k, v in item.items() if k != "body"} | {"title": item["body"]["title"], "purpose": item["body"]["purpose"], "charts": item["body"]["steps"]} for item in items]
+        from app.gateway.dispatching import manager
+
+        policy, _, _ = await manager.policy(db)
+        published = []
+        for item in items:
+            body = item["body"]
+            automatic = item["automatic"] and policy.enabled and policy.auto_skills and policy.auto_agents
+            published.append({k: v for k, v in item.items() if k != "body"} | {"title": body["title"], "purpose": body["purpose"], "charts": body["steps"], "auto_ready": automatic})
         activity = []
         if actor.intersection({"review", "publish"}):
             q = sa.select(events.c.created_at, events.c.operation, events.c.target, events.c.outcome, events.c.details).where(events.c.app_id == app).order_by(events.c.created_at.desc()).limit(60)
@@ -84,9 +154,15 @@ async def change_asset(request: Request, app: str, key: str, version: int, enabl
     return {"enabled": enabled}
 
 
+@router.get("/{app}/roles", dependencies=admin)
+async def studio_roles(app: str):
+    async with access.session()() as db:
+        return await access.roles(db, app)
+
+
 @router.post("/{app}/roles/{role}", dependencies=admin)
 async def change_role(request: Request, app: str, role: str, body: Grant):
-    await access.grant(user(request), app, role, body.actions)
+    await access.grant(user(request), app, role, body.actions, body.expected)
     return {"saved": True}
 
 
@@ -112,8 +188,9 @@ async def version(request: Request, app: str, key: str, revision: int):
 
 
 @router.post("/{app}/drafts/{key}/{revision}/test")
-async def preview(request: Request, app: str, key: str, revision: int, body: Trial):
-    return await workflow.test(user(request), app, key, revision, body, admin=await is_admin_user(request))
+async def preview(request: Request, app: str, key: str, revision: int, body: Preview):
+    trial = Trial.model_validate(body.model_dump(exclude={"baselines"}))
+    return await workflow.test(user(request), app, key, revision, trial, admin=await is_admin_user(request), baselines=body.baselines)
 
 
 @router.post("/{app}/drafts/{key}/submit")
@@ -151,4 +228,8 @@ async def export_live(request: Request, app: str, agent: str, key: str, body: Do
     async def refresh():
         return await execution.execute(uid, app, agent, key, body.trial, stamp=item["stamp"], export=True)
 
-    return await delivery.download(uid, app, key, item["revision"], Blueprint.model_validate(item["body"]), body, refresh)
+    result = await delivery.download(uid, app, key, item["revision"], Blueprint.model_validate(item["body"]), body, refresh)
+    from app.gateway.dispatching.behavior import signal
+
+    await signal(uid, "", "download", proof=body.proof, app=app, skill="studio-" + key, agent=agent)
+    return result

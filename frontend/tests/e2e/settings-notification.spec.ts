@@ -80,7 +80,7 @@ test.describe("Notification settings", () => {
       .poll(() => page.evaluate(() => window.__deerflowNotifications ?? []))
       .toEqual([
         {
-          title: "DeerFlow",
+          title: "SinopharmClaw",
           body: "This is a test notification.",
         },
       ]);

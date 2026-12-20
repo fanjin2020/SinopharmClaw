@@ -59,6 +59,7 @@ import {
   type HumanInputRequest,
   type HumanInputResponse,
 } from "@/core/messages/human-input";
+import { canInspectToolDetails } from "@/core/messages/usage-model";
 import { isHiddenFromUIMessage } from "@/core/messages/utils";
 import { modelTaskInput } from "@/core/models/control";
 import { useModels } from "@/core/models/hooks";
@@ -675,6 +676,11 @@ export default function ChatPage() {
                   loadMoreHistory={loadMoreHistory}
                   isHistoryLoading={isHistoryLoading}
                   tokenUsageInlineMode={tokenUsageInlineMode}
+                  showToolDetails={canInspectToolDetails(
+                    user?.system_role,
+                    tokenUsageEnabled,
+                    localSettings.tokenUsage.inlineMode,
+                  )}
                   canRegenerate={
                     !isNewThread &&
                     !isMock &&

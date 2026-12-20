@@ -96,7 +96,7 @@ def _font() -> str:
     return "STSong-Light"
 
 
-def _pdf(blocks: list[Block], output: io.BytesIO, profile: dict | None = None) -> None:
+def _pdf(blocks: list[Block], output: io.BytesIO, profile: dict | None = None, images=()) -> None:
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
@@ -140,6 +140,11 @@ def _pdf(blocks: list[Block], output: io.BytesIO, profile: dict | None = None) -
     styles = [style(11, spaceAfter=7), style(18, spaceAfter=12, keepWithNext=True), style(13, teal, spaceBefore=8, spaceAfter=5, keepWithNext=True)]
     # 图表由页面回调绘制。加一个不占可见区域的占位元素，避免长报告被误判为连续空页。
     story = []
+    if images:
+        from reportlab.platypus import Image
+
+        for item in images:
+            story.extend([Image(item, width=doc.width - 16, height=(doc.width - 16) * 1020 / 1800), Spacer(1, 12)])
     for _ in range(chart_count):
         story.extend((Spacer(1, 1), PageBreak()))
     for block in blocks:
@@ -173,12 +178,17 @@ def _pdf(blocks: list[Block], output: io.BytesIO, profile: dict | None = None) -
     doc.build(story, onFirstPage=decoration, onLaterPages=decoration)
 
 
-def _docx(blocks: list[Block], output: io.BytesIO, profile: dict | None) -> None:
+def _docx(blocks: list[Block], output: io.BytesIO, profile: dict | None, images=()) -> None:
     from docx import Document
     from docx.oxml.ns import qn
     from docx.shared import Mm, Pt, RGBColor
 
     document = Document()
+    if images:
+        from docx.shared import Inches
+
+        for item in images:
+            document.add_picture(item, width=Inches(6))
     section = document.sections[0]
     section.page_width, section.page_height = Mm(210), Mm(297)
     section.top_margin, section.bottom_margin = Mm(22), Mm(20)
@@ -264,7 +274,7 @@ def _xlsx(blocks: list[Block], output: io.BytesIO, profile: dict | None) -> None
     book.save(output)
 
 
-def render_report(markdown: str, kind: ReportFormat, *, profile: dict | None = None) -> bytes:
+def render_report(markdown: str, kind: ReportFormat, *, profile: dict | None = None, images=()) -> bytes:
     if kind not in MEDIA_TYPES:
         raise ValueError("未知的导出格式")
     if profile is not None:
@@ -278,9 +288,9 @@ def render_report(markdown: str, kind: ReportFormat, *, profile: dict | None = N
     if kind == "pdf":
         # ReportLab 的字体注册及字形子集共享进程状态，不能并发写入同一字体。
         with _PDF_LOCK:
-            _pdf(blocks, output, profile)
+            _pdf(blocks, output, profile, images)
     elif kind == "docx":
-        _docx(blocks, output, profile)
+        _docx(blocks, output, profile, images)
     else:
         _xlsx(blocks, output, profile)
     return output.getvalue()

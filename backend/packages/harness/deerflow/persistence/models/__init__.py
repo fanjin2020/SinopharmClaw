@@ -26,6 +26,7 @@ from deerflow.persistence.channel_connections.model import (
 from deerflow.persistence.channel_leases.model import ChannelLeaseRow
 from deerflow.persistence.channel_runtime_configs.model import ChannelRuntimeConfigRow
 from deerflow.persistence.channel_thread_bindings.model import ChannelThreadBindingRow
+from deerflow.persistence.evolution import TABLES as evolution_tables
 from deerflow.persistence.extension_leases.model import ExtensionExecutionLeaseRow
 from deerflow.persistence.feedback.model import FeedbackRow
 from deerflow.persistence.governance import TABLES as governance_tables
@@ -42,6 +43,7 @@ from deerflow.persistence.organization.administration import system_policy, usag
 from deerflow.persistence.organization.business import business_roles, employee_accounts, user_business_roles
 from deerflow.persistence.organization.database_sources import hr_database_sources, hr_system_database_sources
 from deerflow.persistence.organization.details import company_details, department_details
+from deerflow.persistence.organization.employees import employees
 from deerflow.persistence.organization.model import OrganizationUnitRow
 from deerflow.persistence.organization.payroll import payroll_records
 from deerflow.persistence.organization.personnel import personnel_records
@@ -65,6 +67,7 @@ __all__ = [
     "AgentRow",
     "agent_account_grants",
     "application_tables",
+    "evolution_tables",
     "governance_tables",
     "intelligence_tables",
     "dispatch_tables",
@@ -91,6 +94,7 @@ __all__ = [
     "hr_system_database_sources",
     "company_details",
     "department_details",
+    "employees",
     "personnel_records",
     "business_roles",
     "employee_accounts",

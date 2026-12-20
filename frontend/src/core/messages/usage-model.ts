@@ -7,6 +7,15 @@ import { extractContentFromMessage } from "./utils";
 
 export type TokenUsageInlineMode = "off" | "per_turn" | "step_debug";
 
+// 仅控制当前会话中已返回的工具详情。不会请求其他记录，也不改变后台计量与数据权限。
+export function canInspectToolDetails(
+  role: string | undefined,
+  enabled: boolean,
+  mode: TokenUsageInlineMode,
+) {
+  return role === "admin" && enabled && mode === "step_debug";
+}
+
 export interface TokenUsagePreferences {
   headerTotal: boolean;
   inlineMode: TokenUsageInlineMode;

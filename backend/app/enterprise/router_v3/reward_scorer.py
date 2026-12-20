@@ -18,7 +18,8 @@ def score(trace, rows, vote=""):
     valid = trace["state"] in {"agent", "skill", "multi_app_dag"} or trace["state"] == "multi_task" and trace["context"].get("composed", False)
     denied = "denied" in outcomes
     execution = outcomes.count("ok") / len(rows) if rows else 0
-    feedback = 0 if negative else 1 if good else 0.75
+    # 沉默或下载不证明答对。执行再顺利也不能凭静默通过锚点门槛。
+    feedback = 0 if negative else 1 if good else 0.50
     retries = trace["l0_retries"]
     efficiency = 1 / (1 + retries)
     failure = ""
@@ -82,5 +83,8 @@ async def sync_vote(uid, run_id, rating):
     try:
         async with database.require_session_factory().begin() as db:
             await refresh(db, run_id, uid, {1: "good", -1: "wrong"}.get(rating, ""))
+        from app.gateway.dispatching.behavior import signal
+
+        await signal(uid, run_id, {1: "good", -1: "wrong"}.get(rating, "remove_vote"))
     except Exception as exc:
         logging.getLogger(__name__).warning("调度评分同步失败，类型=%s", type(exc).__name__)

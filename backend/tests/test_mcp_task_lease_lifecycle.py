@@ -137,9 +137,27 @@ async def test_cancel_snapshot_discard_is_logged_without_changing_peer_or_retry_
         assert messages == [], "an applied cancellation must not be reported as discarded"
 
 
+async def advance_past_first_lease(repo, monkeypatch):
+    """在第 4 秒等真实续租写入成功后再跨过首次租约的 5 秒截止点。"""
+    renewed = asyncio.Event()
+    renew = repo.renew_control_claim
+    Clock.current += timedelta(seconds=4)
+
+    async def observe_renewal(*args, **kwargs):
+        ok = await renew(*args, **kwargs)
+        if ok and kwargs["now"] == Clock.current:
+            renewed.set()
+        return ok
+
+    with monkeypatch.context() as patch:
+        patch.setattr(repo, "renew_control_claim", observe_renewal)
+        await asyncio.wait_for(renewed.wait(), timeout=4)
+    Clock.current += timedelta(seconds=2)
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("phase,expected", [("poll", "completed"), ("cancel", "cancelled")])
-async def test_slow_control_call_keeps_claim_and_persists_terminal_result(task_repo, phase, expected):
+async def test_slow_control_call_keeps_claim_and_persists_terminal_result(task_repo, monkeypatch, phase, expected):
     repo = task_repo
     if phase == "cancel":
         await repo.request_cancel("task-1", user_id="user-1", thread_id="thread-1", thread_incarnation=None, requested_at=Clock.current)
@@ -148,10 +166,7 @@ async def test_slow_control_call_keeps_claim_and_persists_terminal_result(task_r
     cycle = asyncio.create_task(service.run_once(now=Clock.current))
     try:
         await asyncio.wait_for(driver.started.wait(), timeout=3)
-        Clock.current += timedelta(seconds=4)
-        # 一个真正的心跳间隔(5/3s),有一个可控的可耐用时钟。
-        await asyncio.sleep(2)
-        Clock.current += timedelta(seconds=2)
+        await advance_past_first_lease(repo, monkeypatch)
         claim = repo.claim_due_tasks if phase == "poll" else repo.claim_cancel_requests
         peer = await claim(now=Clock.current, lease_owner="peer", lease_seconds=5, limit=1)
         assert peer == [], "a live slow control call lost its lease and was reclaimed"
@@ -331,9 +346,7 @@ async def test_heartbeat_covers_snapshot_persistence_after_remote_completion(tas
     cycle = asyncio.create_task(make_service(repo, driver).run_once(now=Clock.current))
     try:
         await asyncio.wait_for(applying.wait(), timeout=3)
-        Clock.current += timedelta(seconds=4)
-        await asyncio.sleep(2)
-        Clock.current += timedelta(seconds=2)
+        await advance_past_first_lease(repo, monkeypatch)
         assert await repo.claim_due_tasks(now=Clock.current, lease_owner="peer", lease_seconds=5, limit=1) == []
         commit.set()
         await asyncio.wait_for(cycle, timeout=3)

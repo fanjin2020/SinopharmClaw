@@ -73,6 +73,14 @@ function Card({ context, item }: { context: Context; item: Review }) {
         {item.automatic ? "自动调度和手选" : "仅手选"}
         {item.own ? " · 我的申请" : ""}
       </p>
+      <p className="text-xs">
+        {item.compared
+          ? "申请时已核对 " + item.compared + " 项数字"
+          : item.compared === 0
+            ? "仅核对状态，未核对数字"
+            : "历史申请，未记录数字对账"}
+      </p>
+      {item.issue && <p className="text-destructive">{item.issue}</p>}
       {item.changed && (
         <p className="text-destructive">
           受众或能力已变化，无法执行或发布，请重新提交。

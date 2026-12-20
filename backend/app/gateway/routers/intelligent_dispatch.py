@@ -8,7 +8,7 @@ from pydantic import Field
 from app.enterprise.router_v3 import rollout, sandbox_replay, trainer_pipeline
 from app.gateway.applications.contracts import Strict, Version
 from app.gateway.data_sources import database
-from app.gateway.dispatching import manager, runtime
+from app.gateway.dispatching import diagnostics, manager, runtime
 from app.gateway.routers.applications import _private, _run
 from app.gateway.routers.database_sources import require_database_source_admin
 from app.gateway.sensitive_input import SensitiveInputRoute
@@ -206,3 +206,32 @@ async def stop_shadow(body: Activation):
 @router.post("/rollback")
 async def rollback(request: Request, body: Version):
     return await _run(rollout.rollback(await runtime.catalog(request), body.revision))
+
+
+@router.get("/diagnostics")
+async def diagnostics_view(request: Request, run_id: str = Query("", max_length=128)):
+    return await _run(diagnostics.report(await runtime.catalog(request), run_id))
+
+
+@router.post("/diagnostics/queue")
+async def build_reviews(request: Request):
+    return await _run(diagnostics.report(await runtime.catalog(request), build=True))
+
+
+@router.post("/diagnostics/review/{key}")
+async def close_review(request: Request, key: str):
+    return await _run(diagnostics.finish(await runtime.catalog(request), str(request.state.user.id), key))
+
+
+@router.post("/experiment")
+async def compare_features(request: Request, body: Trial):
+    return await _run(diagnostics.experiment(await runtime.catalog(request), body.question), timeout_seconds=90)
+
+
+class OfflineTrial(Strict):
+    question: str = Field("", max_length=2000)
+
+
+@router.post("/evaluate-offline")
+async def evaluate_offline(request: Request, body: OfflineTrial | None = None):
+    return await _run(diagnostics.experiment(await runtime.catalog(request), probe=body.question.strip() if body else ""), timeout_seconds=360)

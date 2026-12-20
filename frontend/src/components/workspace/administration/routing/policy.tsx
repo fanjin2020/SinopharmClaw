@@ -55,6 +55,7 @@ export function Versions({ state, busy, save }: Props) {
         const r = v.summary.validation;
         const gated =
           v.engine_type === "sc_router_2_5" ||
+          v.engine_type === "sc_router_bge" ||
           v.engine_type === "local_slm_lora";
         return (
           <div className="space-y-3 rounded-xl border p-4" key={v.id}>
@@ -92,6 +93,30 @@ export function Versions({ state, busy, save }: Props) {
                 </>
               )}
             </p>
+            {v.summary.projection && (
+              <div className="space-y-1 rounded-lg border p-3 text-xs">
+                <p>
+                  {v.summary.automatic ? "定时训练" : "手动训练"} · 新增审核问法{" "}
+                  {v.summary.increment ?? 0} 条 · 可用纠错对{" "}
+                  {v.summary.pair_count ?? 0} 组
+                </p>
+                <p>
+                  投影 / 融合 / 校准 / 盲测分别为{" "}
+                  {v.summary.projection.sizes.join(" / ")} 条
+                </p>
+                {v.summary.projection.sets.total ? (
+                  <p>
+                    盲测候选覆盖 {v.summary.projection.sets.hits}/
+                    {v.summary.projection.sets.total} · 空集{" "}
+                    {v.summary.projection.sets.empty} · 多项{" "}
+                    {v.summary.projection.sets.multiple} · 单项误选{" "}
+                    {v.summary.projection.sets.singleton_wrong}
+                  </p>
+                ) : (
+                  <p>尚无有效盲测，无法估计候选覆盖率。</p>
+                )}
+              </div>
+            )}
             {r.total ? (
               <>
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -178,7 +203,27 @@ export function Policy({ state, busy, save }: Props) {
           [
             "router_v3",
             "启用 SC-Router 3",
-            "先校验目录，再分配技能。新候选通过回归与 24 小时旁路对比后由管理员确认上线。",
+            "先校验目录，再分配技能。候选先通过回归与 24 小时旁路对比，默认由管理员确认上线。",
+          ],
+          [
+            "chat_choices",
+            "聊天中确认候选技能",
+            "普通文本存在歧义时，只展示当前有权使用的候选。选择仅对当前消息生效。",
+          ],
+          [
+            "collect_signals",
+            "记录调度反馈",
+            "收集选择、投票、取消、重问、下钻与核验下载等事件，保留 30 天。仅用于辅助复核，未审核的问法不进入训练。",
+          ],
+          [
+            "train_gated",
+            "训练本地 BGE 候选",
+            "需开启第三版和自动技能，准备本地编码器和已审核问法。定时检查累计新增 10 条有效训练样本或 10 组已审纠错后重训。",
+          ],
+          [
+            "auto_release",
+            "通过审核与旁路后自动切换",
+            "仅处理定时生成的 BGE 候选。须同时开启本地调度、第三版、自动技能、定时训练、自动回归与自动回滚。至少观察 24 小时，缺少有效对比时不切换。",
           ],
           [
             "local_planner",
@@ -193,7 +238,7 @@ export function Policy({ state, busy, save }: Props) {
           [
             "auto_evaluate",
             "定时训练后自动回归",
-            "需开启第三版、自动技能和每日训练。会按配置管理员当前权限重跑已通过的只读标准用例，正式发布仍需确认。",
+            "需开启第三版、自动技能和定时训练。按配置管理员的当前权限重跑已通过的只读标准用例。",
           ],
           [
             "auto_rollback",
@@ -223,8 +268,8 @@ export function Policy({ state, busy, save }: Props) {
           ],
           [
             "scheduled",
-            "每日生成候选版本",
-            "每小时检查一次。间隔满 24 小时且审核样本有变化时自动训练，发布仍需人工操作。",
+            "定时生成候选版本",
+            "每小时检查一次。常规模型间隔满 24 小时且审核样本有变化时训练，BGE 依新增审核量触发。",
           ],
         ] as const
       ).map(([key, name, hint]) => (
@@ -232,7 +277,9 @@ export function Policy({ state, busy, save }: Props) {
           <input
             className="mt-1"
             type="checkbox"
-            checked={!!policy[key]}
+            checked={
+              key === "chat_choices" ? policy[key] !== false : !!policy[key]
+            }
             onChange={(e) => set({ ...policy, [key]: e.target.checked })}
           />
           <div>

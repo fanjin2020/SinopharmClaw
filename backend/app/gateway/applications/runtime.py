@@ -34,6 +34,9 @@ async def _policy(db, uid, aid):
     nodes = frozenset(await db.scalars(sa.select(permitted.c.id)))
     missing = sa.select(Unit.company_id).where(Unit.kind == "department", Unit.company_id.in_(selected), Unit.id.not_in(sa.select(permitted.c.id)))
     partial = frozenset(await db.scalars(missing.distinct()))
+    department_map = {}
+    for company_id, unit_id, code in await db.execute(sa.select(Unit.company_id, Unit.id, Unit.code).where(Unit.company_id.in_(partial), Unit.kind == "department")):
+        department_map.setdefault(company_id, []).append((unit_id, code))
     sources = (await db.execute(sa.select(*(c for c in app_sources.c if c.name not in ("draft", "secret"))).where(app_sources.c.app_id == aid, app_sources.c.enabled.is_(True)))).mappings().all()
     # 权限独立存放，连接的配置和字典均不参与授权。所有多跳关联表逐一检查。
     r = role_resources.c
@@ -44,7 +47,7 @@ async def _policy(db, uid, aid):
     for sid, table, granted in await db.execute(sa.select(field_grants.c.source_id, field_grants.c.table_key, field_grants.c.permissions).where(field_grants.c.role_id.in_(roles))):
         for name, actions in granted.items():
             available.setdefault(sid, {}).setdefault((table, name), set()).update(actions)
-    return roles, scope, [{**row, "_department_ids": nodes, "_partial_companies": partial, "permissions": permissions.get(row["id"], set()), "columns": available.get(row["id"], {})} for row in sources]
+    return roles, scope, [{**row, "_department_ids": nodes, "_department_map": department_map, "_partial_companies": partial, "permissions": permissions.get(row["id"], set()), "columns": available.get(row["id"], {})} for row in sources]
 
 
 def _visible(row, roles):

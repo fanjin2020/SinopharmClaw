@@ -218,3 +218,19 @@ Tests: `test_migration_0041_im_notice_preferences.py`.
 ### 员工账号关联
 
 `0064_employee_multi_account` 保留 `employee_accounts.user_id` 主键。员工编码与任职编号只建普通索引，授权查询必须按账号隔离。同一员工存在多账号时，降级必须停止并提示管理员处理，禁止自动删除或合并。
+
+### 独立员工档案
+
+`0070_employees` 接在 `0069_database_access` 后。空库建表和旧库迁移均创建空的 `employees` 表，保留独立主键、工号唯一约束、公司及部门外键、查询索引和版本号。员工档案与 `personnel_records`、`employee_accounts` 不互相回填。回归见 `tests/test_organization.py`。
+
+### 2026-12-18 数据学习与技能交付
+
+迁移 `0071_evolution` 接在 `0070_employees` 后。新增 `sc_learning_jobs`、`sc_learning_batches`、`sc_lineage_edges`、`sc_canonical_concepts`、`sc_active_learning_queue`。元数据见 `persistence/evolution.py`。数据库演练需验证重复升级、回退和再次升级，生产有新数据时回退前需另存新增表。
+
+### 2026-12-20 临时核验数据
+
+`0072_review` 接续 `0071_evolution`。新增 `sc_column_profiles`、`sc_router_conformal_states` 和 `sc_studio_confirmations`。元数据在 `persistence/evolution.py`。回退仅移除这三张表，新画像、校准摘要和确认号会一起清空。
+
+### 2026-12-20 调度与确认集成
+
+`0073_dispatch_learning` 接在 `0072_review` 后，只新增 `sc_dispatch_choices` 与 `sc_dispatch_behaviors`，元数据在 `persistence/intelligence_router.py`。重复升级、降级及再升级均在临时 SQLite 检查。回退会删除两张表中的临时选择和复核行为。回退代码前还要检查已启用的模型版本与策略兼容性。

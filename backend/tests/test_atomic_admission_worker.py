@@ -20,6 +20,20 @@ def anyio_backend():
     return "asyncio"
 
 
+async def wait_for_node_start(started, task):
+    """区分执行器冷启动、任务提前退出和真正的租约计时，保留原有续租和回滚时限。"""
+    ready = asyncio.create_task(started.wait())
+    try:
+        done, _ = await asyncio.wait({ready, task}, timeout=5, return_when=asyncio.FIRST_COMPLETED)
+        if task in done:
+            await task
+            pytest.fail("工作任务在进入阻塞节点前提前结束")
+        assert ready in done, "工作任务未在启动时限内进入阻塞节点"
+    finally:
+        ready.cancel()
+        await asyncio.gather(ready, return_exceptions=True)
+
+
 @pytest.mark.anyio
 @pytest.mark.parametrize(
     "action,host_finalization_cancel,stale_renewal_race",
@@ -96,13 +110,11 @@ async def test_real_worker_atomic_replacement_retains_finalization_authority(sto
         return result
 
     try:
-        await asyncio.wait_for(started.wait(), 2)
+        await wait_for_node_start(started, record.task)
         if stale_renewal_race:
             stale_renewal = asyncio.create_task(manager._renew_leases())
             await asyncio.wait_for(stale_renewal_entered.wait(), 2)
-        # 采用实际持续时间戳的接近租赁期限的模型。在这
-        # 项测试明确要求续签之前，更换和回滚检查点在装入
-        # 的跑道上可能需要超过150米 CI 的长度。
+        # 节点启动后再设置临近到期的真实时间戳，验证回滚过程中租约会持续续期。
         deadline = datetime.now(UTC) + timedelta(seconds=4)
         row = await store.get(record.run_id, user_id="review")
         await store.put(record.run_id, thread_id="thread", status="running", user_id="review", owner_worker_id="owner", lease_expires_at=deadline.isoformat(), created_at=row["created_at"])
@@ -217,7 +229,7 @@ async def test_fenced_worker_does_not_begin_rollback_checkpoint_writes(store):
         )
     )
     try:
-        await asyncio.wait_for(started.wait(), 2)
+        await wait_for_node_start(started, record.task)
         before = await graph.aget_state(config)
         # 取消执行租赁时， 放弃意图可能已经是本地
         # 意图。 通过栅栏取消的取消不能授予取消权。

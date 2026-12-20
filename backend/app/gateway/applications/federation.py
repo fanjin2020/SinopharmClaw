@@ -35,7 +35,16 @@ class Definition(Strict):
 
 
 def signature(pub):
-    return digest({k: v for k, v in (pub or {}).items() if k != "scanned_at"})
+    from .lineage import projection
+
+    return digest(projection(pub))
+
+
+def published_stamp(row, *, identity_only=False):
+    """只跟踪实际来源及已发布规则。选表清单、问题关键词、扫描时间和草稿不参与口径判断。"""
+    config = row["config"]
+    identity = {k: config.get(k) for k in ("connection", "host", "port", "username", "database", "db_schema", "url", "client_id", "path", "company_field", "company_map", "method", "group_field", "record_keys", "snapshot_field")}
+    return digest([row["id"], row["kind"], row["enabled"], identity, row["published"].get("origin_version") if identity_only else signature(row["published"])])
 
 
 def graph_for(body):

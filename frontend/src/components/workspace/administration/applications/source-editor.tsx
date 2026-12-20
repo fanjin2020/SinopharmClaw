@@ -29,6 +29,7 @@ import { directoryApi } from "@/core/organization/directory";
 
 import { ApiMapping, CodeMapping, readMapping } from "./api-mapping";
 import { DatabaseCatalog, engines } from "./database-catalog";
+import { describeImpact, type Impact } from "./impact";
 
 export function SourceEditor({
   app,
@@ -127,36 +128,74 @@ export function SourceEditor({
       ...(data.get("secret") ? { secret: data.get("secret") } : {}),
       clear_secret: data.has("clear_secret"),
     };
-    if (
-      source &&
-      (moved ||
-        record.clear_secret ||
-        record.secret ||
-        JSON.stringify(source.company_map ?? {}) !==
-          JSON.stringify(company_map) ||
-        (kind === "api" &&
-          ((source.method ?? "GET") !== record.method ||
-            (source.path ?? "") !== record.path ||
-            (source.company_field ?? "") !== record.company_field ||
-            (source.token_path ?? "") !== record.token_path ||
-            (source.client_id ?? "") !== record.client_id)) ||
-        (source.host ?? "") !== (record.host ?? "") ||
-        (source.url ?? "") !== ("url" in record ? record.url : "")) &&
-      !window.confirm(
-        "同库同账号改密将先验证后切换。调整来源映射、连接目标或 API 凭据需重新审核受影响的资源与角色，确认继续？",
-      )
-    )
-      return;
     setPending(true);
     setError("");
     try {
-      await directoryApi(
+      let stamp: string | undefined;
+      if (
+        source &&
+        (moved ||
+          source.enabled !== record.enabled ||
+          record.clear_secret ||
+          record.secret ||
+          JSON.stringify(source.company_map ?? {}) !==
+            JSON.stringify(company_map) ||
+          source.username !== record.username ||
+          (kind === "api" &&
+            ((source.method ?? "GET") !== record.method ||
+              (source.path ?? "") !== record.path ||
+              (source.company_field ?? "") !== record.company_field ||
+              (source.token_path ?? "") !== record.token_path ||
+              (source.client_id ?? "") !== record.client_id)) ||
+          (source.host ?? "") !== (record.host ?? "") ||
+          (source.url ?? "") !== ("url" in record ? record.url : ""))
+      ) {
+        const overview = source.published
+          ? await directoryApi<Impact>(
+              "applications/" +
+                app.id +
+                "/sources/" +
+                source.id +
+                "/impact?revision=" +
+                source.revision,
+            )
+          : undefined;
+        if (
+          !window.confirm(
+            (overview ? describeImpact(overview) + "\n" : "") +
+              "同库同账号改密将先验证后切换。调整来源映射、连接目标或 API 凭据需重新审核受影响的资源与角色，确认继续？",
+          )
+        )
+          return;
+        stamp = overview?.stamp;
+      }
+      const saved = await directoryApi<{ id: string }>(
         "applications/" + app.id + "/sources" + (source ? "/" + source.id : ""),
         source ? "PUT" : "POST",
-        record,
+        stamp ? { ...record, impact_stamp: stamp } : record,
       );
-      await refresh();
-      toast.success("已保存数据源");
+      let note = "已保存数据源";
+      if (kind === "database" && record.enabled && saved?.id) {
+        try {
+          const checked = await directoryApi<{ message: string }>(
+            "applications/" + app.id + "/sources/" + saved.id + "/verify",
+            "POST",
+          );
+          note = "连接已保存。" + checked.message;
+        } catch (error) {
+          note = "";
+          toast.warning(
+            "连接已保存，验证未通过。" +
+              (error instanceof Error
+                ? error.message
+                : "请检查授权与连接设置。"),
+          );
+        }
+      }
+      await refresh().catch(() =>
+        toast.error("已保存，列表刷新失败，请刷新页面。"),
+      );
+      if (note) toast.success(note);
       close();
     } catch (e) {
       setError(e instanceof Error ? e.message : "保存失败");
@@ -230,8 +269,8 @@ export function SourceEditor({
               <>
                 <p className="bg-muted/50 text-muted-foreground col-span-full rounded-lg p-3 text-xs leading-5">
                   {own
-                    ? "保存后在“数据源访问授权”中确认地址，验证连接，再从数据库目录勾选业务表或视图。更换实例、库或模式需要重新选表。"
-                    : "已登记的连接只显示获准的业务对象。保存后可在“选择业务表”中调整。"}
+                    ? "保存后在“数据源访问授权”中确认地址，验证连接，再点「浏览并选表」勾选业务表或视图。更换实例、库或模式需要重新选表。"
+                    : "已登记的连接只显示获准的业务对象。保存后可在「浏览并选表」中调整。"}
                 </p>
                 {own && (
                   <div className="contents" key={connection}>
@@ -353,7 +392,7 @@ export function SourceEditor({
               取消
             </Button>
             <Button type="submit" disabled={pending}>
-              保存连接
+              {kind === "database" ? "保存并验证" : "保存连接"}
             </Button>
           </div>
         </form>

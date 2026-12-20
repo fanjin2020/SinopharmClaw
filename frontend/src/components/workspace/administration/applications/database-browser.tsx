@@ -11,42 +11,55 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import {
   sourcePath,
   type EditorProps,
+  type Knowledge,
   type Source,
 } from "@/core/organization/applications";
 import { directoryApi } from "@/core/organization/directory";
 
+import {
+  DatabaseObjectList,
+  TABLE_LIMIT,
+  type DatabaseObject,
+} from "./database-object-list";
+import { describeImpact, type Impact } from "./impact";
+
 interface Directory {
+  impact?: Impact;
   revision: number;
   schemas: string[];
   db_schema: string | null;
   saved_schema: string | null;
-  objects: { name: string; kind: "table" | "view" }[];
+  objects: DatabaseObject[];
   selected: string[];
   missing: string[];
 }
 
-const limit = 128;
 export function DatabaseBrowser({
   app,
   refresh,
   source,
+  prepare,
   close,
-  selecting,
-}: EditorProps & { source: Source; close: () => void; selecting: boolean }) {
+}: EditorProps & {
+  source: Source;
+  prepare?: (draft: Knowledge) => void;
+  close: () => void;
+}) {
   const path = sourcePath(app.id, source.id);
-  const [editing, setEditing] = useState(selecting);
+  // 本次弹窗只操作打开时的来源版本，避免列表刷新后把旧勾选提交给新配置。
+  const [openedRevision] = useState(source.revision);
   const [schema, setSchema] = useState<string>();
+  const [schemas, setSchemas] = useState<string[]>([]);
   const [directory, setDirectory] = useState<Directory>();
-  const [selected, setSelected] = useState<string[]>([]);
-  const [term, setTerm] = useState("");
+  // 一个来源最终只保存一个模式。临时勾选按模式隔离，同名的表不会串选。
+  const [changes, setChanges] = useState(new Map<string | null, string[]>());
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [retry, setRetry] = useState(0);
-  // 换模式或关闭后中断旧请求，防止晚到的目录覆盖当前选择。
+
   useEffect(() => {
     const controller = new AbortController();
     void directoryApi<Directory>(
@@ -57,200 +70,199 @@ export function DatabaseBrowser({
     )
       .then((result) => {
         if (controller.signal.aborted) return;
+        if (openedRevision !== result.revision) {
+          setError("连接配置已变更，请关闭目录并刷新来源列表后重新选表。");
+          return;
+        }
+        setSchemas(result.schemas);
         setDirectory(result);
-        setSelected(result.selected);
       })
       .catch((e) => {
         if (!controller.signal.aborted)
           setError(e instanceof Error ? e.message : "目录加载失败");
       });
     return () => controller.abort();
-  }, [path, schema, retry]);
-  const objects = directory?.objects ?? [];
-  const filtered = objects.filter((x) =>
-    x.name.toLowerCase().includes(term.trim().toLowerCase()),
-  );
+  }, [path, schema, retry, openedRevision]);
+
+  const mode = directory?.db_schema ?? null;
+  const pending = changes.get(mode);
+  const original = directory?.selected ?? [];
+  // 切回某个模式时表可能已被移除，只允许提交此刻仍在目录中的对象。
+  const available = new Set(directory?.objects.map((x) => x.name));
+  const selected = pending?.filter((name) => available.has(name)) ?? original;
   const current = new Set(selected);
-  const allMatches = [
-    ...new Set([...selected, ...filtered.map((x) => x.name)]),
-  ];
-  const switched = directory?.db_schema !== directory?.saved_schema;
-  const removing =
-    switched ||
-    !!directory?.missing.length ||
-    !!directory?.selected.some((k) => !current.has(k));
-  const changed = removing || directory?.selected.length !== selected.length;
-  async function save() {
-    if (!directory || saving || !selected.length) return;
+  const added = selected.filter((name) => !original.includes(name)).length;
+  const removed =
+    original.filter((name) => !current.has(name)).length +
+    (directory?.missing.length ?? 0);
+  const switched = !!directory && mode !== directory.saved_schema;
+  const dirty = added > 0 || removed > 0 || switched;
+  const otherChanges = changes.size > (pending ? 1 : 0);
+  const canSave =
+    directory &&
+    dirty &&
+    selected.length > 0 &&
+    selected.length <= TABLE_LIMIT &&
+    !saving;
+
+  function update(names: string[]) {
+    const chosen = new Set(names);
+    const next = new Map(changes);
     if (
-      removing &&
-      (source.has_draft || source.published) &&
-      !window.confirm(
-        "切换模式或移除已选对象会清空本来源的草稿、发布版本和关联角色授权，需要重新学习和审核。确认继续？",
-      )
+      original.length === chosen.size &&
+      original.every((name) => chosen.has(name))
+    )
+      next.delete(mode);
+    else next.set(mode, names);
+    setChanges(next);
+    setError("");
+  }
+
+  function dismiss() {
+    if (saving) return;
+    if (!changes.size || window.confirm("有未保存的选表修改，确认放弃并关闭？"))
+      close();
+  }
+
+  async function save(learn = false) {
+    if (!directory || !canSave) return;
+    const warnings = [];
+    if ((switched || removed > 0) && (source.has_draft || source.published))
+      warnings.push(
+        "切换模式或移除已选对象会清空本来源的草稿、发布版本和关联角色授权，需要重新学习和审核。",
+      );
+    if (warnings.length && directory.impact)
+      warnings.push(describeImpact(directory.impact));
+    if (otherChanges)
+      warnings.push("只保存当前模式，其他模式的临时勾选将放弃。");
+    if (
+      warnings.length &&
+      !window.confirm(warnings.join("\n") + "\n确认保存选择？")
     )
       return;
     setSaving(true);
     setError("");
+    let revision: number;
     try {
-      await directoryApi(path + "/selection", "PUT", {
-        revision: directory.revision,
-        db_schema: directory.db_schema,
-        tables: selected,
-      });
-      await refresh();
-      toast.success("业务表已保存，请执行学习后审核字段");
-      close();
+      const result = await directoryApi<{ revision: number }>(
+        path + "/selection",
+        "PUT",
+        {
+          ...(directory.impact && (switched || removed > 0)
+            ? { impact_stamp: directory.impact.stamp }
+            : {}),
+          revision: directory.revision,
+          db_schema: mode,
+          tables: selected,
+        },
+      );
+      revision = result?.revision ?? directory.revision + 1;
     } catch (e) {
       setError(e instanceof Error ? e.message : "选表保存失败");
-    } finally {
       setSaving(false);
+      return;
     }
+    // 明确区分已保存和已学习。第二步失败后仅重试学习，不重放选表或清除已审核内容。
+    if (learn && prepare) {
+      const method =
+        source.has_draft && !switched && !removed ? "incremental" : "full";
+      try {
+        const next = await directoryApi<Knowledge>(
+          path + "/learn?mode=" + method + "&revision=" + revision,
+          "POST",
+        );
+        await refresh().catch(() =>
+          toast.error("字典已生成，列表刷新失败，请稍后刷新。"),
+        );
+        close();
+        prepare(next);
+      } catch (e) {
+        await refresh().catch(() => undefined);
+        close();
+        toast.error(
+          "选表已保存，请仅重试学习。" +
+            (e instanceof Error ? e.message : "请检查来源状态。"),
+        );
+      }
+      return;
+    }
+    // 已写入的选择不重复提交，刷新列表失败时单独告知用户。
+    try {
+      await refresh();
+      toast.success(
+        source.has_draft && !switched && !removed
+          ? "已保存选择，请执行增量学习并审核新增字段"
+          : "已保存选择，请执行全量学习后审核字段",
+      );
+    } catch {
+      toast.error("选择已保存，来源列表刷新失败，请刷新页面。");
+    }
+    close();
   }
+
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !saving) close();
+        if (!open) dismiss();
       }}
     >
       <DialogContent
-        className="max-h-[90dvh] gap-4 overflow-y-auto sm:max-w-2xl"
+        className="flex max-h-[92dvh] flex-col gap-3 overflow-y-auto p-4 sm:max-w-2xl sm:p-6"
         showCloseButton={!saving}
       >
-        <DialogHeader>
-          <DialogTitle>{editing ? "选择业务表" : "浏览数据库"}</DialogTitle>
-          <DialogDescription>
+        <DialogHeader className="pr-6 text-left">
+          <DialogTitle>浏览并选表</DialogTitle>
+          <DialogDescription className="break-all">
             {app.name} / {source.name} ·
-            仅查看表和视图名称。每条连接可选一个模式，最多 {limit} 个对象。
+            勾选表或视图后保存。仅浏览不会改变配置。
           </DialogDescription>
         </DialogHeader>
+        {schemas.length > 0 && (
+          <label className="flex items-center gap-2 text-sm">
+            模式
+            <select
+              aria-label="模式"
+              className="bg-background max-w-48 min-w-0 rounded-md border px-2 py-1.5"
+              value={directory?.db_schema ?? schema ?? ""}
+              disabled={saving || schemas.length === 1}
+              onChange={(event) => {
+                setDirectory(undefined);
+                setError("");
+                setSchema(event.target.value);
+              }}
+            >
+              {schemas.map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </select>
+            {schemas.length > 1 && (
+              <span className="text-muted-foreground text-xs">
+                每条连接只保存一个模式
+              </span>
+            )}
+          </label>
+        )}
         {!directory && !error && <p role="status">正在读取数据库目录…</p>}
         {directory && (
           <>
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              {!!directory.schemas.length && (
-                <label className="flex items-center gap-2">
-                  模式
-                  <select
-                    className="bg-background max-w-48 rounded-md border px-2 py-1.5"
-                    value={directory.db_schema ?? ""}
-                    disabled={saving || directory.schemas.length === 1}
-                    onChange={(event) => {
-                      if (
-                        editing &&
-                        (directory.selected.length !== selected.length ||
-                          directory.selected.some(
-                            (name) => !current.has(name),
-                          )) &&
-                        !window.confirm(
-                          "切换模式将放弃当前未保存的勾选，继续？",
-                        )
-                      )
-                        return;
-                      setDirectory(undefined);
-                      setSelected([]);
-                      setTerm("");
-                      setError("");
-                      setSchema(event.target.value);
-                    }}
-                  >
-                    {directory.schemas.map((key) => (
-                      <option key={key}>{key}</option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <Input
-                className="min-w-36 flex-1"
-                aria-label="搜索表或视图"
-                placeholder="搜索表或视图"
-                value={term}
-                onChange={(e) => setTerm(e.target.value)}
-              />
-            </div>
             {switched && (
-              <p className="text-sm text-amber-700 dark:text-amber-400">
-                当前显示其他模式，保存后将替换原模式的选择。
+              <p className="text-sm break-all text-amber-700 dark:text-amber-400">
+                保存将替换原模式「{directory.saved_schema}」的选择。
               </p>
             )}
             {!!directory.missing.length && (
-              <p className="text-sm break-all text-amber-700 dark:text-amber-400">
+              <p className="max-h-20 overflow-y-auto text-sm break-all text-amber-700 dark:text-amber-400">
                 原配置在此模式中不可见，保存后将移除「
                 {directory.missing.join("、")}」。请核对表名和权限。
               </p>
             )}
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span>
-                显示 {filtered.length} / {objects.length} · 已选{" "}
-                {selected.length}
-              </span>
-              {editing && (
-                <div className="flex gap-1">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={
-                      saving || !filtered.length || allMatches.length > limit
-                    }
-                    onClick={() => setSelected(allMatches)}
-                  >
-                    全选筛选结果
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={saving || !selected.length}
-                    onClick={() => setSelected([])}
-                  >
-                    清空选择
-                  </Button>
-                </div>
-              )}
-            </div>
-            <div className="max-h-[40dvh] divide-y overflow-y-auto rounded-lg border text-sm">
-              {!filtered.length && (
-                <p className="text-muted-foreground p-5 text-center">
-                  {objects.length
-                    ? "未找到匹配的表或视图"
-                    : "此模式没有可见的业务表或视图"}
-                </p>
-              )}
-              {filtered.map(({ name, kind }) => (
-                <label
-                  key={kind + name}
-                  className="hover:bg-muted/60 flex items-center gap-3 px-3 py-2.5"
-                >
-                  {editing && (
-                    <input
-                      type="checkbox"
-                      aria-label={name}
-                      checked={current.has(name)}
-                      disabled={
-                        saving ||
-                        (!current.has(name) && selected.length >= limit)
-                      }
-                      onChange={(e) =>
-                        setSelected(
-                          e.target.checked
-                            ? [...selected, name]
-                            : selected.filter((x) => x !== name),
-                        )
-                      }
-                    />
-                  )}
-                  <span className="flex-1 break-all">{name}</span>
-                  {!editing && current.has(name) && (
-                    <span className="text-xs text-emerald-700 dark:text-emerald-400">
-                      已选
-                    </span>
-                  )}
-                  <span className="bg-muted text-muted-foreground rounded px-2 py-1 text-xs">
-                    {kind === "table" ? "表" : "视图"}
-                  </span>
-                </label>
-              ))}
-            </div>
+            <DatabaseObjectList
+              objects={directory.objects}
+              selected={selected}
+              disabled={saving}
+              update={update}
+            />
           </>
         )}
         {error && (
@@ -258,12 +270,47 @@ export function DatabaseBrowser({
             {error}
           </p>
         )}
-        <div className="flex justify-end gap-2">
-          <Button variant="outline" disabled={saving} onClick={close}>
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-3">
+          {directory && (
+            <div
+              className="mr-auto text-xs max-sm:flex max-sm:w-full max-sm:items-center max-sm:justify-between"
+              aria-live="polite"
+            >
+              <p className="font-medium tabular-nums">
+                已选 {selected.length} / {TABLE_LIMIT}
+              </p>
+              <p className="text-muted-foreground">
+                {!selected.length
+                  ? "请至少选一项"
+                  : switched
+                    ? "将替换原模式"
+                    : dirty
+                      ? "新增 " + added + " · 移除 " + removed
+                      : "与原选择一致"}
+              </p>
+            </div>
+          )}
+          {directory && pending && (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={saving}
+              onClick={() => update(original)}
+            >
+              {switched ? "重置本模式" : "恢复原选择"}
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={saving}
+            onClick={dismiss}
+          >
             关闭
           </Button>
           {!directory && error && (
             <Button
+              size="sm"
               onClick={() => {
                 setError("");
                 setRetry(retry + 1);
@@ -272,17 +319,25 @@ export function DatabaseBrowser({
               重新加载
             </Button>
           )}
-          {directory &&
-            (editing ? (
-              <Button
-                disabled={saving || !selected.length || !changed}
-                onClick={() => void save()}
-              >
-                {saving ? "保存中…" : "保存选择"}
-              </Button>
-            ) : (
-              <Button onClick={() => setEditing(true)}>选择业务表</Button>
-            ))}
+          {directory && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!canSave}
+              onClick={() => void save()}
+            >
+              {saving ? "保存中…" : "保存选择"}
+            </Button>
+          )}
+          {directory && prepare && (
+            <Button
+              size="sm"
+              disabled={!canSave}
+              onClick={() => void save(true)}
+            >
+              保存并准备字典
+            </Button>
+          )}
         </div>
       </DialogContent>
     </Dialog>

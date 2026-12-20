@@ -182,7 +182,7 @@ def validate(pub, items, system):
         if system and m.table == "payroll_records":
             from app.gateway.applications import catalog
 
-            _, path = catalog.scope_path(pub["tables"], pub["relations"], m.table)
+            _, path = catalog.scope_path(pub["tables"], pub["relations"], m.table, m.route)
             if not path or catalog._edges(path[0]) != ("payroll_records", "record_id", "personnel_records", "record_id"):
                 raise ValueError("工资单需经 record_id 关联人员任职记录")
             if m.field not in MONEY or m.time_key != "pay_month" or m.time_mode not in ("自动", "年月"):

@@ -7,6 +7,7 @@ issues when unit-testing lightweight config/registry code in isolation.
 from __future__ import annotations
 
 import importlib.util
+import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,22 +15,16 @@ from unittest.mock import MagicMock
 
 import pytest
 
-# 从任何工作目录中导入“ app” 和“ deerflow”
+# 必须在收集测试、导入网关配置前执行。副本可能位于部署目录下，禁止自动向上读取 .env。
+# 主动指定的测试配置及独立进程中的启动测试仍可单独选择环境文件。
+if "DEER_FLOW_ENV_FILE" not in os.environ:
+    os.environ.setdefault("PYTHON_DOTENV_DISABLED", "1")
+
+# 让不同启动目录下的测试都能导入网关和辅助脚本。
 sys.path.insert(0, str(Path(__file__).parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 
-# 打破生产代码中存在的循环导入链:
-#   deerflow.subagents.__init__
-#     - >. 执行者 SubagentExecutor, SubagentResult
-#       -> deerflow.agents.thread_state
-#         -> deerflow.agents.__init__
-#           -> lead_agent.agent
-#             -> subagent_limit_middleware
-#               - > deerflow.subagents.executor < -- 环形!
-#
-# 通过在*任何测试模块触发导入之前为 deerflow.subagents.executor
-# *插入 a 模拟， __init__.py's "从
-# .executor import." 立即成功，而无需运行真正的执行模块。
+# 先替换执行器以打断子智能体和主智能体之间的循环导入，避免收集测试时启动真实执行器。
 _executor_mock = MagicMock()
 _executor_mock.SubagentExecutor = MagicMock
 _executor_mock.SubagentResult = MagicMock

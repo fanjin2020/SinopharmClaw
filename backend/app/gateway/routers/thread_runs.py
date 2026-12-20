@@ -1311,6 +1311,11 @@ async def cancel_run(
         CancelOutcome.requested,
         CancelOutcome.taken_over,
     ):
+        actor = getattr(getattr(request.state, "user", None), "id", None)
+        if actor:
+            from app.gateway.dispatching.behavior import signal
+
+            await signal(str(actor), run_id, "cancel")
         if wait and record.task is not None:
             try:
                 await record.task

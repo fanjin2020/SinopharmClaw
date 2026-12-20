@@ -6,6 +6,7 @@ import {
   api,
   download,
   type Cell,
+  type Case,
   type Context,
   type Draft,
   type Published,
@@ -13,6 +14,8 @@ import {
   type Step,
   type Trial,
 } from "./api";
+import { BalanceInputs, type Baseline } from "./balance";
+import { EvidenceChart } from "./evidence-chart";
 import { field, month } from "./fields";
 
 const status: Record<string, string> = {
@@ -107,25 +110,38 @@ export function TrialPanel({
   published,
   steps,
   onPassed,
+  saveForTrial,
+  cases = [],
 }: {
   context: Context;
   record?: Draft;
   published?: Published;
   steps: Step[];
+  saveForTrial?: (period?: string) => Promise<Draft>;
+  cases?: Case[];
   onPassed?: (passed: boolean) => void;
 }) {
   const { root, data, busy, run } = context;
   const [period, setPeriod] = useState(month);
+  const [end, setEnd] = useState("");
+  const [comparison, setComparison] = useState<Trial["comparison"]>("");
   const [codes, setCodes] = useState<string[]>([]);
   const [term, setTerm] = useState("");
   const [perspective, setPerspective] = useState("self");
-  const [result, setResult] = useState<Result>();
+  const [replyData, setResult] = useState<Result>();
+  const [executed, setExecuted] = useState("");
+  const [baselines, setBaselines] = useState<Baseline[]>([]);
+  const months = cases.length ? cases.map((c) => c.month) : [period];
+  const targets = data.assets.filter((a) =>
+    steps.some((s) => s.asset_id === a.id && s.version === a.version),
+  );
   const [request, setRequest] = useState<Trial>();
   const path = published
     ? root + "/published/" + published.agent_id + "/" + published.id
     : record
       ? root + "/drafts/" + record.id + "/" + record.revision
       : "";
+  const result = path && path === executed ? replyData : undefined;
   const reset = () => {
     setResult(undefined);
     setRequest(undefined);
@@ -137,18 +153,32 @@ export function TrialPanel({
       const query: Trial = {
         mode,
         month: period,
+        ...(end ? { end_month: end } : {}),
+        ...(comparison ? { comparison } : {}),
         companies: mode === "live" ? codes : [],
         perspective: mode === "live" ? "self" : perspective,
       };
+      // 保存与试跑共用服务端返回的修订号。失败后保留已保存的草稿，重试不再生成相同版本。
+      const saved =
+        !published && saveForTrial
+          ? await saveForTrial(mode === "live" ? period : undefined)
+          : undefined;
+      const actual = saved
+        ? root + "/drafts/" + saved.id + "/" + saved.revision
+        : path;
+      if (!actual) return;
       const reply = await api<Result>(
-        path + (published ? "/execute" : "/test"),
-        query,
+        actual + (published ? "/execute" : "/test"),
+        !published && mode === "live" && baselines.length
+          ? { ...query, baselines }
+          : query,
       );
+      setExecuted(actual);
       setResult(reply);
       setRequest(query);
       onPassed?.(!!reply.checks?.length && reply.checks.every((c) => c.passed));
     });
-  const disabled = !path || busy || !period;
+  const disabled = (!path && !saveForTrial) || busy || !period;
   const visible = data.companies
     .filter((c) => (c.code + c.name).includes(term))
     .slice(0, 100);
@@ -166,6 +196,34 @@ export function TrialPanel({
               setPeriod(e.target.value);
             }}
           />
+        </label>
+        <label className="space-y-1">
+          结束月（选填，最多连续十二个月）
+          <input
+            className={field}
+            type="month"
+            min={period}
+            value={end}
+            onChange={(e) => {
+              reset();
+              setEnd(e.target.value);
+            }}
+          />
+        </label>
+        <label>
+          比较方式
+          <select
+            className={field}
+            value={comparison}
+            onChange={(e) => {
+              reset();
+              setComparison(e.target.value as Trial["comparison"]);
+            }}
+          >
+            <option value="">不比较</option>
+            <option>同比</option>
+            <option>环比</option>
+          </select>
         </label>
         <details className="relative self-end">
           <summary className={field + " cursor-pointer"}>
@@ -243,16 +301,37 @@ export function TrialPanel({
           </span>
         </div>
       )}
+      {!published && (
+        <BalanceInputs
+          assets={targets}
+          months={months}
+          values={baselines}
+          change={(next) => {
+            reset();
+            setBaselines(next);
+          }}
+        />
+      )}
+      {saveForTrial && !cases.length && (
+        <p>首次试跑会将所选月加入回归，预期为有数据。可在案例中修改。</p>
+      )}
       <Button disabled={disabled} onClick={() => void execute("live")}>
-        {published ? "立即执行" : "本人试跑"}
+        {published
+          ? "立即执行"
+          : saveForTrial && (!path || !cases.length)
+            ? "保存并试跑"
+            : "本人试跑"}
       </Button>
-      {!path && <p className="text-muted-foreground">请先保存本次修订。</p>}
+      {!path && !saveForTrial && (
+        <p className="text-muted-foreground">请先保存本次修订。</p>
+      )}
       {published && (
         <details className="text-muted-foreground">
           <summary className="cursor-pointer">在该智能体聊天中手动调用</summary>
           <code className="mt-2 block break-all">
-            /{published.skill} {period}{" "}
-            {codes.map((c) => "公司=" + c).join(" ")}
+            /{published.skill} {period}
+            {end && "至" + end}
+            {comparison} {codes.map((c) => "公司=" + c).join(" ")}
           </code>
         </details>
       )}
@@ -270,18 +349,27 @@ export function TrialPanel({
               个单元格
             </p>
           )}
-          {steps.map((s) => (
-            <Chart
-              key={s.asset_id}
-              kind={s.chart}
-              values={result.cells.filter((c) => c.asset_id === s.asset_id)}
-            />
-          ))}
+          {result.status === "partial_available" && (
+            <p className="rounded-lg bg-amber-500/10 p-3">
+              仅部分结果可用。未结算、受限和不可计算的格子均未补零。
+            </p>
+          )}
+          {result.charts
+            ? result.charts.map((chart, i) => (
+                <EvidenceChart chart={chart} key={i} />
+              ))
+            : steps.map((s) => (
+                <Chart
+                  key={s.asset_id}
+                  kind={s.chart}
+                  values={result.cells.filter((c) => c.asset_id === s.asset_id)}
+                />
+              ))}
           <div className="max-h-96 overflow-auto rounded-lg border">
             <table className="w-full text-left text-xs whitespace-nowrap">
               <thead className="bg-muted sticky top-0">
                 <tr>
-                  {["证据", "指标", "分组", "数值", "口径"].map((t) => (
+                  {["证据", "期间", "指标", "分组", "数值", "口径"].map((t) => (
                     <th key={t} className="p-3">
                       {t}
                     </th>
@@ -292,6 +380,7 @@ export function TrialPanel({
                 {result.cells.map((c) => (
                   <tr key={c.id} className="border-t">
                     <td className="p-3">{c.id}</td>
+                    <td className="p-3">{c.period}</td>
                     <td className="p-3">{c.label}</td>
                     <td className="p-3">{c.group || "授权汇总"}</td>
                     <td className="p-3 tabular-nums">
@@ -308,12 +397,27 @@ export function TrialPanel({
           {result.checks?.map((check) => (
             <p key={check.month}>
               {check.month} · {status[check.actual]} ·{" "}
-              {check.passed ? "回归通过" : "回归未通过"}
+              {check.passed ? "回归通过" : "回归未通过"} ·{" "}
+              {check.compared || check.missing
+                ? "数字相符 " +
+                  (check.matched ?? 0) +
+                  "/" +
+                  (check.compared ?? 0) +
+                  "，缺基准 " +
+                  (check.missing ?? 0)
+                : "仅核对状态，未核对数值"}
             </p>
           ))}
           {result.citations.map((c) => (
             <p key={c.title}>
               制度依据　{c.title} {c.page ? "第 " + c.page + " 页" : ""}
+              {c.clause && (
+                <>
+                  {" "}
+                  · {c.clause} · 待复核证据{" "}
+                  {c.review?.length ? c.review.join("、") : "无可确认项"}
+                </>
+              )}
             </p>
           ))}
           {result.export_allowed ? (

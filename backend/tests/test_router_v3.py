@@ -181,7 +181,9 @@ async def test_real_plan_and_feedback_integration(hr_data, monkeypatch):
     await experiences.observe(uid, "hr", result, 42, run_id="run")
     async with sf.begin() as db:
         trace = (await db.execute(sa.select(traces))).mappings().one()
-        assert trace["reward_score"] >= 0.9 and text not in str(trace)
+        assert trace["reward_score"] == 0.85 and text not in str(trace)
+        assert not await db.scalar(sa.select(anchors.c.active))
+        await reward_scorer.refresh(db, "run", uid, "good")
         assert await db.scalar(sa.select(anchors.c.active))
         await reward_scorer.refresh(db, "run", "someone_else", "wrong")
         assert await db.scalar(sa.select(anchors.c.active))

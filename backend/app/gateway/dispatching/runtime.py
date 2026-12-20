@@ -168,7 +168,7 @@ async def catalog(request, lock="", questions=()):
                 if sid not in sources[aid]:
                     continue
                 kinds[aid][sid] = source_kind(r)
-                signatures[aid][sid] = digest([kinds[aid][sid], r["revision"], r["published"], sorted(r["permissions"]), sorted((k, sorted(v)) for k, v in r["columns"].items())])
+                signatures[aid][sid] = digest([kinds[aid][sid], federation.published_stamp(r), sorted(r["permissions"]), sorted((k, sorted(v)) for k, v in r["columns"].items())])
             names[aid] = {r["id"]: r["name"] for r in current if r["id"] in sources[aid]}
             # 命中已发布公式但底层鉴权失败时禁止把问题再拆分给模型。
             if questions and questions[0]:
@@ -209,11 +209,13 @@ async def catalog(request, lock="", questions=()):
                     continue
                 skills[name] = descriptions[name]
         stamps = []
+        asset_views = {}
         if capabilities.skill_guidance:
             for item in published:
                 if item["agent_id"] == row.id:
                     body = item["body"]
                     skills[item["skill"]] = " ".join([body["title"], body["purpose"]])[:800]
+                    asset_views[item["skill"]] = item.get("asset_view", "")
                     stamps.append(item["stamp"])
         result.append(
             engine.Agent(
@@ -230,12 +232,13 @@ async def catalog(request, lock="", questions=()):
                 kinds[aid],
                 {**signatures[aid], "@agent": digest([aid, row.id, skills, cfg.display_name, *sorted(stamps)])},
                 aid in blocked,
+                asset_views,
             )
         )
     return result
 
 
-async def plan(request, text, *, thread="", lock="", preview=False, previous_question="", model_id="", history_limit=None, previous_questions=()):
+async def plan(request, text, *, thread="", lock="", preview=False, previous_question="", model_id="", history_limit=None, previous_questions=(), proposal=None):
     start = perf_counter()
     uid = str(request.state.user.id)
     async with database.require_session_factory()() as db:
@@ -251,7 +254,7 @@ async def plan(request, text, *, thread="", lock="", preview=False, previous_que
                 .order_by(traces.c.created_at.desc(), traces.c.id.desc())
                 .limit(1)
             )
-            if previous and previous.get("depth", 0) >= limit:
+            if previous and (previous.get("cleared") or previous.get("depth", 0) >= limit):
                 previous = None
         if preview and model_id:
             version = "" if model_id == "builtin" else model_id
@@ -261,16 +264,18 @@ async def plan(request, text, *, thread="", lock="", preview=False, previous_que
     operation = classify(text)
     effective = operation.text if operation.kind == "correction" else text
     history = [*previous_questions, *([previous_question] if previous_question else [])][-limit:] if preview and cfg.inherit and limit else []
-    agents = await catalog(request, lock, (effective, *history))
+    agents = await catalog(request, lock, (effective, *history)) if proposal is None else proposal
+    if proposal is not None:
+        cfg = cfg.model_copy(update={"local_planner": False})
     anchor = sample = None
     shadow_id = ""
     if cfg.router_v3 and agents and cfg.auto_skills:
         async with database.require_session_factory().begin() as db:
             if cfg.learn_routes and operation.kind == "normal" and not needs_previous(text, engine.PERIOD.sub(" ", text)):
-                anchor = await anchor_memory.lookup(db, agents, text, count=not preview)
-                if not preview:
+                anchor = await anchor_memory.lookup(db, agents, text, count=not preview and proposal is None)
+                if not preview and proposal is None:
                     sample = await anchor_memory.linked_sample(db, text)
-            if not preview and random() < 0.20:
+            if not preview and proposal is None and random() < 0.20:
                 shadow_id = await db.scalar(sa.select(models.c.id).where(models.c.status == "shadow", models.c.parent_id == version))
     if previous and not any(a.id == previous.get("agent") and a.app == previous.get("app") and (not previous.get("skill") or previous["skill"] in a.skills) for a in agents):
         previous = None
@@ -284,7 +289,7 @@ async def plan(request, text, *, thread="", lock="", preview=False, previous_que
         prior = await routing.select(earlier, agents, cfg, weights, locked=locked, previous=previous)
         previous = prior.context() if prior.state in {"agent", "skill"} else None
     choice = await routing.select(text, agents, cfg, weights, locked=locked, previous=previous, anchor=anchor)
-    if choice.routing_tier in {"anchor", "stage2_slm"} or choice.tasks and cfg.router_v3:
+    if choice.routing_tier in {"anchor", "stage2_slm"} or choice.routing_tier == "bge" and choice.state == "skill" or choice.tasks and cfg.router_v3:
         choice = await routing.preflight(choice, lambda: catalog(request, lock, (effective,)))
     if cfg.router_v3 and cfg.auto_compose and cfg.auto_skills and choice.tasks:
         from app.gateway.dispatching.composition import eligible
@@ -304,10 +309,29 @@ async def plan(request, text, *, thread="", lock="", preview=False, previous_que
                 trial = await db.scalar(sa.select(models.c.weights).where(models.c.id == shadow_id, models.c.status == "shadow"))
             if trial:
                 alternative = await routing.select(text, agents, cfg, trial, previous=previous, locked=locked, anchor=anchor)
-                return shadow_id, dict(plan=alternative.plan_json, invalid=alternative.invalid_plan, changed=alternative.plan_json != choice.plan_json)
+                summary = dict(plan=alternative.plan_json, invalid=alternative.invalid_plan, changed=alternative.plan_json != choice.plan_json)
+                # 只对在役旁路的单任务比较八特征排序，失败不得污染原候选的门禁结果。
+                if choice.state == "skill" and choice.skill and not choice.tasks and operation.kind == "normal":
+                    from app.enterprise.router_v3.experimental import shadow_summary
+
+                    evidence = await shadow_summary(agents, text, choice, locked, previous)
+                    if evidence:
+                        summary["experimental"] = evidence
+                return shadow_id, summary
 
         choice.shadow_version = shadow_id
         choice.shadow = compare
+    if preview and choice.skill.startswith("studio-"):
+        from app.gateway.skill_studio import release, slots
+        from app.gateway.skill_studio.contracts import Blueprint
+
+        try:
+            candidate = await release.bound(uid, choice.app, choice.agent, choice.skill.removeprefix("studio-"), automatic=True)
+            trial = await slots.preflight(uid, choice.app, Blueprint.model_validate(candidate["body"]), text)
+            choice.reasons.append("执行预检通过 · " + trial.month + (" 至 " + trial.end_month if trial.end_month else "") + trial.comparison)
+        except HTTPException as exc:
+            choice.reasons.append("预检未通过 · " + str(exc.detail))
+            choice.state = "clarify" if exc.status_code == 422 else "unmatched"
     if preview:
         names = {sid: name for a in agents for sid, name in a.source_names.items()}
         choice.source_names = [names[sid] for sid in choice.sources if sid in names]
@@ -318,7 +342,11 @@ async def plan(request, text, *, thread="", lock="", preview=False, previous_que
             choice.state = "agent"
     choice.version, choice.user, choice.thread = version, uid, thread
     choice.tracked = bool(agents)
-    if not preview:
+    if not preview and proposal is None:
+        if cfg.collect_signals and choice.tracked and thread and limit:
+            current = next((a for a in agents if a.id == choice.agent and a.app == choice.app), None)
+            if current:
+                choice.signal_stamp = digest([uid, thread, text.strip(), current.signatures])
         from app.gateway.operations import window
 
         window.decision(choice.state in {"agent", "skill"}, choice.elapsed_ms)
@@ -332,6 +360,14 @@ async def admit(request, message, thread, reference, *, preferences=None):
     if any(message.additional_kwargs.get(k) for k in ("skill_references", "referenced_message_contexts", "human_input_response", "files")):
         return None
     text = get_original_user_content_text(message.content, message.additional_kwargs).strip()
+    if "sc_dispatch_choice" in message.additional_kwargs:
+        from app.gateway.routers.agents import _require_agents_api_enabled
+
+        from .choices import consume
+
+        _require_agents_api_enabled()
+        # 卡片已失效时明确中止。禁止重新猜测一个不同的目标继续执行。
+        return await consume(request, text, thread, reference, message.additional_kwargs["sc_dispatch_choice"], use_history=getattr(preferences, "chat_history_turns", None) != 0)
     if text.startswith("/studio-"):
         from app.gateway.routers.agents import _require_agents_api_enabled
         from app.gateway.skill_studio.execution import manual
@@ -339,7 +375,13 @@ async def admit(request, message, thread, reference, *, preferences=None):
         if len(text) > 3000:
             raise HTTPException(422, "技能请求过长。")
         _require_agents_api_enabled()
-        return await manual(request, text, reference)
+        if text.startswith("/studio-confirm "):
+            from app.gateway.skill_studio.followup import confirm
+
+            return await confirm(str(request.state.user.id), thread, reference, text, getattr(preferences, "chat_history_turns", None))
+        choice = await manual(request, text, reference)
+        choice.thread = thread
+        return choice
     if not text or text.startswith("/") or len(text) > 3000:
         return None
     try:
@@ -360,6 +402,8 @@ async def record(choice, run_id):
     if not choice or not choice.tracked:
         return
     context = choice.context()
+    if choice.signal_stamp:
+        context["signal_stamp"] = choice.signal_stamp
     context.update(inherited=choice.inherited, operation=choice.operation, composed=choice.compose, invalid_plan=choice.invalid_plan)
     if choice.sample_id:
         context.update(sample_id=choice.sample_id, sample_revision=choice.sample_revision, signatures=choice.signatures, inherited=choice.inherited)
@@ -387,6 +431,10 @@ async def record(choice, run_id):
                     inherited=choice.inherited,
                 )
             )
+        if choice.signal_stamp or choice.operation in {"cancel", "selection", "follow"}:
+            from .behavior import observe
+
+            await observe(choice, run_id)
         if choice.shadow and len(_comparisons) < 8:
             task = asyncio.create_task(_compare(choice, run_id, choice.shadow))
             _comparisons.add(task)

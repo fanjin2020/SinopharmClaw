@@ -8,7 +8,7 @@ from uuid import uuid4
 import sqlalchemy as sa
 from fastapi import HTTPException
 
-from app.gateway.applications import analysis, catalog, federation, metrics, periods, planner, service
+from app.gateway.applications import analysis, catalog, federation, lineage, metrics, periods, planner, service
 from app.gateway.operations import window
 from app.gateway.organization.result_scope import current, digest
 from deerflow.persistence.intelligence import joint_rules
@@ -57,7 +57,7 @@ async def mapping(db, app, spec):
             raise HTTPException(422, "请指定经过审核并启用的人员键。系统人力表使用内置人员键。")
         if spec.minimum_people > 1 and not spec.person_key and not (system and metric.table in ("personnel_records", "payroll_records")):
             raise HTTPException(422, "来源没有受信任的人员去重键，不能以行数替代人数。")
-        _, edges = catalog.scope_path(pub["tables"], pub["relations"], metric.table)
+        _, edges = catalog.scope_path(pub["tables"], pub["relations"], metric.table, metric.route)
         for label in spec.groups:
             try:
                 dimension = planner.dimension(pub, [metric.table, *(e["right"] for e in edges)], label)
@@ -67,7 +67,32 @@ async def mapping(db, app, spec):
                 raise HTTPException(422, "敏感字段和人员键不得用作分组标签。")
             if dimension and (dimension[1].lower() in {"psncode", "psnname", "email", "phone", "record_id", "employee_id", "deptname", "department_name"} or (system and metric.table == "payroll_records")):
                 raise HTTPException(422, "不允许个人标识、部门重名标签或薪酬明细分组。请使用稳定组织编码。")
-    return {"person_key": spec.person_key, "source_id": spec.source_id, "metric": spec.metric, "unit": graph.items[spec.metric].unit, "signature": federation.signature(pub), "revision": row["revision"]}
+    return {
+        "groups": spec.groups,
+        "person_key": spec.person_key,
+        "source_id": spec.source_id,
+        "metric": spec.metric,
+        "unit": graph.items[spec.metric].unit,
+        "signature": lineage.signature_for(pub, spec.metric, spec.person_key, spec.groups),
+        "contract": federation.published_stamp(row, identity_only=True),
+    }
+
+
+def matches_source(ref, row):
+    """既有资产不改快照。来源重建会更换发布标识，无法证明来自同一来源时要求复核。"""
+    published = row["published"] or {}
+    if "groups" in ref:
+        try:
+            if ref["source_id"] != row["id"] or ref["signature"] != lineage.signature_for(published, ref["metric"], ref.get("person_key"), ref["groups"]):
+                return False
+            return ref.get("contract") == federation.published_stamp(row, identity_only=True) if "contract" in ref else bool(published.get("origin_version")) or ref.get("revision") == row["revision"]
+        except (ValueError, KeyError):
+            return False
+    if ref["source_id"] != row["id"] or ref["signature"] != federation.signature(published):
+        return False
+    if "contract" in ref:
+        return ref["contract"] == federation.published_stamp(row)
+    return bool(published.get("origin_version")) or ref.get("revision") == row["revision"]
 
 
 async def register(uid, app, spec, asset_id=None, expected=0):
@@ -136,7 +161,7 @@ async def compile_step(db, uid, app, access, step, trial):
         source = next((s for s in access[2] if s["id"] == ref["source_id"]), None)
         if not source:
             deny()
-        if ref["signature"] != federation.signature(source["published"]) or ref["revision"] != source["revision"]:
+        if not matches_source(ref, source):
             stale()
         source = {**source, "target_codes": sorted(codes), "minimum_people": info["minimum_people"], "studio_person_key": ref.get("person_key")}
         choice = await planner.authorized(db, uid, source, (ref["metric"],), period, scope, group=step.group)
@@ -182,9 +207,24 @@ async def prepare(db, uid, app, steps, trial):
                 k = (row["id"], metric.table, metric.field, metric.operation)
                 if seen.setdefault(k, part.group) != part.group:
                     deny()
-    if reads > 96:
+    from .compute import additive, windows
+
+    months, prior = windows(trial)
+    for plan in plans:
+        step = plan.step
+        if step.diagnostics and (step.ranking or not additive(plan)):
+            raise HTTPException(422, "统计偏离与净变化贡献仅支持未截断的公司分组合计。")
+        if step.distribution and not additive(plan):
+            raise HTTPException(422, "仅支持按公司分组、未受抑制的合计指标。")
+        if step.ranking and not step.group:
+            raise HTTPException(422, "需要先选择排名维度。")
+        if step.factor_asset:
+            factor = next((x for x in plans if x.step.asset_id == step.factor_asset), None)
+            if not factor or factor is plan or factor.step.group != step.group or factor.scope != plan.scope or factor.joint or plan.joint or factor.row["id"] != plan.row["id"] or factor.step.ranking or step.ranking:
+                raise HTTPException(422, "分解需要同来源、同分组的独立数量指标，不能与截断排名混用。")
+    if reads * len(set(months) | set(prior.values())) > 96:
         raise HTTPException(422, "读取步骤过多，请拆分技能。")
-    scope = digest([uid, await current(db, uid, app), [(p.signature, [(s["id"], s["revision"]) for s in p.sources]) for p in plans]])
+    scope = digest([uid, await current(db, uid, app), [(p.signature, [federation.published_stamp(s) for s in p.sources]) for p in plans]])
     return plans, scope
 
 
@@ -217,7 +257,8 @@ async def extract(plan, month):
     else:
         async with session()() as db:
             live = await service.source_row(db, plan.row["app_id"], plan.row["id"])
-            if live["revision"] != plan.row["revision"]:
+            check_source(live)
+            if live["revision"] != plan.row["revision"] or federation.published_stamp(live) != federation.published_stamp(plan.row):
                 stale()
         result = await analysis.collect({**plan.row, "secret": live["secret"]}, plan.plan, plan.scope)
     values = next(iter(next(iter(result.values())).values()))
@@ -232,6 +273,13 @@ async def extract(plan, month):
     return rows or [("", "unavailable", None)]
 
 
+async def check_period(db, app, body, key, synthetic):
+    if not synthetic and body.references:
+        from .delivery import check
+
+        await check(db, app, body, key)
+
+
 async def run(uid, app, body, trial, *, export=False):
     async with session()() as db:
         plans, stamp = await prepare(db, uid, app, body.steps, trial)
@@ -242,22 +290,41 @@ async def run(uid, app, body, trial, *, export=False):
     from .delivery import citations
 
     references = await citations(uid, app, body, trial, set(plans[0].scope.values()))
-    cells = []
+    from .charts import specs
+    from .compute import build, windows
+
+    months, prior = windows(trial)
+    all_months = list(dict.fromkeys([*months, *prior.values()]))
+    snapshots = {}
+    raw = {}
+    # 预先校验全部期间，避免读到一半才发现制度、映射或口径不适用。
+    async with session()() as db:
+        for key in all_months:
+            await check_period(db, app, body, key, synthetic)
+            selected, version = await prepare(db, uid, app, body.steps, Trial(month=key, companies=trial.companies))
+            if version != stamp:
+                deny()
+            snapshots[key] = selected
     try:
         async with asyncio.timeout(30) as deadline:
             with window.query(deadline):
-                for idx, p in enumerate(plans, 1):
-                    if synthetic:
-                        count = 2 if p.step.group and trial.perspective == "group" else 1
-                        rows = [] if trial.perspective == "denied" else [(f"示例组{i + 1}" if p.step.group else "", "sample", str(12 + idx + i)) for i in range(count)]
-                    else:
-                        rows = await extract(p, trial.month)
-                    for n, (key, state, value) in enumerate(rows, 1):
-                        cells.append(
-                            dict(id=f"s{idx}.{n}", asset_id=p.info["id"], version=p.info["version"], label=p.info["name"], period=trial.month, dimension=p.step.group, group=str(key or ""), unit=p.info["unit"], state=state, value=value)
-                        )
-                    if len(cells) > 2000:
-                        raise HTTPException(422, "结果超过两千个单元格，请缩小范围。")
+                count = 0
+                for key, selected in snapshots.items():
+                    for idx, p in enumerate(selected, 1):
+                        if synthetic:
+                            size = 2 if p.step.group and trial.perspective == "group" else 1
+                            rows = [] if trial.perspective == "denied" else [(f"示例组{i + 1}" if p.step.group else "", "sample", str(12 + idx + i)) for i in range(size)]
+                        else:
+                            rows = await extract(p, key)
+                        count += len(rows)
+                        if count > 2000:
+                            raise HTTPException(422, "读取结果超过两千格，请缩小范围。")
+                        raw[key, p.info["id"]] = rows
+        cells = build(plans, trial, raw)
+        from .delivery import signals
+
+        signals(body, cells, references)
+        charts = specs(body, cells)
     except HTTPException:
         raise
     except Exception as exc:
@@ -266,8 +333,20 @@ async def run(uid, app, body, trial, *, export=False):
         if not synthetic:
             from .delivery import check
 
-            await check(db, app, body, trial.month)
+            for key in all_months:
+                await check(db, app, body, key)
         if (await prepare(db, uid, app, body.steps, trial))[1] != stamp:
             deny()
-    proof = digest([stamp, body.model_dump(), trial.model_dump(), cells, references])
-    return dict(cells=cells, citations=references, proof=proof, scope=stamp, export_allowed=allowed, mode=trial.mode, companies=sorted(plans[0].scope.values()) if not synthetic else [])
+    proof = digest([stamp, body.model_dump(), trial.model_dump(), cells, references, charts])
+    return dict(
+        cells=cells,
+        charts=charts,
+        status="partial_available" if any(c["state"] == "value" for c in cells) and any(c["state"] != "value" for c in cells) else "complete" if cells and all(c["state"] == "value" for c in cells) else "no_values",
+        citations=references,
+        proof=proof,
+        scope=stamp,
+        export_allowed=allowed,
+        mode=trial.mode,
+        required_balance=[p.info["id"] for p in plans if p.info.get("require_balance")],
+        companies=sorted(plans[0].scope.values()) if not synthetic else [],
+    )

@@ -204,6 +204,8 @@ import {
   ModelPickerTrigger,
 } from "./model-picker-content";
 import { ReferenceAttachmentSummary, useMaybeSidecar } from "./sidecar";
+import { useStudioFollowUp } from "./skill-studio/follow-up";
+import { useRouteSelection } from "./skill-studio/route-selection";
 import { Tooltip } from "./tooltip";
 import {
   normalizeGoalStatusRead,
@@ -374,12 +376,7 @@ export function InputBox({
   draftAgentName?: string | null;
   agentSkillNames?: string[] | null;
   agentSkillsLoading?: boolean;
-  /**
-   * 活动自定义智能体配置默认模式， 如果有的话。 用作自动选择
-   * 回退这么好智能体聊天纪念智能体自己的默认模型，而不是默默地
-   * 按到第一个配置的模型(问题) #4336). ``null``
-   * / 未定义 = 无智能体默认 – 使用模型 [0].
-   */
+  /** 已选会话模型或账号模型不可用时，优先采用智能体配置的默认模型。 */
   defaultModelName?: string | null;
   /** 模式后直接渲染的可选知识镜控制。 */
   knowledgeScopeControl?: React.ReactNode;
@@ -756,24 +753,20 @@ export function InputBox({
     uploadLimits,
   ]);
 
+  const selectedModel = useMemo(() => {
+    const current = models.find((model) => model.name === context.model_name);
+    // 智能体配置与模型列表并行加载。提前写入列表首项会把临时值当作用户选择。
+    if (current || agentSkillsLoading) return current;
+    return models.find((model) => model.name === defaultModelName) ?? models[0];
+  }, [agentSkillsLoading, context.model_name, defaultModelName, models]);
+
   useEffect(() => {
-    if (models.length === 0) {
-      return;
-    }
-    const currentModel = models.find((m) => m.name === context.model_name);
-    // 偏好将活动智能体的默认模式配置在模型上[0]作为
-    // 自动选择回退，所以一个智能体聊天会尊重智能体自己的
-    // 默认，而不是被快取到第一个模型上(出#4336.
-    const agentDefaultModel = defaultModelName
-      ? models.find((m) => m.name === defaultModelName)
-      : undefined;
-    const fallbackModel = currentModel ?? agentDefaultModel ?? models[0]!;
-    const nextModelName = fallbackModel.name;
-    const nextMode = getResolvedMode(context.mode, fallbackModel);
-    // 可能没有在本模型的合同中作出过记起的努力(问题#5073;
-    // 通过别名/ 默认而不是逐字发送来映射它。
+    if (!selectedModel) return;
+    const nextModelName = selectedModel.name;
+    const nextMode = getResolvedMode(context.mode, selectedModel);
+    // 不同模型接受的推理强度可能不同，按目标模型重新解析。
     const nextEffort = resolveReasoningEffort(
-      fallbackModel,
+      selectedModel,
       context.reasoning_effort,
     );
 
@@ -794,14 +787,7 @@ export function InputBox({
       },
       { automatic: true },
     );
-  }, [context, models, defaultModelName, onContextChange]);
-
-  const selectedModel = useMemo(() => {
-    if (models.length === 0) {
-      return undefined;
-    }
-    return models.find((m) => m.name === context.model_name) ?? models[0];
-  }, [context.model_name, models]);
+  }, [context, selectedModel, onContextChange]);
 
   const resolvedModelName = selectedModel?.name;
 
@@ -1412,7 +1398,7 @@ export function InputBox({
   ]);
 
   const submitThreadMessage = useCallback(
-    (message: PromptInputMessage) => {
+    (message: PromptInputMessage, routeToken?: string) => {
       const files = message.files.flatMap((file) =>
         file.file instanceof File ? [file.file] : [],
       );
@@ -1518,6 +1504,7 @@ export function InputBox({
       );
       const additionalKwargs = {
         ...extensionMetadata,
+        ...(routeToken ? { sc_dispatch_choice: routeToken } : {}),
         ...(skillReferences.length
           ? { skill_references: skillReferences }
           : {}),
@@ -1642,6 +1629,15 @@ export function InputBox({
     onStop?.();
   }, [canStopStreaming, onStop]);
 
+  const routeAgent =
+    draftAgentName ??
+    (typeof context.agent_name === "string" ? context.agent_name : "");
+  const { check: checkContinuation, dialog: continuationDialog } =
+    useStudioFollowUp(threadId, routeAgent);
+  const { choose: chooseRoute, dialog: routeDialog } = useRouteSelection(
+    threadId,
+    routeAgent,
+  );
   const handleSubmit = useCallback(
     async (message: PromptInputMessage) => {
       if (mentionInFlight.current)
@@ -1748,9 +1744,25 @@ export function InputBox({
       if (submitAction.kind === "empty") {
         return;
       }
+      if (
+        !message.files.length &&
+        !projectAttachments.length &&
+        !conversationReferences.length &&
+        !inlineRefs.length &&
+        !sidecar?.conversationQuotes?.length
+      ) {
+        const confirmed = await checkContinuation(message.text);
+        if (confirmed === null) return Promise.reject(new Error("已取消追问"));
+        const token = await chooseRoute(confirmed);
+        if (token === null) return Promise.reject(new Error("已取消选择"));
+        return submitThreadMessage({ ...message, text: confirmed }, token);
+      }
       await submitThreadMessage(message);
     },
     [
+      checkContinuation,
+      chooseRoute,
+      sidecar,
       abortVoiceInput,
       canCreateRuns,
       handleCompactCommand,
@@ -3033,6 +3045,8 @@ export function InputBox({
           </div>
         </div>
       )}
+      {continuationDialog}
+      {routeDialog}
       <PromptInput
         className={cn(
           "bg-background/85 relative z-10 rounded-2xl backdrop-blur-sm transition-all duration-300 ease-out *:data-[slot='input-group']:rounded-2xl",

@@ -23,7 +23,7 @@ test("renaming a thread updates the sidebar, header, and document title", async 
   await expect(page.getByText(ORIGINAL_TITLE).first()).toBeVisible({
     timeout: 15_000,
   });
-  await expect(page).toHaveTitle(`${ORIGINAL_TITLE} - DeerFlow`);
+  await expect(page).toHaveTitle(`${ORIGINAL_TITLE} - SinopharmClaw`);
 
   const threadItem = page
     .locator(
@@ -41,14 +41,14 @@ test("renaming a thread updates the sidebar, header, and document title", async 
   await expect(dialog).toBeHidden();
   await expect(threadItem).toContainText(RENAMED_TITLE);
   await expect(page.locator("header").getByText(RENAMED_TITLE)).toBeVisible();
-  await expect(page).toHaveTitle(`${RENAMED_TITLE} - DeerFlow`);
+  await expect(page).toHaveTitle(`${RENAMED_TITLE} - SinopharmClaw`);
 
   await page.reload();
   await expect(threadItem).toContainText(RENAMED_TITLE);
   await expect(page.locator("header").getByText(RENAMED_TITLE)).toBeVisible({
     timeout: 15_000,
   });
-  await expect(page).toHaveTitle(`${RENAMED_TITLE} - DeerFlow`);
+  await expect(page).toHaveTitle(`${RENAMED_TITLE} - SinopharmClaw`);
 });
 
 test("a stale metadata response cannot restore the old title after rename", async ({
@@ -161,7 +161,7 @@ test("a stale metadata response cannot restore the old title after rename", asyn
   await expect(dialog).toBeHidden();
   await expect(threadItem).toContainText(RENAMED_TITLE);
   await expect(page.locator("header").getByText(RENAMED_TITLE)).toBeVisible();
-  await expect(page).toHaveTitle(`${RENAMED_TITLE} - DeerFlow`);
+  await expect(page).toHaveTitle(`${RENAMED_TITLE} - SinopharmClaw`);
 
   releaseStaleMetadataResponse();
   await staleMetadataResponseCompleted;
@@ -176,7 +176,7 @@ test("a stale metadata response cannot restore the old title after rename", asyn
   // 头衔必须保持重新命名，而不依赖于回溯器来修复。
   await expect(threadItem).toContainText(RENAMED_TITLE);
   await expect(page.locator("header").getByText(RENAMED_TITLE)).toBeVisible();
-  await expect(page).toHaveTitle(`${RENAMED_TITLE} - DeerFlow`);
+  await expect(page).toHaveTitle(`${RENAMED_TITLE} - SinopharmClaw`);
 
   await freshMetadataRequestStarted;
   releaseFreshMetadataResponse();
@@ -184,5 +184,5 @@ test("a stale metadata response cannot restore the old title after rename", asyn
 
   await expect(threadItem).toContainText(RENAMED_TITLE);
   await expect(page.locator("header").getByText(RENAMED_TITLE)).toBeVisible();
-  await expect(page).toHaveTitle(`${RENAMED_TITLE} - DeerFlow`);
+  await expect(page).toHaveTitle(`${RENAMED_TITLE} - SinopharmClaw`);
 });

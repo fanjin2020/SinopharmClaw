@@ -1,4 +1,4 @@
-"""调度中心。标注、审核、离线训练、启用四步独立进行，定时训练不会自行上线。"""
+"""调度中心。标注、审核、离线训练、启用四步独立进行，自动切换需由管理员另行开启并通过原有回归和旁路检查。"""
 
 import asyncio
 import hashlib
@@ -36,6 +36,10 @@ class Policy(Strict):
     auto_compose: bool = False
     auto_evaluate: bool = False
     auto_rollback: bool = False
+    collect_signals: bool = False
+    chat_choices: bool = True
+    train_gated: bool = False
+    auto_release: bool = False
     history_limit: int = Field(12, ge=0, le=500)
     history_hours: int = Field(6, ge=1, le=168)
 
@@ -68,6 +72,10 @@ async def policy(db):
 
 
 async def change_policy(db, settings, active, revision):
+    if settings.train_gated and not (settings.router_v3 and settings.auto_skills):
+        raise ValueError("训练 BGE 候选需同时启用第三版和自动技能。")
+    if settings.auto_release and not all((settings.enabled, settings.router_v3, settings.auto_skills, settings.scheduled, settings.train_gated, settings.auto_evaluate, settings.auto_rollback)):
+        raise ValueError("自动切换需同时启用调度、第三版、自动技能、门控投影、定时训练、自动回归及回滚。")
     values = dict(settings=settings.model_dump(), active=active, revision=revision + 1, schedule_user=operator.get() if settings.scheduled or settings.auto_rollback else "")
     if revision:
         update = options.update().where(options.c.id == 1, options.c.revision == revision)
@@ -236,6 +244,10 @@ def evaluate(rows, agents, model, cfg):
     errors = Counter()
     for row in checks:
         result = engine.route(row["question"], agents, model=model, threshold=cfg.threshold, margin=cfg.margin)
+        if (model or {}).get("gated") and cfg.auto_skills and not any(k in row["question"] for a in agents for k in a.joints):
+            from app.enterprise.router_v3 import ranker
+
+            result = ranker.refine(result, agents, row["question"], model["gated"], cfg)
         state = CONTROL_STATES.get(row.get("intent"))
         if state:
             correct += int(result.state == state and not result.agent and not result.tasks)
@@ -264,7 +276,11 @@ def build(rows, agents, cfg, hard_negatives=None):
         from app.enterprise.router_v3 import calibrator
 
         model.update(semantic=True, calibration=calibrator.fit(routes, agents, cfg))
-    legacy = {**model, "schema": 1, "network": {}}
+        if cfg.train_gated:
+            from app.enterprise.router_v3 import ranker
+
+            model["gated"], details = ranker.freeze(agents, rows)
+    legacy = {**model, "schema": 1, "network": {}, "gated": None}
     model_bytes = len(json.dumps(model, ensure_ascii=False, separators=(",", ":")).encode())
     if model_bytes > 100 * 1024 * 1024:
         raise ValueError("模型超过 100 MiB，请精简样本或减少重复业务类别")
@@ -285,12 +301,22 @@ def build(rows, agents, cfg, hard_negatives=None):
         validation=evaluate(rows, agents, model, cfg),
         baseline=evaluate(rows, agents, None, cfg),
     )
+    if "gated" in model:
+        brief.update(algorithm="SC-Router BGE", projection=details)
     return model, brief
 
 
 async def train(agents, *, automatic=False):
+    from app.enterprise.router_v3 import ranker
+
+    from . import learning
+
+    gated = False
+    update_count = 0
+    used = set()
     async with database.require_session_factory()() as db:
-        cfg, active, _ = await policy(db)
+        cfg, active, revision = await policy(db)
+        gated = cfg.router_v3 and cfg.train_gated
         hard = {}
         if cfg.router_v3:
             from app.enterprise.router_v3 import trainer_pipeline
@@ -298,18 +324,34 @@ async def train(agents, *, automatic=False):
             pairs = await trainer_pipeline.pairs(db, agents)
             hard = trainer_pipeline.confusion(pairs)
         rows = [r for r in (await db.execute(sa.select(samples).where(samples.c.approved.is_(True)).order_by(samples.c.id).limit(10001))).mappings() if checked(r, agents)]
+        if gated:
+            rows = await learning.grouped(db, rows)
+            stamp = learning.snapshot(rows, pairs, agents)
     if cfg.router_v3:
         # 错题只在审核通过后按问法分组留出。普通样本仍可用于冷启动。
         held = {r["sample_id"] for r in pairs if trainer_pipeline.held_out(r["prompt_messages"][0]["content"])}
         for row in rows:
             validate_question(row["question"])
-        rows = [r for r in rows if r["id"] not in held]
+        if gated:
+            rows = learning.curated(rows, agents, held)
+            eligible_ids = {r["id"] for r in rows if not r["validation"]}
+            hard = trainer_pipeline.confusion([p for p in pairs if p["sample_id"] in eligible_ids])
+        else:
+            rows = [r for r in rows if r["id"] not in held]
     if automatic and not (cfg.scheduled and rows and any(not r["validation"] for r in rows)):
         return
+    if gated:
+        async with database.require_session_factory()() as db:
+            update_count, used = await learning.incremental(db, rows, pairs)
+            if automatic and (max(update_count, len(used)) < 10 or await db.scalar(sa.select(models.c.id).where(models.c.status == "shadow"))):
+                return
+        encoder = await asyncio.to_thread(ranker.encoder_stamp)
     directory = sorted((a.id, a.app, a.name, a.description, sorted(a.skills.items()), a.sources, a.joints) for a in agents)
     fingerprint = digest(
         ["dispatch-review-1", network.ALGORITHM, cfg.router_v3, hard, sorted(held) if cfg.router_v3 else [], [(r["id"], r["revision"]) for r in rows], cfg.threshold, cfg.margin, directory, engine.EXAMPLES, engine.SKILL_HINTS]
     )
+    if gated:
+        fingerprint = digest([fingerprint, ranker.VERSION, stamp, encoder])
     async with database.require_session_factory()() as db:
         existing = (await db.execute(sa.select(models.c.id, models.c.parent_id, models.c.status).where(models.c.fingerprint == fingerprint))).first()
         if existing:
@@ -323,7 +365,19 @@ async def train(agents, *, automatic=False):
     weights, brief = await asyncio.to_thread(build, rows, agents, cfg, hard)
     key = str(uuid4())
     async with database.require_session_factory().begin() as db:
-        await db.execute(models.insert().values(id=key, parent_id=active, engine_type="sc_router_2_5" if cfg.router_v3 else "sc_router_2", weights=weights, summary=brief, fingerprint=fingerprint))
+        if gated:
+            from deerflow.persistence.intelligence_router import dpo_pairs
+
+            if (await policy(db))[2] != revision or weights["gated"]["encoder"] != encoder or await learning.current_snapshot(db, agents) != stamp:
+                raise HTTPException(409, "训练期间策略、样本或编码器发生变化，未保存候选。")
+            weights.update(snapshot=stamp, reviewed=learning.identities(rows))
+            brief.update(automatic=automatic, increment=update_count, pair_count=len(used))
+            # 仅本次实际重放过且审批仍有效的错派对可标为已使用。
+            used_ids = [pair["id"] for pair in pairs if pair["sample_id"] in used and trainer_pipeline.confusion([pair])]
+            if used_ids:
+                await db.execute(dpo_pairs.update().where(dpo_pairs.c.id.in_(used_ids), dpo_pairs.c.approved, dpo_pairs.c.used_in_model_id == "").values(used_in_model_id=key))
+        engine_type = "sc_router_bge" if gated else "sc_router_2_5" if cfg.router_v3 else "sc_router_2"
+        await db.execute(models.insert().values(id=key, parent_id=active, engine_type=engine_type, weights=weights, summary=brief, fingerprint=fingerprint))
         await audit(db, "训练调度模型", key, 数量=brief["size"], 定时=automatic)
     return dict(id=key, summary=brief)
 
@@ -393,7 +447,21 @@ async def dashboard(agents):
             .mappings()
             .all()
         )
-    return dict(agents=[dict(id=a.id, app=a.app, name=a.name, description=a.description, skills=a.skills) for a in agents], settings=cfg.model_dump(), active=active, revision=revision, versions=versions, samples=examples, events=recent)
+        from .behavior import summary
+
+        signals = await summary(db, agents) if cfg.collect_signals else {}
+        reviews = signals.pop("review", {})
+        recent = [dict(item, signal=reviews.get(item["id"], "")) for item in recent]
+    return dict(
+        behavior=signals,
+        agents=[dict(id=a.id, app=a.app, name=a.name, description=a.description, skills=a.skills) for a in agents],
+        settings=cfg.model_dump(),
+        active=active,
+        revision=revision,
+        versions=versions,
+        samples=examples,
+        events=recent,
+    )
 
 
 async def scheduled_training():
@@ -408,7 +476,7 @@ async def scheduled_training():
         if not cfg.scheduled or not cfg.enabled:
             return
         last = await db.scalar(sa.select(sa.func.max(models.c.created_at)))
-        if last and last.replace(tzinfo=UTC) > datetime.now(UTC) - timedelta(days=1):
+        if not cfg.train_gated and last and last.replace(tzinfo=UTC) > datetime.now(UTC) - timedelta(days=1):
             return
         uid = await db.scalar(sa.select(options.c.schedule_user).where(options.c.id == 1))
         user = await db.get(UserRow, uid) if uid else None
@@ -424,15 +492,29 @@ async def scheduled_training():
             # 后台只能核验既有成功证据，真实标准用例由管理员主动发起。
             await evolve(agents, allow_cases=False)
         result = await train(agents, automatic=True)
-        if result and cfg.router_v3 and cfg.auto_evaluate and cfg.auto_skills:
+        if cfg.router_v3 and cfg.auto_evaluate and cfg.auto_skills and (result or cfg.train_gated):
             from app.enterprise.router_v3 import rollout
 
             async with database.require_session_factory()() as db:
-                candidate = await rollout.model(db, result["id"])
+                # 训练已入库但回归被中断时，只恢复同一基线的自动候选，不重复训练或接管手动候选。
+                if not result:
+                    from .learning import current_snapshot
+
+                    _, active, _ = await policy(db)
+                    candidate = (
+                        (await db.execute(sa.select(models).where(models.c.status == "candidate", models.c.parent_id == active, models.c.engine_type == "sc_router_bge").order_by(models.c.created_at.desc()).limit(1))).mappings().first()
+                    )
+                    if not candidate or not candidate["summary"].get("automatic") or candidate["summary"].get("release_paused") or candidate["weights"].get("snapshot") != await current_snapshot(db, agents):
+                        return
+                    result = {"id": candidate["id"], "resumed": True}
+                else:
+                    candidate = await rollout.model(db, result["id"])
                 old = await rollout.latest(db, result["id"])
                 signature, *_ = await rollout.evidence(db, agents, cfg)
             if candidate["status"] == "candidate" and (not old or old["report_json"].get("signature") != signature):
                 result["evaluation"] = await rollout.evaluate(result["id"], agents)
+            elif result.get("resumed"):
+                return
         return result
     finally:
         operator.reset(token)
@@ -475,18 +557,38 @@ async def scheduled_guard():
         operator.reset(token)
 
 
+async def scheduled_release():
+    from .learning import release
+
+    return await release()
+
+
 async def watch():
-    """每分钟检查上线保护，每小时检查是否需要训练。定时任务不能自行发布。"""
+    """每分钟检查回滚，每小时分别尝试训练和推进获批的自动切换。"""
     ticks = 0
     while True:
         await asyncio.sleep(60)
         ticks += 1
+        try:
+            from .learning import expire_cards
+
+            async with database.require_session_factory().begin() as db:
+                await expire_cards(db)
+        except Exception as exc:
+            logging.getLogger(__name__).warning("候选清理未完成，类型=%s", type(exc).__name__)
         try:
             await scheduled_guard()
         except Exception as exc:
             logging.getLogger(__name__).warning("上线保护未完成，类型=%s", type(exc).__name__)
         if ticks % 60:
             continue
+        from .learning import clean_expired
+
+        for job in (clean_expired, scheduled_release):
+            try:
+                await job()
+            except Exception as exc:
+                logging.getLogger(__name__).warning("调度维护任务 %s 未完成，类型=%s", job.__name__, type(exc).__name__)
         try:
             await scheduled_training()
         except Exception as exc:

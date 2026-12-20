@@ -75,7 +75,11 @@ async def select(text, agents, cfg, weights=None, *, previous=None, locked="", a
                 return apply(choice, validate(anchor, agents, executable=True), agents, 1.0, "anchor")
             except ValueError:
                 pass
-        if cfg.local_planner and calibrator.use_slm(choice, text, previous, (weights or {}).get("calibration")):
+        if (weights or {}).get("gated"):
+            from .ranker import refine
+
+            choice = await asyncio.to_thread(refine, choice, agents, text, weights["gated"], cfg, previous)
+        if choice.routing_tier != "bge" and cfg.local_planner and calibrator.use_slm(choice, text, previous, (weights or {}).get("calibration")):
             try:
                 priority = [c["id"] for c in choice.candidates] + [item["agent"] for item in choice.tasks]
                 if previous:

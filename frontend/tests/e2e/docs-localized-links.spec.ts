@@ -6,7 +6,9 @@ test.describe("Localized documentation links", () => {
   }) => {
     await page.goto("/en/docs/introduction/core-concepts");
 
-    const card = page.locator("a.nextra-card", { hasText: "Why DeerFlow" });
+    const card = page.locator("a.nextra-card", {
+      hasText: "Why SinopharmClaw",
+    });
     await expect(card).toHaveAttribute(
       "href",
       "/en/docs/introduction/why-deerflow",
@@ -14,7 +16,7 @@ test.describe("Localized documentation links", () => {
 
     await card.click();
     await expect(page).toHaveURL(/\/en\/docs\/introduction\/why-deerflow$/);
-    await expect(page.locator("main h1")).toContainText("Why DeerFlow");
+    await expect(page.locator("main h1")).toContainText("Why SinopharmClaw");
   });
 
   test("keeps Chinese card navigation in the Chinese docs", async ({
@@ -55,7 +57,9 @@ test.describe("Localized documentation links", () => {
   test("localizes Chinese Markdown links in quick start", async ({ page }) => {
     await page.goto("/zh/docs/application/quick-start");
 
-    const link = page.locator("main p").getByRole("link", { name: "配置" });
+    const link = page
+      .locator("main p")
+      .getByRole("link", { name: "人力数据源与统计报表", exact: true });
     await expect(link).toHaveCount(1);
     await expect(link).toHaveAttribute(
       "href",
@@ -64,7 +68,7 @@ test.describe("Localized documentation links", () => {
 
     await link.click();
     await expect(page).toHaveURL(/\/zh\/docs\/application\/configuration$/);
-    await expect(page.locator("main h1")).toContainText("配置");
+    await expect(page.locator("main h1")).toContainText("人力数据源与统计报表");
   });
 
   test("excludes non-documentation app routes from the docs navigation", async ({

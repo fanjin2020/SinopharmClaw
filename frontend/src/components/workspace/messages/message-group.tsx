@@ -70,6 +70,7 @@ interface MessageGroupProps {
   deferBrowserPreviews?: boolean;
   tokenDebugSteps?: TokenDebugStep[];
   showTokenDebugSummaries?: boolean;
+  showToolDetails?: boolean;
   threadId?: string;
   toolArtifacts?: ArtifactEntry[];
 }
@@ -82,6 +83,7 @@ function MessageGroupComponent({
   deferBrowserPreviews = false,
   tokenDebugSteps = [],
   showTokenDebugSummaries = false,
+  showToolDetails = false,
   threadId,
   toolArtifacts,
 }: MessageGroupProps) {
@@ -300,7 +302,7 @@ function MessageGroupComponent({
         isLast={options?.isLast}
         isLoading={isLoading}
         deferBrowserPreview={deferBrowserPreviews}
-        showDetails={showTokenDebugSummaries}
+        showDetails={showToolDetails}
         tokenDebugStep={
           debugStep && !debugStep.sharedAttribution ? debugStep : undefined
         }
@@ -550,6 +552,7 @@ function areMessageGroupPropsEqual(
       Boolean(next.deferBrowserPreviews) &&
     Boolean(previous.showTokenDebugSummaries) ===
       Boolean(next.showTokenDebugSummaries) &&
+    Boolean(previous.showToolDetails) === Boolean(next.showToolDetails) &&
     previous.threadId === next.threadId &&
     sameReferences(previous.messages, next.messages) &&
     sameReferences(previous.toolArtifacts, next.toolArtifacts) &&

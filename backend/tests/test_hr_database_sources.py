@@ -202,6 +202,7 @@ async def hr_data(tmp_path, monkeypatch):
     monkeypatch.setattr(database, "get_session_factory", lambda: sessions)
     from deerflow.persistence.agents.model import AgentRow
     from deerflow.persistence.applications import TABLES, app_users
+    from deerflow.persistence.evolution import TABLES as learning_tables
     from deerflow.persistence.governance import TABLES as controls
     from deerflow.persistence.intelligence import TABLES as intelligence
     from deerflow.persistence.intelligence_router import TABLES as dispatch_tables
@@ -212,6 +213,7 @@ async def hr_data(tmp_path, monkeypatch):
     tables = [
         *controls,
         *intelligence,
+        *learning_tables,
         *dispatch_tables,
         *TABLES,
         role_apps,

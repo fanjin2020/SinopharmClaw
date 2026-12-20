@@ -63,7 +63,7 @@ export type OrganizationSourceField = z.infer<typeof sourceFieldSchema>;
 export type OrganizationRecord = z.infer<typeof recordSchema>;
 export type OrganizationRecordInput = Record<string, string | null>;
 
-async function requestOrganization(path: string, init?: RequestInit) {
+export async function requestOrganization(path: string, init?: RequestInit) {
   const response = await fetch(
     `${getBackendBaseURL()}/api/v1/admin/organization${path}`,
     init,

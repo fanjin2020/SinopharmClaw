@@ -30,6 +30,11 @@ Every code change must keep docs accurate and current: update `README.md` for
 user-facing behavior and the relevant `AGENTS.md` for development changes.
 `CLAUDE.md` imports `AGENTS.md`; do not edit the shim.
 
+### 测试隔离与连接状态
+
+- 测试收集前默认关闭 dotenv 自动发现，读取测试配置的用例仅在临时目录内显式启用。新增进程测试需核对工作目录、运行目录和测试库。
+- 地址审批变更与受影响来源的版本更新、验证记录清理必须一起提交。按先来源、后验证记录的顺序写入，外部连接期间不持有来源行锁。回归执行 `test_application_database_browser.py` 和 `test_env_file.py`。
+
 ### 账号授权与数据库智能体
 
 - 账号同时具备应用成员资格和该应用的角色才能查数据。角色管理独占资源授权，连接和字段字典不提供来源角色。回归执行 test_console_access.py，覆盖公司继承、分级管理员、跨应用拒绝、智能体维护与用量聚合。
@@ -159,3 +164,15 @@ Jina logging tests use dummy keys; the Jina redirect regression runs offline via
 `dispatching/composition.py` 按当前调用人逐步验证来源和成员关系，`deerflow/tools/skill_plan.py` 仅承接已绑定的只读步骤。组合历史由 `result_scope.py` 逐一检查。调度日志不记录问题原文，控制样本不绑定业务目标。调整路由、授权、样本或自动回滚时，补跑 `tests/test_dispatch_improvements.py` 和 `tests/test_router_v3.py`，同时检查 `0066_dispatch_review` 的迁移及回退。
 
 调度算法、训练管理和会话选择位于 `app/gateway/dispatching/`。调度必须先核对当前应用与角色，再使用智能体所有者的启用技能目录。运行结果通过受信读取器传递，禁止将客户端上下文字段用作授权。修改后运行 `tests/test_light_router.py`、`tests/test_gateway_services.py` 和 `tests/test_hr_routing.py`。
+
+### 2026-12-18 数据学习与技能交付
+
+调度实验在 `app/enterprise/router_v3/experimental.py`。只有已获授权的目录才能参与比较，正式请求不能直接启用实验权重。`applications/learning_jobs.py` 以版本、选择和操作人隔离批次。`skill_studio/parallel.py` 在读取前和交付前复核两侧授权。修改这些路径请运行 `tests/test_evolution.py` 及原有工坊、调度、组织回归。
+
+### 2026-12-20 离线验收与学习
+
+复核调度、画像及工坊确认时，运行 `tests/test_review_learning.py`、`tests/test_review_delivery.py` 与原路径的回归用例。调度实验仅使用当前可见目录和已审核样本。同会话、同模板的关联题目不跨训练和盲测。新表依赖 `0072_review`。
+
+### 2026-12-20 调度与确认集成
+
+系统管理员主动开启行为采集和门控训练。采集不得直接生成已审样本，审批、评估、旁路、切换分别核验。候选读取本地编码器，实验路径不准覆盖正式路径。运行 `tests/test_local_dispatch_integration.py`，真实模型另设 `SC_TEST_LOCAL_BGE=1`。五库矩阵默认仅编译，真实读取需经管理接口。

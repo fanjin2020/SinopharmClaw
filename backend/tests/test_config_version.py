@@ -657,6 +657,9 @@ def _run_config_upgrade_in_checkout(checkout: Path, **env_overrides: str):
     shutil.copy2(repo_root / "config.example.yaml", checkout / "config.example.yaml")
 
     env = {key: value for key, value in os.environ.items() if key not in {"DEER_FLOW_CONFIG_PATH", "DEER_FLOW_PROJECT_ROOT", "DEER_FLOW_ENV_FILE"}}
+    # 仅在临时副本显式提供测试配置时，恢复子进程的 dotenv 解析。
+    if (checkout / ".env").is_file() or "DEER_FLOW_ENV_FILE" in env_overrides:
+        env.pop("PYTHON_DOTENV_DISABLED", None)
     env["UV_PROJECT"] = str(repo_root / "backend")
     env.update(env_overrides)
     return subprocess.run(

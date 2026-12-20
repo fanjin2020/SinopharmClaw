@@ -64,11 +64,15 @@ export const failures: Record<string, string> = {
   BAD_DAG: "计划异常",
 };
 export const tierName = (name?: string) =>
-  name === "stage2_slm"
-    ? "本机小模型"
-    : name === "anchor"
-      ? "已核验锚点"
-      : "轻量分类";
+  name === "bge"
+    ? "BGE 候选"
+    : name === "selection"
+      ? "本人确认"
+      : name === "stage2_slm"
+        ? "本机小模型"
+        : name === "anchor"
+          ? "已核验锚点"
+          : "轻量分类";
 
 export function ReleaseGate({
   version: v,

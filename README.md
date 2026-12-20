@@ -1,5 +1,11 @@
 # SinopharmClaw
 
+**2026-12-20 本地集成**　[调度、聊天确认及画像性能测试](docs/sc-dispatch-integration-20261220.md)。当前迁移头为 `0073_dispatch_learning`。行为采集、本地 BGE 训练和自动切换默认关闭。模拟评估不改变生效版本。
+
+**2026-12-20 本地修订**　[智能调度、智能学习与技能工坊逐项方案](docs/sc-review-revision-20261220.md)。新功能涉及迁移 `0072_review`。替换环境前请核对数据库版本。本次调度试验默认不参与正式回答。
+
+**2026-12-18 试点升级**　[调度诊断与离线评估](frontend/src/content/zh/application/intelligent-dispatch.mdx) · [结构学习、依赖与部门映射](frontend/src/content/zh/application/business-metrics.mdx) · [技能创作、多期分析和跨应用对比](frontend/src/content/zh/application/skill-studio.mdx)。安装前备份数据库，该批次的迁移为 `0071_evolution`。实验模型不会自动替换生产调度。
+
 **业务技能工坊**　应用指标投影、规则卡片、试跑、共享审批、按授权调用及报告导出详见[配置与验收](docs/skill-studio-20261217.md)。
 
 > 2026-12-14 更新后端依赖时请按[持续集成复核](docs/enterprise-remediation-20261214.md#持续集成复核)同步锁文件并验证 JSON 兼容包。现有账号、公司授权和数据库版本保持不变。
@@ -87,9 +93,16 @@ make dev
 
 `make dev` 启动网关、前端及统一代理。运行前需要在 `config.yaml` 里配置可用模型。安装、环境变量和各运行方式见[安装说明](Install.md)。
 
+运行后端测试时请使用独立的工作副本、运行目录和测试数据库。测试默认不向上查找 `.env`。需要指定测试配置时，可用 `DEER_FLOW_ENV_FILE` 指向独立的测试文件。已经导出的进程变量仍然有效，启动前请确认它们指向测试环境。
+
 <a id="configuration"></a>
 
 ## 账号、智能体和存储
+
+- 新开智能体会话时优先使用有效的会话或账号模型，其次使用智能体默认模型，最后才使用列表第一项。自动选择不会写入账号偏好。
+- 工作台隐藏 Token 用量。系统管理员在服务端允许用量功能并启用逐步调试时，可以展开当前对话的工具详情。数据访问仍由网关校验。
+- [智能学习训练与验收手册](frontend/public/handbook/SinopharmClaw-learning-review-zh.md)以人工成本表演练从选列到试算发布的全过程。已有来源点「字段管理」继续审核草稿。字段字典和智能学习共用选择，采纳后仍需单独确认发布范围。
+- 在「管理后台 → 应用管理 → 数据源管理」按应用、主机和端口审批连接。验证后点「浏览并选表」即可查找并勾选表与视图，点「保存选择」后再学习结构。授权变更会清除受影响连接的验证记录，请刷新列表后重新验证。
 
 - 在 `config.yaml` 里配置模型、认证、工具和沙箱。可从 [config.example.yaml](config.example.yaml) 查字段与示例。
 - 上传 Skill 时，系统先检查安装包，再提交完整内容供模型审核。部署时可在 `skill_evolution.moderation_model_overrides` 配置审核专用的模型参数。审核异常会显示在安装结果中。
@@ -101,15 +114,19 @@ make dev
 
 ## 组织架构
 
-管理员在「管理后台 → 组织架构」按层展开公司和部门，在「公司管理」或「部门管理」执行新增、查询、查看、修改和删除。详情按来源字段字典展示公司 29 个字段和部门 28 个字段。字段较多时可在弹窗内滚动，底部操作按钮始终可见。批量维护可通过「批量导入组织」或 `POST /api/v1/admin/organization/import` 完成。
+系统管理员在「管理后台 → 系统组织管理 → 组织架构」按层展开部门树，在「公司管理」或「部门管理」执行新增、查询、查看、修改和删除。详情按来源字段字典展示公司 29 个字段和部门 28 个字段。字段较多时可在弹窗内滚动，底部操作按钮始终可见。批量维护可通过「批量导入组织」或 `POST /api/v1/admin/organization/import` 完成。
 
 组织树接口 `GET /api/v1/admin/organization/units` 支持 `parent_id`、`offset` 和 `limit`。名录接口 `GET /api/v1/admin/organization/directory` 按 `kind` 选择公司或部门，支持搜索参数 `q` 和分页。部门名录也可按所属公司名称或编码搜索。
 
 维护页面通过 `GET /api/v1/admin/organization/fields/{kind}` 获取字段定义，通过 `/api/v1/admin/organization/records/{kind}` 管理单条记录。既有记录的来源标识固定，上级调整会校验归属和循环关系。删除前会检查下级和其他引用。浏览器写入使用现有管理员会话及 CSRF 请求头。
 
-人员信息与任职记录写入系统库的 `personnel_records` 表。表保留人员字典的 26 个来源字段，通过组织 ID 关联公司和部门。`psncode` 标识同一员工，配合生效日期查询多条任职变动记录。
+「员工管理」使用独立的 `employees` 表。系统管理员可在 `/workspace/admin/employees` 按部门筛选、查询、查看、新增、修改或删除档案。工号是全局唯一的文本，姓名、公司 ID 和部门 ID 必填，岗位、手机号和邮箱选填。选中有效部门后自动带出所属法人。公司、部门使用系统内的组织节点 ID，名称和编码在查询时关联显示。首次建表不导入人员。
 
-账号的公司数据范围存入 `organization_user_grants`，以账号 ID 和公司组织 ID 关联。`include_descendants` 为真时包含本公司及下级公司，为假时限定本公司。每家公司的数据范围包含该公司直属部门的记录。
+员工管理接口位于 `/api/v1/admin/organization` 下。`GET /employee-departments` 提供部门树和所属公司。`GET /employees` 支持 `q`、`company_id`、`department_id`、`offset` 和 `limit`。新增使用 `POST /employees`，详情和修改使用 `GET /employees/{id}`、`PUT /employees/{id}`。修改请求体和删除请求 `DELETE /employees/{id}?revision=…` 均须带上所读版本。档案的增删改不会创建账号、变更开户候选人或调整权限。
+
+人力系统的人员信息与任职记录写入系统库的 `personnel_records` 表。表保留人员字典的 26 个来源字段，通过组织 ID 关联公司和部门。`psncode` 标识同一员工，配合生效日期查询多条任职变动记录。
+
+账号的部门授权存入 `account_department_grants`，以账号 ID 和部门节点 ID 关联。`include_descendants` 为真时展开部门子树，为假时只授权该节点。开户选人仍查询人力系统的有效主职记录。
 
 使用人力查询时，管理员在「系统应用管理」绑定来源、成员和智能体，系统库可复用「能力中心」已保存的连接。系统按发起对话的账号核验公司权限。查询外部库时，缺失或重复的有效公司映射会中止本次查询。跨公司或集合存在同名、同码部门时，可在部门目录中确认后按 `department_unit_id` 定位。
 

@@ -106,6 +106,7 @@ test("系统管理员看到五组横向导航，只显示当前模块的二级�
     [enUS.administration.organization.title, ADMIN_PAGES.organization],
     [enUS.administration.directory.companies, ADMIN_PAGES.companies],
     [enUS.administration.directory.departments, ADMIN_PAGES.departments],
+    [enUS.administration.employees.title, ADMIN_PAGES.employees],
   ] as const) {
     expect(screen.getByRole("link", { name: label }).getAttribute("href")).toBe(
       route,
@@ -165,6 +166,9 @@ test("分级管理员只挂载用户、智能体和用量页面，不能通过�
   rs.mocked(usePathname).mockReturnValue(ADMIN_PAGES.audit);
   const view = render(<AdministrationLayout>Audit data</AdministrationLayout>);
   expect(screen.queryByText("Audit data")).toBeNull();
+  rs.mocked(usePathname).mockReturnValue(ADMIN_PAGES.employees);
+  view.rerender(<AdministrationLayout>Employee data</AdministrationLayout>);
+  expect(screen.queryByText("Employee data")).toBeNull();
   expect(screen.queryByRole("link", { name: nav.organization })).toBeNull();
   expect(screen.queryByRole("link", { name: nav.applications })).toBeNull();
   for (const path of [

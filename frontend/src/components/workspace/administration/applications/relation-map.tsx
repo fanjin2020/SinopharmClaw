@@ -1,9 +1,9 @@
 "use client";
 
 import { ArrowRight, CheckCircle2, TriangleAlert } from "lucide-react";
-import { useState } from "react";
 
 import type { Knowledge } from "@/core/organization/applications";
+import { displayName } from "@/core/organization/knowledge-review";
 
 // 展示与服务端相同的单向多对一公司路径。编辑中的缺口和歧义在发布前可见。
 function trace(draft: Knowledge, start: string) {
@@ -36,12 +36,13 @@ function trace(draft: Knowledge, start: string) {
 
 export function RelationMap({
   draft,
-  initial,
+  initial: start,
+  select,
 }: {
   draft: Knowledge;
   initial: string;
+  select: (name: string) => void;
 }) {
-  const [start, select] = useState(initial);
   const route = trace(draft, start);
   return (
     <section className="bg-muted/20 space-y-3 rounded-xl border p-4 text-sm">
@@ -49,13 +50,13 @@ export function RelationMap({
         <strong>公司权限路径</strong>
         <select
           aria-label="路径起点"
-          className="bg-background rounded-md border p-2"
+          className="bg-background max-w-full min-w-0 rounded-md border p-2"
           value={start}
           onChange={(e) => select(e.target.value)}
         >
           {Object.entries(draft.tables).map(([k, t]) => (
             <option key={k} value={k}>
-              {t.label} · {k}
+              {displayName(k, t.label)}
             </option>
           ))}
         </select>

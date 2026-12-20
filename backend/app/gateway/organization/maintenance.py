@@ -93,6 +93,8 @@ async def delete_record(repository: OrganizationCatalogRepository, kind: Organiz
                 raise OrganizationChangeError(404, "找不到该组织")
             if await catalog.has_dependents(unit_id):
                 raise OrganizationChangeError(409, "该组织还有下级或所属部门，请先处理这些组织")
+            if await catalog.has_employees(unit_id):
+                raise OrganizationChangeError(409, "该组织仍有员工档案，请先调整员工所属部门")
             await catalog.remove(kind, unit_id)
             await audit(catalog.session, "删除组织", unit_id, actor_id=actor_id, kind=kind)
     except IntegrityError:

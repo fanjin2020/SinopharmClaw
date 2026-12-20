@@ -19,11 +19,7 @@ REPRESENTATIVE_LIVE_NODE_IDS = (
 )
 
 
-# Windows上的A Python 子目录不能从被擦拭的环境中启动:没有 SystemRoot, `import asyncio` 死亡后 WinError )10106 (winsock
-# 提供方 init) ),Timfile无法解决一个没有 TEMP / TMP / USERPROFILE 的可用目录。
-# 这些基系统变量携带了凭据号，所以通过它们可以保持隔
-# 离合同(没有 API 键，没有真实的.env)完整地
-# 进行，同时让孩子开始 POSIX 的行为是不变的。
+# Windows 子进程的网络栈及临时文件依赖这些基础路径。只传递启动必需的变量，避免继承真实账号配置。
 _WINDOWS_BASE_ENV_VARS = (
     "SystemRoot",
     "windir",
@@ -86,6 +82,9 @@ def _collect_live_tests(
             "pytest",
             "-c",
             str(BACKEND_ROOT / "pyproject.toml"),
+            # 只收集本次复制的测试。避免遍历 Windows 公共临时目录时与其他进程清理短命文件发生竞态。
+            "--rootdir",
+            str(temp_repo / "backend"),
             "--collect-only",
             "-q",
             "-rs",

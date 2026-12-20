@@ -9,6 +9,7 @@ from runpy import run_path
 
 import pytest
 import yaml
+from support.compose import COMPOSE_COMMAND, requires_docker_compose
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCKER = ROOT / "docker"
@@ -56,16 +57,10 @@ def test_runtime_images_are_minimal_and_dood_is_opt_in():
     assert 'CMD ["node", "server.js"]' in frontend
 
 
+@requires_docker_compose
 def test_render_production_compose_with_and_without_kubernetes(tmp_path):
     # 仅在隔离目录中渲染配置，不连接容器守护进程，也不读取项目环境文件。
-    binary = shutil.which("docker-compose")
-    docker = shutil.which("docker")
-    if binary:
-        cli = [binary]
-    elif docker and subprocess.run([docker, "compose", "version"], capture_output=True, timeout=15).returncode == 0:
-        cli = [docker, "compose"]
-    else:
-        pytest.skip("当前环境缺少 Compose 命令行工具")
+    # 沿用仓库的版本检测，避免同时装有旧独立版时误用不支持 JSON 输出的命令。
     verify = run_path(str(ROOT / "deploy/verify_release.py"))["verify"]
     filenames = ["docker-compose.yaml", "docker-compose.production.yaml", "docker-compose.provisioner.yaml", "docker-compose.production.provisioner.yaml"]
     folder = tmp_path / "docker"
@@ -89,7 +84,7 @@ def test_render_production_compose_with_and_without_kubernetes(tmp_path):
 
     def render(names):
         flags = [arg for name in names for arg in ("-f", name)]
-        return subprocess.run([*cli, *flags, "config", "--format", "json"], cwd=folder, env=env, capture_output=True, timeout=30)
+        return subprocess.run([*COMPOSE_COMMAND, *flags, "config", "--format", "json"], cwd=folder, env=env, capture_output=True, timeout=30)
 
     result = render(filenames[:2])
     assert result.returncode == 0, result.stderr

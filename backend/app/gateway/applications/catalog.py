@@ -41,6 +41,41 @@ async def connection(row):
         yield conn, profile.db_schema
 
 
+def _key_metadata(inspector, name, schema):
+    """只有覆盖全表的单列约束或唯一索引，才能证明一次关联最多命中一行。"""
+    single = {}
+    composite = []
+
+    def add(columns, source):
+        if not columns or not all(isinstance(key, str) and key for key in columns):
+            return
+        if len(columns) == 1:
+            single.setdefault(columns[0], source)
+        elif list(columns) not in composite:
+            composite.append(list(columns))
+
+    add(inspector.get_pk_constraint(name, schema=schema).get("constrained_columns"), "主键")
+    try:
+        constraints = inspector.get_unique_constraints(name, schema=schema)
+    except NotImplementedError:
+        constraints = []
+    for item in constraints:
+        add(item.get("column_names"), "唯一约束")
+    try:
+        indexes = inspector.get_indexes(name, schema=schema)
+    except NotImplementedError:
+        indexes = []
+    for item in indexes:
+        options = item.get("dialect_options") or {}
+        # 带 WHERE 的局部索引、表达式索引、前缀索引均不能据此推断物理列唯一。
+        if not item.get("unique") or item.get("expressions") or item.get("where") is not None:
+            continue
+        if any(value is not None and key.endswith(("_where", "_length", "_filter_definition")) for key, value in options.items()):
+            continue
+        add(item.get("column_names"), "唯一索引")
+    return single, composite
+
+
 def _scan(conn, names, schema, previous, system):
     inspector = sa.inspect(conn)
     tables = {}
@@ -48,12 +83,7 @@ def _scan(conn, names, schema, previous, system):
     for name in sorted(names):
         # 名称用 SQLAlchemy 标识符处理，禁止将字段名或表名拼入 SQL 文本。
         columns = inspector.get_columns(name, schema=schema)
-        keys = inspector.get_pk_constraint(name, schema=schema).get("constrained_columns") or []
-        unique = {keys[0]} if len(keys) == 1 else set()
-        for item in inspector.get_unique_constraints(name, schema=schema):
-            cols = item.get("column_names", [])
-            if len(cols) == 1:
-                unique.add(cols[0])
+        unique, composite = _key_metadata(inspector, name, schema)
         if not columns:
             raise ValueError("未读取到业务字段，请检查表名和只读权限")
         old = previous.get("tables", {}).get(name, {})
@@ -73,11 +103,14 @@ def _scan(conn, names, schema, previous, system):
         scope = old.get("company_key", suggested)
         if scope not in fields:
             scope = ""
-        tables[name] = dict(fields=fields, enabled=old.get("enabled", False), label=old.get("label", name), company_key=scope, mode=old.get("mode", "code" if "code" in scope else "id"))
+        tables[name] = dict(fields=fields, keys=unique, composite_keys=composite, enabled=old.get("enabled", False), label=old.get("label", name), company_key=scope, mode=old.get("mode", "code" if "code" in scope else "id"))
         for fk in inspector.get_foreign_keys(name, schema=schema):
             target = fk["referred_table"]
             if target in names and fk.get("referred_schema") in (None, schema) and len(fk["constrained_columns"]) == 1:
                 links.add((name, fk["constrained_columns"][0], target, fk["referred_columns"][0]))
+        for prop in ("dept_key", "dept_map"):
+            if prop in old:
+                tables[name][prop] = old[prop]
     observed = set(links)
     previous_kind = {_edges(r): r.get("origin", "manual") for r in previous.get("relations", [])}
     prior = {_edges(r): r["enabled"] for r in previous.get("relations", [])}
@@ -95,14 +128,37 @@ def _scan(conn, names, schema, previous, system):
     for a, x, b, y in sorted(links | prior.keys()):
         if x not in tables.get(a, {}).get("fields", {}) or not tables.get(b, {}).get("fields", {}).get(y, {}).get("unique"):
             continue
+        if a == b or tables[a]["fields"][x]["numeric"] != tables[b]["fields"][y]["numeric"]:
+            continue
         edge = (a, x, b, y)
         if previous_kind.get(edge) == "foreign" and edge not in observed:
             continue
         origin = "foreign" if edge in observed else ("suggested" if edge in links else "manual")
         rel.append(dict(left=a, column=x, right=b, target=y, origin=origin, enabled=prior.get(edge, False)))
+    route_names = {_edges(e): e["route"] for e in previous.get("relations", []) if e.get("route")}
+    for edge in rel:
+        if _edges(edge) in route_names:
+            edge["route"] = route_names[_edges(edge)]
     # 增量扫描保留人工指标与历史口径。依赖失效的版本只存在草稿中，重新审核时逐项拦截。
     retained = {key: previous[key] for key in ("metrics", "editions", "saved_at") if key in previous}
     return dict(tables=tables, relations=rel, scanned_at=datetime.now(UTC).isoformat(), **retained)
+
+
+def restore_workspace(previous, current):
+    """增量扫描保留仍然存在且类型未改变的字段审核记录。"""
+    saved = (previous or {}).get("workspace")
+    if not saved:
+        return
+    tables = current["tables"]
+    decisions = {}
+    for name, marks in saved.get("decisions", {}).items():
+        before = previous["tables"].get(name, {}).get("fields", {})
+        after = tables.get(name, {}).get("fields", {})
+        kept = {k: v for k, v in marks.items() if k in before and k in after and before[k]["type"] == after[k]["type"]}
+        if kept:
+            decisions[name] = kept
+    table = saved["table"] if saved["table"] in tables else next(iter(tables), "")
+    current["workspace"] = dict(table=table, decisions=decisions)
 
 
 def _edges(r):
@@ -154,7 +210,7 @@ def verify_published(published, fresh):
         if name not in fresh["tables"]:
             continue
         fields = fresh["tables"][name]["fields"]
-        tables[name] = {**live, "fields": fields}
+        tables[name] = {**live, "fields": fields, "composite_keys": fresh["tables"][name].get("composite_keys", [])}
     observed = {_edges(r) for r in fresh["relations"] if r.get("origin") == "foreign"}
     relations = []
     for edge in published["relations"]:
@@ -182,33 +238,42 @@ def differences(previous, current):
 
 
 def compatible(published, fresh):
-    current = {_edges(r) for r in fresh.get("relations", []) if r.get("enabled")}
-    if any(r.get("enabled") and _edges(r) not in current for r in published.get("relations", [])):
-        return False
-    for name, t in published["tables"].items():
-        candidate = fresh["tables"].get(name, {})
-        if t.get("enabled") and any(candidate.get(k) != t.get(k) for k in ("company_key", "mode")):
-            return False
-        fields = fresh["tables"].get(name, {}).get("fields", {})
-        for key, old in t["fields"].items():
-            if key not in fields or any(fields[key][k] != old[k] for k in ("type", "unique")):
-                return False
-    return True
+    from .lineage import assess
+
+    effect = assess(published, fresh)
+    return effect is not None and not effect[0]
 
 
-def scope_path(tables, relations, start):
+def scope_path(tables, relations, start, route=""):
     """沿已确认的多对一关系递归找公司键，遇环、断链或多义路径均拒绝。"""
     path = []
     visited = set()
+    # 完整路径使用逐段名称。历史单段名称仍允许沿默认边继续，避免改变旧指标。
+    segments = route.split("→") if "→" in route else []
+    if segments and (any(not s.strip() for s in segments) or len(segments) >= len(tables)):
+        raise ValueError("组织路径有空段或超过允许的表数")
+    segments = [s.strip() for s in segments]
     name = start
     while name not in visited:
         visited.add(name)
-        table = tables[name]
-        if not table["enabled"]:
+        table = tables.get(name)
+        if not table or not table["enabled"]:
             raise ValueError("关联链中存在未启用的表")
-        if table["company_key"]:
+        if segments and len(path) == len(segments):
+            if not table.get("company_key"):
+                raise ValueError("命名路径终点必须配置公司键")
+            return name, path
+        if not segments and table["company_key"] and (not route or path):
             return name, path
         edges = [r for r in relations if r["left"] == name and r["enabled"]]
+        if segments:
+            if not path and any(e.get("route") == route for e in edges):
+                raise ValueError("旧路径名与多段路径冲突，请先重命名")
+            edges = [e for e in edges if e.get("route") == segments[len(path)]]
+        elif route and not path:
+            edges = [e for e in edges if e.get("route") == route]
+        elif len(edges) > 1:
+            edges = [e for e in edges if not e.get("route")]
         if len(edges) != 1:
             raise ValueError("请指定公司字段，或确认唯一一条通往公司字段的关联路径")
         path.append(edges[0])
@@ -230,11 +295,22 @@ def review(draft, body, *, publishing=True):
         key = change.get("company_key", "")
         mode = change.get("mode")
         table.pop("role_ids", None)
+        dept = change.get("dept_key", "")
+        mapping = change.get("dept_map", {})
+        if not isinstance(dept, str) or dept and (dept not in table["fields"] or not key or key == dept or mode != "code"):
+            raise ValueError("部门路径需要本表独立的公司编码和部门编码。")
+        if not isinstance(mapping, dict) or len(mapping) > 20000 or mapping and not dept or any(not isinstance(v, str) or not 1 <= len(v.strip()) <= 128 or not k or len(k) > 200 for k, v in mapping.items()):
+            raise ValueError("请核对部门编码映射。")
+        if dept:
+            table.update(dept_key=dept, dept_map=mapping)
+        else:
+            table.pop("dept_key", None)
+            table.pop("dept_map", None)
         if (key and key not in table["fields"]) or mode not in ("id", "code"):
             raise ValueError("公司过滤规则不完整")
         table.update(company_key=key, mode=mode, label=str(change.get("label", "")).strip()[:100], enabled=change.get("enabled") is True)
-        if table["enabled"] and not table["label"]:
-            raise ValueError("每张发布表必须确认名称")
+        if publishing and table["enabled"] and not table["label"]:
+            raise ValueError(f"请在字段字典中填写表 {name} 的业务名称")
         for col, field in table["fields"].items():
             item = change["fields"][col]
             if not isinstance(item, dict):
@@ -251,27 +327,49 @@ def review(draft, body, *, publishing=True):
             if calc not in ("自动", "记录数", "非空数", "去重数", "合计", "平均值", "分布", "最大值", "最小值") or field["time_key"] and field["time_key"] not in table["fields"]:
                 raise ValueError("请核对指标口径和时间字段")
             field["calculation"] = calc
-            if field["enabled"] and not field["label"]:
-                raise ValueError("请确认启用字段的业务含义")
+            if publishing and table["enabled"] and field["enabled"] and not field["label"]:
+                raise ValueError(f"请在字段字典补充 {name}.{col} 的业务含义")
+    if body.workspace is not None:
+        if body.workspace.table not in tables:
+            raise ValueError("当前审核的表已变化，请重新打开草稿")
+        for name, marks in body.workspace.decisions.items():
+            if name not in tables or not marks.keys() <= tables[name]["fields"].keys():
+                raise ValueError("审核记录中有未知字段，请重新打开草稿")
+            if any(value == "ignored" and tables[name]["fields"][key]["enabled"] for key, value in marks.items()):
+                raise ValueError("已忽略的字段不能同时启用，请恢复后再勾选")
+        data["workspace"] = body.workspace.model_dump()
     rel = []
     seen = set()
     for item in body.relations:
         a, x, b, y = _edges(item)
         if not all(isinstance(k, str) for k in (a, x, b, y)) or x not in tables.get(a, {}).get("fields", {}) or not tables.get(b, {}).get("fields", {}).get(y, {}).get("unique"):
             raise ValueError("关联必须指向已识别的单列唯一键")
+        if a == b:
+            raise ValueError("请关联不同的业务表，不能指向同一张表")
+        if tables[a]["fields"][x]["numeric"] != tables[b]["fields"][y]["numeric"]:
+            raise ValueError("关联字段与目标唯一键类型不匹配，请核对数值和文本类型")
         if (a, x, b, y) in seen:
             raise ValueError("该关联已存在")
         seen.add((a, x, b, y))
         origin = next((r.get("origin", "manual") for r in draft["relations"] if _edges(r) == (a, x, b, y)), "manual")
         rel.append(dict(left=a, column=x, right=b, target=y, origin=origin, enabled=item.get("enabled") is True))
+        route = item.get("route", "")
+        if not isinstance(route, str) or "→" in route or len(route) > 64 or (route and any(e["left"] == a and e.get("route") == route for e in rel[:-1])):
+            raise ValueError("同表路径名须唯一且不能含路径分隔符 →。")
+        if route:
+            rel[-1]["route"] = route
     data["relations"] = rel
-    active = False
-    for name, t in tables.items():
-        if t["enabled"] and publishing:
-            scope_path(tables, rel, name)
-            active |= any(f["enabled"] for f in t["fields"].values())
-    if not active and publishing:
-        raise ValueError("请至少发布一个字段")
+    if publishing:
+        enabled = [name for name, t in tables.items() if t["enabled"]]
+        if not enabled:
+            raise ValueError("请在字段字典启用业务表并勾选字段，采纳建议仅更新含义")
+        if not any(f["enabled"] for name in enabled for f in tables[name]["fields"].values()):
+            raise ValueError("请在字段字典勾选至少一个业务字段，保存草稿不会自动启用字段")
+        for name in enabled:
+            try:
+                scope_path(tables, rel, name)
+            except ValueError as exc:
+                raise ValueError(f"表 {name} 的公司过滤路径无效。{exc}") from None
     data.pop("editions", None)
     data.pop("saved_at", None)
     if publishing:

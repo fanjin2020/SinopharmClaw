@@ -2,12 +2,13 @@ import { throwGatewayApiError } from "@/core/api/errors";
 import { fetch } from "@/core/api/fetcher";
 import { getBackendBaseURL } from "@/core/config";
 
-async function send(path: string, body?: unknown) {
+async function send(path: string, body?: unknown, signal?: AbortSignal) {
   const result = await fetch(
     getBackendBaseURL() + "/api/v1/skill-studio" + path,
     {
       method: body === undefined ? "GET" : "POST",
       cache: "no-store",
+      ...(signal ? { signal } : {}),
       ...(body === undefined
         ? {}
         : {
@@ -20,8 +21,12 @@ async function send(path: string, body?: unknown) {
     await throwGatewayApiError(result, "操作失败，请检查授权、版本和数据源。");
   return result;
 }
-export async function api<T>(path: string, body?: unknown): Promise<T> {
-  return (await send(path, body)).json() as Promise<T>;
+export async function api<T>(
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
+  return (await send(path, body, signal)).json() as Promise<T>;
 }
 
 export async function download(
@@ -42,6 +47,13 @@ export async function download(
 
 export type Entry = { id: string; name: string };
 export type Ref = {
+  condition?: {
+    clause: string;
+    asset_id: string;
+    op: "gt" | "ge" | "lt" | "le";
+    threshold: string;
+    unit: string;
+  };
   dataset: string;
   document: string;
   edition: string;
@@ -58,13 +70,24 @@ export type Asset = Entry & {
   allow_export: boolean;
   person_key?: string;
   minimum_people: number;
+  require_balance?: boolean;
+  stale?: boolean;
+  source_id?: string;
+  metric?: string;
+  joint_id?: string;
   closed_through?: string;
 };
 export type Step = {
   asset_id: string;
   version: number;
   group: string;
-  chart: "bar" | "pie" | "table";
+  chart: "bar" | "pie" | "table" | "trend" | "diverging" | "stacked" | "dual";
+  ranking?: "" | "top" | "bottom";
+  distribution?: boolean;
+  diagnostics?: boolean;
+  limit?: number;
+  factor_asset?: string | null;
+  method?: "midpoint" | "lmdi";
 };
 export type Case = {
   month: string;
@@ -84,6 +107,8 @@ export type Version = Draft & {
   diff: { field: string; before: unknown; after: unknown }[];
 };
 export type Trial = {
+  end_month?: string;
+  comparison?: "" | "同比" | "环比";
   mode: "live" | "synthetic";
   month: string;
   companies: string[];
@@ -101,14 +126,35 @@ export type Cell = {
   value: string | null;
   state: string;
 };
+export type ChartSpec = {
+  kind: string;
+  title: string;
+  unit: string;
+  labels: string[];
+  series: { name: string; ids: string[]; values: string[] }[];
+};
 export type Result = {
+  charts?: ChartSpec[];
+  status?: string;
   cells: Cell[];
   proof: string;
   mode: string;
   companies: string[];
   export_allowed: boolean;
-  checks?: { month: string; passed: boolean; actual: string }[];
-  citations: { title: string; page: number | null }[];
+  checks?: {
+    month: string;
+    passed: boolean;
+    actual: string;
+    compared?: number;
+    matched?: number;
+    missing?: number;
+  }[];
+  citations: {
+    clause?: string;
+    review?: string[];
+    title: string;
+    page: number | null;
+  }[];
 };
 export type Published = {
   id: string;
@@ -119,6 +165,7 @@ export type Published = {
   agent_id: string;
   revision: number;
   automatic: boolean;
+  auto_ready?: boolean;
   charts: Step[];
 };
 export type Review = Draft & {
@@ -133,6 +180,8 @@ export type Review = Draft & {
   live: boolean;
   everyone: boolean;
   changed: boolean;
+  issue?: string;
+  compared?: number;
   reason: string;
 };
 export type Workspace = {
@@ -160,6 +209,7 @@ export type Context = {
   reload: () => Promise<void>;
 };
 export type Choice = {
+  meaning?: string;
   name: string;
   unit: string;
   source: string;

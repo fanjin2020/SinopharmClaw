@@ -37,6 +37,10 @@ export interface Settings {
   learn_routes: boolean;
   history_limit?: number;
   history_hours?: number;
+  collect_signals?: boolean;
+  chat_choices?: boolean;
+  train_gated?: boolean;
+  auto_release?: boolean;
   auto_compose?: boolean;
   auto_evaluate?: boolean;
   auto_rollback?: boolean;
@@ -76,6 +80,19 @@ export interface Version {
     epochs?: number;
     model_bytes?: number;
     centroid?: Evaluation;
+    automatic?: boolean;
+    increment?: number;
+    pair_count?: number;
+    projection?: {
+      sizes: number[];
+      sets: {
+        total: number;
+        hits: number;
+        empty: number;
+        multiple: number;
+        singleton_wrong: number;
+      };
+    };
   };
 }
 export interface EventRow {
@@ -83,6 +100,7 @@ export interface EventRow {
   elapsed_ms?: number | null;
   inherited?: boolean;
   corrected?: boolean;
+  signal?: string;
   routing_tier?: string;
   reward_score?: number | null;
   failure_type?: string;
@@ -101,6 +119,16 @@ export interface State {
   active: string;
   versions: Version[];
   events: EventRow[];
+  behavior?: {
+    cards?: {
+      issued: number;
+      selected: number;
+      pending: number;
+      expired: number;
+    };
+    events?: Record<string, number>;
+    signals?: Record<string, number>;
+  };
   revision: number;
 }
 export interface Props {

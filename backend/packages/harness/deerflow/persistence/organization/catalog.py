@@ -7,10 +7,12 @@ from dataclasses import dataclass
 from itertools import batched
 
 from sqlalchemy import bindparam, delete, or_, select, update
+from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from deerflow.persistence.organization.details import DETAIL_TABLES, company_details, department_details
+from deerflow.persistence.organization.employees import department_options, employee_query, employees
 from deerflow.persistence.organization.fields import SOURCE_FIELDS
 from deerflow.persistence.organization.model import OrganizationKind, OrganizationUnitRow
 from deerflow.persistence.organization.sql import OrganizationRepository, OrganizationUnit, lock_organization_writes, organization_insert, persist_units
@@ -83,6 +85,11 @@ class CatalogTransaction:
         unit = OrganizationUnitRow
         return (await self.session.scalar(select(unit.id).where(or_(unit.parent_id == unit_id, unit.company_id == unit_id)).limit(1))) is not None
 
+    async def has_employees(self, unit_id: str) -> bool:
+        col = employees.c
+        stmt = select(col.id).where(or_(col.department_id == unit_id, col.company_id == unit_id)).limit(1)
+        return await self.session.scalar(stmt) is not None
+
     async def remove(self, kind: OrganizationKind, unit_id: str) -> None:
         table = DETAIL_TABLES[kind]
         await self.session.execute(delete(table).where(table.c.unit_id == unit_id))
@@ -109,6 +116,19 @@ class CatalogTransaction:
 
 
 class OrganizationCatalogRepository(OrganizationRepository):
+    async def employee_departments(self) -> list[RowMapping]:
+        async with self._sessions() as session:
+            return list((await session.execute(department_options())).mappings())
+
+    async def list_employees(self, query: str, offset: int, limit: int, *, company_id: str | None, department_id: str | None) -> list[RowMapping]:
+        stmt = employee_query(query, company_id=company_id, department_id=department_id).order_by(employees.c.employee_no, employees.c.id)
+        async with self._sessions() as session:
+            return list((await session.execute(stmt.offset(offset).limit(limit))).mappings())
+
+    async def employee(self, employee_id: str) -> RowMapping | None:
+        async with self._sessions() as session:
+            return (await session.execute(employee_query().where(employees.c.id == employee_id))).mappings().one_or_none()
+
     async def record(self, kind: OrganizationKind, unit_id: str) -> dict[str, SourceValue] | None:
         async with self._sessions() as session:
             return await CatalogTransaction(session).record(kind, unit_id)

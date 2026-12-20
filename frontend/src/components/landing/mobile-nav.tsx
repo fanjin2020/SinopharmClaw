@@ -32,9 +32,7 @@ export function MobileNav({
   const pathname = usePathname();
   const contentRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  // 关闭导航( e.g )。 文档布局会保留
-  // 此组件在页面之间挂载， 因此在渲染过程
-  // 中重置， 而不是在路径不同时隐藏工作表。
+  // 文档路由切换时组件会保留，需主动关闭抽屉。
   const [openedPath, setOpenedPath] = useState(pathname);
   if (pathname !== openedPath) {
     setOpenedPath(pathname);
@@ -51,7 +49,7 @@ export function MobileNav({
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild className="sm:hidden">
+      <SheetTrigger asChild className="md:hidden">
         <Button variant="ghost" size="icon" aria-label={menuLabel}>
           <MenuIcon className="size-5" />
         </Button>
@@ -62,8 +60,7 @@ export function MobileNav({
         className="w-64"
         aria-describedby={undefined}
         onClick={(event) => {
-          // 当前散列的输出结果既不是路径名，也不是变化。
-          // 结果的导航处理器运行后会起泡。
+          // 再次选择当前锚点不会触发路由和散列变化，点击结果后直接关闭。
           if (
             event.target instanceof Element &&
             event.target.closest(".nextra-search-results a[href]")
@@ -81,8 +78,7 @@ export function MobileNav({
             !contentRef.current?.contains(option)
           )
             return;
-          // 无头 UI 停止 Enter 传播。 选择处理器先运行，
-          // 只有在处理密钥( 不是 IME 成分) 时才关闭。
+          // 等待搜索框消费回车事件，中文输入法确认候选词时保持打开。
           const nativeEvent = event.nativeEvent;
           // 一个微任务可以运行在本土捕获和泡沫收听者之间。
           window.setTimeout(() => {
@@ -96,7 +92,7 @@ export function MobileNav({
           <SheetTitle className="font-serif text-xl">SinopharmClaw</SheetTitle>
         </SheetHeader>
         {search && (
-          // 拉迪克斯的模式卷轴锁只允许其内容的后人。
+          // 将搜索结果挂到抽屉内，确保触屏滚动不被对话框的滚动锁拦截。
           <Portal.Group as="div" target={contentRef}>
             <div className="px-4 [&_input]:h-11">{search}</div>
           </Portal.Group>

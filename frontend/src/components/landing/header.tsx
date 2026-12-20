@@ -6,6 +6,8 @@ import { DEFAULT_LOCALE, type Locale } from "@/core/i18n/locale";
 import { getI18n } from "@/core/i18n/server";
 import { cn } from "@/lib/utils";
 
+import { MobileNav } from "./mobile-nav";
+
 export type HeaderProps = {
   className?: string;
   homeURL?: string;
@@ -19,6 +21,8 @@ export async function Header({
   search,
 }: HeaderProps) {
   const { locale: language, t } = await getI18n(locale ?? DEFAULT_LOCALE);
+  const docs = language.startsWith("en") ? "/en/docs" : "/zh/docs";
+  const signIn = language.startsWith("en") ? "Sign in" : "登录";
   return (
     <header
       className={cn(
@@ -35,11 +39,8 @@ export async function Header({
         </span>
         <span className="hidden text-xl sm:inline">SinopharmClaw</span>
       </Link>
-      <nav className="ml-auto flex items-center gap-4 text-sm sm:gap-7">
-        <Link
-          className="hover:underline"
-          href={language.startsWith("en") ? "/en/docs" : "/zh/docs"}
-        >
+      <nav className="ml-auto hidden items-center gap-7 text-sm md:flex">
+        <Link className="hover:underline" href={docs}>
           {t.home.docs}
         </Link>
         {search && <div className="hidden w-48 md:block">{search}</div>}
@@ -47,10 +48,18 @@ export async function Header({
           href="/login"
           className="inline-flex h-9 items-center gap-1 rounded-full border border-current/30 px-4 hover:bg-current/10"
         >
-          {language.startsWith("en") ? "Sign in" : "登录"}
+          {signIn}
           <ArrowUpRight className="size-4" />
         </Link>
       </nav>
+      <MobileNav
+        menuLabel={t.home.openMenu}
+        links={[
+          { href: docs, label: t.home.docs },
+          { href: "/login", label: signIn },
+        ]}
+        search={search}
+      />
     </header>
   );
 }

@@ -7,9 +7,20 @@ from functools import lru_cache
 from pathlib import Path
 
 
-@lru_cache(maxsize=1)
-def _load(root):
+def file_version(root):
+    """模型文件替换后同时刷新会话和目录向量。调用方在工作线程中加载。"""
     if not root or not Path(root).is_absolute():
+        return ()
+    try:
+        stats = [(Path(root) / name).stat() for name in ("model_int8.onnx", "tokenizer.json")]
+        return tuple((s.st_size, s.st_mtime_ns) for s in stats)
+    except OSError:
+        return ()
+
+
+@lru_cache(maxsize=2)
+def _load(root, version):
+    if not version:
         return None
     try:
         import onnxruntime as ort
@@ -26,8 +37,9 @@ def _load(root):
         return None
 
 
-def encode(text):
-    model = _load(os.getenv("SC_ROUTER_BGE_DIR", ""))
+def encode(text, *, root=None):
+    root = os.getenv("SC_ROUTER_BGE_DIR", "") if root is None else root
+    model = _load(root, file_version(root))
     if not model:
         return []
     try:
@@ -46,10 +58,14 @@ def encode(text):
     return []
 
 
-@lru_cache(maxsize=1024)
 def _description(root, text):
+    return _cached_description(root, text, file_version(root))
+
+
+@lru_cache(maxsize=1024)
+def _cached_description(root, text, version):
     # 只缓存授权目录的公开说明，用户输入和账号权限不进进程缓存。
-    return encode(text)
+    return encode(text, root=root)
 
 
 def similarity(left, right):

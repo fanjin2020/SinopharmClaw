@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { directoryApi } from "@/core/organization/directory";
 
 import { Preferences, tierName, failures } from "./governance";
+import { Lab } from "./lab";
 import { Monitor } from "./monitor";
 import { Versions, Policy } from "./policy";
 import { SampleManager } from "./samples";
@@ -173,6 +174,27 @@ function Preview({
               </span>
             )}
           </div>
+          <p className="bg-muted rounded-md p-3 text-sm" role="status">
+            {!state.settings.enabled
+              ? "仅可手选，系统未启用自动调度"
+              : !state.settings.auto_agents
+                ? "需用户先选智能体，未开启自动选择智能体"
+                : result.skill && !state.settings.auto_skills
+                  ? "仅可手选，未开启自动选择技能"
+                  : result.invalid_plan
+                    ? "计划未通过校验，请核对技能与数据范围"
+                    : result.state === "skill" &&
+                        result.skill?.startsWith("studio-") &&
+                        !result.period
+                      ? "已匹配工坊技能，请补充明确的统计月份"
+                      : result.state === "skill"
+                        ? "自动匹配候选，正式执行仍会检查实时权限和参数"
+                        : result.state === "agent"
+                          ? "已定位智能体，未确定业务技能"
+                          : result.state === "ambiguous"
+                            ? "匹配结果接近，请补充应用或业务目标"
+                            : "本次未执行技能，可检查已授权能力和示例问法"}
+          </p>
           <p className="text-muted-foreground text-xs">
             {[
               result.intent,
@@ -246,6 +268,8 @@ function Preview({
 export function DispatchConsole() {
   const [state, setState] = useState<State>();
   const [tab, select] = useState<Tab>("调度测试");
+  const [advanced, expand] = useState(false);
+  const daily: Tab[] = ["调度测试", "调度记录", "效果监控"];
   const [error, fail] = useState("");
   const [busy, pending] = useState(false);
   const [prefill, fill] = useState<{
@@ -261,6 +285,7 @@ export function DispatchConsole() {
     event_id?: string,
   ) {
     fill({ agent_id, skill, question, event_id });
+    expand(true);
     select("训练样本");
   }
   useEffect(() => {
@@ -363,7 +388,10 @@ export function DispatchConsole() {
             aria-label="调度功能"
             className="flex flex-wrap gap-1 border-b pb-2"
           >
-            {tabs.map((t) => (
+            {(advanced
+              ? [...daily, ...tabs.filter((t) => !daily.includes(t))]
+              : daily
+            ).map((t) => (
               <Button
                 disabled={busy}
                 key={t}
@@ -376,16 +404,39 @@ export function DispatchConsole() {
                   select(t);
                 }}
               >
-                {t}
+                {t === "调度测试"
+                  ? "试问与诊断"
+                  : t === "效果监控"
+                    ? "运行情况"
+                    : t === "调度记录"
+                      ? "待纠正问题"
+                      : t}
               </Button>
             ))}
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              aria-expanded={advanced}
+              onClick={() => {
+                if (advanced && !daily.includes(tab)) select("调度测试");
+                expand(!advanced);
+              }}
+            >
+              {advanced ? "收起高级管理" : "高级管理"}
+            </Button>
           </nav>
           {!state.agents.length && (
             <p className="text-muted-foreground">
               当前没有可调度的智能体。请核对应用成员、角色、智能体分配和自动调度设置。
             </p>
           )}
-          {tab === "调度测试" && <Preview state={state} correct={correct} />}
+          {tab === "调度测试" && (
+            <>
+              <Preview state={state} correct={correct} />
+              <Lab />
+            </>
+          )}
           {tab === "能力目录" && (
             <div className="grid gap-3 xl:grid-cols-2">
               {state.agents.map((a) => (
@@ -436,6 +487,30 @@ export function DispatchConsole() {
                 最近 100
                 次分配。不保存原提问或回答，纠正时请填写脱敏后的代表问法。
               </p>
+              {state.behavior?.cards && (
+                <p className="mb-2 text-xs">
+                  近 30 天发出候选 {state.behavior.cards.issued} 次，已确认{" "}
+                  {state.behavior.cards.selected} 次，待选择{" "}
+                  {state.behavior.cards.pending} 次，过期未选{" "}
+                  {state.behavior.cards.expired} 次。确认率{" "}
+                  {state.behavior.cards.issued
+                    ? percent(
+                        state.behavior.cards.selected /
+                          state.behavior.cards.issued,
+                      )
+                    : "暂无数据"}
+                  。确认只表明选择已受理。
+                </p>
+              )}
+              {state.behavior?.events && (
+                <p className="text-muted-foreground mb-3 text-xs">
+                  近 30 天最多统计最近 5000 条授权事件。本人选择{" "}
+                  {state.behavior.events.selection ?? 0} 次，建议复核的负向反馈{" "}
+                  {state.behavior.signals?.review_negative ?? 0} 条，冲突{" "}
+                  {state.behavior.signals?.conflict ?? 0}{" "}
+                  条。请用“纠正”提交脱敏样本。
+                </p>
+              )}
               {!state.events.length && <p>尚无调度记录</p>}
               {state.events.map((e, i) => (
                 <div
@@ -456,6 +531,7 @@ export function DispatchConsole() {
                       " · 评分 " + e.reward_score.toFixed(2)}
                     {e.inherited && " · 继承上文"}
                     {e.elapsed_ms != null && " · " + e.elapsed_ms + " ms"}
+                    {e.signal && " · " + (signalNames[e.signal] ?? "待复核")}
                     {e.failure_type &&
                       " · " + (failures[e.failure_type] ?? e.failure_type)}
                   </span>
@@ -478,3 +554,14 @@ export function DispatchConsole() {
     </div>
   );
 }
+
+const signalNames: Record<string, string> = {
+  good: "用户认可",
+  wrong: "用户否定",
+  suggest: "用户建议",
+  selected: "本人选择",
+  review_positive: "正向待核",
+  review_negative: "负向待核",
+  conflict: "反馈冲突",
+  changed: "条件变化",
+};

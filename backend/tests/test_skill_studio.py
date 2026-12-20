@@ -302,6 +302,11 @@ async def test_bound_chat_receipt_and_history_clearance(hr_data, monkeypatch):
     msg = HumanMessage(content="/studio-" + key + " 2026-01")
     choice = await execution.manual(request, msg.content, "")
     assert choice.reference == "assigned-agent-manual"
+    from app.gateway.dispatching import runtime
+    from app.gateway.skill_studio import followup
+
+    choice.thread = "thread"
+    await runtime.record(choice, "run")
     plan = await execution.prepare(choice, uid, "thread", msg)
     config = parse_agent_config({}, "report")
     config._application_id = app
@@ -314,7 +319,25 @@ async def test_bound_chat_receipt_and_history_clearance(hr_data, monkeypatch):
     receipt = await plan.query([PlanQuery(action="metric", step_id="s1")], "run")
     assert '"80"' in receipt and await plan.verify(receipt)
     assert not await plan.verify(receipt + " ")
+    ask = followup.FollowUp(thread="thread", text="那上个月呢？")
+    suggestion = await followup.suggest(uid, ask, 3)
+    assert suggestion["month"] == "2025-12"
+    assert await followup.suggest(uid, ask, 0) is None
+    assert await followup.suggest("other", ask, 3) is None
+    assert await followup.suggest(uid, ask.model_copy(update={"reference": "another"}), 3) is None
+    command = "/studio-confirm " + suggestion["proof"] + " 2025-12"
+    with pytest.raises(HTTPException):
+        await followup.confirm(uid, "thread", "", command.replace("2025-12", "2025-11"), 3)
+    follow = await followup.confirm(uid, "thread", "", command, 3)
+    with pytest.raises(HTTPException):
+        await followup.confirm(uid, "thread", "", command, 3)
+    previous = await execution.prepare(follow, uid, "thread", HumanMessage(content=command))
+    assert previous.trial.month == "2025-12" and follow.inherited and previous.key == key
+    with pytest.raises(HTTPException):
+        await followup.confirm(uid, "thread-two", "", command, 3)
     await act("disable", 1)
+    with pytest.raises(HTTPException):
+        await followup.confirm(uid, "thread", "", command, 3)
     assert not await plan.verify(receipt)
     with pytest.raises(HTTPException):
         await result_scope.authorize_history("thread", uid, required=True)
@@ -394,8 +417,20 @@ async def test_0067_upgrade_downgrade_and_reapply(tmp_path):
             assert (await conn.exec_driver_sql("SELECT count(*) FROM sqlite_master WHERE type='index' AND name IN ('ix_dispatch_review_event','ix_studio_author')")).scalar_one() == 2
         await asyncio.to_thread(command.downgrade, cfg, "0066_dispatch_review")
         assert await inspect() == before
-        await asyncio.to_thread(bootstrap._upgrade, cfg, "head")
+        await asyncio.to_thread(bootstrap._upgrade, cfg, "0069_database_access")
         assert (await inspect()) - before == {t.name for t in TABLES} | {"application_departments", "account_department_grants", "agent_department_grants", "application_database_targets", "application_database_checks"}
+        prior = await inspect()
+        await asyncio.to_thread(bootstrap._upgrade, cfg, "0070_employees")
+        assert (await inspect()) - prior == {"employees"}
+        await asyncio.to_thread(bootstrap._upgrade, cfg, "head")
+        assert prior | {"employees"} <= await inspect()
+        added = {"sc_column_profiles", "sc_router_conformal_states", "sc_studio_confirmations", "sc_dispatch_choices", "sc_dispatch_behaviors"}
+        current = await inspect()
+        assert added <= current
+        await asyncio.to_thread(command.downgrade, cfg, "0071_evolution")
+        assert await inspect() == current - added
+        await asyncio.to_thread(bootstrap._upgrade, cfg, "head")
+        assert await inspect() == current
     finally:
         await engine.dispose()
 

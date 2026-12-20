@@ -45,6 +45,7 @@ class Agent:
     source_kinds: dict[str, str] = field(default_factory=dict)
     signatures: dict[str, str] = field(default_factory=dict)
     joint_blocked: bool = False
+    asset_views: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -84,8 +85,11 @@ class Choice:
     shadow: object | None = field(default=None, repr=False)
     shadow_version: str = ""
     gap: float = 0
+    options: list[str] = field(default_factory=list, repr=False)
+    signal_stamp: str = field(default="", repr=False)
     invalid_plan: bool = False
     signatures: dict = field(default_factory=dict)
+    continuation: tuple | None = field(default=None, repr=False)
 
     def context(self):
         return {k: getattr(self, k) for k in ("agent", "skill", "period", "company", "app", "group", "depth")}
@@ -115,6 +119,7 @@ def terms(text):
 
 def features(text):
     words = terms(NOISE.sub("", PERIOD.sub(" ", text))[:300])
+    words.update(re.findall(r"(?<![a-z0-9])[a-z]{2,8}[-_]\d{1,4}(?!\d)", text.casefold()[:300]))
     return {blake2b(k.encode(), digest_size=8).hexdigest(): len(k) / 2 for k in sorted(words)}
 
 
@@ -192,6 +197,10 @@ SPLIT = re.compile(r"(?:[，,。;；、\n]+|并且|同时|然后|随后|接着|�
 def route(text, agents, *, model=None, threshold=0.44, margin=0.07, previous=None, locked="", inherit=True):
     original = normalize("NFKC", text).strip()[:3000]
     op = turns.classify(original)
+    if op.kind != "correction" and re.search(r"先别查|不要查|不用查|^(?:请|帮我)?取消(?!比较)|取消(?:查询|执行)|禁止查询|不要取数", original):
+        return Choice(state="cancelled", operation="cancel", reasons=["已停止业务查询"])
+    if re.search(r"关闭.*(?:弹窗|对话框)|按钮在哪|只解释|只讲概念|怎么(?:使用|操作|下载)|不要生成文件", original):
+        return Choice(state="general", operation="general", reasons=["界面帮助或概念解释，不调用业务工具"])
     text = op.text
     allowed = [a for a in agents if not locked or a.id == locked]
     prev = next((a for a in allowed if inherit and previous and a.follow and a.id == previous.get("agent") and a.app == previous.get("app") and (not previous.get("skill") or previous["skill"] in a.skills)), None)

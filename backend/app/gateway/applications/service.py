@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from fastapi import HTTPException
 from starlette.concurrency import run_in_threadpool
 
-from app.gateway.applications import api_catalog, catalog, database_access, database_browser, learning, metrics
+from app.gateway.applications import api_catalog, catalog, database_access, database_browser, impact, learning, lineage, metrics
 from app.gateway.applications.contracts import EXTERNAL_DATABASES, Application, Knowledge, Source
 from app.gateway.data_sources import database
 from app.gateway.organization.controls import advance_many, audit
@@ -60,7 +60,7 @@ async def listing():
             if row["kind"] == "database":
                 draft = row["draft"] or {}
                 item = apps[row["app_id"]]["sources"][-1]
-                item.update(learned_at=draft.get("scanned_at"), learned_count=len(draft.get("tables", {})))
+                item.update(saved_at=draft.get("saved_at"), learned_at=draft.get("scanned_at"), learned_count=len(draft.get("tables", {})))
                 if config["connection"] == "system-hr" and not item.get("tables"):
                     item["selected_count"] = len(catalog.SYSTEM_TABLES)
         await database_access.annotate(db, apps)
@@ -143,6 +143,7 @@ async def _update(db, aid, sid, revision, **values):
 
 
 async def _withdraw(db, aid, sid):
+    await lineage.sync(db, aid, sid, None)
     previous_roles = [list(r) for r in await db.execute(sa.select(role_resources.c.role_id, role_resources.c.table_key).where(role_resources.c.source_id == sid))]
     await advance_many(db, ["role/" + role for role, _ in previous_roles])
     await audit(db, "来源变更待复核", sid, 原资源=previous_roles, 应用=aid)
@@ -152,7 +153,7 @@ async def _withdraw(db, aid, sid):
 
 async def save_source(aid, body: Source, sid=None):
     key = sid or str(uuid4())
-    config = body.model_dump(exclude={"kind", "name", "secret", "clear_secret", "enabled", "revision"})
+    config = body.model_dump(exclude={"kind", "name", "secret", "clear_secret", "enabled", "revision", "impact_stamp"})
     if body.kind == "database" and body.connection not in EXTERNAL_DATABASES:
         await database.check_database_sources([body.connection])
     token = body.secret.get_secret_value() if body.secret else ""
@@ -161,6 +162,8 @@ async def save_source(aid, body: Source, sid=None):
         if not await db.scalar(sa.select(applications.c.id).where(applications.c.id == aid)):
             raise ValueError("应用不存在")
         old = await source_row(db, aid, sid) if sid else None
+        if old:
+            await impact.confirm(db, old, body.impact_stamp)
         previous = old["config"] if old else {}
         if previous.get("builtin_hr"):
             # 首次升级的内置连接只存了必要信息。编辑名称或关键词时不清空已审核字典。
@@ -230,9 +233,10 @@ async def save_source(aid, body: Source, sid=None):
             if changed or body.clear_secret:
                 await _withdraw(db, aid, sid)
                 values.update(draft=None, published=None)
+            # 与验证、授权保持相同的写入顺序，先更新连接，再清理旧验证结果。
+            await _update(db, aid, sid, body.revision, **values)
             if changed or token or body.clear_secret:
                 await db.execute(database_checks.delete().where(database_checks.c.source_id == sid))
-            await _update(db, aid, sid, body.revision, **values)
         else:
             await db.execute(app_sources.insert().values(id=key, app_id=aid, **values))
         await audit(db, "维护数据源", key, 应用=aid, 类型=body.kind, 轮换凭据=bool(token), 启用=body.enabled)
@@ -242,7 +246,11 @@ async def save_source(aid, body: Source, sid=None):
 async def browse_database(aid, sid, requested=None):
     async with database.require_session_factory()() as db:
         row = await source_row(db, aid, sid)
-    return await database_browser.browse(row, requested)
+        risk = await impact.overview(db, row) if row["published"] else None
+    result = await database_browser.browse(row, requested)
+    if risk:
+        result["impact"] = risk
+    return result
 
 
 async def select_tables(aid, sid, body):
@@ -257,6 +265,7 @@ async def select_tables(aid, sid, body):
         row = await source_row(db, aid, sid)
         if row["revision"] != body.revision:
             conflict()
+        await impact.confirm(db, row, body.impact_stamp)
         config = dict(row["config"])
         schema = result["db_schema"]
         switched = schema != result["saved_schema"]
@@ -301,6 +310,8 @@ async def learn(aid, sid, *, automatic=False, mode=None, revision=None):
         if mode == "full" and row["draft"]:
             draft["editions"] = row["draft"].get("editions", [])
             draft["saved_at"] = datetime.now(UTC).isoformat()
+    if mode != "full":
+        catalog.restore_workspace(row["draft"], draft)
     # 未发布草稿允许暂时取消字段或更换公司路径。兼容性只比较物理结构与线上版本。
     changes = catalog.differences(row["published"] or row["draft"], draft)
     if changes:
@@ -315,12 +326,31 @@ async def learn(aid, sid, *, automatic=False, mode=None, revision=None):
         updates = {"draft": draft}
         if mode:
             await audit(db, "学习数据库结构", sid, 应用=aid, 方式="全量" if mode == "full" else "增量", 表数=len(draft["tables"]))
-        if row["published"] and not catalog.compatible(row["published"], verification):
+        effect = lineage.assess(row["published"], verification) if row["published"] else None
+        if effect and effect[0] and (row["kind"] != "database" or not row["published"].get("metrics") or len(effect[1]) == len(row["published"]["metrics"])):
+            # 接口结构不稳定、无已核验指标或全部失效时，无法证明其余查询独立。
+            effect = None
+        if row["published"] and effect is None:
+            await lineage.sync(db, aid, sid, None)
             updates["published"] = None
             await db.execute(column_grants.delete().where(column_grants.c.source_id == sid))
             await advance_many(db, ["role/" + r for r in await db.scalars(sa.select(role_resources.c.role_id).where(role_resources.c.source_id == sid))])
             await audit(db, "结构变更暂停发布", sid, 应用=aid)
             await db.execute(role_resources.delete().where(role_resources.c.source_id == sid))
+        elif row["published"] and effect[0]:
+            # 显式禁用受影响的物理列及依赖公式。恢复物理列不会恢复授权。
+            pub = lineage.suspend(row["published"], effect)
+            pub["scanned_at"] = draft["scanned_at"]
+            updates["published"] = pub
+            draft["suspended_metrics"] = effect[1]
+            await lineage.sync(db, aid, sid, pub)
+            grants = (await db.execute(sa.select(column_grants).where(column_grants.c.source_id == sid))).mappings().all()
+            for grant in grants:
+                kept = impact.retained(row["published"], pub, grant["table_key"], grant["permissions"])
+                if kept != grant["permissions"]:
+                    await db.execute(column_grants.update().where(column_grants.c.source_id == sid, column_grants.c.role_id == grant["role_id"], column_grants.c.table_key == grant["table_key"]).values(permissions=kept))
+                    await advance_many(db, ["role/" + grant["role_id"]])
+            await audit(db, "停用变更字段及其依赖指标", sid, 应用=aid, 数量=len(effect[1]))
         elif row["published"]:
             # 扫描只更新核验时间，新增字段和关联仍需显式发布。
             updates["published"] = {**row["published"], "scanned_at": draft["scanned_at"]}
@@ -347,6 +377,8 @@ def reviewed(row, body):
             raise ValueError("请为接口添加一个可查询指标")
     if row["config"].get("company_map") and any(t["enabled"] and t["company_key"] and t["mode"] != "code" for t in checked["tables"].values()):
         raise ValueError("编码映射只能用于以公司编码过滤的来源")
+    if (row["kind"] != "database" or row["config"].get("connection") == "system-hr") and (any(t.get("dept_key") for t in checked["tables"].values()) or any(e.get("route") for e in checked["relations"])):
+        raise ValueError("命名路径与外部部门键仅支持已核验的外部数据库。")
     items = body.metrics if body.metrics is not None else checked.get("metrics", [])
     checked["metrics"] = metrics.validate(checked, items, row["config"].get("connection") == "system-hr")
     return checked
@@ -362,7 +394,8 @@ async def save_draft(aid, sid, body: Knowledge):
         data.update(editions=row["draft"].get("editions", []), saved_at=datetime.now(UTC).isoformat())
         await _update(db, aid, sid, body.revision, draft=data)
         await audit(db, "保存数据知识草稿", sid, 应用=aid, 指标数=len(data["metrics"]))
-    return {"revision": body.revision + 1}
+    # 用实际落库的草稿刷新前端，尤其是服务端规范化后的字段、保存时间与新版本。
+    return describe(data, body.revision + 1)
 
 
 async def inspect_rules(aid, sid, body):
@@ -383,7 +416,7 @@ async def inspect_rules(aid, sid, body):
     for k, m in graph.items.items():
         links = []
         if m.table:
-            anchor, edges = catalog.scope_path(checked["tables"], checked["relations"], m.table)
+            anchor, edges = catalog.scope_path(checked["tables"], checked["relations"], m.table, m.route)
             links = [m.table, *(e["right"] for e in edges), checked["tables"][anchor]["company_key"]]
         value = graph.value(k, body.samples)
         result.append(dict(name=k, depends=graph.dependencies[k], path=links, value=None if value is None else format(value, "f"), status="变更" if k in changed else "受影响" if k in affected else "未变"))
@@ -406,27 +439,19 @@ async def suggest(aid, sid, body):
 async def publish(aid, sid, body: Knowledge):
     async with database.require_session_factory()() as db, db.begin():
         row = await source_row(db, aid, sid)
+        await impact.confirm(db, row, body.impact_stamp)
         checked = reviewed(row, body)
+        checked["origin_version"] = (row["published"] or {}).get("origin_version") or str(uuid4())
         # 取消发布的表不保留旧许可，重新开放前需由角色管理员复核。
         enabled = [name for name, t in checked["tables"].items() if t["enabled"]]
-        await advance_many(db, ["role/" + r for r in await db.scalars(sa.select(role_resources.c.role_id).where(role_resources.c.source_id == sid))])
+        # 仅修改展示词和示例时，沿用已复核的授权代次。
+        if not row["published"] or lineage.projection(row["published"]) != lineage.projection(checked):
+            await advance_many(db, ["role/" + r for r in await db.scalars(sa.select(role_resources.c.role_id).where(role_resources.c.source_id == sid))])
         await db.execute(role_resources.delete().where(role_resources.c.source_id == sid, role_resources.c.table_key.not_in(enabled)))
         # 字段取消发布、含义或敏感度变化时立即回收原用途，重新启用仍然需要逐列授权。
-        old_tables = (row["published"] or {}).get("tables", {})
         for grant in (await db.execute(sa.select(column_grants).where(column_grants.c.source_id == sid))).mappings():
             name = grant["table_key"]
-            prior = old_tables.get(name, {}).get("fields", {})
-            new = checked["tables"].get(name, {}).get("fields", {})
-
-            def path_signature(data):
-                if not data or not data["tables"].get(name, {}).get("enabled"):
-                    return None
-                anchor, edges = catalog.scope_path(data["tables"], data["relations"], name)
-                root = data["tables"][anchor]
-                return anchor, root.get("mode"), root.get("company_key"), [catalog._edges(e) for e in edges]
-
-            same_scope = path_signature(checked) == path_signature(row["published"])
-            kept = {c: ops for c, ops in grant["permissions"].items() if same_scope and c in new and new[c]["enabled"] and new[c] == prior.get(c)}
+            kept = impact.retained(row["published"], checked, name, grant["permissions"])
             where = (column_grants.c.source_id == sid) & (column_grants.c.role_id == grant["role_id"]) & (column_grants.c.table_key == name)
             if name not in enabled:
                 await db.execute(column_grants.delete().where(where))
@@ -438,9 +463,15 @@ async def publish(aid, sid, body: Knowledge):
             history = [dict(version=body.revision + 1, at=datetime.now(UTC).isoformat(), metrics=checked["metrics"]), *history[:9]]
         await audit(db, "发布指标字典", sid, 版本=body.revision + 1, 应用=aid, 表=enabled, 指标数=len(checked["metrics"]))
         # 撤销发布后重新启用的连接可能已换库，不能凭同名同类型复用旧的联合审批与别名。
-        checked["origin_version"] = (row["published"] or {}).get("origin_version") or str(uuid4())
         extra = {"config": {**row["config"], "require_dictionary": True}} if row["kind"] == "api" else {}
-        await _update(db, aid, sid, body.revision, draft={**checked, "editions": history}, published=checked, **extra)
+        # 审核标记只留在编辑草稿，避免影响字段权限比较或进入在线查询。
+        workspace = checked.pop("workspace", None)
+        checked.pop("suspended_metrics", None)
+        await lineage.sync(db, aid, sid, checked)
+        draft = {**checked, "editions": history}
+        if workspace:
+            draft["workspace"] = workspace
+        await _update(db, aid, sid, body.revision, draft=draft, published=checked, **extra)
         return {"revision": body.revision + 1}
 
 

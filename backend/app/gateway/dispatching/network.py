@@ -17,7 +17,7 @@ STOP = frozenset("的了呢么是我有几多什把个这那一在也吗比都�
 
 def _tokens(text):
     chars = set()
-    pairs = set()
+    pairs = set(re.findall(r"(?<![a-z0-9])[a-z]{2,8}[-_]\d{1,4}(?!\d)", text.casefold()[:300]))
     for part in re.findall(r"[\u4e00-\u9fff]+|[a-z]+", normalize("NFKC", text).casefold()[:300]):
         chars.update(c for c in part if c not in STOP)
         pairs.update(part[i : i + 2] for i in range(len(part) - 1) if not all(c in STOP for c in part[i : i + 2]))

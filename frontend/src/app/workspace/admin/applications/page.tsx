@@ -53,9 +53,41 @@ export default function ApplicationPage() {
     ["quality", nav.quality],
   ] as const;
   const [tab, select] = useState<(typeof sections)[number][0]>("sources");
+  // 分组只改变导航。每个功能沿用原来的组件和权限，草稿保存规则保持一致。
+  type Section = (typeof sections)[number][0];
+  const groups = [
+    ["sources", nav.sources],
+    ["knowledge", "业务字典与指标"],
+    ["agents", "技能与使用范围"],
+    ["quality", "学习与质量"],
+  ] as const;
+  const sectionsByGroup: Record<(typeof groups)[number][0], Section[]> = {
+    sources: ["sources"],
+    knowledge: ["knowledge", "metrics", "joint"],
+    agents: ["basic", "members", "agents"],
+    quality: ["quality"],
+  };
+  const group =
+    groups.find(([key]) => sectionsByGroup[key].includes(tab))?.[0] ??
+    "sources";
+  const children = sections.filter(([key]) =>
+    sectionsByGroup[group].includes(key),
+  );
+  function selectSection(key: Section) {
+    if (key !== tab && !canLeaveEditor()) return;
+    select(key);
+    if (key === "basic") setWords(app?.keywords.join("，") ?? "");
+  }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [words, setWords] = useState("");
+  const [knowledgeDirty, setKnowledgeDirty] = useState(false);
+  function canLeaveEditor() {
+    return (
+      !knowledgeDirty ||
+      window.confirm("字段或指标尚未保存，确认放弃修改并离开吗？")
+    );
+  }
   const admin = user?.system_role === "admin";
   const query = useQuery({
     queryKey: ["system-applications", user?.id],
@@ -87,6 +119,7 @@ export default function ApplicationPage() {
     );
   }
   function open(item: Application) {
+    if (!canLeaveEditor()) return;
     if (draft && !window.confirm("放弃未保存的应用设置？")) return;
     setEditingAgent("");
     choose(item.id);
@@ -151,7 +184,21 @@ export default function ApplicationPage() {
           </p>
         </div>
         <Button asChild variant="outline" className="ml-auto">
-          <Link href="/workspace/capabilities/studio">业务技能工坊</Link>
+          <Link
+            onClick={(event) => {
+              if (
+                !canLeaveEditor() ||
+                (draft && !window.confirm("放弃未保存的应用设置？"))
+              )
+                event.preventDefault();
+            }}
+            href={
+              "/workspace/capabilities/studio" +
+              (app?.id ? "?app=" + encodeURIComponent(app.id) : "")
+            }
+          >
+            业务技能工坊
+          </Link>
         </Button>
         <Button disabled={busy} onClick={() => open(blank)}>
           <Plus size={15} />
@@ -215,22 +262,42 @@ export default function ApplicationPage() {
               </div>
             ))}
           </div>
-          <PageTabs
-            label={nav.applications}
-            tabs={sections}
-            active={tab}
-            disabled={(key) =>
-              busy ||
-              ((!app.id || !!draft) &&
-                key !== "basic" &&
-                key !== "agents" &&
-                key !== "members")
-            }
-            select={(key) => {
-              select(key);
-              if (key === "basic") setWords(app.keywords.join("，"));
-            }}
-          />
+          <div className="space-y-2">
+            <PageTabs
+              label={nav.applications}
+              tabs={groups}
+              active={group}
+              disabled={(key) =>
+                busy || ((!app.id || !!draft) && key !== "agents")
+              }
+              select={(key) => {
+                if (key !== group) selectSection(key);
+              }}
+            />
+            {children.length > 1 && (
+              <PageTabs
+                label="应用子功能"
+                tabs={children}
+                active={tab}
+                select={selectSection}
+                disabled={() => busy}
+              />
+            )}
+            {group === "sources" && (
+              <p className="text-muted-foreground text-sm">
+                {!app.id || !app.sources.length
+                  ? "先添加数据库或接口，完成访问授权后验证连接。"
+                  : app.sources.some(
+                        (s) =>
+                          s.enabled && s.kind === "database" && !s.has_draft,
+                      )
+                    ? "有连接尚未准备字典。浏览并选表后点“保存并准备字典”。"
+                    : app.sources.some((s) => s.has_draft && !s.published)
+                      ? "有字典待审核。点“维护数据”，核对公司范围、业务字段和指标后发布。"
+                      : "来源已配置。发布指标后可点“用于业务技能”登记到工坊。"}
+              </p>
+            )}
+          </div>
           {tab === "basic" && (
             <div className="space-y-4 rounded-xl border p-4 text-sm">
               <label className="block">
@@ -404,6 +471,7 @@ export default function ApplicationPage() {
             tab === "joint" ||
             tab === "quality") && (
             <Sources
+              onDirtyChange={setKnowledgeDirty}
               key={app.id + "/" + tab}
               app={app}
               refresh={refresh}

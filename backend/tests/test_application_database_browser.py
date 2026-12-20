@@ -7,14 +7,15 @@ import pytest
 import sqlalchemy as sa
 import test_business_apps as hr_fixtures
 from cryptography.fernet import Fernet
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from httpx import ASGITransport, AsyncClient
 
 from app.gateway.applications import catalog, database_access, database_browser, service
-from app.gateway.applications.contracts import Application, Knowledge, Source, TableSelection
+from app.gateway.applications.contracts import Application, DatabaseTarget, Knowledge, Source, TableSelection
 from app.gateway.auth_disabled import AUTH_SOURCE_SESSION
 from app.gateway.routers import applications
 from deerflow.config.credentials_key import CredentialsCipher
+from deerflow.persistence.applications import database_checks
 from deerflow.persistence.governance import fields
 from deerflow.persistence.organization.role_scope import role_resources
 
@@ -72,26 +73,27 @@ async def test_database_workflow(hr_data, monkeypatch):
         with pytest.raises(ValueError):
             await database_access.authorize("another", body.model_dump())
         assert (await client.post(path + "/verify")).status_code == 200
-        assert (await client.post(path + "/learn?mode=full&revision=1")).status_code == 422
+        assert (await client.post(path + "/learn?mode=full&revision=2")).status_code == 422
         rows = (await client.post(path + "/browse", json={})).json()
         assert {"name": "业务表", "kind": "table"} in rows["objects"]
         assert {"name": "名称视图", "kind": "view"} in rows["objects"]
         assert (await client.post(path + "/browse", json={"db_schema": "pg_catalog"})).status_code == 422
-        selection = dict(revision=1, tables=["业务表", "名称视图"], db_schema="main")
+        assert rows["revision"] == 2
+        selection = dict(revision=rows["revision"], tables=["业务表", "名称视图"], db_schema="main")
         assert (await client.put(path + "/selection", json={**selection, "tables": ["不存在"]})).status_code == 422
         assert (await client.put(path + "/selection", json=selection)).status_code == 200
         assert (await client.put(path + "/selection", json=selection)).status_code == 409
-        assert (await client.post(path + "/learn?mode=incremental&revision=2")).status_code == 422
-        full = (await client.post(path + "/learn?mode=full&revision=2")).json()
+        assert (await client.post(path + "/learn?mode=incremental&revision=3")).status_code == 422
+        full = (await client.post(path + "/learn?mode=full&revision=3")).json()
         assert set(full["tables"]) == set(selection["tables"])
-        assert (await client.post(path + "/learn?mode=full&revision=2")).status_code == 409
+        assert (await client.post(path + "/learn?mode=full&revision=3")).status_code == 409
         full["tables"]["业务表"]["fields"]["名称"]["label"] = "人工名称"
         draft = {k: full[k] for k in ("tables", "revision", "relations")}
         saved = await client.put(path + "/draft", json=draft)
         assert saved.status_code == 200, saved.text
-        inc = (await client.post(path + "/learn?mode=incremental&revision=4")).json()
+        inc = (await client.post(path + "/learn?mode=incremental&revision=5")).json()
         assert inc["tables"]["业务表"]["fields"]["名称"]["label"] == "人工名称"
-        fresh = (await client.post(path + "/learn?mode=full&revision=5")).json()
+        fresh = (await client.post(path + "/learn?mode=full&revision=6")).json()
         assert fresh["tables"]["业务表"]["fields"]["名称"]["label"] == "名称"
         listing = await client.get(root)
         assert listing.status_code == 200, listing.text
@@ -103,6 +105,40 @@ async def test_database_workflow(hr_data, monkeypatch):
         count = len(calls)
         assert (await client.post(path + "/browse", json={})).status_code == 422
         assert len(calls) == count
+
+
+@pytest.mark.asyncio
+async def test_verification_finishing_after_target_change_is_discarded(hr_data, monkeypatch):
+    """管理员在验证返回前停用地址，旧请求不能把列表改回验证成功。"""
+    await hr_fixtures.setup(hr_data)
+    _, _, factory = hr_data
+    monkeypatch.delenv("SC_DATA_TARGETS", raising=False)
+    cipher = CredentialsCipher.from_keys([Fernet.generate_key()])
+    monkeypatch.setattr(service, "get_credentials_cipher", lambda: cipher)
+    monkeypatch.setattr(catalog, "get_credentials_cipher", lambda: cipher)
+    aid = (await service.save_app(Application(name="验证状态测试")))["id"]
+    body = Source(kind="database", name="测试连接", connection="postgresql", host="db.test", port=5433, username="reader", database="hr", secret="test-secret")
+    sid = (await service.save_source(aid, body))["id"]
+    other = (await service.save_source(aid, body.model_copy(update={"port": 5434, "name": "另一端口"})))["id"]
+    target = DatabaseTarget(host="db.test", port=5433, enabled=True, revision=0)
+    await database_access.decide(aid, target)
+    async with factory() as db:
+        row = await service.source_row(db, aid, sid)
+
+    @asynccontextmanager
+    async def delayed(*args, **kwargs):
+        async with factory.begin() as db:
+            yield await db.connection(), "main"
+        await database_access.decide(aid, target.model_copy(update={"enabled": False, "revision": 1}))
+
+    monkeypatch.setattr(catalog, "independent", delayed)
+    with pytest.raises(HTTPException) as conflict:
+        await database_browser.verify(row)
+    assert conflict.value.status_code == 409
+    async with factory() as db:
+        assert (await service.source_row(db, aid, sid))["revision"] == row["revision"] + 1
+        assert (await service.source_row(db, aid, other))["revision"] == 1
+        assert not await db.scalar(sa.select(database_checks.c.source_id).where(database_checks.c.source_id == sid))
 
 
 @pytest.mark.asyncio

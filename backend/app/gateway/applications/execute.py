@@ -55,11 +55,11 @@ def aggregate(plan, text, scope, schema):
     return _aggregate_columns(row, table, col, group, attrs, op, metadata, main, expr, conditions)
 
 
-def bound_source(row, table, scope, schema, *, as_of=None, movement=None):
+def bound_source(row, table, scope, schema, *, as_of=None, movement=None, route=""):
     """普通字段统计和复合指标共享逐表授权后的关联链和公司边界。"""
     pub = row["published"]
     tables = pub["tables"]
-    anchor, path = catalog.scope_path(tables, pub["relations"], table)
+    anchor, path = catalog.scope_path(tables, pub["relations"], table, route)
     metadata = sa.MetaData()
 
     def relation(name):
@@ -81,7 +81,42 @@ def bound_source(row, table, scope, schema, *, as_of=None, movement=None):
     conditions = [sa.or_(*(sa.cast(scope_field, sa.String(255)).in_(batch) for batch in batched(values, 900))) if values else sa.false()]
     if row["config"]["connection"] == "system-hr":
         _apply_hr_scope(metadata, table, path, scope, scope_field, conditions, as_of, movement, row.get("_department_ids", ()))
+    elif partial := row.get("_partial_companies", set()).intersection(scope):
+        # 授权公司与部门必须成对匹配。不能对两个集合分别使用 IN 导致跨公司重码。
+        dept = t.get("dept_key")
+        if not dept or t["mode"] != "code":
+            raise ValueError("当前路径未配置可核验的部门列")
+        conditions.append(department_filter(row, scope, scope_field, end.c[dept], t.get("dept_map", {}), partial))
     return metadata, main, expr, conditions, scope_field
+
+
+def department_filter(row, scope, company, dept, mapping, partial):
+    from itertools import batched
+
+    authorized = row.get("_department_ids", ())
+    alternatives = []
+    for uid, external in scope.items():
+        predicate = sa.cast(company, sa.String(255)) == external
+        if uid not in partial:
+            alternatives.append(predicate)
+            continue
+        pairs = row.get("_department_map", {}).get(uid, [])
+        seen = set()
+        allowed = []
+        for node, code in pairs:
+            # 映射以平台部门主键为准。配置异构映射时要求该公司覆盖完整，拒绝歧义。
+            value = mapping.get(node) if mapping else code
+            if not value or value.strip().casefold() in seen:
+                raise ValueError("部门映射有缺失或重复，请复核。")
+            seen.add(value.strip().casefold())
+            if node in authorized:
+                allowed.append(value)
+        if not allowed:
+            raise PermissionError("未确认任何可用部门")
+        alternatives.append(sa.and_(predicate, sa.or_(*(sa.cast(dept, sa.String(255)).in_(batch) for batch in batched(allowed, 900)))))
+    if not alternatives:
+        raise PermissionError("没有可用的授权范围")
+    return sa.or_(*alternatives)
 
 
 def _apply_hr_scope(metadata, table, path, scope, scope_field, conditions, as_of, movement, department_ids):

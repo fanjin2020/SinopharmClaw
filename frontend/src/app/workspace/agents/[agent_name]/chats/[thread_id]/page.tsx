@@ -65,6 +65,7 @@ import {
   type HumanInputRequest,
   type HumanInputResponse,
 } from "@/core/messages/human-input";
+import { canInspectToolDetails } from "@/core/messages/usage-model";
 import { isHiddenFromUIMessage } from "@/core/messages/utils";
 import { modelTaskInput } from "@/core/models/control";
 import { useModels } from "@/core/models/hooks";
@@ -599,6 +600,11 @@ export default function AgentChatPage() {
                   loadMoreHistory={loadMoreHistory}
                   isHistoryLoading={isHistoryLoading}
                   tokenUsageInlineMode={tokenUsageInlineMode}
+                  showToolDetails={canInspectToolDetails(
+                    user?.system_role,
+                    tokenUsageEnabled,
+                    localSettings.tokenUsage.inlineMode,
+                  )}
                   canRegenerate={
                     !isNewThread &&
                     !isMock &&
@@ -731,6 +737,7 @@ export default function AgentChatPage() {
                       env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY === "true" ||
                       isUploading ||
                       modelControl.busy ||
+                      agentSkillsLoading ||
                       (selectorVisible && agent === null) ||
                       (!isNewThread && isHistoryLoading)
                     }

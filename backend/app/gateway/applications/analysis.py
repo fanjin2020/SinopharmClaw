@@ -20,7 +20,7 @@ def statement(row, m, period, group, dim, scope, schema):
     if snapshot:
         instant = period.last if m.time_mode == "期末在职" else periods.first(period.start) - timedelta(days=1)
     movement = (periods.first(period.start), period.last) if m.time_mode == "变动事件" else None
-    metadata, main, expr, conditions, company = execute.bound_source(row, m.table, scope, schema, as_of=instant, movement=movement)
+    metadata, main, expr, conditions, company = execute.bound_source(row, m.table, scope, schema, as_of=instant, movement=movement, route=m.route)
     system = row["config"]["connection"] == "system-hr"
     salary = system and m.table == "payroll_records"
     if period.start and not snapshot and not movement:
@@ -53,6 +53,8 @@ def statement(row, m, period, group, dim, scope, schema):
     if group == "公司":
         dimension = company
     elif dim:
+        if dim[2] and row.get("_partial_companies", set()).intersection(scope):
+            raise PermissionError("局部部门不可跨路径读取维度")
         t, col, edge = dim
         if edge:
             target = sa.Table(t, metadata, *(sa.Column(k) for k in tables[t]["fields"]), schema=schema)

@@ -333,6 +333,7 @@ export function MessageList({
   messages = thread.messages,
   paddingBottom = MESSAGE_LIST_DEFAULT_PADDING_BOTTOM,
   tokenUsageInlineMode = "off",
+  showToolDetails = false,
   hasMoreHistory,
   loadMoreHistory,
   isHistoryLoading,
@@ -360,6 +361,7 @@ export function MessageList({
   messages?: Message[];
   paddingBottom?: number;
   tokenUsageInlineMode?: TokenUsageInlineMode;
+  showToolDetails?: boolean;
   hasMoreHistory?: boolean;
   loadMoreHistory?: () => void;
   isHistoryLoading?: boolean;
@@ -1633,6 +1635,7 @@ export function MessageList({
                             message,
                           ])}
                           showTokenDebugSummaries={showTokenDebugSummaries}
+                          showToolDetails={showToolDetails}
                           threadId={threadId}
                           toolArtifacts={thread.values?.tool_artifacts}
                         />
@@ -1703,6 +1706,7 @@ export function MessageList({
                         group.messages,
                       )}
                       showTokenDebugSummaries={showTokenDebugSummaries}
+                      showToolDetails={showToolDetails}
                       toolArtifacts={thread.values?.tool_artifacts}
                     />
                   </MessageArtifactPathsContext.Provider>

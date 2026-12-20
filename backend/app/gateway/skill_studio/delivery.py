@@ -2,6 +2,7 @@
 
 import asyncio
 import re
+from decimal import Decimal
 
 import sqlalchemy as sa
 from fastapi import HTTPException, Response
@@ -20,7 +21,7 @@ async def directory(db, app):
 async def register(uid, app, ref, enabled):
     if ref.valid_from > ref.valid_until:
         raise HTTPException(422, "制度有效期有误。")
-    doc = ref.model_dump()
+    doc = ref.model_dump(exclude_none=True)
     fingerprint = digest(doc)
     async with session().begin() as db:
         await db.execute(documents.delete().where(documents.c.app_id == app, documents.c.signature == fingerprint))
@@ -32,7 +33,7 @@ async def check(db, app, body, month=None):
     if not body.references:
         return
     approved = await directory(db, app)
-    if any(ref.model_dump() not in approved or month and not ref.valid_from <= month <= ref.valid_until for ref in body.references):
+    if any(ref.model_dump(exclude_none=True) not in approved or month and not ref.valid_from <= month <= ref.valid_until for ref in body.references):
         raise HTTPException(409, "制度引用已停用、未审核或不适用本期。")
 
 
@@ -51,9 +52,9 @@ async def lookup(uid, ref):
     listing = await provider.documents(ref.dataset, context=context, page=1, page_size=100, search=ref.edition)
     if not any(i.id == ref.document and i.name == ref.edition and i.selectable for i in listing.items):
         deny()
-    result = await search_provider(provider, ref.edition, scope=scope, user_id=uid, agent_name=None)
+    result = await search_provider(provider, ref.condition.clause if ref.condition else ref.edition, scope=scope, user_id=uid, agent_name=None)
     # 只交付可复核的出处，不把文档正文、链接或命中片段当成新的系统指令。
-    source = next((hit.source for hit in result.hits if hit.source and hit.source.title == ref.edition), None)
+    source = next((hit.source for hit in result.hits if hit.source and hit.source.title == ref.edition and (not ref.condition or ref.condition.clause in hit.source.excerpt)), None)
     if source is None:
         deny()
     return {"title": source.title, "page": source.page, "fingerprint": source.id}
@@ -75,6 +76,27 @@ async def citations(uid, app, body, trial, companies):
         raise HTTPException(503, "知识库无法核验本期制度，未引用未确认的内容。") from exc
 
 
+def signals(body, cells, references):
+    # 必须同时命中已核验条款、指标和单位。规则只产生复核提醒。
+    for ref, item in zip(body.references, references, strict=False):
+        rule = ref.condition
+        if not rule:
+            continue
+        relevant = [c for c in cells if c["asset_id"] == rule.asset_id and c.get("kind", "base") == "base"]
+        if not relevant or any(c["unit"] != rule.unit for c in relevant):
+            raise HTTPException(422, "制度条件与所选指标或单位不一致。")
+        limit = Decimal(rule.threshold)
+        ids = []
+        for c in relevant:
+            if c["state"] != "value":
+                continue
+            x = Decimal(c["value"])
+            if {"gt": x > limit, "ge": x >= limit, "lt": x < limit, "le": x <= limit}[rule.op]:
+                ids.append(c["id"])
+        item["clause"] = rule.clause
+        item["review"] = ids
+
+
 def escaped(value):
     return re.sub(r"([\\`*_|\[\]<>])", r"\\\1", " ".join(str(value).split()))
 
@@ -85,54 +107,26 @@ def render(body, revision, result, kind):
     for c in result["cells"]:
         values = [c["id"], c["period"], c["label"], c["group"] or "授权汇总", c["value"] if c["value"] is not None else labels[c["state"]], c["unit"], c["version"]]
         lines.append("|" + "|".join(map(escaped, values)) + "|")
+    for c in result["cells"]:
+        if c.get("evidence"):
+            lines.append("")
+            lines.append("派生证据 " + escaped(c["id"]) + "　" + escaped(c["method"]) + "　引用 " + "、".join(map(escaped, c["evidence"])))
+            if c["kind"] == "anomaly":
+                lines.append(f"同期间 {c['sample_size']} 组，中位数 {c['median']}，绝对中位差 {c['mad']}。偏离仅供复核。")
+            else:
+                lines.append("同期间全部可比公司净变化为 " + escaped(c["net"]) + "。比例可能为负或超过 100%。")
+        if c.get("diagnostic_note"):
+            lines.extend(["", escaped(c["id"]) + "　" + escaped(c["diagnostic_note"])])
     for item in result.get("citations", []):
         lines.extend(["", "制度依据　" + escaped(item["title"]) + (f"　第 {item['page']} 页" if item["page"] else "")])
-    content = render_report("\n".join(lines), kind)
-    return excel_charts(content, body, result) if kind == "xlsx" else content
+        if item.get("clause"):
+            lines.extend(["条款定位　" + escaped(item["clause"]), "触发待复核条件的证据　" + ("、".join(item["review"]) or "无可确认项") + "。仅复核可见数值，不判定合规性。"])
+    from .charts import excel, image, specs
 
-
-def excel_charts(content, body, result):
-    """图表只引用同一回执的分组；保留原表的十进制文本，避免金额被 Excel 截断。"""
-    from decimal import Decimal
-    from io import BytesIO
-
-    from openpyxl import load_workbook
-    from openpyxl.chart import BarChart, PieChart, Reference
-    from openpyxl.styles import Font, PatternFill
-
-    book = load_workbook(BytesIO(content))
-    for index, step in enumerate(body.steps, 1):
-        values = [c for c in result["cells"] if c["asset_id"] == step.asset_id]
-        if step.chart == "table" or not step.group or not 1 <= len(values) <= 24 or any(c["value"] is None or not c["group"] for c in values):
-            continue
-        numbers = [Decimal(c["value"]) for c in values]
-        if min(numbers) < 0 or not max(numbers) or any(len(n.as_tuple().digits) > 15 or abs(n.adjusted()) > 300 for n in numbers):
-            continue
-        sheet = book.create_sheet(f"图表 {index}")
-        sheet.column_dimensions["A"].width = 40
-        sheet.column_dimensions["B"].width = 22
-        for col, text in enumerate((step.group, values[0]["label"]), 1):
-            header = sheet.cell(1, col, text)
-            header.data_type = "s"
-            header.fill = PatternFill("solid", fgColor="0E756D")
-            header.font = Font(bold=True, color="FFFFFF")
-        for line, (c, value) in enumerate(zip(values, numbers, strict=True), 2):
-            sheet.cell(line, 1, c["group"]).data_type = "s"
-            sheet.cell(line, 2, value)
-        chart = PieChart() if step.chart == "pie" and len(values) <= 8 else BarChart()
-        if isinstance(chart, BarChart):
-            chart.type = "col"
-            chart.legend = None
-            chart.y_axis.title = values[0]["unit"]
-        chart.title = values[0]["label"] + " · " + values[0]["period"]
-        chart.add_data(Reference(sheet, min_col=2, min_row=1, max_row=len(values) + 1), titles_from_data=True)
-        chart.set_categories(Reference(sheet, min_col=1, min_row=2, max_row=len(values) + 1))
-        chart.width = 20
-        chart.height = 11
-        sheet.add_chart(chart, "D2")
-    output = BytesIO()
-    book.save(output)
-    return output.getvalue()
+    charts = result.get("charts") if "charts" in result else specs(body, result["cells"])
+    pictures = [item for chart in charts if (item := image(chart))] if kind != "xlsx" else []
+    content = render_report("\n".join(lines), kind, images=pictures)
+    return excel(content, charts) if kind == "xlsx" and charts else content
 
 
 async def download(uid, app, key, revision, body, request, refresh):

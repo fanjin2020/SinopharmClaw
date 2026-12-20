@@ -56,6 +56,9 @@ async def evaluate(key, agents):
         row = await model(db, key)
         if not cfg.router_v3 or not cfg.auto_skills or row["status"] != "candidate" or row["parent_id"] != active or row["engine_type"] == "sc_router_2":
             raise ValueError("请启用第三版技能调度并使用基于当前版本训练的候选")
+        from app.gateway.dispatching.learning import verify
+
+        await verify(db, row, agents)
         if row["engine_type"] == "local_slm_lora" and not cfg.local_planner:
             raise ValueError("本地适配器需要先启用本地规划")
         signature, checks, pairs, prior = await evidence(db, agents, cfg)
@@ -99,6 +102,9 @@ async def evaluate(key, agents):
 
 
 async def require_gate(db, row, agents, cfg, active):
+    from app.gateway.dispatching.learning import verify
+
+    await verify(db, row, agents)
     report = await latest(db, row["id"])
     if not cfg.router_v3 or not report or not report["passed_gate"] or not report["report_json"].get("passed_gate") or row["parent_id"] != active or report["baseline_model_id"] != active:
         raise ValueError("当前候选未通过基线回归门禁")
@@ -112,7 +118,10 @@ async def stop(key, revision):
         cfg, active, current = await manager.policy(db)
         if current != revision:
             raise HTTPException(409, "策略已变化")
-        updated = await db.execute(models.update().where(models.c.id == key, models.c.status == "shadow").values(status="candidate", shadow_at=None))
+        row = await model(db, key)
+        # 管理员主动中止后，定时器不能在下一轮再把同一版本挂回旁路。
+        summary = {**row["summary"], "release_paused": True}
+        updated = await db.execute(models.update().where(models.c.id == key, models.c.status == "shadow").values(status="candidate", shadow_at=None, summary=summary))
         if updated.rowcount != 1:
             raise HTTPException(409, "候选未在旁路运行")
         await audit(db, "停止调度旁路对比", key)
