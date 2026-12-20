@@ -1311,7 +1311,9 @@ async def cancel_run(
         CancelOutcome.requested,
         CancelOutcome.taken_over,
     ):
-        actor = getattr(getattr(request.state, "user", None), "id", None)
+        # 缺少登录上下文时只跳过行为记录，继续等待取消结果并传递原始错误。
+        state = getattr(request, "state", None)
+        actor = getattr(getattr(state, "user", None), "id", None)
         if actor:
             from app.gateway.dispatching.behavior import signal
 
