@@ -69,8 +69,18 @@ describe("documentation content links", () => {
     }
     const content = [home, ...pages.map((path) => readFileSync(path, "utf8"))];
     const files = new Set(content.join("\n").match(/\/handbook\/[\w.-]+/g));
+    expect(files.has("/handbook/SinopharmClaw-learning-review-zh.md")).toBe(
+      true,
+    );
     for (const path of files) {
       const file = readFileSync(join(process.cwd(), "public", path));
+      // Markdown 手册应能按 UTF-8 解码，并包含标题和正文，避免把下载错误页当成有效文件。
+      if (path.endsWith(".md")) {
+        const text = new TextDecoder("utf-8", { fatal: true }).decode(file);
+        expect(text, path).toMatch(/^# [^\r\n]+\r?\n\s*\S/);
+        continue;
+      }
+      expect(path, path).toMatch(/\.(docx|png)$/);
       const signature = path.endsWith(".docx") ? "504b0304" : "89504e47";
       expect(file.subarray(0, 4).toString("hex"), path).toBe(signature);
     }
