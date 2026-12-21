@@ -20,7 +20,7 @@ def current_job(p):
 
 
 def employment_ok(uid):
-    # 仅保留历史待绑定兼容路径。已绑定账号不因离职或主职过期而退回待绑定状态。
+    # 无任职绑定的账号仍按账号授权取数。已绑定的任职失效时继续执行任职校验。
     b = bindings.alias("login_binding")
     p = records.alias("login_job")
     u = Unit.__table__.alias("login_company")
@@ -42,7 +42,7 @@ def employment_ok(uid):
 
 
 async def verified_employee(db, uid):
-    """单点登录须显式绑定，不能回落到仅供存量本地账号的待绑定路径。"""
+    """生产单点登录单独核验员工身份及当前任职。"""
     from deerflow.persistence.user.model import UserRow
 
     return bool(await db.scalar(sa.select(UserRow.id).join(bindings, bindings.c.user_id == UserRow.id).where(UserRow.id == uid, UserRow.disabled.is_(False), employment_ok(uid))))

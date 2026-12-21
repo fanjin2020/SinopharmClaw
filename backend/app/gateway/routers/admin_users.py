@@ -28,7 +28,7 @@ router = APIRouter(prefix="/api/v1/admin/users", tags=["admin-users"])
 
 
 class CreateUserAccount(NewLocalAccount):
-    """管理员为员工设置邮箱和初始密码。"""
+    """管理员设置邮箱和初始密码，可按需添加任职和授权。"""
 
     assignment: EmployeeAssignment | None = None
 
@@ -63,14 +63,13 @@ async def create_user_account(request: Request, body: CreateUserAccount, reposit
     """使用管理员会话创建普通本地账号。"""
     await require_manager(request, detail="account creation requires an admin credential")
     require_session_source(request)
-    if not body.assignment:
-        raise HTTPException(422, "请选择公司、员工和业务角色")
-    user = User(email=body.email, password_hash=await hash_password_async(body.password), system_role=body.assignment.system_role or "user", needs_setup=False)
+    assignment = body.assignment or EmployeeAssignment(role_ids=[])
+    user = User(email=body.email, password_hash=await hash_password_async(body.password), system_role=assignment.system_role or "user", needs_setup=False)
     from app.gateway.organization.controls import actor
 
     await actor(request)
     try:
-        await repository.create_with_assignment(user, body.assignment, regional(request))
+        await repository.create_with_assignment(user, assignment, regional(request))
     except AssignmentError as exc:
         raise HTTPException(422, str(exc)) from None
     except IntegrityError:

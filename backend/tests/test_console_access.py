@@ -320,3 +320,53 @@ async def test_regional_directory_rechecks_only_visible_page(hr_data):
     assert "resources" not in first
     assert (await business_roles.list_directory(caller, repo, company=current, offset=1, limit=1))["accounts"] == {}
     assert (await business_roles.list_directory(caller, repo, company=companies["61004"], offset=0, limit=1))["accounts"] == {}
+
+
+@pytest.mark.asyncio
+async def test_regional_admin_can_open_and_manage_unbound_accounts_within_scope(hr_data):
+    from app.gateway.applications.runtime import _policy
+    from app.gateway.auth.models import User
+    from app.gateway.auth.repositories.sqlite import SQLiteUserRepository
+    from app.gateway.data_sources.access import business_access
+    from app.gateway.organization.accounts import grants
+    from app.gateway.organization.management import check_account
+    from deerflow.persistence.organization.business import employee_accounts
+    from deerflow.persistence.user.model import UserRow
+
+    users, departments, sf = await setup(hr_data)
+    manager = users["branch"]
+    home = departments["61003"]
+    other = departments["62001"]
+    repo = SQLiteUserRepository(sf)
+    account = User(email="unbound-scoped@example.com")
+    uid = str(account.id)
+    async with sf.begin() as db:
+        await db.execute(sa.update(UserRow).where(UserRow.id == manager).values(system_role="regional_admin"))
+    with pytest.raises(HTTPException) as missing:
+        await repo.create_with_assignment(account, EmployeeAssignment(role_ids=[]), manager)
+    assert missing.value.status_code == 403
+    with pytest.raises(HTTPException) as outside:
+        await repo.create_with_assignment(account, EmployeeAssignment(company_id=other, role_ids=[]), manager)
+    assert outside.value.status_code == 403
+    assert await repo.get_user_by_id(uid) is None
+
+    await repo.create_with_assignment(account, EmployeeAssignment(company_id=home, app_ids=["hr"], role_ids=["hr"]), manager)
+    async with sf.begin() as db:
+        await check_account(db, manager, uid)
+        info = (await directory(db))["accounts"][uid]
+        assert info["record_id"] is None and info["company_id"] == home
+        assert not await db.scalar(sa.select(employee_accounts.c.record_id).where(employee_accounts.c.user_id == uid))
+        roles, scope, _ = await _policy(db, uid, "hr")
+        assert roles == {"hr"} and {code for _, code, _ in scope} == {"61003"}
+        assert await business_access(db, uid)
+        assert not await business_access(db, uid, payroll=True)
+
+        await db.execute(grants.update().where(grants.c.user_id == uid, grants.c.department_unit_id == home).values(include_descendants=True))
+        with pytest.raises(HTTPException) as broader_tree:
+            await check_account(db, manager, uid)
+        assert broader_tree.value.status_code == 404
+        await db.execute(grants.update().where(grants.c.user_id == uid, grants.c.department_unit_id == home).values(include_descendants=False))
+        await db.execute(grants.insert().values(user_id=uid, department_unit_id=other, include_descendants=False))
+        with pytest.raises(HTTPException) as multiple_scopes:
+            await check_account(db, manager, uid)
+        assert multiple_scopes.value.status_code == 404

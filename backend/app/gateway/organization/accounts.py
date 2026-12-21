@@ -24,8 +24,8 @@ class EmployeeAssignment(BaseModel):
     model_config = ConfigDict(extra="forbid")
     system_role: Literal["user", "admin", "regional_admin"] | None = None
     # 沿用客户端字段名，值必须是部门树节点 ID，不能传法人记录 ID。
-    company_id: UUID
-    record_id: int = Field(gt=0)
+    company_id: UUID | None = None
+    record_id: int | None = Field(default=None, gt=0)
     include_descendants: bool = False
     valid_until: date | None = None
     scope_action: Literal["keep", "none", "company", "tree"] = "keep"
@@ -52,21 +52,39 @@ def active_employees(company_id):
 
 
 async def bind_employee(session, user_id: str, assignment: EmployeeAssignment, *, creating=False):
-    """每个账号只绑定一条任职。允许多个账号对应同一员工，授权始终按账号独立维护。"""
+    """任职关系可空，员工身份与权限分别保存。编辑时须显式提交空值才解绑。"""
     uid = str(user_id)
-    cid = str(assignment.company_id)
-    employee = (await session.execute(active_employees(cid).where(people.c.record_id == assignment.record_id).with_for_update())).first()
-    if not employee:
-        raise ValueError("所选员工不是该部门当前有效主职员工")
+    cid = str(assignment.company_id) if assignment.company_id else None
+    old = (await session.execute(select(bindings.c.psncode, bindings.c.record_id, people.c.department_unit_id).join_from(bindings, people, people.c.record_id == bindings.c.record_id).where(bindings.c.user_id == uid))).first()
+    update_employee = creating or "record_id" in assignment.model_fields_set
+    employee = None
+    if assignment.record_id is not None:
+        if not cid:
+            raise ValueError("绑定员工前请选择其所属部门")
+        employee = (await session.execute(active_employees(cid).where(people.c.record_id == assignment.record_id).with_for_update())).first()
+        if not employee:
+            raise ValueError("所选员工不是该部门当前有效主职员工")
+    elif cid and not await session.scalar(select(Unit.id).where(Unit.id == cid, active_department(Unit.__table__)).with_for_update()):
+        raise ValueError("请选择有效部门")
+    moved = bool(old and cid and old.department_unit_id != cid)
+    if moved and not update_employee:
+        raise ValueError("跨部门调整时请明确选择员工或不绑定员工")
+    if moved and (assignment.scope_action == "keep" or assignment.app_ids is None):
+        raise ValueError("跨部门换绑或调动需要重新确认部门权限、应用和角色")
+    previous_record = old.record_id if old else None
+    record = (employee.record_id if employee else None) if update_employee else previous_record
+    rebound = bool(old and employee and old.psncode != employee.psncode)
+    changed = rebound or previous_record != record
+    action = assignment.scope_action
+    if creating and action == "keep":
+        action = ("tree" if assignment.include_descendants else "company") if cid else "none"
+    if action in ("company", "tree") and not cid:
+        raise ValueError("授予部门数据权限前请选择部门")
+    if assignment.valid_until and (action not in ("company", "tree") or assignment.valid_until < datetime.now(ZoneInfo("Asia/Shanghai")).date()):
+        raise ValueError("请明确选择授权范围，且有效期不得早于今天")
     selected = set(assignment.role_ids)
     if selected != set(await session.scalars(select(roles.c.id).where(roles.c.id.in_(selected)).with_for_update())):
         raise ValueError("业务角色已变更，请刷新后重试")
-    old = (await session.execute(select(bindings.c.psncode, bindings.c.record_id, people.c.department_unit_id).join_from(bindings, people, people.c.record_id == bindings.c.record_id).where(bindings.c.user_id == uid))).first()
-    rebound = bool(old and old.psncode != employee.psncode)
-    changed = rebound or not old or old.record_id != employee.record_id
-    moved = bool(old and old.department_unit_id != cid)
-    if moved and (assignment.scope_action == "keep" or assignment.app_ids is None):
-        raise ValueError("跨部门换绑或调动需要重新确认部门权限、应用和角色")
     await advance(session, "user/" + uid, assignment.revision)
     previous_roles = sorted(await session.scalars(select(links.c.role_id).where(links.c.user_id == uid)))
     before = dict((await session.execute(select(grants.c.department_unit_id, grants.c.include_descendants).where(grants.c.user_id == uid))).all())
@@ -80,20 +98,18 @@ async def bind_employee(session, user_id: str, assignment: EmployeeAssignment, *
         await session.execute(delete(agent_account_grants).where(agent_account_grants.c.user_id == uid))
 
     await session.execute(delete(links).where(links.c.user_id == uid))
-    if not old:
-        await session.execute(insert(bindings).values(user_id=uid, record_id=employee.record_id, psncode=employee.psncode))
-    elif changed:
-        await session.execute(bindings.update().where(bindings.c.user_id == uid).values(record_id=employee.record_id, psncode=employee.psncode))
+    if changed:
+        if record is None:
+            await session.execute(delete(bindings).where(bindings.c.user_id == uid))
+        elif old:
+            await session.execute(bindings.update().where(bindings.c.user_id == uid).values(record_id=record, psncode=employee.psncode))
+        else:
+            await session.execute(insert(bindings).values(user_id=uid, record_id=record, psncode=employee.psncode))
     if selected:
         await session.execute(insert(links), [{"user_id": uid, "role_id": key} for key in sorted(selected)])
     # 资料编辑默认不写授权，避免将已撤销的权限恢复为本部门。
-    action = assignment.scope_action
-    if creating and action == "keep":
-        action = "tree" if assignment.include_descendants else "company"
     after = {} if moved else dict(before)
-    if assignment.valid_until and (action not in ("company", "tree") or assignment.valid_until < datetime.now(ZoneInfo("Asia/Shanghai")).date()):
-        raise ValueError("请明确选择授权范围，且有效期不得早于今天")
-    if action != "keep":
+    if cid and action != "keep":
         drop = delete(grants).where(grants.c.user_id == uid)
         await session.execute(drop if moved else drop.where(grants.c.department_unit_id == cid))
         after.pop(cid, None)
@@ -101,9 +117,17 @@ async def bind_employee(session, user_id: str, assignment: EmployeeAssignment, *
             after[cid] = action == "tree"
             await session.execute(insert(grants).values(user_id=uid, department_unit_id=cid, include_descendants=after[cid], valid_until=assignment.valid_until))
     await account_apps(session, uid, assignment.app_ids, selected)
+    name = "账号开户" if creating else "账号调整"
+    if not creating and changed:
+        if record is None:
+            name = "员工解绑"
+        elif previous_record is None:
+            name = "员工绑定"
+        else:
+            name = "员工换绑"
     await audit(
         session,
-        "账号开户" if creating else "员工换绑" if rebound else "账号调整",
+        name,
         uid,
         原部门=before,
         现部门=after,
@@ -113,7 +137,7 @@ async def bind_employee(session, user_id: str, assignment: EmployeeAssignment, *
         本部门授权操作=action,
         截止日=assignment.valid_until.isoformat() if assignment.valid_until else None,
         任职变化=changed,
-        **({"原任职记录": old.record_id, "现任职记录": employee.record_id, "跨部门": moved} if rebound else {}),
+        **({"原任职记录": previous_record, "现任职记录": record, "跨部门": moved} if changed else {}),
     )
 
 
@@ -137,20 +161,19 @@ async def directory(session, *, managed=None, tree=None):
         bindings.join(people, p.record_id == b.record_id).outerjoin(grants, and_(b.user_id == grants.c.user_id, p.department_unit_id == grants.c.department_unit_id))
     )
     accounts = {item["user_id"]: {**item, "role_ids": [], "app_ids": []} for item in (await session.execute(scoped(stmt, b.user_id))).mappings()}
-    # 存量账号没有员工记录。只有单一部门授权时才可预填，避免把多部门中的任意一个当成所属部门。
+    # 只有单一部门授权时才给未绑定账号预填部门。
     pending = {}
     for uid, company, includes, until in await session.execute(scoped(select(grants.c.user_id, grants.c.department_unit_id, grants.c.include_descendants, grants.c.valid_until), grants.c.user_id)):
         if uid not in accounts:
             pending[uid] = (company, includes, until) if uid not in pending else ("", None, None)
     for uid, (company, includes, until) in pending.items():
         accounts[uid] = {"user_id": uid, "company_id": company, "include_descendants": includes, "valid_until": until, "record_id": None, "role_ids": [], "app_ids": []}
+    # 无员工和无部门也要返回账号版本、已有应用和角色，避免编辑时误删授权。
+    for uid in await session.scalars(scoped(select(UserRow.id), UserRow.id)):
+        accounts.setdefault(uid, dict(user_id=uid, company_id="", include_descendants=None, record_id=None, role_ids=[], app_ids=[]))
     for uid, role in await session.execute(scoped(select(links), links.c.user_id)):
         if uid in accounts:
             accounts[uid]["role_ids"].append(role)
-    # 无部门且尚未绑人的存量账号也需要带回版本，撤权后可重新打开表单补绑。
-    if managed is not None:
-        for uid in await session.scalars(select(UserRow.id).where(UserRow.id.in_(managed))):
-            accounts.setdefault(uid, dict(user_id=uid, company_id="", include_descendants=None, record_id=None, role_ids=[], app_ids=[]))
     versions = await versions_for(session, "user/", accounts if managed is not None else None)
     for key, account in accounts.items():
         account["revision"] = versions.get(key, 0)

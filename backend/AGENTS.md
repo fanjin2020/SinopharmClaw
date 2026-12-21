@@ -43,6 +43,7 @@ user-facing behavior and the relevant `AGENTS.md` for development changes.
 
 - 聊天入口仅使用当轮获准的 Skill。网关只校验访问，后台试算结果不可拼成聊天答复。本人查询暂未开放，内部读取按登录账号、有效主职与公司范围定位，只接收白名单字段或经薪资角色核验的明确月份。公开模型工具不得传入本人查询、账号或薪资行。不得将历史私密答复自动注入模型。
 - 调整本人问答后运行 test_employee_questions.py、test_hr_database_sources.py 和 test_hr_routing.py，核对撤权、同名员工、无权限的下级公司及切换话题。
+- 开通本地账号时员工绑定可省略。账号编辑省略任职字段表示保留，显式空值表示解除绑定并使旧会话失效。组织、角色和应用独立核验。分级管理员只能维护全部生效部门授权均在辖区内的未绑定普通账号。生产单点登录沿用有效任职核验。回归执行 test_admin_users_router.py 和 test_console_access.py。
 - 账号角色和启停状态的组合变更通过 `update_account_access` 一次提交。在同一事务内检查是否还有其他在用管理员。
 - 草稿和数据库智能体沿用受限工具列表。修改运行中间件时，同步核对授权、输入清理、可选脱敏、令牌预算及手动压缩。创建者可编辑的技能正文只放入当次请求视图。
 - 数据源绑定、账号公司范围和查询条件由网关分别校验。修改外部组织映射或人员口径后，运行 `test_hr_database_sources.py`、`test_lead_agent_model_resolution.py` 和 `test_context_compaction.py`。

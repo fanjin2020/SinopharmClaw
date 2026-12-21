@@ -11,7 +11,7 @@ from deerflow.persistence.user.model import UserRow
 
 
 async def business_access(session, user_id: str, *, payroll: bool = False) -> bool:
-    """存量账号沿用已有人员访问权。薪酬还要求绑定员工，仅显式授权的管理员可在待绑定时访问。"""
+    """人事查询按账号角色核验。薪酬还要求有效任职绑定，已获薪资角色的系统管理员可直接核验。"""
     a, links, roles = employee_accounts.c, user_business_roles.c, business_roles.c
     valid = select(UserRow.id).where(UserRow.id == user_id, UserRow.disabled.is_(False), employment_ok(user_id))
     bound = select(a.user_id).where(a.user_id == user_id).exists()

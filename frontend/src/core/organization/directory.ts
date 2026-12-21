@@ -46,8 +46,8 @@ export type Employee = {
 export type Assignment = {
   revision?: number;
   system_role?: string;
-  company_id: string;
-  record_id: number;
+  company_id: string | null;
+  record_id: number | null;
   include_descendants: boolean | null;
   valid_until?: string | null;
   role_ids: string[];
@@ -63,8 +63,7 @@ export type Directory = {
   roles: Role[];
   accounts: Record<
     string,
-    | (Assignment & Employee)
-    | (Omit<Assignment, "record_id"> & { record_id: null })
+    Assignment & { company_id: string } & (Employee | { record_id: null })
   >;
 };
 

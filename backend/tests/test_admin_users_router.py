@@ -139,7 +139,19 @@ def test_admin_creates_local_user_without_switching_session(monkeypatch, tmp_pat
     admin = _make_user(system_role="admin", email="admin@example.com")
     client = _make_client(monkeypatch, caller=admin, repo=repo)
     body = {"email": "New.Employee@Example.com", "password": "Study-birch-bridge-72"}
-    assert client.post("/api/v1/admin/users", json=body).status_code == 422
+    basic = {"email": "basic@example.com", "password": body["password"]}
+    response = client.post("/api/v1/admin/users", json=basic)
+    assert response.status_code == 201 and "set-cookie" not in response.headers
+    basic_user = asyncio.run(LocalAuthProvider(repo).authenticate(basic))
+    assert basic_user is not None and str(basic_user.id) == response.json()["id"]
+    summary = client.get("/api/v1/admin/directory").json()["accounts"][str(basic_user.id)]
+    assert summary["record_id"] is None and summary["company_id"] == ""
+    assert summary["role_ids"] == summary["app_ids"] == []
+    # 没有人员记录时，独立配置应用和角色也应在目录中完整显示。
+    basic_edit = {"email": basic["email"], "role_ids": ["hr"], "app_ids": ["hr"], "revision": summary["revision"]}
+    assert client.put(f"/api/v1/admin/directory/accounts/{basic_user.id}", json=basic_edit).status_code == 200
+    updated = client.get("/api/v1/admin/directory").json()["accounts"][str(basic_user.id)]
+    assert updated["record_id"] is None and updated["role_ids"] == updated["app_ids"] == ["hr"]
     from uuid import uuid4
 
     import sqlalchemy as sa
@@ -188,7 +200,20 @@ def test_admin_creates_local_user_without_switching_session(monkeypatch, tmp_pat
     assert client.put(prefix + f"/accounts/{new_user.id}", json=edit).status_code == 200
     assert client.put(prefix + f"/accounts/{new_user.id}", json=edit).status_code == 409
     assert client.delete(prefix + "/roles/" + key).status_code == 409
-    assert client.get(prefix).json()["accounts"][str(new_user.id)]["role_ids"] == [key]
+    item = client.get(prefix).json()["accounts"][str(new_user.id)]
+    assert item["role_ids"] == [key] and item["record_id"] == 91
+    before = asyncio.run(repo.get_user_by_id(str(new_user.id))).token_version
+    minimal = {"email": edit["email"], "role_ids": [key], "revision": item["revision"]}
+    assert client.put(prefix + f"/accounts/{new_user.id}", json=minimal).status_code == 200
+    item = client.get(prefix).json()["accounts"][str(new_user.id)]
+    assert item["record_id"] == 91
+    assert asyncio.run(repo.get_user_by_id(str(new_user.id))).token_version == before
+    clear = {**minimal, "record_id": None, "revision": item["revision"]}
+    assert client.put(prefix + f"/accounts/{new_user.id}", json=clear).status_code == 200
+    item = client.get(prefix).json()["accounts"][str(new_user.id)]
+    assert item["record_id"] is None and item["company_id"] == department
+    assert item["role_ids"] == [key] and item["app_ids"] == ["hr"] and item["include_descendants"] is True
+    assert asyncio.run(repo.get_user_by_id(str(new_user.id))).token_version == before + 1
     target = f"/api/v1/admin/users/{new_user.id}"
     assert client.delete(target).status_code == 409
     assert client.patch(target, json={"disabled": True}).status_code == 200

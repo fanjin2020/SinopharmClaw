@@ -471,3 +471,67 @@ test("跨部门换绑要求重选数据范围、核对权限，不沿用原应�
     ),
   );
 });
+
+test.each(["", "c1"])(
+  "系统管理员可创建未绑定员工的账号，部门选择为 %s",
+  async (company) => {
+    const created = { ...legacyRow, id: "u-new", email: "new@example.com" };
+    rs.mocked(createUserAccount).mockResolvedValue(created);
+    mount();
+    const text = enUS.administration.users;
+    fireEvent.click(await screen.findByRole("button", { name: text.add }));
+    const dialog = within(screen.getByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText(enUS.account.email), {
+      target: { value: created.email },
+    });
+    fireEvent.change(dialog.getByLabelText(text.initialPassword), {
+      target: { value: "Cedar-Maple-10" },
+    });
+    if (company) {
+      fireEvent.change(dialog.getByLabelText(/所属部门/), {
+        target: { value: company },
+      });
+    }
+    expect(dialog.getByLabelText<HTMLSelectElement>(/绑定员工/).value).toBe("");
+    fireEvent.click(dialog.getByRole("button", { name: text.add }));
+    await waitFor(() =>
+      expect(createUserAccount).toHaveBeenCalledWith(
+        expect.objectContaining({
+          email: created.email,
+          assignment: expect.objectContaining({
+            company_id: company || null,
+            record_id: null,
+            scope_action: company ? "company" : "none",
+            role_ids: [],
+            app_ids: [],
+          }),
+        }),
+      ),
+    );
+  },
+);
+
+test("解除员工绑定后仍提交原应用、角色和部门范围", async () => {
+  mount();
+  await screen.findByText(suspended.email);
+  fireEvent.click(within(rowFor(suspended.email)).getByText("修改"));
+  const dialog = within(screen.getByRole("dialog"));
+  fireEvent.change(dialog.getByLabelText(/绑定员工/), {
+    target: { value: "" },
+  });
+  expect(dialog.getByText(/解除与 李华/)).toBeTruthy();
+  fireEvent.click(dialog.getByText("保存修改"));
+  await waitFor(() =>
+    expect(saveBinding).toHaveBeenCalledWith(
+      "directory/accounts/u-user",
+      expect.objectContaining({
+        company_id: "c1",
+        record_id: null,
+        scope_action: "keep",
+        app_ids: ["hr"],
+        role_ids: ["hr"],
+        revision: 3,
+      }),
+    ),
+  );
+});

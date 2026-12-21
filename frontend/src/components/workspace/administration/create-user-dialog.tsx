@@ -60,14 +60,23 @@ export function CreateUserDialog({
     setPending(true);
     try {
       const company = form.get("company_id");
+      const department =
+        typeof company === "string" && company ? company : null;
       const role = form.get("system_role");
       const validUntil = form.get("valid_until");
+      const employee = department ? form.get("record_id") : null;
+      const scope = department
+        ? (form.get("scope_action") ?? "keep")
+        : target
+          ? "keep"
+          : "none";
       const assignment = {
         ...(typeof role === "string" ? { system_role: role } : {}),
-        company_id: typeof company === "string" ? company : "",
-        record_id: Number(form.get("record_id")),
-        include_descendants: form.get("scope_action") === "tree",
-        scope_action: form.get("scope_action") ?? "keep",
+        company_id: department,
+        record_id:
+          typeof employee === "string" && employee ? Number(employee) : null,
+        include_descendants: scope === "tree",
+        scope_action: scope,
         ...(typeof validUntil === "string" && validUntil
           ? { valid_until: validUntil }
           : {}),
@@ -79,10 +88,6 @@ export function CreateUserDialog({
           .getAll("role_ids")
           .filter((item): item is string => typeof item === "string"),
       };
-      if (!assignment.company_id || !assignment.record_id) {
-        setError("请选择部门和有效员工");
-        return;
-      }
       if (target)
         await directoryApi("directory/accounts/" + target.id, "PUT", {
           email: email.trim(),
@@ -122,8 +127,10 @@ export function CreateUserDialog({
           <DialogTitle>{target ? "修改账号" : text.add}</DialogTitle>
           <DialogDescription>
             {target
-              ? "可重新选择员工纠正误绑。请核对姓名与员工编码后保存。"
-              : "先选择员工，再为每个应用勾选业务角色。未授予角色时无法查询应用数据。"}
+              ? "可补绑、更换或解除员工绑定。应用、业务角色和部门数据权限单独配置。"
+              : user?.system_role === "regional_admin"
+                ? "选择部门并填写邮箱和初始密码。员工绑定可留空。"
+                : "填写邮箱和初始密码即可开户。可按需绑定员工，并配置应用、角色和部门数据权限。"}
           </DialogDescription>
         </DialogHeader>
         <form className="space-y-4" onSubmit={submit}>
@@ -185,7 +192,7 @@ export function CreateUserDialog({
                     )}
                 </select>
                 <span className="text-muted-foreground mt-2 block text-xs font-normal">
-                  分级管理员按所选部门及“包含下级”管理普通账号。薪资数据仍由业务角色授权。
+                  分级管理员按本人任职部门及已授予的下级范围管理普通账号。
                 </span>
               </label>
             )}
@@ -193,6 +200,9 @@ export function CreateUserDialog({
               directory={directory}
               initial={initial}
               companyId={companyId}
+              departmentRequired={
+                !target && user?.system_role === "regional_admin"
+              }
             />
           </fieldset>
           {error && (

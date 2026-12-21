@@ -1,7 +1,7 @@
 """系统管理员管理全局，分级管理员只能管理授权部门中的普通账号。"""
 
 from fastapi import HTTPException, Request
-from sqlalchemy import and_, select
+from sqlalchemy import and_, or_, select
 
 from app.gateway.deps import require_admin_user
 from app.gateway.routers.auth import require_session_source
@@ -48,12 +48,16 @@ def managed_companies(uid: str):
 
 def managed_users(uid: str):
     tree = managed_companies(uid)
-    return (
-        select(UserRow.id)
-        .join(bindings, UserRow.id == bindings.c.user_id)
-        .join(people, and_(people.c.record_id == bindings.c.record_id, people.c.psncode == bindings.c.psncode))
-        .where(UserRow.system_role == "user", UserRow.id != uid, employment_ok(UserRow.id), people.c.department_unit_id.in_(select(tree.c.id)))
+    bound = select(bindings.c.user_id).where(bindings.c.user_id == UserRow.id).exists()
+    bound_in_scope = (
+        select(bindings.c.user_id).join(people, and_(people.c.record_id == bindings.c.record_id, people.c.psncode == bindings.c.psncode)).where(bindings.c.user_id == UserRow.id, people.c.department_unit_id.in_(select(tree.c.id))).exists()
     )
+    # 未绑定人员没有所属部门。全部生效授权均在辖区内时，分级管理员才可编辑或启停该账号。
+    unit = OrganizationUnitRow.__table__
+    effective = select(grants.c.user_id).join(unit, unit.c.id == grants.c.department_unit_id).where(grants.c.user_id == UserRow.id, grant_active(), active_department(unit))
+    covered = select(tree.c.id).where(tree.c.id == grants.c.department_unit_id, or_(grants.c.include_descendants.is_(False), tree.c.include_descendants.is_(True))).correlate(grants).exists()
+    unbound_in_scope = and_(~bound, effective.exists(), ~effective.where(~covered).exists())
+    return select(UserRow.id).where(UserRow.system_role == "user", UserRow.id != uid, employment_ok(UserRow.id), or_(bound_in_scope, unbound_in_scope))
 
 
 async def check_account(session, uid: str | None, target: str):
@@ -64,14 +68,17 @@ async def check_account(session, uid: str | None, target: str):
 async def check_assignment(session, uid, assignment, target=None):
     if not uid:
         return
-    tree = managed_companies(uid)
-    row = (await session.execute(select(tree).where(tree.c.id == str(assignment.company_id)))).first()
-    if row is None or ((assignment.scope_action == "tree" or assignment.include_descendants) and not row.include_descendants and (not target or assignment.scope_action != "keep")):
-        raise HTTPException(403, "不能超出本人的部门或下级授权")
-    if row.valid_until and (assignment.scope_action in ("company", "tree") or (not target and assignment.scope_action == "keep")) and (not assignment.valid_until or assignment.valid_until > row.valid_until):
-        raise HTTPException(403, "部门授权期限不能超过分级管理员自身截止日")
     if assignment.system_role not in (None, "user"):
         raise HTTPException(403, "只有系统管理员可以设置管理员身份")
+    if not target and (not assignment.company_id or assignment.record_id is None and assignment.scope_action == "none"):
+        raise HTTPException(403, "分级管理员开户须选择管辖部门，未绑定员工时须授予该部门数据权限")
+    if assignment.company_id:
+        tree = managed_companies(uid)
+        row = (await session.execute(select(tree).where(tree.c.id == str(assignment.company_id)))).first()
+        if row is None or ((assignment.scope_action == "tree" or assignment.include_descendants) and not row.include_descendants and (not target or assignment.scope_action != "keep")):
+            raise HTTPException(403, "不能超出本人的部门或下级授权")
+        if row.valid_until and (assignment.scope_action in ("company", "tree") or (not target and assignment.scope_action == "keep")) and (not assignment.valid_until or assignment.valid_until > row.valid_until):
+            raise HTTPException(403, "部门授权期限不能超过分级管理员自身截止日")
     if assignment.app_ids is not None:
         allowed_apps = set(await session.scalars(member_apps(uid)))
         current = set(await session.scalars(select(app_users.c.app_id).where(app_users.c.user_id == target))) if target else set()

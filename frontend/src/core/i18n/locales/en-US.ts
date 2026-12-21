@@ -2149,7 +2149,7 @@ export const enUS: Translations = {
       employee: "Employee",
       pending: "Employee not linked",
       checkSSO: "Verify SSO and link an employee",
-      unbound: "Department not linked",
+      unbound: "No single department assigned",
       unknown: "Department needs verification",
       noScope: "No access to this department",
       branch: "Includes subdepartments",
