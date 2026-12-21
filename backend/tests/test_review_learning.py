@@ -183,6 +183,66 @@ async def test_profile_snapshots_require_same_source_and_explicit_changes():
         await engine.dispose()
 
 
+@pytest.mark.asyncio
+async def test_model_profile_hints_require_current_large_full_non_sensitive_profile():
+    from types import SimpleNamespace
+
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    from app.gateway.applications.profile_policy import model_hints, snapshots
+    from deerflow.persistence.evolution import profiles
+
+    field = {"type": "INTEGER", "numeric": True, "unit": ""}
+    fields = {key: dict(field) for key in ("period", "segment", "reserved", "private", "old")}
+    fields["private"]["sensitive"] = True
+    table = {"fields": fields, "company_key": "segment"}
+    source = dict(app_id="demo", id="source", revision=2, config={"connection": "postgresql", "database": "hr"}, draft={"tables": {"data": table}})
+    body = SimpleNamespace(table="data")
+    result = dict(restricted=False, null_rate=0.3, distinct_rate=0.08, month_rate=0.99, sample_size=123, negative_rate=0.31, exact_value="只限本次测试")
+    engine = create_async_engine("sqlite+aiosqlite://")
+    try:
+        async with engine.begin() as db:
+            await db.run_sync(profiles.create)
+            await snapshots(db, {**source, "revision": 1}, body, fields, {"old": result.copy()}, "full", None)
+            await snapshots(db, source, body, fields, {"reserved": result.copy()}, "bounded", 50000)
+            await snapshots(db, source, body, fields, {k: result.copy() for k in ("period", "segment", "private")}, "full", None)
+            hints = await model_hints(db, source, body.table, table, list(fields))
+            assert hints == {"period": ["空值较多，请确认缺失口径", "重复值较多，请核对是否属于分类", "多数值符合年月格式"]}
+            assert await model_hints(db, {**source, "app_id": "another"}, body.table, table, list(fields)) == {}
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_published_terms_only_reuse_same_app_valid_compatible_dictionary():
+    from datetime import UTC, datetime, timedelta
+
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    from app.gateway.applications.learning_jobs import published_terms
+    from deerflow.persistence.applications import app_sources
+
+    table = {"fields": {"amount": {"type": "INTEGER"}, "time": {"type": "DATE"}}}
+    cfg = {"connection": "postgresql"}
+    source = dict(app_id="demo", id="original", kind="database", config=cfg, published=None)
+
+    def peer(key, app="demo", label="已审金额", stale=False):
+        reviewed = dict(enabled=True, fields={"amount": dict(type="INTEGER", label=label, aliases="审核别名", enabled=True), "time": dict(type="TEXT", label="错型时间", enabled=True)})
+        checked = datetime.now(UTC) - timedelta(days=4 if stale else 0)
+        return dict(app_id=app, id=key, name=key, kind="database", config=cfg, enabled=True, published=dict(scanned_at=checked.isoformat(), tables={"data": reviewed}))
+
+    engine = create_async_engine("sqlite+aiosqlite://")
+    try:
+        async with engine.begin() as db:
+            await db.run_sync(app_sources.create)
+            await db.execute(app_sources.insert(), [peer("approved"), peer("unrelated", app="other", label="不应看到"), peer("stale", label="已过期", stale=True)])
+            assert await published_terms(db, source, "data", table, ["amount", "time"]) == {"amount": ("审核别名", "已审金额")}
+            await db.execute(app_sources.insert(), peer("conflict", label="其他业务含义"))
+            assert await published_terms(db, source, "data", table, ["amount", "time"]) == {}
+    finally:
+        await engine.dispose()
+
+
 def test_metric_review_tracks_nested_base_filter_and_external_dependencies():
     items = [
         dict(name="工资", table="staff", field="amount", time_key="month", filters=[dict(field="valid", op="=", value="Y")]),

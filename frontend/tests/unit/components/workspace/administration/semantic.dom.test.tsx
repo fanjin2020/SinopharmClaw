@@ -103,6 +103,23 @@ test("学习建议只能手动采纳，保存草稿不发布", async () => {
   );
 });
 
+test("上线清单定位当前待处理步骤，角色授权入口独立", () => {
+  setup();
+  fireEvent.click(screen.getByRole("button", { name: /核对权限路径/ }));
+  expect(
+    screen
+      .getByRole("button", { name: /核对权限路径/ })
+      .getAttribute("aria-current"),
+  ).toBe("step");
+  expect(screen.getByText(/orders\.cid/)).toBeTruthy();
+  expect(
+    screen
+      .getByRole("link", { name: "前往角色管理复核授权" })
+      .getAttribute("href"),
+  ).toBe("/workspace/admin/roles");
+  expect(directoryApi).not.toHaveBeenCalled();
+});
+
 test("路径图与虚拟值试算不会调用在线试问", async () => {
   rs.mocked(directoryApi).mockResolvedValue({
     checks: [

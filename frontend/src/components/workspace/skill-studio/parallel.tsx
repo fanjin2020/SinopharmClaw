@@ -26,10 +26,19 @@ export function Parallel() {
   const [data, setData] = useState<Comparison>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [proposed, setProposed] = useState(false);
+  function comparisonInput() {
+    function target(i: string) {
+      const row = opts[Number(i)]!;
+      return { app: row.app, key: row.key, agent: row.agent };
+    }
+    return { month: period, left: target(left), right: target(right) };
+  }
   async function action(load: boolean) {
     setBusy(true);
     setError("");
     setData(undefined);
+    setProposed(false);
     try {
       if (load) {
         setLeft("");
@@ -42,20 +51,23 @@ export function Parallel() {
             "暂无两个不同应用的可用技能。请分别发布只含一个指标且按公司分组的技能。",
           );
       } else {
-        function payload(i: string) {
-          const row = opts[Number(i)]!;
-          return { app: row.app, key: row.key, agent: row.agent };
-        }
-        setData(
-          await api<Comparison>("/compare", {
-            month: period,
-            left: payload(left),
-            right: payload(right),
-          }),
-        );
+        setData(await api<Comparison>("/compare", comparisonInput()));
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "本次未交付对比结果");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function propose() {
+    if (!data?.suggest || busy || proposed) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api("/compare/proposal", comparisonInput());
+      setProposed(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "提交联合指标提案失败");
     } finally {
       setBusy(false);
     }
@@ -169,7 +181,27 @@ export function Parallel() {
             </tbody>
           </table>
           {data.suggest && (
-            <p>你近 30 天多次使用该组合，可申请建立经审核的联合指标。</p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {proposed ? (
+                <p role="status">
+                  提案已登记，可在左侧技能所属应用的联合指标页办理。
+                </p>
+              ) : (
+                <>
+                  <p>
+                    你近 30 天多次使用该组合，可向左侧技能所属应用提交提案。
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => void propose()}
+                  >
+                    提交联合指标提案
+                  </Button>
+                </>
+              )}
+            </div>
           )}
         </div>
       )}

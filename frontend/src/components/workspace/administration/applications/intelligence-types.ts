@@ -22,6 +22,7 @@ export interface Catalog {
     metrics: { name: string; unit: string }[];
   }[];
   roles: { id: string; name: string }[];
+  proposals?: { id: string; parts: InputMetric[]; stale: boolean }[];
   rules: {
     id: string;
     revision: number;

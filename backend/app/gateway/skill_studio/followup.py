@@ -39,15 +39,15 @@ def change(text, month, companies, *, organizations=()):
     value = text.strip().rstrip("？?。！!").strip()
     value = re.sub(r"(?<=\d)\s+(?=[年月])|(?<=年)\s+(?=\d)", "", value)
     if organizations and (org := re.fullmatch(r"(?:换成|改成|改为|只看)\s*(.{2,80})", value)):
-        from .slots import org_terms
+        from .slots import ambiguous_organization, org_terms
 
         codes = org_terms(organizations).get(org[1], set())
         if len(codes) > 1:
-            raise HTTPException(422, "公司名称有重名，请使用公司编码。")
+            raise ambiguous_organization(org[1], codes)
         if codes:
             return Trial(month=month, companies=sorted(codes))
     matched = re.fullmatch(
-        r"(?:那|换成|改成|改为|再看|再查|看看)?\s*(?:(上一个统计月|上个月|上月|下一个统计月|下个月|下月|本月|这个月|同月|(?:19|20)\d{2}(?:年|-)?(?:1[0-2]|0?[1-9])月?))?\s*(?:[，,]?\s*公司[=＝]([\w.-]{1,64}?))?\s*(?:呢|怎么样|再来一次)?",
+        r"(?:那|换成|改成|改为|只看|再看|再查|看看)?\s*(?:(上一个统计月|上个月|上月|下一个统计月|下个月|下月|本月|这个月|同月|(?:19|20)\d{2}(?:年|-)?(?:1[0-2]|0?[1-9])月?))?\s*(?:[，,]?\s*公司[=＝]([\w.-]{1,64}?))?\s*(?:呢|怎么样|再来一次)?",
         value,
     )
     if not matched or not (matched[1] or matched[2]):
@@ -130,10 +130,15 @@ async def suggest(uid, body, limit):
     trial = change("同月" if compare else body.text, old["month"], old["companies"])
     if not trial and re.match(r"^(换成|改成|改为|只看)", body.text.strip()):
         from .access import policy
+        from .slots import Clarification
 
         async with session()() as db:
             units = (await policy(db, uid, last["ctx"]["app"]))[1]
-        trial = change(body.text, old["month"], old["companies"], organizations=units)
+        try:
+            trial = change(body.text, old["month"], old["companies"], organizations=units)
+        except Clarification as exc:
+            # 待澄清时不发确认号。点选后重新识别组织并核对本人的实时范围。
+            return dict(title=last["title"], previous=old["month"], month=old["month"], companies=[], proof="", state="clarify", reason=exc.detail, **exc.card)
     if not trial:
         return None
     if old.get("end_month") and trial.month == old["month"]:

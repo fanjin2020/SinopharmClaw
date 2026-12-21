@@ -290,7 +290,7 @@ start_gateway() {
             DEER_FLOW_CHANNELS_GATEWAY_URL="http://127.0.0.1:$port" \
             GATEWAY_WORKERS=1 WEB_CONCURRENCY=1 PYTHONPATH=. \
             AUTH_JWT_SECRET DEER_FLOW_INTERNAL_AUTH_TOKEN DEER_FLOW_CREDENTIALS_KEY
-        exec nohup "$PYTHON_BIN" -m uvicorn app.gateway.app:app --host 127.0.0.1 --port "$port" </dev/null
+        exec nohup "$PYTHON_BIN" -m uvicorn app.gateway.app:app --host 127.0.0.1 --port "$port" --no-proxy-headers </dev/null
     ) >>"$log" 2>&1 &
     pid=$!
     # 网关的超活: 从工作

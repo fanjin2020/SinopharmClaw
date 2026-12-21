@@ -202,6 +202,8 @@ async def test_two_databases_and_schema_change(hr_data, tmp_path, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_readonly_oauth_and_page_contract(monkeypatch):
+    from app.gateway.applications import api_transport
+
     cfg = dict(kind="api", name="销量", url="https://example.invalid/orders", keywords=["业务量"], path="rows", company_field="org", method="POST", page_param="page", size_param="size", page_size=1, client_id="reader", token_path="/token")
     with pytest.raises(ValueError):
         Source(**cfg)
@@ -225,7 +227,7 @@ async def test_readonly_oauth_and_page_contract(monkeypatch):
 
     monkeypatch.setenv("SC_DATA_TARGETS", '{"a":["example.invalid:443"]}')
     monkeypatch.setattr(catalog, "credential", credential)
-    monkeypatch.setattr(execute, "personal_httpx_client_factory", lambda **kw: httpx.AsyncClient(transport=httpx.MockTransport(endpoint), **kw))
+    monkeypatch.setattr(api_transport, "personal_httpx_client_factory", lambda **kw: httpx.AsyncClient(transport=httpx.MockTransport(endpoint), **kw))
     assert len(await api_catalog.fetch_rows(row)) == 2 and calls == ["/token", "/orders", "/orders"]
     with pytest.raises(ValueError):
         api_catalog.translate({"config": {"company_map": {"61004": "T"}}}, {"company": "61003"})
@@ -307,7 +309,7 @@ async def test_upgrade_0061_without_changing_existing_applications(tmp_path):
         async with engine.connect() as conn:
             assert (await conn.exec_driver_sql("SELECT * FROM system_applications")).all() == original
             assert {t.name for t in TABLES} <= set(await conn.run_sync(lambda c: sa.inspect(c).get_table_names()))
-            assert (await conn.exec_driver_sql("SELECT version_num FROM alembic_version")).scalar_one() == "0074_choice_budget"
+            assert (await conn.exec_driver_sql("SELECT version_num FROM alembic_version")).scalar_one() == "0075_studio_archive"
     finally:
         await engine.dispose()
 

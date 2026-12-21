@@ -1,11 +1,45 @@
 """部署清单是访问上限。没有清单时，数据库还可以使用按应用审批的独立授权。"""
 
 import os
+from ipaddress import ip_address, ip_network
 from urllib.parse import urlsplit
 
 from app.data_targets import normalize_host, target_policy
 from app.gateway.applications.contracts import EXTERNAL_DATABASES
 from app.gateway.auth_disabled import is_explicit_production_environment
+from deerflow.community.url_safety import resolve_host_addresses
+
+_PRIVATE_ROUTES = tuple(ip_network(net) for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"))
+_SPECIAL_ROUTES = tuple(ip_network(net) for net in ("64:ff9b::/96", "64:ff9b:1::/48", "2001::/32", "2002::/16"))
+_PLATFORM_ENDPOINTS = {ip_address("168.63.129.16")}
+
+
+def deployment_allows(aid, host, port):
+    try:
+        return (normalize_host(host), port) in target_policy(os.getenv("SC_DATA_TARGETS", "")).get(aid, set())
+    except (ValueError, TypeError):
+        return False
+
+
+def resolve_data_addresses(host, *, allow_loopback=False):
+    """在线程中解析连接目标。返回值直接用于连接，避免驱动重复按域名解析。"""
+    host = normalize_host(host).rstrip(".")
+    if host == "metadata.google.internal":
+        raise ValueError("数据源连接目标不可用")
+    try:
+        candidates = [ip_address(host)]
+    except ValueError:
+        candidates = resolve_host_addresses(host)
+    addresses = tuple(dict.fromkeys(getattr(ip, "ipv4_mapped", None) or ip for ip in candidates))
+    for address in addresses:
+        private = any(address in network for network in _PRIVATE_ROUTES)
+        public = address.is_global and not (address.is_multicast or address.is_reserved or getattr(address, "is_site_local", False))
+        special = address in _PLATFORM_ENDPOINTS or any(address in network for network in _SPECIAL_ROUTES)
+        if special or not (public or private or allow_loopback and address.is_loopback):
+            raise ValueError("数据源连接目标不可用")
+    if not addresses:
+        raise ValueError("无法解析数据源地址")
+    return tuple(map(str, addresses))
 
 
 def check_target(aid, cfg, *, database_grant=False):

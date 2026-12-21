@@ -8,7 +8,7 @@ from uuid import uuid4
 from zipfile import ZipFile
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from starlette.requests import ClientDisconnect
 from support.skill_export_platform import requires_safe_capture
@@ -19,6 +19,20 @@ from app.gateway.deps import get_config
 from app.gateway.routers import skills
 from deerflow.skills.export import SkillExportArchive
 from deerflow.skills.storage.user_scoped_skill_storage import UserScopedSkillStorage
+
+
+def test_single_account_cannot_reserve_both_export_slots():
+    first = service.ExportLease.acquire("account-a")
+    try:
+        with pytest.raises(HTTPException) as busy:
+            service.ExportLease.acquire("account-a")
+        assert busy.value.status_code == 429
+        other = service.ExportLease.acquire("account-b")
+        other.release()
+    finally:
+        first.release()
+    retry = service.ExportLease.acquire("account-a")
+    retry.release()
 
 
 @pytest.fixture

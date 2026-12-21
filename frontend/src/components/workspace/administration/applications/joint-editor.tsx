@@ -30,7 +30,8 @@ const initial = (): Rule => ({
 export function JointEditor({ catalog, run, busy }: DeskProps) {
   const [draft, set] = useState(initial);
   const [editing, edit] = useState<{ id: string; revision: number }>();
-  const { sources, rules, roles } = catalog;
+  const [proposal, setProposal] = useState("");
+  const { sources, rules, roles, proposals = [] } = catalog;
   function update(index: number, fields: Partial<InputMetric>) {
     set({
       ...draft,
@@ -40,11 +41,16 @@ export function JointEditor({ catalog, run, busy }: DeskProps) {
   function reset() {
     set(initial());
     edit(undefined);
+    setProposal("");
   }
   async function save() {
     if (
       await run(
-        editing ? "joint/" + editing.id : "joint",
+        editing
+          ? "joint/" + editing.id
+          : proposal
+            ? "joint/proposals/" + proposal + "/draft"
+            : "joint",
         editing ? "PUT" : "POST",
         { ...draft, revision: editing?.revision ?? 0 },
       )
@@ -59,6 +65,31 @@ export function JointEditor({ catalog, run, busy }: DeskProps) {
           选择不同数据库或接口中已发布的指标。每个来源分别按提问人的权限汇总，按公司编码和期间对齐后计算。请核对币种、金额单位和人员口径。
         </p>
       </header>
+      {proposals.length > 0 && (
+        <section className="space-y-2" aria-label="跨应用对比提案">
+          <h4 className="font-medium">跨应用对比提案</h4>
+          {proposals.map((item) => (
+            <div
+              key={item.id}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"
+            >
+              <p>{item.parts.map((p) => p.metric).join(" · ")}</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busy || !!editing || !!proposal || item.stale}
+                onClick={() => {
+                  setProposal(item.id);
+                  set({ ...initial(), parts: item.parts });
+                }}
+              >
+                {item.stale ? "来源版本已变化" : "采用提案填写草稿"}
+              </Button>
+            </div>
+          ))}
+        </section>
+      )}
       {rules.map((r) => (
         <article key={r.id} className="space-y-2 rounded-xl border p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -102,7 +133,7 @@ export function JointEditor({ catalog, run, busy }: DeskProps) {
             <Button
               size="sm"
               variant="outline"
-              disabled={busy}
+              disabled={busy || !!proposal}
               onClick={() => {
                 edit({ id: r.id, revision: r.revision });
                 // 已失效的角色不会出现在可选列表，编辑时须移除并由管理员重新选择。
@@ -166,7 +197,11 @@ export function JointEditor({ catalog, run, busy }: DeskProps) {
       >
         <fieldset disabled={busy} className="space-y-4 rounded-xl border p-4">
           <h3 className="font-semibold">
-            {editing ? "编辑联合指标 · v" + editing.revision : "新建联合指标"}
+            {editing
+              ? "编辑联合指标 · v" + editing.revision
+              : proposal
+                ? "填写提案对应的联合草稿"
+                : "新建联合指标"}
           </h3>
           {sources.length < 2 && (
             <p className="text-muted-foreground">
@@ -220,6 +255,7 @@ export function JointEditor({ catalog, run, busy }: DeskProps) {
                   应用 / 来源
                   <select
                     className={selectStyle}
+                    disabled={!!proposal}
                     required
                     aria-label={"输入 " + (i + 1) + " 来源"}
                     value={src?.source_id ?? ""}
@@ -245,6 +281,7 @@ export function JointEditor({ catalog, run, busy }: DeskProps) {
                 <label className="min-w-0">
                   已发布指标
                   <select
+                    disabled={!!proposal}
                     required
                     className={selectStyle}
                     aria-label={"输入 " + (i + 1) + " 指标"}
@@ -262,7 +299,7 @@ export function JointEditor({ catalog, run, busy }: DeskProps) {
                 <Button
                   type="button"
                   variant="ghost"
-                  disabled={draft.parts.length <= 2}
+                  disabled={!!proposal || draft.parts.length <= 2}
                   onClick={() =>
                     set({
                       ...draft,
@@ -279,7 +316,7 @@ export function JointEditor({ catalog, run, busy }: DeskProps) {
             type="button"
             size="sm"
             variant="outline"
-            disabled={draft.parts.length >= 8}
+            disabled={!!proposal || draft.parts.length >= 8}
             onClick={() =>
               set({
                 ...draft,
@@ -338,7 +375,7 @@ export function JointEditor({ catalog, run, busy }: DeskProps) {
             >
               保存联合草稿
             </Button>
-            {editing && (
+            {(editing != null || proposal.length > 0) && (
               <Button variant="outline" type="button" onClick={reset}>
                 取消编辑
               </Button>

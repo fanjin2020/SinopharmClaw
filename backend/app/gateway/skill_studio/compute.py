@@ -124,8 +124,8 @@ def build(plans, trial, raw):
                     if step.distribution and complete:
                         accumulated += value
                         valid = total > 0 and all(v >= 0 for _, v in present)
-                        for label, num in [("占比", value), ("累计占比", accumulated)]:
-                            emit(title + " · " + label, group, round(100 * num / total, 6) if valid else None, "share", display_unit="%")
+                        for component, label, num in [("share", "占比", value), ("cumulative", "累计占比", accumulated)]:
+                            emit(title + " · " + label, group, round(100 * num / total, 6) if valid else None, "share", display_unit="%")["component"] = component
                     if base:
                         old = prior.get(group)
                         delta = value - old if old is not None else None
@@ -142,8 +142,8 @@ def build(plans, trial, raw):
 
                             n, m = factor(base), factor(period)
                             parts = split_change(old, n, value, m, step.method) if n is not None and m is not None else None
-                            for j, label in enumerate(("数量贡献", "单位量贡献")):
-                                emit(tag + label, group, parts[j] if parts else None, "factor")
+                            for j, (component, label) in enumerate((("quantity", "数量贡献"), ("unit", "单位量贡献"))):
+                                emit(tag + label, group, parts[j] if parts else None, "factor")["component"] = component
                 if step.ranking and complete and len(rows) > step.limit and additive(plan):
                     rest = rows[step.limit :]
                     emit(title, f"其余 {len(rest)} 家合计", sum(Decimal(r[2]) for r in rest), "other")

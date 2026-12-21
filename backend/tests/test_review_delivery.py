@@ -194,12 +194,34 @@ def test_clear_questions_do_not_require_extra_conditions(i):
 
 
 def test_candidate_choices_are_visible_and_non_destructive():
-    from app.gateway.skill_studio.slots import clarification
+    from fastapi import HTTPException
+
+    from app.gateway.skill_studio.followup import change
+    from app.gateway.skill_studio.slots import Clarification, parameters
 
     units = [SimpleNamespace(code=f"Q{i}", name="青岚公司") for i in range(6)]
-    card = clarification("2026-01 青岚公司 只看骨干", units)
+    with pytest.raises(Clarification) as first:
+        parameters("2026-01 青岚公司 只看骨干", [], organizations=units)
+    card = first.value.card
     assert card["term"] == "青岚公司" and card["choices"] == ["Q0", "Q1", "Q2"]
-    assert card["more"] and not clarification("全体研发骨干", units)
+    assert card["kind"] == "organization" and card["more"]
+    with pytest.raises(HTTPException, match="未确认的人群"):
+        parameters("2026-01 公司=Q0 只看骨干", [], organizations=units)
+    with pytest.raises(Clarification) as follow_up:
+        change("只看青岚公司", "2026-01", [], organizations=units)
+    assert follow_up.value.card == card
+    assert change("只看 公司=Q1", "2026-01", [], organizations=units).companies == ["Q1"]
+
+
+def test_month_clarification_preserves_comparison_and_known_scope():
+    from app.gateway.skill_studio.slots import Clarification, parameters
+
+    units = [SimpleNamespace(code="A100", name="青岚公司")]
+    with pytest.raises(Clarification) as need_month:
+        parameters("青岚公司人工成本同比", ["人工成本"], organizations=units, closed="2026-06")
+    assert need_month.value.card == {"kind": "period", "last_closed": "2026-06"}
+    trial = parameters("青岚公司人工成本同比 最近结账月", ["人工成本"], organizations=units, closed="2026-06")
+    assert (trial.month, trial.comparison, trial.companies) == ("2026-06", "同比", ["A100"])
 
 
 @pytest.mark.asyncio

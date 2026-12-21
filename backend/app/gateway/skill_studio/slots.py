@@ -14,6 +14,17 @@ STOP = re.compile(r"取消|先别|不要查|别查|停止|不查|不要生成|�
 MONTHS = "一 二 三 四 五 六 七 八 九 十 十一 十二".split()
 CODE = re.compile(r"公司[=＝]([A-Za-z0-9_.-]{1,64})(?![A-Za-z0-9_.-])")
 FILLERS = re.compile(r"请问|麻烦|帮我|给我|为我|查询|帮忙|看一下|我想看|看看|是多少|有多少|怎么样|就行|全部授权公司|我能看的公司|按我的范围|出个|生成|出具|制作|执行|运行|一份|汇总|合计|总计|月报|统计|报告|请|的|呢|[，。！？,?!、\s]")
+ACCOUNTING_PERIOD = r"今年以来|本年累计|截至最近结[账算]月|最近一个已结[账算]月|最近结[账算]月"
+
+
+class Clarification(HTTPException):
+    def __init__(self, kind, reason, *, term="", choices=(), last_closed=None):
+        super().__init__(422, reason)
+        self.card = dict(kind=kind)
+        if term:
+            self.card.update(term=term, choices=list(choices)[:3], more=len(choices) > 3)
+        if last_closed:
+            self.card["last_closed"] = last_closed
 
 
 def month(ym):
@@ -27,20 +38,22 @@ def ask(detail):
 def period_of(text, closed):
     text = re.sub(r"(?:19|20)\d{2}-\d{1,2}(?![\d-])", lambda m: m[0].replace("-", "年") + "月", text)
     text = re.sub(r"([一二三四五六七八九十]+)月", lambda m: str(MONTHS.index(m[1]) + 1) + "月" if m[1] in MONTHS else m[0], text)
-    if re.search("今年以来|本年累计|截至最近结算月|最近一个已结算月|最近结算月", text):
+    if requested := re.search(ACCOUNTING_PERIOD, text):
         if not closed:
-            ask("无法确认共同结算月，请指定统计月份。")
+            raise Clarification("period", "无法确认共同结账月，请指定统计月份。", term=requested[0])
         ytd = "今年以来" in text or "本年累计" in text
         if ytd and closed[:4] != str(datetime.now(ZoneInfo("Asia/Shanghai")).year):
-            ask("本年度缺少共同已结算月份。")
+            raise Clarification("period", "本年度缺少共同已结账月份，请指定统计月份。", term=requested[0])
         target = (closed[:4] + "年1月至" + closed[5:] + "月") if ytd else closed.replace("-", "")
-        text = re.sub("今年以来|本年累计|截至最近结算月|最近一个已结算月|最近结算月", target, text)
+        text = re.sub(ACCOUNTING_PERIOD, target, text)
     try:
         data = periods.parse(text)
     except ValueError as exc:
+        if str(exc) == "计算同比或环比需要指定统计期间":
+            raise Clarification("period", str(exc), last_closed=closed) from exc
         ask(str(exc))
     if not data.start:
-        ask("请指定统计月份或连续区间，例如 2026-01 至 2026-09。")
+        raise Clarification("period", "请选择统计月份或补充连续区间。", last_closed=closed)
     if data.length > 12 or data.start < 190001 or data.end > 210001:
         ask("请选择 1900 至 2099 年间最多连续十二个月。")
     return data
@@ -56,14 +69,8 @@ def org_terms(organizations):
     return names
 
 
-def clarification(text, organizations):
-    """只列出当前目录内同名组织。未知人群必须由提问人补充，不能转换为全员。"""
-    names = org_terms(organizations)
-    for term in sorted(names, key=lambda k: (-len(k), k)):
-        codes = sorted(names[term])
-        if term in text and len(codes) > 1:
-            return dict(term=term, choices=codes[:3], more=len(codes) > 3)
-    return {}
+def ambiguous_organization(term, codes):
+    return Clarification("organization", "公司名称不唯一，请选择已授权的公司编码。", term=term, choices=sorted(codes))
 
 
 def parameters(text, labels, *, organizations=None, closed=None, groups=(), unit=""):
@@ -108,10 +115,12 @@ def parameters(text, labels, *, organizations=None, closed=None, groups=(), unit
                     ask("排除范围请使用完整组织名称。")
                 picked.add(token)
                 text = re.sub(r"(?<![A-Za-z0-9_.-])" + re.escape(token) + r"(?![A-Za-z0-9_.-])", " ", text)
-        for name in sorted(names, key=len, reverse=True):
+        for name in sorted(names, key=lambda value: (-len(value), value)):
             if name in text:
                 if len(names[name]) != 1:
-                    ask("公司名称不唯一，请使用已授权的公司编码。")
+                    if exclude:
+                        ask("排除范围含重名公司，请明确要查询的公司编码。")
+                    raise ambiguous_organization(name, names[name])
                 picked.update(names[name])
                 text = text.replace(name, " ")
     if exclude:

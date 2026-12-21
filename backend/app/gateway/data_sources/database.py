@@ -205,14 +205,22 @@ def source_tables(connection: DatabaseConnection) -> tuple[Table, Table]:
 @asynccontextmanager
 async def external_read_connection(profile: DatabaseConnection, *, trusted_context: ssl.SSLContext | None = None) -> AsyncIterator[AsyncConnection]:
     """每次调用使用限定超时的只读事务。"""
-    # 加载系统证书可能涉及文件读取，放到工作线程，避免阻塞其他会话。
-    tls_context = trusted_context or (await run_in_threadpool(ssl.create_default_context) if profile.tls else False)
+    from app.gateway.applications.targets import resolve_data_addresses
+
+    try:
+        async with asyncio.timeout(5):
+            # 特许本机连接由预先登记的服务证书校验。
+            addresses = await run_in_threadpool(resolve_data_addresses, profile.host, allow_loopback=trusted_context is not None)
+    except ValueError as exc:
+        raise DatabaseSourceError(str(exc)) from None
+    address = addresses[0]
+    tls_context = trusted_context or (await run_in_threadpool(connection_tls, address, profile.host) if profile.tls else False)
     engine = create_async_engine(
         URL.create(
             "postgresql+asyncpg",
             username=profile.username,
             password=profile.password.get_secret_value(),
-            host=profile.host,
+            host=address,
             port=profile.port,
             database=profile.database,
         ),
@@ -227,6 +235,25 @@ async def external_read_connection(profile: DatabaseConnection, *, trusted_conte
             yield connection
     finally:
         await engine.dispose()
+
+
+class _PinnedTLS(ssl.SSLContext):
+    """按已核验地址连接，仍按原服务名验证证书。"""
+
+    def wrap_bio(self, incoming, outgoing, server_side=False, server_hostname=None, session=None):
+        if server_hostname != self.address:
+            raise ssl.SSLError("证书核验目标与连接地址不匹配")
+        return super().wrap_bio(incoming, outgoing, server_side=server_side, server_hostname=self.service_name, session=session)
+
+
+def connection_tls(address, service_name):
+    if address == service_name:
+        return ssl.create_default_context()
+    context = _PinnedTLS(ssl.PROTOCOL_TLS_CLIENT)
+    context.address = address
+    context.service_name = service_name
+    context.load_default_certs()
+    return context
 
 
 def check_hr_target(profile: DatabaseConnection):

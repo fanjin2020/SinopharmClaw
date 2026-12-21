@@ -38,7 +38,12 @@ function Card({ context, item }: { context: Context; item: Review }) {
   if (item.status === "pending" && canReview) buttons.push("approve", "reject");
   if (canPublish) {
     if (item.live) buttons.push("disable");
-    else if (!item.own && item.status === "approved") buttons.push("publish");
+    else if (
+      !item.own &&
+      item.status === "approved" &&
+      !item.separate_publisher_needed
+    )
+      buttons.push("publish");
     else if (!item.own && item.status === "published") buttons.push("rollback");
   }
   const act = (action: string) =>
@@ -107,6 +112,9 @@ function Card({ context, item }: { context: Context; item: Review }) {
         </div>
       </details>
       {item.reason && <p>审核意见　{item.reason}</p>}
+      {item.separate_publisher_needed && item.status === "approved" && (
+        <p role="status">请由其他具备发布权限的账号发布。</p>
+      )}
       {buttons.length > 0 && (
         <>
           <input

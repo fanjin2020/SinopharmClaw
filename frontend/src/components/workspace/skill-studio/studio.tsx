@@ -24,6 +24,7 @@ import { field, panel } from "./fields";
 import { Parallel } from "./parallel";
 import { Registry } from "./registry";
 import { Reviews } from "./reviews";
+import { BlueprintTemplates } from "./templates";
 import { TrialPanel } from "./trial";
 
 const errorText = (cause: unknown) =>
@@ -138,7 +139,16 @@ function Desk({ root, admin }: { root: string; admin: boolean }) {
   const [editor, setEditor] = useState(0);
   const [draft, setDraft] = useState<Draft>();
   const [editing, setEditing] = useState(false);
-  const [selected, setSelected] = useState("");
+  const [selected, setSelected] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    const agent = params.get("agent");
+    const skill = params.get("skill");
+    return agent &&
+      skill &&
+      "/" + encodeURIComponent(params.get("app") ?? "") === root
+      ? agent + "/" + skill
+      : "";
+  });
   const reload = async () => {
     setData(await api<Workspace>(root));
   };
@@ -182,9 +192,9 @@ function Desk({ root, admin }: { root: string; admin: boolean }) {
     ...(data.actions.length ? ["审批与版本"] : []),
     ...(admin ? ["资产管理"] : []),
   ];
-  const choice =
-    data.published.find((p) => p.agent_id + "/" + p.id === selected) ??
-    data.published[0];
+  const choice = selected
+    ? data.published.find((p) => p.agent_id + "/" + p.id === selected)
+    : data.published[0];
   const edit = (item?: Draft) => {
     setEditor((i) => i + 1);
     setDraft(item);
@@ -250,7 +260,7 @@ function Desk({ root, admin }: { root: string; admin: boolean }) {
       )}
       {tab === "执行技能" && <Parallel />}
       {tab === "执行技能" &&
-        (choice ? (
+        (data.published.length ? (
           <div className="grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
             <section className={panel}>
               <h2 className="font-semibold">
@@ -278,16 +288,26 @@ function Desk({ root, admin }: { root: string; admin: boolean }) {
                 </button>
               ))}
             </section>
-            <section className={panel}>
-              <h2 className="font-semibold">{choice.title}</h2>
-              <p className="text-muted-foreground text-sm">{choice.purpose}</p>
-              <TrialPanel
-                key={choice.agent_id + choice.id + choice.revision}
-                context={context}
-                published={choice}
-                steps={choice.charts ?? []}
-              />
-            </section>
+            {choice ? (
+              <section className={panel}>
+                <h2 className="font-semibold">{choice.title}</h2>
+                <p className="text-muted-foreground text-sm">
+                  {choice.purpose}
+                </p>
+                <TrialPanel
+                  key={choice.agent_id + choice.id + choice.revision}
+                  context={context}
+                  published={choice}
+                  steps={choice.charts ?? []}
+                />
+              </section>
+            ) : (
+              <section className={panel}>
+                <p role="status">
+                  链接指定的技能不可用，请选择当前可执行的技能。
+                </p>
+              </section>
+            )}
           </div>
         ) : (
           <section className={panel + " py-16 text-center"}>
@@ -311,30 +331,39 @@ function Desk({ root, admin }: { root: string; admin: boolean }) {
               onClose={() => setEditing(false)}
             />
           ) : (
-            <section className={panel}>
-              <h2 className="font-semibold">我的草稿</h2>
-              {!data.drafts.length && (
-                <p className="text-muted-foreground text-sm">
-                  还没有草稿。点击右上角新建技能。
-                </p>
-              )}
-              {data.drafts.map((d) => (
-                <button
-                  key={d.id}
-                  type="button"
-                  onClick={() => edit(d)}
-                  className="hover:bg-muted flex w-full justify-between rounded-lg border p-4 text-sm"
-                >
-                  <b>{d.body.title}</b>
-                  <span>修订 {d.revision} · 编辑</span>
-                </button>
-              ))}
-            </section>
+            <div className="space-y-4">
+              <BlueprintTemplates context={context} onSaved={edit} />
+              <section className={panel}>
+                <h2 className="font-semibold">我的草稿</h2>
+                {!data.drafts.length && (
+                  <p className="text-muted-foreground text-sm">
+                    可从上方模板创建草稿，也可新建空白技能。
+                  </p>
+                )}
+                {data.drafts.map((d) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => edit(d)}
+                    className="hover:bg-muted flex w-full justify-between rounded-lg border p-4 text-sm"
+                  >
+                    <b>{d.body.title}</b>
+                    <span>修订 {d.revision} · 编辑</span>
+                  </button>
+                ))}
+              </section>
+            </div>
           )}
         </div>
       )}
       {tab === "审批与版本" && <Reviews context={context} />}
-      {tab === "资产管理" && admin && <Registry context={context} />}
+      {tab === "资产管理" && admin && (
+        <Registry
+          context={context}
+          openDraft={edit}
+          openReviews={() => setTab("审批与版本")}
+        />
+      )}
     </>
   );
 }

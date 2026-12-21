@@ -124,16 +124,31 @@ async def decide(aid, key, body):
 async def expand(db, aid, text, sources, only):
     # 用户提出的自由文本永不进入 SQL。只允许将审核过的词条解析成原指标名。
     aliases = (await db.execute(sa.select(terms).where(terms.c.app_id == aid))).mappings().all()
-    hits = [a for a in aliases if a["alias"] in text.casefold() and (not only or a["source_id"] == only)]
+    hits = []
+    for term in aliases:
+        if only and term["source_id"] != only:
+            continue
+        alias = term["alias"]
+        pattern = re.escape(alias)
+        if alias.isascii():
+            pattern = r"(?<![A-Za-z0-9_])" + pattern + r"(?![A-Za-z0-9_])"
+        hits.extend((m.start(), m.end(), term) for m in re.finditer(pattern, text, re.I))
     if not hits:
         return None
-    if len(hits) > 1:
-        return {"deny": "当前问题包含多个学习词条，请分别查询。"}
-    term = hits[0]
-    source = next((s for s in sources if s["id"] == term["source_id"]), None)
-    if not source or not source["permissions"] or federation.signature(source["published"]) != term["signature"]:
+    hits.sort(key=lambda hit: (hit[0], hit[1]))
+    source_ids = {t["source_id"] for _, _, t in hits}
+    if len(source_ids) != 1 or any(right[0] < left[1] for left, right in zip(hits, hits[1:])):
+        return {"deny": "当前问题包含歧义或跨来源的学习词条，请分别查询。"}
+    if len({t["alias"] for _, _, t in hits}) > 1 and any(not re.fullmatch(r"\s*(?:[,，、]|和|与|及|以及)\s*", text[left[1] : right[0]]) for left, right in zip(hits, hits[1:])):
+        return {"deny": "多个学习词条请用明确的并列连接词，或分别查询。"}
+    source = next((s for s in sources if s["id"] in source_ids), None)
+    if not source or not source["permissions"] or {t["signature"] for _, _, t in hits} != {federation.signature(source["published"])}:
         return {"deny": "该词条授权或来源版本已失效，请管理员复核。"}
-    return {"source": source["id"], "text": re.sub(re.escape(term["alias"]), lambda _: term["metric"], text, flags=re.I)}
+    # 从原问句定位并一次替换。指标名不会再被当成另一个词条，其他条件原样交给计划器。
+    expanded = text
+    for start, end, term in reversed(hits):
+        expanded = expanded[:start] + term["metric"] + expanded[end:]
+    return {"source": source["id"], "text": expanded}
 
 
 async def discard(aid, key, *, owner=None):

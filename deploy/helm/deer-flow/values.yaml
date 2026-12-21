@@ -125,6 +125,8 @@ frontend:
 
 # --正辛克-正丙克力部署(预留 Compose 通路).
 nginx:
+  # 仅登记终止 TLS 且覆盖转发头的 Ingress 对端网段。
+  trustedIngressCIDRs: []
   replicas: 1
   image:
     repository: nginx

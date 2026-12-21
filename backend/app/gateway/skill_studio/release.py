@@ -1,6 +1,7 @@
 """应用发布独立于个人技能文件。只替换经过审核的绑定指针，历史版本不被覆盖。"""
 
 import json
+import os
 from collections import defaultdict
 from itertools import batched
 from uuid import uuid4
@@ -150,6 +151,7 @@ async def queue(db, uid, app, grants):
                 everyone=bool(target and target["everyone"]),
                 changed=not target or item["audience"] != scopes.get(item["agent_id"]),
                 own=item["author"] == uid,
+                separate_publisher_needed=os.getenv("SC_STUDIO_SEPARATE_REVIEWER") == "1" and item["reviewer"] == uid,
             )
         )
     return result
@@ -186,6 +188,8 @@ async def decide(uid, app, rid, decision, *, admin=False):
             deny()
         if op != "disable" and row["author"] == uid:
             deny()
+        if op == "publish" and row["reviewer"] == uid and os.getenv("SC_STUDIO_SEPARATE_REVIEWER") == "1":
+            raise HTTPException(403, "请由不同于本次审核人的发布人发布。")
         if op != "disable" and row["status"] != expected[op]:
             if op == "publish" and row["status"] == "published":
                 return {"status": "published"}
@@ -239,19 +243,33 @@ async def verify_mapping(db, app, body):
     directory.verify(body)
 
 
-async def resolve(db, uid, app, agent, key, *, automatic=False):
+async def resolve(db, uid, app, agent, key, *, automatic=False, history=None):
     binding = await pointer(db, app, agent, key)
     if not binding or not binding["enabled"] or agent not in await targets(db, uid, app):
         deny()
-    row = (await db.execute(tickets(app).where(reviews.c.id == binding["review_id"], reviews.c.status == "published"))).mappings().first()
+    review_id, epoch = binding["review_id"], binding["epoch"]
+    if history is not None and "review_id" in history:
+        # 已交付结果从服务端记录的发布版本复核。停用绑定或撤销制度仍阻止历史访问。
+        review_id, epoch = history["review_id"], history.get("release_epoch")
+        if type(epoch) is not int or not 1 <= epoch <= binding["epoch"]:
+            deny()
+    row = (await db.execute(tickets(app).where(reviews.c.id == review_id, reviews.c.agent_id == agent, reviews.c.draft_id == key, reviews.c.status == "published"))).mappings().first()
     if not row or row["audience"] != await audience(db, app, agent) or automatic and not row["automatic"]:
         deny()
     body = Blueprint.model_validate(row["body"])
-    from .delivery import check
+    from . import delivery
 
-    await check(db, app, body)
+    if history is None:
+        await delivery.check(db, app, body)
+    elif body.references:
+        from .compute import windows
+
+        months, _ = windows(Trial(month=history["month"], end_month=history.get("end_month")))
+        references = await delivery.directory(db, app, history=True)
+        for month in months:
+            delivery.check_references(references, body, month)
     plans, scope = await assets.prepare(db, uid, app, body.steps, Trial(month=body.cases[0].month))
-    proof = digest([row["digest"], row["id"], scope, binding["epoch"]])
+    proof = digest([row["digest"], row["id"], scope, epoch])
     # 只在已完成当前账号授权编译后生成指标视图，未授权资产不进入调度索引。
     from app.gateway.applications import metrics
 
@@ -261,7 +279,18 @@ async def resolve(db, uid, app, agent, key, *, automatic=False):
         if not plan.joint:
             graph = metrics.Graph(plan.row["published"]["metrics"])
             terms.extend(metrics.terms(graph.items[plan.plan.names[0]]))
-    return dict(id=key, agent_id=agent, revision=row["revision"], body=row["body"], stamp=proof, automatic=row["automatic"], single_source=len(plans) == 1 and not plans[0].joint, asset_view=" ".join(dict.fromkeys(terms))[:500])
+    return dict(
+        id=key,
+        agent_id=agent,
+        revision=row["revision"],
+        body=row["body"],
+        stamp=proof,
+        automatic=row["automatic"],
+        single_source=len(plans) == 1 and not plans[0].joint,
+        asset_view=" ".join(dict.fromkeys(terms))[:500],
+        review_id=review_id,
+        release_epoch=epoch,
+    )
 
 
 async def bound(uid, app, agent, key, *, automatic=False):

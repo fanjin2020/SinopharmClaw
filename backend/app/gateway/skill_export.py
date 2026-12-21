@@ -15,9 +15,12 @@ from starlette.responses import StreamingResponse
 from deerflow.skills.export import SkillExportArchive, SkillExportError
 from deerflow.utils.file_io import run_file_io
 
-# 在这个网关过程中，所有用户都共享槽。
+# 进程共享总配额，同一账号最多持有一个，并在归档文件关闭后释放。
 _slots = threading.BoundedSemaphore(2)
+_lease_lock = threading.Lock()
+_active_actors: set[str] = set()
 TRANSFER_IDLE_TIMEOUT_SECONDS = 120.0
+TRANSFER_MAX_SECONDS = 600.0
 
 
 class ExportClientDisconnected(Exception):
@@ -62,19 +65,28 @@ class SkillExportManifestResponse(BaseModel):
 
 
 class ExportLease:
-    def __init__(self) -> None:
+    def __init__(self, actor: str | None = None) -> None:
+        self._actor = actor
         self._released = False
 
     @classmethod
-    def acquire(cls) -> ExportLease:
-        if not _slots.acquire(blocking=False):
-            raise HTTPException(429, detail={"code": "skill_export_busy", "message": "Both export slots in this Gateway process are in use across all users. Retry after an export finishes."})
-        return cls()
+    def acquire(cls, actor: str | None = None) -> ExportLease:
+        with _lease_lock:
+            if actor in _active_actors:
+                raise HTTPException(429, detail={"code": "skill_export_busy", "message": "当前账号已有导出任务，请在完成后重试。"})
+            if not _slots.acquire(blocking=False):
+                raise HTTPException(429, detail={"code": "skill_export_busy", "message": "导出服务繁忙，请在现有任务完成后重试。"})
+            if actor:
+                _active_actors.add(actor)
+            return cls(actor)
 
     def release(self) -> None:
-        if not self._released:
-            self._released = True
-            _slots.release()
+        with _lease_lock:
+            if not self._released:
+                self._released = True
+                if self._actor:
+                    _active_actors.remove(self._actor)
+                _slots.release()
 
 
 async def _drain(task: asyncio.Task) -> None:
@@ -107,7 +119,8 @@ async def _disconnected(request: Request) -> None:
 
 async def run_export_work(work: Callable[[threading.Event], Any], request: Request | None = None) -> tuple[Any, ExportLease]:
     """Transfer a successful result AND lease, or drain/clean them before raising."""
-    lease = ExportLease.acquire()
+    actor = getattr(getattr(request.state, "user", None), "id", None) if request is not None else None
+    lease = ExportLease.acquire(str(actor) if actor else None)
     cancel_event = threading.Event()
     task = asyncio.create_task(run_file_io(work, cancel_event))
     disconnected = asyncio.create_task(_disconnected(request)) if request is not None else None
@@ -161,13 +174,14 @@ class SkillExportResponse(StreamingResponse):
     async def __call__(self, scope, receive, send) -> None:
         try:
             try:
-                async with asyncio.timeout(TRANSFER_IDLE_TIMEOUT_SECONDS) as idle_timeout:
+                loop = asyncio.get_running_loop()
+                deadline = loop.time() + TRANSFER_MAX_SECONDS
+                async with asyncio.timeout_at(min(deadline, loop.time() + TRANSFER_IDLE_TIMEOUT_SECONDS)) as idle_timeout:
 
                     async def send_with_progress(message):
                         await send(message)
-                        # 仅在接受运输后重置， 而不仅仅是读取
-                        # 另一个块后。 健康的慢客户端可以完成。
-                        idle_timeout.reschedule(asyncio.get_running_loop().time() + TRANSFER_IDLE_TIMEOUT_SECONDS)
+                        # 发送进度可以延后空闲截止点，不能延后整次传输的截止点。
+                        idle_timeout.reschedule(min(deadline, loop.time() + TRANSFER_IDLE_TIMEOUT_SECONDS))
 
                     await super().__call__(scope, receive, send_with_progress)
             except TimeoutError:

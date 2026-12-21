@@ -81,6 +81,8 @@ async def options(db, aid):
 
 
 async def listing(aid):
+    from app.gateway.skill_studio.parallel import proposals
+
     async with database.require_session_factory()() as db:
         sources, roles = await options(db, aid)
         entries = []
@@ -89,7 +91,7 @@ async def listing(aid):
             live = r["published"] or {}
             stale = any(snapshots.get(k) != v for k, v in live.get("snapshots", {}).items())
             entries.append(dict(id=r["id"], revision=r["revision"], draft=r["draft"], active=bool(live), changed=live.get("rule") != r["draft"], stale=stale))
-    return dict(sources=sources, roles=roles, rules=entries)
+        return dict(sources=sources, roles=roles, rules=entries, proposals=await proposals(db, aid, snapshots))
 
 
 async def validate(db, aid, body):
@@ -106,9 +108,14 @@ async def validate(db, aid, body):
     return snapshots
 
 
-async def save(aid, body, key=None):
+async def save(aid, body, key=None, *, proposal=None):
     async with database.require_session_factory().begin() as db:
-        await validate(db, aid, body)
+        snapshots = await validate(db, aid, body)
+        if proposal:
+            from app.gateway.skill_studio.parallel import consume
+
+            # 关闭提案和建立待发草稿在同一事务内完成。
+            await consume(db, aid, proposal, [item.model_dump() for item in body.parts], snapshots)
         values = dict(draft=body.model_dump(exclude={"revision"}), name=body.name)
         if key:
             update = rules.update().where(rules.c.id == key, rules.c.app_id == aid, rules.c.revision == body.revision)

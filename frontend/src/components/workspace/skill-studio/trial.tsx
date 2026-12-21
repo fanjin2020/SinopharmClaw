@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 
@@ -111,6 +111,7 @@ export function TrialPanel({
   steps,
   onPassed,
   saveForTrial,
+  comparisonControl,
   cases = [],
 }: {
   context: Context;
@@ -118,13 +119,21 @@ export function TrialPanel({
   published?: Published;
   steps: Step[];
   saveForTrial?: (period?: string) => Promise<Draft>;
+  comparisonControl?: {
+    value: NonNullable<Trial["comparison"]>;
+    onChange: (value: NonNullable<Trial["comparison"]>) => void;
+  };
   cases?: Case[];
   onPassed?: (passed: boolean) => void;
 }) {
   const { root, data, busy, run } = context;
   const [period, setPeriod] = useState(month);
+  const evidencePrefix = useId();
   const [end, setEnd] = useState("");
-  const [comparison, setComparison] = useState<Trial["comparison"]>("");
+  const [localComparison, setLocalComparison] =
+    useState<NonNullable<Trial["comparison"]>>("");
+  const comparison = comparisonControl?.value ?? localComparison;
+  const setComparison = comparisonControl?.onChange ?? setLocalComparison;
   const [codes, setCodes] = useState<string[]>([]);
   const [term, setTerm] = useState("");
   const [perspective, setPerspective] = useState("self");
@@ -141,7 +150,10 @@ export function TrialPanel({
     : record
       ? root + "/drafts/" + record.id + "/" + record.revision
       : "";
-  const result = path && path === executed ? replyData : undefined;
+  const result =
+    path && path === executed && (request?.comparison ?? "") === comparison
+      ? replyData
+      : undefined;
   const reset = () => {
     setResult(undefined);
     setRequest(undefined);
@@ -217,7 +229,7 @@ export function TrialPanel({
             value={comparison}
             onChange={(e) => {
               reset();
-              setComparison(e.target.value as Trial["comparison"]);
+              setComparison(e.target.value as NonNullable<Trial["comparison"]>);
             }}
           >
             <option value="">不比较</option>
@@ -304,6 +316,8 @@ export function TrialPanel({
       {!published && (
         <BalanceInputs
           assets={targets}
+          steps={steps}
+          companies={data.companies}
           months={months}
           values={baselines}
           change={(next) => {
@@ -351,12 +365,16 @@ export function TrialPanel({
           )}
           {result.status === "partial_available" && (
             <p className="rounded-lg bg-amber-500/10 p-3">
-              仅部分结果可用。未结算、受限和不可计算的格子均未补零。
+              仅部分结果可用。待结账、受限和不可计算的格子均未补零。
             </p>
           )}
           {result.charts
             ? result.charts.map((chart, i) => (
-                <EvidenceChart chart={chart} key={i} />
+                <EvidenceChart
+                  chart={chart}
+                  evidencePrefix={evidencePrefix}
+                  key={i}
+                />
               ))
             : steps.map((s) => (
                 <Chart
@@ -378,7 +396,12 @@ export function TrialPanel({
               </thead>
               <tbody>
                 {result.cells.map((c) => (
-                  <tr key={c.id} className="border-t">
+                  <tr
+                    id={evidencePrefix + c.id}
+                    key={c.id}
+                    className="target:bg-primary/10 scroll-mt-10 border-t"
+                    tabIndex={-1}
+                  >
                     <td className="p-3">{c.id}</td>
                     <td className="p-3">{c.period}</td>
                     <td className="p-3">{c.label}</td>
@@ -403,6 +426,8 @@ export function TrialPanel({
                   (check.matched ?? 0) +
                   "/" +
                   (check.compared ?? 0) +
+                  "，未匹配或超差 " +
+                  ((check.compared ?? 0) - (check.matched ?? 0)) +
                   "，缺基准 " +
                   (check.missing ?? 0)
                 : "仅核对状态，未核对数值"}

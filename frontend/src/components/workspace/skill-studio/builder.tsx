@@ -11,7 +11,9 @@ import {
   type Version,
   type Step,
   type Case,
+  type Trial,
 } from "./api";
+import { BlueprintDiff, describeStep } from "./blueprint-diff";
 import { field, month, panel, split } from "./fields";
 import { TrialPanel } from "./trial";
 
@@ -24,14 +26,12 @@ const blank: Blueprint = {
   references: [],
   cases: [],
 };
-const labels: Record<string, string> = {
-  title: "名称",
-  purpose: "任务",
-  steps: "取数规则",
-  rules: "报告规则",
-  questions: "调度问法",
-  cases: "回归案例",
-  references: "制度依据",
+type InterviewResponse = {
+  message: string;
+  changes?: string[];
+  checks?: string[];
+  proposal?: Blueprint;
+  comparison?: NonNullable<Trial["comparison"]> | null;
 };
 
 export function Builder({
@@ -47,11 +47,9 @@ export function Builder({
   const [record, setRecord] = useState(initial);
   const [body, setBody] = useState(initial?.body ?? blank);
   const [ask, setAsk] = useState("");
-  const [answer, setAnswer] = useState<{
-    message: string;
-    checks?: string[];
-    proposal?: Blueprint;
-  }>();
+  const [answer, setAnswer] = useState<InterviewResponse>();
+  const [comparison, setComparison] =
+    useState<NonNullable<Trial["comparison"]>>("");
   const [query, setQuery] = useState("");
   const [history, setHistory] = useState<Version>();
   const [agentId, setAgent] = useState(
@@ -135,16 +133,25 @@ export function Builder({
     });
   const interview = () =>
     run(async () => {
-      const suggestion = await api<{
-        message: string;
-        proposal?: Blueprint;
-        checks?: string[];
-      }>(root + "/interview", {
+      const suggestion = await api<InterviewResponse>(root + "/interview", {
         message: ask,
         current: ready ? normalized : undefined,
       });
       setAnswer(suggestion);
     });
+  function acceptSuggestion() {
+    if (!answer?.proposal) return;
+    if (!answer.changes || answer.changes.some((item) => item !== "试跑对比")) {
+      change(answer.proposal);
+    }
+    if (answer.comparison !== null && answer.comparison !== undefined) {
+      setComparison(answer.comparison);
+      setPassed(false);
+    }
+    setAnswer(undefined);
+    setAsk("");
+    setNotice("已采纳候选，可继续描述下一处修改。");
+  }
   return (
     <fieldset disabled={busy} className="min-w-0 space-y-4">
       <p className="text-muted-foreground text-sm">
@@ -237,7 +244,11 @@ export function Builder({
               value={ask}
               maxLength={1000}
               onChange={(e) => setAsk(e.target.value)}
-              placeholder="例如，按公司看月末人数，用柱状图展示。"
+              placeholder={
+                ready
+                  ? "例如，把当前草稿改成趋势图，再做同比。"
+                  : "例如，按公司看月末人数，用柱状图展示。"
+              }
             />
             <Button
               variant="outline"
@@ -258,22 +269,12 @@ export function Builder({
                   <>
                     <b>{answer.proposal.title}</b>
                     {answer.proposal.steps.map((s) => (
-                      <p key={s.asset_id}>
-                        {
-                          data.assets.find(
-                            (a) =>
-                              a.id === s.asset_id && s.version === a.version,
-                          )?.name
-                        }{" "}
-                        · {s.group || "汇总"} · V{s.version}
-                      </p>
+                      <p key={s.asset_id}>{describeStep(s, data.assets)}</p>
                     ))}
-                    <Button
-                      size="sm"
-                      onClick={() => {
-                        if (answer.proposal) change(answer.proposal);
-                      }}
-                    >
+                    {answer.comparison != null && (
+                      <p>试跑对比 · {answer.comparison || "不比较"}</p>
+                    )}
+                    <Button size="sm" onClick={acceptSuggestion}>
                       采用候选
                     </Button>
                   </>
@@ -499,7 +500,7 @@ export function Builder({
             })}
             {(["rules", "questions"] as const).map((k) => (
               <label key={k} className="block space-y-1">
-                {labels[k]}（每行一条）
+                {k === "rules" ? "报告规则" : "调度问法"}（每行一条）
                 <textarea
                   className={field}
                   value={body[k].join("\n")}
@@ -614,6 +615,7 @@ export function Builder({
               record={clean ? record : undefined}
               steps={body.steps}
               onPassed={setPassed}
+              comparisonControl={{ value: comparison, onChange: setComparison }}
             />
           </section>
           <section className={panel + " text-sm"}>
@@ -686,15 +688,9 @@ export function Builder({
                   </option>
                 ))}
               </select>
-              {history?.diff.map((d) => (
-                <div key={d.field} className="space-y-1 text-sm break-all">
-                  <b>{labels[d.field]}</b>
-                  <p className="text-muted-foreground line-through">
-                    {JSON.stringify(d.before)}
-                  </p>
-                  <p>{JSON.stringify(d.after)}</p>
-                </div>
-              ))}
+              {history && (
+                <BlueprintDiff diff={history.diff} assets={data.assets} />
+              )}
               {history && (
                 <Button
                   variant="outline"

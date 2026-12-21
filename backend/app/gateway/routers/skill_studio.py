@@ -85,7 +85,8 @@ async def initial_conditions(request: Request, body: followup.Initial):
         if err.status_code != 422:
             raise
         # 原词保留在浏览器供用户修订。尚未确认的条件不生成可执行查询。
-        return dict(**card, state="clarify", reason=err.detail, **slots.clarification(message, units))
+        extra = err.card if isinstance(err, slots.Clarification) else {}
+        return dict(**card, state="clarify", reason=err.detail, **extra)
     card.update(state="confirm", month=trial.month, end_month=trial.end_month, companies=trial.companies, comparison=trial.comparison)
     return card
 
@@ -98,6 +99,11 @@ async def compare_options(request: Request):
 @router.post("/compare")
 async def compare(request: Request, body: parallel.Compare):
     return await parallel.compare(str(request.state.user.id), body)
+
+
+@router.post("/compare/proposal")
+async def propose_joint(request: Request, body: parallel.Compare):
+    return await parallel.propose(user(request), body)
 
 
 @router.get("/{app}")
@@ -119,7 +125,7 @@ async def workspace(request: Request, app: str):
         for item in items:
             body = item["body"]
             automatic = item["automatic"] and policy.enabled and policy.auto_skills and policy.auto_agents
-            published.append({k: v for k, v in item.items() if k != "body"} | {"title": body["title"], "purpose": body["purpose"], "charts": body["steps"], "auto_ready": automatic})
+            published.append({k: v for k, v in item.items() if k not in ("body", "review_id", "release_epoch")} | {"title": body["title"], "purpose": body["purpose"], "charts": body["steps"], "auto_ready": automatic})
         activity = []
         if actor.intersection({"review", "publish"}):
             q = sa.select(events.c.created_at, events.c.operation, events.c.target, events.c.outcome, events.c.details).where(events.c.app_id == app).order_by(events.c.created_at.desc()).limit(60)
@@ -132,6 +138,7 @@ async def workspace(request: Request, app: str):
             drafts=await workflow.mine(db, uid, app) if author else [],
             reviews=await release.queue(db, uid, app, actor) if actor else [],
             documents=await delivery.directory(db, app) if author or system else [],
+            document_registry=await delivery.registry(db, app) if system else [],
             published=published,
             events=activity,
         )
@@ -167,8 +174,8 @@ async def change_role(request: Request, app: str, role: str, body: Grant):
 
 
 @router.post("/{app}/documents", dependencies=admin)
-async def update_document(request: Request, app: str, body: Reference, enabled: bool = True):
-    await delivery.register(user(request), app, body, enabled)
+async def update_document(request: Request, app: str, body: Reference, enabled: bool = True, archived: bool = False):
+    await delivery.register(user(request), app, body, enabled, archived=archived)
     return {"saved": True}
 
 

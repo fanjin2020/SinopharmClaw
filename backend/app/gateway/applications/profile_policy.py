@@ -140,16 +140,64 @@ def candidate(left, right, before, after, old, new):
     return dict(previous=old, current=new, profile_similarity=round(sim, 4), name_similarity=round(SequenceMatcher(None, old.casefold(), new.casefold()).ratio(), 4), requires_review=True)
 
 
+def generation_for(source):
+    config = source["config"]
+    return digest([config.get(k) for k in ("connection", "host", "port", "database", "db_schema", "username")])
+
+
+def schema_stamp(fields):
+    return digest(sorted((k, f["type"]) for k, f in fields.items()))
+
+
+def scope(source, table):
+    return sa.and_(profiles.c.app_id == source["app_id"], profiles.c.source_id == source["id"], profiles.c.generation == generation_for(source), profiles.c.table_name == table)
+
+
+async def model_hints(db, source, table_name, table, keys):
+    """只转译当前版本全表画像中的粗粒度提示，不返回比例、明细或样本数。"""
+    fields = table["fields"]
+    protected = set(table.get("keys") or {}) | {table.get("company_key"), table.get("dept_key")}
+    protected.update(k for part in table.get("composite_keys", []) for k in part)
+    allowed = [k for k in keys if k not in protected and not fields[k].get("unique") and not restricted_field(k, fields[k])]
+    if not allowed:
+        return {}
+    c = profiles.c
+    ranked = (
+        sa.select(c.column_name, c.summary, c.method, c.sample_size, sa.func.row_number().over(partition_by=c.column_name, order_by=(c.created_at.desc(), c.id.desc())).label("position"))
+        .where(scope(source, table_name), c.column_name.in_(allowed), c.schema_stamp == schema_stamp(fields), c.algorithm == VERSION, c.expires_at > datetime.now(UTC))
+        .subquery()
+    )
+    hints = {}
+    for key, summary, method, size in await db.execute(sa.select(ranked.c.column_name, ranked.c.summary, ranked.c.method, ranked.c.sample_size).where(ranked.c.position == 1)):
+        if method != "full" or size is None or size < 100 or summary.get("restricted") or summary.get("source_revision") != source["revision"]:
+            continue
+        features = summary.get("signature", {}).get("features", [])
+        if len(features) != 8:
+            continue
+        null_rate, distinct_rate, _, _, _, month_rate, date_rate, _ = features
+        labels = []
+        if null_rate is not None and null_rate >= 0.2:
+            labels.append("空值较多，请确认缺失口径")
+        if distinct_rate is not None and distinct_rate <= 0.1:
+            labels.append("重复值较多，请核对是否属于分类")
+        if month_rate is not None and month_rate >= 0.98:
+            labels.append("多数值符合年月格式")
+        if date_rate is not None and date_rate >= 0.98:
+            labels.append("多数值符合日期格式")
+        if labels:
+            hints[key] = labels
+    return dict(sorted(hints.items()))
+
+
 async def snapshots(db, source, body, fields, result, method, target):
     now = datetime.now(UTC)
-    cfg = source["config"]
-    generation = digest([cfg.get(k) for k in ("connection", "host", "port", "database", "db_schema", "username")])
-    where = sa.and_(profiles.c.app_id == source["app_id"], profiles.c.source_id == source["id"], profiles.c.generation == generation, profiles.c.table_name == body.table)
+    generation = generation_for(source)
+    where = scope(source, body.table)
     await db.execute(profiles.delete().where(profiles.c.expires_at <= now))
     prev = (await db.execute(sa.select(profiles).where(where, profiles.c.algorithm == VERSION).order_by(profiles.c.created_at.desc()).limit(1500))).mappings().all()
     # 只对最近一个结构版本的缺失列提供参考，禁止跨连接、跨表复用。
     table = source["draft"]["tables"][body.table]
-    stamp = digest(sorted((k, f["type"]) for k, f in fields.items()))
+    stamp = schema_stamp(fields)
     previous = next((r["schema_stamp"] for r in prev if r["schema_stamp"] != stamp), None)
     history = {}
     for r in prev:
@@ -164,7 +212,7 @@ async def snapshots(db, source, body, fields, result, method, target):
         desc = {"restricted": True}
         if not info["restricted"]:
             sig = signature(info, safe["numeric"])
-            desc = dict(field=safe, signature=sig, target=target)
+            desc = dict(field=safe, signature=sig, target=target, source_revision=source.get("revision"))
             # 需要旧结构确实没有当前字段。仅有部分列画像时不能推断新增。
             changes = source["draft"].get("changes", [])
             if key not in history and isinstance(changes, dict) and f"{body.table}.{key}" in changes.get("added", []):

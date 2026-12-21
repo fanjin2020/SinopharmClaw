@@ -499,13 +499,14 @@ async def test_oidc_discover_accepts_issuer_with_trailing_slash_difference(monke
     await service.close()
 
 
-def _redirect_request(headers: dict, scheme: str = "http", netloc: str = "localhost:8001"):
+def _redirect_request(headers: dict, scheme: str = "http", netloc: str = "localhost:8001", *, verified=False):
     from unittest.mock import MagicMock
 
     req = MagicMock()
     req.headers = headers
     req.url.scheme = scheme
     req.url.netloc = netloc
+    req.state.auth_proxy_verified = verified
     return req
 
 
@@ -518,22 +519,27 @@ def test_oidc_redirect_uri_prefers_configured_value():
     assert _resolve_oidc_redirect_uri(req, "keycloak", cfg) == "https://app.example.com/api/v1/auth/callback/keycloak"
 
 
-def test_oidc_redirect_uri_fallback_uses_forwarded_headers_not_raw_host():
+def test_oidc_redirect_uri_fallback_uses_verified_forwarding():
     from app.gateway.routers.auth import _resolve_oidc_redirect_uri
 
     cfg = _provider_config()
-    # Raw Host是攻击者控制的。代理设置的X-Forwarded-*必须取胜。
     req = _redirect_request(
-        {
-            "host": "attacker.example.com",
-            "x-forwarded-host": "app.example.com",
-            "x-forwarded-proto": "https",
-        }
+        {"host": "internal.example.com", "x-forwarded-host": "app.example.com", "x-forwarded-proto": "https"},
+        verified=True,
     )
 
-    result = _resolve_oidc_redirect_uri(req, "keycloak", cfg)
+    assert _resolve_oidc_redirect_uri(req, "keycloak", cfg) == "https://app.example.com/api/v1/auth/callback/keycloak"
 
-    assert result == "https://app.example.com/api/v1/auth/callback/keycloak"
+
+@pytest.mark.parametrize("uri", [None, "http://app.example.com/api/v1/auth/callback/keycloak"])
+def test_production_oidc_requires_configured_https_callback(monkeypatch, uri):
+    from app.gateway.routers.auth import _resolve_oidc_redirect_uri
+
+    monkeypatch.setenv("SC_PRODUCTION", "1")
+    req = _redirect_request({"host": "app.example.com"})
+    with pytest.raises(HTTPException) as raised:
+        _resolve_oidc_redirect_uri(req, "keycloak", _provider_config(redirect_uri=uri))
+    assert raised.value.status_code == 503
 
 
 def test_oidc_redirect_uri_fallback_plain_host_when_no_proxy_headers():

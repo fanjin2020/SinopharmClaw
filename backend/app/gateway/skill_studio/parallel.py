@@ -2,11 +2,14 @@
 
 import asyncio
 from datetime import timedelta
+from uuid import NAMESPACE_URL, uuid5
 
 import sqlalchemy as sa
 from fastapi import HTTPException
 
+from app.gateway.applications import federation
 from app.gateway.organization.result_scope import digest
+from app.gateway.organization.writes import insert_unique
 from deerflow.persistence.applications import applications, member_apps
 from deerflow.persistence.governance import now
 from deerflow.persistence.studio import events
@@ -52,7 +55,17 @@ async def check(db, uid, t, trial):
     if plan.joint:
         raise HTTPException(422, "仅支持各自独立的单源指标。")
     await delivery.check(db, t.app, body, trial.month)
-    return dict(stamp=item["stamp"], scope=scope, org=sorted(plan.scope.items()), nodes=sorted(plan.row.get("_department_ids", ())), name=plan.info["name"], unit=plan.info["unit"])
+    return dict(
+        stamp=item["stamp"],
+        scope=scope,
+        org=sorted(plan.scope.items()),
+        nodes=sorted(plan.row.get("_department_ids", ())),
+        name=plan.info["name"],
+        unit=plan.info["unit"],
+        source_id=plan.row["id"],
+        metric=plan.plan.names[0],
+        version=federation.signature(plan.row["published"]),
+    )
 
 
 def align(info, results):
@@ -83,27 +96,70 @@ def coverage(info, rows):
     return dict(same_scope=True, companies=len(left["org"]), departments=len(left["nodes"]), comparable=sum(all(x["state"] == "value" for x in r["values"]) for r in rows))
 
 
-async def compare(uid, body):
-    targets = (body.left, body.right)
-    if body.left.app == body.right.app:
+async def checked_pair(db, uid, targets, trial):
+    if targets[0].app == targets[1].app:
         raise HTTPException(422, "请选择属于不同应用的技能。")
-    trial = Trial(month=body.month)
-    async with session()() as db:
-        info = [await check(db, uid, t, trial) for t in targets]
+    info = [await check(db, uid, t, trial) for t in targets]
     if info[0]["org"] != info[1]["org"] or info[0]["nodes"] != info[1]["nodes"]:
         raise HTTPException(403, "两侧授权范围不一致，未执行对比。")
+    pair = digest(sorted((t.app, t.agent, t.key, i["stamp"]) for t, i in zip(targets, info, strict=True)))
+    return info, pair
+
+
+async def recent_count(db, uid, pair):
+    return await db.scalar(sa.select(sa.func.count()).select_from(events).where(events.c.actor == uid, events.c.operation == "parallel", events.c.target == pair, events.c.created_at >= now() - timedelta(days=30)))
+
+
+async def propose(uid, body):
+    targets = (body.left, body.right)
+    async with session().begin() as db:
+        info, pair = await checked_pair(db, uid, targets, Trial(month=body.month))
+        if await recent_count(db, uid, pair) < 10:
+            raise HTTPException(409, "近 30 天已核验对比不足十次，暂不能提交提案。")
+        if info[0]["source_id"] == info[1]["source_id"]:
+            raise HTTPException(422, "联合指标需要两个不同数据来源。")
+        parts = [dict(label=label, app_id=t.app, source_id=i["source_id"], metric=i["metric"]) for label, t, i in zip("AB", targets, info, strict=True)]
+        snapshots = {i["source_id"]: i["version"] for i in info}
+        key = str(uuid5(NAMESPACE_URL, f"studio-joint-proposal/{body.left.app}/{pair}"))
+        # 只登记已发布口径及快照版本。提案无数值、公式、组织范围或授权信息。
+        await insert_unique(db, events, [events.c.id], id=key, app_id=body.left.app, actor=uid, operation="joint-proposal", target=pair, outcome="pending", details=dict(parts=parts, snapshots=snapshots))
+    return {"id": key}
+
+
+def proposal_pending(aid):
+    return sa.and_(events.c.app_id == aid, events.c.operation == "joint-proposal", events.c.outcome == "pending")
+
+
+async def proposals(db, aid, snapshots):
+    stmt = sa.select(events.c.id, events.c.details).where(proposal_pending(aid)).order_by(events.c.created_at.desc(), events.c.id).limit(60)
+    return [dict(id=key, parts=details["parts"], stale=any(snapshots.get(source) != version for source, version in details["snapshots"].items())) for key, details in await db.execute(stmt)]
+
+
+async def consume(db, aid, key, parts, snapshots):
+    where = sa.and_(proposal_pending(aid), events.c.id == key)
+    details = await db.scalar(sa.select(events.c.details).where(where))
+    if not details or parts != details["parts"] or snapshots != details["snapshots"]:
+        raise HTTPException(409, "提案口径已变化或已办理，请重新核对来源。")
+    if (await db.execute(events.update().where(where).values(outcome="draft"))).rowcount != 1:
+        raise HTTPException(409, "提案已办理，请刷新联合指标列表。")
+
+
+async def compare(uid, body):
+    targets = (body.left, body.right)
+    trial = Trial(month=body.month)
+    async with session()() as db:
+        info, pair = await checked_pair(db, uid, targets, trial)
     # 等到两边全部结束。任一失败都不返回另一侧的结果。
     outputs = await asyncio.gather(*(execution.execute(uid, t.app, t.agent, t.key, trial, stamp=i["stamp"]) for t, i in zip(targets, info, strict=True)), return_exceptions=True)
     for item in outputs:
         if isinstance(item, BaseException):
             raise item
     rows = align(info, outputs)
-    pair = digest(sorted((t.app, t.agent, t.key, i["stamp"]) for t, i in zip(targets, info, strict=True)))
     async with session().begin() as db:
         for n, t in enumerate(targets):
             if info[n] != await check(db, uid, t, trial) or outputs[n]["scope"] != info[n]["scope"]:
                 deny()
         app = min(x.app for x in targets)
         await log(db, uid, app, "parallel", pair)
-        count = await db.scalar(sa.select(sa.func.count()).select_from(events).where(events.c.actor == uid, events.c.operation == "parallel", events.c.target == pair, events.c.created_at >= now() - timedelta(days=30)))
+        count = await recent_count(db, uid, pair)
     return dict(month=body.month, rows=rows, coverage=coverage(info, rows), heads=[dict(name=x["name"], unit=x["unit"], proof=y["proof"][:16], citations=y["citations"]) for x, y in zip(info, outputs, strict=True)], suggest=count >= 10)

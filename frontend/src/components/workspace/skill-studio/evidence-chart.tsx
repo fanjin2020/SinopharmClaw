@@ -11,10 +11,17 @@ const colors = [
 ];
 
 // 图表只做几何变换。提示、图例和精确金额均来自服务端同一份证据。
-export function EvidenceChart({ chart }: { chart: ChartSpec }) {
+export function EvidenceChart({
+  chart,
+  evidencePrefix,
+}: {
+  chart: ChartSpec;
+  evidencePrefix: string;
+}) {
   const { labels, series, kind } = chart;
   const stacked = kind === "stacked";
-  const dual = kind === "dual";
+  const dual = kind === "dual" || kind === "pareto";
+  const offsets = chart.offsets?.map(Number);
   const vals = series.map((s) => s.values.map(Number));
   const scale = (arr: number[]) => {
     const low = Math.min(0, ...arr),
@@ -22,11 +29,13 @@ export function EvidenceChart({ chart }: { chart: ChartSpec }) {
     return (v: number) => 264 - ((v - low) * 234) / (high - low || 1);
   };
   const y = scale(
-    stacked
-      ? labels.map((_, i) => vals.reduce((a, b) => a + (b[i] ?? 0), 0))
-      : dual
-        ? (vals[0] ?? [])
-        : vals.flat(),
+    offsets
+      ? [...offsets, ...offsets.map((v, i) => v + (vals[0]?.[i] ?? 0))]
+      : stacked
+        ? labels.map((_, i) => vals.reduce((a, b) => a + (b[i] ?? 0), 0))
+        : dual
+          ? (vals[0] ?? [])
+          : vals.flat(),
   );
   const gap = 720 / labels.length;
 
@@ -115,9 +124,11 @@ export function EvidenceChart({ chart }: { chart: ChartSpec }) {
                     />
                   )}
                   {s.values.map((v, i) => {
-                    const bottom = stacked
-                      ? vals.slice(0, j).reduce((a, b) => a + (b[i] ?? 0), 0)
-                      : 0;
+                    const bottom =
+                      offsets?.[i] ??
+                      (stacked
+                        ? vals.slice(0, j).reduce((a, b) => a + (b[i] ?? 0), 0)
+                        : 0);
                     const width =
                       (0.74 * gap) / (dual || stacked ? 1 : series.length);
                     const tip = (
@@ -166,6 +177,25 @@ export function EvidenceChart({ chart }: { chart: ChartSpec }) {
           ))}
         </div>
       )}
+      <details className="text-xs">
+        <summary className="cursor-pointer">图表证据</summary>
+        <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto">
+          {series.flatMap((s, j) =>
+            s.values.map((value, i) => (
+              <li key={s.ids[i]}>
+                <a
+                  href={"#" + evidencePrefix + s.ids[i]}
+                  className="underline underline-offset-2"
+                >
+                  {s.ids[i]} · {labels[i]}
+                </a>
+                {" · " + s.name + " · " + value}
+                {dual && j === 1 ? "%" : " " + chart.unit}
+              </li>
+            )),
+          )}
+        </ul>
+      </details>
     </figure>
   );
 }

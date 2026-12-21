@@ -151,7 +151,7 @@ fi
 
 # 启动 Uvicorn。限制收到 SIGTERM 后等待流式连接关闭的时间，给服务清理任务留出余量。
 PYTHONPATH=. exec uv run --no-sync uvicorn app.gateway.app:app \
-    --host 0.0.0.0 --port 8001 \
+    --host 0.0.0.0 --port 8001 --no-proxy-headers \
     --timeout-graceful-shutdown 10 \
     --reload \
     --reload-include='*.yaml' \

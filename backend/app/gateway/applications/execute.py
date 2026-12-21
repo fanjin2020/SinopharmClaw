@@ -8,9 +8,9 @@ import sqlalchemy as sa
 from starlette.concurrency import run_in_threadpool
 
 from app.gateway.applications import catalog
+from app.gateway.applications.api_transport import client_for
 from app.gateway.applications.sql_bounds import in_batches
 from app.gateway.data_sources.query import ORGANIZATION_UNITS, _directories, scoped_assignments
-from deerflow.mcp.personal_network import personal_httpx_client_factory
 from deerflow.persistence.organization.personnel import personnel_records
 from deerflow.tools.hr_database import HRDatabaseQuery
 
@@ -103,29 +103,25 @@ def _apply_hr_scope(metadata, table, path, scope, scope_field, conditions, as_of
 
 async def _fetch(row, *, params=None, access_token=None):
     cfg = row["config"]
-    from app.gateway.applications.targets import check_target
-
-    check_target(row["app_id"], cfg)
-    headers = {"Accept-Encoding": "identity"}
-    if access_token:
-        headers["Authorization"] = "Bearer " + access_token
-    elif row["secret"] and row["kind"] == "api":
-        if cfg.get("token_path"):
-            raise ValueError("请先获取接口访问令牌")
-        headers["Authorization"] = "Bearer " + await catalog.credential(row)
-    # 固定地址、解析后固定目标 IP、禁用重定向，绝不把原问题、账号和内部信息附在 URL 上。
-    client = await run_in_threadpool(personal_httpx_client_factory, headers=headers, timeout=7)
     method = cfg.get("method", "GET")
     if method == "POST" and not (row["kind"] == "api" and cfg.get("readonly_post")):
         raise ValueError("未确认只读用途的 POST 请求不能执行")
     opts = {"json": params or {}} if method == "POST" else {"params": params} if params else {}
-    async with client, client.stream(method, cfg["url"], **opts) as r:
-        r.raise_for_status()
-        if r.headers.get("content-encoding", "identity") != "identity":
-            raise ValueError("暂不接受压缩内容")
-        body = bytearray()
-        async for block in r.aiter_bytes():
-            body.extend(block)
-            if len(body) > 2_000_000:
-                raise ValueError("来源返回内容超过上限，请缩小接口结果")
+    client = await run_in_threadpool(client_for, row, headers={"Accept-Encoding": "identity"})
+    async with client:
+        if access_token:
+            client.headers["Authorization"] = "Bearer " + access_token
+        elif row["secret"] and row["kind"] == "api":
+            if cfg.get("token_path"):
+                raise ValueError("请先获取接口访问令牌")
+            client.headers["Authorization"] = "Bearer " + await catalog.credential(row)
+        async with client.stream(method, cfg["url"], **opts) as r:
+            r.raise_for_status()
+            if r.headers.get("content-encoding", "identity") != "identity":
+                raise ValueError("暂不接受压缩内容")
+            body = bytearray()
+            async for block in r.aiter_bytes():
+                body.extend(block)
+                if len(body) > 2_000_000:
+                    raise ValueError("来源返回内容超过上限，请缩小接口结果")
     return body.decode("utf-8-sig")

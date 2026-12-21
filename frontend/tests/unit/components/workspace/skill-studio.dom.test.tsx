@@ -125,6 +125,42 @@ test("已发布技能使用指定智能体，切换月份后清空上次结果",
   expect(screen.queryByText("导出 PDF")).toBeNull();
 });
 
+test("聊天结果链接只从获准列表定位技能", async () => {
+  const originalUrl = window.location.href;
+  window.history.replaceState({}, "", "?app=ops&agent=a&skill=archived");
+  try {
+    rs.mocked(api)
+      .mockResolvedValueOnce({
+        apps: [{ id: "ops", name: "运营" }],
+        admin: false,
+      })
+      .mockResolvedValueOnce({
+        ...info,
+        published: [
+          {
+            id: "v",
+            agent_id: "a",
+            title: "单均分析",
+            purpose: "测试流程",
+            agent_name: "经营分析",
+            revision: 1,
+          },
+        ],
+      });
+    render(<Studio />);
+    expect(
+      await screen.findByText("链接指定的技能不可用，请选择当前可执行的技能。"),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "立即执行" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /单均分析/ }));
+    expect(
+      await screen.findByRole("button", { name: "立即执行" }),
+    ).toBeTruthy();
+  } finally {
+    window.history.replaceState({}, "", originalUrl);
+  }
+});
+
 test("从应用直达工坊，保存并试跑复用首次修订和回归月份", async () => {
   window.history.replaceState({}, "", "?app=ops");
   const workspace = {

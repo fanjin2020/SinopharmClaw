@@ -5,7 +5,9 @@ import { Button } from "@/components/ui/button";
 import {
   api,
   type Asset,
+  type Choice,
   type Context,
+  type Draft,
   type RegistryData,
   type Ref,
 } from "./api";
@@ -17,10 +19,58 @@ const actions = [
   ["publish", "发布与回滚"],
 ] as const;
 
-export function Registry({ context }: { context: Context }) {
+const choiceKey = ({
+  source_id,
+  metric,
+  joint_id,
+}: Pick<Choice, "source_id" | "metric" | "joint_id">) =>
+  JSON.stringify([source_id, metric, joint_id]);
+const versionKey = (id: string, version: number) => id + "/" + version;
+
+function AssetOrigins({
+  asset,
+  available,
+  usedBy,
+}: {
+  asset: Asset;
+  available?: Choice;
+  usedBy: string[];
+}) {
+  return (
+    <details className="basis-full text-sm">
+      <summary className="cursor-pointer">查看来源与引用</summary>
+      <div className="space-y-1 pt-2">
+        {available && asset.enabled && !asset.stale ? (
+          <p>
+            {available.source} → {available.name} → {asset.name} V
+            {asset.version}
+          </p>
+        ) : (
+          <p className="text-muted-foreground">
+            {asset.enabled ? "来源映射待复核。" : "此资产版本已停用。"}
+          </p>
+        )}
+        <p className="text-muted-foreground">
+          {usedBy.length ? usedBy.join("、") : "暂无可见的技能引用。"}
+        </p>
+      </div>
+    </details>
+  );
+}
+
+export function Registry({
+  context,
+  openDraft,
+  openReviews,
+}: {
+  context: Context;
+  openDraft: (draft: Draft) => void;
+  openReviews: () => void;
+}) {
   const { run, root, data, reload, busy } = context;
   const [catalog, set] = useState<RegistryData>();
   const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [choice, setChoice] = useState("");
   const [base, setBase] = useState<Asset>();
   const [name, setName] = useState("");
@@ -31,6 +81,7 @@ export function Registry({ context }: { context: Context }) {
   const [closed, setClosed] = useState("");
   const [balance, setBalance] = useState(false);
   const [filter, setFilter] = useState("");
+  const [missingMetric, setMissingMetric] = useState(false);
   const [exportable, setExportable] = useState(false);
   const [ref, setRef] = useState<Ref>({
     dataset: "",
@@ -53,15 +104,22 @@ export function Registry({ context }: { context: Context }) {
         set(c);
         const params = new URLSearchParams(window.location.search);
         const sid = params.get("source");
+        const metric = params.get("metric");
         if (sid && "/" + encodeURIComponent(params.get("app") ?? "") === root) {
           const matches = c.choices.filter((v) => v.source_id === sid);
           setFilter(sid);
-          const first = matches[0];
-          if (matches.length === 1 && first) {
-            setChoice(String(c.choices.indexOf(first)));
-            setName(first.name);
-            setMeaning(first.meaning ?? "");
+          // 链接只指定目标。只使用服务端当前目录中的精确指标，口径失效时保留空白草稿。
+          const selected = metric
+            ? matches.find((v) => v.metric === metric)
+            : matches.length === 1
+              ? matches[0]
+              : undefined;
+          if (selected) {
+            setChoice(choiceKey(selected));
+            setName(selected.name);
+            setMeaning(selected.meaning ?? "");
           }
+          setMissingMetric(!!metric && !selected);
         }
       })
       .catch(() => {
@@ -70,27 +128,63 @@ export function Registry({ context }: { context: Context }) {
     return () => {
       active = false;
     };
-  }, [root]);
+  }, [root, retry]);
   if (!catalog)
     return failed ? (
-      <Button onClick={() => void run(refresh)}>资产加载失败，重试</Button>
+      <Button
+        onClick={() => {
+          setFailed(false);
+          setRetry((value) => value + 1);
+        }}
+      >
+        资产加载失败，重试
+      </Button>
     ) : (
       <p>读取已审核目录…</p>
     );
-  const source = choice === "" ? undefined : catalog.choices[Number(choice)];
+  const source = catalog.choices.find((item) => choiceKey(item) === choice);
+  const sourceByKey = new Map(
+    catalog.choices.map((item) => [choiceKey(item), item]),
+  );
+  const references = new Map<string, Set<string>>();
+  for (const item of [
+    ...data.drafts.map(({ body }) => ({ body, state: "草稿" })),
+    ...data.reviews
+      .filter(({ live }) => live)
+      .map(({ body }) => ({ body, state: "已发布技能" })),
+  ]) {
+    for (const step of item.body.steps) {
+      const key = versionKey(step.asset_id, step.version);
+      const titles = references.get(key) ?? new Set<string>();
+      titles.add(item.state + " · " + item.body.title);
+      references.set(key, titles);
+    }
+  }
+  const stale = new Set(
+    catalog.history
+      .filter((a) => a.stale === true || !a.enabled)
+      .map((a) => versionKey(a.id, a.version)),
+  );
+  const affected = (draft: Draft) =>
+    draft.body.steps.some((s) => stale.has(versionKey(s.asset_id, s.version)));
+  const draftsToReview = data.drafts.filter(affected);
+  const publishedToReview = data.reviews.filter(
+    (item) => item.live && (Boolean(item.issue) || affected(item)),
+  );
   const edit = (a?: Asset) => {
     setBase(a);
     setFilter("");
-    const index = a
-      ? catalog.choices.findIndex((v) =>
+    setMissingMetric(false);
+    const match = a
+      ? catalog.choices.find((v) =>
           a.joint_id
             ? v.joint_id === a.joint_id
             : !!a.source_id &&
               v.source_id === a.source_id &&
               v.metric === a.metric,
         )
-      : -1;
-    setChoice(index < 0 ? "" : String(index));
+      : undefined;
+    setChoice(match ? choiceKey(match) : "");
     setBalance(a?.require_balance ?? false);
     setName(a?.name ?? "");
     setMeaning(a?.meaning ?? "");
@@ -140,6 +234,11 @@ export function Registry({ context }: { context: Context }) {
           <p className="text-muted-foreground">
             只映射已发布的数据库、内部接口和联合指标。新版本不会替换原有技能固定的口径。
           </p>
+          {missingMetric && (
+            <p role="status" className="text-amber-700 dark:text-amber-300">
+              链接中的指标已变更或当前不可登记，请核对最新发布版本。
+            </p>
+          )}
           <label className="block space-y-1">
             已发布来源（只显示当前应用）
             <select
@@ -147,19 +246,20 @@ export function Registry({ context }: { context: Context }) {
               value={choice}
               onChange={(e) => {
                 setChoice(e.target.value);
+                setMissingMetric(false);
                 if (!base) {
-                  const selected = e.target.value
-                    ? catalog.choices[Number(e.target.value)]
-                    : undefined;
+                  const selected = catalog.choices.find(
+                    (v) => choiceKey(v) === e.target.value,
+                  );
                   setName(selected?.name ?? "");
                   setMeaning(selected?.meaning ?? "");
                 }
               }}
             >
               <option value="">选择指标</option>
-              {catalog.choices.map((v, i) =>
+              {catalog.choices.map((v) =>
                 filter && v.source_id !== filter ? null : (
-                  <option value={i} key={i}>
+                  <option value={choiceKey(v)} key={choiceKey(v)}>
                     {v.source} / {v.name} · {v.unit}
                   </option>
                 ),
@@ -273,6 +373,51 @@ export function Registry({ context }: { context: Context }) {
             )}
           </div>
         </section>
+        {(draftsToReview.length > 0 || publishedToReview.length > 0) && (
+          <section className={panel}>
+            <h2 className="text-base font-semibold">待复核的技能</h2>
+            <p className="text-muted-foreground">
+              更换草稿中的失效版本后，按原流程试跑和提交审核。
+            </p>
+            {draftsToReview.map((draft) => (
+              <div
+                key={draft.id}
+                className="flex flex-wrap items-center justify-between gap-2 border-t pt-2"
+              >
+                <span>
+                  {draft.body.title} · 草稿 V{draft.revision}
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => openDraft(draft)}
+                >
+                  打开草稿
+                </Button>
+              </div>
+            ))}
+            {publishedToReview.map((item) => (
+              <div
+                key={item.id}
+                className="flex flex-wrap items-center justify-between gap-2 border-t pt-2"
+              >
+                <span>
+                  {item.body.title} · 已发布 V{item.revision}
+                  {item.target ? " · " + item.target : ""}
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={openReviews}
+                >
+                  查看审批与版本
+                </Button>
+              </div>
+            ))}
+          </section>
+        )}
         <section className={panel}>
           <h2 className="text-base font-semibold">
             口径版本 · {catalog.history.length}
@@ -319,6 +464,13 @@ export function Registry({ context }: { context: Context }) {
               >
                 {a.enabled ? "停用" : "启用"}
               </Button>
+              <AssetOrigins
+                asset={a}
+                available={sourceByKey.get(choiceKey(a))}
+                usedBy={[
+                  ...(references.get(versionKey(a.id, a.version)) ?? []),
+                ]}
+              />
             </div>
           ))}
         </section>
@@ -519,27 +671,59 @@ export function Registry({ context }: { context: Context }) {
           >
             确认制度
           </Button>
-          {data.documents.map((d) => (
-            <div
-              className="flex items-center justify-between gap-2"
-              key={d.document + d.edition}
-            >
+          {data.document_registry?.map(({ id, reference, status }) => (
+            <div className="flex items-center justify-between gap-2" key={id}>
               <span>
-                {d.edition} · {d.valid_from} 至 {d.valid_until}
-              </span>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={() =>
-                  void run(async () => {
-                    await api(root + "/documents?enabled=false", d);
-                    await refresh();
-                  })
+                {reference.edition} · {reference.valid_from} 至{" "}
+                {reference.valid_until} ·{" "}
+                {
+                  { active: "使用中", archived: "已归档", revoked: "已撤销" }[
+                    status
+                  ]
                 }
-              >
-                停用
-              </Button>
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {status === "active" && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() =>
+                      void run(async () => {
+                        await api(
+                          root + "/documents?enabled=false&archived=true",
+                          reference,
+                        );
+                        await refresh();
+                      })
+                    }
+                  >
+                    归档并保留历史
+                  </Button>
+                )}
+                {status !== "revoked" && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => {
+                      if (
+                        !window.confirm(
+                          "撤销会阻止查看引用此制度的历史结果。确认撤销？",
+                        )
+                      ) {
+                        return;
+                      }
+                      void run(async () => {
+                        await api(root + "/documents?enabled=false", reference);
+                        await refresh();
+                      });
+                    }}
+                  >
+                    撤销制度
+                  </Button>
+                )}
+              </div>
             </div>
           ))}
         </section>

@@ -55,5 +55,12 @@ reviews = table(
 bindings = table("bindings", text("draft_id"), text("agent_id", 64), text("review_id"), number("epoch"), sa.Column("enabled", sa.Boolean, nullable=False), sa.UniqueConstraint("draft_id", "agent_id"))
 events = table("events", text("actor"), text("operation", 24), text("target", 64), text("outcome", 24), record("details"), sa.Index("ix_studio_events", "app_id", "created_at"))
 
-documents = table("documents", text("signature", 64), record("reference"), sa.Column("enabled", sa.Boolean, nullable=False), sa.UniqueConstraint("app_id", "signature"))
+documents = table(
+    "documents",
+    text("signature", 64),
+    record("reference"),
+    sa.Column("enabled", sa.Boolean, nullable=False),
+    sa.Column("archived", sa.Boolean, nullable=False, server_default=sa.false()),
+    sa.UniqueConstraint("app_id", "signature"),
+)
 TABLES = (documents, permissions, assets, drafts, versions, trials, reviews, bindings, events)

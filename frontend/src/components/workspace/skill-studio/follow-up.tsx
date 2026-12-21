@@ -15,6 +15,7 @@ import { field } from "./fields";
 
 type Proposal = {
   state?: "cancelled" | "clarify" | "period" | "confirm";
+  kind?: "period" | "organization";
   reason?: string;
   term?: string;
   choices?: string[];
@@ -24,6 +25,7 @@ type Proposal = {
   previous: string;
   end_month?: string;
   comparison?: string;
+  last_closed?: string;
   companies: string[];
   proof: string;
   command?: string;
@@ -35,6 +37,7 @@ export function useStudioFollowUp(thread: string, reference: string) {
   const [pending, setPending] = useState<Pending>();
   const [reviewText, setReviewText] = useState("");
   const [rechecking, setRechecking] = useState(false);
+  const [clarifyMonth, setClarifyMonth] = useState("");
   const original = useRef("");
   const [month, setMonth] = useState("");
   const [codes, setCodes] = useState("");
@@ -95,7 +98,10 @@ export function useStudioFollowUp(thread: string, reference: string) {
         if (!proposal) return text;
         if (active.current || proposal.state === "cancelled") return null;
         original.current = text;
-        setReviewText(text.trim().split(" ").slice(1).join(" "));
+        setReviewText(
+          initial ? text.trim().replace(/^\S+\s*/, "") : text.trim(),
+        );
+        setClarifyMonth("");
         setMonth(proposal.month);
         setEnd(proposal.end_month ?? "");
         setComparison(proposal.comparison ?? "");
@@ -135,15 +141,21 @@ export function useStudioFollowUp(thread: string, reference: string) {
   async function review() {
     if (!pending || rechecking) return;
     const command = pending.proposal.command;
+    const clarifying = pending.proposal.state === "clarify";
+    const text = command
+      ? command + " " + reviewText.trim()
+      : clarifying
+        ? reviewText.trim()
+        : original.current;
     setRechecking(true);
     try {
       const updated = await api<Proposal | null>(
         command ? "/conditions" : "/follow-up",
         {
-          text: command ? command + " " + reviewText.trim() : original.current,
+          text,
           thread,
           reference,
-          ...(!command
+          ...(!command && !clarifying
             ? {
                 adjusted: {
                   month,
@@ -156,6 +168,10 @@ export function useStudioFollowUp(thread: string, reference: string) {
         },
       );
       if (active.current !== pending) return;
+      if (!updated && clarifying) {
+        toast.error("请确认填写了一个可识别的公司编码或统计期间。");
+        return;
+      }
       if (!updated || updated.state === "cancelled") {
         pending.finish(null);
         return;
@@ -163,6 +179,7 @@ export function useStudioFollowUp(thread: string, reference: string) {
       const next = { ...pending, proposal: updated };
       active.current = next;
       setPending(next);
+      if (!command && updated.state === "confirm") original.current = text;
       setMonth(updated.month);
       setEnd(updated.end_month ?? "");
       setComparison(updated.comparison ?? "");
@@ -197,6 +214,44 @@ export function useStudioFollowUp(thread: string, reference: string) {
         {pending.proposal.state === "clarify" ? (
           <>
             <p role="status">{pending.proposal.reason}</p>
+            {pending.proposal.kind === "period" && (
+              <div className="flex flex-wrap items-end gap-2">
+                <label>
+                  补充统计月份
+                  <input
+                    type="month"
+                    className={field}
+                    value={clarifyMonth}
+                    onChange={(e) => setClarifyMonth(e.target.value)}
+                  />
+                </label>
+                <Button
+                  variant="outline"
+                  disabled={!clarifyMonth || rechecking}
+                  onClick={() => {
+                    const term = pending.proposal.term;
+                    setReviewText(
+                      term && reviewText.includes(term)
+                        ? reviewText.replace(term, clarifyMonth)
+                        : reviewText.trim() + " " + clarifyMonth,
+                    );
+                  }}
+                >
+                  加入月份
+                </Button>
+                {pending.proposal.last_closed && (
+                  <Button
+                    variant="outline"
+                    disabled={rechecking}
+                    onClick={() =>
+                      setReviewText(reviewText.trim() + " 最近结账月")
+                    }
+                  >
+                    最近结账月 · {pending.proposal.last_closed}
+                  </Button>
+                )}
+              </div>
+            )}
             {pending.proposal.term &&
               reviewText.includes(pending.proposal.term) && (
                 <div className="flex flex-wrap gap-2">
@@ -238,7 +293,14 @@ export function useStudioFollowUp(thread: string, reference: string) {
                 取消
               </Button>
               <Button
-                disabled={rechecking || !reviewText.trim()}
+                disabled={
+                  rechecking ||
+                  !reviewText.trim() ||
+                  reviewText.trim().length +
+                    (pending.proposal.command?.length ?? 0) +
+                    (pending.proposal.command ? 1 : 0) >
+                    180
+                }
                 onClick={() => void review()}
               >
                 重新核对条件

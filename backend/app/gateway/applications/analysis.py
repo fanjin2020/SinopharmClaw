@@ -6,7 +6,7 @@ from decimal import Decimal, localcontext
 
 import sqlalchemy as sa
 
-from app.gateway.applications import catalog, execute, metrics, periods
+from app.gateway.applications import catalog, disclosure, execute, metrics, periods
 
 OPS = {"=": operator.eq, "!=": operator.ne, ">": operator.gt, "<": operator.lt, ">=": operator.ge, "<=": operator.le}
 
@@ -73,12 +73,22 @@ def statement(row, m, period, group, dim, scope, schema):
     stmt = sa.select(*columns).select_from(expr).where(*conditions)
     if dimension is not None:
         stmt = stmt.group_by(dimension)
-    minimum = max([5 if salary else 1, *(f.get("minimum", 1) for f in used)])
     # 汇总空集不能充当已知零值。系统人力及薪酬始终按不同员工人数核验披露阈值。
     sample = sa.func.count() if op == "记录数" else sa.func.count(key)
     if system and "personnel_records" in metadata.tables:
         person = metadata.tables["personnel_records"].c.psncode
         sample = sa.func.count(sa.distinct(person if op == "记录数" else sa.case((key.is_not(None), person))))
+    if person_key := row.get("studio_person_key"):
+        person = sa.func.trim(sa.cast(main.c[person_key], sa.String))
+        used.append(fields[person_key])
+        # 无效人员键不能计入人数，也不能让相应金额混入合计。
+        valid = sa.func.length(person) > 0
+        stmt = stmt.having(sa.func.count(sa.case((valid, 1))) == sa.func.count())
+        sample = sa.func.count(sa.distinct(person if op == "记录数" else sa.case((key.is_not(None), person))))
+    elif row.get("minimum_people", 1) > 1 and (not system or "personnel_records" not in metadata.tables):
+        raise ValueError("缺少可核验的人员键")
+    minimum = disclosure.minimum(row, used, salary=salary)
+    disclosure.check_period(minimum, m.time_key, period)
     if salary and not any(f.field == "pay_kind" for f in m.filters):
         # 未按工资类型筛选时，各非空类型必须分别达到阈值，防止以合计减去公开类型推回小组。
         for kind in ("regular", "bonus"):
@@ -87,18 +97,15 @@ def statement(row, m, period, group, dim, scope, schema):
                 included = sa.and_(included, key.is_not(None))
             n = sa.func.count(sa.distinct(sa.case((included, person))))
             stmt = stmt.having(sa.or_(n == 0, n >= minimum))
-    if person_key := row.get("studio_person_key"):
-        person = main.c[person_key]
-        minimum = max(minimum, row.get("minimum_people", 1), fields[person_key].get("minimum", 1))
-        # 不完整的人员键不得用于证明人群规模，也不能让无键金额混入已披露的合计。
-        valid = sa.and_(person.is_not(None), sa.func.trim(sa.cast(person, sa.String)) != "")
-        stmt = stmt.having(sa.func.count(sa.case((valid, 1))) == sa.func.count())
-        sample = sa.func.count(sa.distinct(person if op == "记录数" else sa.case((key.is_not(None), person))))
-    elif row.get("minimum_people", 1) > 1:
-        if not system or "personnel_records" not in metadata.tables:
-            raise ValueError("缺少可核验的人员键")
-        minimum = max(minimum, row["minimum_people"])
     stmt = stmt.having(sample >= minimum)
+    if minimum > 1 and len(scope) > 1 and group != "公司":
+        # 同一条 SQL 内复核各法人对当前分组的实际贡献，保持两个聚合使用同一数据快照。
+        by_company = sa.select(sa.literal(1)).select_from(expr).where(*conditions).group_by(company).having(sample > 0, sample < minimum).correlate(None)
+        if dimension is not None:
+            small = by_company.with_only_columns(dimension.label("bucket")).group_by(dimension).subquery()
+            same_bucket = sa.or_(small.c.bucket == dimension, sa.and_(small.c.bucket.is_(None), dimension.is_(None)))
+            by_company = sa.select(sa.literal(1)).where(same_bucket).correlate(dimension.table)
+        stmt = stmt.having(~by_company.exists())
     cents = salary and op in ("合计", "平均值", "最大值", "最小值")
     return stmt.limit(10001), cents
 

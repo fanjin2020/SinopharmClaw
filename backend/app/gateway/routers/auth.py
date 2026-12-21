@@ -2,12 +2,10 @@
 
 import asyncio
 import logging
-import os
 import re
-import socket
 import time
 import urllib.parse
-from ipaddress import ip_address, ip_network
+from hashlib import sha256
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
@@ -33,6 +31,7 @@ from app.gateway.auth.oidc_state import (
     set_state_cookie,
 )
 from app.gateway.auth.pat import PAT_MAX_NAME_LENGTH
+from app.gateway.auth.proxy import get_client_ip as _get_client_ip
 from app.gateway.auth.session_cookie import ACCESS_TOKEN_COOKIE_NAME, SESSION_PERSISTENCE_COOKIE_NAME, set_session_cookie
 from app.gateway.auth.session_cookie_state import SKIP_AUTH_CSRF_COOKIE_STATE_ATTR
 from app.gateway.auth.user_provisioning import get_or_provision_oidc_user
@@ -207,206 +206,60 @@ def _login_throttle_policy() -> tuple[int, float]:
     return local.max_login_attempts, local.lockout_seconds
 
 
-# 主机名条目 e.g. Compose 服务 ``nginx`` 最多重解，
-# 这时经常:一个重启的代理容器在新地址上重回，而nginx自己的解析器
-# 使用相同的有效性(docker/nginx/ nginx.conf ).
-_TRUSTED_PROXY_HOST_TTL_SECONDS = 10.0
-_HOSTNAME_LABEL = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?")
-# 主机名 - > ( 模拟过期， 解析地址)。 失败的搜
-# 索也被缓存为空集， 因此没有认证的请求无法驱动搜索风暴。
-_trusted_proxy_host_cache: dict[str, tuple[float, frozenset]] = {}
-# 主机名 - > 正在查找中。 同时的缓存错过( 当条目到期时，
-# 设置状态/ 登录请求突然出现) 加入其中， 所以一个解析
-# 器调用一个更新的成本， 不论请求在何时到达。 DNS 慢着呢
-_trusted_proxy_host_inflight: dict[str, asyncio.Task[frozenset]] = {}
+def _account_throttle_key(email: str) -> str:
+    # 数据库存储匹配键，避免把登录标识明文写入限流记录。小写规则与账号查询一致。
+    return "account:" + sha256(email.lower().encode("utf-8")).hexdigest()
 
 
-def _is_hostname(entry: str) -> bool:
-    """RFC 1123 hostname whose last label is not numeric (so ``10.0.0`` is not one)."""
-    labels = entry.split(".")
-    return len(entry) <= 253 and all(_HOSTNAME_LABEL.fullmatch(label) for label in labels) and not labels[-1].isdigit()
+def _throttle_limits(ip: str, account: str | None) -> tuple[tuple[str, int], ...]:
+    # 账号额度稍高于单 IP 额度，以减少共享终端偶尔输错密码影响该账号的使用。
+    return ((ip, 1), (account, 2)) if account is not None else ((ip, 1),)
 
 
-def _trusted_proxies() -> tuple[list, list[str]]:
-    """Parse ``AUTH_TRUSTED_PROXIES`` into (ip_network objects, hostnames).
-
-    Comma-separated CIDR, single-IP or hostname entries. Empty / unset = no
-    proxy is trusted (direct mode). A hostname stands for every address it
-    resolves to, so a proxy without a fixed address (the compose ``nginx``
-    service) can still be named. Invalid entries are skipped with a logger
-    warning. The variable is read live so env-var overrides take effect
-    immediately and tests can ``monkeypatch.setenv``; only the addresses a
-    hostname resolves to are cached (``_trusted_proxy_host_addresses``).
-    """
-    raw = os.getenv("AUTH_TRUSTED_PROXIES", "").strip()
-    if not raw:
-        return [], []
-    nets = []
-    hostnames = []
-    for entry in raw.split(","):
-        entry = entry.strip()
-        if not entry:
-            continue
-        try:
-            nets.append(ip_network(entry, strict=False))
-        except ValueError:
-            if _is_hostname(entry):
-                hostnames.append(entry)
-            else:
-                logger.warning("AUTH_TRUSTED_PROXIES: ignoring invalid entry %r", entry)
-    return nets, hostnames
-
-
-async def _resolve_trusted_proxy_host(hostname: str) -> frozenset:
-    """Resolve ``hostname`` in the loop's executor and cache the result (or the failure)."""
-    try:
-        infos = await asyncio.get_running_loop().getaddrinfo(hostname, None, type=socket.SOCK_STREAM)
-        addresses = frozenset(ip_address(info[4][0]) for info in infos)
-    except (OSError, ValueError) as exc:
-        logger.warning("AUTH_TRUSTED_PROXIES: could not resolve %r (%s); not trusting it for %.0fs", hostname, exc, _TRUSTED_PROXY_HOST_TTL_SECONDS)
-        addresses = frozenset()
-    _trusted_proxy_host_cache[hostname] = (time.monotonic() + _TRUSTED_PROXY_HOST_TTL_SECONDS, addresses)
-    return addresses
-
-
-async def _trusted_proxy_host_addresses(hostname: str) -> frozenset:
-    """Addresses ``hostname`` resolves to, cached for ``_TRUSTED_PROXY_HOST_TTL_SECONDS``.
-
-    The lookup runs in the loop's executor (``getaddrinfo`` blocks). A failed
-    lookup trusts nothing until the entry expires, which is the direct-mode
-    behavior, not an error for the request. One lookup per hostname runs at a
-    time: the cache check and the in-flight registration happen without a
-    yield in between, and later callers join that task. Callers wait through
-    ``asyncio.shield``, so one cancelled request (a client disconnect) cannot
-    cancel the lookup the others joined; the task caches its own result, so
-    it is kept even if every caller went away.
-    """
-    cached = _trusted_proxy_host_cache.get(hostname)
-    if cached is not None and time.monotonic() < cached[0]:
-        return cached[1]
-    task = _trusted_proxy_host_inflight.get(hostname)
-    if task is None:
-        task = asyncio.get_running_loop().create_task(_resolve_trusted_proxy_host(hostname))
-        _trusted_proxy_host_inflight[hostname] = task
-
-        def _release(done: asyncio.Task[frozenset]) -> None:
-            if _trusted_proxy_host_inflight.get(hostname) is done:
-                del _trusted_proxy_host_inflight[hostname]
-
-        task.add_done_callback(_release)
-    return await asyncio.shield(task)
-
-
-async def _is_trusted_proxy(peer_ip) -> bool:
-    nets, hostnames = _trusted_proxies()
-    if any(peer_ip in net for net in nets):
-        return True
-    for hostname in hostnames:
-        if peer_ip in await _trusted_proxy_host_addresses(hostname):
-            return True
-    return False
-
-
-async def _get_client_ip(request: Request) -> str:
-    """Extract the real client IP for rate limiting.
-
-    Trust model:
-
-    - The TCP peer (``request.client.host``) is always the baseline. It is
-      whatever the kernel reports as the connecting socket — unforgeable
-      by the client itself.
-    - ``X-Real-IP`` is **only** honored if the TCP peer is in the
-      ``AUTH_TRUSTED_PROXIES`` allowlist (set via env var, comma-separated
-      CIDR, single IPs or hostnames). When set, the gateway is assumed to be
-      behind a reverse proxy (nginx, Cloudflare, ALB, …) that overwrites
-      ``X-Real-IP`` with the original client address. The compose files
-      name their bundled ``nginx`` service here by default.
-    - With no ``AUTH_TRUSTED_PROXIES`` set, ``X-Real-IP`` is silently
-      ignored — closing the bypass where any client could rotate the
-      header to dodge per-IP rate limits in dev / direct-gateway mode.
-
-    ``X-Forwarded-For`` is intentionally NOT used because it is naturally
-    client-controlled at the *first* hop and the trust chain is harder to
-    audit per-request. A request without ``X-Real-IP`` never resolves a
-    hostname entry.
-    """
-    peer_host = request.client.host if request.client else None
-    real_ip = request.headers.get("x-real-ip", "").strip()
-
-    if peer_host and real_ip:
-        try:
-            peer_ip = ip_address(peer_host)
-        except ValueError:
-            # peer_host 不是可解析的 IP e.g. "未知"——倒下。
-            peer_ip = None
-        if peer_ip is not None and await _is_trusted_proxy(peer_ip):
-            return real_ip
-
-    return peer_host or "unknown"
-
-
-async def _check_rate_limit(ip: str) -> None:
-    """Raise 429 if the IP is currently locked out.
-
-    The policy is handed to the store as an async callable and resolved
-    lazily, inside the store's single session: a clean IP (no failed attempts
-    recorded — the overwhelming majority of logins) never pays the config
-    read, and ``get_app_config`` re-hashes config.yaml on every call while
-    this endpoint is unauthenticated. A recorded IP — including an
-    already-locked attacker flooding the endpoint — resolves it exactly once,
-    off the event loop via ``asyncio.to_thread`` (the stat + hash must not
-    block the loop), and the SQL store serves the probe, the resolution and
-    the decision from one connection-pool checkout instead of two.
-
-    The policy read is a yield point: another request for the same IP may
-    delete or replace the record meanwhile, so the store decides on a fresh
-    read taken after it and guards its own mutations against that snapshot —
-    a record replaced mid-flight (e.g. a successful login followed by a new
-    failure) is never clobbered by a stale decision.
-    """
+async def _check_rate_limit(ip: str, account: str | None = None) -> None:
+    """检查客户端和账号的失败记录，已有记录时才在线程中读取配置。"""
     store = await _login_throttle_store()
+    resolved = None
 
-    async def policy() -> tuple[int, float]:
-        return await asyncio.to_thread(_login_throttle_policy)
+    async def policy(factor: int) -> tuple[int, float]:
+        nonlocal resolved
+        if resolved is None:
+            resolved = await asyncio.to_thread(_login_throttle_policy)
+        maximum, duration = resolved
+        return maximum * factor, duration
 
-    remaining = await store.check(ip, policy=policy, now=time.time())
-    if remaining > 0.0:
-        raise HTTPException(
-            status_code=429,
-            detail="Too many login attempts. Try again later.",
-        )
+    now = time.time()
+    for key, factor in _throttle_limits(ip, account):
+        if await store.check(key, policy=lambda factor=factor: policy(factor), now=now) > 0.0:
+            raise HTTPException(status_code=429, detail="Too many login attempts. Try again later.")
 
 
-async def _record_login_failure(ip: str) -> None:
-    """Record a failed login attempt for the given IP.
-
-    Policy resolution runs off the event loop (see ``_check_rate_limit``):
-    this is the first config read for a previously clean IP, and the login
-    endpoint is unauthenticated.
-    """
+async def _record_login_failure(ip: str, account: str | None = None) -> None:
+    """一次失败分别登记客户端和账号，复用本次配置读取。"""
     store = await _login_throttle_store()
+    now = time.time()
+
+    async def record(maximum: int, duration: float) -> None:
+        for key, factor in _throttle_limits(ip, account):
+            await store.record_failure(key, max_attempts=maximum * factor, lockout_seconds=duration, now=now)
+
     try:
-        max_attempts, lockout_seconds = await asyncio.to_thread(_login_throttle_policy)
+        maximum, duration = await asyncio.to_thread(_login_throttle_policy)
     except Exception:
-        # 一个不正确的配置总是大声地失败，但在这里丢弃失败会
-        # 留下 IP 干净的——一个 IP 跳过在
-        # _check_rate_limit中读取的配置，因此以后的每一
-        # 个错误的密码都会再次达到认证():只要文件被打破，无
-        # 限的密码验证就会被保存下来。在模型默认下计数如此。
-        # 关闭限流失败( 下一张检查在认证前
-        # 读取已破损的配置), 然后重新加价。
+        # 即使配置损坏也保留本次计数。随后按既有行为报告配置错误。
         from deerflow.config.auth_config import LocalAuthConfig
 
         fallback = LocalAuthConfig()
-        await store.record_failure(ip, max_attempts=fallback.max_login_attempts, lockout_seconds=fallback.lockout_seconds, now=time.time())
+        await record(fallback.max_login_attempts, fallback.lockout_seconds)
         raise
-    await store.record_failure(ip, max_attempts=max_attempts, lockout_seconds=lockout_seconds, now=time.time())
+    await record(maximum, duration)
 
 
-async def _record_login_success(ip: str) -> None:
-    """Clear the failure counter for the given IP on successful login."""
+async def _record_login_success(ip: str, account: str | None = None) -> None:
+    """清理本次有效登录的客户端与账号失败记录。"""
     store = await _login_throttle_store()
-    await store.reset(ip)
+    for key, _ in _throttle_limits(ip, account):
+        await store.reset(key)
 
 
 # 终点
@@ -421,18 +274,19 @@ async def login_local(
 ):
     """Local email/password login."""
     client_ip = await _get_client_ip(request)
-    await _check_rate_limit(client_ip)
+    account_key = _account_throttle_key(form_data.username)
+    await _check_rate_limit(client_ip, account_key)
 
     user = await get_local_provider().authenticate({"email": form_data.username, "password": form_data.password})
 
     if user is None:
-        await _record_login_failure(client_ip)
+        await _record_login_failure(client_ip, account_key)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=AuthErrorResponse(code=AuthErrorCode.INVALID_CREDENTIALS, message="Incorrect email or password").model_dump(),
         )
 
-    await _record_login_success(client_ip)
+    await _record_login_success(client_ip, account_key)
     token = create_access_token(str(user.id), token_version=user.token_version, login_ip=client_ip)
     _set_session_cookie(response, token, request, remember_me=remember_me)
 
@@ -884,16 +738,24 @@ def _resolve_oidc_redirect_uri(request: Request, provider_id: str, provider_conf
     Prefers the explicitly configured ``redirect_uri``. Falls back to
     constructing one from the request's own base URL for development.
     """
-    if provider_config.redirect_uri:
-        return provider_config.redirect_uri
+    production = is_explicit_production_environment()
+    if uri := provider_config.redirect_uri:
+        if production:
+            try:
+                parsed = urllib.parse.urlsplit(uri)
+                valid = parsed.scheme == "https" and bool(parsed.hostname) and parsed.port != 0 and parsed.username is None and parsed.password is None and "#" not in uri and not any(character.isspace() for character in uri)
+            except ValueError:
+                valid = False
+            if not valid:
+                raise HTTPException(status_code=503, detail="生产单点登录需要配置有效的 HTTPS 回调地址。")
+        return uri
+    if production:
+        raise HTTPException(status_code=503, detail="生产单点登录需要显式配置回调地址。")
 
-    # 开发回退:从请求的代理意识源(Honors Forwarded /
-    # X-Forwarded- *,同样方式 CSRF 的源检查做)而不是
-    # 原始主机头来构建，因此被spoofed主机无法引导IDP
-    # redirect_uri,而这个方案反映了代理机背后真正的客户端-face协议。
+    # 本地联调根据当前请求来源构造回调，转发信息由网关中间件验证。
     origin = _request_origin(request)
     if not origin:
-        origin = f"{request.url.scheme}://{request.headers.get('host', 'localhost:8001')}"
+        raise HTTPException(status_code=400, detail="无法确定单点登录回调来源。")
     return f"{origin}/api/v1/auth/callback/{provider_id}"
 
 

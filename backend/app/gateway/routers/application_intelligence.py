@@ -33,6 +33,11 @@ async def create(aid: str, body: federation.Definition):
     return await _run(federation.save(aid, body))
 
 
+@router.post("/joint/proposals/{key}/draft")
+async def draft_from_proposal(aid: str, key: str, body: federation.Definition):
+    return await _run(federation.save(aid, body, proposal=key))
+
+
 @router.put("/joint/{key}")
 async def edit(aid: str, key: str, body: federation.Definition):
     return await _run(federation.save(aid, body, key))

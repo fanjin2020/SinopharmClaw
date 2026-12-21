@@ -8,31 +8,49 @@ import sqlalchemy as sa
 from fastapi import HTTPException, Response
 
 from app.gateway.organization.result_scope import digest
+from app.gateway.organization.writes import insert_unique
 from app.gateway.report_export import MEDIA_TYPES, render_report
 from deerflow.persistence.studio import documents
 
 from .access import deny, log, session
 
 
-async def directory(db, app):
-    return list(await db.scalars(sa.select(documents.c.reference).where(documents.c.app_id == app, documents.c.enabled.is_(True))))
+async def directory(db, app, *, history=False):
+    allowed = documents.c.enabled.is_(True)
+    if history:
+        allowed = sa.or_(allowed, documents.c.archived.is_(True))
+    return list(await db.scalars(sa.select(documents.c.reference).where(documents.c.app_id == app, allowed)))
 
 
-async def register(uid, app, ref, enabled):
+async def registry(db, app):
+    rows = await db.execute(sa.select(documents.c.signature, documents.c.reference, documents.c.enabled, documents.c.archived).where(documents.c.app_id == app).order_by(documents.c.created_at.desc(), documents.c.signature))
+    return [dict(id=sig, reference=ref, status="active" if enabled else "archived" if archived else "revoked") for sig, ref, enabled, archived in rows]
+
+
+async def register(uid, app, ref, enabled, *, archived=False):
     if ref.valid_from > ref.valid_until:
         raise HTTPException(422, "制度有效期有误。")
+    if enabled and archived:
+        raise HTTPException(422, "制度不能同时为启用和归档。")
     doc = ref.model_dump(exclude_none=True)
     fingerprint = digest(doc)
     async with session().begin() as db:
-        await db.execute(documents.delete().where(documents.c.app_id == app, documents.c.signature == fingerprint))
-        await db.execute(documents.insert().values(app_id=app, reference=doc, signature=fingerprint, enabled=enabled))
-        await log(db, uid, app, "reference", fingerprint, enabled=enabled)
+        values = dict(enabled=enabled, archived=archived)
+        where = sa.and_(documents.c.app_id == app, documents.c.signature == fingerprint)
+        if archived:
+            # 只归档已经启用的制度。撤销后须重新审核启用，不能直接恢复历史引用。
+            change = await db.execute(documents.update().where(where, documents.c.enabled.is_(True)).values(**values))
+            if change.rowcount != 1:
+                raise HTTPException(409, "制度状态已变更，请刷新后再归档。")
+        elif not await insert_unique(db, documents, [documents.c.app_id, documents.c.signature], app_id=app, reference=doc, signature=fingerprint, **values):
+            await db.execute(documents.update().where(where).values(**values))
+        await log(db, uid, app, "reference", fingerprint, **values)
 
 
-async def check(db, app, body, month=None):
+async def check(db, app, body, month=None, *, history=False):
     if not body.references:
         return
-    check_references(await directory(db, app), body, month)
+    check_references(await directory(db, app, history=history), body, month)
 
 
 def check_references(approved, body, month=None):

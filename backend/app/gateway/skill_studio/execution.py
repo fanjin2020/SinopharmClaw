@@ -1,4 +1,4 @@
-"""工坊只提供可核验的业务事实。回答仍由智能体按已审技能生成。"""
+"""工坊按已审技能执行查询，仅交付当前账号可核验的业务事实。"""
 
 import json
 from dataclasses import dataclass
@@ -11,6 +11,7 @@ from app.gateway.organization import result_scope
 from deerflow.config.agents_config import ASSIGNED_AGENT_PREFIX
 from deerflow.persistence.agents.model import AgentRow
 from deerflow.persistence.studio import bindings
+from deerflow.tools.skill_plan import STUDIO_CHAT_CELL_LIMIT
 
 from . import assets, delivery, release
 from .access import deny, log, session
@@ -90,18 +91,20 @@ class StudioRun:
     guidance: str
     bindings: list
     plan: object
+    review_id: str
+    release_epoch: int
     receipt: str = ""
     run_id: str = ""
 
     @property
     def studio(self):
-        return dict(key=self.key, agent=self.agent, stamp=self.stamp, month=self.trial.month)
+        return dict(key=self.key, agent=self.agent, stamp=self.stamp, month=self.trial.month, end_month=self.trial.end_month, review_id=self.review_id, release_epoch=self.release_epoch)
 
     async def verify(self, content):
         if not self.receipt or self.receipt != content:
             return False
         try:
-            await result_scope.authorize_history(self.thread, self.uid, run_id=self.run_id, required=True)
+            await result_scope.authorize_history(self.thread, self.uid, run_id=self.run_id, required=True, executing=True)
             return True
         except HTTPException:
             return False
@@ -112,9 +115,16 @@ class StudioRun:
             return failed
         self.run_id = run_id
         try:
-            await result_scope.authorize_history(self.thread, self.uid, run_id=run_id, required=True)
+            await result_scope.authorize_history(self.thread, self.uid, run_id=run_id, required=True, executing=True)
             data = await execute(self.uid, self.app, self.agent, self.key, self.trial, stamp=self.stamp, automatic=self.automatic)
-            if not 1 <= len(data["cells"]) <= 80:
+            if not data["cells"]:
+                return failed
+            if len(data["cells"]) > STUDIO_CHAT_CELL_LIMIT:
+                # 大结果只返回转往工坊的提示。工坊依当前授权与查询条件重新读取。
+                self.receipt = json.dumps({"overflow": {"app": self.app, "agent": self.agent, "skill": self.key}})
+                if await self.verify(self.receipt):
+                    return self.receipt
+                self.receipt = ""
                 return failed
             blocks = [
                 {
@@ -176,4 +186,4 @@ async def prepare(choice, uid, thread, message):
     choice.period = trial.month
     steps = [SimpleNamespace(step_id=f"s{i}") for i in range(1, len(body.steps) + 1)]
     guidance = json.dumps(dict(title=body.title, purpose=body.purpose, rules=body.rules, steps=[{"step_id": s.step_id, "action": "metric"} for s in steps]), ensure_ascii=False)
-    return StudioRun(uid, choice.app, choice.agent, key, thread, item["stamp"], trial, auto, guidance, [(ref, choice.app, choice.skill, None)], SimpleNamespace(steps=steps))
+    return StudioRun(uid, choice.app, choice.agent, key, thread, item["stamp"], trial, auto, guidance, [(ref, choice.app, choice.skill, None)], SimpleNamespace(steps=steps), item["review_id"], item["release_epoch"])

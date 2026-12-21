@@ -151,8 +151,15 @@ export type Blueprint = {
   references: Ref[];
 };
 export type Draft = { id: string; revision: number; body: Blueprint };
+export type BlueprintDifference = {
+  [K in keyof Blueprint]: {
+    field: K;
+    before: Blueprint[K] | null;
+    after: Blueprint[K];
+  };
+}[keyof Blueprint];
 export type Version = Draft & {
-  diff: { field: string; before: unknown; after: unknown }[];
+  diff: BlueprintDifference[];
 };
 export type Trial = {
   end_month?: string;
@@ -179,6 +186,7 @@ export type ChartSpec = {
   title: string;
   unit: string;
   labels: string[];
+  offsets?: string[];
   series: { name: string; ids: string[]; values: string[] }[];
 };
 export type Result = {
@@ -222,6 +230,7 @@ export type Review = Draft & {
   target?: string;
   agent_id: string;
   own: boolean;
+  separate_publisher_needed?: boolean;
   status: string;
   epoch: number;
   automatic: boolean;
@@ -241,6 +250,11 @@ export type Workspace = {
   published: Published[];
   reviews: Review[];
   documents: Ref[];
+  document_registry?: {
+    id: string;
+    reference: Ref;
+    status: "active" | "archived" | "revoked";
+  }[];
   events: {
     created_at: string;
     operation: string;

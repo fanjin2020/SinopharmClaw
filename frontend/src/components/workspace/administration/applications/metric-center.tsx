@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,7 @@ export function MetricCenter({
   system,
   dirty,
   setDirty,
+  studioSource,
 }: {
   draft: Knowledge;
   update: (next: Knowledge) => void;
@@ -38,8 +40,12 @@ export function MetricCenter({
   system: boolean;
   dirty: boolean;
   setDirty: (value: boolean) => void;
+  studioSource?: { app: string; source: string };
 }) {
   const items = draft.metrics ?? [];
+  const published = new Set(
+    draft.editions?.[0]?.metrics.map((metric) => metric.name) ?? [],
+  );
   function base(key: string): BusinessMetric {
     const t = draft.tables[key];
     // 多列时由管理员明确选择，避免按物理顺序把年月、流水号等数值列当成金额。
@@ -164,7 +170,7 @@ export function MetricCenter({
                       未启用或缺失 · {missingColumns(draft, m).join("、")}
                     </p>
                   )}
-                  <div className="flex gap-1">
+                  <div className="flex flex-wrap gap-1">
                     <Button
                       variant="ghost"
                       size="sm"
@@ -189,6 +195,23 @@ export function MetricCenter({
                     >
                       移除指标
                     </Button>
+                    {studioSource && published.has(m.name) && (
+                      <Button variant="outline" size="sm" asChild>
+                        <Link
+                          href={
+                            "/workspace/capabilities/studio?" +
+                            new URLSearchParams({
+                              ...studioSource,
+                              metric: m.name,
+                            }).toString()
+                          }
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          登记已发布口径
+                        </Link>
+                      </Button>
+                    )}
                   </div>
                 </div>
               ),

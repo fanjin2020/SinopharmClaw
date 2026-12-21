@@ -83,14 +83,14 @@ def history_store_expected() -> bool:
     return get_engine() is not None or backend in ("postgres", "sqlite") or is_explicit_production_environment()
 
 
-async def authorize_history(thread_id, uid, *, run_id=None, required=False, export=False):
+async def authorize_history(thread_id, uid, *, run_id=None, required=False, export=False, executing=False):
     try:
-        await _check_history(thread_id, uid, run_id=run_id, required=required, export=export)
+        await _check_history(thread_id, uid, run_id=run_id, required=required, export=export, executing=executing)
     except sa.exc.SQLAlchemyError:
         raise HTTPException(503, "暂时无法核实历史数据权限，请稍后重试。") from None
 
 
-async def _check_history(thread_id, uid, *, run_id, required, export):
+async def _check_history(thread_id, uid, *, run_id, required, export, executing):
     factory = database.get_session_factory()
     if not uid and required:
         raise denied()
@@ -151,15 +151,18 @@ async def _check_history(thread_id, uid, *, run_id, required, export):
             # 技能所有者控制启停，调用人的授权决定能否使用。每次读历史都重新核验。
             studio = saved.pop("studio", None)
             if studio:
-                from app.gateway.skill_studio import delivery, release
-                from app.gateway.skill_studio.contracts import Blueprint
+                from app.gateway.skill_studio import release
 
                 if export:
                     raise denied()
-                item = await release.resolve(db, str(uid), aid, studio["agent"], studio["key"])
+                item = await release.resolve(db, str(uid), aid, studio["agent"], studio["key"], history=None if executing else studio)
                 if item["stamp"] != studio["stamp"]:
                     raise denied()
-                await delivery.check(db, aid, Blueprint.model_validate(item["body"]), studio["month"])
+                if executing:
+                    from app.gateway.skill_studio import delivery
+                    from app.gateway.skill_studio.contracts import Blueprint
+
+                    await delivery.check(db, aid, Blueprint.model_validate(item["body"]), studio["month"])
             skill = saved.pop("selected_skill", None)
             skill_names = set(saved.pop("used_skills", []))
             if skill:

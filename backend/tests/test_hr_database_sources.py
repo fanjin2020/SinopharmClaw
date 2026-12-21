@@ -508,6 +508,8 @@ def test_statistics_reject_conditions_that_would_be_ignored(options):
 @pytest.mark.asyncio
 async def test_external_connection_prepares_tls_off_loop_and_uses_one_read_snapshot(monkeypatch):
     """证书加载不能阻塞事件循环，查询失败也要释放连接池。"""
+    from app.gateway.applications import targets
+
     event_thread = threading.get_ident()
     ctx = object()
     connection = AsyncMock()
@@ -516,16 +518,20 @@ async def test_external_connection_prepares_tls_off_loop_and_uses_one_read_snaps
     engine.dispose = AsyncMock()
     create_engine = MagicMock(return_value=engine)
 
-    def load_tls():
+    def load_tls(address, service_name):
         assert threading.get_ident() != event_thread
+        assert address == "10.23.45.67"
+        assert service_name == "db.example.test"
         return ctx
 
-    monkeypatch.setattr(database.ssl, "create_default_context", load_tls)
+    monkeypatch.setattr(targets, "resolve_data_addresses", lambda host, **opts: ("10.23.45.67",))
+    monkeypatch.setattr(database, "connection_tls", load_tls)
     monkeypatch.setattr(database, "create_async_engine", create_engine)
     profile = database.DatabaseConnection(name="人力库", host="db.example.test", username="reader", database="hr", password="test-only", tls=True)
     with pytest.raises(TimeoutError):
         async with database.external_read_connection(profile) as opened:
             assert opened is connection
+            assert create_engine.call_args.args[0].host == "10.23.45.67"
             assert create_engine.call_args.kwargs["connect_args"]["ssl"] is ctx
             assert str(connection.execute.await_args.args[0]) == "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
             raise TimeoutError

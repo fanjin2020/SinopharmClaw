@@ -155,8 +155,10 @@ async def test_store_reset_and_probe_do_not_block_loop(store) -> None:
 async def test_trusted_proxy_hostname_resolution_does_not_block_loop(store, monkeypatch) -> None:
     """A hostname in AUTH_TRUSTED_PROXIES (the compose default ``nginx``) is
     resolved on the login path; ``getaddrinfo`` must run off the event loop."""
+    from app.gateway.auth import proxy
+
     monkeypatch.setenv("AUTH_TRUSTED_PROXIES", "localhost")
-    auth_router._trusted_proxy_host_cache.clear()
+    proxy._trusted_proxy_host_cache.clear()
     request = Request(
         {
             "type": "http",
@@ -174,7 +176,7 @@ async def test_trusted_proxy_hostname_resolution_does_not_block_loop(store, monk
         with pytest.raises(HTTPException) as exc_info:
             await auth_router.login_local(request, Response(), _form(), remember_me=True)
     finally:
-        auth_router._trusted_proxy_host_cache.clear()
+        proxy._trusted_proxy_host_cache.clear()
 
     # 429证明，封锁是在X-Real IP, i.e 下被查获的。 " localhost "
     assert exc_info.value.status_code == 429

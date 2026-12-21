@@ -10,10 +10,11 @@ from fastapi import HTTPException
 from pydantic import Field
 
 from app.gateway.organization.result_scope import digest
+from deerflow.persistence.applications import app_sources
 from deerflow.persistence.evolution import batches, jobs
 from deerflow.persistence.governance import as_utc
 
-from . import learning
+from . import catalog, learning, profile_policy
 from .advice import normalize_advice
 from .contracts import Advice, Name, Strict
 from .service import conflict, database, source_row
@@ -31,6 +32,7 @@ class RequestBody(Strict):
     cores: list[Name] = Field(default_factory=list, max_length=4)
     consent: bool = False
     semantic: bool = False
+    include_profile_hints: bool = False
 
 
 def cluster(table, keys):
@@ -61,7 +63,7 @@ async def current(db, aid, sid, body):
     if not set(body.columns + body.cores) <= table["fields"].keys() or len(set(body.columns)) != len(body.columns):
         raise ValueError("字段重复或已经变化。")
     # 指标定义只在本地检查，不把公式、常量和未选列追加到外发请求。
-    return {**table, "_metrics": row["draft"].get("metrics") or []}
+    return {**table, "_metrics": row["draft"].get("metrics") or []}, row
 
 
 def semantic_groups(keys, vectors):
@@ -176,7 +178,7 @@ def metric_review(table, groups, body):
 def fingerprint(aid, sid, uid, body, table, model=""):
     return digest(
         [
-            "learning-v3",
+            "learning-profile-v1" if body.include_profile_hints else "learning-v3",
             table.get("_metrics", []),
             body.semantic,
             model,
@@ -203,10 +205,10 @@ async def run(aid, sid, uid, body):
     prepared = None
     if body.semantic and not body.job and body.position is None:
         async with sf() as db:
-            metadata = await current(db, aid, sid, body)
+            metadata, _ = await current(db, aid, sid, body)
         prepared = await asyncio.to_thread(plan_groups, metadata, body)
     async with sf.begin() as db:
-        table = await current(db, aid, sid, body)
+        table, source = await current(db, aid, sid, body)
         if len(set(body.cores)) != len(body.cores):
             raise ValueError("共享上下文的字段重复。")
         fp = fingerprint(aid, sid, uid, body, table, model)
@@ -248,12 +250,16 @@ async def run(aid, sid, uid, body):
             raise HTTPException(409, "本批次仍在分析，请稍后恢复。")
         if target["status"] != "ready" and not body.retry:
             raise HTTPException(409, "上次响应未确认，重新调用可能产生费用。")
+        keys = target["columns"]
+        hints = {}
+        if body.include_profile_hints and source["kind"] == "database":
+            allowed = [k for k in keys if not learning.SENSITIVE.search(k + " " + table["fields"][k].get("label", ""))]
+            hints = await profile_policy.model_hints(db, source, body.table, table, allowed)
         lease = str(uuid4())
         where = sa.and_(batches.c.id == target["id"], batches.c.lease == target["lease"], batches.c.status == target["status"])
         if not (await db.execute(batches.update().where(where).values(status="running", lease=lease, started=now))).rowcount:
             conflict()
         await db.execute(jobs.update().where(jobs.c.id == task).values(status="running"))
-    keys = target["columns"]
     payload = dict(
         table=body.table,
         columns={k: table["fields"][k]["type"] for k in keys},
@@ -261,6 +267,8 @@ async def run(aid, sid, uid, body):
         metrics=body.names,
         context=dict(group=plan["groups"][body.position], keys={k: table["fields"][k]["type"] for k in body.cores}, unique=plan["grain"]),
     )
+    if hints:
+        payload["context"]["profile_hints"] = hints
     reservation = sa.and_(batches.c.id == target["id"], batches.c.lease == lease, batches.c.status == "running")
     try:
         async with asyncio.timeout(55):
@@ -286,7 +294,8 @@ async def recommend(aid, sid, body):
     from app.enterprise.router_v3 import embedder, experimental
 
     async with database.require_session_factory()() as db:
-        table = await current(db, aid, sid, body)
+        table, source = await current(db, aid, sid, body)
+        published = await published_terms(db, source, body.table, table, body.columns)
     query = body.instruction.strip()
     if not query:
         raise ValueError("请说明要分析的业务主题。")
@@ -296,13 +305,40 @@ async def recommend(aid, sid, body):
         output = []
         for k in body.columns:
             item = table["fields"][k]
-            if item.get("sensitive") or k in (table.get("company_key"), table.get("dept_key")):
+            if profile_policy.restricted_field(k, item) or learning.SENSITIVE.search(k + " " + item.get("label", "")) or k in (table.get("company_key"), table.get("dept_key")):
                 continue
-            names = [k, item.get("label", ""), *re.split("[,，、 ]", item.get("aliases", ""))]
+            names = [k, learning.title(k), item.get("label", ""), *re.split("[,，、 ]", item.get("aliases", ""))]
+            approved = published.get(k, ())
             match = any(len(v) > 1 and v.casefold() in query.casefold() for v in names)
-            sim = embedder.similarity(vector, embedder.encode(" ".join(names), root=experimental.experiment_dir())) if vector and not match else 0
+            dictionary = any(len(v) > 1 and v.casefold() in query.casefold() for v in approved)
+            sim = embedder.similarity(vector, embedder.encode(" ".join([*names, *approved]), root=experimental.experiment_dir())) if vector and not (match or dictionary) else 0
+            if dictionary:
+                output.append((1, k, "同应用已发布词典"))
+                continue
             if match or sim >= 0.68:
                 output.append((1 if match else sim, k, "词典" if match else "语义相似"))
         return dict(suggestions=[dict(key=k, reason=reason) for _, k, reason in sorted(output, reverse=True)[:24]], semantic=bool(vector))
 
     return await asyncio.to_thread(score)
+
+
+async def published_terms(db, source, table_name, table, columns):
+    """只在本地复用当前应用仍有效的已发布同表同字段术语。"""
+    c = app_sources.c
+    peers = (await db.execute(sa.select(c.published, c.kind, c.config).where(c.app_id == source["app_id"], c.id != source["id"], c.kind == source["kind"], c.enabled.is_(True), c.published.is_not(None)).order_by(c.id).limit(24))).mappings()
+    candidates = {}
+    for row in (source, *peers):
+        if not catalog.fresh_enough(row):
+            continue
+        reviewed = (row["published"] or {}).get("tables", {}).get(table_name, {})
+        if not reviewed.get("enabled"):
+            continue
+        for key in columns:
+            previous = reviewed.get("fields", {}).get(key)
+            if not previous or previous["type"] != table["fields"][key]["type"] or not previous.get("enabled") or profile_policy.restricted_field(key, previous) or learning.SENSITIVE.search(previous.get("label", "")):
+                continue
+            label = (previous.get("label") or "").strip()
+            if label:
+                candidates.setdefault(key, {}).setdefault(label, set()).update(filter(None, re.split(r"[,，、;；\s]+", previous.get("aliases") or "")))
+    # 不同来源的业务名称冲突时保留待复核，不默认采用任意一份。
+    return {key: tuple(sorted({label, *aliases}))[:12] for key, labels in candidates.items() if len(labels) == 1 for label, aliases in labels.items()}

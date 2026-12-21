@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 from starlette.concurrency import run_in_threadpool
 
 from app.gateway.applications import catalog, execute
-from app.gateway.applications.targets import check_target
+from app.gateway.applications.api_transport import client_for
 
 
 def translate(row, scope):
@@ -95,25 +95,25 @@ async def _token(row):
     cfg = row["config"]
     if not cfg.get("token_path"):
         return None
-    check_target(row["app_id"], cfg)
     target = urlsplit(cfg["url"])._replace(path=cfg["token_path"], query="", fragment="").geturl()
-    key = await catalog.credential(row)
-    if not key:
-        raise ValueError("OAuth 客户端密钥未配置")
-    client = await run_in_threadpool(execute.personal_httpx_client_factory, headers={"Accept-Encoding": "identity"}, timeout=7)
-    async with client, client.stream("POST", target, data={"grant_type": "client_credentials", "client_id": cfg["client_id"], "client_secret": key}) as reply:
-        reply.raise_for_status()
-        if reply.headers.get("content-encoding", "identity") != "identity":
-            raise ValueError("令牌服务须返回未压缩内容")
-        raw = bytearray()
-        async for chunk in reply.aiter_bytes():
-            raw.extend(chunk)
-            if len(raw) > 65536:
-                raise ValueError("令牌响应过大")
-        token = json.loads(raw).get("access_token")
-        if not isinstance(token, str) or not token or len(token) > 8192:
-            raise ValueError("未获取有效访问令牌")
-        return token
+    client = await run_in_threadpool(client_for, row, headers={"Accept-Encoding": "identity"})
+    async with client:
+        key = await catalog.credential(row)
+        if not key:
+            raise ValueError("OAuth 客户端密钥未配置")
+        async with client.stream("POST", target, data={"grant_type": "client_credentials", "client_id": cfg["client_id"], "client_secret": key}) as reply:
+            reply.raise_for_status()
+            if reply.headers.get("content-encoding", "identity") != "identity":
+                raise ValueError("令牌服务须返回未压缩内容")
+            raw = bytearray()
+            async for chunk in reply.aiter_bytes():
+                raw.extend(chunk)
+                if len(raw) > 65536:
+                    raise ValueError("令牌响应过大")
+    token = json.loads(raw).get("access_token")
+    if not isinstance(token, str) or not token or len(token) > 8192:
+        raise ValueError("未获取有效访问令牌")
+    return token
 
 
 def _path(payload, path):

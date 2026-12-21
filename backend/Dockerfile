@@ -81,7 +81,7 @@ COPY --from=docker:cli /usr/local/bin/docker /usr/local/bin/docker
 EXPOSE 8001
 
 # 使用 exec 将停止信号传递给网关。
-CMD ["sh", "-c", "cd backend && PYTHONPATH=. exec uv run --no-sync uvicorn app.gateway.app:app --host 0.0.0.0 --port 8001"]
+CMD ["sh", "-c", "cd backend && PYTHONPATH=. exec uv run --no-sync uvicorn app.gateway.app:app --host 0.0.0.0 --port 8001 --no-proxy-headers"]
 
 # 生产镜像使用与构建阶段相同的 Python 版本。
 FROM python:3.12-slim-bookworm AS runtime
@@ -121,7 +121,7 @@ USER 1000:1000
 EXPOSE 8001
 
 # 跳过启动时依赖同步，通过 exec 确保网关收到停止信号。
-CMD ["sh", "-c", "cd backend && PYTHONPATH=. exec uv run --no-sync uvicorn app.gateway.app:app --host 0.0.0.0 --port 8001"]
+CMD ["sh", "-c", "cd backend && PYTHONPATH=. exec uv run --no-sync uvicorn app.gateway.app:app --host 0.0.0.0 --port 8001 --no-proxy-headers"]
 
 # 仅显式选用宿主 Docker 沙箱时构建客户端，保留运行阶段的非特权账号。
 FROM runtime AS dood

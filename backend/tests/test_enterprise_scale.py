@@ -82,3 +82,41 @@ def test_approved_sql_and_api_have_same_totals(size):
         query, _ = analysis.statement(sql, metric, Period(), "区", ("business", "region", None), scope, None)
         actual = dict(db.execute(query).tuples().all())
         assert actual == api_metrics.aggregate(records, api, metric, Period(), "区", ("rows", "region", None))
+
+
+def test_protected_sql_and_api_publish_only_groups_with_enough_company_samples():
+    from app.gateway.applications import analysis, api_metrics
+    from app.gateway.applications.metrics import Metric
+    from app.gateway.applications.periods import Period
+
+    # 独立合成数据检验各法人达标的公开分组及保留的空标签。
+    fixtures = (("a", "公开类别", 202601, 3), ("b", "公开类别", 202601, 3), ("a", None, 202601, 3), ("b", None, 202601, 1), ("a", "公开类别", 202602, 3), ("b", "公开类别", 202602, 1))
+    rows = [dict(cid=company, bucket=bucket, amount=1, month=month) for company, bucket, month, size in fixtures for _ in range(size)]
+    fields = {name: dict(numeric=name in {"amount", "month"}, type="INT" if name in {"amount", "month"} else "TEXT") for name in ("cid", "bucket", "amount", "month")}
+    fields["amount"].update(sensitive=True, minimum=3)
+    table = dict(enabled=True, fields=fields, company_key="cid", mode="code")
+    sql = dict(config=dict(connection="test"), published=dict(tables=dict(business=table), relations=[]))
+    api = dict(kind="api", config=dict(company_field="cid"), published=dict(tables=dict(rows=table)))
+    scope = {"one": "a", "two": "b"}
+    records = api_metrics.restrict(api, scope, rows)
+    metric = Metric(name="分类合计", table="business", field="amount", operation="合计", time_key="month", time_mode="年月")
+    period = Period(202601, 202602)
+
+    with sa.create_engine("sqlite://").begin() as db:
+        db.exec_driver_sql("CREATE TABLE business(cid text, bucket text, amount integer, month integer)")
+        db.execute(sa.text("INSERT INTO business VALUES(:cid,:bucket,:amount,:month)"), rows)
+        query, _ = analysis.statement(sql, metric, period, "类别", ("business", "bucket", None), scope, None)
+        assert dict(db.execute(query).tuples().all()) == api_metrics.aggregate(records, api, metric, period, "类别", ("rows", "bucket", None)) == {"公开类别": 6}
+        total, _ = analysis.statement(sql, metric, period, "", None, scope, None)
+        assert db.execute(total).scalar_one() == api_metrics.aggregate(records, api, metric, period, "", None)[""] == 10
+        later = Period(202602, 202603)
+        total, _ = analysis.statement(sql, metric, later, "", None, scope, None)
+        assert db.execute(total).first() is None
+        assert api_metrics.aggregate(records, api, metric, later, "", None) == {}
+        grouped, _ = analysis.statement(sql, metric, later, "公司", None, scope, None)
+        assert dict(db.execute(grouped).tuples().all()) == api_metrics.aggregate(records, api, metric, later, "公司", None) == {"a": 3}
+        for invalid in (Period(), Period(202601, 202603)):
+            with pytest.raises(ValueError, match="受保护指标请指定月份"):
+                analysis.statement(sql, metric, invalid, "公司", None, scope, None)
+            with pytest.raises(ValueError, match="受保护指标请指定月份"):
+                api_metrics.aggregate(records, api, metric, invalid, "公司", None)

@@ -116,52 +116,88 @@ export function removeMetric(draft: Knowledge, name: string) {
 }
 
 // 前端只做定位和提示，发布时服务端按真实结构和当前权限重新校验。
-export function publishIssue(draft: Knowledge, api: boolean) {
+export function publishBlocker(
+  draft: Knowledge,
+  api: boolean,
+):
+  | {
+      step: "fields" | "relations" | "metrics";
+      message: string;
+      table?: string;
+    }
+  | undefined {
   const active = Object.entries(draft.tables).filter(([, t]) => t.enabled);
   if (!active.some(([, t]) => Object.values(t.fields).some((f) => f.enabled)))
-    return "请在字段字典勾选至少一个业务字段，并保持所属表启用。采纳建议仅修改含义。";
+    return {
+      step: "fields",
+      message:
+        "请在字段字典勾选至少一个业务字段，并保持所属表启用。采纳建议仅修改含义。",
+    };
   for (const [name, t] of active) {
-    if (!t.label.trim()) return "请在字段字典填写 " + name + " 的业务名称。";
+    if (!t.label.trim())
+      return {
+        step: "fields",
+        table: name,
+        message: "请在字段字典填写 " + name + " 的业务名称。",
+      };
     const empty = Object.keys(t.fields).find(
       (key) => t.fields[key]?.enabled && !t.fields[key]?.label.trim(),
     );
     if (empty)
-      return "请在字段字典补充 " + name + "." + empty + " 的业务含义。";
+      return {
+        step: "fields",
+        table: name,
+        message: "请在字段字典补充 " + name + "." + empty + " 的业务含义。",
+      };
     if (
       !t.company_key &&
       !draft.relations.some((r) => r.enabled && r.left === name)
     )
-      return (
-        name +
-        " 缺少公司过滤字段，请在字段字典选择，或在表关联关系中确认公司路径。"
-      );
+      return {
+        step: "relations",
+        table: name,
+        message:
+          name +
+          " 缺少公司过滤字段，请在字段字典选择，或在表关联关系中确认公司路径。",
+      };
   }
   if (api && !draft.metrics?.length)
-    return "接口需要至少一个指标，请在指标中心添加。";
+    return {
+      step: "metrics",
+      message: "接口需要至少一个指标，请在指标中心添加。",
+    };
   for (const metric of draft.metrics ?? []) {
     const missing = missingColumns(draft, metric);
     if (missing.length)
-      return (
-        "指标「" +
-        metric.name +
-        "」引用未启用的字段 " +
-        metric.table +
-        "." +
-        missing.join("、") +
-        "。请在字段字典启用或在指标中心移除该指标。"
-      );
+      return {
+        step: "metrics",
+        table: metric.table,
+        message:
+          "指标「" +
+          metric.name +
+          "」引用未启用的字段 " +
+          metric.table +
+          "." +
+          missing.join("、") +
+          "。请在字段字典启用或在指标中心移除该指标。",
+      };
     if (metric.formula) {
       for (const match of metric.formula.matchAll(/\[([^\]]+)\]/g)) {
         if (!draft.metrics?.some((m) => m.name === match[1]))
-          return (
-            "指标「" +
-            metric.name +
-            "」引用的「" +
-            match[1] +
-            "」已移除，请在指标中心调整公式。"
-          );
+          return {
+            step: "metrics",
+            message:
+              "指标「" +
+              metric.name +
+              "」引用的「" +
+              match[1] +
+              "」已移除，请在指标中心调整公式。",
+          };
       }
     }
   }
-  return "";
+}
+
+export function publishIssue(draft: Knowledge, api: boolean) {
+  return publishBlocker(draft, api)?.message ?? "";
 }

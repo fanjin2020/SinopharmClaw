@@ -15,6 +15,7 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp
 
 from app.gateway.auth.config import get_auth_config
+from app.gateway.auth.proxy import PROXY_VERIFIED_STATE, trusted_peer
 from app.gateway.auth.session_cookie_state import SESSION_COOKIE_ISSUED_STATE_ATTR, SESSION_COOKIE_MAX_AGE_STATE_ATTR, SESSION_COOKIE_SECURE_STATE_ATTR, SKIP_AUTH_CSRF_COOKIE_STATE_ATTR
 from app.gateway.auth_disabled import is_auth_disabled
 from app.gateway.request_path import get_request_route_path
@@ -161,18 +162,22 @@ def _forwarded_param(request: Request, name: str) -> str | None:
 
 def _request_scheme(request: Request) -> str:
     """Resolve the original request scheme from trusted proxy headers."""
-    scheme = _forwarded_param(request, "proto") or _first_header_value(request.headers.get("x-forwarded-proto")) or request.url.scheme
-    return scheme.lower()
+    if getattr(request.state, PROXY_VERIFIED_STATE, False):
+        forwarded = _forwarded_param(request, "proto") or _first_header_value(request.headers.get("x-forwarded-proto"))
+        if forwarded and forwarded.lower() in {"http", "https"}:
+            return forwarded.lower()
+    return request.url.scheme.lower()
 
 
 def _request_origin(request: Request) -> str | None:
     """Build the origin for the URL the browser is targeting."""
     scheme = _request_scheme(request)
-    host = _forwarded_param(request, "host") or _first_header_value(request.headers.get("x-forwarded-host")) or request.headers.get("host") or request.url.netloc
-
-    forwarded_port = _first_header_value(request.headers.get("x-forwarded-port"))
-    if forwarded_port and ":" not in host.rsplit("]", 1)[-1]:
-        host = f"{host}:{forwarded_port}"
+    host = request.headers.get("host") or request.url.netloc
+    if getattr(request.state, PROXY_VERIFIED_STATE, False):
+        host = _forwarded_param(request, "host") or _first_header_value(request.headers.get("x-forwarded-host")) or host
+        forwarded_port = _first_header_value(request.headers.get("x-forwarded-port"))
+        if forwarded_port and ":" not in host.rsplit("]", 1)[-1]:
+            host = f"{host}:{forwarded_port}"
 
     return _normalize_origin(f"{scheme}://{host}")
 
@@ -220,6 +225,8 @@ class CSRFMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
         _is_auth = is_auth_endpoint(request)
+        if get_request_route_path(request).startswith("/api/v1/auth/") and any(header in request.headers for header in ("forwarded", "x-forwarded-host", "x-forwarded-proto", "x-forwarded-port")):
+            setattr(request.state, PROXY_VERIFIED_STATE, await trusted_peer(request))
 
         if should_check_csrf(request) and _is_auth and not is_allowed_auth_origin(request):
             return JSONResponse(

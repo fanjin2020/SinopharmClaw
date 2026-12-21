@@ -90,6 +90,31 @@ async def test_multimonth_and_comparison(hr_data, monkeypatch):
     assert len(set(c["id"] for c in result["cells"])) == len(result["cells"])
 
 
+@pytest.mark.asyncio
+async def test_current_policy_applies_to_report_months_only(hr_data, monkeypatch):
+    from app.gateway.skill_studio import delivery
+    from app.gateway.skill_studio.contracts import Reference, Trial
+
+    uid, app, _, _, body = await studio.setup(hr_data, monkeypatch)
+    ref = Reference(dataset="rules", document="sales", edition="经营统计制度", valid_from="2026-01", valid_until="2026-02")
+    await delivery.register("admin", app, ref, True)
+    body = body.model_copy(update={"steps": body.steps[:1], "references": [ref]})
+
+    async def lookup(who, reference):
+        assert who == uid and reference == ref
+        return {"title": reference.edition, "page": 1, "fingerprint": "verified"}
+
+    monkeypatch.setattr(delivery, "lookup", lookup)
+    for comparison in ("同比", "环比"):
+        trial = Trial(month="2026-01", end_month="2026-02", comparison=comparison)
+        result = await studio.assets.run(uid, app, body, trial)
+        assert result["citations"][0]["title"] == ref.edition
+        assert {c["period"] for c in result["cells"]} == {"2026-01", "2026-02"}
+        with pytest.raises(HTTPException) as exc:
+            await studio.assets.run(uid, app, body, trial.model_copy(update={"end_month": "2026-03"}))
+        assert exc.value.status_code == 409
+
+
 def test_composite_scope():
     import sqlalchemy as sa
 
@@ -187,11 +212,13 @@ def test_embedded_delivery():
 async def test_authorized_pair_and_revocation(hr_data, monkeypatch):
     import sqlalchemy as sa
 
+    from app.gateway.applications import federation
     from app.gateway.skill_studio import access, assets, parallel, release, workflow
     from app.gateway.skill_studio.contracts import Apply, Asset, Case, Decision, Trial
     from deerflow.persistence.agents.model import AgentRow
     from deerflow.persistence.applications import app_agents, app_sources, app_users
     from deerflow.persistence.organization.role_scope import assigned_roles
+    from deerflow.persistence.studio import events
 
     uid, app, other, sf, template = await studio.setup(hr_data, monkeypatch)
     async with sf.begin() as db:
@@ -226,10 +253,34 @@ async def test_authorized_pair_and_revocation(hr_data, monkeypatch):
     assert len(await parallel.choices(uid)) == 2
     result = await parallel.compare(uid, body)
     assert [x["value"] for x in result["rows"][0]["values"]] == ["80", "4"]
+    assert not result["suggest"]
+    previous_rules = (await federation.listing(left.app))["rules"]
+    with pytest.raises(HTTPException, match="不足十次"):
+        await parallel.propose(uid, body)
+    async with sf.begin() as db:
+        pair = await db.scalar(sa.select(events.c.target).where(events.c.operation == "parallel"))
+        for _ in range(9):
+            await access.log(db, uid, left.app, "parallel", pair)
+    key = (await parallel.propose(uid, body))["id"]
+    assert (await parallel.propose(uid, body))["id"] == key
+    catalog = await federation.listing(left.app)
+    assert catalog["rules"] == previous_rules
+    [candidate] = catalog["proposals"]
+    assert candidate["id"] == key and not candidate["stale"]
+    rules = federation.Definition(name="每单销售额", unit="元/单", roles=[catalog["roles"][0]["id"]], formula="[A]/[B]", parts=candidate["parts"])
+    await federation.save(left.app, rules, proposal=key)
+    catalog = await federation.listing(left.app)
+    assert catalog["proposals"] == []
+    [added] = [rule for rule in catalog["rules"] if rule["id"] not in {prior["id"] for prior in previous_rules}]
+    assert not added["active"]
+    with pytest.raises(HTTPException, match="已办理"):
+        await federation.save(left.app, rules, proposal=key)
     async with sf.begin() as db:
         await db.execute(app_users.delete().where(app_users.c.app_id == other, app_users.c.user_id == uid))
     with pytest.raises(HTTPException):
         await parallel.compare(uid, body)
+    with pytest.raises(HTTPException):
+        await parallel.propose(uid, body)
 
 
 def test_chinese_period_and_alias_switch():
@@ -251,6 +302,35 @@ def test_chinese_period_and_alias_switch():
     assert followup.change("这次把青岚也去掉", "2026-10", ["A01"], organizations=orgs) is None
     assert followup.change("按部门拆一下", "2026-10", ["A01"], organizations=orgs) is None
     assert engine.route("取消刚才那份人工成本月报", [engine.Agent("a", "hr", "人力", "", {"test": "人工成本月报"})]).state == "cancelled"
+
+
+@pytest.mark.asyncio
+async def test_reviewed_aliases_expand_only_explicit_same_source_lists(monkeypatch):
+    from app.gateway.applications import experiences, federation
+
+    version = federation.signature({})
+    aliases = [
+        {"alias": "实收", "metric": "销售额", "source_id": "sales", "signature": version},
+        {"alias": "有效单", "metric": "有效单量", "source_id": "sales", "signature": version},
+        {"alias": "计划额", "metric": "计划销售额", "source_id": "plan", "signature": version},
+    ]
+
+    class Db:
+        async def execute(self, stmt):
+            return self
+
+        def mappings(self):
+            return self
+
+        def all(self):
+            return aliases
+
+    source = [{"id": "sales", "permissions": {"reader"}, "published": {}}]
+    assert await experiences.expand(Db(), "finance", "上月实收、有效单", source, None) == {"source": "sales", "text": "上月销售额、有效单量"}
+    assert "deny" in await experiences.expand(Db(), "finance", "上月实收和计划额", source, None)
+    assert "deny" in await experiences.expand(Db(), "finance", "上月实收除以有效单", source, None)
+    aliases[1]["signature"] = "v-old"
+    assert "deny" in await experiences.expand(Db(), "finance", "上月实收和有效单", source, None)
 
 
 def test_training_labels_are_never_features():

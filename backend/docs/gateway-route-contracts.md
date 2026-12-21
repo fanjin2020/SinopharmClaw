@@ -1,5 +1,13 @@
 # 网关路由及接口约定
 
+
+## 登录与反向代理
+
+- 网关按连接的 TCP 对端核对 AUTH_TRUSTED_PROXIES，仅接受清单内代理写入的来源、协议和客户端 IP。Docker Compose 默认登记其 nginx 服务，Helm 默认登记返回 nginx Pod 地址的无头服务。自定义网关启动命令应加 --no-proxy-headers，避免 Uvicorn 在验证前改写连接地址。
+- 多层代理部署应在最外层覆盖转发信息。内置 nginx 清除 Forwarded、X-Forwarded-Host、X-Forwarded-Port，默认按本次连接协议传递 X-Forwarded-Proto。外层负责终止 TLS 时，Compose 可通过只读挂载向 /etc/nginx/sc-trusted-ingress/ 提供包含实际代理地址的 geo 规则，Helm 使用 nginx.trustedIngressCIDRs。浏览器来自独立 HTTPS 域名时，把完整来源登记在 GATEWAY_CORS_ORIGINS。
+- 生产单点登录为每个服务配置与身份提供方登记完全一致的 HTTPS redirect_uri。本地联调可以由已核验的请求来源构造回调。
+- 本地密码登录分别按客户端 IP 和小写账号匹配键累计失败，账号阈值为 IP 阈值的两倍。两者沿用 auth.local.lockout_seconds，成功登录清理对应的两个计数。多网关部署继续使用共享数据库限流。
+
 **Routers**:
 
 | Router | Endpoints |

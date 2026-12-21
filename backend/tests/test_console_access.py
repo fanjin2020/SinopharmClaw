@@ -137,10 +137,14 @@ async def test_console_agent_lifecycle_and_scope(hr_data, monkeypatch, tmp_path)
 
 
 @pytest.mark.parametrize("kind,dialect", [("oracle", "oracle+oracledb"), ("dameng", "dm+dmAsync"), ("mysql", "mysql+aiomysql")])
-def test_profile_parameters_are_structured(kind, dialect):
+def test_profile_parameters_are_structured(kind, dialect, monkeypatch, tmp_path):
     from app.gateway.applications.connectors import driver_settings
 
     cfg = dict(connection=kind, port=443, database="db", host="example.org", username="reader")
+    if kind == "dameng":
+        monkeypatch.setenv("SC_DM_SSL_PATH", str(tmp_path))
+        monkeypatch.setenv("SC_DM_TLS_VERIFIED", "1")
+        (tmp_path / "fixture.pem").write_text("certificate fixture", encoding="ascii")
     url, options, sql = driver_settings(cfg, "a@b/c?d")
     if kind == "oracle":
         assert options["dsn"] is None and options["protocol"] == "tcps" and options["service_name"] == cfg["database"]

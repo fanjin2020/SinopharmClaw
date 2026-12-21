@@ -1815,6 +1815,25 @@ def test_login_local_lockout_follows_the_shared_database_across_replicas(tmp_pat
 
 
 @pytest.mark.asyncio
+async def test_local_login_records_account_limit_with_existing_store(monkeypatch, memory_throttle_store):
+    from app.gateway.routers import auth as auth_router
+
+    monkeypatch.setattr(auth_router, "_login_throttle_policy", lambda: (2, 60.0))
+    account = auth_router._account_throttle_key("Alice@Example.com")
+    assert account == auth_router._account_throttle_key("alice@example.com")
+    for ip in ("192.0.2.10", "192.0.2.11", "192.0.2.12", "192.0.2.13"):
+        await auth_router._record_login_failure(ip, account)
+    assert (await memory_throttle_store.get(account)).fail_count == 4
+    with pytest.raises(HTTPException) as raised:
+        await auth_router._check_rate_limit("192.0.2.14", account)
+    assert raised.value.status_code == 429
+    await auth_router._check_rate_limit("192.0.2.14", auth_router._account_throttle_key("other@example.com"))
+    await auth_router._record_login_success("192.0.2.10", account)
+    assert await memory_throttle_store.get(account) is None
+    assert (await memory_throttle_store.get("192.0.2.11")).fail_count == 1
+
+
+@pytest.mark.asyncio
 async def test_get_client_ip_direct_connection_no_proxy(monkeypatch):
     """Direct mode (no AUTH_TRUSTED_PROXIES): use TCP peer regardless of X-Real-IP."""
     monkeypatch.delenv("AUTH_TRUSTED_PROXIES", raising=False)
@@ -1891,7 +1910,7 @@ async def test_get_client_ip_invalid_trusted_proxy_entry_skipped(monkeypatch, ca
     req = MagicMock()
     req.client.host = "10.5.6.7"
     req.headers = {"x-real-ip": "203.0.113.42"}
-    with caplog.at_level("WARNING", logger="app.gateway.routers.auth"):
+    with caplog.at_level("WARNING", logger="app.gateway.auth.proxy"):
         assert await _get_client_ip(req) == "203.0.113.42"  # 有效的条目仍然工作
     assert [r.getMessage() for r in caplog.records] == [
         "AUTH_TRUSTED_PROXIES: ignoring invalid entry 'not an ip'",
@@ -1913,13 +1932,13 @@ async def test_get_client_ip_no_client_returns_unknown(monkeypatch):
 
 @pytest.fixture
 def _proxy_host_cache():
-    from app.gateway.routers import auth as auth_router
+    from app.gateway.auth import proxy
 
-    auth_router._trusted_proxy_host_cache.clear()
-    auth_router._trusted_proxy_host_inflight.clear()
-    yield auth_router._trusted_proxy_host_cache
-    auth_router._trusted_proxy_host_cache.clear()
-    auth_router._trusted_proxy_host_inflight.clear()
+    proxy._trusted_proxy_host_cache.clear()
+    proxy._trusted_proxy_host_inflight.clear()
+    yield proxy._trusted_proxy_host_cache
+    proxy._trusted_proxy_host_cache.clear()
+    proxy._trusted_proxy_host_inflight.clear()
 
 
 def _fake_getaddrinfo(monkeypatch, answers):
@@ -1964,7 +1983,7 @@ async def test_get_client_ip_unresolvable_hostname_trusts_nothing_and_is_cached(
     calls = _fake_getaddrinfo(monkeypatch, [socket.gaierror(socket.EAI_NONAME, "Name or service not known")])
     from app.gateway.routers.auth import _get_client_ip
 
-    with caplog.at_level("WARNING", logger="app.gateway.routers.auth"):
+    with caplog.at_level("WARNING", logger="app.gateway.auth.proxy"):
         assert await _get_client_ip(_proxied_request("172.18.0.5")) == "172.18.0.5"
         assert await _get_client_ip(_proxied_request("172.18.0.5")) == "172.18.0.5"
     # 故障被缓存:未经认证的洪水无法驱动每个请求一次查询。

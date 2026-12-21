@@ -243,6 +243,10 @@ services:
       - CI=true
       - DEER_FLOW_PROJECT_ROOT=/app
       - DEER_FLOW_HOME=/app/backend/.deer-flow
+      - SC_DATA_TARGETS=${SC_DATA_TARGETS:-}
+      - SC_ROUTER_INTERNAL_API_IDS=${SC_ROUTER_INTERNAL_API_IDS:-}
+      - SC_INTERNAL_API_CA_FILE=${SC_INTERNAL_API_CA_FILE:-}
+      - SC_ORACLE_TLS_DN=${SC_ORACLE_TLS_DN:-}
       - DEER_FLOW_CONFIG_PATH=/app/project/config.yaml
       - DEER_FLOW_EXTENSIONS_CONFIG_PATH=/app/project/extensions_config.json
       - DEER_FLOW_STREAM_BRIDGE_REDIS_URL=${DEER_FLOW_STREAM_BRIDGE_REDIS_URL:-redis://redis:6379/0}
@@ -261,6 +265,7 @@ services:
       # 览器请求都会通过它到达，所以直接模式只会带回共
       # 享的锁定.env中设置另一个列表来更改谁信任。
       - AUTH_TRUSTED_PROXIES=${AUTH_TRUSTED_PROXIES:-nginx}
+      - GATEWAY_CORS_ORIGINS=${GATEWAY_CORS_ORIGINS:-}
       # 将 PROVISIONER_API_KEY 通入网关集装箱，这样 config.yaml 可以将其称
       # 为 sandbox.provisioner_api_key: $PROVISIONER_API_KEY
       - PROVISIONER_API_KEY=${PROVISIONER_API_KEY:-}

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -19,7 +20,7 @@ import {
   decision,
   displayName,
   editFields,
-  publishIssue,
+  publishBlocker,
   REVIEW_PAGE_SIZE,
 } from "@/core/organization/knowledge-review";
 
@@ -150,7 +151,45 @@ export function KnowledgeEditor({
           .filter((m) => !m.field || selected.includes(m.field)),
       }
     : undefined;
-  const issue = publishIssue(draft, source.kind === "api");
+  const blocker = publishBlocker(draft, source.kind === "api");
+  const issue = blocker?.message;
+  const fieldCount = Object.values(draft.tables)
+    .filter((entry) => entry.enabled)
+    .reduce(
+      (count, entry) =>
+        count +
+        Object.values(entry.fields).filter((field) => field.enabled).length,
+      0,
+    );
+  const workflow: { tab: Tab; title: string; detail: string }[] = [
+    {
+      tab: "fields",
+      title: "核对业务字段",
+      detail: `${fieldCount} 个拟发布字段`,
+    },
+    {
+      tab: "learning",
+      title: "补充业务说明",
+      detail: review.length
+        ? `当前表 ${review.length} 列待复核`
+        : "当前表无待复核的已选字段",
+    },
+    {
+      tab: "relations",
+      title: "核对权限路径",
+      detail: `${draft.relations.filter((entry) => entry.enabled).length} 条已选关联`,
+    },
+    {
+      tab: "metrics",
+      title: "核对指标草稿",
+      detail: `${draft.metrics?.length ?? 0} 个指标`,
+    },
+    {
+      tab: "check",
+      title: "试算后发布",
+      detail: issue ? "先处理草稿待办" : "可进入试算，发布由服务端核验",
+    },
+  ];
   const tabs: [Tab, string][] = [
     ["fields", "字段字典"],
     ["learning", "智能学习"],
@@ -410,6 +449,61 @@ export function KnowledgeEditor({
         </Button>
       )}
       <fieldset disabled={pending || !!batch} className="min-w-0 space-y-4">
+        <section
+          aria-label="上线检查清单"
+          className="bg-muted/30 space-y-2 rounded-lg border p-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-medium">上线检查清单</h3>
+            {source.published && (
+              <Link
+                href="/workspace/admin/roles"
+                aria-disabled={pending || !!batch}
+                className="text-sm underline underline-offset-4"
+                onClick={(event) => {
+                  if (
+                    pending ||
+                    !!batch ||
+                    (unsaved &&
+                      !window.confirm(
+                        "当前草稿尚未保存。确认离开并前往角色管理？",
+                      ))
+                  )
+                    event.preventDefault();
+                }}
+              >
+                前往角色管理复核授权
+              </Link>
+            )}
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
+            {workflow.map((step) => (
+              <button
+                type="button"
+                key={step.tab}
+                disabled={metricDirty}
+                aria-current={tab === step.tab ? "step" : undefined}
+                className="bg-background hover:border-primary focus-visible:ring-ring min-w-0 rounded-md border p-2 text-left focus-visible:ring-2 disabled:opacity-50"
+                onClick={() => {
+                  if (
+                    blocker?.step === step.tab &&
+                    blocker.table &&
+                    blocker.table !== table
+                  )
+                    choose(blocker.table);
+                  navigate(step.tab);
+                }}
+              >
+                <span className="block text-sm font-medium">{step.title}</span>
+                <span className="text-muted-foreground block text-xs">
+                  {blocker?.step === step.tab ? "待处理 · " : ""}
+                  {step.detail}
+                </span>
+              </button>
+            ))}
+          </div>
+          {issue && <p className="text-muted-foreground text-xs">{issue}</p>}
+        </section>
         <div className="flex flex-wrap gap-2">
           {tabs
             .filter(([key]) => source.kind !== "api" || key !== "relations")
@@ -741,6 +835,11 @@ export function KnowledgeEditor({
             system={source.connection === "system-hr"}
             dirty={metricDirty}
             setDirty={setMetricDirty}
+            studioSource={
+              source.published && source.kind !== "web"
+                ? { app: app.id, source: source.id }
+                : undefined
+            }
           />
         )}
         {tab === "check" && (

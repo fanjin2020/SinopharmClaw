@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type {
   Knowledge,
+  Relation,
   Suggestions,
   BusinessMetric,
 } from "@/core/organization/applications";
@@ -64,6 +65,7 @@ export function LearningReview({
     }[]
   >();
   const [semantic, setSemantic] = useState(false);
+  const [includeProfileHints, setIncludeProfileHints] = useState(false);
   const [summary, setSummary] = useState<
     Record<
       string,
@@ -77,6 +79,7 @@ export function LearningReview({
         low_cardinality?: boolean;
         review_sign?: boolean;
         review_scale?: boolean;
+        relation_candidate?: boolean;
         sample_size?: number;
         review_candidates?: { previous: string }[];
       }
@@ -173,10 +176,12 @@ export function LearningReview({
 
   async function task(
     action: "recommend" | "profile" | "benchmark" | "learning-jobs",
+    relation?: Relation,
   ) {
     if (!active || busy) return;
-    const columns =
-      action === "profile" || action === "benchmark"
+    const columns = relation
+      ? [relation.column]
+      : action === "profile" || action === "benchmark"
         ? selected
         : action === "recommend"
           ? Object.keys(active.fields)
@@ -220,6 +225,9 @@ export function LearningReview({
       names: items.map((m) => m.name),
       cores,
       semantic: action === "learning-jobs" && semantic,
+      ...(action === "learning-jobs" && includeProfileHints
+        ? { include_profile_hints: true }
+        : {}),
     };
     try {
       if (action === "benchmark") {
@@ -281,17 +289,31 @@ export function LearningReview({
         }>(
           path + "/profile",
           "POST",
-          { table, revision: draft.revision, columns, consent: true },
+          {
+            table,
+            revision: draft.revision,
+            columns,
+            consent: true,
+            ...(relation && {
+              parent_table: relation.right,
+              parent_key: relation.target,
+            }),
+          },
           controller.signal,
         );
         if (controller.signal.aborted) return;
         setSummary(response.fields);
+        const relationStatus = relation
+          ? response.fields[relation.column]?.relation_candidate
+          : undefined;
         setProgress(
-          response.incomplete
-            ? "仅完成部分统计，其余列请稍后核对。"
-            : response.method === "bounded"
-              ? "有限窗口统计，最多 5 万行。行顺序可能影响结果，不据此认定唯一键。"
-              : "全表统计完成。年月和唯一键仍需另行确认。",
+          relation
+            ? `${relation.column} → ${relation.right}.${relation.target} · ${relationStatus === undefined ? "现有统计无法验证此关联，请核对数据范围" : relationStatus ? "包含率达到候选阈值，请人工确认业务含义" : "包含率不足，请检查关联口径"}`
+            : response.incomplete
+              ? "仅完成部分统计，其余列请稍后核对。"
+              : response.method === "bounded"
+                ? "有限窗口统计，最多 5 万行。行顺序可能影响结果，不据此认定唯一键。"
+                : "全表统计完成。年月和唯一键仍需另行确认。",
         );
       } else if (action === "recommend") {
         const result = await directoryApi<{
@@ -382,8 +404,11 @@ export function LearningReview({
               : "") +
               "将按上述分组调用模型 " +
               pending.length +
-              " 批，仅发送所选列名和类型、学习说明、指标名及共享键 " +
+              " 批。发送所选列名和类型、学习说明、指标名及共享键 " +
               (cores.join("、") || "无") +
+              (includeProfileHints
+                ? "，以及当前版本已完成的非敏感粗粒度画像提示"
+                : "") +
               "。建议保存在服务器，需手工采纳。确认继续？",
           )
         )
@@ -601,6 +626,15 @@ export function LearningReview({
           >
             按业务分批学习 / 恢复
           </Button>
+          <label className="flex items-center gap-1 text-sm">
+            <input
+              type="checkbox"
+              checked={includeProfileHints}
+              disabled={busy}
+              onChange={(e) => setIncludeProfileHints(e.target.checked)}
+            />
+            分批模型学习附带非敏感画像提示
+          </label>
           <Button
             variant="outline"
             size="sm"
@@ -794,6 +828,14 @@ export function LearningReview({
           <span>
             {r.left}.{r.column} → {r.right}.{r.target} · 目标字段唯一
           </span>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy || !active.fields[r.column]?.enabled}
+            onClick={() => void task("profile", r)}
+          >
+            核对关联画像
+          </Button>
           <Button
             size="sm"
             variant="outline"

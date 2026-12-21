@@ -281,11 +281,14 @@ async def extract(plan, month):
     return rows or [("", "unavailable", None)]
 
 
-async def check_period(db, app, body, key, synthetic):
-    if not synthetic and body.references:
-        from .delivery import check
+async def check_report_periods(db, app, body, months, synthetic):
+    if synthetic or not body.references:
+        return
+    from .delivery import check_references, directory
 
-        await check(db, app, body, key)
+    approved = await directory(db, app)
+    for month in months:
+        check_references(approved, body, month)
 
 
 async def run(uid, app, body, trial, *, export=False):
@@ -295,24 +298,23 @@ async def run(uid, app, body, trial, *, export=False):
     allowed = not synthetic and all(p.plan.export and p.info["allow_export"] for p in plans)
     if export and not allowed:
         deny()
-    from .delivery import citations
-
-    references = await citations(uid, app, body, trial, set(plans[0].scope.values()))
     from .charts import specs
     from .compute import build, windows
+    from .delivery import citations
 
     months, prior = windows(trial)
     all_months = list(dict.fromkeys([*months, *prior.values()]))
     snapshots = {}
     raw = {}
-    # 预先校验全部期间，避免读到一半才发现制度、映射或口径不适用。
+    # 当期制度覆盖主报告的每个月。比较基期也需要逐月核对数据权限与指标口径。
     async with session()() as db:
+        await check_report_periods(db, app, body, months, synthetic)
         for key in all_months:
-            await check_period(db, app, body, key, synthetic)
             selected, version = await prepare(db, uid, app, body.steps, Trial(month=key, companies=trial.companies))
             if version != stamp:
                 deny()
             snapshots[key] = selected
+    references = await citations(uid, app, body, trial, set(plans[0].scope.values()))
     try:
         async with asyncio.timeout(30) as deadline:
             with window.query(deadline):
@@ -338,11 +340,7 @@ async def run(uid, app, body, trial, *, export=False):
     except Exception as exc:
         raise HTTPException(503, "来源不完整、不可用或口径不一致，未交付部分结果。") from exc
     async with session()() as db:
-        if not synthetic:
-            from .delivery import check
-
-            for key in all_months:
-                await check(db, app, body, key)
+        await check_report_periods(db, app, body, months, synthetic)
         if (await prepare(db, uid, app, body.steps, trial))[1] != stamp:
             deny()
     proof = digest([stamp, body.model_dump(), trial.model_dump(), cells, references, charts])

@@ -130,14 +130,9 @@ async def test_preview_never_reads_and_unauthorized_union_fails(hr_data, monkeyp
         await assets.run(uid, app, body, Trial(month="2026-01"), export=True)
 
 
-def test_strict_evidence_and_incomplete_period():
+def test_incomplete_period():
     from app.gateway.skill_studio.execution import parameters
-    from deerflow.tools.skill_plan import matches_studio
 
-    cells = [dict(id="s1.1", label="收入", group="甲", value="20", unit="元", period="2026-01", state="value")]
-    assert matches_studio(cells, "[s1.1] 2026-01 收入 甲 20元")
-    assert not matches_studio(cells, "[s1.1] 2026-01 收入 乙 20元")
-    assert not matches_studio(cells, "[s1.1] 2026-01 收入 甲 20人")
     assert parameters("2026年1月 月度报告", ["月度报告"]).month == "2026-01"
     for text in ["月度报告", "2026年1月 按性别 月度报告", "2026年1月和2月 月度报告"]:
         with pytest.raises(HTTPException):
@@ -341,6 +336,82 @@ async def test_bound_chat_receipt_and_history_clearance(hr_data, monkeypatch):
     assert not await plan.verify(receipt)
     with pytest.raises(HTTPException):
         await result_scope.authorize_history("thread", uid, required=True)
+
+
+@pytest.mark.asyncio
+async def test_studio_chat_displays_only_verified_receipts():
+    import json
+    from types import SimpleNamespace
+
+    from langchain_core.messages import HumanMessage, ToolMessage
+
+    from deerflow.tools.hr_verification import FAILURE
+    from deerflow.tools.skill_plan import SkillPlanMiddleware, query_skill_plan
+
+    async def forbidden(*args, **kwargs):
+        pytest.fail("取得工坊回执后不应再调用模型")
+
+    async def answer(payload, verified):
+        raw = json.dumps(payload, ensure_ascii=False)
+
+        async def verify(content):
+            assert content == raw
+            return verified
+
+        plan = SkillPlanMiddleware("", ["s1"], verify, studio=True)
+        request = SimpleNamespace(
+            messages=[HumanMessage(content="查看业务指标"), ToolMessage(name="query_skill_plan", content=raw, tool_call_id="tool")],
+            tools=[query_skill_plan],
+        )
+        result = (await plan.awrap_model_call(request, forbidden)).result[0]
+        assert result.additional_kwargs["export_allowed"] is False
+        return result.content
+
+    cell = dict(id="s1.1", label="收入", group="甲", value="20", unit="元", period="2026-01", state="value")
+    payload = {"blocks": [dict(step_id="s1", data={"cells": [cell, dict(cell, id="s1.2", period="2026-02", value=None, state="pending")]})]}
+    assert await answer(payload, True) == "```text\n[s1.1] 2026-01 收入 甲 20元\n[s1.2] 2026-02 收入 甲 待结账\n```"
+    assert await answer(payload, False) == FAILURE
+    overflow = {"overflow": {"app": "ops", "agent": "a", "skill": "v"}}
+    assert "/workspace/capabilities/studio?app=ops&agent=a&skill=v" in await answer(overflow, True)
+    assert await answer(overflow, False) == FAILURE
+
+
+@pytest.mark.asyncio
+async def test_studio_overflow_receipt_omits_all_cells(monkeypatch):
+    import json
+    from types import SimpleNamespace
+
+    from app.gateway.skill_studio import execution
+    from deerflow.tools.skill_plan import STUDIO_CHAT_CELL_LIMIT, PlanQuery
+
+    async def read(*args, **kwargs):
+        return {"cells": [{"value": index} for index in range(STUDIO_CHAT_CELL_LIMIT + 1)]}
+
+    checks = []
+
+    async def authorize(thread, user, *, run_id, required, executing):
+        checks.append((thread, user, run_id, required, executing))
+
+    monkeypatch.setattr(execution, "execute", read)
+    monkeypatch.setattr(execution.result_scope, "authorize_history", authorize)
+    job = execution.StudioRun(
+        uid="member",
+        app="ops",
+        agent="a",
+        key="v",
+        thread="thread",
+        stamp="policy",
+        trial=Trial(month="2026-01"),
+        automatic=False,
+        guidance="",
+        bindings=[],
+        plan=SimpleNamespace(steps=[SimpleNamespace(step_id="s1")]),
+        review_id="review",
+        release_epoch=1,
+    )
+    receipt = await job.query([PlanQuery(step_id="s1")], "run")
+    assert json.loads(receipt) == {"overflow": {"app": "ops", "agent": "a", "skill": "v"}}
+    assert checks == [("thread", "member", "run", True, True)] * 2
 
 
 def test_api_disclosure_counts_different_people_only():

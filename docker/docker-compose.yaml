@@ -84,7 +84,7 @@ services:
     container_name: deer-flow-gateway
     # 单进程为默认值。多进程需要 PostgreSQL、持久化运行事件、归属心跳、Redis 事件转发和共享内部令牌。
     # 依赖本进程状态的即时通信、扫码登录或浏览器工具应使用单进程。
-    command: sh -c "cd backend && PYTHONPATH=. exec uv run --no-sync uvicorn app.gateway.app:app --host 0.0.0.0 --port 8001 --workers ${GATEWAY_WORKERS:-1} --timeout-graceful-shutdown 10"
+    command: sh -c "cd backend && PYTHONPATH=. exec uv run --no-sync uvicorn app.gateway.app:app --host 0.0.0.0 --port 8001 --no-proxy-headers --workers ${GATEWAY_WORKERS:-1} --timeout-graceful-shutdown 10"
     # 停止宽限期包含连接关闭和各项清理任务的超时预算。
     stop_grace_period: 90s
     # 由初始化进程回收子进程，exec 让网关接收停止信号。
@@ -107,6 +107,9 @@ services:
       - GATEWAY_WORKERS=${GATEWAY_WORKERS:-1}
       - SC_PRODUCTION=${SC_PRODUCTION:-0}
       - SC_DATA_TARGETS=${SC_DATA_TARGETS:-}
+      - SC_ROUTER_INTERNAL_API_IDS=${SC_ROUTER_INTERNAL_API_IDS:-}
+      - SC_INTERNAL_API_CA_FILE=${SC_INTERNAL_API_CA_FILE:-}
+      - SC_ORACLE_TLS_DN=${SC_ORACLE_TLS_DN:-}
       - SC_DM_TLS_VERIFIED=${SC_DM_TLS_VERIFIED:-0}
       - DEER_FLOW_CONFIG_PATH=/app/backend/config.yaml
       - DEER_FLOW_EXTENSIONS_CONFIG_PATH=/app/backend/extensions_config.json
@@ -121,6 +124,7 @@ services:
       - DEER_FLOW_SANDBOX_HOST=host.docker.internal
       # nginx 应覆盖客户端提交的地址头，只有受信任的入口才能提供客户端地址。
       - AUTH_TRUSTED_PROXIES=${AUTH_TRUSTED_PROXIES:-nginx}
+      - GATEWAY_CORS_ORIGINS=${GATEWAY_CORS_ORIGINS:-}
       # HTTP_PROXY、HTTPS_PROXY、ALL_PROXY 继承自部署环境。
       # 内部服务通过 NO_PROXY 直接访问。
       - NO_PROXY=${NO_PROXY:-}${NO_PROXY:+,}localhost,127.0.0.1,::1,gateway,frontend,nginx,provisioner,openviking,host.docker.internal

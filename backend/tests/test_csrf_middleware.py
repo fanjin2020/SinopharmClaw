@@ -135,8 +135,9 @@ def test_auth_post_allows_same_origin_default_port_equivalence():
     assert response.cookies.get("csrf_token")
 
 
-def test_auth_post_allows_forwarded_same_origin():
-    client = TestClient(_make_app(), base_url="http://internal:8000")
+def test_auth_post_allows_forwarded_same_origin(monkeypatch):
+    monkeypatch.setenv("AUTH_TRUSTED_PROXIES", "192.0.2.20")
+    client = TestClient(_make_app(), base_url="http://internal:8000", client=("192.0.2.20", 50000))
 
     response = client.post(
         "/api/v1/auth/login/local",
@@ -151,8 +152,9 @@ def test_auth_post_allows_forwarded_same_origin():
     assert response.cookies.get("csrf_token")
 
 
-def test_auth_post_allows_forwarded_same_origin_with_non_default_port():
-    client = TestClient(_make_app(), base_url="http://internal:8000")
+def test_auth_post_allows_forwarded_same_origin_with_non_default_port(monkeypatch):
+    monkeypatch.setenv("AUTH_TRUSTED_PROXIES", "192.0.2.20")
+    client = TestClient(_make_app(), base_url="http://internal:8000", client=("192.0.2.20", 50000))
 
     response = client.post(
         "/api/v1/auth/login/local",
@@ -167,8 +169,9 @@ def test_auth_post_allows_forwarded_same_origin_with_non_default_port():
     assert response.cookies.get("csrf_token")
 
 
-def test_auth_post_allows_rfc_forwarded_same_origin():
-    client = TestClient(_make_app(), base_url="http://internal:8000")
+def test_auth_post_allows_rfc_forwarded_same_origin(monkeypatch):
+    monkeypatch.setenv("AUTH_TRUSTED_PROXIES", "192.0.2.20")
+    client = TestClient(_make_app(), base_url="http://internal:8000", client=("192.0.2.20", 50000))
 
     response = client.post(
         "/api/v1/auth/login/local",
@@ -181,6 +184,20 @@ def test_auth_post_allows_rfc_forwarded_same_origin():
     assert response.status_code == 200
     assert response.cookies.get("csrf_token")
     assert "secure" in response.headers["set-cookie"].lower()
+
+
+def test_direct_auth_post_uses_its_own_origin_and_transport(monkeypatch):
+    monkeypatch.delenv("AUTH_TRUSTED_PROXIES", raising=False)
+    monkeypatch.delenv("SC_PRODUCTION", raising=False)
+    client = TestClient(_make_app(), base_url="http://internal:8000", client=("192.0.2.20", 50000))
+
+    response = client.post(
+        "/api/v1/auth/login/local",
+        headers={"Origin": "http://internal:8000", "X-Forwarded-Proto": "https"},
+    )
+
+    assert response.status_code == 200
+    assert "secure" not in response.headers["set-cookie"].lower()
 
 
 def test_auth_post_allows_explicit_configured_origin(monkeypatch):

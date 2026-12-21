@@ -1,16 +1,39 @@
 """连接只描述如何访问业务库。账号、角色与公司权限由统一管理接口维护。"""
 
+import asyncio
+import json
 import os
-import ssl
 from contextlib import asynccontextmanager
+from functools import partial
 from pathlib import Path
 
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import create_async_engine
 from starlette.concurrency import run_in_threadpool
 
+from app.gateway.applications.targets import resolve_data_addresses
 from app.gateway.auth_disabled import is_explicit_production_environment
 from app.gateway.data_sources import database
+
+
+async def _mysql_tls_connect(url, options):
+    from aiomysql.connection import Connection
+    from pymysql.constants import CLIENT
+
+    class TLSConnection(Connection):
+        async def _request_authentication(self):
+            # 在发送身份凭据前要求服务端协商 TLS。
+            if not self.server_capabilities & CLIENT.SSL:
+                raise ValueError("MySQL 服务未提供 TLS，已停止连接")
+            await super()._request_authentication()
+
+    conn = TLSConnection(host=url.host, port=url.port, user=url.username, password=url.password, db=url.database, **options)
+    try:
+        await conn._connect()
+    except BaseException:
+        conn.close()
+        raise
+    return conn
 
 
 def _dameng_options():
@@ -18,31 +41,42 @@ def _dameng_options():
     # 达梦分别使用毫秒登录超时和秒级执行超时。
     options = {"login_timeout": 6000, "connection_timeout": 8}
     directory = os.getenv("SC_DM_SSL_PATH", "").strip()
-    if is_explicit_production_environment() and (not directory or os.getenv("SC_DM_TLS_VERIFIED") != "1"):
+    if not directory:
+        raise ValueError("达梦必须配置部署证书目录")
+    if is_explicit_production_environment() and os.getenv("SC_DM_TLS_VERIFIED") != "1":
         raise ValueError("达梦生产连接必须配置证书目录并完成加密通道验收")
-    if directory:
-        path = Path(directory)
-        try:
-            usable = path.is_absolute() and path.is_dir() and any(item.suffix.lower() in {".crt", ".cer", ".pem", ".der", ".pfx", ".p12"} and item.is_file() and item.stat().st_size for item in path.iterdir())
-        except OSError:
-            usable = False
-        if not usable:
-            raise ValueError("达梦证书目录无效或未安装证书")
-        options["ssl_path"] = str(path)
+    path = Path(directory)
+    try:
+        usable = path.is_absolute() and path.is_dir() and any(item.suffix.lower() in {".crt", ".cer", ".pem", ".der", ".pfx", ".p12"} and item.is_file() and item.stat().st_size for item in path.iterdir())
+    except OSError:
+        usable = False
+    if not usable:
+        raise ValueError("达梦证书目录无效或未安装证书")
+    options["ssl_path"] = str(path)
     return options
 
 
-def driver_settings(cfg, password):
+def driver_settings(cfg, password, *, address=None):
     """按引擎设置连接参数，使用结构化 URL，避免密码中的特殊字符改变连接目标。"""
     name = cfg["connection"]
-    params = dict(host=cfg["host"], port=cfg["port"], username=cfg["username"], password=password)
+    address = address or cfg["host"]
+    params = dict(host=address, port=cfg["port"], username=cfg["username"], password=password)
     if name == "mysql":
         url = sa.URL.create("mysql+aiomysql", database=cfg["database"], **params)
-        return url, dict(connect_timeout=6, ssl=ssl.create_default_context()), "START TRANSACTION READ ONLY"
+        return url, dict(connect_timeout=6, ssl=database.connection_tls(address, cfg["host"])), "START TRANSACTION READ ONLY"
     if name == "oracle":
         url = sa.URL.create("oracle+oracledb", query={"service_name": cfg["database"]}, **params)
         # 方言默认生成 TCP 描述符。清除自动生成的描述符，显式使用加密协议与服务名。
-        options = dict(dsn=None, host=cfg["host"], port=cfg["port"], service_name=cfg["database"], tcp_connect_timeout=6, protocol="tcps", ssl_server_dn_match=True)
+        options = dict(dsn=None, host=address, port=cfg["port"], service_name=cfg["database"], tcp_connect_timeout=6, protocol="tcps", ssl_server_dn_match=True)
+        if policy := os.getenv("SC_ORACLE_TLS_DN", "").strip():
+            try:
+                values = json.loads(policy)
+                if not isinstance(values, dict) or any(not isinstance(dn, str) or not dn.strip() for dn in values.values()):
+                    raise ValueError
+            except ValueError:
+                raise ValueError("Oracle 证书主题清单配置无效") from None
+            if distinguished_name := values.get(cfg["host"]):
+                options["ssl_server_cert_dn"] = distinguished_name
         return url, options, "SET TRANSACTION READ ONLY"
     if name == "dameng":
         return sa.URL.create("dm+dmAsync", **params), _dameng_options(), "SET TRANSACTION READ ONLY"
@@ -58,9 +92,13 @@ async def independent(cfg, name, password, *, trusted_context=None):
             yield conn, profile.db_schema
         return
 
+    async with asyncio.timeout(6):
+        address = (await run_in_threadpool(resolve_data_addresses, cfg["host"]))[0]
+
     def build():
-        url, options, sql = driver_settings(cfg, password)
-        return create_async_engine(url, poolclass=sa.pool.NullPool, hide_parameters=True, connect_args=options), sql
+        url, options, sql = driver_settings(cfg, password, address=address)
+        arguments = {"async_creator": partial(_mysql_tls_connect, url, options)} if cfg["connection"] == "mysql" else {"connect_args": options}
+        return create_async_engine(url, poolclass=sa.pool.NullPool, hide_parameters=True, **arguments), sql
 
     try:
         engine, sql = await run_in_threadpool(build)

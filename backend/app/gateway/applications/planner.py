@@ -6,7 +6,7 @@ from decimal import Decimal
 
 import sqlalchemy as sa
 
-from app.gateway.applications import catalog, metrics, periods
+from app.gateway.applications import catalog, disclosure, metrics, periods
 from app.gateway.data_sources.access import business_access
 from deerflow.persistence.organization.model import OrganizationUnitRow as Unit
 
@@ -142,6 +142,11 @@ def build(row, names, period, *, fixed_group=None, fixed_monthly=False):
             if action not in grants:
                 raise PermissionError
             export &= "export" in grants
+        disclosure_fields = [pub["tables"][t]["fields"][k] for t, k, _ in uses]
+        if person_key := row.get("studio_person_key"):
+            disclosure_fields.append(pub["tables"][m.table]["fields"][person_key])
+        # 工资已有法人和月份规则。这里提前拒绝其他受保护指标的非月度发布计划。
+        disclosure.check_period(disclosure.minimum(row, disclosure_fields), m.time_key, period, monthly=monthly)
     return Plan(names, period, monthly, group, dims, required, export, threshold), connected
 
 
