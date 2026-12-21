@@ -22,7 +22,7 @@ export function EmployeePicker({
   companyId: string;
   departmentRequired: boolean;
 }) {
-  const [company, setCompany] = useState(initial?.company_id || companyId);
+  const [company, setCompany] = useState(initial?.company_id ?? companyId);
   const [scope, setScope] = useState(initial ? "keep" : "company");
   const [q, setQ] = useState("");
   const [employee, setEmployee] = useState(
