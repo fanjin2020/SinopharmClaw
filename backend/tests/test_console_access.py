@@ -138,6 +138,8 @@ async def test_console_agent_lifecycle_and_scope(hr_data, monkeypatch, tmp_path)
 
 @pytest.mark.parametrize("kind,dialect", [("oracle", "oracle+oracledb"), ("dameng", "dm+dmAsync"), ("mysql", "mysql+aiomysql")])
 def test_profile_parameters_are_structured(kind, dialect, monkeypatch, tmp_path):
+    import ssl
+
     from app.gateway.applications.connectors import driver_settings
 
     cfg = dict(connection=kind, port=443, database="db", host="example.org", username="reader")
@@ -147,11 +149,9 @@ def test_profile_parameters_are_structured(kind, dialect, monkeypatch, tmp_path)
         (tmp_path / "fixture.pem").write_text("certificate fixture", encoding="ascii")
     url, options, sql = driver_settings(cfg, "a@b/c?d")
     if kind == "oracle":
-        assert options["dsn"] is None and options["protocol"] == "tcps" and options["service_name"] == cfg["database"]
-        assert options["ssl_server_dn_match"] is True
+        assert options["protocol"] == "tcps" and options["service_name"] == cfg["database"]
+        assert options["ssl_context"].check_hostname and options["ssl_context"].verify_mode == ssl.CERT_REQUIRED
     if kind == "mysql":
-        import ssl
-
         assert options["ssl"].check_hostname and options["ssl"].verify_mode == ssl.CERT_REQUIRED
     assert url.drivername == dialect and url.host == cfg["host"] and url.password == "a@b/c?d" and "READ ONLY" in sql
 

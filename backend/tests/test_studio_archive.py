@@ -126,9 +126,11 @@ async def test_archive_retains_history_and_withdrawal_blocks_it(hr_data, monkeyp
 @pytest.mark.asyncio
 async def test_retired_studio_exports_only_original_authorized_answer(hr_data, monkeypatch):
     import json
+    from pathlib import Path
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
 
+    import reportlab
     from _router_auth_helpers import make_authed_test_app
     from httpx import ASGITransport, AsyncClient
     from langchain_core.messages import HumanMessage
@@ -137,6 +139,7 @@ async def test_retired_studio_exports_only_original_authorized_answer(hr_data, m
     from app.gateway.organization import result_scope
     from app.gateway.routers import thread_runs
     from app.gateway.skill_studio import access, assets, execution
+    from app.gateway.skill_studio import charts as studio_charts
     from app.gateway.skill_studio.contracts import Asset, Blueprint
     from deerflow.persistence.agents.base import parse_agent_config
     from deerflow.persistence.governance import fields
@@ -146,6 +149,16 @@ async def test_retired_studio_exports_only_original_authorized_answer(hr_data, m
     from deerflow.tools.hr_routing import visible_text
     from deerflow.tools.skill_plan import PlanQuery, render_studio_report
 
+    rasterize = studio_charts.image
+    fixture_font = Path(reportlab.__file__).with_name("fonts") / "Vera.ttf"
+
+    def rasterize_with_fixture_font(spec):
+        # CI 镜像没有业务中文字体。只为图像绘制提供固定测试字体，正文仍用正常配置。
+        with monkeypatch.context() as env:
+            env.setenv("SC_REPORT_FONT", str(fixture_font))
+            return rasterize(spec)
+
+    monkeypatch.setattr(studio_charts, "image", rasterize_with_fixture_font)
     uid, app, sid, sf, _ = await fixtures.base.prepare_app(hr_data)
     await fixtures.fixtures.grant_resources(sf, app, sid, [uid], ["personnel_records"])
     agent = "export-demo"
