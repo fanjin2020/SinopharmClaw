@@ -2,6 +2,7 @@
 
 import {
   ArrowLeft,
+  BookOpen,
   Bot,
   ChartColumn,
   Menu,
@@ -28,6 +29,7 @@ import {
   WORKSPACE_ADMIN,
   canManageWorkspace,
 } from "@/core/auth/workspace-administration";
+import { HANDBOOK_PATH, canReadHandbook } from "@/core/handbook/catalog";
 import { useI18n } from "@/core/i18n/hooks";
 import { cn } from "@/lib/utils";
 
@@ -188,6 +190,23 @@ export function AdministrationLayout({
             </nav>
           )}
           <div className="flex items-center gap-1">
+            {allowed && canReadHandbook(user) && (
+              <Button
+                asChild
+                variant="ghost"
+                size="icon"
+                className="size-11 md:size-9"
+              >
+                <Link
+                  href={HANDBOOK_PATH}
+                  prefetch={false}
+                  aria-label={t.sidebar.handbook}
+                  title={t.sidebar.handbook}
+                >
+                  <BookOpen aria-hidden />
+                </Link>
+              </Button>
+            )}
             <Button
               asChild
               variant="ghost"

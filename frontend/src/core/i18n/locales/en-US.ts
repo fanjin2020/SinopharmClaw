@@ -726,6 +726,7 @@ export const enUS: Translations = {
     demoChats: "Demo chats",
     agents: "Agents",
     scheduledTasks: "Scheduled tasks",
+    handbook: "Chinese user guide",
     agentsDisabledTooltip: "Feature not enabled",
   },
 

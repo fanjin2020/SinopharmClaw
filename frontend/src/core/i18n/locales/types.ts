@@ -545,6 +545,7 @@ export interface Translations {
     demoChats: string;
     agents: string;
     scheduledTasks: string;
+    handbook: string;
     agentsDisabledTooltip: string;
     channels: string;
   };

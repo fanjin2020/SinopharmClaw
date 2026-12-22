@@ -19,6 +19,9 @@ const withNextra = nextra({});
 
 /** @type {import("next").NextConfig} */
 const config = {
+  outputFileTracingIncludes: {
+    "/workspace/handbook/**": ["./src/handbook/*.md"],
+  },
   output:
     process.env.NEXT_CONFIG_BUILD_OUTPUT === "standalone"
       ? "standalone"

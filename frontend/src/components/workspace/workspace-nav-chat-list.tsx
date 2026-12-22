@@ -2,6 +2,7 @@
 
 import {
   BotIcon,
+  BookOpen,
   CalendarClock,
   MessagesSquare,
   BlocksIcon,
@@ -21,11 +22,14 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useAgentsApiEnabled } from "@/core/agents";
+import { useAuth } from "@/core/auth/AuthProvider";
+import { HANDBOOK_PATH, canReadHandbook } from "@/core/handbook/catalog";
 import { useI18n } from "@/core/i18n/hooks";
 
 export function WorkspaceNavChatList() {
   const { t } = useI18n();
   const pathname = usePathname();
+  const { user } = useAuth();
   const { enabled: agentsEnabled } = useAgentsApiEnabled();
   return (
     <SidebarGroup className="pt-1">
@@ -108,6 +112,27 @@ export function WorkspaceNavChatList() {
             </Link>
           </SidebarMenuButton>
         </SidebarMenuItem>
+        {canReadHandbook(user) && (
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              isActive={
+                pathname === HANDBOOK_PATH ||
+                pathname.startsWith(`${HANDBOOK_PATH}/`)
+              }
+              asChild
+            >
+              <Link
+                className="text-muted-foreground"
+                href={HANDBOOK_PATH}
+                prefetch={false}
+                aria-label={t.sidebar.handbook}
+              >
+                <BookOpen />
+                <span>{t.sidebar.handbook}</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        )}
       </SidebarMenu>
     </SidebarGroup>
   );
