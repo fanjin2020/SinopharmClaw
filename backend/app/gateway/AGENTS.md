@@ -1,5 +1,8 @@
 ### Gateway API (`app/gateway/`)
 
+应用质量用例以当前账号的权限复测。最近结果记录已发布口径摘要，包含本应用来源、联合规则及其已发布输入。草稿保存不改变线上口径，历史结果缺少摘要时提示复测。回归执行 tests/test_intelligence_suite.py。
+
+
 Reject external `sandbox`, `thread_data`, `viewed_images`, `goal_outcome`. Non-null goals: valid text, int counters/limits >=0, no Overwrite; keep sparse data.
 
 Studio retains sanitized creation metadata.

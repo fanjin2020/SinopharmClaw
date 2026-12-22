@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, Database, Plus, UsersRound } from "lucide-react";
+import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -9,16 +9,21 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  ApplicationSteps,
+  applicationStepLabels,
+} from "@/components/workspace/administration/applications/application-steps";
 import { Sources } from "@/components/workspace/administration/applications/sources";
 import { AudienceEditor } from "@/components/workspace/administration/audience-editor";
 import { useAdministrationGuard } from "@/components/workspace/administration/navigation-guard";
-import { PageTabs } from "@/components/workspace/administration/page-tabs";
 import { useAuth } from "@/core/auth/AuthProvider";
 import { ADMIN_PAGES } from "@/core/auth/workspace-administration";
-import { useI18n } from "@/core/i18n/hooks";
 import {
   applicationLink,
   applicationView,
+  applicationStep,
+  dictionarySection,
+  type DictionarySection,
   withAdminScope,
   type ApplicationView,
 } from "@/core/organization/admin-links";
@@ -49,27 +54,23 @@ export default function ApplicationPage() {
   const params = useSearchParams();
   const requestedApp = params?.get("app");
   const view = applicationView(params?.get("view") ?? null);
+  const step = applicationStep(view);
+  const section = dictionarySection(params?.get("section") ?? null);
   const source = params?.get("source") ?? undefined;
   const metric = params?.get("metric") ?? undefined;
   const [editingAgent, setEditingAgent] = useState("");
   const [draft, setDraft] = useState<Application>();
-  const { t } = useI18n();
-  const nav = t.administration.navigation;
-  const [overviewTab, setOverviewTab] = useState<
-    "basic" | "members" | "agents"
-  >("basic");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [words, setWords] = useState("");
   const [knowledgeDirty, setKnowledgeDirty] = useState(false);
+  const [sourceWorking, setSourceWorking] = useState(false);
   const [next, setNext] = useState<{
     app: string;
     action: "connect" | "authorize";
   }>();
-  const tab =
-    !draft?.id && draft ? "basic" : view === "overview" ? overviewTab : view;
   function canLeaveEditor() {
-    if (busy) return false;
+    if (busy || sourceWorking) return false;
     if (
       knowledgeDirty &&
       !window.confirm("字段或指标尚未保存，确认放弃修改并离开吗？")
@@ -90,9 +91,13 @@ export default function ApplicationPage() {
     value: ApplicationView,
     app?: string,
     source?: string,
-    metric?: string,
+    selectedSection?: DictionarySection,
   ) {
-    const href = applicationLink(value, { app, source, metric });
+    const href = applicationLink(value, {
+      app,
+      source,
+      section: selectedSection,
+    });
     if (href !== window.location.pathname + window.location.search) {
       window.history.pushState(null, "", href);
     }
@@ -132,8 +137,7 @@ export default function ApplicationPage() {
     if (!canLeaveEditor()) return;
     setEditingAgent("");
     setDraft(item.id ? undefined : item);
-    if (!item.id) setOverviewTab("basic");
-    go(item.id ? view : "overview", item.id);
+    go(item.id ? step : "overview", item.id);
     setWords(item.keywords.join("，"));
     setError("");
     setNext(undefined);
@@ -188,20 +192,11 @@ export default function ApplicationPage() {
     <section className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">
-            {
-              {
-                overview: "应用管理",
-                sources: "数据源与字典",
-                knowledge: "数据源与字典",
-                metrics: "指标与联合分析",
-                joint: "指标与联合分析",
-                quality: "质量用例",
-              }[view]
-            }
-          </h1>
+          <h1 className="text-xl font-semibold">应用管理</h1>
           <p className="text-muted-foreground mt-1 text-sm">
-            选择应用后维护其配置、业务数据和质量用例。
+            {app?.id
+              ? app.name + " · " + applicationStepLabels[step]
+              : "创建应用，或选择已有应用继续配置。"}
           </p>
         </div>
         {view === "overview" && (
@@ -264,261 +259,238 @@ export default function ApplicationPage() {
       )}
       {app && (
         <div className="space-y-5">
-          <div className="grid gap-3 sm:grid-cols-3">
-            {[
-              {
-                icon: UsersRound,
-                title: "成员范围",
-                value:
-                  app.user_ids.length +
-                  " 账号 / " +
-                  app.company_ids.length +
-                  " 部门",
-              },
-              {
-                icon: Bot,
-                title: "所属智能体",
-                value: Object.keys(app.agents).length + " 个",
-              },
-              {
-                icon: Database,
-                title: "数据来源",
-                value: app.sources.length + " 个",
-              },
-            ].map(({ icon: Icon, title, value }) => (
-              <div className="rounded-xl border p-3" key={title}>
-                <div className="text-muted-foreground flex items-center gap-2 text-xs">
-                  <Icon size={15} />
-                  {title}
-                </div>
-                <div className="mt-2 text-sm font-semibold sm:text-base">
-                  {value}
-                </div>
-              </div>
-            ))}
-          </div>
-          {view === "overview" && (
-            <PageTabs
-              label={nav.applications}
-              tabs={[
-                ["basic", nav.basic],
-                ["members", nav.members],
-                ["agents", nav.assignedAgents],
-              ]}
-              active={overviewTab}
-              select={(key) => {
-                if (!draft) setOverviewTab(key);
-              }}
-              disabled={(key) => busy || (!!draft && key !== tab)}
-            />
-          )}
-          {(view === "sources" || view === "knowledge") && (
-            <PageTabs
-              label={nav.sourcesAndDictionary}
-              tabs={[
-                ["sources", nav.sources],
-                ["knowledge", nav.knowledge],
-              ]}
-              active={view}
-              select={(key) => {
-                if (key !== view && canLeaveEditor()) go(key, app.id);
-              }}
-            />
-          )}
-          {(view === "metrics" || view === "joint") && (
-            <PageTabs
-              label={nav.metricsAndJoint}
-              tabs={[
-                ["metrics", nav.metrics],
-                ["joint", nav.joint],
-              ]}
-              active={view}
-              select={(key) => {
-                if (key !== view && canLeaveEditor()) go(key, app.id);
-              }}
-            />
-          )}
-          {tab === "basic" && (
-            <div className="space-y-4 rounded-xl border p-4 text-sm">
-              <label className="block">
-                应用名称
-                <Input
-                  value={app.name}
-                  maxLength={100}
-                  onChange={(e) => setDraft({ ...app, name: e.target.value })}
-                  placeholder="例如财务管理系统"
-                />
-              </label>
-              <label className="block">
-                应用说明
-                <Input
-                  value={app.description}
-                  maxLength={1000}
-                  onChange={(e) =>
-                    setDraft({ ...app, description: e.target.value })
-                  }
-                  placeholder="说明业务范围和主要数据来源"
-                />
-              </label>
-              <label className="block">
-                应用识别关键词
-                <Input
-                  value={draft ? words : app.keywords.join("，")}
-                  onChange={(e) => {
-                    setWords(e.target.value);
-                    setDraft({ ...app, keywords: splitWords(e.target.value) });
-                  }}
-                  placeholder="如财务、应收、利润"
-                />
-              </label>
-              <label className="block">
-                <input
-                  type="checkbox"
-                  checked={app.enabled}
-                  onChange={(e) =>
-                    setDraft({ ...app, enabled: e.target.checked })
-                  }
-                />{" "}
-                启用应用
-              </label>
-              <p className="text-muted-foreground text-xs">
-                停用后，所属智能体将停止提供应用服务。成员和连接设置保留。
-              </p>
-            </div>
-          )}
-          {tab === "members" && (
-            <AudienceEditor
-              key={app.id}
-              value={app}
-              onChange={(v) =>
-                setDraft({
-                  ...app,
-                  user_ids: v.user_ids,
-                  company_ids: v.company_ids ?? [],
-                })
-              }
-            />
-          )}
-          {tab === "agents" && (
-            <div className="space-y-2 text-sm">
-              <p className="text-muted-foreground">
-                每个智能体只归属一个应用。指定模式沿用智能体的分配名单，应用外的账号不能使用。创建者也须加入应用。
-              </p>
-              {agents.isError && <p role="alert">无法加载智能体列表</p>}
-              {agents.data?.map((a) => {
-                const ownedBy = list.find(
-                  (x) => x.id !== app.id && Object.hasOwn(x.agents, a.id),
-                );
-                const selected = Object.hasOwn(app.agents, a.id);
-                return (
-                  <div
-                    className="flex flex-wrap items-center gap-3 rounded-lg border p-3"
-                    key={a.id}
-                  >
-                    <label className="flex min-w-0 flex-1 items-center gap-3">
-                      <input
-                        type="checkbox"
-                        checked={selected}
-                        disabled={!!ownedBy}
-                        onChange={(e) => {
-                          const map = { ...app.agents };
-                          if (e.target.checked) map[a.id] = false;
-                          else delete map[a.id];
-                          setDraft({ ...app, agents: map });
-                        }}
-                      />
-                      <span>
-                        {a.display_name}
-                        <small className="text-muted-foreground block break-all">
-                          创建者 {a.owner}
-                        </small>
-                      </span>
-                    </label>
-                    {ownedBy && (
-                      <span className="text-muted-foreground">
-                        已归属 {ownedBy.name}
-                      </span>
-                    )}
-                    {selected && (
-                      <select
-                        className="bg-background rounded-md border p-2"
-                        aria-label={a.display_name + "使用方式"}
-                        value={app.agents[a.id] ? "all" : "limited"}
-                        onChange={(e) =>
-                          setDraft({
-                            ...app,
-                            agents: {
-                              ...app.agents,
-                              [a.id]: e.target.value === "all",
-                            },
-                          })
-                        }
-                      >
-                        <option value="limited">指定账号／部门</option>
-                        <option value="all">应用全员</option>
-                      </select>
-                    )}
-                    {selected && !app.agents[a.id] && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() =>
-                          setEditingAgent(editingAgent === a.id ? "" : a.id)
-                        }
-                      >
-                        {editingAgent === a.id ? "收起名单" : "指定名单"}
-                      </Button>
-                    )}
-                    {selected && !app.agents[a.id] && editingAgent === a.id && (
-                      <div className="w-full space-y-2 border-t pt-3">
-                        {!app.selections?.[a.id] && (
-                          <p className="text-muted-foreground text-xs">
-                            首次纳入应用时，留空沿用智能体现有名单。勾选后会替换原名单。
-                          </p>
-                        )}
-                        <AudienceEditor
+          <ApplicationSteps
+            app={app}
+            active={step}
+            busy={busy || sourceWorking}
+            select={(nextStep) => {
+              if (nextStep !== step && canLeaveEditor()) go(nextStep, app.id);
+            }}
+          />
+          {step === "overview" && (
+            <fieldset className="min-w-0 space-y-4" disabled={busy}>
+              <section className="space-y-4 rounded-xl border p-4 text-sm">
+                <h2 className="font-semibold">应用信息</h2>
+                <label className="block">
+                  应用名称
+                  <Input
+                    value={app.name}
+                    maxLength={100}
+                    onChange={(e) => setDraft({ ...app, name: e.target.value })}
+                    placeholder="例如财务管理系统"
+                  />
+                </label>
+                <label className="block">
+                  应用说明
+                  <Input
+                    value={app.description}
+                    maxLength={1000}
+                    onChange={(e) =>
+                      setDraft({ ...app, description: e.target.value })
+                    }
+                    placeholder="说明业务范围和主要数据来源"
+                  />
+                </label>
+                <label className="block">
+                  应用识别关键词
+                  <Input
+                    value={draft ? words : app.keywords.join("，")}
+                    onChange={(e) => {
+                      setWords(e.target.value);
+                      setDraft({
+                        ...app,
+                        keywords: splitWords(e.target.value),
+                      });
+                    }}
+                    placeholder="如财务、应收、利润"
+                  />
+                </label>
+                <label className="block">
+                  <input
+                    type="checkbox"
+                    checked={app.enabled}
+                    onChange={(e) =>
+                      setDraft({ ...app, enabled: e.target.checked })
+                    }
+                  />{" "}
+                  启用应用
+                </label>
+                <p className="text-muted-foreground text-xs">
+                  停用后，所属智能体将停止提供应用服务。成员和连接设置保留。
+                </p>
+              </section>
+              {app.id ? (
+                <>
+                  <details className="space-y-3 rounded-xl border p-4" open>
+                    <summary className="cursor-pointer text-sm font-semibold">
+                      应用成员 · {app.user_ids.length} 个账号 /{" "}
+                      {app.company_ids.length} 个部门
+                    </summary>
+                    <AudienceEditor
+                      key={app.id}
+                      value={app}
+                      onChange={(v) =>
+                        setDraft({
+                          ...app,
+                          user_ids: v.user_ids,
+                          company_ids: v.company_ids ?? [],
+                        })
+                      }
+                    />
+                  </details>
+                  <details className="space-y-3 rounded-xl border p-4 text-sm">
+                    <summary className="cursor-pointer font-semibold">
+                      所属智能体 · {Object.keys(app.agents).length} 个
+                    </summary>
+                    <p className="text-muted-foreground">
+                      每个智能体只归属一个应用。指定模式沿用智能体的分配名单，应用外的账号不能使用。创建者也须加入应用。
+                    </p>
+                    {agents.isError && <p role="alert">无法加载智能体列表</p>}
+                    {agents.data?.map((a) => {
+                      const ownedBy = list.find(
+                        (x) => x.id !== app.id && Object.hasOwn(x.agents, a.id),
+                      );
+                      const selected = Object.hasOwn(app.agents, a.id);
+                      return (
+                        <div
+                          className="flex flex-wrap items-center gap-3 rounded-lg border p-3"
                           key={a.id}
-                          exclude={a.owner}
-                          value={
-                            app.selections?.[a.id] ?? {
-                              user_ids: [],
-                              company_ids: [],
-                            }
-                          }
-                          onChange={(v) =>
-                            setDraft({
-                              ...app,
-                              selections: {
-                                ...app.selections,
-                                [a.id]: {
-                                  user_ids: v.user_ids,
-                                  company_ids: v.company_ids ?? [],
-                                },
-                              },
-                            })
-                          }
-                        />
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+                        >
+                          <label className="flex min-w-0 flex-1 items-center gap-3">
+                            <input
+                              type="checkbox"
+                              checked={selected}
+                              disabled={!!ownedBy}
+                              onChange={(e) => {
+                                const map = { ...app.agents };
+                                if (e.target.checked) map[a.id] = false;
+                                else delete map[a.id];
+                                setDraft({ ...app, agents: map });
+                              }}
+                            />
+                            <span>
+                              {a.display_name}
+                              <small className="text-muted-foreground block break-all">
+                                创建者 {a.owner}
+                              </small>
+                            </span>
+                          </label>
+                          {ownedBy && (
+                            <span className="text-muted-foreground">
+                              已归属 {ownedBy.name}
+                            </span>
+                          )}
+                          {selected && (
+                            <select
+                              className="bg-background rounded-md border p-2"
+                              aria-label={a.display_name + "使用方式"}
+                              value={app.agents[a.id] ? "all" : "limited"}
+                              onChange={(e) =>
+                                setDraft({
+                                  ...app,
+                                  agents: {
+                                    ...app.agents,
+                                    [a.id]: e.target.value === "all",
+                                  },
+                                })
+                              }
+                            >
+                              <option value="limited">指定账号／部门</option>
+                              <option value="all">应用全员</option>
+                            </select>
+                          )}
+                          {selected && !app.agents[a.id] && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() =>
+                                setEditingAgent(
+                                  editingAgent === a.id ? "" : a.id,
+                                )
+                              }
+                            >
+                              {editingAgent === a.id ? "收起名单" : "指定名单"}
+                            </Button>
+                          )}
+                          {selected &&
+                            !app.agents[a.id] &&
+                            editingAgent === a.id && (
+                              <div className="w-full space-y-2 border-t pt-3">
+                                {!app.selections?.[a.id] && (
+                                  <p className="text-muted-foreground text-xs">
+                                    首次纳入应用时，留空沿用智能体现有名单。勾选后会替换原名单。
+                                  </p>
+                                )}
+                                <AudienceEditor
+                                  key={a.id}
+                                  exclude={a.owner}
+                                  value={
+                                    app.selections?.[a.id] ?? {
+                                      user_ids: [],
+                                      company_ids: [],
+                                    }
+                                  }
+                                  onChange={(v) =>
+                                    setDraft({
+                                      ...app,
+                                      selections: {
+                                        ...app.selections,
+                                        [a.id]: {
+                                          user_ids: v.user_ids,
+                                          company_ids: v.company_ids ?? [],
+                                        },
+                                      },
+                                    })
+                                  }
+                                />
+                              </div>
+                            )}
+                        </div>
+                      );
+                    })}
+                  </details>
+                  <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 text-sm">
+                    <div>
+                      <h2 className="font-semibold">业务角色与字段授权</h2>
+                      <p className="text-muted-foreground">
+                        发布指标后，为试点成员核对本应用的角色、字段和用途。
+                      </p>
+                    </div>
+                    <Button size="sm" variant="outline" asChild>
+                      <Link
+                        href={withAdminScope(ADMIN_PAGES.roles, {
+                          app: app.id,
+                        })}
+                        onNavigate={(event) => {
+                          if (!canLeaveEditor()) event.preventDefault();
+                        }}
+                      >
+                        查看本应用角色
+                      </Link>
+                    </Button>
+                  </section>
+                </>
+              ) : (
+                <p className="text-muted-foreground text-sm">
+                  保存应用后可指定成员和智能体。
+                </p>
+              )}
+            </fieldset>
           )}
-          {(tab === "sources" ||
-            tab === "knowledge" ||
-            tab === "metrics" ||
-            tab === "joint" ||
-            tab === "quality") && (
+          {step !== "overview" && app.id && (
             <Sources
               onDirtyChange={setKnowledgeDirty}
-              key={app.id + "/" + tab}
+              onWorkingChange={setSourceWorking}
+              key={app.id}
               app={app}
               refresh={refresh}
-              tab={tab}
+              tab={view === "overview" ? "sources" : view}
               requestedSource={source}
               requestedMetric={metric}
-              onSourceChange={(id) => go(view, app.id, id)}
+              requestedSection={section}
+              onSourceChange={(id, nextSection) =>
+                go("knowledge", app.id, id, nextSection)
+              }
             />
           )}
           {error && (
@@ -534,7 +506,6 @@ export default function ApplicationPage() {
                 onClick={() => {
                   setDraft(undefined);
                   setError("");
-                  if (!draft.id) setOverviewTab("basic");
                 }}
               >
                 取消

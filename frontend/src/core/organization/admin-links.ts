@@ -14,6 +14,32 @@ export function applicationView(value: string | null): ApplicationView {
   return applicationViews.find((view) => view === value) ?? "overview";
 }
 
+export const applicationSteps = [
+  "overview",
+  "sources",
+  "knowledge",
+  "quality",
+] as const;
+export type ApplicationStep = (typeof applicationSteps)[number];
+
+export function applicationStep(view: ApplicationView): ApplicationStep {
+  return view === "metrics" || view === "joint" ? "knowledge" : view;
+}
+
+export const dictionarySections = [
+  "fields",
+  "relations",
+  "metrics",
+  "check",
+] as const;
+export type DictionarySection = (typeof dictionarySections)[number];
+
+export function dictionarySection(
+  value: string | null,
+): DictionarySection | undefined {
+  return dictionarySections.find((section) => section === value);
+}
+
 export function withAdminScope(
   path: string,
   scope: {
@@ -22,6 +48,7 @@ export function withAdminScope(
     source?: string;
     metric?: string;
     tab?: string;
+    section?: DictionarySection;
   },
 ) {
   const params = new URLSearchParams();
@@ -33,7 +60,12 @@ export function withAdminScope(
 
 export function applicationLink(
   view: ApplicationView,
-  scope: { app?: string; source?: string; metric?: string } = {},
+  scope: {
+    app?: string;
+    source?: string;
+    metric?: string;
+    section?: DictionarySection;
+  } = {},
 ) {
   return withAdminScope(ADMIN_PAGES.applications, {
     ...scope,

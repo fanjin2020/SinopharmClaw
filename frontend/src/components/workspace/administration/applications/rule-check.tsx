@@ -10,6 +10,8 @@ import {
 } from "@/core/organization/applications";
 import { directoryApi } from "@/core/organization/directory";
 
+import { PublishedMetricPreview } from "./published-metric-preview";
+
 interface Inspection {
   checks: {
     name: string;
@@ -154,6 +156,7 @@ export function RuleCheck({
           </pre>
         )}
       </div>
+      {published && <PublishedMetricPreview key={path} path={path} />}
       {error && (
         <p role="alert" className="text-destructive">
           {error}

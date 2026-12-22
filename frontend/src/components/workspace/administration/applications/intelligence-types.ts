@@ -56,7 +56,12 @@ export interface Quality {
     question: string;
     expected: string;
     tolerance: string;
-    last_result?: { passed: boolean; at: string; outcome: string };
+    last_result?: {
+      passed: boolean;
+      at: string;
+      outcome: string;
+      stale?: boolean;
+    };
   }[];
 }
 export interface DeskProps {

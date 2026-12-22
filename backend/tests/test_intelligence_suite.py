@@ -121,6 +121,12 @@ async def test_review_and_regression(hr_data, monkeypatch):
     case = experiences.Case(question="202601成交笔数", expected="4")
     cid = (await experiences.add_case(uid, other, case))["id"]
     assert (await experiences.run_case(uid, other, cid))["passed"]
+    result = (await experiences.dashboard(uid, other))["cases"][0]["last_result"]
+    assert result["passed"] and not result["stale"] and "basis" not in result
+    # 不发布只是修改草稿，原通过结果仍对应当前线上口径。
+    draft = await service.learn(other, sid)
+    await service.save_draft(other, sid, Knowledge(**{k: draft[k] for k in ("tables", "relations", "revision", "metrics")}))
+    assert not (await experiences.dashboard(uid, other))["cases"][0]["last_result"]["stale"]
     records[0]["orders"] = 7
     assert not (await experiences.run_case(uid, other, cid))["passed"]
     async with sf.begin() as db:
@@ -135,6 +141,7 @@ async def test_review_and_regression(hr_data, monkeypatch):
         assert not [r for r in await resources(db, other) if r["source_id"] == sid]
         assert "rows.orders" in fresh["changes"]["changed"]
         assert not (await service.source_row(db, other, sid))["published"]
+    assert (await experiences.dashboard(uid, other))["cases"][0]["last_result"]["stale"]
 
 
 @pytest.mark.asyncio
@@ -309,7 +316,7 @@ async def test_upgrade_0061_without_changing_existing_applications(tmp_path):
         async with engine.connect() as conn:
             assert (await conn.exec_driver_sql("SELECT * FROM system_applications")).all() == original
             assert {t.name for t in TABLES} <= set(await conn.run_sync(lambda c: sa.inspect(c).get_table_names()))
-            assert (await conn.exec_driver_sql("SELECT version_num FROM alembic_version")).scalar_one() == "0076_studio_revocation"
+            assert (await conn.exec_driver_sql("SELECT version_num FROM alembic_version")).scalar_one() == "0077_glossary"
     finally:
         await engine.dispose()
 

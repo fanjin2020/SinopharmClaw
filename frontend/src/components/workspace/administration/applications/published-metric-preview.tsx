@@ -1,0 +1,156 @@
+"use client";
+
+import { useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { directoryApi } from "@/core/organization/directory";
+
+interface Options {
+  metrics: { name: string }[];
+  companies: { name: string; code: string }[];
+}
+
+export function PublishedMetricPreview({ path }: { path: string }) {
+  const [options, setOptions] = useState<Options>();
+  const [result, setResult] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const url = path + "/metric-preview";
+
+  async function run(form?: HTMLFormElement) {
+    setBusy(true);
+    setError("");
+    setResult("");
+    try {
+      if (!form) {
+        setOptions(await directoryApi<Options>(url));
+        return;
+      }
+      const data = new FormData(form);
+      const { answer } = await directoryApi<{ answer: string }>(url, "POST", {
+        metric: String(data.get("metric")),
+        company_code: String(data.get("company") ?? "") || null,
+        start: Number(data.get("start")),
+        end: Number(data.get("end")),
+        mode: String(data.get("mode")),
+      });
+      setResult(answer);
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "试算失败，请核对权限及连接。",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="space-y-3 rounded-xl border p-4">
+      <h3 className="font-semibold">已发布指标真数试算</h3>
+      <p className="text-muted-foreground">
+        按本人权限查询发布版本的汇总。财年累计按起止月份合并查询，适用于业务口径允许跨月汇总的指标。
+      </p>
+      {!options ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          onClick={() => void run()}
+        >
+          读取本人可用指标
+        </Button>
+      ) : options.metrics.length === 0 ? (
+        <p>当前账号暂无可试算指标。</p>
+      ) : (
+        <form
+          className="space-y-3"
+          onChange={() => {
+            setResult("");
+            setError("");
+          }}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void run(event.currentTarget);
+          }}
+        >
+          <fieldset
+            className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5"
+            disabled={busy}
+          >
+            <label>
+              指标
+              <select
+                name="metric"
+                className="block w-full rounded border p-2"
+                required
+              >
+                {options.metrics.map(({ name }) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              公司
+              <select
+                name="company"
+                className="block w-full rounded border p-2"
+              >
+                <option value="">本人授权范围</option>
+                {options.companies.map(({ code, name }) => (
+                  <option key={code} value={code}>
+                    {name} · {code}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              起始年月
+              <Input
+                required
+                name="start"
+                pattern="[0-9]{6}"
+                inputMode="numeric"
+                placeholder="202601"
+              />
+            </label>
+            <label>
+              截止年月
+              <Input
+                required
+                name="end"
+                pattern="[0-9]{6}"
+                inputMode="numeric"
+                placeholder="202606"
+              />
+            </label>
+            <label>
+              期间口径
+              <select name="mode" className="block w-full rounded border p-2">
+                {["普通", "同比", "环比", "财年累计"].map((mode) => (
+                  <option key={mode}>{mode}</option>
+                ))}
+              </select>
+            </label>
+          </fieldset>
+          <Button type="submit" size="sm" disabled={busy}>
+            执行真数试算
+          </Button>
+        </form>
+      )}
+      {result && (
+        <pre className="bg-muted max-h-80 overflow-auto rounded p-3 whitespace-pre-wrap">
+          {result}
+        </pre>
+      )}
+      {error && (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}

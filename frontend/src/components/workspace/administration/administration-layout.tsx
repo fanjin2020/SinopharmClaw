@@ -32,11 +32,7 @@ import {
 } from "@/core/auth/workspace-administration";
 import { HANDBOOK_PATH, canReadHandbook } from "@/core/handbook/catalog";
 import { useI18n } from "@/core/i18n/hooks";
-import {
-  applicationLink,
-  applicationView,
-  withAdminScope,
-} from "@/core/organization/admin-links";
+import { withAdminScope } from "@/core/organization/admin-links";
 import { cn } from "@/lib/utils";
 
 import { useWorkspaceReturn } from "../workspace-location";
@@ -60,7 +56,6 @@ export function AdministrationLayout({
 
   const params = useSearchParams();
   const scope = { app: params?.get("app") ?? undefined };
-  const view = applicationView(params?.get("view") ?? null);
   const guard = useRef<(() => boolean) | undefined>(undefined);
   const registerGuard = useCallback((check: () => boolean) => {
     guard.current = check;
@@ -83,15 +78,6 @@ export function AdministrationLayout({
     regional = false,
     current = pathname === href,
   ) => ({ href, label, regional, current, path: href.split("?")[0] });
-  const activeView =
-    view === "knowledge" ? "sources" : view === "joint" ? "metrics" : view;
-  const applications = (value: typeof view, label: string) =>
-    pages(
-      applicationLink(value, scope),
-      label,
-      false,
-      pathname === ADMIN_PAGES.applications && activeView === value,
-    );
   // 页面准入仍以原系统角色为准。链接携带应用标识只用于恢复界面。
   const groups = [
     {
@@ -113,11 +99,14 @@ export function AdministrationLayout({
       title: nav.applications,
       icon: PanelsTopLeft,
       pages: [
-        applications("overview", nav.applicationOverview),
-        applications("sources", nav.sourcesAndDictionary),
-        applications("metrics", nav.metricsAndJoint),
-        applications("quality", nav.qualityCases),
+        pages(
+          withAdminScope(ADMIN_PAGES.applications, scope),
+          nav.applicationOverview,
+          false,
+          pathname === ADMIN_PAGES.applications,
+        ),
         pages(ADMIN_PAGES.systemSources, nav.systemConnections),
+        pages(ADMIN_PAGES.glossary, nav.glossary),
       ],
     },
     {

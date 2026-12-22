@@ -3,14 +3,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { Globe, Database, Cable } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/core/auth/AuthProvider";
 import { ADMIN_PAGES } from "@/core/auth/workspace-administration";
 import { useI18n } from "@/core/i18n/hooks";
-import { withAdminScope } from "@/core/organization/admin-links";
+import {
+  applicationLink,
+  withAdminScope,
+  type DictionarySection,
+} from "@/core/organization/admin-links";
 import {
   kinds,
   sourcePath,
@@ -33,25 +37,60 @@ type SourceTab = "sources" | "joint" | "quality" | "knowledge" | "metrics";
 export function Sources({
   tab = "sources",
   onDirtyChange,
+  onWorkingChange,
   requestedSource,
   requestedMetric,
+  requestedSection,
   onSourceChange,
   ...props
 }: EditorProps & {
   tab?: SourceTab;
   onDirtyChange?: (value: boolean) => void;
+  onWorkingChange?: (value: boolean) => void;
   requestedSource?: string;
   requestedMetric?: string;
-  onSourceChange?: (source?: string) => void;
+  requestedSection?: DictionarySection;
+  onSourceChange?: (source?: string, section?: DictionarySection) => void;
 }) {
   const { app, refresh } = props;
   const { user } = useAuth();
   const [editor, open] = useState<{ kind: SourceKind; source?: Source }>();
-  const [access, setAccess] = useState(false);
+  const [access, setAccess] = useState<{ host?: string; port?: number }>();
+  const [verified, setVerified] = useState<Record<string, number>>({});
+  const [jointOpened, setJointOpened] = useState(tab === "joint");
+  const live = useRef(false);
+  const currentTab = useRef(tab);
+  const currentSource = useRef(requestedSource);
+  const [dictionaryWorking, setDictionaryWorking] = useState(false);
+  const reportWorking = useCallback(
+    (value: boolean) => {
+      setDictionaryWorking(value);
+      onWorkingChange?.(value);
+    },
+    [onWorkingChange],
+  );
+  const [dictionaryDirty, setDictionaryDirty] = useState(false);
+  const reportDirty = useCallback(
+    (value: boolean) => {
+      setDictionaryDirty(value);
+      onDirtyChange?.(value);
+    },
+    [onDirtyChange],
+  );
+  useEffect(() => {
+    currentTab.current = tab;
+    currentSource.current = requestedSource;
+  }, [tab, requestedSource]);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
   const [knowledge, show] = useState<{
     source: Source;
     initial: Knowledge;
-    initialTab?: DictionaryTab;
+    initialTab?: DictionarySection;
   }>();
   const [published, setPublished] = useState<Source>();
   const locator =
@@ -89,7 +128,7 @@ export function Sources({
       ? {
           source: matchingSource,
           initial: restored.data,
-          initialTab: undefined,
+          initialTab: requestedSection,
         }
       : undefined);
   function openKnowledge(
@@ -97,11 +136,23 @@ export function Sources({
     initial: Knowledge,
     initialTab?: DictionaryTab,
   ) {
+    if (!live.current || currentTab.current !== tab) return;
     show({ source, initial, initialTab });
     setPublished(undefined);
-    onSourceChange?.(source.id);
+    onSourceChange?.(
+      source.id,
+      initialTab ?? (tab === "metrics" ? "metrics" : "fields"),
+    );
+  }
+  function isCurrentSource() {
+    return (
+      live.current &&
+      currentTab.current === tab &&
+      currentSource.current === requestedSource
+    );
   }
   function close() {
+    if (!isCurrentSource()) return;
     show(undefined);
     onSourceChange?.();
   }
@@ -133,6 +184,11 @@ export function Sources({
         openKnowledge(source, initial);
       } else if (kind === "verify") {
         const result = await directoryApi<{ message: string }>(path, "POST");
+        if (source.kind === "api")
+          setVerified((current) => ({
+            ...current,
+            [source.id]: source.revision,
+          }));
         toast.success(result.message);
       } else {
         await directoryApi(path, "POST", { revision: source.revision });
@@ -150,16 +206,62 @@ export function Sources({
   }
   if (active)
     return (
-      <KnowledgeEditor
-        {...props}
-        {...active}
-        key={active.source.id + "/" + (requestedMetric ?? "")}
-        initialMetric={requestedMetric}
-        onDirtyChange={onDirtyChange}
-        startOnMetrics={tab === "metrics"}
-        onPublished={() => setPublished(active.source)}
-        close={close}
-      />
+      <div className="space-y-4">
+        {onSourceChange && (
+          <label className="flex max-w-sm flex-wrap items-center gap-2 text-sm font-medium">
+            业务数据源
+            <select
+              className="bg-background min-w-0 flex-1 rounded-md border px-2 py-1.5"
+              value={active.source.id}
+              disabled={dictionaryWorking}
+              onChange={(event) => {
+                if (
+                  dictionaryDirty &&
+                  !window.confirm(
+                    "字典或指标草稿尚未保存，确认放弃并切换来源？",
+                  )
+                )
+                  return;
+                setPublished(undefined);
+                show(undefined);
+                onSourceChange(event.target.value, "fields");
+              }}
+            >
+              {app.sources
+                .filter(
+                  (candidate) =>
+                    candidate.kind !== "web" &&
+                    (candidate.has_draft || candidate.id === active.source.id),
+                )
+                .map((candidate) => (
+                  <option key={candidate.id} value={candidate.id}>
+                    {candidate.name}
+                  </option>
+                ))}
+            </select>
+          </label>
+        )}
+        <KnowledgeEditor
+          {...props}
+          {...active}
+          initialTab={requestedSection ?? active.initialTab}
+          key={
+            active.source.id +
+            "/" +
+            (requestedMetric ?? "") +
+            "/" +
+            (requestedSection ?? active.initialTab ?? "")
+          }
+          initialMetric={requestedMetric}
+          onDirtyChange={reportDirty}
+          onWorkingChange={reportWorking}
+          startOnMetrics={tab === "metrics"}
+          onPublished={() => {
+            if (isCurrentSource()) setPublished(active.source);
+          }}
+          close={close}
+        />
+      </div>
     );
   if (locator && matchingSource && restored.isFetching) {
     return <p role="status">正在打开所选业务数据源…</p>;
@@ -193,7 +295,7 @@ export function Sources({
         >
           字典和指标已发布
           <Button size="sm" variant="outline" asChild>
-            <Link href={withAdminScope(ADMIN_PAGES.roles, { app: app.id })}>
+            <Link href={withAdminScope(ADMIN_PAGES.roles, { app: app.id, source: published.id })}>
               核对角色权限
             </Link>
           </Button>
@@ -213,10 +315,19 @@ export function Sources({
       )}
     </>
   );
-  if (tab === "joint" || tab === "quality") {
-    return <IntelligenceDesk aid={app.id} tab={tab} />;
+  if (tab === "quality") {
+    return (
+      <div className="space-y-4">
+        <IntelligenceDesk aid={app.id} tab="quality" />
+        <Button variant="outline" size="sm" asChild>
+          <Link href={withAdminScope(ADMIN_PAGES.studio, { app: app.id })}>
+            前往业务技能工坊
+          </Link>
+        </Button>
+      </div>
+    );
   }
-  if (tab === "knowledge" || tab === "metrics") {
+  if (tab !== "sources") {
     return (
       <div className="space-y-4">
         {guidance}
@@ -226,19 +337,48 @@ export function Sources({
           error={error?.message ?? ""}
           open={(source) => void action(source, "knowledge")}
         />
+        {!app.sources.some(
+          (source) => source.kind !== "web" && source.has_draft,
+        ) && (
+          <Button variant="outline" size="sm" asChild>
+            <Link href={applicationLink("sources", { app: app.id })}>
+              前往数据连接与选表
+            </Link>
+          </Button>
+        )}
+        <details
+          open={tab === "joint" || undefined}
+          onToggle={(event) => {
+            if (event.currentTarget.open) setJointOpened(true);
+          }}
+          className="space-y-3 rounded-xl border p-4"
+        >
+          <summary className="cursor-pointer font-medium">联合指标</summary>
+          {(jointOpened || tab === "joint") && (
+            <IntelligenceDesk aid={app.id} tab="joint" />
+          )}
+        </details>
       </div>
     );
   }
   return (
     <div className="space-y-6">
       {guidance}
-      {access && <DatabaseAccess {...props} close={() => setAccess(false)} />}
+      {access && (
+        <DatabaseAccess
+          {...props}
+          target={
+            access.host ? { host: access.host, port: access.port! } : undefined
+          }
+          close={() => setAccess(undefined)}
+        />
+      )}
       {editor && (
         <SourceEditor {...props} {...editor} close={() => open(undefined)} />
       )}
       <p className="text-muted-foreground text-sm">
-        保存数据库连接后，批准访问地址并验证连接。在「浏览并选表」勾选表或视图，保存并学习结构后，审核字段、关联和指标，再到角色管理分配权限。API
-        可根据响应生成草稿，网页仅保存资料配置。
+        按每个来源的提示完成接入。数据库需选表，API
+        根据验证后的响应学习字段，网页用于登记资料地址。
       </p>
       {(["database", "web", "api"] as const).map((kind) => {
         const Icon = icons[kind];
@@ -255,9 +395,9 @@ export function Sources({
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => setAccess(true)}
+                    onClick={() => setAccess({})}
                   >
-                    数据源访问授权
+                    管理访问地址
                   </Button>
                 )}
                 <Button
@@ -282,7 +422,9 @@ export function Sources({
                   {...props}
                   source={src}
                   edit={() => open({ kind, source: src })}
-                  authorize={() => setAccess(true)}
+                  authorize={() =>
+                    setAccess({ host: src.host, port: src.port })
+                  }
                   manage={(initial, initialTab) =>
                     openKnowledge(src, initial, initialTab)
                   }
@@ -317,34 +459,54 @@ export function Sources({
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-1">
-                    <Button
-                      disabled={!!busy}
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => void action(src, "verify")}
-                    >
-                      验证连接
-                    </Button>
-                    {kind !== "web" && (
-                      <>
+                    {kind === "api" && src.has_draft ? (
+                      <Button
+                        size="sm"
+                        disabled={!!busy}
+                        onClick={() => void action(src, "knowledge")}
+                      >
+                        审核字段与指标
+                      </Button>
+                    ) : kind === "api" && verified[src.id] === src.revision ? (
+                      <Button
+                        size="sm"
+                        disabled={!!busy || !src.enabled}
+                        onClick={() => void action(src, "learn")}
+                      >
+                        学习响应字段
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant={kind === "api" ? "default" : "outline"}
+                        disabled={!!busy || !src.enabled}
+                        onClick={() => void action(src, "verify")}
+                      >
+                        {kind === "web" ? "检查网页链接" : "验证接口"}
+                      </Button>
+                    )}
+                    {kind === "api" && src.has_draft && (
+                      <details className="space-y-2">
+                        <summary className="cursor-pointer text-sm">
+                          更多操作
+                        </summary>
                         <Button
-                          disabled={!!busy}
                           size="sm"
                           variant="outline"
+                          disabled={!!busy || !src.enabled}
+                          onClick={() => void action(src, "verify")}
+                        >
+                          验证接口
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={!!busy || !src.enabled}
                           onClick={() => void action(src, "learn")}
                         >
-                          {src.has_draft ? "增量学习" : "学习结构"}
+                          增量学习
                         </Button>
-                        {src.has_draft && (
-                          <Button
-                            disabled={!!busy}
-                            size="sm"
-                            onClick={() => void action(src, "knowledge")}
-                          >
-                            字段与关联 · 指标中心
-                          </Button>
-                        )}
-                      </>
+                      </details>
                     )}
                     <Button
                       disabled={!!busy}

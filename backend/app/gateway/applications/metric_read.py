@@ -49,7 +49,7 @@ async def describe(uid, aid, source=None):
     return {"sources": answer, "metadata_only": True}
 
 
-async def select_plan(db, uid, aid, query, forced_source=None):
+async def select_plan(db, uid, aid, query, forced_source=None, *, comparison=""):
     policy = await runtime._policy(db, uid, aid)
     if forced_source and query.source and query.source != forced_source:
         raise PermissionError("计划已绑定其他来源")
@@ -60,6 +60,8 @@ async def select_plan(db, uid, aid, query, forced_source=None):
     if query.company_code and len(scope) != 1:
         raise PermissionError("公司编码不唯一或无查询权限")
     period = periods.Period(query.period_start or 0, periods.shift(query.period_end, 1) if query.period_end else 0)
+    if comparison:
+        period = periods.Period(period.start, period.end, comparison)
     if period.start and period.length > 60:
         raise ValueError("每次查询至多覆盖 60 个月")
     row = matches[0]
@@ -78,22 +80,24 @@ def signature(row):
     return row["id"], row["revision"], row["published"], row["columns"], row["permissions"], row["_department_ids"]
 
 
-async def read(uid, aid, query: MetricRequest, *, source_id=None, record=None):
+async def read(uid, aid, query: MetricRequest, *, source_id=None, record=None, comparison="", preview=False):
     """查询前后对照同一版本、授权范围及计划，成功后才交给调用本工具的 Skill。"""
     sf = database.require_session_factory()
     async with asyncio.timeout(15) as deadline:
         async with sf() as db:
-            row, plan, scope = await select_plan(db, uid, aid, query, source_id)
+            row, plan, scope = await select_plan(db, uid, aid, query, source_id, comparison=comparison)
             version = signature(row)
             secret = await db.scalar(sa.select(app_sources.c.secret).where(app_sources.c.id == row["id"], app_sources.c.app_id == aid))
         with window.query(deadline):
             data = await analysis.collect(dict(row, secret=secret), plan, scope)
         async with sf.begin() as db:
-            current, actual, allowed = await select_plan(db, uid, aid, query, source_id)
+            current, actual, allowed = await select_plan(db, uid, aid, query, source_id, comparison=comparison)
             if signature(current) != version or actual != plan or allowed != scope:
                 raise PermissionError("查询期间授权或指标版本已变化")
             if record:
                 await record(db, row["id"])
+    if preview:
+        return {"answer": analysis.render(row, plan, scope, data)}
     graph = metrics.Graph(row["published"]["metrics"])
     values = []
     for period in analysis.windows(plan):

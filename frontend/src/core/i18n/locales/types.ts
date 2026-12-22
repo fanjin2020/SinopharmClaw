@@ -1684,6 +1684,7 @@ export interface Translations {
       metricsAndJoint: string;
       qualityCases: string;
       systemConnections: string;
+      glossary: string;
       studio: string;
       studioDesk: string;
       operations: string;

@@ -179,3 +179,64 @@ test("系统管理员打开费用页签才请求账单，返回用量页保留�
   fireEvent.click(screen.getByRole("button", { name: nav.companyUsage }));
   expect((search() as HTMLInputElement).value).toBe("华北公司");
 });
+
+test("批量授权先预览，确认敏感字段后仅修改指定来源的角色草稿", () => {
+  const change = rs.fn();
+  const focus = { source_id: "pay", table_key: "staff" };
+  const other = {
+    source_id: "jobs",
+    table_key: "stats",
+    permissions: { job: ["group"] },
+  };
+  const consent = rs
+    .spyOn(window, "confirm")
+    .mockReturnValueOnce(false)
+    .mockReturnValueOnce(true);
+  try {
+    render(
+      <RoleOptions
+        focusSource="pay"
+        resources={[
+          {
+            ...focus,
+            name: "人员口径",
+            app_id: "hr",
+            columns: { income: { label: "收入", sensitive: true } },
+          },
+          { ...other, name: "岗位口径", app_id: "hr" },
+          { ...focus, name: "外应用同名来源", app_id: "finance" },
+        ]}
+        role={{
+          id: "r",
+          name: "试点角色",
+          app_id: "hr",
+          resources: [{ ...focus, permissions: {} }, other],
+          people_access: false,
+          payroll_access: false,
+        }}
+        onChange={change}
+      />,
+    );
+    expect(screen.queryByText("岗位口径")).toBeNull();
+    expect(screen.queryByText("外应用同名来源")).toBeNull();
+    fireEvent.click(screen.getByText("批量调整字段用途"));
+    fireEvent.click(screen.getByLabelText(/批量选择 收入/));
+    fireEvent.click(screen.getByLabelText("批量用途汇总"));
+    fireEvent.click(screen.getByRole("button", { name: "预览授权差异" }));
+    expect(screen.getByText("income · 无 → 汇总")).toBeTruthy();
+    expect(change).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "应用到当前草稿" }));
+    expect(change).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "应用到当前草稿" }));
+    expect(change).toHaveBeenCalledWith(
+      expect.objectContaining({
+        resources: [
+          { ...focus, permissions: { income: ["aggregate"] } },
+          other,
+        ],
+      }),
+    );
+  } finally {
+    consent.mockRestore();
+  }
+});

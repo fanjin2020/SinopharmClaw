@@ -75,6 +75,7 @@ export function LearningReview({
         null_rate?: number;
         distinct_rate?: number;
         month?: boolean;
+        date_rate?: number;
         unique_candidate?: boolean;
         low_cardinality?: boolean;
         review_sign?: boolean;
@@ -585,111 +586,139 @@ export function LearningReview({
             disabled={busy || !selected.length}
             onClick={() => void examine()}
           >
-            {busy ? "分析中…" : "调用模型分析本页"}
+            {busy ? "分析中…" : "生成本页字段建议"}
           </Button>
           <span className="text-muted-foreground text-xs">
             单页分析仅发送本页已选 {selected.length}{" "}
             列的名称与类型、表名、指标名和学习说明。请勿填写真实记录或凭据。
           </span>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy || !goal.trim()}
-            onClick={recommend}
-          >
-            按需求推荐字段
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={busy || !goal.trim()}
-            onClick={() => void task("recommend")}
-          >
-            语义检索
-          </Button>
-          <label className="flex items-center gap-1 text-sm">
-            <input
-              type="checkbox"
-              checked={semantic}
-              disabled={busy}
-              onChange={(e) => setSemantic(e.target.checked)}
-            />
-            本地语义分批（模型不可用时按规则）
-          </label>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={busy || !review.length}
-            onClick={() => void task("learning-jobs")}
-          >
-            按业务分批学习 / 恢复
-          </Button>
-          <label className="flex items-center gap-1 text-sm">
-            <input
-              type="checkbox"
-              checked={includeProfileHints}
-              disabled={busy}
-              onChange={(e) => setIncludeProfileHints(e.target.checked)}
-            />
-            分批模型学习附带非敏感画像提示
-          </label>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={busy || !selected.length || selected.length > 24}
-            onClick={() => void task("profile")}
-          >
-            本页统计画像
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={busy || !selected.length || selected.length > 24}
-            onClick={() => void task("benchmark")}
-          >
-            只读性能测试
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy || !remaining.length}
-            onClick={() => void examine(true)}
-          >
-            分析待确认字段（{remaining.length}）
-          </Button>
-          <span className="text-muted-foreground text-xs">
-            整表已分析 {done.size} 列。每批最多 {REVIEW_PAGE_SIZE}{" "}
-            列，可停止、重试。修改说明会清空本次分析建议。
-          </span>
-        </div>
+        <details className="space-y-3">
+          <summary className="cursor-pointer text-sm font-medium">
+            高级学习操作
+          </summary>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy || !goal.trim()}
+              onClick={recommend}
+            >
+              按需求推荐字段
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy || !goal.trim()}
+              onClick={() => void task("recommend")}
+            >
+              语义检索
+            </Button>
+            <label className="flex items-center gap-1 text-sm">
+              <input
+                type="checkbox"
+                checked={semantic}
+                disabled={busy}
+                onChange={(e) => setSemantic(e.target.checked)}
+              />
+              本地语义分批（模型不可用时按规则）
+            </label>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy || !review.length}
+              onClick={() => void task("learning-jobs")}
+            >
+              按业务分批学习 / 恢复
+            </Button>
+            <label className="flex items-center gap-1 text-sm">
+              <input
+                type="checkbox"
+                checked={includeProfileHints}
+                disabled={busy}
+                onChange={(e) => setIncludeProfileHints(e.target.checked)}
+              />
+              分批模型学习附带非敏感画像提示
+            </label>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy || !selected.length || selected.length > 24}
+              onClick={() => void task("profile")}
+            >
+              本页格式预览与画像
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy || !selected.length || selected.length > 24}
+              onClick={() => void task("benchmark")}
+            >
+              只读性能测试
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy || !remaining.length}
+              onClick={() => void examine(true)}
+            >
+              分析待确认字段（{remaining.length}）
+            </Button>
+            <span className="text-muted-foreground text-xs">
+              整表已分析 {done.size} 列。每批最多 {REVIEW_PAGE_SIZE}{" "}
+              列，可停止、重试。修改说明会清空本次分析建议。
+            </span>
+          </div>
+        </details>
         {progress && <p role="status">{progress}</p>}
-        {Object.entries(summary).map(([k, s]) => (
-          <p key={k} className="text-xs">
-            {k} ·{" "}
-            {s.restricted
-              ? String(s.note)
-              : [
-                  s.sample_size != null && "实采 " + s.sample_size + " 行",
-                  s.review_candidates?.length &&
-                    "疑似旧列（需人工核对） " +
-                      s.review_candidates.map((x) => x.previous).join("、"),
-                  "空值率 " + s.null_rate,
-                  "基数比 " + s.distinct_rate,
-                  s.month && "年月候选",
-                  s.unique_candidate && "候选唯一键",
-                  s.low_cardinality && "低基数",
-                  s.review_sign && "注意冲销",
-                  s.review_scale && "核对单位",
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-          </p>
-        ))}
+        {Object.keys(summary).length > 0 && (
+          <section
+            aria-label="本页字段格式预览"
+            className="space-y-2 rounded-lg border p-3"
+          >
+            <p className="font-medium">本页字段格式预览</p>
+            <p className="text-muted-foreground text-xs">
+              下列提示来自抽样汇总或全量汇总。格式示例为合成数据，单位需按业务定义核对。
+            </p>
+            <ul className="space-y-1">
+              {Object.entries(summary).map(([key, item]) => (
+                <li key={key} className="text-xs">
+                  <strong>{key}</strong>
+                  {" · "}
+                  {item.restricted
+                    ? (item.note ?? "未披露画像")
+                    : [
+                        item.sample_size != null &&
+                          "统计 " + item.sample_size + " 行",
+                        item.null_rate != null &&
+                          "空值率 " + (item.null_rate * 100).toFixed(0) + "%",
+                        item.distinct_rate != null &&
+                          "基数比 " + item.distinct_rate,
+                        item.month && "年月候选（合成示例：202601）",
+                        !item.month &&
+                          (item.date_rate ?? 0) >= 0.98 &&
+                          "日期候选（合成示例：2026-01-01）",
+                        item.review_scale && "数值量级需核对，画像无法判定单位",
+                        item.unique_candidate && "候选唯一键",
+                        item.low_cardinality && "低基数",
+                        item.review_sign && "注意冲销",
+                        item.review_candidates?.length &&
+                          "疑似旧列（需人工核对） " +
+                            item.review_candidates
+                              .map((candidate) => candidate.previous)
+                              .join("、"),
+                        item.note,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {!selected.length && (
           <p className="text-xs">
-            请先在字段字典或下方勾选本页字段。也可直接填写业务含义和业务定义。
+            勾选下方本页字段后可生成建议，也可以直接填写业务含义和定义。
           </p>
         )}
         {error && (

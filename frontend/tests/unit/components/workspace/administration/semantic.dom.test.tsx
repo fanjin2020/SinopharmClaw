@@ -78,7 +78,7 @@ function setup(override?: Partial<Knowledge>) {
 test("学习建议只能手动采纳，保存草稿不发布", async () => {
   rs.mocked(directoryApi).mockResolvedValue({ revision: 5 });
   setup();
-  fireEvent.click(screen.getByRole("button", { name: "智能学习" }));
+  expect(screen.queryByRole("button", { name: "智能学习" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "采纳 amt" }));
   expect(directoryApi).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "保存草稿" }));
@@ -103,20 +103,20 @@ test("学习建议只能手动采纳，保存草稿不发布", async () => {
   );
 });
 
-test("上线清单定位当前待处理步骤，角色授权入口独立", () => {
+test("数据定义工作区直达关联，角色授权入口独立", () => {
   setup();
-  fireEvent.click(screen.getByRole("button", { name: /核对权限路径/ }));
+  fireEvent.click(screen.getByRole("button", { name: "表关联关系" }));
   expect(
     screen
-      .getByRole("button", { name: /核对权限路径/ })
-      .getAttribute("aria-current"),
-  ).toBe("step");
+      .getByRole("button", { name: "表关联关系" })
+      .getAttribute("aria-pressed"),
+  ).toBe("true");
   expect(screen.getByText(/orders\.cid/)).toBeTruthy();
   expect(
     screen
       .getByRole("link", { name: "前往角色管理复核授权" })
       .getAttribute("href"),
-  ).toBe("/workspace/admin/roles");
+  ).toBe("/workspace/admin/roles?app=a&source=s");
   expect(directoryApi).not.toHaveBeenCalled();
 });
 
@@ -251,7 +251,7 @@ const click = (name: string | RegExp) =>
 const fill = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
-test("字典勾选自动启用表，学习只分析本页选中列，采纳和手工修改在两页可见", async () => {
+test("字典勾选自动启用表，学习只分析本页选中列，在同一张表采纳和手工修改", async () => {
   const suggest = {
     label: "人工成本表",
     fields: {
@@ -273,9 +273,8 @@ test("字典勾选自动启用表，学习只分析本页选中列，采纳和�
   expect(screen.getByLabelText<HTMLInputElement>("启用此表").checked).toBe(
     true,
   );
-  click("智能学习");
-  expect(screen.queryByLabelText("sys 含义")).toBeNull();
-  click("调用模型分析本页");
+  expect(screen.getByLabelText("sys 含义")).toBeTruthy();
+  click("生成本页字段建议");
   await screen.findByText("工资成本");
   expect(directoryApi).toHaveBeenCalledWith(
     "applications/a/sources/s/advice",
@@ -289,7 +288,6 @@ test("字典勾选自动启用表，学习只分析本页选中列，采纳和�
     "工资成本",
   );
   fill("amt 业务定义", "含本月奖金");
-  click("字段字典");
   expect(screen.getByLabelText<HTMLInputElement>("amt 业务定义").value).toBe(
     "含本月奖金",
   );
@@ -320,23 +318,20 @@ test("忽略和恢复字段不删除真实列，未勾选时发布能定位原�
   click("确认并发布");
   expect(screen.getByRole("alert").textContent).toContain("字段字典");
   expect(directoryApi).not.toHaveBeenCalled();
-  click("智能学习");
   click("采纳 amt");
   expect(screen.getByLabelText<HTMLInputElement>("启用 amt").checked).toBe(
     false,
   );
   fill("sys 含义", "核算状态");
-  click("字段字典");
   expect(screen.getByLabelText<HTMLInputElement>("sys 含义").value).toBe(
     "核算状态",
   );
 });
 
-test("智能学习可以移除已加入的指标，保存空清单后不会复活", async () => {
+test("字段审核可以移除已加入的指标，保存空清单后不会复活", async () => {
   rs.mocked(directoryApi).mockResolvedValue({ revision: 6 });
   setup(costDraft());
   fireEvent.click(screen.getByLabelText("启用 amt"));
-  click("智能学习");
   click("加入指标 金额合计");
   expect(screen.getByText("指标中心（1）")).toBeTruthy();
   click("移除指标 金额合计");
@@ -400,9 +395,8 @@ test("超过一页的已选字段切换页面后仍在原批次，只传本页�
   });
   setup(wide);
   click("下一页");
-  click("智能学习");
   expect(screen.queryByLabelText("启用 c1")).toBeNull();
-  click("调用模型分析本页");
+  click("生成本页字段建议");
   await screen.findByText("上月金额");
   expect(directoryApi).toHaveBeenCalledWith(
     expect.stringContaining("/advice"),
@@ -411,7 +405,6 @@ test("超过一页的已选字段切换页面后仍在原批次，只传本页�
     expect.any(AbortSignal),
   );
   click("采纳 c25");
-  click("字段字典");
   expect(screen.getByLabelText<HTMLInputElement>("c25 含义").value).toBe(
     "上月金额",
   );
@@ -419,7 +412,6 @@ test("超过一页的已选字段切换页面后仍在原批次，只传本页�
 
 test("只有物理类型时不能把空建议标成采纳，显示可填写的位置", () => {
   setup(costDraft());
-  click("智能学习");
   expect(screen.queryByRole("button", { name: "采纳 sys" })).toBeNull();
   expect(screen.getByText(/请在下方填写/)).toBeTruthy();
   fill("sys 含义", "核算状态");
@@ -520,7 +512,7 @@ test("只读性能测试先确认，按本页勾选的列请求三轮并说明�
   });
   setup(costDraft());
   fireEvent.click(screen.getByLabelText("启用 amt"));
-  click("智能学习");
+  fireEvent.click(screen.getByText("高级学习操作"));
   click("只读性能测试");
   expect(directoryApi).not.toHaveBeenCalled();
   click("只读性能测试");
@@ -532,4 +524,27 @@ test("只读性能测试先确认，按本页勾选的列请求三轮并说明�
     { table: "cost", revision: 5, columns: ["amt"], repeats: 3, consent: true },
     expect.any(AbortSignal),
   );
+});
+
+test("格式预览使用合成示例且不展示受限字段的统计", async () => {
+  const confirm = rs.spyOn(window, "confirm").mockReturnValue(true);
+  rs.mocked(directoryApi).mockResolvedValueOnce({
+    fields: {
+      amt: { restricted: false, date_rate: 1, null_rate: 0.25 },
+      sys: { restricted: true, note: "敏感列受限", null_rate: 0.91 },
+    },
+  });
+  try {
+    setup(costDraft());
+    fireEvent.click(screen.getByLabelText("启用 amt"));
+    fireEvent.click(screen.getByText("高级学习操作"));
+    click("本页格式预览与画像");
+    await screen.findByRole("region", { name: "本页字段格式预览" });
+    expect(screen.getByText(/合成示例：2026-01-01/)).toBeTruthy();
+    expect(screen.getByText(/空值率 25%/)).toBeTruthy();
+    expect(screen.getByText(/敏感列受限/)).toBeTruthy();
+    expect(screen.queryByText(/91%/)).toBeNull();
+  } finally {
+    confirm.mockRestore();
+  }
 });

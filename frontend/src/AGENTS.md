@@ -281,7 +281,7 @@ remain usable when a provider fails or times out.
 
 「浏览并选表」共用一个弹窗。`database-browser.tsx` 按模式保存本次临时勾选，按来源版本提交当前模式。`database-object-list.tsx` 只处理搜索、过滤、分页和勾选。保持 `/browse` 只读，只有点「保存选择」才调用 `/selection`。选表与字段审核分别使用每页 32 个对象和每页 24 个字段。
 
-在 `components/workspace/administration/applications/knowledge-editor.tsx` 保持一份数据源草稿。字段勾选、忽略、采纳及指标依赖检查共用 `core/organization/knowledge-review.ts`。模型分析传本页勾选的列名，不依赖扫描顺序或单独分页。操作标记和当前表只随草稿保存。未采纳的建议、学习说明和试算值留在本次编辑。调整保存或发布协议时同步检查 `tests/unit/components/workspace/administration/semantic.dom.test.tsx`、`backend/tests/test_learning_workflow.py` 及公开的训练与验收手册。
+在 `components/workspace/administration/applications/knowledge-editor.tsx` 保持一份数据源草稿。统一「字段审核」页中的勾选、忽略、采纳及指标依赖检查共用 `core/organization/knowledge-review.ts`。模型分析传本页勾选的列名，不依赖扫描顺序或单独分页。操作标记和当前表只随草稿保存。未采纳的建议、学习说明和试算值留在本次编辑。调整保存或发布协议时同步检查 `tests/unit/components/workspace/administration/semantic.dom.test.tsx`、`backend/tests/test_learning_workflow.py` 及公开的训练与验收手册。
 
 ### 2026-12-18 数据学习与技能交付
 

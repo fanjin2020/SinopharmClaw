@@ -8,6 +8,7 @@ import {
   within,
   waitFor,
 } from "@testing-library/react";
+import { useState } from "react";
 
 import { Sources } from "@/components/workspace/administration/applications/sources";
 import { ManagedAgentTree } from "@/components/workspace/administration/managed-agent-tree";
@@ -131,7 +132,7 @@ test("公司用量下钻使用公司主键", () => {
   });
 });
 
-test("每条数据库连接都有相同操作，授权和草稿分别控制可用状态", () => {
+test("主操作随连接进度变化，未授权的连接不能验证、选表或管理字段", () => {
   const source = {
     id: "external",
     kind: "database" as const,
@@ -177,6 +178,9 @@ test("每条数据库连接都有相同操作，授权和草稿分别控制可�
   );
   const external = within(screen.getByRole("article", { name: "人力数据" }));
   const local = within(screen.getByRole("article", { name: "内置连接" }));
+  fireEvent.click(external.getByText("更多操作"));
+  fireEvent.click(local.getByText("更多操作"));
+  expect(local.getByRole("button", { name: "维护数据" })).toBeTruthy();
   for (const name of [
     "验证连接",
     "浏览并选表",
@@ -193,7 +197,7 @@ test("每条数据库连接都有相同操作，授权和草稿分别控制可�
       local.getByRole<HTMLButtonElement>("button", { name }).disabled,
     ).toBe(false);
   }
-  fireEvent.click(external.getByText("去授权"));
+  fireEvent.click(external.getByRole("button", { name: "批准访问" }));
   const dialog = within(screen.getByRole("dialog"));
   expect(dialog.getByText(/db.test/)).toBeTruthy();
   expect(dialog.getByRole("button", { name: "批准访问" })).toBeTruthy();
@@ -251,6 +255,8 @@ test("目录提示失效表名，支持搜索、筛选全选和按版本保存",
   );
   expect(screen.queryByRole("button", { name: "选择业务表" })).toBeNull();
   expect(screen.queryByRole("button", { name: "浏览数据库" })).toBeNull();
+  const browse = screen.queryByRole("button", { name: "浏览并选表" });
+  if (!browse) fireEvent.click(screen.getByText("更多操作"));
   fireEvent.click(screen.getByRole("button", { name: "浏览并选表" }));
   const dialog = within(screen.getByRole("dialog"));
   expect(await dialog.findByText(/「hr」/)).toBeTruthy();
@@ -307,6 +313,8 @@ function openCatalog(hasDraft = false) {
       refresh={refresh}
     />,
   );
+  const browse = screen.queryByRole("button", { name: "浏览并选表" });
+  if (!browse) fireEvent.click(screen.getByText("更多操作"));
   fireEvent.click(screen.getByRole("button", { name: "浏览并选表" }));
   return { dialog: within(screen.getByRole("dialog")), refresh };
 }
@@ -543,4 +551,92 @@ test("指标深链接只读取当前应用已有字典的来源，来源移除�
     "数据源或字典已不可用",
   );
   expect(directoryApi).not.toHaveBeenCalled();
+});
+
+test("新外部连接先批准目标地址，再验证，验证成功后才进入选表", async () => {
+  const source = {
+    id: "new",
+    kind: "database" as const,
+    name: "待接入",
+    connection: "postgresql",
+    host: "data.example.test",
+    port: 5432,
+    enabled: true,
+    revision: 1,
+    has_secret: true,
+    has_draft: false,
+    published: false,
+    keywords: [],
+  };
+  const secretTarget = {
+    host: "other.example.test",
+    port: 5432,
+    revision: 1,
+    enabled: true,
+    active: true,
+    blocked: false,
+  };
+  const target = {
+    host: source.host,
+    port: source.port,
+    revision: 0,
+    enabled: false,
+    active: false,
+    blocked: false,
+  };
+  const checked = {
+    ok: true,
+    checked_at: "2026-12-22T01:00:00Z",
+    message: "连接成功",
+  };
+  rs.mocked(directoryApi).mockReset();
+  rs.mocked(directoryApi)
+    .mockResolvedValueOnce({})
+    .mockResolvedValueOnce(checked);
+  const consent = rs.spyOn(window, "confirm").mockReturnValue(true);
+
+  function Fixture() {
+    const [phase, advance] = useState(0);
+    const record = phase > 1 ? { ...source, last_check: checked } : source;
+    return (
+      <Sources
+        app={{
+          ...app,
+          sources: [record],
+          database_targets: [
+            { ...target, active: phase > 0, enabled: phase > 0 },
+            secretTarget,
+          ],
+        }}
+        refresh={async () => {
+          advance((value) => value + 1);
+        }}
+      />
+    );
+  }
+
+  renderSources(<Fixture />);
+  fireEvent.click(screen.getByRole("button", { name: "批准访问" }));
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.queryByText(/other.example.test/)).toBeNull();
+  fireEvent.click(dialog.getByRole("button", { name: "批准访问" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(directoryApi).toHaveBeenCalledTimes(1);
+  expect(directoryApi).toHaveBeenCalledWith(
+    "applications/hr/database-targets",
+    "PUT",
+    { host: target.host, port: target.port, revision: 0, enabled: true },
+  );
+  fireEvent.click(screen.getByRole("button", { name: "验证连接" }));
+  await screen.findByRole("button", { name: "浏览并选表" });
+  expect(directoryApi).toHaveBeenNthCalledWith(
+    2,
+    "applications/hr/sources/new/verify",
+    "POST",
+  );
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: "浏览并选表" })
+      .disabled,
+  ).toBe(false);
+  consent.mockRestore();
 });

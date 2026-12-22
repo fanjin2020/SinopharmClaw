@@ -1918,6 +1918,7 @@ export const zhCN: Translations = {
       metricsAndJoint: "指标与联合分析",
       qualityCases: "质量用例",
       systemConnections: "系统连接",
+      glossary: "企业术语库",
       studio: "业务技能工坊",
       studioDesk: "工坊管理",
       operations: "运维与审计",

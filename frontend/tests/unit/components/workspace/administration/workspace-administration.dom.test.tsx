@@ -17,6 +17,7 @@ import {
 import { WorkspaceSurface } from "@/app/workspace/workspace-surface";
 import { AccountProfile } from "@/components/workspace/account/account-profile";
 import { AdministrationLayout } from "@/components/workspace/administration/administration-layout";
+import { ApplicationSteps } from "@/components/workspace/administration/applications/application-steps";
 import { TreeLayout } from "@/components/workspace/administration/tree-layout";
 import { getSettingsDialogSnapshot } from "@/components/workspace/settings/settings-dialog-store";
 import { WorkspaceSettingsDeepLink } from "@/components/workspace/workspace-settings-deep-link";
@@ -123,7 +124,7 @@ test("系统管理员看到五组横向导航，只显示当前模块的二级�
   expect(screen.getByText("Administration content")).toBeTruthy();
 });
 
-test("应用指标视图的页签高亮正确，切换模块保持应用但不沿用其他来源", () => {
+test("兼容旧联合分析地址，并在应用区提供企业术语库", () => {
   rs.mocked(usePathname).mockReturnValue(ADMIN_PAGES.applications);
   rs.mocked(useSearchParams).mockReturnValue(
     new ReadonlyURLSearchParams(
@@ -131,16 +132,62 @@ test("应用指标视图的页签高亮正确，切换模块保持应用但不�
     ),
   );
   render(<AdministrationLayout>Joint analysis</AdministrationLayout>);
-  const active = screen.getByRole("link", { name: nav.metricsAndJoint });
+  const active = screen.getByRole("link", { name: nav.applicationOverview });
+  expect(screen.getByRole("link", { name: nav.glossary }).getAttribute("href")).toBe(ADMIN_PAGES.glossary);
   expect(active.getAttribute("aria-current")).toBe("page");
+  expect(screen.queryByRole("link", { name: nav.metricsAndJoint })).toBeNull();
   expect(active.getAttribute("href")).toBe(
-    ADMIN_PAGES.applications + "?app=hr&view=metrics",
+    ADMIN_PAGES.applications + "?app=hr",
   );
   expect(
     screen.getByRole("link", { name: nav.studio }).getAttribute("href"),
   ).toBe(ADMIN_PAGES.studio + "?app=hr");
 });
 
+test("四个步骤始终可直接维护，未保存应用只允许配置基础信息", () => {
+  const select = rs.fn();
+  const app = {
+    id: "hr",
+    name: "人力资源",
+    description: "",
+    keywords: [],
+    revision: 2,
+    enabled: true,
+    agents: {},
+    user_ids: [],
+    company_ids: [],
+    sources: [],
+  };
+  const page = render(
+    <ApplicationSteps
+      app={app}
+      active="knowledge"
+      busy={false}
+      select={select}
+    />,
+  );
+  const step = screen.getByRole("navigation", { name: "应用配置步骤" });
+  expect(step.querySelectorAll("button")).toHaveLength(4);
+  expect(
+    screen
+      .getByRole("button", { name: /字段与指标/ })
+      .getAttribute("aria-current"),
+  ).toBe("step");
+  fireEvent.click(screen.getByRole("button", { name: /质量验收/ }));
+  expect(select).toHaveBeenCalledWith("quality");
+  page.rerender(
+    <ApplicationSteps
+      app={{ ...app, id: "" }}
+      active="overview"
+      busy={false}
+      select={select}
+    />,
+  );
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: /数据连接与选表/ })
+      .disabled,
+  ).toBe(true);
+});
 test("切入后台不挂载工作台组件，返回时还原会话路径与侧栏偏好", () => {
   const path = "/workspace/agents/hr/chats/conversation-7";
   rs.mocked(usePathname).mockReturnValue(path);
@@ -190,6 +237,9 @@ test("分级管理员只挂载用户、智能体和用量页面，不能通过�
   rs.mocked(usePathname).mockReturnValue(ADMIN_PAGES.employees);
   view.rerender(<AdministrationLayout>Employee data</AdministrationLayout>);
   expect(screen.queryByText("Employee data")).toBeNull();
+  rs.mocked(usePathname).mockReturnValue(ADMIN_PAGES.glossary);
+  view.rerender(<AdministrationLayout>Glossary data</AdministrationLayout>);
+  expect(screen.queryByText("Glossary data")).toBeNull();
   expect(
     screen.queryByRole("link", {
       name: enUS.administration.organization.title,

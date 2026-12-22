@@ -19,6 +19,7 @@ export const ADMIN_PAGES = {
   context: "/workspace/admin/context",
   routing: "/workspace/admin/routing",
   systemSources: "/workspace/admin/system-connections",
+  glossary: "/workspace/admin/glossary",
   studio: "/workspace/admin/studio",
   runtime: "/workspace/admin/runtime",
 } as const;

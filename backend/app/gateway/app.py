@@ -1291,8 +1291,20 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
     app.include_router(database_sources.router)
     app.include_router(skill_studio.router)
     app.include_router(applications.router)
-    from app.gateway.routers import application_intelligence
+    from app.gateway.routers import (
+        application_dictionary,
+        application_glossary,
+        application_intelligence,
+        application_lineage,
+        application_mapping,
+        application_metric_preview,
+    )
 
+    app.include_router(application_dictionary.router)
+    app.include_router(application_glossary.router)
+    app.include_router(application_lineage.router)
+    app.include_router(application_mapping.router)
+    app.include_router(application_metric_preview.router)
     app.include_router(application_intelligence.router)
     app.include_router(application_intelligence.personal)
     from app.gateway.routers import intelligent_dispatch

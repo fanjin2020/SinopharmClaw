@@ -15,6 +15,7 @@ from app.gateway.applications import federation, planner, service
 from app.gateway.applications.contracts import Strict
 from app.gateway.data_sources import database
 from app.gateway.organization.controls import audit
+from app.gateway.organization.result_scope import digest
 from deerflow.persistence.applications import app_sources, applications, member_apps
 from deerflow.persistence.intelligence import cases, joint_rules, terms
 from deerflow.persistence.intelligence import observations as events
@@ -173,6 +174,33 @@ async def add_case(uid, aid, body):
     return {"id": key}
 
 
+async def case_basis(db, aid):
+    """只记录线上口径的摘要。编辑草稿不会把已验收的用例标旧。"""
+    rule_rows = await db.execute(
+        sa.select(joint_rules.c.id, joint_rules.c.published)
+        .where(joint_rules.c.app_id == aid, joint_rules.c.published.is_not(None))
+        .order_by(joint_rules.c.id)
+    )
+    rules = [(key, rule) for key, rule in rule_rows if rule]
+    dependencies = {sid for _, rule in rules for sid in rule.get("snapshots", {})}
+    query = (
+        sa.select(app_sources)
+        .join(applications, applications.c.id == app_sources.c.app_id)
+        .where(
+            sa.or_(app_sources.c.app_id == aid, app_sources.c.id.in_(dependencies)),
+            applications.c.enabled.is_(True),
+            app_sources.c.enabled.is_(True),
+            app_sources.c.published.is_not(None),
+        )
+        .order_by(app_sources.c.id)
+    )
+    sources = [
+        federation.published_stamp(row) for row in (await db.execute(query)).mappings()
+        if row["kind"] != "web" and row["published"]
+    ]
+    return digest([sources, rules])
+
+
 async def run_case(uid, aid, key, *, persist=True):
     from app.gateway.applications.runtime import dispatch
 
@@ -181,6 +209,7 @@ async def run_case(uid, aid, key, *, persist=True):
         row = (await db.execute(sa.select(cases).where(where))).mappings().first()
         if not row or not await db.scalar(member_apps(uid).where(applications.c.id == aid)):
             raise HTTPException(404, "没有可执行的用例")
+        basis = await case_basis(db, aid) if persist else None
     measured = {}
     response = await dispatch(uid, aid, row["question"], "data", measurement=measured) or {}
     code = diagnose(response)
@@ -198,7 +227,7 @@ async def run_case(uid, aid, key, *, persist=True):
     if not persist:
         return result
     async with database.require_session_factory().begin() as db:
-        await db.execute(cases.update().where(where).values(last_result=result))
+        await db.execute(cases.update().where(where).values(last_result={**result, "basis": basis}))
         await audit(db, "运行标准问答用例", key, 应用=aid, 通过=passed)
     return result
 
@@ -218,5 +247,16 @@ async def dashboard(uid, aid):
         words = [{**t, "active": metrics.get(t["source_id"]) == t["signature"]} for t in (await db.execute(sa.select(terms).where(terms.c.app_id == aid))).mappings()]
         checks = []
         if await db.scalar(member_apps(uid).where(applications.c.id == aid)):
-            checks = (await db.execute(sa.select(cases).where(cases.c.owner == uid, cases.c.app_id == aid).order_by(cases.c.created_at.desc()))).mappings().all()
+            owned = (
+                await db.execute(sa.select(cases).where(cases.c.owner == uid, cases.c.app_id == aid).order_by(cases.c.created_at.desc()))
+            ).mappings().all()
+            basis = await case_basis(db, aid) if any(case["last_result"] for case in owned) else None
+            for case in owned:
+                item = dict(case)
+                if item["last_result"]:
+                    result = dict(item["last_result"])
+                    # 兼容历史结果。没有口径摘要的用例先复测一次。
+                    result["stale"] = result.pop("basis", None) != basis
+                    item["last_result"] = result
+                checks.append(item)
         return dict(stats=stats, feedback=votes, pending=pending, terms=words, cases=checks)

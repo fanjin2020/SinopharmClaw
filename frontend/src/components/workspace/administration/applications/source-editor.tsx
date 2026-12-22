@@ -175,7 +175,18 @@ export function SourceEditor({
         stamp ? { ...record, impact_stamp: stamp } : record,
       );
       let note = "已保存数据源";
-      if (kind === "database" && record.enabled && saved?.id) {
+      const mayVerify =
+        !own ||
+        app.database_targets?.some(
+          (target) =>
+            target.active &&
+            target.host === record.host &&
+            target.port === record.port,
+        );
+      if (kind === "database" && own && !mayVerify) {
+        note = "连接已保存，请在该连接下批准访问地址。";
+      }
+      if (kind === "database" && record.enabled && saved?.id && mayVerify) {
         try {
           const checked = await directoryApi<{ message: string }>(
             "applications/" + app.id + "/sources/" + saved.id + "/verify",
@@ -220,7 +231,7 @@ export function SourceEditor({
             {kinds[kind]}
           </DialogTitle>
           <DialogDescription>
-            {app.name} · 连接负责取数，账号和业务权限在用户权限管理中维护。
+            {app.name} · 应用成员和字段权限在「组织与账号」维护。
           </DialogDescription>
         </DialogHeader>
         <form className="space-y-4 text-sm" onSubmit={save}>
@@ -269,7 +280,7 @@ export function SourceEditor({
               <>
                 <p className="bg-muted/50 text-muted-foreground col-span-full rounded-lg p-3 text-xs leading-5">
                   {own
-                    ? "保存后在“数据源访问授权”中确认地址，验证连接，再点「浏览并选表」勾选业务表或视图。更换实例、库或模式需要重新选表。"
+                    ? "保存后回到连接卡片，按提示批准地址、验证和选表。更换实例、库或模式需要重新选表。"
                     : "已登记的连接只显示获准的业务对象。保存后可在「浏览并选表」中调整。"}
                 </p>
                 {own && (
@@ -392,7 +403,7 @@ export function SourceEditor({
               取消
             </Button>
             <Button type="submit" disabled={pending}>
-              {kind === "database" ? "保存并验证" : "保存连接"}
+              保存连接
             </Button>
           </div>
         </form>

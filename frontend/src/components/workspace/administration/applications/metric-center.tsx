@@ -124,6 +124,11 @@ export function MetricCenter({
     });
     reset();
   }
+  const [numerator, setNumerator] = useState("");
+  const [denominator, setDenominator] = useState("");
+  const referenceNames = items
+    .filter((_, index) => index !== editing)
+    .map((item) => item.name);
   const conditions = form.filters ?? [];
   return (
     <section className="grid gap-4 text-sm xl:grid-cols-[minmax(260px,2fr)_3fr]">
@@ -281,6 +286,57 @@ export function MetricCenter({
         </div>
         {composite ? (
           <div className="space-y-2">
+            <details className="space-y-2 rounded-lg border p-3">
+              <summary className="cursor-pointer">占比模板</summary>
+              <p className="text-muted-foreground text-xs">
+                选择同一业务期间、统计范围和计量单位的分子与分母。
+              </p>
+              <div className="flex flex-wrap items-end gap-2">
+                {(
+                  [
+                    ["分子指标", numerator, setNumerator],
+                    ["分母指标", denominator, setDenominator],
+                  ] as const
+                ).map(([label, value, change]) => (
+                  <label key={label}>
+                    {label}
+                    <select
+                      className={style}
+                      value={value}
+                      onChange={(event) => change(event.target.value)}
+                    >
+                      <option value="">选择指标</option>
+                      {referenceNames.map((name) => (
+                        <option key={name}>{name}</option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={
+                    !referenceNames.includes(numerator) ||
+                    !referenceNames.includes(denominator) ||
+                    numerator === denominator
+                  }
+                  onClick={() => {
+                    if (
+                      form.formula?.trim() &&
+                      !window.confirm("用占比模板替换当前公式？")
+                    )
+                      return;
+                    patch({
+                      formula: "[" + numerator + "]/[" + denominator + "]*100",
+                      unit: "%",
+                    });
+                  }}
+                >
+                  使用占比公式
+                </Button>
+              </div>
+            </details>
             <label>
               计算公式
               <textarea

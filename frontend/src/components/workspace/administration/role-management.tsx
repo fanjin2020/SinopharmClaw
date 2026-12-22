@@ -35,7 +35,9 @@ export function RoleManagement() {
   const viewer = user?.id ?? "";
   const { data, error, isLoading } = useRoleSummary(viewer);
   const client = useQueryClient();
-  const requestedApp = useSearchParams()?.get("app") ?? "";
+  const location = useSearchParams();
+  const requestedApp = location?.get("app") ?? "";
+  const requestedSource = location?.get("source") ?? "";
   const [selection, setFilter] = useState<string>();
   const filter = selection ?? requestedApp;
   const knownApp =
@@ -131,6 +133,11 @@ export function RoleManagement() {
       )}
       {data && !knownApp && (
         <p role="alert">链接指定的应用不可用，请重新选择。</p>
+      )}
+      {knownApp && filter && filter === requestedApp && requestedSource && (
+        <p role="status" className="rounded-lg border p-3 text-sm">
+          已发布口径仍需角色授权。选择要复核的角色，字段页将定位发布来源。
+        </p>
       )}
       {error && <p role="alert">角色加载失败</p>}
       {isLoading && <p>正在加载…</p>}
@@ -284,6 +291,12 @@ export function RoleManagement() {
                   </div>
                 ) : options.data ? (
                   <RoleOptions
+                    key={role.id + "/" + role.app_id}
+                    focusSource={
+                      role.app_id === requestedApp && filter === requestedApp
+                        ? requestedSource
+                        : undefined
+                    }
                     resources={options.data}
                     role={role}
                     onChange={setRole}

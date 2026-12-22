@@ -184,3 +184,47 @@ test("普通聊天回答没有诊断编号时不显示反馈入口", () => {
   render(<AnalysisFeedback context={{ metric: "无来源" }} />);
   expect(screen.queryByText("问答反馈")).toBeNull();
 });
+
+test("旧口径通过的用例不会计入当前验收摘要", () => {
+  const run = rs.fn(async () => true);
+  render(
+    <QualityPanel
+      catalog={{ sources: [], roles: [], rules: [] }}
+      busy={false}
+      run={run}
+      data={{
+        stats: [],
+        pending: [],
+        terms: [],
+        cases: [
+          {
+            id: "numeric",
+            question: "202601 人数",
+            expected: "12",
+            tolerance: "0",
+            last_result: {
+              passed: true,
+              stale: true,
+              outcome: "ok",
+              at: "2026-12-20T01:00:00Z",
+            },
+          },
+          {
+            id: "clarify",
+            question: "人数",
+            expected: "澄清",
+            tolerance: "0",
+            last_result: {
+              passed: true,
+              stale: false,
+              outcome: "condition",
+              at: "2026-12-21T01:00:00Z",
+            },
+          },
+        ],
+      }}
+    />,
+  );
+  expect(screen.getByText(/当前口径通过 1 条 · 待复测 1 条/)).toBeTruthy();
+  expect(screen.getByText(/待复测 · 来源或指标口径已变更/)).toBeTruthy();
+});

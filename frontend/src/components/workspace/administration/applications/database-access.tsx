@@ -20,10 +20,18 @@ import { directoryApi } from "@/core/organization/directory";
 export function DatabaseAccess({
   app,
   refresh,
+  target,
   close,
-}: EditorProps & { close: () => void }) {
+}: EditorProps & {
+  target?: { host: string; port: number };
+  close: () => void;
+}) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const targets = (app.database_targets ?? []).filter(
+    (entry) =>
+      !target || (entry.host === target.host && entry.port === target.port),
+  );
   async function update(target: DatabaseTarget) {
     const { host, port, revision, enabled } = target;
     if (
@@ -49,6 +57,7 @@ export function DatabaseAccess({
       );
       await refresh();
       toast.success(enabled ? "已停用该地址" : "已批准该地址，请验证连接");
+      if (target && !enabled) close();
     } catch (e) {
       setError(e instanceof Error ? e.message : "授权更新失败");
     } finally {
@@ -73,12 +82,12 @@ export function DatabaseAccess({
             只控制本应用能连接的服务器和端口。数据可见范围仍由部门、业务角色和字段授权决定。
           </DialogDescription>
         </DialogHeader>
-        {!app.database_targets?.length && (
+        {!targets.length && (
           <p className="text-muted-foreground text-sm">
             请先保存外部数据库连接。内置库无需批准地址。
           </p>
         )}
-        {app.database_targets?.map((target) => {
+        {targets.map((target) => {
           const related = app.sources.filter(
             (s) =>
               s.kind === "database" &&

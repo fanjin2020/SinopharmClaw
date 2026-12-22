@@ -55,17 +55,30 @@ export function DatabaseRow({
   const restricted = !!engine && !target?.active;
   const checks = source.last_check;
   const selected = source.selected_count ?? source.tables?.length ?? 0;
-  const ready = !restricted && (!engine || !!selected);
+  // 旧连接可能已有选表或发布记录但没有最近验证记录，仍允许复查目录。
+  const verified = checks?.ok ?? (!!selected || source.has_draft);
+  const canBrowse = source.enabled && !restricted && verified;
+  const ready = canBrowse && (!engine || !!selected);
   const hasDraft = source.has_draft;
-  const hint = restricted
-    ? target?.blocked
-      ? "超出部署清单，请联系部署管理员核对服务器和端口。"
-      : "请先在数据源访问授权中批准此地址。"
-    : !ready
-      ? "请点「浏览并选表」，勾选业务表或视图并保存。"
-      : !hasDraft
-        ? "先执行全量学习，完成后可增量学习和管理字段、关联、指标。"
-        : "";
+  const next = !source.enabled
+    ? { label: "编辑并启用", run: edit }
+    : restricted
+      ? target?.blocked || !target
+        ? undefined
+        : { label: "批准访问", run: authorize }
+      : !verified
+        ? { label: "验证连接", run: () => void run("verify") }
+        : !ready
+          ? { label: "浏览并选表", run: () => setBrowserOpen(true) }
+          : hasDraft
+            ? { label: "维护数据", run: () => void run("fields") }
+            : { label: "准备字典", run: () => void run("full") };
+  const hint =
+    restricted && (target?.blocked || !target)
+      ? target?.blocked
+        ? "超出部署清单，请联系部署管理员核对服务器和端口。"
+        : "未加载此地址的审批状态，请刷新连接列表。"
+      : "";
   async function run(action: Operation) {
     setBusy(action);
     setError("");
@@ -197,26 +210,11 @@ export function DatabaseRow({
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {!restricted &&
-          (hasDraft ? (
-            <Button
-              size="sm"
-              disabled={!!busy}
-              onClick={() => void run("fields")}
-            >
-              维护数据
-            </Button>
-          ) : (
-            ready && (
-              <Button
-                size="sm"
-                disabled={!!busy}
-                onClick={() => void run("full")}
-              >
-                准备字典
-              </Button>
-            )
-          ))}
+        {next && (
+          <Button size="sm" disabled={!!busy} onClick={next.run}>
+            {next.label}
+          </Button>
+        )}
         {source.published && (
           <Button variant="outline" size="sm" asChild>
             <Link
@@ -229,27 +227,30 @@ export function DatabaseRow({
             </Link>
           </Button>
         )}
-        <div className="flex flex-wrap gap-1.5">
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={!!busy || restricted}
-            onClick={() => void run("verify")}
-          >
-            验证连接
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={!!busy || restricted}
-            onClick={() => setBrowserOpen(true)}
-          >
-            浏览并选表
-          </Button>
-        </div>
         <details className="flex-auto">
           <summary className="cursor-pointer py-1.5 text-sm">更多操作</summary>
           <div className="mt-2 flex flex-wrap gap-2 rounded-lg border p-2">
+            {next?.label !== "验证连接" && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!!busy || restricted || !source.enabled}
+                onClick={() => void run("verify")}
+              >
+                验证连接
+              </Button>
+            )}
+            {next?.label !== "浏览并选表" && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!!busy || !canBrowse}
+                onClick={() => setBrowserOpen(true)}
+              >
+                浏览并选表
+              </Button>
+            )}
+
             <div className="flex flex-wrap gap-1.5">
               <Button
                 size="sm"
@@ -274,7 +275,7 @@ export function DatabaseRow({
                   key={tab}
                   size="sm"
                   variant="ghost"
-                  disabled={!!busy || !hasDraft}
+                  disabled={!!busy || restricted || !hasDraft}
                   onClick={() => void run(tab)}
                 >
                   {labels[tab]}
@@ -308,19 +309,7 @@ export function DatabaseRow({
           正在处理…
         </p>
       ) : (
-        hint && (
-          <p className="text-muted-foreground text-xs">
-            {hint}
-            {restricted && !target?.blocked && (
-              <button
-                className="text-foreground ml-2 underline underline-offset-4"
-                onClick={authorize}
-              >
-                去授权
-              </button>
-            )}
-          </p>
-        )
+        hint && <p className="text-muted-foreground text-xs">{hint}</p>
       )}
       {!busy && (error || (!checks?.ok && checks?.message)) && (
         <p role="alert" className="text-destructive break-words">

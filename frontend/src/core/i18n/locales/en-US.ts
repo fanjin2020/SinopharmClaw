@@ -2028,6 +2028,7 @@ export const enUS: Translations = {
       metricsAndJoint: "Metrics & Joint Analysis",
       qualityCases: "Quality Cases",
       systemConnections: "System Connections",
+      glossary: "Enterprise Glossary",
       studio: "Business Skill Studio",
       studioDesk: "Studio Management",
       operations: "Operations & Audit",

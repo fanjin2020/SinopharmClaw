@@ -113,8 +113,57 @@ export function QualityPanel({
 }: DeskProps & { data: Quality }) {
   const { stats, pending, terms, cases } = data;
   const tried = cases.filter((c) => c.last_result);
+  const current = tried.filter((c) => !c.last_result?.stale);
+  const passed = current.filter((c) => c.last_result?.passed);
+  const last = tried.reduce((latest, useCase) => {
+    const at = useCase.last_result?.at ?? "";
+    return at > latest ? at : latest;
+  }, "");
+  const coverage = [
+    {
+      label: "数字对账",
+      matches: (expected: string) => /^-?\d/.test(expected),
+    },
+    {
+      label: "缺条件需澄清",
+      matches: (expected: string) => expected === "澄清",
+    },
+    {
+      label: "越权请求拒绝",
+      matches: (expected: string) => expected === "拒绝",
+    },
+  ];
   return (
     <div className="space-y-4">
+      <section className={box} aria-label="验收摘要">
+        <h3 className="font-semibold">验收摘要</h3>
+        <p className="text-muted-foreground text-sm">
+          当前口径通过 {passed.length} 条 · 待复测{" "}
+          {tried.length - current.length} 条
+          {last ? " · 最近复测 " + new Date(last).toLocaleString() : ""}
+        </p>
+        <ul className="grid gap-2 sm:grid-cols-3">
+          {coverage.map(({ label, matches }) => {
+            const relevant = cases.filter((entry) => matches(entry.expected));
+            const valid = passed.filter((entry) =>
+              matches(entry.expected),
+            ).length;
+            return (
+              <li key={label} className="rounded-lg border p-2">
+                <strong className="block text-sm">{label}</strong>
+                <span className="text-muted-foreground text-xs">
+                  {relevant.length
+                    ? "当前口径通过 " + valid + " / " + relevant.length + " 条"
+                    : "尚未添加用例"}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="text-muted-foreground text-xs">
+          结果对应复测账号的实时权限。请分别用授权账号和受限账号验收，角色或部门范围有调整时重新复测。
+        </p>
+      </section>
       <section className={box}>
         <h3 className="font-semibold">
           近 30 天问答诊断 · {stats.reduce((n, s) => n + s.count, 0)} 次
@@ -190,8 +239,8 @@ export function QualityPanel({
       </section>
       <section className={box}>
         <h3 className="font-semibold">
-          我的质量用例 · 已测 {tried.length} / {cases.length}，通过{" "}
-          {tried.filter((c) => c.last_result?.passed).length}
+          我的质量用例 · 当前口径已测 {current.length} / {cases.length}，通过{" "}
+          {passed.length}
         </h3>
         <p className="text-muted-foreground text-xs">
           手动复测时按您当前的授权实时取数。请使用脱敏问题。数字仅用于单一结果，按绝对误差比对。
@@ -251,13 +300,17 @@ export function QualityPanel({
               {c.last_result ? (
                 <p
                   className={
-                    c.last_result.passed
+                    c.last_result.passed && !c.last_result.stale
                       ? "text-muted-foreground"
                       : "text-destructive"
                   }
                 >
-                  {c.last_result.passed ? "通过" : "未通过"} ·{" "}
-                  {labels[c.last_result.outcome]} ·{" "}
+                  {c.last_result.stale
+                    ? "待复测 · 来源或指标口径已变更，或历史结果缺少版本记录"
+                    : c.last_result.passed
+                      ? "通过"
+                      : "未通过"}{" "}
+                  · {labels[c.last_result.outcome]} ·{" "}
                   {new Date(c.last_result.at).toLocaleString()}
                 </p>
               ) : (

@@ -6,7 +6,12 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ADMIN_PAGES } from "@/core/auth/workspace-administration";
 import { useI18n } from "@/core/i18n/hooks";
+import {
+  withAdminScope,
+  type DictionarySection,
+} from "@/core/organization/admin-links";
 import {
   sourcePath,
   knowledgePayload,
@@ -24,15 +29,19 @@ import {
   REVIEW_PAGE_SIZE,
 } from "@/core/organization/knowledge-review";
 
+import { DictionaryExchange } from "./dictionary-exchange";
 import { FieldReview } from "./field-review";
+import { GlossaryReference } from "./glossary-reference";
 import { describeImpact, type Impact } from "./impact";
 import { LearningReview, type ReviewNotes } from "./learning-review";
+import { MappingReview } from "./mapping-review";
 import { MetricCenter } from "./metric-center";
 import { RelationEditor } from "./relation-editor";
 import { RuleCheck } from "./rule-check";
+import { SourceLineage } from "./source-lineage";
 
 const style = "bg-background w-full min-w-0 rounded-md border p-2 text-sm";
-type Tab = "fields" | "learning" | "relations" | "metrics" | "check";
+type Tab = DictionarySection;
 type Filter = "all" | "enabled" | "ignored" | "review";
 
 export function KnowledgeEditor({
@@ -46,6 +55,7 @@ export function KnowledgeEditor({
   onPublished,
   initialTab,
   onDirtyChange,
+  onWorkingChange,
 }: EditorProps & {
   source: Source;
   initial: Knowledge;
@@ -53,8 +63,9 @@ export function KnowledgeEditor({
   startOnMetrics?: boolean;
   initialMetric?: string;
   onPublished?: () => void;
-  initialTab?: "fields" | "relations" | "metrics";
+  initialTab?: DictionarySection;
   onDirtyChange?: (dirty: boolean) => void;
+  onWorkingChange?: (working: boolean) => void;
 }) {
   const { t } = useI18n();
   const [draft, setDraft] = useState(initial);
@@ -64,9 +75,12 @@ export function KnowledgeEditor({
       : (Object.keys(initial.tables ?? {})[0] ?? ""),
   );
   const [tab, setTab] = useState<Tab>(
-    initialTab ?? (startOnMetrics ? "metrics" : "fields"),
+    source.kind === "api" && initialTab === "relations"
+      ? "fields"
+      : (initialTab ?? (startOnMetrics ? "metrics" : "fields")),
   );
   const [term, search] = useState("");
+  const [glossaryOpen, setGlossaryOpen] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
   const [page, go] = useState(0);
   const [pending, setPending] = useState(false);
@@ -79,6 +93,11 @@ export function KnowledgeEditor({
   const [batch, setBatch] = useState<AbortController | null>(null);
   useEffect(() => () => batch?.abort(), [batch]);
   const [comparison, setComparison] = useState("");
+  const working = pending || !!batch;
+  useEffect(() => {
+    onWorkingChange?.(working);
+    return () => onWorkingChange?.(false);
+  }, [working, onWorkingChange]);
   const unsaved = dirty || metricDirty || pending || !!batch;
   useEffect(() => {
     onDirtyChange?.(unsaved);
@@ -110,7 +129,6 @@ export function KnowledgeEditor({
   const review = fields
     .filter(([key, f]) => f.enabled && !decision(draft, table, key))
     .map(([key]) => key);
-  const chosenOnly = tab === "learning" && filter === "enabled";
   const list = fields.filter(([key, f]) => {
     const excluded = decision(draft, table, key) === "ignored";
     if (filter === "ignored" ? !excluded : excluded) return false;
@@ -165,41 +183,29 @@ export function KnowledgeEditor({
         Object.values(entry.fields).filter((field) => field.enabled).length,
       0,
     );
-  const workflow: { tab: Tab; title: string; detail: string }[] = [
+  const sections: { tab: Tab; title: string; detail: string }[] = [
     {
       tab: "fields",
-      title: "核对业务字段",
-      detail: `${fieldCount} 个拟发布字段`,
-    },
-    {
-      tab: "learning",
-      title: "补充业务说明",
-      detail: review.length
-        ? `当前表 ${review.length} 列待复核`
-        : "当前表无待复核的已选字段",
+      title: "字段审核",
+      detail:
+        fieldCount + " 个拟发布字段，当前表 " + review.length + " 列待复核",
     },
     {
       tab: "relations",
-      title: "核对权限路径",
-      detail: `${draft.relations.filter((entry) => entry.enabled).length} 条已选关联`,
+      title: "表关联关系",
+      detail:
+        draft.relations.filter((entry) => entry.enabled).length + " 条已选关联",
     },
     {
       tab: "metrics",
-      title: "核对指标草稿",
-      detail: `${draft.metrics?.length ?? 0} 个指标`,
+      title: "指标中心",
+      detail: (draft.metrics?.length ?? 0) + " 个指标",
     },
     {
       tab: "check",
-      title: "试算后发布",
-      detail: issue ? "先处理草稿待办" : "可进入试算，发布由服务端核验",
+      title: "试算与版本",
+      detail: issue ? "有待处理项" : "可进入试算",
     },
-  ];
-  const tabs: [Tab, string][] = [
-    ["fields", "字段字典"],
-    ["learning", "智能学习"],
-    ["relations", "表关联关系（" + draft.relations.length + "）"],
-    ["metrics", "指标中心（" + (draft.metrics?.length ?? 0) + "）"],
-    ["check", "试算与版本"],
   ];
 
   function update(next: Knowledge) {
@@ -224,31 +230,15 @@ export function KnowledgeEditor({
     search("");
     setError("");
     notify("");
-    const hasEnabled = Object.values(draft.tables[name]?.fields ?? {}).some(
-      (f) => f.enabled,
-    );
-    view(tab === "learning" && hasEnabled ? "enabled" : "all");
+    view("all");
   }
   function navigate(key: Tab) {
-    if (metricDirty || key === tab) return;
+    if (metricDirty) return;
+    if (blocker?.step === key && blocker.table && blocker.table !== table) {
+      choose(blocker.table);
+    }
     setTab(key);
     setError("");
-    // 字典和学习共用当前批次。切到已选列表时按首个选中字段定位，避免分析错页。
-    if (
-      (tab === "fields" && key === "learning") ||
-      (tab === "learning" && key === "fields")
-    ) {
-      if (key === "learning" && filter === "all" && enabled && !term.trim()) {
-        const index = list
-          .filter(([, f]) => f.enabled)
-          .findIndex(([k]) => k === selected[0]);
-        setFilter("enabled");
-        go(index < 0 ? 0 : Math.floor(index / REVIEW_PAGE_SIZE));
-      }
-      return;
-    }
-    search("");
-    view(key === "learning" && enabled > 0 ? "enabled" : "all");
   }
 
   async function publish(saveOnly = false) {
@@ -299,11 +289,15 @@ export function KnowledgeEditor({
         notify(
           "草稿已保存 · 版本 " + next.revision + "。已发布的配置保持不变。",
         );
-        await refresh();
+        await refresh().catch(() =>
+          toast.warning("草稿已保存，列表刷新失败，请刷新页面核对。"),
+        );
       } else {
         setDirty(false);
         toast.success("字段字典已发布，请在角色管理中核对表和字段授权");
-        await refresh();
+        await refresh().catch(() =>
+          toast.warning("字典已发布，列表刷新失败，请刷新页面核对。"),
+        );
         onPublished?.();
         close();
       }
@@ -357,6 +351,13 @@ export function KnowledgeEditor({
     } finally {
       setPending(false);
     }
+  }
+
+  function canNavigateFromDraft() {
+    if (working) return false;
+    return (
+      !unsaved || window.confirm("当前草稿尚未保存。确认离开并前往角色管理？")
+    );
   }
 
   return (
@@ -454,78 +455,61 @@ export function KnowledgeEditor({
         </Button>
       )}
       <fieldset disabled={pending || !!batch} className="min-w-0 space-y-4">
-        <section
-          aria-label="上线检查清单"
-          className="bg-muted/30 space-y-2 rounded-lg border p-3"
-        >
+        <section aria-label="数据定义工作区" className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-medium">上线检查清单</h3>
+            <nav aria-label="数据定义" className="flex flex-wrap gap-2">
+              {sections
+                .filter(
+                  (entry) => source.kind !== "api" || entry.tab !== "relations",
+                )
+                .map(({ tab: id, title, detail }) => (
+                  <Button
+                    key={id}
+                    type="button"
+                    size="sm"
+                    variant={tab === id ? "secondary" : "outline"}
+                    aria-pressed={tab === id}
+                    title={detail}
+                    disabled={metricDirty && tab !== id}
+                    onClick={() => navigate(id)}
+                  >
+                    {title}
+                    {id === "metrics"
+                      ? "（" + (draft.metrics?.length ?? 0) + "）"
+                      : ""}
+                  </Button>
+                ))}
+            </nav>
             {source.published && (
               <Link
-                href="/workspace/admin/roles"
-                aria-disabled={pending || !!batch}
+                href={withAdminScope(ADMIN_PAGES.roles, { app: app.id, source: source.id })}
                 className="text-sm underline underline-offset-4"
-                onClick={(event) => {
-                  if (
-                    pending ||
-                    !!batch ||
-                    (unsaved &&
-                      !window.confirm(
-                        "当前草稿尚未保存。确认离开并前往角色管理？",
-                      ))
-                  )
-                    event.preventDefault();
+                onNavigate={(event) => {
+                  if (!canNavigateFromDraft()) event.preventDefault();
                 }}
               >
                 前往角色管理复核授权
               </Link>
             )}
           </div>
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
-            {workflow.map((step) => (
-              <button
-                type="button"
-                key={step.tab}
-                disabled={metricDirty}
-                aria-current={tab === step.tab ? "step" : undefined}
-                className="bg-background hover:border-primary focus-visible:ring-ring min-w-0 rounded-md border p-2 text-left focus-visible:ring-2 disabled:opacity-50"
-                onClick={() => {
-                  if (
-                    blocker?.step === step.tab &&
-                    blocker.table &&
-                    blocker.table !== table
-                  )
-                    choose(blocker.table);
-                  navigate(step.tab);
-                }}
-              >
-                <span className="block text-sm font-medium">{step.title}</span>
-                <span className="text-muted-foreground block text-xs">
-                  {blocker?.step === step.tab ? "待处理 · " : ""}
-                  {step.detail}
-                </span>
-              </button>
-            ))}
-          </div>
-          {issue && <p className="text-muted-foreground text-xs">{issue}</p>}
+          {issue && blocker && (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
+              <p>{issue}</p>
+              {blocker.step !== tab && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={metricDirty}
+                  onClick={() => navigate(blocker.step)}
+                >
+                  转到待处理项
+                </Button>
+              )}
+            </div>
+          )}
         </section>
-        <div className="flex flex-wrap gap-2">
-          {tabs
-            .filter(([key]) => source.kind !== "api" || key !== "relations")
-            .map(([key, label]) => (
-              <Button
-                key={key}
-                size="sm"
-                variant={tab === key ? "default" : "outline"}
-                aria-pressed={tab === key}
-                disabled={metricDirty && tab !== key}
-                onClick={() => navigate(key)}
-              >
-                {label}
-              </Button>
-            ))}
-        </div>
-        {(tab === "fields" || tab === "learning") && (
+        {tab === "fields" && (
           <>
             <div className="bg-muted/25 space-y-3 rounded-xl border p-4 text-sm">
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
@@ -769,7 +753,6 @@ export function KnowledgeEditor({
                 本表已选 {enabled} / {fields.length} ·{" "}
                 {active.enabled ? "表已启用" : "表未启用"}
               </span>
-              {chosenOnly && <span>仅显示已选字段</span>}
               {pages > 1 && (
                 <div className="ml-auto flex items-center gap-2">
                   <Button
@@ -792,6 +775,46 @@ export function KnowledgeEditor({
                 </div>
               )}
             </div>
+            <div className="flex flex-wrap items-start gap-2">
+              <DictionaryExchange
+                appId={app.id}
+                sourceId={source.id}
+                draft={draft}
+                update={update}
+                disabled={working || metricDirty}
+              />
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                aria-expanded={glossaryOpen}
+                aria-controls="enterprise-glossary-panel"
+                onClick={() => setGlossaryOpen((shown) => !shown)}
+              >
+                企业术语库
+              </Button>
+            </div>
+            {glossaryOpen && (
+              <section id="enterprise-glossary-panel" className="rounded-xl border p-4">
+                <GlossaryReference
+                  key={table}
+                  draft={draft}
+                  table={table}
+                  update={update}
+                  disabled={working || metricDirty}
+                />
+              </section>
+            )}
+            {source.kind !== "web" && (
+              <MappingReview
+                key={table}
+                appId={app.id}
+                sourceId={source.id}
+                table={table}
+                revision={draft.revision}
+                disabled={unsaved}
+              />
+            )}
             {filter === "ignored" ? (
               <p className="text-muted-foreground text-xs">
                 忽略仅从业务候选中隐藏并取消勾选，仍保留原始列及技术关联。恢复后须重新勾选。
@@ -849,12 +872,15 @@ export function KnowledgeEditor({
           />
         )}
         {tab === "check" && (
-          <RuleCheck
-            draft={draft}
-            path={path}
-            published={source.published}
-            update={update}
-          />
+          <>
+            <RuleCheck
+              draft={draft}
+              path={path}
+              published={source.published}
+              update={update}
+            />
+            <SourceLineage appId={app.id} sourceId={source.id} />
+          </>
         )}
       </fieldset>
       <div className="bg-background sticky bottom-0 z-10 space-y-2 border-t py-3 text-sm break-words">

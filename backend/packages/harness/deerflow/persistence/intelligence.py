@@ -63,4 +63,18 @@ cases = sa.Table(
     sa.Column("tolerance", sa.String(40), nullable=False),
     sa.Column("last_result", sa.JSON(none_as_null=True)),
 )
-TABLES = (joint_rules, observations, terms, cases)
+enterprise_glossary = sa.Table(
+    "sc_enterprise_glossary",
+    Base.metadata,
+    identity(),
+    created(),
+    sa.Column("domain_key", sa.String(256), nullable=False),
+    sa.Column("name_key", sa.String(256), nullable=False),
+    sa.Column("owner_id", sa.String(64), nullable=False),
+    sa.Column("revision", sa.Integer, nullable=False, server_default="1"),
+    sa.Column("draft", sa.JSON, nullable=False),
+    sa.Column("published", sa.JSON(none_as_null=True)),
+    sa.Column("history", sa.JSON, nullable=False),
+    sa.UniqueConstraint("domain_key", "name_key", name="uq_sc_glossary_domain_name"),
+)
+TABLES = (joint_rules, observations, terms, cases, enterprise_glossary)
