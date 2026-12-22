@@ -108,11 +108,11 @@ class LocalAuthConfig(BaseModel):
         ),
     )
     max_login_attempts: int = Field(
-        default=5,
+        default=20,
         ge=2,
         description=(
             "Failed login attempts allowed from one client IP before it is locked out of "
-            "POST /api/v1/auth/login/local. Defaults preserve the historical hardcoded policy. "
+            "POST /api/v1/auth/login/local. The IP and account combination has a separate limit of at most six attempts. "
             "Raise it when many users share an egress IP (corporate proxy / NAT); lower it for "
             "a stricter posture. Minimum 2: one failed attempt must never lock an IP, or a "
             "single typo would block everyone behind a shared egress — the strictest legal "

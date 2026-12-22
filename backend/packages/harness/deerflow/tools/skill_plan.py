@@ -88,7 +88,7 @@ def _matches(blocks, steps, body):
 _STUDIO_STATES = {"pending": "待结账", "unavailable": "无可披露数据", "undefined": "不可计算"}
 
 
-def _studio_report(receipt, steps):
+def render_studio_report(receipt, steps):
     """按已验证的回执逐格展示。来源名称仅作为可见文本。"""
     if location := receipt.get("overflow"):
         keys = ("app", "agent", "skill")
@@ -152,10 +152,10 @@ class SkillPlanMiddleware(AgentMiddleware):
             try:
                 data = json.loads(receipt.content)
                 if self.studio:
-                    report = _studio_report(data, self.steps)
+                    report = render_studio_report(data, self.steps)
                     if not report:
                         return blocked(FAILURE)
-                    return ModelResponse(result=[AIMessage(content=report, additional_kwargs={"export_allowed": False})])
+                    return ModelResponse(result=[AIMessage(content=report, additional_kwargs={"studio_evidence": True, "studio_charts": data.get("charts", []), "export_allowed": data.get("export_allowed") is True})])
                 evidence = data.get("blocks")
             except (ValueError, AttributeError, KeyError, TypeError, RecursionError):
                 return blocked(FAILURE)

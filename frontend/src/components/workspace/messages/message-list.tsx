@@ -134,6 +134,7 @@ import { ScheduledRunPrompt } from "./scheduled-run-prompt";
 import { ScheduledTaskCard } from "./scheduled-task-card";
 import { ScheduledTaskEventLine } from "./scheduled-task-event-line";
 import { MessageListSkeleton } from "./skeleton";
+import { StudioChatCharts } from "./studio-chat-charts";
 import { SubtaskCard } from "./subtask-card";
 import {
   VirtualMessageList,
@@ -1023,111 +1024,121 @@ export function MessageList({
       }
 
       return (
-        <div
-          className={cn(
-            "mt-2 flex flex-wrap justify-start gap-1 opacity-100 transition-opacity delay-200 duration-300 focus-within:opacity-100 has-[[data-state=open]]:opacity-100 sm:group-hover/assistant-turn:opacity-100",
-            !showPreview && "sm:opacity-0",
-          )}
-        >
-          {clipboardData && <CopyButton clipboardData={clipboardData} />}
-          {!isStreaming && actionTarget?.type === "ai" && (
-            <AnalysisFeedback
-              key={actionTarget.id}
-              context={actionTarget.additional_kwargs?.query_context}
-            />
-          )}
+        <>
           {!isStreaming &&
-          answerExportFormats?.length &&
-          actionTarget?.id &&
-          actionTarget.type === "ai" &&
-          !actionTarget.tool_calls?.length &&
-          canExportAnswer(actionTarget.additional_kwargs) &&
-          !isHiddenFromUIMessage(actionTarget) &&
-          extractContentFromMessage(actionTarget).trim() ? (
-            <AnswerExportActions
-              key={JSON.stringify([threadId, actionTarget.id, showPreview])}
-              showPreview={showPreview}
-              threadId={threadId}
-              messageId={actionTarget.id}
-              formats={answerExportFormats}
-            />
-          ) : null}
-          {!isStreaming && skills && <SkillUsageMenu skills={skills} />}
-          {enableBranchForTurn &&
-            !isStreaming &&
-            actionTarget?.id &&
-            onBranchTurn && (
-              <Tooltip content={t.common.branch}>
-                <Button
-                  aria-label={t.common.branch}
-                  size="icon-sm"
-                  type="button"
-                  variant="ghost"
-                  disabled={
-                    !canBranch ||
-                    replayActionBusy ||
-                    branchingMessageId === actionTarget.id
-                  }
-                  onClick={() => {
-                    const targetId = actionTarget.id;
-                    if (!targetId) {
-                      return;
-                    }
-                    setBranchingMessageId(targetId);
-                    void Promise.resolve(
-                      onBranchTurn(targetId, assistantMessageIds),
-                    ).finally(() => {
-                      setBranchingMessageId(null);
-                    });
-                  }}
-                >
-                  <GitBranchPlusIcon
-                    className={cn(
-                      "size-4",
-                      branchingMessageId === actionTarget.id && "animate-pulse",
-                    )}
-                  />
-                </Button>
-              </Tooltip>
+            actionTarget?.additional_kwargs?.studio_evidence === true &&
+            !isHiddenFromUIMessage(actionTarget) && (
+              <StudioChatCharts
+                snapshot={actionTarget.additional_kwargs.studio_charts}
+              />
             )}
-          {enableRegenerateForTurn &&
-            actionTarget?.id &&
-            onRegenerateMessage && (
-              <Tooltip content={t.common.regenerate}>
-                <Button
-                  aria-label={t.common.regenerate}
-                  size="icon-sm"
-                  type="button"
-                  variant="ghost"
-                  disabled={
-                    !canRegenerate ||
-                    replayActionBusy ||
-                    regeneratingMessageId === actionTarget.id
-                  }
-                  onClick={() => {
-                    const targetId = actionTarget.id;
-                    if (!targetId) {
-                      return;
-                    }
-                    setRegeneratingMessageId(targetId);
-                    void Promise.resolve(
-                      onRegenerateMessage?.(targetId, assistantMessageIds),
-                    ).finally(() => {
-                      setRegeneratingMessageId(null);
-                    });
-                  }}
-                >
-                  <RefreshCcwIcon
-                    className={cn(
-                      "size-4",
-                      regeneratingMessageId === actionTarget.id &&
-                        "animate-spin",
-                    )}
-                  />
-                </Button>
-              </Tooltip>
+          <div
+            className={cn(
+              "mt-2 flex flex-wrap justify-start gap-1 opacity-100 transition-opacity delay-200 duration-300 focus-within:opacity-100 has-[[data-state=open]]:opacity-100 sm:group-hover/assistant-turn:opacity-100",
+              !showPreview && "sm:opacity-0",
             )}
-        </div>
+          >
+            {clipboardData && <CopyButton clipboardData={clipboardData} />}
+            {!isStreaming && actionTarget?.type === "ai" && (
+              <AnalysisFeedback
+                key={actionTarget.id}
+                context={actionTarget.additional_kwargs?.query_context}
+              />
+            )}
+            {!isStreaming &&
+            answerExportFormats?.length &&
+            actionTarget?.id &&
+            actionTarget.type === "ai" &&
+            !actionTarget.tool_calls?.length &&
+            canExportAnswer(actionTarget.additional_kwargs) &&
+            !isHiddenFromUIMessage(actionTarget) &&
+            extractContentFromMessage(actionTarget).trim() ? (
+              <AnswerExportActions
+                key={JSON.stringify([threadId, actionTarget.id, showPreview])}
+                showPreview={showPreview}
+                threadId={threadId}
+                messageId={actionTarget.id}
+                formats={answerExportFormats}
+              />
+            ) : null}
+            {!isStreaming && skills && <SkillUsageMenu skills={skills} />}
+            {enableBranchForTurn &&
+              !isStreaming &&
+              actionTarget?.id &&
+              onBranchTurn && (
+                <Tooltip content={t.common.branch}>
+                  <Button
+                    aria-label={t.common.branch}
+                    size="icon-sm"
+                    type="button"
+                    variant="ghost"
+                    disabled={
+                      !canBranch ||
+                      replayActionBusy ||
+                      branchingMessageId === actionTarget.id
+                    }
+                    onClick={() => {
+                      const targetId = actionTarget.id;
+                      if (!targetId) {
+                        return;
+                      }
+                      setBranchingMessageId(targetId);
+                      void Promise.resolve(
+                        onBranchTurn(targetId, assistantMessageIds),
+                      ).finally(() => {
+                        setBranchingMessageId(null);
+                      });
+                    }}
+                  >
+                    <GitBranchPlusIcon
+                      className={cn(
+                        "size-4",
+                        branchingMessageId === actionTarget.id &&
+                          "animate-pulse",
+                      )}
+                    />
+                  </Button>
+                </Tooltip>
+              )}
+            {enableRegenerateForTurn &&
+              actionTarget?.id &&
+              onRegenerateMessage && (
+                <Tooltip content={t.common.regenerate}>
+                  <Button
+                    aria-label={t.common.regenerate}
+                    size="icon-sm"
+                    type="button"
+                    variant="ghost"
+                    disabled={
+                      !canRegenerate ||
+                      replayActionBusy ||
+                      regeneratingMessageId === actionTarget.id
+                    }
+                    onClick={() => {
+                      const targetId = actionTarget.id;
+                      if (!targetId) {
+                        return;
+                      }
+                      setRegeneratingMessageId(targetId);
+                      void Promise.resolve(
+                        onRegenerateMessage?.(targetId, assistantMessageIds),
+                      ).finally(() => {
+                        setRegeneratingMessageId(null);
+                      });
+                    }}
+                  >
+                    <RefreshCcwIcon
+                      className={cn(
+                        "size-4",
+                        regeneratingMessageId === actionTarget.id &&
+                          "animate-spin",
+                      )}
+                    />
+                  </Button>
+                </Tooltip>
+              )}
+          </div>
+        </>
       );
     },
     [

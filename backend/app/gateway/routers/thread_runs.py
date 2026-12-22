@@ -1573,6 +1573,10 @@ async def export_answer_report(thread_id: ThreadId, request: Request, message_id
     content = visible_text(_message_content(row["content"]))
     if not content or _message_additional_kwargs(row["content"]).get("report_download"):
         raise HTTPException(status_code=422, detail="此回答没有可导出正文")
+    from_studio = metadata.get("studio_evidence") is True
+    charts = metadata.get("studio_charts", []) if from_studio else []
+    if from_studio:
+        await authorize_history(thread_id, user_id or record.user_id, run_id=run_id, required=True, export=True, report_text=content, report_format=format, report_charts=charts, log_export=False)
     stats = None
     # 统计回答须核验原始来源、可见证据及正文。
     if metadata.get("statistics_ref") or metadata.get("has_profile"):
@@ -1589,16 +1593,23 @@ async def export_answer_report(thread_id: ThreadId, request: Request, message_id
         if stats.get("evidence") and stats.get("export_allowed") is not True:
             raise HTTPException(403, "当前指标未获得导出权限")
     try:
-        from app.gateway.report_export import render_skill_report
+        if from_studio:
+            from app.gateway.skill_studio.delivery import render_evidence_report
 
-        payload = await asyncio.to_thread(render_skill_report, content, format, stats)
+            payload = await asyncio.to_thread(render_evidence_report, content, format, charts)
+        else:
+            from app.gateway.report_export import render_skill_report
+
+            payload = await asyncio.to_thread(render_skill_report, content, format, stats)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail="正文或表格超出导出限制，请缩短内容或选择其他格式") from exc
     except Exception as exc:
         logger.warning("报告生成失败，格式=%s，异常类型=%s", format, type(exc).__name__)
         raise HTTPException(status_code=500, detail="文件生成失败，请检查字体和文件组件") from exc
     # 生成大文件期间也可能被撤权，发送字节前再次核验同一份原始业务范围。
-    await authorize_history(thread_id, user_id or record.user_id, run_id=run_id, required=bool((user_id or record.user_id) and agent and agent.database_source_ids), export=True)
+    await authorize_history(
+        thread_id, user_id or record.user_id, run_id=run_id, required=from_studio or bool((user_id or record.user_id) and agent and agent.database_source_ids), export=True, report_text=content, report_format=format, report_charts=charts
+    )
     return Response(
         content=payload,
         media_type=MEDIA_TYPES[format],

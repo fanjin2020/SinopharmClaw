@@ -142,7 +142,7 @@ class Apply(Strict):
 
 
 class Decision(Strict):
-    action: Literal["approve", "reject", "publish", "disable", "rollback"]
+    action: Literal["approve", "reject", "publish", "disable", "revoke", "rollback"]
     reason: str = Field(min_length=2, max_length=500)
     epoch: int = Field(ge=0, default=0)
 

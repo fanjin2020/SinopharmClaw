@@ -111,7 +111,7 @@ async def recent_count(db, uid, pair):
 
 
 async def propose(uid, body):
-    targets = (body.left, body.right)
+    targets = tuple(sorted((body.left, body.right), key=lambda target: (target.app, target.agent, target.key)))
     async with session().begin() as db:
         info, pair = await checked_pair(db, uid, targets, Trial(month=body.month))
         if await recent_count(db, uid, pair) < 10:
@@ -120,27 +120,36 @@ async def propose(uid, body):
             raise HTTPException(422, "联合指标需要两个不同数据来源。")
         parts = [dict(label=label, app_id=t.app, source_id=i["source_id"], metric=i["metric"]) for label, t, i in zip("AB", targets, info, strict=True)]
         snapshots = {i["source_id"]: i["version"] for i in info}
-        key = str(uuid5(NAMESPACE_URL, f"studio-joint-proposal/{body.left.app}/{pair}"))
+        home = targets[0].app
+        existing = await db.scalar(sa.select(events.c.id).where(events.c.operation == "joint-proposal", events.c.target == pair, events.c.app_id.in_([t.app for t in targets])).order_by(events.c.created_at, events.c.id).limit(1))
+        if existing:
+            return {"id": existing}
+        key = str(uuid5(NAMESPACE_URL, f"studio-joint-proposal/{home}/{pair}"))
         # 只登记已发布口径及快照版本。提案无数值、公式、组织范围或授权信息。
-        await insert_unique(db, events, [events.c.id], id=key, app_id=body.left.app, actor=uid, operation="joint-proposal", target=pair, outcome="pending", details=dict(parts=parts, snapshots=snapshots))
+        await insert_unique(db, events, [events.c.id], id=key, app_id=home, actor=uid, operation="joint-proposal", target=pair, outcome="pending", details=dict(parts=parts, snapshots=snapshots))
     return {"id": key}
 
 
 def proposal_pending(aid):
-    return sa.and_(events.c.app_id == aid, events.c.operation == "joint-proposal", events.c.outcome == "pending")
+    parties = events.c.details["parts"]
+    visible = sa.or_(events.c.app_id == aid, parties[0]["app_id"].as_string() == aid, parties[1]["app_id"].as_string() == aid)
+    return sa.and_(visible, events.c.operation == "joint-proposal", events.c.outcome == "pending")
 
 
 async def proposals(db, aid, snapshots):
-    stmt = sa.select(events.c.id, events.c.details).where(proposal_pending(aid)).order_by(events.c.created_at.desc(), events.c.id).limit(60)
-    return [dict(id=key, parts=details["parts"], stale=any(snapshots.get(source) != version for source, version in details["snapshots"].items())) for key, details in await db.execute(stmt)]
+    stmt = sa.select(events.c.id, events.c.target, events.c.details).where(proposal_pending(aid)).order_by(events.c.created_at.desc(), events.c.id).limit(60)
+    proposals_by_pair = {}
+    for key, pair, details in await db.execute(stmt):
+        proposals_by_pair.setdefault(pair, dict(id=key, parts=details["parts"], stale=any(snapshots.get(source) != version for source, version in details["snapshots"].items())))
+    return list(proposals_by_pair.values())
 
 
 async def consume(db, aid, key, parts, snapshots):
     where = sa.and_(proposal_pending(aid), events.c.id == key)
-    details = await db.scalar(sa.select(events.c.details).where(where))
-    if not details or parts != details["parts"] or snapshots != details["snapshots"]:
+    item = (await db.execute(sa.select(events.c.target, events.c.details).where(where))).first()
+    if not item or parts != item.details["parts"] or snapshots != item.details["snapshots"]:
         raise HTTPException(409, "提案口径已变化或已办理，请重新核对来源。")
-    if (await db.execute(events.update().where(where).values(outcome="draft"))).rowcount != 1:
+    if not (await db.execute(events.update().where(proposal_pending(aid), events.c.target == item.target).values(outcome="draft"))).rowcount:
         raise HTTPException(409, "提案已办理，请刷新联合指标列表。")
 
 

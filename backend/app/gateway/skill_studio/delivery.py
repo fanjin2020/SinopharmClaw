@@ -142,11 +142,17 @@ def render(body, revision, result, kind):
         lines.extend(["", "制度依据　" + escaped(item["title"]) + (f"　第 {item['page']} 页" if item["page"] else "")])
         if item.get("clause"):
             lines.extend(["条款定位　" + escaped(item["clause"]), "触发待复核条件的证据　" + ("、".join(item["review"]) or "无可确认项") + "。仅复核可见数值，不判定合规性。"])
-    from .charts import excel, image, specs
+    from .charts import specs
 
     charts = result.get("charts") if "charts" in result else specs(body, result["cells"])
+    return render_evidence_report("\n".join(lines), kind, charts)
+
+
+def render_evidence_report(markdown, kind, charts):
+    from .charts import excel, image
+
     pictures = [item for chart in charts if (item := image(chart))] if kind != "xlsx" else []
-    content = render_report("\n".join(lines), kind, images=pictures)
+    content = render_report(markdown, kind, images=pictures)
     return excel(content, charts) if kind == "xlsx" and charts else content
 
 

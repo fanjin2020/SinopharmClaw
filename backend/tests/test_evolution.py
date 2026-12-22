@@ -263,14 +263,18 @@ async def test_authorized_pair_and_revocation(hr_data, monkeypatch):
             await access.log(db, uid, left.app, "parallel", pair)
     key = (await parallel.propose(uid, body))["id"]
     assert (await parallel.propose(uid, body))["id"] == key
+    reversed_pair = body.model_copy(update={"left": body.right, "right": body.left})
+    assert (await parallel.propose(uid, reversed_pair))["id"] == key
     catalog = await federation.listing(left.app)
     assert catalog["rules"] == previous_rules
     [candidate] = catalog["proposals"]
     assert candidate["id"] == key and not candidate["stale"]
+    assert (await federation.listing(right.app))["proposals"] == [candidate]
     rules = federation.Definition(name="每单销售额", unit="元/单", roles=[catalog["roles"][0]["id"]], formula="[A]/[B]", parts=candidate["parts"])
     await federation.save(left.app, rules, proposal=key)
     catalog = await federation.listing(left.app)
     assert catalog["proposals"] == []
+    assert (await federation.listing(right.app))["proposals"] == []
     [added] = [rule for rule in catalog["rules"] if rule["id"] not in {prior["id"] for prior in previous_rules}]
     assert not added["active"]
     with pytest.raises(HTTPException, match="已办理"):

@@ -52,7 +52,16 @@ reviews = table(
     text("ticket", 64),
     sa.UniqueConstraint("author", "ticket"),
 )
-bindings = table("bindings", text("draft_id"), text("agent_id", 64), text("review_id"), number("epoch"), sa.Column("enabled", sa.Boolean, nullable=False), sa.UniqueConstraint("draft_id", "agent_id"))
+bindings = table(
+    "bindings",
+    text("draft_id"),
+    text("agent_id", 64),
+    text("review_id"),
+    number("epoch"),
+    sa.Column("enabled", sa.Boolean, nullable=False),
+    sa.Column("revoked", sa.Boolean, nullable=False, server_default=sa.false()),
+    sa.UniqueConstraint("draft_id", "agent_id"),
+)
 events = table("events", text("actor"), text("operation", 24), text("target", 64), text("outcome", 24), record("details"), sa.Index("ix_studio_events", "app_id", "created_at"))
 
 documents = table(

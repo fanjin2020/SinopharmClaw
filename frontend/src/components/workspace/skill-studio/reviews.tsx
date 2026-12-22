@@ -15,7 +15,8 @@ const operations: Record<string, string> = {
   approve: "审核通过",
   reject: "驳回",
   publish: "发布",
-  disable: "停用",
+  disable: "退役并保留历史",
+  revoke: "安全撤销",
   rollback: "回滚到此版本",
   save: "保存",
   test: "试跑",
@@ -36,8 +37,8 @@ function Card({ context, item }: { context: Context; item: Review }) {
   const [notice, setNotice] = useState("");
   const buttons: string[] = [];
   if (item.status === "pending" && canReview) buttons.push("approve", "reject");
-  if (canPublish) {
-    if (item.live) buttons.push("disable");
+  if (canPublish && !item.revoked) {
+    if (item.live) buttons.push("disable", "revoke");
     else if (
       !item.own &&
       item.status === "approved" &&
@@ -45,6 +46,7 @@ function Card({ context, item }: { context: Context; item: Review }) {
     )
       buttons.push("publish");
     else if (!item.own && item.status === "published") buttons.push("rollback");
+    if (!item.live && item.current_binding) buttons.push("revoke");
   }
   const act = (action: string) =>
     run(async () => {
@@ -68,7 +70,13 @@ function Card({ context, item }: { context: Context; item: Review }) {
           {item.body.title} · V{item.revision}
         </b>
         <span className="text-teal-700 dark:text-teal-300">
-          {item.live ? "已绑定" : states[item.status]}
+          {item.revoked
+            ? "已撤销"
+            : item.live
+              ? "已绑定"
+              : item.current_binding
+                ? "已退役"
+                : states[item.status]}
         </span>
       </div>
       <p>{item.body.purpose}</p>
@@ -130,14 +138,26 @@ function Card({ context, item }: { context: Context; item: Review }) {
                 variant={
                   action === "reject" || action === "disable"
                     ? "outline"
-                    : "default"
+                    : action === "revoke"
+                      ? "destructive"
+                      : "default"
                 }
                 disabled={
                   busy ||
                   reason.trim().length < 2 ||
-                  (item.changed && !["disable", "reject"].includes(action))
+                  (item.changed &&
+                    !["disable", "reject", "revoke"].includes(action))
                 }
-                onClick={() => void act(action)}
+                onClick={() => {
+                  if (
+                    action !== "revoke" ||
+                    window.confirm(
+                      "撤销会阻止该绑定的执行和历史查看。确认撤销？",
+                    )
+                  ) {
+                    void act(action);
+                  }
+                }}
               >
                 {operations[action]}
               </Button>

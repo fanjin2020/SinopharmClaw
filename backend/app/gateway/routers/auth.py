@@ -169,7 +169,7 @@ def _set_session_cookie(response: Response, token: str, request: Request, *, rem
 
 
 # 登录限流器在网关启动阶段（lifespan）按配置和持久化引擎初始化，单独实例化应用时需确保其已就绪。
-# 按客户端 IP 记录登录失败次数。多进程应使用共享存储。
+# 按客户端、客户端与账号组合、账号三种粒度记账。多进程应使用共享存储。
 # 每次登录重新读取策略。调整时长会影响有效锁定，已解除的锁定不会重新生效。
 
 
@@ -211,9 +211,13 @@ def _account_throttle_key(email: str) -> str:
     return "account:" + sha256(email.lower().encode("utf-8")).hexdigest()
 
 
-def _throttle_limits(ip: str, account: str | None) -> tuple[tuple[str, int], ...]:
-    # 账号额度稍高于单 IP 额度，以减少共享终端偶尔输错密码影响该账号的使用。
-    return ((ip, 1), (account, 2)) if account is not None else ((ip, 1),)
+_ACCOUNT_DELAY_THRESHOLD = 12
+_ACCOUNT_DELAY_SLOTS = asyncio.Semaphore(32)
+
+
+def _hard_throttle_keys(ip: str, account: str | None) -> tuple[str, ...]:
+    # 保留现有 IP 键和记录，组合键单独计数。
+    return (ip, f"pair:{ip}:{account}") if account is not None else (ip,)
 
 
 async def _check_rate_limit(ip: str, account: str | None = None) -> None:
@@ -221,17 +225,25 @@ async def _check_rate_limit(ip: str, account: str | None = None) -> None:
     store = await _login_throttle_store()
     resolved = None
 
-    async def policy(factor: int) -> tuple[int, float]:
+    async def policy(bucket: str) -> tuple[int, float]:
         nonlocal resolved
         if resolved is None:
             resolved = await asyncio.to_thread(_login_throttle_policy)
         maximum, duration = resolved
-        return maximum * factor, duration
+        return {"ip": maximum, "pair": min(maximum, 6), "account": _ACCOUNT_DELAY_THRESHOLD}[bucket], duration
 
     now = time.time()
-    for key, factor in _throttle_limits(ip, account):
-        if await store.check(key, policy=lambda factor=factor: policy(factor), now=now) > 0.0:
+    for key, bucket in zip(_hard_throttle_keys(ip, account), ("ip", "pair")):
+        if await store.check(key, policy=lambda bucket=bucket: policy(bucket), now=now) > 0.0:
             raise HTTPException(status_code=429, detail="Too many login attempts. Try again later.")
+    if account is not None and await store.check(account, policy=lambda: policy("account"), now=now) > 0.0:
+        record = await store.get(account)
+        if record and record.fail_count >= _ACCOUNT_DELAY_THRESHOLD:
+            # 仅账号达到阈值时对本次请求短暂退避，容量饱和才拒绝。
+            if _ACCOUNT_DELAY_SLOTS.locked():
+                raise HTTPException(status_code=429, detail="Too many login attempts. Try again later.")
+            async with _ACCOUNT_DELAY_SLOTS:
+                await asyncio.sleep(min(3.0, 0.4 * (record.fail_count - _ACCOUNT_DELAY_THRESHOLD + 1)))
 
 
 async def _record_login_failure(ip: str, account: str | None = None) -> None:
@@ -240,8 +252,12 @@ async def _record_login_failure(ip: str, account: str | None = None) -> None:
     now = time.time()
 
     async def record(maximum: int, duration: float) -> None:
-        for key, factor in _throttle_limits(ip, account):
-            await store.record_failure(key, max_attempts=maximum * factor, lockout_seconds=duration, now=now)
+        for key, limit in zip(_hard_throttle_keys(ip, account), (maximum, min(maximum, 6))):
+            await store.record_failure(key, max_attempts=limit, lockout_seconds=duration, now=now)
+        if account is not None:
+            record = await store.record_failure(account, max_attempts=_ACCOUNT_DELAY_THRESHOLD, lockout_seconds=duration, now=now)
+            if record.fail_count == _ACCOUNT_DELAY_THRESHOLD:
+                logger.warning("auth.distributed_brute_force_suspected")
 
     try:
         maximum, duration = await asyncio.to_thread(_login_throttle_policy)
@@ -258,8 +274,10 @@ async def _record_login_failure(ip: str, account: str | None = None) -> None:
 async def _record_login_success(ip: str, account: str | None = None) -> None:
     """清理本次有效登录的客户端与账号失败记录。"""
     store = await _login_throttle_store()
-    for key, _ in _throttle_limits(ip, account):
+    for key in _hard_throttle_keys(ip, account):
         await store.reset(key)
+    if account is not None:
+        await store.reset(account)
 
 
 # 终点

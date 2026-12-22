@@ -87,7 +87,7 @@ read-only into the run context. The server-reserved `deerflow_project_id`
 metadata key is a read-only exposure of the `threads_meta.project_id` column and
 is stripped from client writes.
 
-本地会话持久期使用请求的直接 Host。认证来源和原始协议仅在 CSRF 中间件确认 TCP 对端处于 AUTH_TRUSTED_PROXIES 时读取转发头，客户端 IP 沿用同一代理清单。网关启动时关闭 Uvicorn 的代理头改写，保留真正的 TCP 对端。生产 OIDC 登录须显式配置 HTTPS 回调地址。本地登录按客户端 IP 和规范化账号计数，共用现有存储。
+本地会话持久期使用请求的直接 Host。认证来源和原始协议仅在 CSRF 中间件确认 TCP 对端处于 AUTH_TRUSTED_PROXIES 时读取转发头，客户端 IP 沿用同一代理清单。网关启动时关闭 Uvicorn 的代理头改写，保留真正的 TCP 对端。生产 OIDC 登录须显式配置 HTTPS 回调地址。本地登录共用现有限流存储，IP 与账号/IP 组合执行硬限流，跨 IP 账号计数只用于有界退避。
 
 Standalone local LangGraph Studio is recognized only through the upstream
 `Auth.types.StudioUser` principal type, never by its reusable identity string.

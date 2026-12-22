@@ -334,6 +334,8 @@ async def test_bound_chat_receipt_and_history_clearance(hr_data, monkeypatch):
     with pytest.raises(HTTPException):
         await followup.confirm(uid, "thread", "", command, 3)
     assert not await plan.verify(receipt)
+    await result_scope.authorize_history("thread", uid, required=True)
+    await act("revoke", 2)
     with pytest.raises(HTTPException):
         await result_scope.authorize_history("thread", uid, required=True)
 

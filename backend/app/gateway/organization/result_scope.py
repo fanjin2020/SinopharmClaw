@@ -83,14 +83,14 @@ def history_store_expected() -> bool:
     return get_engine() is not None or backend in ("postgres", "sqlite") or is_explicit_production_environment()
 
 
-async def authorize_history(thread_id, uid, *, run_id=None, required=False, export=False, executing=False):
+async def authorize_history(thread_id, uid, *, run_id=None, required=False, export=False, executing=False, report_text=None, report_format=None, report_charts=(), log_export=True):
     try:
-        await _check_history(thread_id, uid, run_id=run_id, required=required, export=export, executing=executing)
+        await _check_history(thread_id, uid, run_id=run_id, required=required, export=export, executing=executing, report_text=report_text, report_format=report_format, report_charts=report_charts, log_export=log_export)
     except sa.exc.SQLAlchemyError:
         raise HTTPException(503, "暂时无法核实历史数据权限，请稍后重试。") from None
 
 
-async def _check_history(thread_id, uid, *, run_id, required, export, executing):
+async def _check_history(thread_id, uid, *, run_id, required, export, executing, report_text, report_format, report_charts, log_export):
     factory = database.get_session_factory()
     if not uid and required:
         raise denied()
@@ -153,10 +153,10 @@ async def _check_history(thread_id, uid, *, run_id, required, export, executing)
             if studio:
                 from app.gateway.skill_studio import release
 
-                if export:
-                    raise denied()
                 item = await release.resolve(db, str(uid), aid, studio["agent"], studio["key"], history=None if executing else studio)
                 if item["stamp"] != studio["stamp"]:
+                    raise denied()
+                if export and (not item["export_allowed"] or not report_text or studio.get("export_proof") != digest([report_text, report_charts]) or report_format not in config.database_capabilities.export_formats):
                     raise denied()
                 if executing:
                     from app.gateway.skill_studio import delivery
@@ -182,8 +182,19 @@ async def _check_history(thread_id, uid, *, run_id, required, export, executing)
                     raise denied()
             if not cache[aid] or cache[aid] != saved:
                 raise denied()
-        if rows and export:
+        if rows and export and log_export:
             await audit(db, "导出授权通过", run_id or thread_id, actor_id=uid, account=str(uid), app_ids=sorted(used_apps), source_ids=sorted(used_sources), source_history_complete=complete)
+
+
+async def record_studio_export(run_id, uid, stamp, report_text, report_charts):
+    """保存已核验正文与图表的摘要，导出时重新核对同一结果和当前权限。"""
+    async with database.require_session_factory().begin() as db:
+        where = sa.and_(results.c.run_id == run_id, results.c.user_id == str(uid))
+        scope = await db.scalar(sa.select(results.c.scope).where(where).with_for_update())
+        if not scope or scope.get("studio", {}).get("stamp") != stamp:
+            raise denied()
+        snapshot = {**scope["studio"], "export_proof": digest([report_text, report_charts])}
+        await db.execute(results.update().where(where).values(scope={**scope, "studio": snapshot}))
 
 
 async def record_sources(db, run_id, uid, aid, sources, *, reference=None, skill=None, position=None, skills=()):

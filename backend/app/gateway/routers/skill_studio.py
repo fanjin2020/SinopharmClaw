@@ -125,7 +125,7 @@ async def workspace(request: Request, app: str):
         for item in items:
             body = item["body"]
             automatic = item["automatic"] and policy.enabled and policy.auto_skills and policy.auto_agents
-            published.append({k: v for k, v in item.items() if k not in ("body", "review_id", "release_epoch")} | {"title": body["title"], "purpose": body["purpose"], "charts": body["steps"], "auto_ready": automatic})
+            published.append({k: v for k, v in item.items() if k not in ("body", "review_id", "release_epoch", "export_allowed")} | {"title": body["title"], "purpose": body["purpose"], "charts": body["steps"], "auto_ready": automatic})
         activity = []
         if actor.intersection({"review", "publish"}):
             q = sa.select(events.c.created_at, events.c.operation, events.c.target, events.c.outcome, events.c.details).where(events.c.app_id == app).order_by(events.c.created_at.desc()).limit(60)

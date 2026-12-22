@@ -1309,11 +1309,11 @@ async def test_rate_limiter_allows_under_limit(throttle_store):
 
 @pytest.mark.asyncio
 async def test_rate_limiter_blocks_after_max_failures(throttle_store):
-    """IP is blocked after 5 consecutive failures, with the historical 429 message."""
+    """客户端 IP 达到默认阈值时返回标准限流响应。"""
     from app.gateway.routers.auth import _check_rate_limit, _record_login_failure
 
     ip = "10.0.0.1"
-    for _ in range(5):
+    for _ in range(20):
         await _record_login_failure(ip)
     with pytest.raises(HTTPException) as exc_info:
         await _check_rate_limit(ip)
@@ -1370,7 +1370,7 @@ def test_rate_limiter_uses_defaults_when_config_unavailable(monkeypatch):
         raise FileNotFoundError("no config.yaml")
 
     monkeypatch.setattr(app_config_module, "get_app_config", _missing)
-    assert auth_router._login_throttle_policy() == (5, 300)
+    assert auth_router._login_throttle_policy() == (20, 300)
 
 
 def test_rate_limiter_malformed_config_propagates(monkeypatch):
@@ -1577,8 +1577,9 @@ async def test_concurrent_checks_on_expired_lock_are_race_free(throttle_store, m
 
     monkeypatch.setattr(auth_router, "_login_throttle_policy", _defaults)
     ip = "10.0.0.9"
-    for _ in range(5):
-        await throttle_store.record_failure(ip, max_attempts=5, lockout_seconds=1.0, now=1.0)  # 刑期已过
+    limit = LocalAuthConfig().max_login_attempts
+    for _ in range(limit):
+        await throttle_store.record_failure(ip, max_attempts=limit, lockout_seconds=1.0, now=1.0)
 
     results = await asyncio.gather(*[_check_rate_limit(ip) for _ in range(8)], return_exceptions=True)
 
@@ -1815,19 +1816,30 @@ def test_login_local_lockout_follows_the_shared_database_across_replicas(tmp_pat
 
 
 @pytest.mark.asyncio
-async def test_local_login_records_account_limit_with_existing_store(monkeypatch, memory_throttle_store):
+async def test_local_login_pair_blocks_and_account_delays(monkeypatch, memory_throttle_store, caplog):
     from app.gateway.routers import auth as auth_router
 
     monkeypatch.setattr(auth_router, "_login_throttle_policy", lambda: (2, 60.0))
     account = auth_router._account_throttle_key("Alice@Example.com")
     assert account == auth_router._account_throttle_key("alice@example.com")
-    for ip in ("192.0.2.10", "192.0.2.11", "192.0.2.12", "192.0.2.13"):
-        await auth_router._record_login_failure(ip, account)
-    assert (await memory_throttle_store.get(account)).fail_count == 4
+    for _ in range(2):
+        await auth_router._record_login_failure("192.0.2.10", account)
     with pytest.raises(HTTPException) as raised:
-        await auth_router._check_rate_limit("192.0.2.14", account)
+        await auth_router._check_rate_limit("192.0.2.10", account)
     assert raised.value.status_code == 429
+    for _ in range(auth_router._ACCOUNT_DELAY_THRESHOLD - 3):
+        await memory_throttle_store.record_failure(account, max_attempts=auth_router._ACCOUNT_DELAY_THRESHOLD, lockout_seconds=60)
+    await auth_router._record_login_failure("192.0.2.11", account)
+    assert "auth.distributed_brute_force_suspected" in caplog.text
+    delays = []
+
+    async def wait(delay):
+        delays.append(delay)
+
+    monkeypatch.setattr(auth_router.asyncio, "sleep", wait)
+    await auth_router._check_rate_limit("192.0.2.14", account)
     await auth_router._check_rate_limit("192.0.2.14", auth_router._account_throttle_key("other@example.com"))
+    assert delays == [0.4]
     await auth_router._record_login_success("192.0.2.10", account)
     assert await memory_throttle_store.get(account) is None
     assert (await memory_throttle_store.get("192.0.2.11")).fail_count == 1
@@ -2093,6 +2105,7 @@ async def test_login_lockout_is_per_client_behind_a_proxy_named_by_hostname(monk
             return None
 
     monkeypatch.setattr(auth_router, "get_local_provider", lambda: _WrongPassword())
+    monkeypatch.setattr(auth_router, "_login_throttle_policy", lambda: (5, 300))
     if trusted_proxies is None:
         monkeypatch.delenv("AUTH_TRUSTED_PROXIES", raising=False)
     else:

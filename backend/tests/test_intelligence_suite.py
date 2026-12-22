@@ -309,7 +309,7 @@ async def test_upgrade_0061_without_changing_existing_applications(tmp_path):
         async with engine.connect() as conn:
             assert (await conn.exec_driver_sql("SELECT * FROM system_applications")).all() == original
             assert {t.name for t in TABLES} <= set(await conn.run_sync(lambda c: sa.inspect(c).get_table_names()))
-            assert (await conn.exec_driver_sql("SELECT version_num FROM alembic_version")).scalar_one() == "0075_studio_archive"
+            assert (await conn.exec_driver_sql("SELECT version_num FROM alembic_version")).scalar_one() == "0076_studio_revocation"
     finally:
         await engine.dispose()
 

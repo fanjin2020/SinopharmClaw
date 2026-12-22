@@ -11,7 +11,7 @@ from app.gateway.organization import result_scope
 from deerflow.config.agents_config import ASSIGNED_AGENT_PREFIX
 from deerflow.persistence.agents.model import AgentRow
 from deerflow.persistence.studio import bindings
-from deerflow.tools.skill_plan import STUDIO_CHAT_CELL_LIMIT
+from deerflow.tools.skill_plan import STUDIO_CHAT_CELL_LIMIT, render_studio_report
 
 from . import assets, delivery, release
 from .access import deny, log, session
@@ -139,11 +139,18 @@ class StudioRun:
                 }
                 for s in self.plan.steps
             ]
-            self.receipt = json.dumps({"blocks": blocks, "references": data["citations"]}, ensure_ascii=False)
+            answer = {"blocks": blocks, "references": data["citations"], "charts": data.get("charts", [])}
+            self.receipt = json.dumps(answer, ensure_ascii=False)
             if await self.verify(self.receipt):
                 from .followup import remember
 
                 try:
+                    if data.get("export_allowed") is True and (report := render_studio_report(answer, [s.step_id for s in self.plan.steps])):
+                        from deerflow.tools.hr_routing import visible_text
+
+                        await result_scope.record_studio_export(run_id, self.uid, self.stamp, visible_text(report), answer["charts"])
+                        answer["export_allowed"] = True
+                        self.receipt = json.dumps(answer, ensure_ascii=False)
                     await remember(self)
                     from deerflow.persistence.intelligence_router import traces
 

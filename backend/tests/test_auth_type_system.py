@@ -665,7 +665,7 @@ def test_session_cookie_policy_persists_on_https():
     from app.gateway.auth.session_cookie import resolve_session_cookie_policy
 
     _setup_config()
-    request = Request(_make_request_scope(scheme="http", host="internal:8000", headers={"x-forwarded-proto": "https", "x-forwarded-host": "deerflow.example"}))
+    request = Request(_make_request_scope(scheme="https", host="deerflow.example"))
 
     policy = resolve_session_cookie_policy(request, remember_me=True)
 
@@ -781,13 +781,12 @@ def test_register_http_cookie_httponly_true_secure_false():
 
 
 def test_register_https_cookie_httponly_true_secure_true():
-    """HTTPS register (x-forwarded-proto) → access_token cookie is httponly=True, secure=True, has max_age."""
+    """通过 HTTPS 注册时，访问 Cookie 同时启用 HttpOnly、Secure 和保存期限。"""
     _setup_config()
-    client = _get_auth_client()
+    client = TestClient(_make_auth_app(), base_url="https://deerflow.example")
     resp = client.post(
         "/api/v1/auth/register",
         json={"email": _unique_email("https-cookie"), "password": "Tr0ub4dor3a"},
-        headers={"x-forwarded-proto": "https"},
     )
     assert resp.status_code == 201
     cookie_header = resp.headers.get("set-cookie", "")
@@ -822,13 +821,12 @@ def test_register_remember_me_false_keeps_access_and_csrf_session_only():
 def test_login_https_sets_secure_cookie():
     """HTTPS login → access_token cookie has secure flag."""
     _setup_config()
-    client = _get_auth_client()
+    client = TestClient(_make_auth_app(), base_url="https://deerflow.example")
     email = _unique_email("https-login")
     client.post("/api/v1/auth/register", json={"email": email, "password": "Tr0ub4dor3a"})
     resp = client.post(
         "/api/v1/auth/login/local",
         data={"username": email, "password": "Tr0ub4dor3a"},
-        headers={"x-forwarded-proto": "https"},
     )
     assert resp.status_code == 200
     cookie_header = resp.headers.get("set-cookie", "")
@@ -1021,11 +1019,10 @@ def test_logout_clears_access_and_csrf_without_reissuing_csrf():
 def test_csrf_cookie_secure_on_https():
     """HTTPS register → csrf_token cookie has secure flag but NOT httponly."""
     _setup_config()
-    client = _get_auth_client()
+    client = TestClient(_make_auth_app(), base_url="https://deerflow.example")
     resp = client.post(
         "/api/v1/auth/register",
         json={"email": _unique_email("csrf-https"), "password": "Tr0ub4dor3a"},
-        headers={"x-forwarded-proto": "https"},
     )
     assert resp.status_code == 201
     csrf_cookies = [h for h in _get_set_cookie_headers(resp) if "csrf_token=" in h]
@@ -1062,11 +1059,10 @@ def test_csrf_cookie_persistent_on_https():
     header." The two cookies represent one session and must share a lifetime.
     """
     _setup_config()
-    client = _get_auth_client()
+    client = TestClient(_make_auth_app(), base_url="https://deerflow.example")
     resp = client.post(
         "/api/v1/auth/register",
         json={"email": _unique_email("csrf-persist"), "password": "Tr0ub4dor3a"},
-        headers={"x-forwarded-proto": "https"},
     )
     assert resp.status_code == 201
     set_cookies = _get_set_cookie_headers(resp)
@@ -1112,15 +1108,8 @@ def test_oidc_callback_access_and_csrf_cookie_lifetime_match_on_https():
     from app.gateway.routers.auth import _set_csrf_cookie, _set_session_cookie
 
     _setup_config()
-    scope = {
-        "type": "http",
-        "method": "GET",
-        "path": "/api/v1/auth/callback/example",
-        "headers": [(b"x-forwarded-proto", b"https")],
-        "scheme": "http",
-        "server": ("internal", 8000),
-        "query_string": b"",
-    }
+    scope = _make_request_scope(scheme="https", host="deerflow.example")
+    scope.update(method="GET", path="/api/v1/auth/callback/example")
     response = Response()
     request = Request(scope)
     _set_session_cookie(response, "token", request, remember_me=True)
@@ -1142,15 +1131,8 @@ def test_oidc_callback_access_and_csrf_cookie_stay_session_only():
     from app.gateway.routers.auth import _set_csrf_cookie, _set_session_cookie
 
     _setup_config()
-    scope = {
-        "type": "http",
-        "method": "GET",
-        "path": "/api/v1/auth/callback/example",
-        "headers": [(b"x-forwarded-proto", b"https")],
-        "scheme": "http",
-        "server": ("internal", 8000),
-        "query_string": b"",
-    }
+    scope = _make_request_scope(scheme="https", host="deerflow.example")
+    scope.update(method="GET", path="/api/v1/auth/callback/example")
     response = Response()
     request = Request(scope)
     _set_session_cookie(response, "token", request, remember_me=False)

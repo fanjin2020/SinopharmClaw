@@ -18,6 +18,18 @@ def test_authoring_accepts_one_object_after_model_reasoning():
         authoring.parse_suggestion('{"references": []}')
 
 
+@pytest.mark.parametrize("instruction,group", [("按销量对月销售额做量价分解", ""), ("使用销量对月销售额按公司做量价分解", "公司")])
+def test_local_interview_distinguishes_factor_and_group(instruction, group):
+    options = [
+        {"id": "amount", "name": "月销售额", "version": 1, "groups": ["公司"]},
+        {"id": "units", "name": "销量", "version": 1, "groups": ["公司"]},
+    ]
+    body, _ = authoring.local_suggestion(instruction, {}, None, options, {})
+    amount = next(step for step in body.steps if step.asset_id == "amount")
+    assert amount.factor_asset == "units"
+    assert amount.group == group
+
+
 @pytest.mark.asyncio
 async def test_local_interview_revises_blueprint_and_proposes_trial_comparison(hr_data, monkeypatch):
     monkeypatch.delenv("SC_STUDIO_MODEL_AUTHORING", raising=False)
@@ -36,6 +48,8 @@ async def test_local_interview_revises_blueprint_and_proposes_trial_comparison(h
     assert revised.steps[0].asset_id == initial.steps[0].asset_id
     assert revised.steps[0].group == "公司"
     assert revised.steps[0].chart == "bar"
+    as_policy = await authoring.interview(uid, app, Interview(message="按照制度要求查看月销售，按月展示"))
+    assert as_policy["proposal"]["steps"][0]["group"] == ""
 
 
 @pytest.mark.asyncio
@@ -50,3 +64,11 @@ async def test_model_interview_honors_current_authorized_assets(hr_data, monkeyp
     answer = await authoring.interview(uid, app, Interview(message="请看同比", current=body))
     assert "不可用" in answer["message"]
     assert "proposal" not in answer
+
+    async def steps_only(*_args):
+        return authoring.DraftSuggestion(steps=body.steps[:1], comparison="同比")
+
+    monkeypatch.setattr(authoring, "_suggest", steps_only)
+    new_draft = await authoring.interview(uid, app, Interview(message="请看同比"))
+    assert new_draft["proposal"]["title"] == "月销售分析"
+    assert new_draft["proposal"]["purpose"] == "请看同比"

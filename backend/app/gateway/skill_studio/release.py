@@ -132,7 +132,8 @@ async def queue(db, uid, app, grants):
     for item in rows:
         binding = active.get((item["agent_id"], item["draft_id"]))
         target = targets_by_id.get(item["agent_id"])
-        live = bool(binding and binding["review_id"] == item["id"] and binding["enabled"])
+        current_binding = bool(binding and binding["review_id"] == item["id"])
+        live = bool(current_binding and binding["enabled"] and not binding["revoked"])
         issue = ""
         if live:
             try:
@@ -144,6 +145,8 @@ async def queue(db, uid, app, grants):
                 **item,
                 asset_names=[directory.label(s["asset_id"], s["version"]) for s in item["body"]["steps"]],
                 live=live,
+                current_binding=current_binding,
+                revoked=bool(binding and binding["revoked"]),
                 issue=issue,
                 compared=counts.get(item["id"]),
                 epoch=binding["epoch"] if binding else 0,
@@ -180,17 +183,18 @@ async def propose(db, row):
 
 async def decide(uid, app, rid, decision, *, admin=False):
     op = decision.action
+    closing = op in ("disable", "revoke")
     expected = {"approve": "pending", "reject": "pending", "publish": "approved", "rollback": "published"}
     async with session()() as db:
         await require(db, uid, app, "review" if op in ("approve", "reject") else "publish", admin)
         row = (await db.execute(tickets(app).where(reviews.c.id == rid))).mappings().first()
         if not row:
             deny()
-        if op != "disable" and row["author"] == uid:
+        if not closing and row["author"] == uid:
             deny()
         if op == "publish" and row["reviewer"] == uid and os.getenv("SC_STUDIO_SEPARATE_REVIEWER") == "1":
             raise HTTPException(403, "请由不同于本次审核人的发布人发布。")
-        if op != "disable" and row["status"] != expected[op]:
+        if not closing and row["status"] != expected[op]:
             if op == "publish" and row["status"] == "published":
                 return {"status": "published"}
             workflow.conflict()
@@ -200,7 +204,7 @@ async def decide(uid, app, rid, decision, *, admin=False):
     agent = row["agent_id"]
     async with session().begin() as db:
         await require(db, uid, app, "review" if op in ("approve", "reject") else "publish", admin)
-        if op not in ("reject", "disable"):
+        if op != "reject" and not closing:
             if row["audience"] != await audience(db, app, agent):
                 raise HTTPException(409, "智能体受众或能力已变化，请重新申请。")
             await verify_mapping(db, app, row["body"])
@@ -220,11 +224,15 @@ async def decide(uid, app, rid, decision, *, admin=False):
             if change.rowcount != 1:
                 workflow.conflict()
         conflicts = 0
-        if op in ("publish", "rollback", "disable"):
+        if op in ("publish", "rollback") or closing:
             old = await pointer(db, app, agent, key)
-            if (old["epoch"] if old else 0) != decision.epoch or op == "disable" and (not old or old["review_id"] != rid):
+            if (old["epoch"] if old else 0) != decision.epoch or closing and (not old or old["review_id"] != rid):
                 workflow.conflict()
-            update = dict(review_id=rid, enabled=op != "disable", epoch=decision.epoch + 1)
+            if old and old["revoked"]:
+                raise HTTPException(409, "该绑定已经安全撤销，请通过新技能发起审核。")
+            if op == "disable" and not old["enabled"]:
+                workflow.conflict()
+            update = dict(review_id=rid, enabled=not closing, revoked=op == "revoke", epoch=decision.epoch + 1)
             if old:
                 if (await db.execute(bindings.update().where(bindings.c.id == old["id"], bindings.c.epoch == decision.epoch).values(**update))).rowcount != 1:
                     workflow.conflict()
@@ -245,16 +253,19 @@ async def verify_mapping(db, app, body):
 
 async def resolve(db, uid, app, agent, key, *, automatic=False, history=None):
     binding = await pointer(db, app, agent, key)
-    if not binding or not binding["enabled"] or agent not in await targets(db, uid, app):
+    if not binding or binding["revoked"] or (history is None and not binding["enabled"]) or agent not in await targets(db, uid, app):
         deny()
     review_id, epoch = binding["review_id"], binding["epoch"]
     if history is not None and "review_id" in history:
-        # 已交付结果从服务端记录的发布版本复核。停用绑定或撤销制度仍阻止历史访问。
+        # 已交付结果从记录的发布版本复核，同时复核当前调用人的权限和撤销状态。
         review_id, epoch = history["review_id"], history.get("release_epoch")
         if type(epoch) is not int or not 1 <= epoch <= binding["epoch"]:
             deny()
+    elif history is not None and not binding["enabled"]:
+        # 旧运行只保存印记。已退役指针仍可核对紧邻退役前的同一版本。
+        epoch -= 1
     row = (await db.execute(tickets(app).where(reviews.c.id == review_id, reviews.c.agent_id == agent, reviews.c.draft_id == key, reviews.c.status == "published"))).mappings().first()
-    if not row or row["audience"] != await audience(db, app, agent) or automatic and not row["automatic"]:
+    if not row or history is None and (row["audience"] != await audience(db, app, agent) or automatic and not row["automatic"]):
         deny()
     body = Blueprint.model_validate(row["body"])
     from . import delivery
@@ -290,6 +301,7 @@ async def resolve(db, uid, app, agent, key, *, automatic=False, history=None):
         asset_view=" ".join(dict.fromkeys(terms))[:500],
         review_id=review_id,
         release_epoch=epoch,
+        export_allowed=all(plan.plan.export and plan.info["allow_export"] for plan in plans),
     )
 
 

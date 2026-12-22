@@ -20,15 +20,6 @@ from deerflow.persistence.applications import app_sources, database_checks
 from deerflow.persistence.applications import database_targets as targets
 
 
-class _LocalPostgresTLS(ssl.SSLContext):
-    """本机实例使用回环地址连接，TLS 仍按部署时登记的服务名核验证书。"""
-
-    def wrap_bio(self, *args, server_hostname=None, **kwargs):
-        if server_hostname != self.address:
-            raise ssl.SSLError("证书与连接地址不匹配")
-        return super().wrap_bio(*args, server_hostname=self.service_name, **kwargs)
-
-
 def _local_context(grant):
     # 只信任部署时核验的单张本机终端证书。管理页面不能录入证书，也不能关闭验证。
     try:
@@ -38,11 +29,7 @@ def _local_context(grant):
         cert = x509.load_pem_x509_certificate(grant["tls_certificate"].encode("ascii"))
         if cert.issuer != cert.subject or cert.extensions.get_extension_for_class(x509.BasicConstraints).value.ca:
             raise ValueError
-        ctx = _LocalPostgresTLS(ssl.PROTOCOL_TLS_CLIENT)
-        ctx.address = address
-        ctx.service_name = normalize_host(grant["tls_name"])
-        ctx.load_verify_locations(cadata=cert.public_bytes(Encoding.PEM).decode("ascii"))
-        return ctx
+        return database.connection_tls(address, normalize_host(grant["tls_name"]), cadata=cert.public_bytes(Encoding.PEM).decode("ascii"))
     except (ValueError, ssl.SSLError, x509.ExtensionNotFound):
         raise ValueError("本机数据库证书登记无效，请联系部署管理员") from None
 

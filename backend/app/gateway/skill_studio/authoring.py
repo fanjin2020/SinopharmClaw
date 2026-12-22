@@ -71,6 +71,9 @@ def parse_suggestion(raw):
     after = text[end:]
     if "[" in before or any(ch in after for ch in "{}[]"):
         raise ValueError("模型应返回一个完整对象")
+    for key in ("title", "purpose"):
+        if isinstance(result.get(key), str) and not result[key].strip():
+            result[key] = None
     return DraftSuggestion.model_validate(result)
 
 
@@ -135,7 +138,14 @@ async def interview(uid, app, request, *, admin=False):
             if suggestion.clarification:
                 return {"message": suggestion.clarification}
             comparison = suggestion.comparison
-            body = Blueprint.model_validate({**old, **suggestion.model_dump(exclude_none=True, exclude={"clarification", "comparison"})})
+            merged = {**old, **suggestion.model_dump(exclude_none=True, exclude={"clarification", "comparison"})}
+            if steps := merged.get("steps"):
+                first = allowed.get((steps[0]["asset_id"], steps[0]["version"]))
+                if first and not merged.get("title"):
+                    merged["title"] = first["name"][:78] + "分析"
+                if not merged.get("purpose"):
+                    merged["purpose"] = msg[:200]
+            body = Blueprint.model_validate(merged)
         except Exception:
             return {"message": "模型未生成可安全采用的规则。原草稿保持不变，请使用下方卡片编辑。"}
     else:
@@ -195,20 +205,27 @@ def local_suggestion(msg, old, current, options, allowed):
         return Blueprint.model_validate({**old, "steps": list(steps.values())}), comparison
 
     factor = None
+    grouping_text = msg
     if re.search(r"量价分解|对数平均|LMDI|对称分解", msg, re.I):
-        if len(selected) != 2 or not re.search(r"(?:使用|用|以)\s*" + re.escape(selected[-1]["name"]), msg):
+        factor_mentions = re.compile(r"(?:使用|采用|用|以|按)\s*(" + name_pattern.pattern + ")")
+        named = set(factor_mentions.findall(msg))
+        candidates = [item for item in selected if item["name"] in named]
+        if len(selected) != 2 or len(candidates) != 1:
             raise ValueError("请先写明金额指标，再用‘使用 + 数量指标名称’指定分解因子。")
-        factor = selected[1]["id"]
+        factor = candidates[0]["id"]
+        # “按销量”指定分解因子，“按公司”才是分组，两处选择独立处理。
+        grouping_text = factor_mentions.sub(" ", msg)
     distribution = re.search(r"(?:关闭|取消|去掉|不要)?(?:结构占比|累计占比|帕累托)", msg)
     diagnostics = re.search(r"(?:关闭|取消|去掉|不要)?(?:统计偏离|异常诊断|异常检测)", msg)
     disable = ("关闭", "取消", "不要", "去掉")
     if not selected:
         selected = [allowed[(s.asset_id, s.version)] for s in existing if (s.asset_id, s.version) in allowed]
+    explicit_group = re.search(r"按\s*(?!\s|月|年|季|期|照|时|需|规|制度|要求|约定)([^\s，。、,；;]{1,16})", grouping_text)
     for a in selected:
         key = a["id"]
         previous = steps.get(key)
-        groups = [v for v in a["groups"] if "按" + v in msg]
-        if "按" in msg and len(groups) != 1:
+        groups = [v for v in a["groups"] if re.search(r"按\s*" + re.escape(v), grouping_text)]
+        if len(groups) > 1 or explicit_group and not groups:
             raise ValueError("请确认这个指标的分组方式，可选项为" + ("、".join(a["groups"]) or "仅汇总") + "。")
         group = groups[0] if groups else previous.group if previous else ""
         params = previous.model_dump() if previous else {}

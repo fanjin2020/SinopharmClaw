@@ -3,7 +3,7 @@
 import asyncio
 import json
 import os
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from functools import partial
 from pathlib import Path
 
@@ -36,6 +36,13 @@ async def _mysql_tls_connect(url, options):
     return conn
 
 
+async def _oracle_tls_connect(url, options):
+    import oracledb
+
+    params = oracledb.ConnectParams(host=url.host, port=url.port, **options)
+    return await oracledb.connect_async(user=url.username, password=url.password, params=params)
+
+
 def _dameng_options():
     """只接受部署侧证书目录。目录检查在建连线程执行，不能代替真实握手和实例验收。"""
     # 达梦分别使用毫秒登录超时和秒级执行超时。
@@ -53,6 +60,8 @@ def _dameng_options():
     if not usable:
         raise ValueError("达梦证书目录无效或未安装证书")
     options["ssl_path"] = str(path)
+    if password := os.getenv("SC_DM_SSL_PWD"):
+        options["ssl_pwd"] = password
     return options
 
 
@@ -66,8 +75,8 @@ def driver_settings(cfg, password, *, address=None):
         return url, dict(connect_timeout=6, ssl=database.connection_tls(address, cfg["host"])), "START TRANSACTION READ ONLY"
     if name == "oracle":
         url = sa.URL.create("oracle+oracledb", query={"service_name": cfg["database"]}, **params)
-        # 方言默认生成 TCP 描述符。清除自动生成的描述符，显式使用加密协议与服务名。
-        options = dict(dsn=None, host=address, port=cfg["port"], service_name=cfg["database"], tcp_connect_timeout=6, protocol="tcps", ssl_server_dn_match=True)
+        # 保留主机名校验。仅在配置证书主题时叠加驱动的 DN 匹配，避免驱动拿拨号 IP 当证书域名。
+        options = dict(service_name=cfg["database"], tcp_connect_timeout=6, protocol="tcps", ssl_context=database.connection_tls(address, cfg["host"], allow_missing_hostname=True), ssl_server_dn_match=False)
         if policy := os.getenv("SC_ORACLE_TLS_DN", "").strip():
             try:
                 values = json.loads(policy)
@@ -76,6 +85,7 @@ def driver_settings(cfg, password, *, address=None):
             except ValueError:
                 raise ValueError("Oracle 证书主题清单配置无效") from None
             if distinguished_name := values.get(cfg["host"]):
+                options["ssl_server_dn_match"] = True
                 options["ssl_server_cert_dn"] = distinguished_name
         return url, options, "SET TRANSACTION READ ONLY"
     if name == "dameng":
@@ -97,7 +107,8 @@ async def independent(cfg, name, password, *, trusted_context=None):
 
     def build():
         url, options, sql = driver_settings(cfg, password, address=address)
-        arguments = {"async_creator": partial(_mysql_tls_connect, url, options)} if cfg["connection"] == "mysql" else {"connect_args": options}
+        creator = {"mysql": _mysql_tls_connect, "oracle": _oracle_tls_connect}.get(cfg["connection"])
+        arguments = {"async_creator": partial(creator, url, options)} if creator else {"connect_args": options}
         return create_async_engine(url, poolclass=sa.pool.NullPool, hide_parameters=True, **arguments), sql
 
     try:
@@ -105,7 +116,13 @@ async def independent(cfg, name, password, *, trusted_context=None):
     except (ImportError, sa.exc.NoSuchModuleError):
         raise ValueError("服务器尚未安装该数据库的兼容驱动，请联系系统管理员") from None
     try:
-        async with engine.connect() as conn:
+        async with AsyncExitStack() as stack:
+            try:
+                conn = await stack.enter_async_context(engine.connect())
+            except TypeError as exc:
+                if cfg["connection"] != "dameng":
+                    raise
+                raise ValueError("达梦驱动未识别连接或 TLS 参数，请核对受支持的驱动版本") from exc
             await conn.execute(sa.text(sql))
             yield conn, cfg["database"] if cfg["connection"] == "mysql" else cfg["db_schema"]
     finally:

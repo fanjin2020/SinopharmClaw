@@ -35,13 +35,14 @@ from starlette.requests import Request
 import deerflow.persistence.models  # noqa: F401
 from app.gateway.auth import login_throttle
 from app.gateway.routers import auth as auth_router
+from deerflow.config.auth_config import LocalAuthConfig
 from deerflow.persistence.base import Base
 from deerflow.persistence.login_throttle import LoginThrottleRow, LoginThrottleStore, MemoryLoginThrottleStore, SqlLoginThrottleStore
 
 pytestmark = pytest.mark.asyncio
 
 _CLIENT_IP = "203.0.113.9"
-_POLICY = {"max_attempts": 5, "lockout_seconds": 3600.0}
+_POLICY = {"max_attempts": LocalAuthConfig().max_login_attempts, "lockout_seconds": 3600.0}
 
 
 def _build_sqlite_engine(path: Path) -> AsyncEngine:

@@ -240,19 +240,33 @@ async def external_read_connection(profile: DatabaseConnection, *, trusted_conte
 class _PinnedTLS(ssl.SSLContext):
     """按已核验地址连接，仍按原服务名验证证书。"""
 
-    def wrap_bio(self, incoming, outgoing, server_side=False, server_hostname=None, session=None):
-        if server_hostname != self.address:
+    def _verified_hostname(self, server_hostname):
+        # Oracle Thin 可能不传 SNI 并自行调整 check_hostname，实际 TLS 握手仍验证原服务名。
+        if server_hostname != self.address and not (self.allow_missing_hostname and server_hostname is None):
             raise ssl.SSLError("证书核验目标与连接地址不匹配")
-        return super().wrap_bio(incoming, outgoing, server_side=server_side, server_hostname=self.service_name, session=session)
+        if self.verify_mode != ssl.CERT_REQUIRED:
+            raise ssl.SSLError("数据库连接必须验证证书")
+        self.check_hostname = True
+        return self.service_name
+
+    def wrap_bio(self, incoming, outgoing, server_side=False, server_hostname=None, session=None):
+        return super().wrap_bio(incoming, outgoing, server_side=server_side, server_hostname=self._verified_hostname(server_hostname), session=session)
+
+    def wrap_socket(self, sock, server_side=False, do_handshake_on_connect=True, suppress_ragged_eofs=True, server_hostname=None, session=None):
+        return super().wrap_socket(sock, server_side=server_side, do_handshake_on_connect=do_handshake_on_connect, suppress_ragged_eofs=suppress_ragged_eofs, server_hostname=self._verified_hostname(server_hostname), session=session)
 
 
-def connection_tls(address, service_name):
-    if address == service_name:
+def connection_tls(address, service_name, *, cadata=None, allow_missing_hostname=False):
+    if address == service_name and cadata is None and not allow_missing_hostname:
         return ssl.create_default_context()
     context = _PinnedTLS(ssl.PROTOCOL_TLS_CLIENT)
     context.address = address
     context.service_name = service_name
-    context.load_default_certs()
+    context.allow_missing_hostname = allow_missing_hostname
+    if cadata is None:
+        context.load_default_certs()
+    else:
+        context.load_verify_locations(cadata=cadata)
     return context
 
 

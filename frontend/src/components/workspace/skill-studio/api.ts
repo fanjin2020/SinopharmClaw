@@ -235,6 +235,8 @@ export type Review = Draft & {
   epoch: number;
   automatic: boolean;
   live: boolean;
+  current_binding?: boolean;
+  revoked?: boolean;
   everyone: boolean;
   changed: boolean;
   issue?: string;
