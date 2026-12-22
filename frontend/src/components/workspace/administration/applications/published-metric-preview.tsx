@@ -28,12 +28,18 @@ export function PublishedMetricPreview({ path }: { path: string }) {
         return;
       }
       const data = new FormData(form);
+      const metric = data.get("metric");
+      const company = data.get("company");
+      const mode = data.get("mode");
+      if (typeof metric !== "string" || typeof company !== "string" || typeof mode !== "string") {
+        throw new Error("请重新选择指标、公司和期间口径。");
+      }
       const { answer } = await directoryApi<{ answer: string }>(url, "POST", {
-        metric: String(data.get("metric")),
-        company_code: String(data.get("company") ?? "") || null,
+        metric,
+        company_code: company || null,
         start: Number(data.get("start")),
         end: Number(data.get("end")),
-        mode: String(data.get("mode")),
+        mode,
       });
       setResult(answer);
     } catch (cause) {

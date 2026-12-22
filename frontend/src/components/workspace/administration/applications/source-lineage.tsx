@@ -70,7 +70,7 @@ function LineagePanel({
             ...(pageRevision !== undefined
               ? { revision: String(pageRevision) }
               : {}),
-          }),
+          }).toString(),
         "GET",
         undefined,
         signal,
@@ -97,7 +97,7 @@ function LineagePanel({
             ...selected!,
             offset: String(resultOffset),
             revision: String(revision),
-          }),
+          }).toString(),
         "GET",
         undefined,
         signal,
@@ -116,9 +116,9 @@ function LineagePanel({
         按发布版本追踪依赖。「来源级可能」需结合变更内容人工复核。
       </p>
       {columns.isLoading && <p role="status">正在读取已发布列…</p>}
-      {(columns.error || result.error) && (
+      {(columns.error ?? result.error) && (
         <div role="alert" className="flex flex-wrap items-center gap-2">
-          {(columns.error || result.error)?.message}
+          {(columns.error ?? result.error)?.message}
           <Button
             type="button"
             size="sm"

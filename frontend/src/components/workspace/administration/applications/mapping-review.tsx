@@ -69,7 +69,7 @@ function MappingCheck({ appId, sourceId, table, revision, disabled }: Scope) {
           className="max-w-52"
           maxLength={128}
           value={code}
-          disabled={disabled || busy}
+          disabled={Boolean(disabled) || busy}
           placeholder="公司编码（可选）"
           onChange={(event) => {
             setCode(event.target.value);
@@ -80,7 +80,7 @@ function MappingCheck({ appId, sourceId, table, revision, disabled }: Scope) {
           type="button"
           size="sm"
           variant="outline"
-          disabled={disabled || busy || !table}
+          disabled={Boolean(disabled) || busy || !table}
           onClick={() => void check()}
         >
           {busy ? "检查中…" : code.trim() ? "检查映射和匹配" : "检查组织路径"}

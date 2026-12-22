@@ -63,7 +63,7 @@ export function DictionaryExchange({
   }
 
   function apply() {
-    if (!preview || preview.snapshot !== draft) return;
+    if (preview?.snapshot !== draft) return;
     const layers = new Map<string, Change[]>();
     for (const change of preview.changes) {
       const list = layers.get(change.table) ?? [];
@@ -85,14 +85,14 @@ export function DictionaryExchange({
       <summary className="cursor-pointer font-medium">Excel 字段字典</summary>
       <p className="text-muted-foreground">导出已保存的字段字典。工作簿只编辑业务名称、定义、单位和别名。预览确认后可应用到当前草稿，再使用页面的保存与发布流程。</p>
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" size="sm" variant="outline" disabled={disabled || busy} onClick={() => void exchange()}>导出字典</Button>
+        <Button type="button" size="sm" variant="outline" disabled={Boolean(disabled) || busy} onClick={() => void exchange()}>导出字典</Button>
         <Input type="file" accept=".xlsx" className="max-w-sm" aria-label="Excel 字段字典"
-          disabled={disabled || busy} onChange={(event) => {
+          disabled={Boolean(disabled) || busy} onChange={(event) => {
             setFile(event.target.files?.[0]);
             setPreview(undefined);
             setError("");
           }} />
-        <Button type="button" size="sm" variant="outline" disabled={disabled || busy || !file || file.size > 2 * 1024 * 1024} onClick={() => void exchange(file)}>预览导入</Button>
+        <Button type="button" size="sm" variant="outline" disabled={Boolean(disabled) || busy || !file || file.size > 2 * 1024 * 1024} onClick={() => void exchange(file)}>预览导入</Button>
       </div>
       {file && file.size > 2 * 1024 * 1024 && <p role="alert">工作簿不能超过 2 MiB。</p>}
       {error && <p role="alert" className="text-destructive">{error}</p>}
@@ -103,13 +103,14 @@ export function DictionaryExchange({
             {preview.changes.map(({ table, key, values }) => (
               <li key={JSON.stringify([table, key])} className="break-all border-b pb-2">
                 <strong>{table} · {key}</strong>
-                {Object.entries(values).map(([name, value]) => (
-                  <p key={name}>{labels[name as keyof typeof labels]}：{draft.tables[table]?.fields[key]?.[name as keyof TextFields] || "空"} → {value || "空"}</p>
-                ))}
+                {Object.entries(values).map(([name, value]) => {
+                  const before = draft.tables[table]?.fields[key]?.[name as keyof TextFields];
+                  return <p key={name}>{labels[name as keyof typeof labels]}：{before?.length ? before : "空"} → {value.length ? value : "空"}</p>;
+                })}
               </li>
             ))}
           </ul>
-          <Button type="button" size="sm" disabled={disabled || busy || !preview.changes.length || preview.snapshot !== draft} onClick={apply}>应用到草稿</Button>
+          <Button type="button" size="sm" disabled={Boolean(disabled) || busy || !preview.changes.length || preview.snapshot !== draft} onClick={apply}>应用到草稿</Button>
         </div>
       )}
     </details>

@@ -147,7 +147,7 @@ export function EnterpriseGlossary({
                         });
                       }}>{enable ? "审核发布" : "停用"}</Button>;
                   })}
-                  {onApply && <Button size="sm" type="button" disabled={pending || disabled || !fieldLabel || !item.published} onClick={() => {
+                  {onApply && <Button size="sm" type="button" disabled={pending || Boolean(disabled) || !fieldLabel || !item.published} onClick={() => {
                     const version = item.published?.version;
                     if (version === undefined) return;
                     void run(async () => {
