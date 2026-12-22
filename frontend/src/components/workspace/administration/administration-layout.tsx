@@ -5,15 +5,16 @@ import {
   BookOpen,
   Bot,
   ChartColumn,
+  Layers3,
   Menu,
   Network,
   PanelsTopLeft,
   UserRound,
-  UsersRound,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useCallback, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -31,10 +32,16 @@ import {
 } from "@/core/auth/workspace-administration";
 import { HANDBOOK_PATH, canReadHandbook } from "@/core/handbook/catalog";
 import { useI18n } from "@/core/i18n/hooks";
+import {
+  applicationLink,
+  applicationView,
+  withAdminScope,
+} from "@/core/organization/admin-links";
 import { cn } from "@/lib/utils";
 
 import { useWorkspaceReturn } from "../workspace-location";
 
+import { AdministrationGuard } from "./navigation-guard";
 import { pageTab } from "./page-tabs";
 
 export function AdministrationLayout({
@@ -51,62 +58,111 @@ export function AdministrationLayout({
   const admin = user?.system_role === "admin";
   const allowed = canManageWorkspace(user);
 
-  // 菜单与页面共用同一份可见清单。分级管理员直达受限地址时也不挂载业务内容。
+  const params = useSearchParams();
+  const scope = { app: params?.get("app") ?? undefined };
+  const view = applicationView(params?.get("view") ?? null);
+  const guard = useRef<(() => boolean) | undefined>(undefined);
+  const registerGuard = useCallback((check: () => boolean) => {
+    guard.current = check;
+    return () => {
+      if (guard.current === check) guard.current = undefined;
+    };
+  }, []);
+  const confirmNavigation = (event: { preventDefault: () => void }) => {
+    if (guard.current && !guard.current()) event.preventDefault();
+  };
+  const organize = [
+    ADMIN_PAGES.organization,
+    ADMIN_PAGES.companies,
+    ADMIN_PAGES.departments,
+  ];
+  const inOrganization = organize.some((page) => page === pathname);
+  const pages = (
+    href: string,
+    label: string,
+    regional = false,
+    current = pathname === href,
+  ) => ({ href, label, regional, current, path: href.split("?")[0] });
+  const activeView =
+    view === "knowledge" ? "sources" : view === "joint" ? "metrics" : view;
+  const applications = (value: typeof view, label: string) =>
+    pages(
+      applicationLink(value, scope),
+      label,
+      false,
+      pathname === ADMIN_PAGES.applications && activeView === value,
+    );
+  // 页面准入仍以原系统角色为准。链接携带应用标识只用于恢复界面。
   const groups = [
     {
       title: nav.organization,
       icon: Network,
       pages: [
-        { href: ADMIN_PAGES.organization, label: text.organization.title },
-        { href: ADMIN_PAGES.companies, label: text.directory.companies },
-        { href: ADMIN_PAGES.departments, label: text.directory.departments },
-        { href: ADMIN_PAGES.employees, label: text.employees.title },
+        pages(
+          ADMIN_PAGES.organization,
+          text.organization.title,
+          false,
+          inOrganization,
+        ),
+        pages(ADMIN_PAGES.employees, text.employees.title),
+        pages(ADMIN_PAGES.users, text.users.title, true),
+        pages(ADMIN_PAGES.roles, nav.roles),
       ],
     },
     {
       title: nav.applications,
       icon: PanelsTopLeft,
-      pages: [{ href: ADMIN_PAGES.applications, label: nav.applications }],
+      pages: [
+        applications("overview", nav.applicationOverview),
+        applications("sources", nav.sourcesAndDictionary),
+        applications("metrics", nav.metricsAndJoint),
+        applications("quality", nav.qualityCases),
+        pages(ADMIN_PAGES.systemSources, nav.systemConnections),
+      ],
+    },
+    {
+      title: nav.studio,
+      icon: Layers3,
+      pages: [
+        pages(
+          withAdminScope(ADMIN_PAGES.studio, scope),
+          nav.studioDesk,
+          false,
+          pathname === ADMIN_PAGES.studio,
+        ),
+      ],
     },
     {
       title: nav.agents,
       icon: Bot,
       pages: [
-        { href: ADMIN_PAGES.agents, label: nav.agentList },
-        { href: ADMIN_PAGES.routing, label: nav.routing },
-        { href: ADMIN_PAGES.context, label: nav.context },
+        pages(ADMIN_PAGES.agents, nav.agentList, true),
+        pages(ADMIN_PAGES.routing, nav.routing),
+        pages(ADMIN_PAGES.context, nav.context),
       ],
     },
     {
-      title: nav.permissions,
-      icon: UsersRound,
-      pages: [
-        { href: ADMIN_PAGES.users, label: text.users.title },
-        { href: ADMIN_PAGES.roles, label: nav.roles },
-        { href: ADMIN_PAGES.audit, label: nav.audit },
-      ],
-    },
-    {
-      title: nav.usage,
+      title: nav.operations,
       icon: ChartColumn,
-      pages: [{ href: ADMIN_PAGES.tokens, label: nav.usage }],
+      pages: [
+        pages(ADMIN_PAGES.tokens, nav.usage, true),
+        pages(ADMIN_PAGES.audit, nav.audit),
+        pages(ADMIN_PAGES.runtime, nav.runtime, true),
+      ],
     },
   ]
     .map((group) => ({
       ...group,
-      pages: group.pages.filter(
-        ({ href }) =>
-          admin ||
-          href === ADMIN_PAGES.users ||
-          href === ADMIN_PAGES.agents ||
-          href === ADMIN_PAGES.tokens,
-      ),
+      pages: group.pages.filter((page) => admin || page.regional),
     }))
     .filter((group) => group.pages.length);
   const active = groups.find((group) =>
-    group.pages.some((item) => item.href === pathname),
+    group.pages.some((page) => page.current || page.path === pathname),
   );
   const reachable = allowed && (!!active || pathname === WORKSPACE_ADMIN);
+  const currentHref = params?.size
+    ? pathname + "?" + params.toString()
+    : pathname;
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -126,6 +182,16 @@ export function AdministrationLayout({
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start">
+                  {admin && (
+                    <DropdownMenuItem asChild className="min-h-11">
+                      <Link
+                        href={WORKSPACE_ADMIN}
+                        onNavigate={confirmNavigation}
+                      >
+                        {text.title}
+                      </Link>
+                    </DropdownMenuItem>
+                  )}
                   {groups.map((group) => (
                     <DropdownMenuItem
                       key={group.title}
@@ -134,8 +200,9 @@ export function AdministrationLayout({
                     >
                       <Link
                         href={
-                          group === active ? pathname : group.pages[0]!.href
+                          group === active ? currentHref : group.pages[0]!.href
                         }
+                        onNavigate={confirmNavigation}
                         aria-current={group === active ? "location" : undefined}
                       >
                         <group.icon aria-hidden />
@@ -158,7 +225,13 @@ export function AdministrationLayout({
               {nav.brand}
             </span>
             <span className="text-sm font-medium sm:border-l sm:pl-3">
-              <span className="hidden lg:inline">{text.title}</span>
+              <Link
+                href={WORKSPACE_ADMIN}
+                onNavigate={confirmNavigation}
+                className="hidden hover:underline lg:inline"
+              >
+                {text.title}
+              </Link>
               <span className="lg:hidden">{active?.title ?? text.title}</span>
             </span>
           </div>
@@ -173,7 +246,8 @@ export function AdministrationLayout({
                 return (
                   <Link
                     key={title}
-                    href={current ? pathname : pages[0]!.href}
+                    href={current ? currentHref : pages[0]!.href}
+                    onNavigate={confirmNavigation}
                     aria-current={current ? "location" : undefined}
                     className={cn(
                       "inline-flex min-h-9 items-center gap-2 rounded-md px-2.5 text-sm xl:px-3",
@@ -199,6 +273,7 @@ export function AdministrationLayout({
               >
                 <Link
                   href={HANDBOOK_PATH}
+                  onNavigate={confirmNavigation}
                   prefetch={false}
                   aria-label={t.sidebar.handbook}
                   title={t.sidebar.handbook}
@@ -213,7 +288,12 @@ export function AdministrationLayout({
               size="sm"
               className="min-h-11 min-w-11 md:min-h-9"
             >
-              <Link href={returnPath} prefetch={false} aria-label={nav.back}>
+              <Link
+                href={returnPath}
+                onNavigate={confirmNavigation}
+                prefetch={false}
+                aria-label={nav.back}
+              >
                 <ArrowLeft aria-hidden />
                 <span className="max-sm:sr-only">{nav.back}</span>
               </Link>
@@ -227,6 +307,7 @@ export function AdministrationLayout({
               >
                 <Link
                   href={WORKSPACE_ACCOUNT}
+                  onNavigate={confirmNavigation}
                   aria-label={t.account.title}
                   title={t.account.title}
                   prefetch={false}
@@ -242,12 +323,13 @@ export function AdministrationLayout({
             aria-label={nav.pages}
             className="flex flex-wrap gap-x-2 border-t px-4 md:px-6"
           >
-            {active.pages.map(({ href, label }) => (
+            {active.pages.map(({ href, label, current }) => (
               <Link
                 key={href}
                 href={href}
-                aria-current={pathname === href ? "page" : undefined}
-                className={pageTab(pathname === href)}
+                onNavigate={confirmNavigation}
+                aria-current={current ? "page" : undefined}
+                className={pageTab(current)}
               >
                 {label}
               </Link>
@@ -260,7 +342,30 @@ export function AdministrationLayout({
         className="min-h-0 min-w-0 flex-1 space-y-5 overflow-auto p-4 md:p-6"
       >
         {reachable ? (
-          children
+          <AdministrationGuard.Provider value={registerGuard}>
+            {inOrganization && (
+              <nav
+                aria-label={nav.organizationViews}
+                className="flex flex-wrap gap-2 border-b"
+              >
+                {[
+                  [ADMIN_PAGES.organization, nav.organizationTree],
+                  [ADMIN_PAGES.companies, text.directory.companies],
+                  [ADMIN_PAGES.departments, text.directory.departments],
+                ].map(([href, label]) => (
+                  <Link
+                    key={href}
+                    href={href!}
+                    aria-current={pathname === href ? "page" : undefined}
+                    className={pageTab(pathname === href)}
+                  >
+                    {label}
+                  </Link>
+                ))}
+              </nav>
+            )}
+            {children}
+          </AdministrationGuard.Provider>
         ) : (
           <div className="flex flex-wrap items-center gap-3">
             <p role="status" className="text-muted-foreground text-sm">

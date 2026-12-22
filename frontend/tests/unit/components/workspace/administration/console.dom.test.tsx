@@ -12,6 +12,7 @@ import {
 import { Sources } from "@/components/workspace/administration/applications/sources";
 import { ManagedAgentTree } from "@/components/workspace/administration/managed-agent-tree";
 import { UsageGroups } from "@/components/workspace/administration/usage-groups";
+import { zhCN } from "@/core/i18n/locales/zh-CN";
 import type { Application } from "@/core/organization/applications";
 import { directoryApi } from "@/core/organization/directory";
 
@@ -25,6 +26,7 @@ rs.mock("@/core/data-sources/api", () => ({
       { registered: true, id: "system-hr", kind: "system", engine: "SQLite" },
     ]),
 }));
+rs.mock("@/core/i18n/hooks", () => ({ useI18n: () => ({ t: zhCN }) }));
 rs.mock("@/core/organization/directory", () => ({ directoryApi: rs.fn() }));
 
 const app: Application = {
@@ -41,12 +43,16 @@ const app: Application = {
 };
 afterEach(cleanup);
 
-test("新增数据库使用弹窗，切换引擎清空参数，连接不再配置角色", async () => {
-  render(
+function renderSources(content: React.ReactElement) {
+  return render(
     <QueryClientProvider client={new QueryClient()}>
-      <Sources app={app} refresh={() => Promise.resolve()} />
+      {content}
     </QueryClientProvider>,
   );
+}
+
+test("新增数据库使用弹窗，切换引擎清空参数，连接不再配置角色", async () => {
+  renderSources(<Sources app={app} refresh={() => Promise.resolve()} />);
   fireEvent.click(screen.getByRole("button", { name: "新增数据库连接" }));
   const dialog = within(screen.getByRole("dialog"));
   await dialog.findByText(/系统人力库 · SQLite/);
@@ -140,7 +146,7 @@ test("每条数据库连接都有相同操作，授权和草稿分别控制可�
     has_draft: false,
     published: false,
   };
-  render(
+  renderSources(
     <Sources
       app={{
         ...app,
@@ -224,7 +230,7 @@ test("目录提示失效表名，支持搜索、筛选全选和按版本保存",
       revision: 3,
     })
     .mockResolvedValueOnce({ revision: 4 });
-  render(
+  renderSources(
     <Sources
       app={{
         ...app,
@@ -278,7 +284,7 @@ const catalog = {
 };
 function openCatalog(hasDraft = false) {
   const refresh = rs.fn(async () => undefined);
-  render(
+  renderSources(
     <Sources
       app={{
         ...app,
@@ -482,4 +488,59 @@ test("目录版本变化后不使用旧来源的勾选或草稿状态保存", as
   );
   expect(dialog.queryByText("保存选择")).toBeNull();
   expect(directoryApi).toHaveBeenCalledTimes(1);
+});
+
+test("指标深链接只读取当前应用已有字典的来源，来源移除后不回退到其他来源", async () => {
+  const source = {
+    id: "people",
+    kind: "database" as const,
+    name: "人员档案",
+    keywords: [],
+    has_secret: false,
+    published: false,
+    enabled: true,
+    connection: "system-hr",
+    has_draft: true,
+    revision: 1,
+  };
+  rs.mocked(directoryApi).mockReset();
+  rs.mocked(directoryApi).mockResolvedValue({
+    revision: 1,
+    tables: {
+      staff: { label: "人员档案", enabled: true, mode: "code", fields: {} },
+    },
+    relations: [],
+    metrics: [],
+  });
+  const refresh = () => Promise.resolve();
+  renderSources(
+    <Sources
+      app={{ ...app, sources: [source] }}
+      tab="metrics"
+      requestedSource="people"
+      requestedMetric="月末在岗人数"
+      onSourceChange={rs.fn()}
+      refresh={refresh}
+    />,
+  );
+  const search = await screen.findByPlaceholderText("搜索名称、别名或口径");
+  expect((search as HTMLInputElement).value).toBe("月末在岗人数");
+  expect(rs.mocked(directoryApi).mock.calls[0]?.[0]).toMatch(
+    /applications\/hr\/sources\/people\/knowledge$/,
+  );
+  cleanup();
+  rs.mocked(directoryApi).mockClear();
+  renderSources(
+    <Sources
+      app={{ ...app, sources: [source] }}
+      tab="metrics"
+      requestedSource="removed"
+      onSourceChange={rs.fn()}
+      refresh={refresh}
+    />,
+  );
+  expect(screen.getByRole("alert").textContent).toContain(
+    "数据源或字典已不可用",
+  );
+  expect(directoryApi).not.toHaveBeenCalled();
 });

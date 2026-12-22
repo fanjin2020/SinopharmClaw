@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRight, Route, Search } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
 
@@ -267,8 +268,9 @@ function Preview({
 
 export function DispatchConsole() {
   const [state, setState] = useState<State>();
-  const [tab, select] = useState<Tab>("调度测试");
-  const [advanced, expand] = useState(false);
+  const samples = useSearchParams()?.get("tab") === "samples";
+  const [tab, select] = useState<Tab>(samples ? "训练样本" : "调度测试");
+  const [advanced, expand] = useState(samples);
   const daily: Tab[] = ["调度测试", "调度记录", "效果监控"];
   const [error, fail] = useState("");
   const [busy, pending] = useState(false);

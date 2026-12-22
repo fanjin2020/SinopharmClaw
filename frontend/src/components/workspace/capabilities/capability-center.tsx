@@ -1,20 +1,24 @@
 "use client";
 
-import {
-  BlocksIcon,
-  DatabaseIcon,
-  SearchIcon,
-  SparklesIcon,
-} from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { BlocksIcon, SearchIcon, SparklesIcon } from "lucide-react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  api as studioApi,
+  type Entry,
+} from "@/components/workspace/skill-studio/api";
 import { WorkspaceSidebarTrigger } from "@/components/workspace/workspace-sidebar-trigger";
 import { useAuth } from "@/core/auth/AuthProvider";
+import { ADMIN_PAGES } from "@/core/auth/workspace-administration";
 import { useI18n } from "@/core/i18n/hooks";
+import { isStaticWebsiteOnly } from "@/core/static-mode";
 
 const PluginGallery = dynamic(() =>
   import("./plugin-gallery").then((module) => module.PluginGallery),
@@ -25,12 +29,6 @@ const ExtensionGallery = dynamic(() =>
 const SkillGallery = dynamic(() =>
   import("./skill-gallery").then((module) => module.SkillGallery),
 );
-const DatabaseSourceGallery = dynamic(() =>
-  import("./database-source-gallery").then(
-    (module) => module.DatabaseSourceGallery,
-  ),
-);
-
 // 在 React 更新目录之前，不要接受搜索输入。模
 // 糊的重放更改可以将安装按钮移动到指向下和点击之间。
 const subscribeHydration = () => () => undefined;
@@ -45,25 +43,35 @@ export function CapabilityCenter() {
   );
   const { t } = useI18n();
   const { user } = useAuth();
-  const canManageSources = user?.system_role === "admin";
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
   const requestedTab = params.get("tab");
   const tab =
-    requestedTab === "database-sources" && canManageSources
-      ? "database-sources"
-      : requestedTab === "skills"
-        ? "skills"
-        : requestedTab === "extensions"
-          ? "extensions"
-          : "plugins";
+    requestedTab === "skills" || requestedTab === "extensions"
+      ? requestedTab
+      : "plugins";
   const [query, setQuery] = useState("");
+  const canRedirect =
+    requestedTab === "database-sources" &&
+    user?.system_role === "admin" &&
+    !user.disabled &&
+    !isStaticWebsiteOnly();
+  useEffect(() => {
+    if (canRedirect) router.replace(ADMIN_PAGES.systemSources);
+  }, [canRedirect, router]);
+  const studio = useQuery({
+    queryKey: ["workspace-studio-apps", user?.id],
+    enabled:
+      tab === "skills" && !!user && !user.disabled && !isStaticWebsiteOnly(),
+    queryFn: ({ signal }) =>
+      studioApi<{ apps: Entry[] }>("", undefined, signal),
+    retry: false,
+  });
   const searchLabel = {
     extensions: t.extensions.search,
     skills: t.capabilities.searchSkills,
     plugins: t.capabilities.searchPlugins,
-    "database-sources": t.dataSources.search,
   }[tab];
   function changeTab(value: string) {
     setQuery("");
@@ -116,20 +124,16 @@ export function CapabilityCenter() {
               >
                 {t.extensions.title}
               </TabsTrigger>
-              {canManageSources && (
-                <TabsTrigger
-                  value="database-sources"
-                  className="gap-2 px-1 pb-4 text-sm"
-                >
-                  <DatabaseIcon className="size-4" />
-                  {t.dataSources.title}
-                </TabsTrigger>
-              )}
             </TabsList>
           </Tabs>
-          {tab === "database-sources" ? (
-            <DatabaseSourceGallery query={query} />
-          ) : tab === "extensions" ? (
+          {tab === "skills" && !!studio.data?.apps.length && (
+            <Button size="sm" variant="outline" className="mb-4" asChild>
+              <Link href="/workspace/capabilities/studio">
+                {t.administration.navigation.studio}
+              </Link>
+            </Button>
+          )}
+          {tab === "extensions" ? (
             <ExtensionGallery query={query} />
           ) : tab !== "skills" ? (
             <PluginGallery query={query} />

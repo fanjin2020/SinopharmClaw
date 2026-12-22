@@ -11,6 +11,11 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ADMIN_PAGES } from "@/core/auth/workspace-administration";
+import {
+  applicationLink,
+  withAdminScope,
+} from "@/core/organization/admin-links";
 
 import {
   api,
@@ -29,12 +34,15 @@ import { TrialPanel } from "./trial";
 
 const errorText = (cause: unknown) =>
   cause instanceof Error ? cause.message : "加载失败，请重试。";
-export function Studio() {
+export function Studio({
+  administration = false,
+}: { administration?: boolean } = {}) {
   const [apps, setApps] = useState<Entry[] | null>(null);
   const [admin, setAdmin] = useState(false);
   const [app, setApp] = useState("");
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
+  const [scope, setScope] = useState({ source: "", metric: "" });
   useEffect(() => {
     let active = true;
     void api<{ admin: boolean; apps: Entry[] }>("")
@@ -42,9 +50,12 @@ export function Studio() {
         if (active) {
           setAdmin(result.admin);
           setApps(result.apps);
-          const requested = new URLSearchParams(window.location.search).get(
-            "app",
-          );
+          const params = new URLSearchParams(window.location.search);
+          const requested = params.get("app");
+          setScope({
+            source: params.get("source") ?? "",
+            metric: params.get("metric") ?? "",
+          });
           const activeApp = requested
             ? result.apps.find((v) => v.id === requested)
             : result.apps[0];
@@ -60,14 +71,27 @@ export function Studio() {
     };
   }, [refresh]);
   return (
-    <main className="bg-muted/25 h-full min-h-0 flex-1 overflow-y-auto">
+    <div className="bg-muted/25 h-full min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto w-full max-w-[1500px] space-y-5 px-4 py-6 sm:px-8">
         <Link
-          href="/workspace/capabilities"
+          href={
+            administration && app
+              ? applicationLink(scope.metric ? "metrics" : "sources", {
+                  app,
+                  ...scope,
+                })
+              : administration
+                ? ADMIN_PAGES.applications
+                : "/workspace/capabilities?tab=skills"
+          }
           className="text-muted-foreground inline-flex items-center gap-2 text-sm hover:underline"
         >
           <ArrowLeft size={15} />
-          能力中心
+          {administration
+            ? scope.metric
+              ? "返回指标中心"
+              : "返回应用数据"
+            : "能力中心"}
         </Link>
         <header className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
@@ -88,7 +112,16 @@ export function Studio() {
               当前应用
               <select
                 value={app}
-                onChange={(e) => setApp(e.target.value)}
+                onChange={(event) => {
+                  const id = event.target.value;
+                  setApp(id);
+                  setScope({ source: "", metric: "" });
+                  window.history.replaceState(
+                    null,
+                    "",
+                    withAdminScope(window.location.pathname, { app: id }),
+                  );
+                }}
                 className={field + " min-w-44"}
               >
                 {!app && <option value="">请选择应用</option>}
@@ -117,20 +150,33 @@ export function Studio() {
               : "暂无可访问应用，请联系管理员。"}
           </p>
         ) : (
-          <Desk key={app} root={"/" + encodeURIComponent(app)} admin={admin} />
+          <Desk
+            key={app}
+            root={"/" + encodeURIComponent(app)}
+            admin={admin}
+            administration={administration}
+          />
         )}
       </div>
-    </main>
+    </div>
   );
 }
 
-function Desk({ root, admin }: { root: string; admin: boolean }) {
+function Desk({
+  root,
+  admin,
+  administration,
+}: {
+  root: string;
+  admin: boolean;
+  administration: boolean;
+}) {
   const [data, setData] = useState<Workspace>();
   const [error, setError] = useState("");
   const [tab, setTab] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     return admin &&
-      params.has("source") &&
+      (params.has("source") || administration) &&
       "/" + encodeURIComponent(params.get("app") ?? "") === root
       ? "资产管理"
       : "执行技能";
@@ -356,7 +402,9 @@ function Desk({ root, admin }: { root: string; admin: boolean }) {
           )}
         </div>
       )}
-      {tab === "审批与版本" && <Reviews context={context} />}
+      {tab === "审批与版本" && (
+        <Reviews context={context} canOpenRouting={admin} />
+      )}
       {tab === "资产管理" && admin && (
         <Registry
           context={context}

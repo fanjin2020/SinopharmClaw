@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+
 import { AdministrationLayout } from "@/components/workspace/administration/administration-layout";
 
 export default function AdminLayout({
@@ -5,5 +7,9 @@ export default function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <AdministrationLayout>{children}</AdministrationLayout>;
+  return (
+    <Suspense>
+      <AdministrationLayout>{children}</AdministrationLayout>
+    </Suspense>
+  );
 }

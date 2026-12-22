@@ -407,13 +407,6 @@ function SkillList({
               : t.settings.skills.installFromFile}
           </Button>
         )}
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => router.push("/workspace/capabilities/studio")}
-        >
-          业务技能工坊
-        </Button>
         <Button size="sm" onClick={handleCreateSkill}>
           <SparklesIcon className="size-4" />
           {t.settings.skills.createSkill}

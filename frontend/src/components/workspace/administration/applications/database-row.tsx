@@ -5,6 +5,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { ADMIN_PAGES } from "@/core/auth/workspace-administration";
+import { withAdminScope } from "@/core/organization/admin-links";
 import {
   sourcePath,
   type EditorProps,
@@ -218,13 +220,10 @@ export function DatabaseRow({
         {source.published && (
           <Button variant="outline" size="sm" asChild>
             <Link
-              href={
-                "/workspace/capabilities/studio?" +
-                new URLSearchParams({
-                  app: app.id,
-                  source: source.id,
-                }).toString()
-              }
+              href={withAdminScope(ADMIN_PAGES.studio, {
+                app: app.id,
+                source: source.id,
+              })}
             >
               用于业务技能
             </Link>

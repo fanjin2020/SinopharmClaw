@@ -290,7 +290,7 @@ export function Policy({ state, busy, save }: Props) {
       ))}
       <div className="grid gap-3 sm:grid-cols-2">
         <label>
-          连续追问轮数上限
+          调度追问回溯轮数
           <Input
             type="number"
             required

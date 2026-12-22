@@ -18,6 +18,9 @@ export const ADMIN_PAGES = {
   audit: "/workspace/admin/audit",
   context: "/workspace/admin/context",
   routing: "/workspace/admin/routing",
+  systemSources: "/workspace/admin/system-connections",
+  studio: "/workspace/admin/studio",
+  runtime: "/workspace/admin/runtime",
 } as const;
 
 export function isAdministrationPath(path: string) {

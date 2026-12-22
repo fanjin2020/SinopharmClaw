@@ -1,11 +1,16 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { Globe, Database, Cable } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/core/auth/AuthProvider";
+import { ADMIN_PAGES } from "@/core/auth/workspace-administration";
 import { useI18n } from "@/core/i18n/hooks";
+import { withAdminScope } from "@/core/organization/admin-links";
 import {
   kinds,
   sourcePath,
@@ -28,12 +33,19 @@ type SourceTab = "sources" | "joint" | "quality" | "knowledge" | "metrics";
 export function Sources({
   tab = "sources",
   onDirtyChange,
+  requestedSource,
+  requestedMetric,
+  onSourceChange,
   ...props
 }: EditorProps & {
   tab?: SourceTab;
   onDirtyChange?: (value: boolean) => void;
+  requestedSource?: string;
+  requestedMetric?: string;
+  onSourceChange?: (source?: string) => void;
 }) {
   const { app, refresh } = props;
+  const { user } = useAuth();
   const [editor, open] = useState<{ kind: SourceKind; source?: Source }>();
   const [access, setAccess] = useState(false);
   const [knowledge, show] = useState<{
@@ -41,6 +53,58 @@ export function Sources({
     initial: Knowledge;
     initialTab?: DictionaryTab;
   }>();
+  const [published, setPublished] = useState<Source>();
+  const locator =
+    tab !== "joint" && tab !== "quality" ? requestedSource : undefined;
+  const matchingSource = locator
+    ? app.sources.find(
+        (source) =>
+          source.id === locator && source.kind !== "web" && source.has_draft,
+      )
+    : undefined;
+  const local =
+    knowledge && (!onSourceChange || knowledge.source.id === locator)
+      ? knowledge
+      : undefined;
+  const restored = useQuery({
+    queryKey: ["admin-source-location", user?.id, app.id, locator],
+    enabled: !!matchingSource && !local,
+    retry: false,
+    queryFn: ({ signal }) =>
+      directoryApi<Knowledge>(
+        sourcePath(app.id, locator!) + "/knowledge",
+        "GET",
+        undefined,
+        signal,
+      ),
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const active =
+    local ??
+    (matchingSource &&
+    !restored.isFetching &&
+    !restored.isError &&
+    restored.data
+      ? {
+          source: matchingSource,
+          initial: restored.data,
+          initialTab: undefined,
+        }
+      : undefined);
+  function openKnowledge(
+    source: Source,
+    initial: Knowledge,
+    initialTab?: DictionaryTab,
+  ) {
+    show({ source, initial, initialTab });
+    setPublished(undefined);
+    onSourceChange?.(source.id);
+  }
+  function close() {
+    show(undefined);
+    onSourceChange?.();
+  }
   const [busy, setBusy] = useState("");
   const [error, setError] = useState<{ id: string; message: string }>();
   async function action(
@@ -66,7 +130,7 @@ export function Sources({
           kind === "learn" ? "POST" : "GET",
         );
         if (kind === "learn") await refresh();
-        show({ source, initial });
+        openKnowledge(source, initial);
       } else if (kind === "verify") {
         const result = await directoryApi<{ message: string }>(path, "POST");
         toast.success(result.message);
@@ -84,31 +148,90 @@ export function Sources({
       setBusy("");
     }
   }
-  if (knowledge)
+  if (active)
     return (
       <KnowledgeEditor
         {...props}
-        {...knowledge}
+        {...active}
+        key={active.source.id + "/" + (requestedMetric ?? "")}
+        initialMetric={requestedMetric}
         onDirtyChange={onDirtyChange}
         startOnMetrics={tab === "metrics"}
-        close={() => show(undefined)}
+        onPublished={() => setPublished(active.source)}
+        close={close}
       />
     );
+  if (locator && matchingSource && restored.isFetching) {
+    return <p role="status">正在打开所选业务数据源…</p>;
+  }
+  const guidance = (
+    <>
+      {locator && (
+        <p role="alert" className="flex flex-wrap items-center gap-2 text-sm">
+          {matchingSource
+            ? "数据源字典加载失败。"
+            : "链接指定的数据源或字典已不可用。"}
+          <Button type="button" variant="outline" size="sm" onClick={close}>
+            返回来源列表
+          </Button>
+          {matchingSource && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void restored.refetch()}
+            >
+              重试
+            </Button>
+          )}
+        </p>
+      )}
+      {published && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm"
+        >
+          字典和指标已发布
+          <Button size="sm" variant="outline" asChild>
+            <Link href={withAdminScope(ADMIN_PAGES.roles, { app: app.id })}>
+              核对角色权限
+            </Link>
+          </Button>
+          {published.kind !== "web" && (
+            <Button size="sm" variant="outline" asChild>
+              <Link
+                href={withAdminScope(ADMIN_PAGES.studio, {
+                  app: app.id,
+                  source: published.id,
+                })}
+              >
+                前往工坊登记资产
+              </Link>
+            </Button>
+          )}
+        </div>
+      )}
+    </>
+  );
   if (tab === "joint" || tab === "quality") {
     return <IntelligenceDesk aid={app.id} tab={tab} />;
   }
   if (tab === "knowledge" || tab === "metrics") {
     return (
-      <DictionaryList
-        sources={app.sources}
-        busy={!!busy}
-        error={error?.message ?? ""}
-        open={(source) => void action(source, "knowledge")}
-      />
+      <div className="space-y-4">
+        {guidance}
+        <DictionaryList
+          sources={app.sources}
+          busy={!!busy}
+          error={error?.message ?? ""}
+          open={(source) => void action(source, "knowledge")}
+        />
+      </div>
     );
   }
   return (
     <div className="space-y-6">
+      {guidance}
       {access && <DatabaseAccess {...props} close={() => setAccess(false)} />}
       {editor && (
         <SourceEditor {...props} {...editor} close={() => open(undefined)} />
@@ -161,7 +284,7 @@ export function Sources({
                   edit={() => open({ kind, source: src })}
                   authorize={() => setAccess(true)}
                   manage={(initial, initialTab) =>
-                    show({ source: src, initial, initialTab })
+                    openKnowledge(src, initial, initialTab)
                   }
                 />
               ) : (

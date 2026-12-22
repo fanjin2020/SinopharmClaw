@@ -3,16 +3,25 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, Database, Plus, UsersRound } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sources } from "@/components/workspace/administration/applications/sources";
 import { AudienceEditor } from "@/components/workspace/administration/audience-editor";
+import { useAdministrationGuard } from "@/components/workspace/administration/navigation-guard";
 import { PageTabs } from "@/components/workspace/administration/page-tabs";
 import { useAuth } from "@/core/auth/AuthProvider";
+import { ADMIN_PAGES } from "@/core/auth/workspace-administration";
 import { useI18n } from "@/core/i18n/hooks";
+import {
+  applicationLink,
+  applicationView,
+  withAdminScope,
+  type ApplicationView,
+} from "@/core/organization/admin-links";
 import { ORGANIZATION_QUERY_KEY } from "@/core/organization/api";
 import {
   splitWords,
@@ -37,56 +46,56 @@ const blank: Application = {
 export default function ApplicationPage() {
   const { user } = useAuth();
   const client = useQueryClient();
-  const [id, choose] = useState<string>();
+  const params = useSearchParams();
+  const requestedApp = params?.get("app");
+  const view = applicationView(params?.get("view") ?? null);
+  const source = params?.get("source") ?? undefined;
+  const metric = params?.get("metric") ?? undefined;
   const [editingAgent, setEditingAgent] = useState("");
   const [draft, setDraft] = useState<Application>();
   const { t } = useI18n();
   const nav = t.administration.navigation;
-  const sections = [
-    ["basic", nav.basic],
-    ["members", nav.members],
-    ["agents", nav.assignedAgents],
-    ["sources", nav.sources],
-    ["knowledge", nav.knowledge],
-    ["metrics", nav.metrics],
-    ["joint", nav.joint],
-    ["quality", nav.quality],
-  ] as const;
-  const [tab, select] = useState<(typeof sections)[number][0]>("sources");
-  // 分组只改变导航。每个功能沿用原来的组件和权限，草稿保存规则保持一致。
-  type Section = (typeof sections)[number][0];
-  const groups = [
-    ["sources", nav.sources],
-    ["knowledge", "业务字典与指标"],
-    ["agents", "技能与使用范围"],
-    ["quality", "学习与质量"],
-  ] as const;
-  const sectionsByGroup: Record<(typeof groups)[number][0], Section[]> = {
-    sources: ["sources"],
-    knowledge: ["knowledge", "metrics", "joint"],
-    agents: ["basic", "members", "agents"],
-    quality: ["quality"],
-  };
-  const group =
-    groups.find(([key]) => sectionsByGroup[key].includes(tab))?.[0] ??
-    "sources";
-  const children = sections.filter(([key]) =>
-    sectionsByGroup[group].includes(key),
-  );
-  function selectSection(key: Section) {
-    if (key !== tab && !canLeaveEditor()) return;
-    select(key);
-    if (key === "basic") setWords(app?.keywords.join("，") ?? "");
-  }
+  const [overviewTab, setOverviewTab] = useState<
+    "basic" | "members" | "agents"
+  >("basic");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [words, setWords] = useState("");
   const [knowledgeDirty, setKnowledgeDirty] = useState(false);
+  const [next, setNext] = useState<{
+    app: string;
+    action: "connect" | "authorize";
+  }>();
+  const tab =
+    !draft?.id && draft ? "basic" : view === "overview" ? overviewTab : view;
   function canLeaveEditor() {
-    return (
-      !knowledgeDirty ||
-      window.confirm("字段或指标尚未保存，确认放弃修改并离开吗？")
-    );
+    if (busy) return false;
+    if (
+      knowledgeDirty &&
+      !window.confirm("字段或指标尚未保存，确认放弃修改并离开吗？")
+    )
+      return false;
+    if (draft && !window.confirm("放弃未保存的应用设置？")) return false;
+    if (draft) setDraft(undefined);
+    return true;
+  }
+  useAdministrationGuard(canLeaveEditor);
+  useEffect(() => {
+    if (!draft) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [draft]);
+  function go(
+    value: ApplicationView,
+    app?: string,
+    source?: string,
+    metric?: string,
+  ) {
+    const href = applicationLink(value, { app, source, metric });
+    if (href !== window.location.pathname + window.location.search) {
+      window.history.pushState(null, "", href);
+    }
   }
   const admin = user?.system_role === "admin";
   const query = useQuery({
@@ -105,7 +114,8 @@ export default function ApplicationPage() {
     retry: false,
   });
   const list = query.data ?? [];
-  const app = draft ?? list.find((x) => x.id === id) ?? list[0];
+  const app =
+    draft ?? (requestedApp ? list.find((x) => x.id === requestedApp) : list[0]);
   async function refresh() {
     await Promise.all(
       [
@@ -120,13 +130,13 @@ export default function ApplicationPage() {
   }
   function open(item: Application) {
     if (!canLeaveEditor()) return;
-    if (draft && !window.confirm("放弃未保存的应用设置？")) return;
     setEditingAgent("");
-    choose(item.id);
     setDraft(item.id ? undefined : item);
-    select(item.id ? "sources" : "basic");
+    if (!item.id) setOverviewTab("basic");
+    go(item.id ? view : "overview", item.id);
     setWords(item.keywords.join("，"));
     setError("");
+    setNext(undefined);
   }
   async function save() {
     if (!draft || busy) return;
@@ -164,9 +174,9 @@ export default function ApplicationPage() {
       );
       await refresh();
       setDraft(undefined);
-      choose(saved.id);
+      go("overview", saved.id);
+      setNext({ app: saved.id, action: draft.id ? "authorize" : "connect" });
       toast.success("系统应用已保存");
-      if (!draft.id) select("members");
     } catch (e) {
       setError(e instanceof Error ? e.message : "保存失败");
     } finally {
@@ -178,32 +188,28 @@ export default function ApplicationPage() {
     <section className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">系统应用管理</h1>
+          <h1 className="text-xl font-semibold">
+            {
+              {
+                overview: "应用管理",
+                sources: "数据源与字典",
+                knowledge: "数据源与字典",
+                metrics: "指标与联合分析",
+                joint: "指标与联合分析",
+                quality: "质量用例",
+              }[view]
+            }
+          </h1>
           <p className="text-muted-foreground mt-1 text-sm">
-            配置应用、成员、智能体和数据源。在角色管理中授权业务数据，再到用户管理为账号分配应用与角色。
+            选择应用后维护其配置、业务数据和质量用例。
           </p>
         </div>
-        <Button asChild variant="outline" className="ml-auto">
-          <Link
-            onClick={(event) => {
-              if (
-                !canLeaveEditor() ||
-                (draft && !window.confirm("放弃未保存的应用设置？"))
-              )
-                event.preventDefault();
-            }}
-            href={
-              "/workspace/capabilities/studio" +
-              (app?.id ? "?app=" + encodeURIComponent(app.id) : "")
-            }
-          >
-            业务技能工坊
-          </Link>
-        </Button>
-        <Button disabled={busy} onClick={() => open(blank)}>
-          <Plus size={15} />
-          新增应用
-        </Button>
+        {view === "overview" && (
+          <Button disabled={busy} onClick={() => open(blank)}>
+            <Plus size={15} />
+            新增应用
+          </Button>
+        )}
       </header>
       {query.isLoading && <p>正在读取系统应用…</p>}
       {query.isError && (
@@ -222,9 +228,38 @@ export default function ApplicationPage() {
           </Button>
         ))}
       </div>
+      {next && app?.id === next.app && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm"
+        >
+          应用已保存
+          <Button variant="outline" size="sm" asChild>
+            <Link
+              href={
+                next.action === "connect"
+                  ? applicationLink("sources", { app: next.app })
+                  : withAdminScope(ADMIN_PAGES.roles, { app: next.app })
+              }
+              onNavigate={(event) => {
+                if (!canLeaveEditor()) event.preventDefault();
+              }}
+            >
+              {next.action === "connect" ? "连接应用数据源" : "前往角色管理"}
+            </Link>
+          </Button>
+        </div>
+      )}
       {!app && !query.isLoading && !query.isError && (
         <p className="text-muted-foreground rounded-xl border border-dashed p-10 text-center">
-          请先创建人力、财务或运营等业务应用。
+          {requestedApp
+            ? "链接指定的应用不可用，请重新选择应用。"
+            : "请先创建人力、财务或运营等业务应用。"}
+          {!requestedApp && view !== "overview" && (
+            <Link href={ADMIN_PAGES.applications} className="ml-2 underline">
+              前往应用管理
+            </Link>
+          )}
         </p>
       )}
       {app && (
@@ -262,42 +297,47 @@ export default function ApplicationPage() {
               </div>
             ))}
           </div>
-          <div className="space-y-2">
+          {view === "overview" && (
             <PageTabs
               label={nav.applications}
-              tabs={groups}
-              active={group}
-              disabled={(key) =>
-                busy || ((!app.id || !!draft) && key !== "agents")
-              }
+              tabs={[
+                ["basic", nav.basic],
+                ["members", nav.members],
+                ["agents", nav.assignedAgents],
+              ]}
+              active={overviewTab}
               select={(key) => {
-                if (key !== group) selectSection(key);
+                if (!draft) setOverviewTab(key);
+              }}
+              disabled={(key) => busy || (!!draft && key !== tab)}
+            />
+          )}
+          {(view === "sources" || view === "knowledge") && (
+            <PageTabs
+              label={nav.sourcesAndDictionary}
+              tabs={[
+                ["sources", nav.sources],
+                ["knowledge", nav.knowledge],
+              ]}
+              active={view}
+              select={(key) => {
+                if (key !== view && canLeaveEditor()) go(key, app.id);
               }}
             />
-            {children.length > 1 && (
-              <PageTabs
-                label="应用子功能"
-                tabs={children}
-                active={tab}
-                select={selectSection}
-                disabled={() => busy}
-              />
-            )}
-            {group === "sources" && (
-              <p className="text-muted-foreground text-sm">
-                {!app.id || !app.sources.length
-                  ? "先添加数据库或接口，完成访问授权后验证连接。"
-                  : app.sources.some(
-                        (s) =>
-                          s.enabled && s.kind === "database" && !s.has_draft,
-                      )
-                    ? "有连接尚未准备字典。浏览并选表后点“保存并准备字典”。"
-                    : app.sources.some((s) => s.has_draft && !s.published)
-                      ? "有字典待审核。点“维护数据”，核对公司范围、业务字段和指标后发布。"
-                      : "来源已配置。发布指标后可点“用于业务技能”登记到工坊。"}
-              </p>
-            )}
-          </div>
+          )}
+          {(view === "metrics" || view === "joint") && (
+            <PageTabs
+              label={nav.metricsAndJoint}
+              tabs={[
+                ["metrics", nav.metrics],
+                ["joint", nav.joint],
+              ]}
+              active={view}
+              select={(key) => {
+                if (key !== view && canLeaveEditor()) go(key, app.id);
+              }}
+            />
+          )}
           {tab === "basic" && (
             <div className="space-y-4 rounded-xl border p-4 text-sm">
               <label className="block">
@@ -476,6 +516,9 @@ export default function ApplicationPage() {
               app={app}
               refresh={refresh}
               tab={tab}
+              requestedSource={source}
+              requestedMetric={metric}
+              onSourceChange={(id) => go(view, app.id, id)}
             />
           )}
           {error && (
@@ -491,7 +534,7 @@ export default function ApplicationPage() {
                 onClick={() => {
                   setDraft(undefined);
                   setError("");
-                  select("sources");
+                  if (!draft.id) setOverviewTab("basic");
                 }}
               >
                 取消

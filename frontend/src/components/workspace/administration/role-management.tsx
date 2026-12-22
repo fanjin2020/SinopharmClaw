@@ -1,5 +1,7 @@
 "use client";
 import { useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -12,6 +14,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/core/auth/AuthProvider";
+import { ADMIN_PAGES } from "@/core/auth/workspace-administration";
+import { withAdminScope } from "@/core/organization/admin-links";
 import {
   useRoleSummary,
   useRoleResources,
@@ -31,7 +35,12 @@ export function RoleManagement() {
   const viewer = user?.id ?? "";
   const { data, error, isLoading } = useRoleSummary(viewer);
   const client = useQueryClient();
-  const [filter, setFilter] = useState("");
+  const requestedApp = useSearchParams()?.get("app") ?? "";
+  const [selection, setFilter] = useState<string>();
+  const filter = selection ?? requestedApp;
+  const knownApp =
+    !filter || !!data?.applications.some((app) => app.id === filter);
+  const [savedApp, setSavedApp] = useState("");
   const [role, setRole] = useState<Role | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
@@ -76,6 +85,7 @@ export function RoleManagement() {
       );
       await refreshDirectory(client, viewer);
       setRole(null);
+      setSavedApp(remove ? "" : r.app_id);
     } catch (e) {
       setFailure(e instanceof Error ? e.message : "保存失败");
     } finally {
@@ -89,7 +99,7 @@ export function RoleManagement() {
         description="业务角色决定可查的数据类型。部门授权决定范围，多角色取并集。业务角色不能授予系统管理权限。"
         actions={
           <Button
-            disabled={busy || !data?.applications.length}
+            disabled={busy || !knownApp || !data?.applications.length}
             onClick={() => {
               setFailure("");
               setRole({
@@ -106,6 +116,22 @@ export function RoleManagement() {
           </Button>
         }
       />
+      {savedApp && (!filter || filter === savedApp) && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm"
+        >
+          业务角色已保存
+          <Button size="sm" variant="outline" asChild>
+            <Link href={withAdminScope(ADMIN_PAGES.users, { app: savedApp })}>
+              前往用户管理分配账号
+            </Link>
+          </Button>
+        </div>
+      )}
+      {data && !knownApp && (
+        <p role="alert">链接指定的应用不可用，请重新选择。</p>
+      )}
       {error && <p role="alert">角色加载失败</p>}
       {isLoading && <p>正在加载…</p>}
       {!role && failure && (

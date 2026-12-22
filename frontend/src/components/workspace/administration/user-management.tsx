@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -66,6 +67,10 @@ function UserAccountList({ viewerId }: { viewerId: string }) {
   });
   const [pending, setPending] = useState(false);
   const directory = useDirectory(viewerId, params);
+  const focusApp = useSearchParams()?.get("app") ?? "";
+  const selectedApp = directory.data?.applications?.find(
+    (app) => app.id === focusApp,
+  );
   const [target, setTarget] = useState<AdminUser>();
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -125,6 +130,11 @@ function UserAccountList({ viewerId }: { viewerId: string }) {
       }
     >
       <div className="min-w-0 space-y-4">
+        {selectedApp && (
+          <p role="status" className="rounded-lg border p-3 text-sm">
+            为「{selectedApp.name}」选择账号，在「应用与业务角色」中核对并授权。
+          </p>
+        )}
         {company && (
           <h3 className="font-semibold">
             {directory.data?.units.find((x) => x.id === company)?.name}

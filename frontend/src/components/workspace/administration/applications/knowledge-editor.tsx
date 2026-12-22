@@ -42,6 +42,8 @@ export function KnowledgeEditor({
   refresh,
   close,
   startOnMetrics = false,
+  initialMetric,
+  onPublished,
   initialTab,
   onDirtyChange,
 }: EditorProps & {
@@ -49,6 +51,8 @@ export function KnowledgeEditor({
   initial: Knowledge;
   close: () => void;
   startOnMetrics?: boolean;
+  initialMetric?: string;
+  onPublished?: () => void;
   initialTab?: "fields" | "relations" | "metrics";
   onDirtyChange?: (dirty: boolean) => void;
 }) {
@@ -300,6 +304,7 @@ export function KnowledgeEditor({
         setDirty(false);
         toast.success("字段字典已发布，请在角色管理中核对表和字段授权");
         await refresh();
+        onPublished?.();
         close();
       }
     } catch (e) {
@@ -829,6 +834,7 @@ export function KnowledgeEditor({
         )}
         {tab === "metrics" && (
           <MetricCenter
+            initialMetric={initialMetric}
             draft={draft}
             table={table}
             update={update}

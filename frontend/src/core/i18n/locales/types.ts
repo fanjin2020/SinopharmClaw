@@ -1677,6 +1677,17 @@ export interface Translations {
       joint: string;
       quality: string;
       backToList: string;
+      applicationOverview: string;
+      organizationViews: string;
+      organizationTree: string;
+      sourcesAndDictionary: string;
+      metricsAndJoint: string;
+      qualityCases: string;
+      systemConnections: string;
+      studio: string;
+      studioDesk: string;
+      operations: string;
+      runtime: string;
       brand: string;
       back: string;
       sections: string;

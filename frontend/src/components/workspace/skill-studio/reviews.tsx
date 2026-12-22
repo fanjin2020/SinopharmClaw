@@ -1,6 +1,9 @@
+import Link from "next/link";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ADMIN_PAGES } from "@/core/auth/workspace-administration";
+import { withAdminScope } from "@/core/organization/admin-links";
 
 import { api, type Context, type Review } from "./api";
 import { field, panel } from "./fields";
@@ -29,12 +32,21 @@ const operations: Record<string, string> = {
   enable: "启用",
 };
 
-function Card({ context, item }: { context: Context; item: Review }) {
+function Card({
+  context,
+  item,
+  canOpenRouting,
+}: {
+  context: Context;
+  item: Review;
+  canOpenRouting: boolean;
+}) {
   const { root, data, run, reload, busy } = context;
   const [reason, setReason] = useState("");
   const canReview = data.actions.includes("review") && !item.own;
   const canPublish = data.actions.includes("publish");
   const [notice, setNotice] = useState("");
+  const [published, setPublished] = useState(false);
   const buttons: string[] = [];
   if (item.status === "pending" && canReview) buttons.push("approve", "reject");
   if (canPublish && !item.revoked) {
@@ -62,6 +74,7 @@ function Card({ context, item }: { context: Context; item: Review }) {
           : "操作已记录。",
       );
       await reload();
+      setPublished(action === "publish");
     });
   return (
     <article className={panel}>
@@ -166,18 +179,36 @@ function Card({ context, item }: { context: Context; item: Review }) {
         </>
       )}
       {notice && <p role="status">{notice}</p>}
+      {published && item.live && canOpenRouting && (
+        <Button size="sm" variant="outline" asChild>
+          <Link href={withAdminScope(ADMIN_PAGES.routing, { tab: "samples" })}>
+            前往调度中心添加试问样本
+          </Link>
+        </Button>
+      )}
     </article>
   );
 }
 
-export function Reviews({ context }: { context: Context }) {
+export function Reviews({
+  context,
+  canOpenRouting = false,
+}: {
+  context: Context;
+  canOpenRouting?: boolean;
+}) {
   const { data } = context;
   return (
     <div className="grid items-start gap-4 text-sm xl:grid-cols-[minmax(0,1fr)_360px]">
       <div className="space-y-4">
         {!data.reviews.length && <p className={panel}>当前没有共享申请</p>}
         {data.reviews.map((item) => (
-          <Card key={item.id} context={context} item={item} />
+          <Card
+            key={item.id}
+            context={context}
+            item={item}
+            canOpenRouting={canOpenRouting}
+          />
         ))}
       </div>
       {data.events.length > 0 && (

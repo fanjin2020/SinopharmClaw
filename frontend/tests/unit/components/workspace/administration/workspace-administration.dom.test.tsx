@@ -84,6 +84,7 @@ const account = (role: string): ReturnType<typeof useAuth> => ({
 
 beforeEach(() => {
   rs.mocked(usePathname).mockReturnValue(ADMIN_PAGES.companies);
+  rs.mocked(useSearchParams).mockReturnValue(new ReadonlyURLSearchParams());
   rs.mocked(useAuth).mockReturnValue(account("admin"));
 });
 
@@ -101,12 +102,13 @@ test("系统管理员看到五组横向导航，只显示当前模块的二级�
     [nav.organization, ADMIN_PAGES.companies],
     [nav.applications, ADMIN_PAGES.applications],
     [nav.agents, ADMIN_PAGES.agents],
-    [nav.permissions, ADMIN_PAGES.users],
-    [nav.usage, ADMIN_PAGES.tokens],
+    [nav.studio, ADMIN_PAGES.studio],
+    [nav.operations, ADMIN_PAGES.tokens],
     [enUS.administration.organization.title, ADMIN_PAGES.organization],
     [enUS.administration.directory.companies, ADMIN_PAGES.companies],
     [enUS.administration.directory.departments, ADMIN_PAGES.departments],
     [enUS.administration.employees.title, ADMIN_PAGES.employees],
+    [nav.roles, ADMIN_PAGES.roles],
   ] as const) {
     expect(screen.getByRole("link", { name: label }).getAttribute("href")).toBe(
       route,
@@ -117,8 +119,26 @@ test("系统管理员看到五组横向导航，只显示当前模块的二级�
       .getByRole("link", { name: enUS.administration.directory.companies })
       .getAttribute("aria-current"),
   ).toBe("page");
-  expect(screen.queryByRole("link", { name: nav.roles })).toBeNull();
+  expect(screen.queryByRole("link", { name: nav.audit })).toBeNull();
   expect(screen.getByText("Administration content")).toBeTruthy();
+});
+
+test("应用指标视图的页签高亮正确，切换模块保持应用但不沿用其他来源", () => {
+  rs.mocked(usePathname).mockReturnValue(ADMIN_PAGES.applications);
+  rs.mocked(useSearchParams).mockReturnValue(
+    new ReadonlyURLSearchParams(
+      "app=hr&view=joint&source=warehouse&metric=people",
+    ),
+  );
+  render(<AdministrationLayout>Joint analysis</AdministrationLayout>);
+  const active = screen.getByRole("link", { name: nav.metricsAndJoint });
+  expect(active.getAttribute("aria-current")).toBe("page");
+  expect(active.getAttribute("href")).toBe(
+    ADMIN_PAGES.applications + "?app=hr&view=metrics",
+  );
+  expect(
+    screen.getByRole("link", { name: nav.studio }).getAttribute("href"),
+  ).toBe(ADMIN_PAGES.studio + "?app=hr");
 });
 
 test("切入后台不挂载工作台组件，返回时还原会话路径与侧栏偏好", () => {
@@ -138,9 +158,10 @@ test("切入后台不挂载工作台组件，返回时还原会话路径与侧�
   expect(
     screen.getByRole("link", { name: nav.back }).getAttribute("href"),
   ).toBe(path);
+  expect(screen.queryByRole("link", { name: nav.audit })).toBeNull();
   expect(
-    screen.getByRole("link", { name: nav.audit }).getAttribute("href"),
-  ).toBe(ADMIN_PAGES.audit);
+    screen.getByRole("link", { name: nav.operations }).getAttribute("href"),
+  ).toBe(ADMIN_PAGES.tokens);
   rs.mocked(usePathname).mockReturnValue(path);
   view.rerender(<WorkspaceSurface>原会话</WorkspaceSurface>);
   expect(screen.getByText("切换侧栏").getAttribute("aria-expanded")).toBe(
@@ -169,12 +190,18 @@ test("分级管理员只挂载用户、智能体和用量页面，不能通过�
   rs.mocked(usePathname).mockReturnValue(ADMIN_PAGES.employees);
   view.rerender(<AdministrationLayout>Employee data</AdministrationLayout>);
   expect(screen.queryByText("Employee data")).toBeNull();
-  expect(screen.queryByRole("link", { name: nav.organization })).toBeNull();
+  expect(
+    screen.queryByRole("link", {
+      name: enUS.administration.organization.title,
+    }),
+  ).toBeNull();
+  expect(screen.queryByRole("link", { name: nav.studio })).toBeNull();
   expect(screen.queryByRole("link", { name: nav.applications })).toBeNull();
   for (const path of [
     ADMIN_PAGES.users,
     ADMIN_PAGES.agents,
     ADMIN_PAGES.tokens,
+    ADMIN_PAGES.runtime,
   ]) {
     rs.mocked(usePathname).mockReturnValue(path);
     view.rerender(<AdministrationLayout>{path}</AdministrationLayout>);

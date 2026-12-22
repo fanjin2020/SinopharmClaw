@@ -5,6 +5,8 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ADMIN_PAGES } from "@/core/auth/workspace-administration";
+import { withAdminScope } from "@/core/organization/admin-links";
 import type {
   BusinessMetric,
   Knowledge,
@@ -33,6 +35,7 @@ export function MetricCenter({
   dirty,
   setDirty,
   studioSource,
+  initialMetric,
 }: {
   draft: Knowledge;
   update: (next: Knowledge) => void;
@@ -41,6 +44,7 @@ export function MetricCenter({
   dirty: boolean;
   setDirty: (value: boolean) => void;
   studioSource?: { app: string; source: string };
+  initialMetric?: string;
 }) {
   const items = draft.metrics ?? [];
   const published = new Set(
@@ -65,7 +69,7 @@ export function MetricCenter({
   const [form, set] = useState(() => base(table));
   const [editing, edit] = useState<number>();
   const [error, fail] = useState("");
-  const [term, search] = useState("");
+  const [term, search] = useState(initialMetric ?? "");
   const composite = !form.table;
   const active = draft.tables[form.table ?? ""];
   function patch(next: Partial<BusinessMetric>) {
@@ -198,13 +202,10 @@ export function MetricCenter({
                     {studioSource && published.has(m.name) && (
                       <Button variant="outline" size="sm" asChild>
                         <Link
-                          href={
-                            "/workspace/capabilities/studio?" +
-                            new URLSearchParams({
-                              ...studioSource,
-                              metric: m.name,
-                            }).toString()
-                          }
+                          href={withAdminScope(ADMIN_PAGES.studio, {
+                            ...studioSource,
+                            metric: m.name,
+                          })}
                           target="_blank"
                           rel="noreferrer"
                         >
