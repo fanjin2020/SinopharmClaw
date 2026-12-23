@@ -155,6 +155,70 @@ async def add_asset(request: Request, app: str, body: Asset, asset_id: str | Non
     return await assets.register(user(request), app, body, asset_id, expected)
 
 
+@router.post("/{app}/assets/sync", dependencies=admin)
+async def sync_assets(request: Request, app: str, include_stale: bool = True):
+    return await assets.sync_published(user(request), app, include_stale=include_stale)
+
+
+@router.get("/{app}/insights")
+async def skill_insights(request: Request, app: str, days: int = 30):
+    from datetime import UTC, datetime, timedelta
+    import sqlalchemy as sa
+
+    uid = user(request)
+    is_admin = await is_admin_user(request)
+    window_days = max(1, min(days, 90))
+    since = datetime.now(UTC) - timedelta(days=window_days)
+    async with access.session()() as db:
+        if not is_admin:
+            await access.policy(db, uid, app)
+        rows = (
+            await db.execute(
+                sa.select(events.c.target, events.c.operation, events.c.actor, events.c.created_at)
+                .where(
+                    events.c.app_id == app,
+                    events.c.created_at >= since,
+                    events.c.operation.in_(("execute", "download")),
+                )
+                .order_by(events.c.created_at.desc())
+                .limit(5000)
+            )
+        ).all()
+    by_skill: dict[str, dict] = {}
+    all_users: set[str] = set()
+    total_runs = 0
+    total_downloads = 0
+    for target, op, actor, created_at in rows:
+        bucket = by_skill.setdefault(target, {"runs": 0, "downloads": 0, "users": set(), "last_run_at": None})
+        if actor:
+            bucket["users"].add(actor)
+            all_users.add(actor)
+        stamp = created_at.isoformat() if hasattr(created_at, "isoformat") else str(created_at)
+        if op == "execute":
+            bucket["runs"] += 1
+            total_runs += 1
+            if bucket["last_run_at"] is None:
+                bucket["last_run_at"] = stamp
+        elif op == "download":
+            bucket["downloads"] += 1
+            total_downloads += 1
+    return {
+        "days": window_days,
+        "total_runs": total_runs,
+        "total_downloads": total_downloads,
+        "active_users": len(all_users),
+        "skills": {
+            key: {
+                "runs": val["runs"],
+                "downloads": val["downloads"],
+                "unique_users": len(val["users"]),
+                "last_run_at": val["last_run_at"],
+            }
+            for key, val in by_skill.items()
+        },
+    }
+
+
 @router.post("/{app}/assets/{key}/{version}", dependencies=admin)
 async def change_asset(request: Request, app: str, key: str, version: int, enabled: bool):
     await assets.toggle(user(request), app, key, version, enabled)

@@ -84,6 +84,12 @@ export function Registry({
   const [filter, setFilter] = useState("");
   const [missingMetric, setMissingMetric] = useState(false);
   const [exportable, setExportable] = useState(false);
+  const [syncSummary, setSyncSummary] = useState<{
+    created: number;
+    updated: number;
+    skipped: number;
+    skipped_reasons: { name: string; reason: string }[];
+  }>();
   const [ref, setRef] = useState<Ref>({
     dataset: "",
     document: "",
@@ -225,16 +231,65 @@ export function Registry({
       edit();
       await refresh();
     });
+  const syncAll = () =>
+    run(async () => {
+      const res = await api<{
+        created: { id: string; name: string; version: number }[];
+        updated: { id: string; name: string; version: number }[];
+        skipped: number;
+        skipped_reasons?: { name: string; reason: string }[];
+      }>(root + "/assets/sync", {});
+      setSyncSummary({
+        created: res.created.length,
+        updated: res.updated.length,
+        skipped: res.skipped,
+        skipped_reasons: res.skipped_reasons ?? [],
+      });
+      await refresh();
+    });
   return (
     <div className="grid items-start gap-5 text-sm xl:grid-cols-2">
       <div className="space-y-4">
         <section className={panel}>
-          <h2 className="text-base font-semibold">
-            {base ? "发布新口径 · 当前 V" + base.version : "登记业务指标"}
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold">
+              {base ? "发布新口径 · 当前 V" + base.version : "登记业务指标"}
+            </h2>
+            {!base && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={busy || !catalog.choices.length}
+                onClick={() => void syncAll()}
+              >
+                一键同步已发布指标
+              </Button>
+            )}
+          </div>
           <p className="text-muted-foreground">
-            只映射已发布的数据库、内部接口和联合指标。新版本不会替换原有技能固定的口径。
+            只映射已发布的数据库、内部接口和联合指标。支持一键同步未登记或口径已更新的失效资产，新版本不会替换原有技能固定的口径。
           </p>
+          {syncSummary && (
+            <div
+              role="status"
+              className="rounded-md border bg-teal-600/5 p-2.5 text-xs"
+            >
+              <p className="font-medium text-teal-700 dark:text-teal-300">
+                同步完成：新登记 {syncSummary.created} 项 · 失效升版{" "}
+                {syncSummary.updated} 项 · 跳过 {syncSummary.skipped} 项
+              </p>
+              {syncSummary.skipped_reasons.length > 0 && (
+                <ul className="text-muted-foreground mt-1 list-disc pl-4">
+                  {syncSummary.skipped_reasons.slice(0, 5).map((item, idx) => (
+                    <li key={idx}>
+                      {item.name}：{item.reason}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
           {missingMetric && (
             <p role="status" className="text-amber-700 dark:text-amber-300">
               链接中的指标已变更或当前不可登记，请核对最新发布版本。

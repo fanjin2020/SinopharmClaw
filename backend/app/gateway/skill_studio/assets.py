@@ -132,6 +132,176 @@ async def toggle(uid, app, key, version, enabled):
         await log(db, uid, app, "enable" if enabled else "disable", key, version=version)
 
 
+async def sync_published(uid, app, *, include_stale=True):
+    """批量同步本应用已发布但未登记（或口径已变更失效）的指标为工坊资产。"""
+    from app.gateway.dispatching.runtime import source_kind
+    from deerflow.persistence.applications import app_sources
+
+    from .contracts import Asset
+
+    created = []
+    updated = []
+    skipped = []
+    async with session().begin() as db:
+        columns = [c for c in app_sources.c if c.name not in ("secret", "draft")]
+        sources = {}
+        for row in (await db.execute(sa.select(*columns).where(app_sources.c.app_id == app, app_sources.c.enabled.is_(True)))).mappings():
+            if row["published"] and source_kind(row) in ("database", "api") and catalog.fresh_enough(row):
+                sources[row["id"]] = dict(row)
+        joints = {}
+        for row in (await db.execute(sa.select(joint_rules).where(joint_rules.c.app_id == app, joint_rules.c.published.is_not(None)))).mappings():
+            joints[row["id"]] = dict(row)
+
+        existing_rows = list((await db.execute(sa.select(assets).where(assets.c.app_id == app).order_by(assets.c.version.desc()))).mappings())
+        latest_by_source_metric = {}
+        latest_by_joint = {}
+        for row in existing_rows:
+            meta = row["mapping"]
+            if "joint_id" in meta:
+                latest_by_joint.setdefault(meta["joint_id"], row)
+            elif meta.get("source_id") and meta.get("metric"):
+                latest_by_source_metric.setdefault((meta["source_id"], meta["metric"]), row)
+
+        # 1. 同步单源已发布指标
+        for sid, row in sources.items():
+            pub = row["published"]
+            is_system_hr = (row.get("config") or {}).get("connection") == "system-hr"
+            for item in pub.get("metrics", []):
+                mname = item.get("name", "")
+                if not mname:
+                    continue
+                prior = latest_by_source_metric.get((sid, mname))
+                if prior:
+                    if matches_source(prior["mapping"], row):
+                        continue
+                    if not include_stale:
+                        continue
+                    # 失效资产自动按原定义升版（单位不变时）
+                    try:
+                        spec = Asset.model_validate(
+                            {
+                                **prior["definition"],
+                                "source_id": sid,
+                                "metric": mname,
+                                "person_key": prior["mapping"].get("person_key"),
+                            }
+                        )
+                        data = source_mapping(row, spec)
+                        if prior["mapping"]["unit"] != data["unit"]:
+                            skipped.append({"name": mname, "reason": "单位变更需手工登记新资产"})
+                            continue
+                        next_ver = prior["version"] + 1
+                        values = dict(
+                            asset_id=prior["asset_id"],
+                            version=next_ver,
+                            app_id=app,
+                            definition=spec.model_dump(exclude={"source_id", "joint_id", "metric", "person_key"}),
+                            mapping=data,
+                            signature=digest(data),
+                            author=uid,
+                        )
+                        await db.execute(assets.insert().values(**values))
+                        updated.append({"id": prior["asset_id"], "name": mname, "version": next_ver})
+                    except Exception as exc:
+                        skipped.append({"name": mname, "reason": getattr(exc, "detail", str(exc))[:120]})
+                    continue
+
+                # 未登记指标：自动推断安全默认配置
+                meaning = (item.get("definition") or "").strip()
+                if len(meaning) < 2:
+                    meaning = f"{row['name']} · {mname}"[:400]
+                is_payroll = is_system_hr and item.get("table") == "payroll_records"
+                default_groups = [] if is_payroll else ["公司"]
+                min_people = 5 if is_payroll else 1
+                try:
+                    spec = Asset.model_validate(
+                        {
+                            "name": mname[:80],
+                            "meaning": meaning[:400],
+                            "groups": default_groups,
+                            "minimum_people": min_people,
+                            "allow_export": False,
+                            "source_id": sid,
+                            "metric": mname,
+                        }
+                    )
+                    try:
+                        data = source_mapping(row, spec)
+                    except HTTPException:
+                        spec = spec.model_copy(update={"groups": []})
+                        data = source_mapping(row, spec)
+                    key = str(uuid4())
+                    values = dict(
+                        asset_id=key,
+                        version=1,
+                        app_id=app,
+                        definition=spec.model_dump(exclude={"source_id", "joint_id", "metric", "person_key"}),
+                        mapping=data,
+                        signature=digest(data),
+                        author=uid,
+                    )
+                    await db.execute(assets.insert().values(**values))
+                    created.append({"id": key, "name": mname, "version": 1})
+                except Exception as exc:
+                    skipped.append({"name": mname, "reason": getattr(exc, "detail", str(exc))[:120]})
+
+        # 2. 同步跨源联合指标
+        for jid, row in joints.items():
+            core = row["published"]["rule"]
+            jname = core.get("name", "")
+            if not jname:
+                continue
+            data = joint_mapping(row)
+            prior = latest_by_joint.get(jid)
+            if prior:
+                if prior["mapping"] == data:
+                    continue
+                if not include_stale or prior["mapping"]["unit"] != data["unit"]:
+                    skipped.append({"name": jname, "reason": "联合指标单位变化或未启用失效升级"})
+                    continue
+                next_ver = prior["version"] + 1
+                values = dict(
+                    asset_id=prior["asset_id"],
+                    version=next_ver,
+                    app_id=app,
+                    definition=prior["definition"],
+                    mapping=data,
+                    signature=digest(data),
+                    author=uid,
+                )
+                await db.execute(assets.insert().values(**values))
+                updated.append({"id": prior["asset_id"], "name": jname, "version": next_ver})
+                continue
+            try:
+                spec = Asset.model_validate(
+                    {
+                        "name": jname[:80],
+                        "meaning": f"跨源联合指标 · {jname}"[:400],
+                        "groups": ["公司"],
+                        "minimum_people": 1,
+                        "allow_export": False,
+                        "joint_id": jid,
+                    }
+                )
+                key = str(uuid4())
+                values = dict(
+                    asset_id=key,
+                    version=1,
+                    app_id=app,
+                    definition=spec.model_dump(exclude={"source_id", "joint_id", "metric", "person_key"}),
+                    mapping=data,
+                    signature=digest(data),
+                    author=uid,
+                )
+                await db.execute(assets.insert().values(**values))
+                created.append({"id": key, "name": jname, "version": 1})
+            except Exception as exc:
+                skipped.append({"name": jname, "reason": getattr(exc, "detail", str(exc))[:120]})
+
+        await log(db, uid, app, "sync_assets", app, created=len(created), updated=len(updated), skipped=len(skipped))
+    return {"created": created, "updated": updated, "skipped": len(skipped), "skipped_reasons": skipped[:20]}
+
+
 @dataclass
 class Read:
     info: dict

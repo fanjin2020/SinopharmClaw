@@ -184,6 +184,21 @@ function Desk({
   const [editor, setEditor] = useState(0);
   const [draft, setDraft] = useState<Draft>();
   const [editing, setEditing] = useState(false);
+  const [insights, setInsights] = useState<{
+    days: number;
+    total_runs: number;
+    total_downloads: number;
+    active_users: number;
+    skills: Record<
+      string,
+      {
+        runs: number;
+        downloads: number;
+        unique_users: number;
+        last_run_at: string | null;
+      }
+    >;
+  }>();
   const [selected, setSelected] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     const agent = params.get("agent");
@@ -342,34 +357,82 @@ function Desk({
                       {choice.purpose}
                     </p>
                   </div>
-                  {author && choice.charts?.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant="ghost"
                       disabled={busy}
                       onClick={() =>
                         void run(async () => {
-                          const cloned = await api<Draft>(root + "/drafts", {
-                            revision: 0,
-                            body: {
-                              title: (choice.title + "（副本）").slice(0, 80),
-                              purpose: choice.purpose,
-                              steps: choice.charts,
-                              rules: [],
-                              questions: [],
-                              references: [],
-                              cases: [],
-                            },
-                          });
-                          await reload();
-                          edit(cloned);
+                          setInsights(
+                            await api<NonNullable<typeof insights>>(
+                              root + "/insights",
+                            ),
+                          );
                         })
                       }
                     >
-                      复制为我的草稿
+                      {insights ? "刷新运行洞察" : "近 30 天运行洞察"}
                     </Button>
-                  )}
+                    {author && choice.charts?.length > 0 && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() =>
+                          void run(async () => {
+                            const cloned = await api<Draft>(root + "/drafts", {
+                              revision: 0,
+                              body: {
+                                title: (choice.title + "（副本）").slice(0, 80),
+                                purpose: choice.purpose,
+                                steps: choice.charts,
+                                rules: [],
+                                questions: [],
+                                references: [],
+                                cases: [],
+                              },
+                            });
+                            await reload();
+                            edit(cloned);
+                          })
+                        }
+                      >
+                        复制为我的草稿
+                      </Button>
+                    )}
+                  </div>
                 </div>
+                {insights && (() => {
+                  const stat = insights.skills[choice.id];
+                  return (
+                    <div
+                      role="status"
+                      className="bg-muted/40 flex flex-wrap gap-4 rounded-lg px-3 py-2 text-xs"
+                    >
+                      <span>
+                        本技能近 {insights.days} 天执行：
+                        <strong>{stat?.runs ?? 0}</strong> 次
+                      </span>
+                      <span>
+                        覆盖用户：<strong>{stat?.unique_users ?? 0}</strong> 人
+                      </span>
+                      <span>
+                        报告导出：<strong>{stat?.downloads ?? 0}</strong> 次
+                      </span>
+                      <span>
+                        最近运行：
+                        {stat?.last_run_at
+                          ? new Date(stat.last_run_at).toLocaleString("zh-CN")
+                          : "暂无记录"}
+                      </span>
+                      <span className="text-muted-foreground ml-auto">
+                        应用总计：{insights.total_runs} 次执行 ·{" "}
+                        {insights.active_users} 人活跃
+                      </span>
+                    </div>
+                  );
+                })()}
                 <TrialPanel
                   key={choice.agent_id + choice.id + choice.revision}
                   context={context}
