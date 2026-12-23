@@ -104,12 +104,24 @@ function Chart({ values, kind }: { values: Cell[]; kind: string }) {
   );
 }
 
+function shiftMonth(ym: string, delta: number): string {
+  const [yStr, mStr] = ym.split("-");
+  const y = Number(yStr);
+  const m = Number(mStr);
+  if (!Number.isFinite(y) || !Number.isFinite(m)) return ym;
+  const idx = y * 12 + (m - 1) + delta;
+  const ny = Math.floor(idx / 12);
+  const nm = ((idx % 12) + 12) % 12;
+  return `${String(ny).padStart(4, "0")}-${String(nm + 1).padStart(2, "0")}`;
+}
+
 export function TrialPanel({
   context,
   record,
   published,
   steps,
   onPassed,
+  onAddCase,
   saveForTrial,
   comparisonControl,
   cases = [],
@@ -125,6 +137,7 @@ export function TrialPanel({
   };
   cases?: Case[];
   onPassed?: (passed: boolean) => void;
+  onAddCase?: (month: string, expected: Case["expected"]) => void;
 }) {
   const { root, data, busy, run } = context;
   const [period, setPeriod] = useState(month);
@@ -159,21 +172,35 @@ export function TrialPanel({
     setRequest(undefined);
     onPassed?.(false);
   };
-  const execute = (mode: Trial["mode"]) =>
+  const execute = (
+    mode: Trial["mode"],
+    overrides?: {
+      month?: string;
+      end_month?: string;
+      comparison?: NonNullable<Trial["comparison"]>;
+    },
+  ) =>
     run(async () => {
       reset();
+      const targetMonth = overrides?.month ?? period;
+      const targetEnd =
+        overrides && "end_month" in overrides ? (overrides.end_month ?? "") : end;
+      const targetComp =
+        overrides && "comparison" in overrides
+          ? (overrides.comparison ?? "")
+          : comparison;
       const query: Trial = {
         mode,
-        month: period,
-        ...(end ? { end_month: end } : {}),
-        ...(comparison ? { comparison } : {}),
+        month: targetMonth,
+        ...(targetEnd ? { end_month: targetEnd } : {}),
+        ...(targetComp ? { comparison: targetComp } : {}),
         companies: mode === "live" ? codes : [],
         perspective: mode === "live" ? "self" : perspective,
       };
       // 保存与试跑共用服务端返回的修订号。失败后保留已保存的草稿，重试不再生成相同版本。
       const saved =
         !published && saveForTrial
-          ? await saveForTrial(mode === "live" ? period : undefined)
+          ? await saveForTrial(mode === "live" ? targetMonth : undefined)
           : undefined;
       const actual = saved
         ? root + "/drafts/" + saved.id + "/" + saved.revision
@@ -190,12 +217,64 @@ export function TrialPanel({
       setRequest(query);
       onPassed?.(!!reply.checks?.length && reply.checks.every((c) => c.passed));
     });
+  const closedMonths = targets
+    .map((a) => a.closed_through)
+    .filter((v): v is string => typeof v === "string" && /^\d{4}-\d{2}$/.test(v))
+    .sort();
+  const latestClosed = closedMonths[0] ?? month();
   const disabled = (!path && !saveForTrial) || busy || !period;
   const visible = data.companies
     .filter((c) => (c.code + c.name).includes(term))
     .slice(0, 100);
   return (
     <div className="space-y-4 text-sm">
+      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+        <span className="text-muted-foreground">快捷期间：</span>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="h-7 px-2 text-xs"
+          disabled={busy}
+          onClick={() => {
+            reset();
+            setPeriod(latestClosed);
+            setEnd("");
+          }}
+        >
+          {closedMonths.length ? `最新已关账（${latestClosed}）` : "上月"}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="h-7 px-2 text-xs"
+          disabled={busy}
+          onClick={() => {
+            reset();
+            setPeriod(shiftMonth(latestClosed, -5));
+            setEnd(latestClosed);
+          }}
+        >
+          近 6 个月趋势
+        </Button>
+        {end && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-7 px-2 text-xs"
+            disabled={busy}
+            onClick={() => {
+              reset();
+              setPeriod(end);
+              setEnd("");
+            }}
+          >
+            切回单月
+          </Button>
+        )}
+      </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="space-y-1">
           统计月份
@@ -358,10 +437,33 @@ export function TrialPanel({
                 : "模拟拒绝，未读取业务数据"}
             </p>
           ) : (
-            <p>
-              实际查询 {result.companies.length} 家公司 · {result.cells.length}{" "}
-              个单元格
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p>
+                实际查询 {result.companies.length} 家公司 ·{" "}
+                {result.cells.length} 个单元格
+              </p>
+              {!published &&
+                onAddCase &&
+                cases.length < 5 &&
+                !cases.some((c) => c.month === request.month) && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() =>
+                      onAddCase(
+                        request.month,
+                        result.cells.some((c) => c.value !== null)
+                          ? "available"
+                          : "empty",
+                      )
+                    }
+                  >
+                    将 {request.month} 存为回归用例
+                  </Button>
+                )}
+            </div>
           )}
           {result.status === "partial_available" && (
             <p className="rounded-lg bg-amber-500/10 p-3">
@@ -445,6 +547,83 @@ export function TrialPanel({
               )}
             </p>
           ))}
+          {result.mode === "live" && (
+            <div className="flex flex-wrap items-center gap-2 border-t pt-3 text-xs">
+              <span className="text-muted-foreground">快捷追问：</span>
+              {comparison !== "同比" && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => {
+                    setComparison("同比");
+                    void execute("live", { comparison: "同比" });
+                  }}
+                >
+                  查看同比
+                </Button>
+              )}
+              {comparison !== "环比" && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => {
+                    setComparison("环比");
+                    void execute("live", { comparison: "环比" });
+                  }}
+                >
+                  查看环比
+                </Button>
+              )}
+              {!end ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => {
+                    const start6 = shiftMonth(period, -5);
+                    setPeriod(start6);
+                    setEnd(period);
+                    void execute("live", { month: start6, end_month: period });
+                  }}
+                >
+                  看近 6 个月趋势
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => {
+                    setPeriod(end);
+                    setEnd("");
+                    void execute("live", { month: end, end_month: "" });
+                  }}
+                >
+                  切回单月（{end}）
+                </Button>
+              )}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  const prev = shiftMonth(period, -1);
+                  setPeriod(prev);
+                  setEnd("");
+                  void execute("live", { month: prev, end_month: "" });
+                }}
+              >
+                查上一个月
+              </Button>
+            </div>
+          )}
           {result.export_allowed ? (
             <div className="flex flex-wrap gap-2">
               {["pdf", "docx", "xlsx"].map((kind) => (

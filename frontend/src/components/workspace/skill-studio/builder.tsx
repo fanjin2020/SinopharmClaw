@@ -32,6 +32,13 @@ type InterviewResponse = {
   checks?: string[];
   proposal?: Blueprint;
   comparison?: NonNullable<Trial["comparison"]> | null;
+  candidates?: {
+    id: string;
+    version: number;
+    name: string;
+    meaning: string;
+    unit: string;
+  }[];
 };
 
 export function Builder({
@@ -177,6 +184,39 @@ export function Builder({
           保存修订
         </Button>
       </div>
+      <div className="flex flex-wrap items-center gap-2 text-xs" aria-label="上线准备度">
+        {[
+          {
+            label: "① 名称与任务",
+            done: Boolean(body.title.trim() && body.purpose.trim().length >= 2),
+          },
+          {
+            label: `② 分析指标（${body.steps.length}/6）`,
+            done: body.steps.length > 0,
+          },
+          {
+            label: "③ 本人试跑核验",
+            done: passed && clean,
+          },
+          {
+            label: "④ 目标智能体",
+            done: Boolean(agent),
+          },
+        ].map((item) => (
+          <span
+            key={item.label}
+            className={
+              "rounded-full border px-2.5 py-0.5 " +
+              (item.done
+                ? "border-teal-600/40 bg-teal-600/10 text-teal-700 dark:text-teal-300"
+                : "text-muted-foreground")
+            }
+          >
+            {item.done ? "✓ " : "○ "}
+            {item.label}
+          </span>
+        ))}
+      </div>
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(220px,0.7fr)_minmax(360px,1.4fr)_minmax(350px,1fr)]">
         <section className={panel}>
           <h3 className="font-semibold">可用指标</h3>
@@ -250,16 +290,64 @@ export function Builder({
                   : "例如，按公司看月末人数，用柱状图展示。"
               }
             />
-            <Button
-              variant="outline"
-              disabled={busy || ask.trim().length === 0}
-              onClick={() => void interview()}
-            >
-              生成候选卡片
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                disabled={busy || ask.trim().length === 0}
+                onClick={() => void interview()}
+              >
+                生成候选卡片
+              </Button>
+              {["按公司柱状图对比", "折线趋势图并做同比", "按公司排名前 5"].map(
+                (phrase) => (
+                  <Button
+                    key={phrase}
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="text-xs"
+                    disabled={busy}
+                    onClick={() =>
+                      setAsk((prev) =>
+                        prev.trim() ? prev.trim() + "，" + phrase : phrase,
+                      )
+                    }
+                  >
+                    + {phrase}
+                  </Button>
+                ),
+              )}
+            </div>
             {answer && (
               <div className="space-y-2 rounded-lg bg-teal-600/5 p-3 text-sm">
                 <p>{answer.message}</p>
+                {!!answer.candidates?.length && (
+                  <div className="space-y-1">
+                    <p className="text-muted-foreground text-xs">
+                      点击下方相近指标即可快速填入需求：
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {answer.candidates.map((cand) => (
+                        <Button
+                          key={cand.id + cand.version}
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            setAsk((prev) =>
+                              prev.includes(cand.name)
+                                ? prev
+                                : cand.name + (prev ? "，" + prev : ""),
+                            )
+                          }
+                        >
+                          + {cand.name}
+                          {cand.unit ? `（${cand.unit}）` : ""}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 {answer.checks?.map((c) => (
                   <p className="text-muted-foreground" key={c}>
                     {c}
@@ -388,62 +476,70 @@ export function Builder({
                     </select>
                   </div>
                   {s.group && (
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      <select
-                        className={field}
-                        aria-label="排名顺序"
-                        value={s.ranking ?? ""}
-                        onChange={(e) =>
-                          step(i, {
-                            ranking: e.target.value as Step["ranking"],
-                            diagnostics: false,
-                          })
-                        }
-                      >
-                        <option value="">全部可见组</option>
-                        <option value="top">从高到低</option>
-                        <option value="bottom">从低到高</option>
-                      </select>
-                      {s.ranking && (
-                        <label>
-                          显示组数
-                          <input
-                            className={field}
-                            type="number"
-                            min={1}
-                            max={80}
-                            value={s.limit ?? 10}
-                            onChange={(e) =>
-                              step(i, { limit: Number(e.target.value) })
-                            }
-                          />
-                        </label>
-                      )}
-                      {s.group === "公司" && !s.ranking && (
-                        <label>
-                          <input
-                            type="checkbox"
-                            checked={s.diagnostics ?? false}
-                            onChange={(e) =>
-                              step(i, { diagnostics: e.target.checked })
-                            }
-                          />{" "}
-                          复核统计偏离与净变化贡献（仅公司合计，需完整分组）
-                        </label>
-                      )}
-                      {s.group === "公司" && (
-                        <label>
-                          <input
-                            type="checkbox"
-                            checked={s.distribution ?? false}
-                            onChange={(e) =>
-                              step(i, { distribution: e.target.checked })
-                            }
-                          />{" "}
-                          同时查看合计、结构和累计占比（仅可加指标）
-                        </label>
-                      )}
-                    </div>
+                    <details
+                      className="rounded-md border p-2"
+                      open={Boolean(s.ranking || s.diagnostics || s.distribution)}
+                    >
+                      <summary className="text-muted-foreground cursor-pointer text-xs">
+                        高阶分析（排名、结构占比与异常诊断）
+                      </summary>
+                      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                        <select
+                          className={field}
+                          aria-label="排名顺序"
+                          value={s.ranking ?? ""}
+                          onChange={(e) =>
+                            step(i, {
+                              ranking: e.target.value as Step["ranking"],
+                              diagnostics: false,
+                            })
+                          }
+                        >
+                          <option value="">全部可见组</option>
+                          <option value="top">从高到低</option>
+                          <option value="bottom">从低到高</option>
+                        </select>
+                        {s.ranking && (
+                          <label>
+                            显示组数
+                            <input
+                              className={field}
+                              type="number"
+                              min={1}
+                              max={80}
+                              value={s.limit ?? 10}
+                              onChange={(e) =>
+                                step(i, { limit: Number(e.target.value) })
+                              }
+                            />
+                          </label>
+                        )}
+                        {s.group === "公司" && !s.ranking && (
+                          <label>
+                            <input
+                              type="checkbox"
+                              checked={s.diagnostics ?? false}
+                              onChange={(e) =>
+                                step(i, { diagnostics: e.target.checked })
+                              }
+                            />{" "}
+                            复核统计偏离与净变化贡献（仅公司合计，需完整分组）
+                          </label>
+                        )}
+                        {s.group === "公司" && (
+                          <label>
+                            <input
+                              type="checkbox"
+                              checked={s.distribution ?? false}
+                              onChange={(e) =>
+                                step(i, { distribution: e.target.checked })
+                              }
+                            />{" "}
+                            同时查看合计、结构和累计占比（仅可加指标）
+                          </label>
+                        )}
+                      </div>
+                    </details>
                   )}
                   {body.steps.length > 1 && (
                     <details>
@@ -615,6 +711,15 @@ export function Builder({
               record={clean ? record : undefined}
               steps={body.steps}
               onPassed={setPassed}
+              onAddCase={(m, expected) => {
+                if (
+                  body.cases.length < 5 &&
+                  !body.cases.some((c) => c.month === m)
+                ) {
+                  change({ cases: [...body.cases, { month: m, expected }] });
+                  setNotice(`已将 ${m} 加入回归案例`);
+                }
+              }}
               comparisonControl={{ value: comparison, onChange: setComparison }}
             />
           </section>

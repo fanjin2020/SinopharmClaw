@@ -335,10 +335,41 @@ function Desk({
             </section>
             {choice ? (
               <section className={panel}>
-                <h2 className="font-semibold">{choice.title}</h2>
-                <p className="text-muted-foreground text-sm">
-                  {choice.purpose}
-                </p>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h2 className="font-semibold">{choice.title}</h2>
+                    <p className="text-muted-foreground text-sm">
+                      {choice.purpose}
+                    </p>
+                  </div>
+                  {author && choice.charts?.length > 0 && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() =>
+                        void run(async () => {
+                          const cloned = await api<Draft>(root + "/drafts", {
+                            revision: 0,
+                            body: {
+                              title: (choice.title + "（副本）").slice(0, 80),
+                              purpose: choice.purpose,
+                              steps: choice.charts,
+                              rules: [],
+                              questions: [],
+                              references: [],
+                              cases: [],
+                            },
+                          });
+                          await reload();
+                          edit(cloned);
+                        })
+                      }
+                    >
+                      复制为我的草稿
+                    </Button>
+                  )}
+                </div>
                 <TrialPanel
                   key={choice.agent_id + choice.id + choice.revision}
                   context={context}

@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import re
+from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 import sqlalchemy as sa
@@ -119,6 +120,45 @@ def guided(body, options, old, message, comparison):
     return dict(proposal=data, mode="PATCH" if old else "DRAFT", changes=changed, checks=cards, comparison=comparison, message=("拟修改" if old else "拟创建") + "　" + ("、".join(changed) or "无变更") + "。请核对后采纳。")
 
 
+def _default_preview_month(steps, allowed):
+    closed = [allowed[(s.asset_id, s.version)].get("closed_through") for s in steps if (s.asset_id, s.version) in allowed]
+    valid = sorted(m for m in closed if isinstance(m, str) and re.fullmatch(r"\d{4}-\d{2}", m))
+    if valid:
+        return valid[0]
+    prev = (datetime.now(UTC) + timedelta(hours=8)).replace(day=1) - timedelta(days=1)
+    return prev.strftime("%Y-%m")
+
+
+def _fuzzy_candidates(msg, options, limit=4):
+    stop = {"分析", "报告", "数据", "指标", "情况", "展示", "看看", "一下", "柱状", "状图", "折线", "线图", "趋势", "势图", "表格", "饼图", "同比", "环比", "公司", "部门", "排名", "前五", "前十"}
+    tokens = {t for t in re.findall(r"[\u4e00-\u9fff]{2,}|[A-Za-z0-9_]{2,}", msg) if t not in stop}
+    bigrams = {
+        msg[i : i + 2]
+        for i in range(len(msg) - 1)
+        if all("\u4e00" <= ch <= "\u9fff" for ch in msg[i : i + 2]) and msg[i : i + 2] not in stop
+    }
+    scored = []
+    for asset in options:
+        name = asset.get("name", "")
+        meaning = asset.get("meaning", "")
+        haystack = f"{name} {meaning}"
+        score = 0
+        for tok in tokens:
+            if tok in name:
+                score += 4
+            elif tok in haystack:
+                score += 2
+        for bg in bigrams:
+            if bg in name:
+                score += 2
+            elif bg in meaning:
+                score += 1
+        if score > 0:
+            scored.append((score, asset))
+    scored.sort(key=lambda item: (-item[0], item[1]["name"]))
+    return scored[:limit]
+
+
 async def interview(uid, app, request, *, admin=False):
     async with access.session()() as db:
         await access.require(db, uid, app, "author", admin)
@@ -131,6 +171,7 @@ async def interview(uid, app, request, *, admin=False):
     if len(msg) < 2:
         return {"message": "请写明指标名称或本轮希望修改的内容。"}
     comparison = None
+    body = None
     if os.getenv("SC_STUDIO_MODEL_AUTHORING") == "1":
         try:
             async with asyncio.timeout(20):
@@ -147,21 +188,27 @@ async def interview(uid, app, request, *, admin=False):
                     merged["purpose"] = msg[:200]
             body = Blueprint.model_validate(merged)
         except Exception:
-            return {"message": "模型未生成可安全采用的规则。原草稿保持不变，请使用下方卡片编辑。"}
-    else:
+            # 模型超时或格式异常时自动降级到本地语义解析，不直接中断业务配置
+            body = None
+    if body is None:
         try:
             body, comparison = local_suggestion(msg, old, request.current, options, allowed)
         except ValueError as exc:
             message = "请补充具体指标或在卡片中调整本轮修改。" if isinstance(exc, ValidationError) else str(exc)
+            matches = _fuzzy_candidates(msg, options)
+            if matches and not old:
+                cands = [{"id": a["id"], "version": a["version"], "name": a["name"], "meaning": a.get("meaning", ""), "unit": a.get("unit", "")} for _, a in matches]
+                return {"message": message, "candidates": cands}
             return {"message": message}
 
     if any((item := allowed.get((s.asset_id, s.version))) is None or s.group not in ["", *item["groups"]] for s in body.steps):
         return {"message": "建议包含当前不可用的指标版本或分组，请重新选择。"}
     # 复用试跑预检验证高级算子组合和最新授权。访谈只编译计划，不执行取数。
     try:
+        preview_month = _default_preview_month(body.steps, allowed)
         async with access.session()() as db:
             await access.require(db, uid, app, "author", admin)
-            await assets.prepare(db, uid, app, body.steps, Trial(month="2026-01", comparison=comparison or ""))
+            await assets.prepare(db, uid, app, body.steps, Trial(month=preview_month, comparison=comparison or ""))
     except HTTPException as exc:
         if exc.status_code == 422 and isinstance(exc.detail, str):
             return {"message": exc.detail}
@@ -186,7 +233,11 @@ def local_suggestion(msg, old, current, options, allowed):
             raise ValueError("有多个同名指标或版本，请在卡片中确认具体口径。")
         selected.append((active or matches)[0])
     if not selected and not existing:
-        raise ValueError("希望报告统计什么指标？请使用目录里的名称，例如" + "、".join(a["name"] for a in options[:4]) + "。")
+        fuzzy = _fuzzy_candidates(msg, options, limit=3)
+        if fuzzy and (len(fuzzy) == 1 or fuzzy[0][0] >= fuzzy[1][0] + 3) and fuzzy[0][0] >= 4:
+            selected.append(fuzzy[0][1])
+        else:
+            raise ValueError("希望报告统计什么指标？请使用目录里的名称，例如" + "、".join(a["name"] for a in options[:4]) + "。")
 
     chart = next((v for k, v in [("趋势", "trend"), ("折线", "trend"), ("堆叠", "stacked"), ("双轴", "dual"), ("正负", "diverging"), ("柱", "bar"), ("饼", "pie"), ("表格", "table")] if k in msg), None)
     compare = set(re.findall("同比|环比", msg))
@@ -246,5 +297,21 @@ def local_suggestion(msg, old, current, options, allowed):
         steps[key] = Step.model_validate(params)
     if not 1 <= len(steps) <= 6:
         raise ValueError("请保留一到六个不同的指标。")
-    body = Blueprint.model_validate({"title": selected[0]["name"][:78] + "分析" if selected else "月度分析", "purpose": msg[:600], **old, "steps": list(steps.values())})
+    defaults = {}
+    if not old and selected:
+        primary = selected[0]["name"]
+        primary_step = steps[selected[0]["id"]]
+        auto_rules = ["明确列示统计期间、数据单位、口径版本与结账状态。"]
+        if comparison:
+            auto_rules.append(f"重点说明{comparison}增减额与变化幅度，缺数月份不补零。")
+        if primary_step.ranking:
+            auto_rules.append(f"按{primary_step.group}突出展示{'前' if primary_step.ranking == 'top' else '后'}{primary_step.limit}名变化。")
+        auto_questions = [
+            f"查一下上月{primary}",
+            f"看看{primary}的{comparison or '月度'}变化",
+        ]
+        if primary_step.group:
+            auto_questions.append(f"按{primary_step.group}对比{primary}")
+        defaults = {"rules": auto_rules, "questions": auto_questions}
+    body = Blueprint.model_validate({"title": selected[0]["name"][:78] + "分析" if selected else "月度分析", "purpose": msg[:600], **defaults, **old, "steps": list(steps.values())})
     return body, comparison
