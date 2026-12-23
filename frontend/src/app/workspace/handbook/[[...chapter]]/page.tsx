@@ -5,6 +5,10 @@ import { notFound, redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { HandbookArticle } from "@/components/workspace/handbook-article";
+import {
+  HandbookSidebar,
+  type HandbookOutlineItem,
+} from "@/components/workspace/handbook-sidebar";
 import { WorkspaceSidebarTrigger } from "@/components/workspace/workspace-sidebar-trigger";
 import { getServerSideUser } from "@/core/auth/server";
 import { ACCOUNT_DISABLED_LOGIN_URL, buildLoginUrl } from "@/core/auth/types";
@@ -13,57 +17,20 @@ import {
   getHandbookChapter,
   HANDBOOK_PATH,
   handbookChapters,
-  handbookGroups,
   handbookHref,
   type HandbookChapter,
 } from "@/core/handbook/catalog";
 import {
   findHandbookSections,
   handbookReturnPath,
+  readAllHandbookOutlines,
   readHandbookChapter,
 } from "@/core/handbook/server";
-import { cn } from "@/lib/utils";
 
 export const metadata = {
   title: "中文操作手册 · 国药云智",
   robots: { index: false, follow: false },
 };
-
-function ChapterLinks({ active }: { active?: HandbookChapter }) {
-  return (
-    <nav aria-label="手册章节" className="space-y-4">
-      {handbookGroups.map((group) => (
-        <section key={group.title}>
-          <h2 className="text-muted-foreground px-2 pb-1 text-xs font-medium">
-            {group.title}
-          </h2>
-          <ul className="space-y-0.5">
-            {group.chapters.map((chapter) => {
-              const current = active?.slug === chapter.slug;
-              return (
-                <li key={chapter.slug}>
-                  <Link
-                    aria-current={current ? "page" : undefined}
-                    href={handbookHref(chapter.slug)}
-                    prefetch={false}
-                    className={cn(
-                      "block rounded-md px-2 py-2 text-sm leading-snug",
-                      current
-                        ? "bg-accent text-accent-foreground font-medium"
-                        : "hover:bg-muted",
-                    )}
-                  >
-                    {chapter.title}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ))}
-    </nav>
-  );
-}
 
 async function ChapterSearch({ query }: { query: string }) {
   const results = await findHandbookSections(query);
@@ -81,7 +48,7 @@ async function ChapterSearch({ query }: { query: string }) {
             <li key={result.chapter.slug}>
               <Link
                 prefetch={false}
-                href={`${handbookHref(result.chapter.slug)}${result.anchor ? `#${result.anchor}` : ""}`}
+                href={`${handbookHref(result.chapter.slug)}${result.anchor ? `#${encodeURIComponent(result.anchor)}` : ""}`}
                 className="hover:bg-muted/60 block space-y-1 px-4 py-3"
               >
                 <span className="block text-sm font-semibold">
@@ -123,7 +90,7 @@ async function ChapterContent({ chapter }: { chapter: HandbookChapter }) {
             {outline.map(({ id, title, depth }) => (
               <li key={id} className={depth === 3 ? "ml-4" : undefined}>
                 <a
-                  href={`#${id}`}
+                  href={`#${encodeURIComponent(id)}`}
                   className="text-muted-foreground hover:text-foreground hover:underline"
                 >
                   {title}
@@ -166,10 +133,11 @@ export default async function HandbookPage({
   params: Promise<{ chapter?: string[] }>;
   searchParams: Promise<{ q?: string | string[] }>;
 }) {
-  const [{ chapter: path }, { q }, access] = await Promise.all([
+  const [{ chapter: path }, { q }, access, outlines] = await Promise.all([
     params,
     searchParams,
     getServerSideUser(),
+    readAllHandbookOutlines(),
   ]);
   const query = typeof q === "string" ? q.trim().slice(0, 100) : "";
   if (access.tag === "unauthenticated") {
@@ -190,6 +158,8 @@ export default async function HandbookPage({
 
   const chapter = getHandbookChapter(path);
   if (!chapter) notFound();
+
+  const sidebarOutlines: Record<string, HandbookOutlineItem[]> = outlines;
 
   return (
     <section
@@ -233,17 +203,23 @@ export default async function HandbookPage({
         </form>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto grid max-w-7xl gap-6 px-4 py-5 sm:px-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8 lg:py-7">
+        <div className="mx-auto grid max-w-7xl gap-6 px-4 py-5 sm:px-6 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-8 lg:py-7">
           <aside className="lg:sticky lg:top-5 lg:max-h-[calc(100dvh-7rem)] lg:self-start lg:overflow-auto">
             <div className="hidden rounded-xl border p-3 lg:block">
-              <ChapterLinks active={query ? undefined : chapter} />
+              <HandbookSidebar
+                activeSlug={query ? undefined : chapter.slug}
+                outlines={sidebarOutlines}
+              />
             </div>
             <details className="rounded-xl border p-3 lg:hidden">
               <summary className="cursor-pointer text-sm font-medium">
-                全部章节
+                全部章节与三级目录
               </summary>
               <div className="mt-3">
-                <ChapterLinks active={query ? undefined : chapter} />
+                <HandbookSidebar
+                  activeSlug={query ? undefined : chapter.slug}
+                  outlines={sidebarOutlines}
+                />
               </div>
             </details>
           </aside>

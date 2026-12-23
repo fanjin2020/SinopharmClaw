@@ -16,6 +16,19 @@ export async function readHandbookChapter(chapter: HandbookChapter) {
   return { chapter, markdown, ...parseHandbook(markdown) };
 }
 
+export async function readAllHandbookOutlines() {
+  const entries = await Promise.all(
+    handbookChapters.map(async (chapter) => {
+      const { outline } = await readHandbookChapter(chapter);
+      return [chapter.slug, outline] as const;
+    }),
+  );
+  return Object.fromEntries(entries) as Record<
+    HandbookChapter["slug"],
+    ReturnType<typeof parseHandbook>["outline"]
+  >;
+}
+
 export async function findHandbookSections(query: string) {
   return searchHandbook(
     query,
