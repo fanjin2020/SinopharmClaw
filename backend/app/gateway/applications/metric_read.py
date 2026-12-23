@@ -5,7 +5,7 @@ from uuid import uuid4
 
 import sqlalchemy as sa
 
-from app.gateway.applications import analysis, catalog, metrics, periods, planner, runtime
+from app.gateway.applications import analysis, catalog, derived_dimensions, metric_units, metrics, periods, planner, runtime
 from app.gateway.data_sources import database
 from app.gateway.data_sources.access import dataset_name
 from app.gateway.operations import window
@@ -43,13 +43,14 @@ async def describe(uid, aid, source=None):
                         allowed.append({"requires_period": bool(period.start), "group": group})
                 if allowed:
                     definition = {k: m.get(k, "") for k in ("name", "aliases", "unit", "definition", "time_mode")}
+                    definition.update(aggregation=m.get("aggregation"), units=m.get("units"))
                     available.append(dict(definition, scope_options=allowed))
             if available:
                 answer.append({"id": row["id"], "name": row["name"], "metrics": available})
     return {"sources": answer, "metadata_only": True}
 
 
-async def select_plan(db, uid, aid, query, forced_source=None, *, comparison=""):
+async def select_plan(db, uid, aid, query, forced_source=None, *, comparison="", check_completeness=True):
     policy = await runtime._policy(db, uid, aid)
     if forced_source and query.source and query.source != forced_source:
         raise PermissionError("计划已绑定其他来源")
@@ -59,13 +60,14 @@ async def select_plan(db, uid, aid, query, forced_source=None, *, comparison="")
     scope = {k: c for k, c, _ in policy[1] if not query.company_code or c == query.company_code}
     if query.company_code and len(scope) != 1:
         raise PermissionError("公司编码不唯一或无查询权限")
-    period = periods.Period(query.period_start or 0, periods.shift(query.period_end, 1) if query.period_end else 0)
-    if comparison:
-        period = periods.Period(period.start, period.end, comparison)
+    row = matches[0]
+    if query.period_mode:
+        period = await planner.cumulative(db, row, query.period_mode, query.period_end, comparison=comparison, closed_only=query.closed_only)
+    else:
+        period = periods.Period(query.period_start or 0, periods.shift(query.period_end, 1) if query.period_end else 0, comparison, closed_only=query.closed_only)
     if period.start and period.length > 60:
         raise ValueError("每次查询至多覆盖 60 个月")
-    row = matches[0]
-    choice = await planner.authorized(db, uid, row, tuple(query.metrics), period, scope, group=query.group, monthly=query.monthly)
+    choice = await planner.authorized(db, uid, row, tuple(query.metrics), period, scope, group=query.group, monthly=query.monthly, check_completeness=check_completeness)
     if not isinstance(choice, tuple):
         raise PermissionError("当前条件未获授权")
     return choice
@@ -82,29 +84,46 @@ def signature(row):
 
 async def read(uid, aid, query: MetricRequest, *, source_id=None, record=None, comparison="", preview=False):
     """查询前后对照同一版本、授权范围及计划，成功后才交给调用本工具的 Skill。"""
+    from app.gateway.applications import closing_cache
+
     sf = database.require_session_factory()
     async with asyncio.timeout(15) as deadline:
         async with sf() as db:
             row, plan, scope = await select_plan(db, uid, aid, query, source_id, comparison=comparison)
             version = signature(row)
             secret = await db.scalar(sa.select(app_sources.c.secret).where(app_sources.c.id == row["id"], app_sources.c.app_id == aid))
-        with window.query(deadline):
-            data = await analysis.collect(dict(row, secret=secret), plan, scope)
-        async with sf.begin() as db:
-            current, actual, allowed = await select_plan(db, uid, aid, query, source_id, comparison=comparison)
-            if signature(current) != version or actual != plan or allowed != scope:
-                raise PermissionError("查询期间授权或指标版本已变化")
-            if record:
-                await record(db, row["id"])
+            token = await closing_cache.token(db, uid, row, plan, scope)
+        async with closing_cache.singleflight(token):
+            data = closing_cache.get(token)
+            hit = data is not None
+            if not hit:
+                with window.query(deadline):
+                    data = await analysis.collect(dict(row, secret=secret), plan, scope)
+            async with sf.begin() as db:
+                current, actual, allowed = await select_plan(db, uid, aid, query, source_id, comparison=comparison)
+                if signature(current) != version or actual != plan or allowed != scope:
+                    raise PermissionError("查询期间授权或指标版本已变化")
+                if token is not None and token != await closing_cache.token(db, uid, current, actual, allowed):
+                    raise PermissionError("查询期间结账状态或连接版本已变化")
+                if record:
+                    await record(db, row["id"])
+            if not hit:
+                closing_cache.put(token, data)
     if preview:
         return {"answer": analysis.render(row, plan, scope, data)}
     graph = metrics.Graph(row["published"]["metrics"])
     values = []
     for period in analysis.windows(plan):
         for name, groups in data[(period.start, period.end)].items():
-            for label, value in sorted(groups.items(), key=lambda v: str(v[0])):
+            for label in derived_dimensions.ordered(groups, plan.dimensions):
+                value = groups[label]
                 if value is not None:
-                    values.append(dict(metric=_label(name), unit=_label(graph.items[name].unit), period=period.label, group=_label(label), value=str(value)))
+                    m = graph.items[name]
+                    shown, unit = metric_units.display(m, value)
+                    item = dict(metric=_label(name), unit=_label(unit), period=period.label, group=_label(label), value=format(shown, "f") if m.units else str(shown))
+                    if m.units:
+                        item.update(calculation_value=format(value, "f"), calculation_unit=_label(m.unit))
+                    values.append(item)
     if len(values) > 240:
         raise ValueError("指标结果过多，请缩小期间或组织范围")
     if not values:
@@ -116,6 +135,9 @@ async def read(uid, aid, query: MetricRequest, *, source_id=None, record=None, c
         item["id"] = f"v-{batch}-{i}"
         lines.append(" ".join(filter(None, (f"[{item['id']}]", item["period"], item["metric"], item["group"], item["value"] + item["unit"]))))
     payload = dict(source={"id": row["id"], "name": row["name"]}, values=values, chart=query.chart, evidence={"lines": lines}, export_allowed=plan.export)
+    if plan.period_evidence:
+        current = plan.period_evidence[0]
+        payload["period"] = dict(mode=plan.period.mode, label=plan.period.label, status=current.status, closed_through=current.closed_through, calendar=plan.period.calendar)
     if row["config"].get("connection") == "system-hr" and any(graph.items[name].table == "payroll_records" for name in plan.required):
         payload["simulated"] = dataset_name() == "模拟薪酬"
     return payload

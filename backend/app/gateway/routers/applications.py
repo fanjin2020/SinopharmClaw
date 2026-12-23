@@ -157,9 +157,12 @@ async def learn_source(aid: str, sid: str, mode: Literal["full", "incremental"] 
 
 @router.get("/{aid}/sources/{sid}/knowledge")
 async def draft(aid: str, sid: str):
+    from app.gateway.applications import glossary
+
     async with database.require_session_factory()() as db:
         row = await service.source_row(db, aid, sid)
-        return service.describe(row["draft"], row["revision"])
+        warnings = await glossary.check(db, row["draft"] or {})
+        return {**service.describe(row["draft"], row["revision"]), "glossary_warnings": warnings}
 
 
 @router.post("/{aid}/sources/{sid}/advice")
@@ -186,8 +189,8 @@ async def trial(request: Request, aid: str, sid: str, body: Trial):
 
 
 @router.put("/{aid}/sources/{sid}/knowledge")
-async def publish(aid: str, sid: str, body: Knowledge):
-    return await _run(service.publish(aid, sid, body))
+async def publish(request: Request, aid: str, sid: str, body: Knowledge):
+    return await _run(service.publish(aid, sid, body, uid=str(request.state.user.id)))
 
 
 @router.post("/{aid}/sources/{sid}/learning-jobs")

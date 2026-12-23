@@ -282,7 +282,7 @@ async def resolve(db, uid, app, agent, key, *, automatic=False, history=None):
     plans, scope = await assets.prepare(db, uid, app, body.steps, Trial(month=body.cases[0].month))
     proof = digest([row["digest"], row["id"], scope, epoch])
     # 只在已完成当前账号授权编译后生成指标视图，未授权资产不进入调度索引。
-    from app.gateway.applications import metrics
+    from app.gateway.applications import disclosure, metrics
 
     terms = []
     for plan in plans:
@@ -301,6 +301,7 @@ async def resolve(db, uid, app, agent, key, *, automatic=False, history=None):
         asset_view=" ".join(dict.fromkeys(terms))[:500],
         review_id=review_id,
         release_epoch=epoch,
+        protected=any(floor > 1 for plan in plans for _, source, part in (plan.plan.inputs if plan.joint else [(None, plan.row, plan.plan)]) for _, floor, _ in disclosure.plan_leaves(source, part)),
         export_allowed=all(plan.plan.export and plan.info["allow_export"] for plan in plans),
     )
 

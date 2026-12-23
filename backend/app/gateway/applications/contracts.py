@@ -3,9 +3,11 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints, field_validator, model_serializer, model_validator
 
 from app.data_targets import normalize_host
+
+from .derived_dimensions import DerivedDimension
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 Keys = Annotated[list[Name], Field(max_length=100)]
@@ -20,6 +22,18 @@ class Recipients(Strict):
     company_ids: list[UUID]
 
 
+class FiscalCalendar(Strict):
+    start_month: int = Field(ge=1, le=12, strict=True)
+    effective_month: int = Field(ge=190001, le=219912, strict=True)
+
+    @field_validator("effective_month")
+    @classmethod
+    def actual_month(cls, value):
+        if not 1 <= value % 100 <= 12:
+            raise ValueError("财历生效年月无效")
+        return value
+
+
 class Application(Strict):
     name: Name
     description: str = Field("", max_length=1000)
@@ -30,6 +44,7 @@ class Application(Strict):
     company_ids: list[UUID] = []
     agents: dict[str, bool] = {}
     selections: dict[str, Recipients] = {}
+    fiscal_calendars: list[FiscalCalendar] | None = Field(None, max_length=64)
 
 
 EXTERNAL_DATABASES = frozenset({"postgresql", "oracle", "mysql", "dameng", "vastbase"})
@@ -139,6 +154,43 @@ class Criterion(Strict):
     value: Annotated[str, StringConstraints(min_length=1, max_length=120)]
 
 
+class AggregationPolicy(Strict):
+    time: Literal["禁止", "可加", "重算", "期末", "月均"] = "禁止"
+    organization: Literal["禁止", "可加", "重算"] = "禁止"
+    organization_basis: str = Field("", max_length=500)
+
+
+class MetricUnits(Strict):
+    storage: Name
+    display: Name
+    precision: int = Field(2, ge=0, le=8, strict=True)
+
+
+class GlossaryRef(Strict):
+    term_id: str = Field(max_length=36)
+    version: int = Field(gt=0, strict=True)
+
+    @field_validator("term_id")
+    @classmethod
+    def canonical_id(cls, value):
+        return str(UUID(value))
+
+
+class GlossaryRules(Strict):
+    population: str = Field("", max_length=100)
+    grain: str = Field("", max_length=100)
+    aggregation: Literal["", "合计", "平均值", "去重数", "记录数", "非空数", "最大值", "最小值", "分布"] = ""
+    dedup_key_type: str = Field("", max_length=100)
+    time_additivity: Literal["", "可加", "半可加", "不可加"] = ""
+    dimension: str = Field("", max_length=100)
+    code_system: str = Field("", max_length=100)
+    calendar: str = Field("", max_length=100)
+    cardinality: Literal["", "一对一", "多对一", "多对多"] = ""
+    leading_zero: Literal["", "保留", "不保留"] = ""
+    validity: str = Field("", max_length=100)
+    usage_scope: str = Field("", max_length=100)
+
+
 class Metric(Strict):
     """基础指标仅引用字典内的字段，复合指标仅引用同一来源内的指标。"""
 
@@ -153,7 +205,19 @@ class Metric(Strict):
     time_mode: Literal["自动", "日期", "年月", "期末在职", "期初在职", "变动事件"] = "自动"
     filters: list[Criterion] = Field(default_factory=list, max_length=8)
     formula: str = Field("", max_length=500)
+    aggregation: AggregationPolicy | None = None
+    units: MetricUnits | None = None
     route: str = Field("", max_length=64)
+    glossary_ref: GlossaryRef | None = None
+    glossary_rules: GlossaryRules | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize(self, handler):
+        data = handler(self)
+        for key in ("aggregation", "units", "glossary_ref", "glossary_rules"):
+            if data.get(key) is None:
+                data.pop(key, None)
+        return data
 
 
 class ReviewWorkspace(Strict):
@@ -165,11 +229,13 @@ class ReviewWorkspace(Strict):
 
 class Knowledge(Strict):
     impact_stamp: str | None = Field(default=None, min_length=64, max_length=64)
+    shadow_report_id: UUID | None = None
     workspace: ReviewWorkspace | None = None
     revision: int
     tables: dict
     relations: list[dict] = Field(max_length=2048)
     metrics: list[Metric] | None = Field(None, max_length=256)
+    derived_dimensions: list[DerivedDimension] | None = Field(None, max_length=32)
 
 
 class Advice(Strict):

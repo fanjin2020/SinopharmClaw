@@ -6,12 +6,12 @@ from decimal import Decimal, localcontext
 
 import sqlalchemy as sa
 
-from app.gateway.applications import catalog, disclosure, execute, metrics, periods
+from app.gateway.applications import catalog, derived_dimensions, disclosure, execute, metric_units, metrics, periods
 
 OPS = {"=": operator.eq, "!=": operator.ne, ">": operator.gt, "<": operator.lt, ">=": operator.ge, "<=": operator.le}
 
 
-def statement(row, m, period, group, dim, scope, schema):
+def statement(row, m, period, group, dim, scope, schema, *, driver=None):
     pub = row["published"]
     tables = pub["tables"]
     fields = tables[m.table]["fields"]
@@ -60,23 +60,27 @@ def statement(row, m, period, group, dim, scope, schema):
     elif dim:
         if dim[2] and row.get("_partial_companies", set()).intersection(scope):
             raise PermissionError("局部部门不可跨路径读取维度")
-        t, col, edge = dim
+        t, col, edge = dim[:3]
         if edge:
             target = sa.Table(t, metadata, *(sa.Column(k) for k in tables[t]["fields"]), schema=schema)
             origin = next(obj for obj in metadata.tables.values() if obj.name == edge["left"])
             expr = expr.join(target, sa.and_(origin.c[edge["column"]] == target.c[edge["target"]], target.c[tables[t]["company_key"]] == company))
         used.append(tables[t]["fields"][col])
-        dimension = next(obj.c[col] for obj in metadata.tables.values() if obj.name == t)
+        dimension_table = next(obj for obj in metadata.tables.values() if obj.name == t)
+        dimension = dimension_table.c[col]
+        if len(dim) == 4:
+            dimension = derived_dimensions.sql_expression(dim[3], dimension, driver or derived_dimensions.adapter(row))
     columns = [dimension, metric] if dimension is not None else [metric]
     if salary and op == "平均值":
         columns.append(sa.func.count(key))
     stmt = sa.select(*columns).select_from(expr).where(*conditions)
     if dimension is not None:
-        stmt = stmt.group_by(dimension)
+        # 按首个选择列归组，SQL 中的 CASE 只绑定一次。这里的列序号是编译器常量。
+        stmt = stmt.group_by(sa.literal_column("1") if dim and len(dim) == 4 else dimension)
     # 汇总空集不能充当已知零值。系统人力及薪酬始终按不同员工人数核验披露阈值。
     sample = sa.func.count() if op == "记录数" else sa.func.count(key)
     if system and "personnel_records" in metadata.tables:
-        person = metadata.tables["personnel_records"].c.psncode
+        person = sa.func.trim(metadata.tables["personnel_records"].c.psncode)
         sample = sa.func.count(sa.distinct(person if op == "记录数" else sa.case((key.is_not(None), person))))
     if person_key := row.get("studio_person_key"):
         person = sa.func.trim(sa.cast(main.c[person_key], sa.String))
@@ -85,10 +89,20 @@ def statement(row, m, period, group, dim, scope, schema):
         valid = sa.func.length(person) > 0
         stmt = stmt.having(sa.func.count(sa.case((valid, 1))) == sa.func.count())
         sample = sa.func.count(sa.distinct(person if op == "记录数" else sa.case((key.is_not(None), person))))
-    elif row.get("minimum_people", 1) > 1 and (not system or "personnel_records" not in metadata.tables):
-        raise ValueError("缺少可核验的人员键")
     minimum = disclosure.minimum(row, used, salary=salary)
-    disclosure.check_period(minimum, m.time_key, period)
+    disclosure.check_publication(
+        minimum,
+        m,
+        period,
+        group,
+        len(scope),
+        partial=bool(row.get("_partial_companies", set()).intersection(scope)),
+        salary=salary,
+    )
+    if minimum > 1 and not (person_key or system and "personnel_records" in metadata.tables):
+        raise ValueError("缺少可核验的人员去重键")
+    if minimum > 1 and not person_key:
+        stmt = stmt.having(sa.func.count(sa.case((sa.func.length(person) > 0, 1))) == sa.func.count())
     if salary and not any(f.field == "pay_kind" for f in m.filters):
         # 未按工资类型筛选时，各非空类型必须分别达到阈值，防止以合计减去公开类型推回小组。
         for kind in ("regular", "bonus"):
@@ -98,23 +112,17 @@ def statement(row, m, period, group, dim, scope, schema):
             n = sa.func.count(sa.distinct(sa.case((included, person))))
             stmt = stmt.having(sa.or_(n == 0, n >= minimum))
     stmt = stmt.having(sample >= minimum)
-    if minimum > 1 and len(scope) > 1 and group != "公司":
-        # 同一条 SQL 内复核各法人对当前分组的实际贡献，保持两个聚合使用同一数据快照。
-        by_company = sa.select(sa.literal(1)).select_from(expr).where(*conditions).group_by(company).having(sample > 0, sample < minimum).correlate(None)
-        if dimension is not None:
-            small = by_company.with_only_columns(dimension.label("bucket")).group_by(dimension).subquery()
-            same_bucket = sa.or_(small.c.bucket == dimension, sa.and_(small.c.bucket.is_(None), dimension.is_(None)))
-            by_company = sa.select(sa.literal(1)).where(same_bucket).correlate(dimension.table)
-        stmt = stmt.having(~by_company.exists())
     cents = salary and op in ("合计", "平均值", "最大值", "最小值")
-    return stmt.limit(10001), cents
+    return stmt.limit(row.get("_breakdown_limit", 10000) + 1), cents
 
 
 async def aggregate(conn, schema, row, m, period, group, dim, scope):
-    stmt, cents = statement(row, m, period, group, dim, scope, schema)
-    result = (await conn.execute(stmt)).all()
-    if len(result) > 10000:
-        raise ValueError("分组超过一万，请缩小查询范围")
+    from app.gateway.applications.query_budget import execute_metric
+
+    stmt, cents = statement(row, m, period, group, dim, scope, schema, driver=conn.dialect.name)
+    result = (await execute_metric(conn, row, stmt)).all()
+    if len(result) > row.get("_breakdown_limit", 10000):
+        raise ValueError("结果分组超过上限，请缩小查询范围")
     out = {}
     for record in result:
         k = record[0] if group else ""
@@ -122,6 +130,10 @@ async def aggregate(conn, schema, row, m, period, group, dim, scope):
             k = scope.get(str(k), str(k))
             if k not in scope.values():
                 raise ValueError("公司编码与授权目录不一致")
+        if dim and len(dim) == 4:
+            if k not in range(len(dim[3].labels)):
+                raise ValueError("数据库分桶字段不是有限数值")
+            k = dim[3].labels[k]
         if k in out:
             raise ValueError("分组编码不唯一，请核对来源映射")
         if cents and m.operation == "平均值":
@@ -141,6 +153,24 @@ def fmt(value):
 
 def windows(plan):
     return plan.period.months() if plan.monthly else [plan.period]
+
+
+def leaf_windows(metric, window):
+    policy = metric.aggregation
+    if not policy or window.length <= 1:
+        return [window]
+    if policy.time == "期末":
+        return [periods.Period(periods.shift(window.end, -1), window.end)]
+    if policy.time == "月均":
+        return window.months()
+    return [window]
+
+
+def complete_mean(groups):
+    with localcontext() as context:
+        context.prec = 38
+        keys = set.intersection(*(set(g) for g in groups))
+        return {k: sum(g[k] for g in groups) / len(groups) for k in keys if all(g[k] is not None for g in groups)}
 
 
 async def collect(row, plan, scope):
@@ -168,13 +198,17 @@ async def collect(row, plan, scope):
             data = {}
             for key in plan.required:
                 m = graph.items[key]
-                if row["kind"] == "api":
-                    groups = await run_in_threadpool(api_metrics.aggregate, records, row, m, period, plan.group, plan.dimensions[key])
-                else:
-                    groups = await aggregate(conn, schema, row, m, period, plan.group, plan.dimensions[key], external)
-                    if plan.group == "公司":
-                        groups = {codes[k]: v for k, v in groups.items()}
-                data[key] = groups
+                payroll = row["config"].get("connection") == "system-hr" and m.table == "payroll_records" and m.operation in ("合计", "平均值")
+                slices = []
+                for leaf in leaf_windows(m, period):
+                    if row["kind"] == "api":
+                        groups = await run_in_threadpool(api_metrics.aggregate, records, row, m, leaf, plan.group, plan.dimensions[key], scope=scope)
+                    else:
+                        groups = await aggregate(conn, schema, row, m, leaf, plan.group, plan.dimensions[key], external)
+                        if plan.group == "公司":
+                            groups = {codes[k]: v for k, v in groups.items()}
+                    slices.append({k: metric_units.calculation(m, v, payroll=payroll) for k, v in groups.items()})
+                data[key] = slices[0] if len(slices) == 1 else complete_mean(slices)
             keys = set().union(*(set(v) for v in data.values()))
             if plan.group == "公司":
                 keys.update(scope.values())
@@ -205,7 +239,7 @@ def render(row, plan, scope, results, measurement=None):
             keys.add("")
         if len(lines) + len(keys) * len(plan.names) > 10000:
             raise ValueError("分组或指标过多，未生成截断结果，请缩小范围")
-        for key in sorted(keys, key=str):
+        for key in derived_dimensions.ordered(keys, plan.dimensions):
             present = {k: v.get(key) for k, v in data.items()}
             previous = {k: v.get(key) for k, v in baseline.items()}
             for name in plan.names:
@@ -219,20 +253,26 @@ def render(row, plan, scope, results, measurement=None):
                 if plan.group:
                     parts.append(execute._safe(str(key) if key is not None else "未记录"))
                 parts.append(execute._safe(name))
-                unit = execute._safe(label.unit)
-                parts.append(fmt(value) + unit if value is not None else "不可计算")
+                shown, unit = metric_units.display(label, value)
+                parts.append(display_text(label, shown, unit))
                 if current.comparison:
                     base = previous.get(name)
-                    parts.extend([current.baseline().label, fmt(base) + unit if base is not None else "不可计算"])
+                    parts.extend([current.baseline().label, display_text(label, *metric_units.display(label, base))])
                     with localcontext() as ctx:
                         ctx.prec = 38
-                        parts.append(fmt((value - base) / base * 100) + "%" if value is not None and base is not None and base > 0 else "无可比基期")
+                        comparable = not plan.period_evidence or all(e.complete for e in plan.period_evidence)
+                        parts.append(fmt((value - base) / base * 100) + "%" if comparable and value is not None and base is not None and base > 0 else "无可比基期")
                 lines.append("| " + " | ".join(parts) + " |")
     header = ["期间"] + ([execute._safe(plan.group)] if plan.group else []) + ["指标", "结果"]
     if plan.period.comparison:
         header += ["基期", "基期值", plan.period.comparison + "变化率"]
     rules = [f"{execute._safe(name)} = {execute._safe(graph.items[name].formula)}" for name in plan.names if graph.items[name].formula]
     output = [f"**{execute._safe(row['name'])}** · 授权范围内 {len(scope)} 家公司 · {plan.period.label}", ""]
+    if plan.period.mode:
+        effective, start_month = plan.period.calendar
+        output.append(f"{plan.period.mode} · 财年起始月 {start_month} · 财历版本自 {effective} 生效")
+    if plan.period_evidence:
+        output.append("；".join(f"{label}：{e.status}" + (f"（已确认至 {e.closed_through}）" if e.closed_through else "") for label, e in zip(("当前期间", "比较期间"), plan.period_evidence)))
     if lines:
         output += ["| " + " | ".join(header) + " |", "| " + " | ".join(["---"] * len(header)) + " |", *lines]
     else:
@@ -242,3 +282,10 @@ def render(row, plan, scope, results, measurement=None):
     if any("不可计算" in line for line in lines):
         output += ["", "缺少记录、样本不足或分母为零时不推算。"]
     return "\n".join(output)
+
+
+def display_text(metric, value, unit):
+    if value is None:
+        return "不可计算"
+    number = f"{value:,.{metric.units.precision}f}" if metric.units else fmt(value)
+    return number + execute._safe(unit)

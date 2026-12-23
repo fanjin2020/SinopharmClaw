@@ -7,6 +7,7 @@ import json
 import sqlalchemy as sa
 from fastapi import HTTPException
 
+from app.gateway.applications import disclosure
 from app.gateway.auth_disabled import is_explicit_production_environment
 from app.gateway.data_sources import database
 from app.gateway.organization.controls import audit
@@ -83,6 +84,35 @@ def history_store_expected() -> bool:
     return get_engine() is not None or backend in ("postgres", "sqlite") or is_explicit_production_environment()
 
 
+async def uses_protected_source(db, aid, recorded, configured, releases=()):
+    source = app_sources.c
+    stmt = sa.select(source.app_id, source.id, source.config, source.published)
+    if recorded is not None:
+        if not recorded:
+            return False
+        stmt = stmt.where(source.id.in_({sid for _, sid in recorded}))
+    else:
+        stmt = stmt.where(source.app_id == aid)
+        if configured:
+            stmt = stmt.where(source.id.in_(configured))
+    rows = await db.execute(stmt)
+    known = {(app, sid): disclosure.protected_source(config, published) for app, sid, config, published in rows}
+    if recorded is not None:
+        return any(known.get((app, sid), True) for app, sid in recorded)
+    if any(known.values()):
+        return True
+    if not releases:
+        return False
+    from deerflow.persistence.intelligence import joint_rules
+
+    joints = joint_rules.c
+    published = list(await db.scalars(sa.select(joints.published).where(joints.app_id == aid, joints.id.in_(releases))))
+    if len(published) != len(releases) or any(item is None for item in published):
+        return True
+    parts = {(part["app_id"], part["source_id"]) for item in published for part in item["rule"]["parts"]}
+    return await uses_protected_source(db, aid, parts, ())
+
+
 async def authorize_history(thread_id, uid, *, run_id=None, required=False, export=False, executing=False, report_text=None, report_format=None, report_charts=(), log_export=True):
     try:
         await _check_history(thread_id, uid, run_id=run_id, required=required, export=export, executing=executing, report_text=report_text, report_format=report_format, report_charts=report_charts, log_export=log_export)
@@ -143,7 +173,13 @@ async def _check_history(thread_id, uid, *, run_id, required, export, executing,
             # 查询留痕与权限指纹分开。旧结果只知道主应用，不将全部有权访问的应用冒充为实际来源。
             used_apps.add(aid)
             complete = complete and "used_sources" in saved
-            for source_app, source_id in saved.pop("used_sources", []):
+            recorded = saved.pop("used_sources", None)
+            previous_policy = saved.pop("disclosure_policy", None)
+            if previous_policy != disclosure.POLICY_VERSION:
+                releases = [key.removeprefix("joint/") for key in saved.get("sources", {}) if key.startswith("joint/")]
+                if await uses_protected_source(db, aid, recorded, config.database_source_ids, releases):
+                    raise denied()
+            for source_app, source_id in recorded or ():
                 used_apps.add(source_app)
                 used_sources.add(source_id)
             if "agent_scope" in saved and saved.pop("agent_scope") != agent_scope(config):
@@ -155,6 +191,8 @@ async def _check_history(thread_id, uid, *, run_id, required, export, executing,
 
                 item = await release.resolve(db, str(uid), aid, studio["agent"], studio["key"], history=None if executing else studio)
                 if item["stamp"] != studio["stamp"]:
+                    raise denied()
+                if item.get("protected") and previous_policy != disclosure.POLICY_VERSION:
                     raise denied()
                 if export and (not item["export_allowed"] or not report_text or studio.get("export_proof") != digest([report_text, report_charts]) or report_format not in config.database_capabilities.export_formats):
                     raise denied()
@@ -230,6 +268,7 @@ async def freeze(run_id, thread_id, uid, reference, aid, *, config=None, skill=N
         if scope is None:
             raise denied()
         scope["used_sources"] = []
+        scope["disclosure_policy"] = disclosure.POLICY_VERSION
         if config is not None:
             scope["agent_scope"] = agent_scope(config)
         if studio:
@@ -242,7 +281,7 @@ async def freeze(run_id, thread_id, uid, reference, aid, *, config=None, skill=N
                 attached = await current(db, uid, other_app)
                 if not attached or not other_skill or getattr(other_config, "_application_id", None) != other_app:
                     raise denied()
-                attached.update(used_sources=[], agent_scope=agent_scope(other_config), selected_skill=other_skill)
+                attached.update(used_sources=[], disclosure_policy=disclosure.POLICY_VERSION, agent_scope=agent_scope(other_config), selected_skill=other_skill)
                 scope["bindings"].append(dict(agent=other_ref, app_id=other_app, scope=attached))
         await db.execute(results.insert().values(run_id=run_id, thread_id=thread_id, user_id=uid, app_id=aid, agent=reference, scope=scope))
         await audit(db, "业务会话授权", run_id, actor_id=uid, account=uid, app_id=aid, department_count=len(scope["departments"]))

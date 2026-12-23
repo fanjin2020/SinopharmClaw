@@ -70,7 +70,7 @@ test("导入接口定义只生成待核对的字段映射", async () => {
 
 test("联合指标草稿引用两个具体来源，不会自行发布", async () => {
   const run = rs.fn().mockResolvedValue(true);
-  render(<JointEditor catalog={resources} run={run} busy={false} />);
+  render(<JointEditor base="applications/a/" catalog={resources} run={run} busy={false} />);
   fireEvent.change(screen.getByLabelText("联合指标名称"), {
     target: { value: "人均收入" },
   });

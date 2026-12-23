@@ -127,7 +127,8 @@ async def test_hr_employee_snapshots_bonus_and_salary_permissions(hr_data):
         HRDatabaseQuery(action="payroll")
     sources = await metric_read.describe(admin, aid)
     assert "常规工资" in {m["name"] for row in sources["sources"] for m in row["metrics"]}
-    with pytest.raises(ValueError, match="按公司"):
+    # 敏感工资单元先校验完整法人范围，再检查聚合口径。
+    with pytest.raises(PermissionError, match="完整法人"):
         await ask(202612, "总应发")
     actual = await ask(202612, "总应发", company_code="61003")
     assert actual["simulated"] and len(actual["values"]) == 1

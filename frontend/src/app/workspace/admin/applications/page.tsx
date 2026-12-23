@@ -63,6 +63,8 @@ export default function ApplicationPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [words, setWords] = useState("");
+  const [fiscalMonth, setFiscalMonth] = useState("1");
+  const [fiscalEffective, setFiscalEffective] = useState("");
   const [knowledgeDirty, setKnowledgeDirty] = useState(false);
   const [sourceWorking, setSourceWorking] = useState(false);
   const [next, setNext] = useState<{
@@ -141,6 +143,8 @@ export default function ApplicationPage() {
     setWords(item.keywords.join("，"));
     setError("");
     setNext(undefined);
+    setFiscalMonth("1");
+    setFiscalEffective("");
   }
   async function save() {
     if (!draft || busy) return;
@@ -174,6 +178,7 @@ export default function ApplicationPage() {
           revision,
           user_ids,
           company_ids,
+          fiscal_calendars: draft.fiscal_calendars,
         },
       );
       await refresh();
@@ -319,6 +324,69 @@ export default function ApplicationPage() {
                   停用后，所属智能体将停止提供应用服务。成员和连接设置保留。
                 </p>
               </section>
+              <details className="space-y-3 rounded-xl border p-4 text-sm">
+                <summary className="cursor-pointer font-semibold">
+                  应用财历
+                </summary>
+                {(app.fiscal_calendars ?? []).map((calendar) => (
+                  <p key={calendar.effective_month}>
+                    {calendar.effective_month} 生效 · 财年从{" "}
+                    {calendar.start_month} 月开始
+                  </p>
+                ))}
+                <div className="flex flex-wrap items-end gap-2">
+                  <label>
+                    财年起始月
+                    <Input
+                      type="number"
+                      min={1}
+                      max={12}
+                      value={fiscalMonth}
+                      onChange={(e) => setFiscalMonth(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    生效年月
+                    <Input
+                      inputMode="numeric"
+                      placeholder="202604"
+                      value={fiscalEffective}
+                      onChange={(e) => setFiscalEffective(e.target.value)}
+                    />
+                  </label>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={
+                      !/^(19|20|21)\d{2}(0[1-9]|1[0-2])$/.test(
+                        fiscalEffective,
+                      ) ||
+                      !/^([1-9]|1[0-2])$/.test(fiscalMonth) ||
+                      Number(fiscalEffective) <=
+                        ((app.fiscal_calendars ?? []).at(-1)?.effective_month ??
+                          0)
+                    }
+                    onClick={() => {
+                      setDraft({
+                        ...app,
+                        fiscal_calendars: [
+                          ...(app.fiscal_calendars ?? []),
+                          {
+                            start_month: Number(fiscalMonth),
+                            effective_month: Number(fiscalEffective),
+                          },
+                        ],
+                      });
+                      setFiscalEffective("");
+                    }}
+                  >
+                    加入待发布财历
+                  </Button>
+                </div>
+                <p className="text-muted-foreground">
+                  保存应用后发布新财历版本。已发布版本按生效年月保留。
+                </p>
+              </details>
               {app.id ? (
                 <>
                   <details className="space-y-3 rounded-xl border p-4" open>

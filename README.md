@@ -102,6 +102,8 @@ make dev
 - 新开智能体会话时优先使用有效的会话或账号模型，其次使用智能体默认模型，最后才使用列表第一项。自动选择不会写入账号偏好。
 - 工作台隐藏 Token 用量。系统管理员在服务端允许用量功能并启用逐步调试时，可以展开当前对话的工具详情。数据访问仍由网关校验。
 - [智能学习训练与验收手册](frontend/public/handbook/SinopharmClaw-learning-review-zh.md)以人工成本表演练从选列到试算发布的全过程。应用管理按基础与使用范围、数据连接与选表、字段与指标、质量验收四步组织。已有来源从字段审核页编辑草稿、生成和采纳建议。来源或发布口径变化后，质量用例提示重新复测。
+- 应用数据治理支持发布指标的单位换算、期间汇总规则、版本化财历、关账探针、结构重映射草稿、发布差异验证、字段血缘图、术语版本引用、受控分析、账号权限预检和资产健康度。入口及示例见登录后的「系统应用与数据源」「指标中心、联合分析与学习质量」「用户管理与业务角色」。
+- 外部数据库和 API 查询共用进程内预算。部署可配置 `SC_QUERY_TOTAL`、`SC_QUERY_PER_APP`、`SC_QUERY_PER_SOURCE`、`SC_QUERY_QUEUE`、`SC_QUERY_WAIT_MS`、`SC_QUERY_EXECUTION_MS` 及 `SC_QUERY_SLOW_MS`。PostgreSQL 计划估算由 `SC_QUERY_PG_EXPLAIN=1` 启用，使用普通 `EXPLAIN`。已结账缓存和草稿真数对比分别由 `SC_CLOSING_CACHE_SOURCE_IDS` 与 `SINOPHARM_SHADOW_PILOTS` 明确列出试点来源后启用。
 - 在「管理后台 → 应用管理 → 数据源管理」按应用、主机和端口审批连接。验证后点「浏览并选表」即可查找并勾选表与视图，点「保存选择」后再学习结构。授权变更会清除受影响连接的验证记录，请刷新列表后重新验证。
 
 - 在 `config.yaml` 里配置模型、认证、工具和沙箱。可从 [config.example.yaml](config.example.yaml) 查字段与示例。

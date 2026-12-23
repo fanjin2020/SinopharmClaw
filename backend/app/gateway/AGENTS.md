@@ -1,6 +1,14 @@
 ### Gateway API (`app/gateway/`)
 
+字段血缘按所属应用和来源读取元数据。图谱以资源与版本标识连接端点，翻页需复核快照。来源级可能引用、口径版本沿革和字段授权影响各自保留边类型，不更新授权、不查询业务库。回归执行 `tests/test_application_lineage_view.py`。
+
 应用质量用例以当前账号的权限复测。最近结果记录已发布口径摘要，包含本应用来源、联合规则及其已发布输入。草稿保存不改变线上口径，历史结果缺少摘要时提示复测。回归执行 tests/test_intelligence_suite.py。
+
+发布指标分别审核时间和组织两个轴。存量定义可沿用原口径，新建和实质变更的定义默认禁止汇总。基础读取以计算单位返回，展示层换算和舍入。应用财历按生效年月追加，跨版本区间需拆分。已确认关账水位与查询计划一同复核。回归执行 `tests/test_application_metric_semantics.py` 和 `tests/test_application_metric_preview.py`。
+
+应用数据库连接与接口分页共用网关进程的查询预算。同一配置地址和端口跨应用计入同一来源预算，SQL 与 HTTPS 分开计数。记录查询标识、阶段、耗时和错误分类时排除 SQL、计划正文、绑定值、连接地址和查询结果。PostgreSQL 估算需显式启用。已结账汇总缓存只在获准来源的受控指标读取中使用，命中前后均核对当前权限与水位。改动后执行 `tests/test_application_query_budget.py` 和 `tests/test_application_closing_cache.py`。
+
+发布前影子回归以部署登记的隔离外部来源为边界，一次仅读取一个已经获准的基础汇总，并在同一输入上计算两版公式。审计记录不保留数值。发布提交关联报告时，复核报告归属、版本、用例、计划、权限指纹与时效。结构重映射以同一连接代次的结构差异生成草稿补丁，组织路径、关联、授权和字段启用由各自的正式流程审核。回归执行 tests/test_application_draft_reviews.py。
 
 
 Reject external `sandbox`, `thread_data`, `viewed_images`, `goal_outcome`. Non-null goals: valid text, int counters/limits >=0, no Overwrite; keep sparse data.

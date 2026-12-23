@@ -22,6 +22,9 @@ class Period:
     comparison: str = ""
     rest: str = ""
     token: str = ""
+    mode: str = ""
+    closed_only: bool = False
+    calendar: tuple[int, int] | None = None
 
     @property
     def length(self):
@@ -102,4 +105,21 @@ def parse(text, today=None):
     result = Period(start, end, comparison, rest, match[0])
     if not 1 <= start % 100 <= 12 or not 1 <= result.length <= 60:
         raise ValueError("期间起止不正确或超过 60 个月")
+    return result
+
+
+def cumulative(mode, through, calendars, *, comparison="", rest="", closed_only=False):
+    """财历生效月发生变更时停止合并，仅接受经发布的统一业务期间。"""
+    if not 1 <= through % 100 <= 12:
+        raise ValueError("截止年月有误")
+    active = next((entry for entry in reversed(calendars) if entry["effective_month"] <= through), None)
+    if not active:
+        raise ValueError("截止月份缺少已生效的应用财历")
+    start_month = active["start_month"]
+    year_offset = (through % 100 - start_month) % 12
+    offsets = {"财年累计": year_offset, "QTD": year_offset % 3, "LTM": 11}
+    token = f"{through}{mode}" + ("仅已关账" if closed_only else "")
+    result = Period(shift(through, -offsets[mode]), shift(through, 1), comparison, rest, token, mode, closed_only, (active["effective_month"], start_month))
+    if result.start < active["effective_month"] or comparison and result.baseline().start < active["effective_month"]:
+        raise ValueError("当前或比较区间跨越财历版本，请分别查询对应期间")
     return result

@@ -24,10 +24,7 @@ SALARY = re.compile(r"工资|薪资|年终奖|实发|应发|薪酬|公积金|五
 GENERAL = re.compile(r"不查|无需查询|不要查|不用查|(?:什么是|如何|怎么|解释|模板|翻译|改写|原理|公式|口径|定义)")
 
 
-async def _policy(db, uid, aid):
-    if not aid or not await db.scalar(sa.select(employment_ok(uid))) or not await db.scalar(member_apps(uid).where(applications.c.id == aid)):
-        return None
-    roles = set(await db.scalars(assigned_roles(uid, aid)))
+async def organization_scope(db, uid):
     # 法人列表只用于解析用户指定的公司。精确部门集合随本次策略传入各取数入口，不能由请求覆盖。
     permitted = department_ids(uid).cte()
     selected = sa.select(Unit.company_id).where(Unit.id.in_(sa.select(permitted.c.id)))
@@ -38,6 +35,14 @@ async def _policy(db, uid, aid):
     department_map = {}
     for company_id, unit_id, code in await db.execute(sa.select(Unit.company_id, Unit.id, Unit.code).where(Unit.company_id.in_(partial), Unit.kind == "department", Unit.active.is_(True))):
         department_map.setdefault(company_id, []).append((unit_id, code))
+    return scope, nodes, partial, department_map
+
+
+async def _policy(db, uid, aid):
+    if not aid or not await db.scalar(sa.select(employment_ok(uid))) or not await db.scalar(member_apps(uid).where(applications.c.id == aid)):
+        return None
+    roles = set(await db.scalars(assigned_roles(uid, aid)))
+    scope, nodes, partial, department_map = await organization_scope(db, uid)
     sources = (await db.execute(sa.select(*(c for c in app_sources.c if c.name not in ("draft", "secret"))).where(app_sources.c.app_id == aid, app_sources.c.enabled.is_(True)))).mappings().all()
     # 权限独立存放，连接的配置和字典均不参与授权。所有多跳关联表逐一检查。
     r = role_resources.c

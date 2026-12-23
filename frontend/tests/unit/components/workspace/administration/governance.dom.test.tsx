@@ -54,6 +54,7 @@ test("字段使用方式独立选择，勾选汇总不会赋予导出", () => {
 test("打开有效权限才读取本账号授权，关闭的账号没有公司数据", async () => {
   rs.mocked(directoryApi).mockResolvedValueOnce({
     active: false,
+    partial: true,
     companies: [],
     applications: [],
   });
@@ -66,6 +67,70 @@ test("打开有效权限才读取本账号授权，关闭的账号没有公司�
   fireEvent.click(screen.getByText("有效权限"));
   expect(await screen.findByText("账号已停用或任职已失效")).toBeTruthy();
 });
+
+test("权限诊断只提交所选计划，结果变化后清除旧的授权判断", async () => {
+  const options = {
+    applications: [],
+    agents: [],
+    metrics: [],
+    joints: [],
+    skills: [],
+  };
+  rs.mocked(directoryApi).mockImplementation(async (path, method) => {
+    if (method === "POST") {
+      return { executable: true, outcome: "plan_ready", export_allowed: false };
+    }
+    if (path.includes("?")) {
+      return {
+        ...options,
+        agents: [{ id: "agent", name: "经营分析" }],
+        metrics: [{ source: "ledger", label: "总账", name: "收入" }],
+      };
+    }
+    if (path.endsWith("-options")) {
+      return { ...options, applications: [{ id: "sales", name: "营销" }] };
+    }
+    return { active: true, partial: false, companies: [], applications: [] };
+  });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <EffectiveAccess viewer="viewer" uid="employee" account="test" />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByText("有效权限"));
+  await screen.findByRole("option", { name: "营销" });
+  fireEvent.change(screen.getByLabelText("应用"), {
+    target: { value: "sales" },
+  });
+  await screen.findByRole("option", { name: "经营分析" });
+  fireEvent.change(screen.getByLabelText("智能体"), {
+    target: { value: "agent" },
+  });
+  const metric = await screen.findByRole<HTMLOptionElement>("option", {
+    name: "总账 / 收入",
+  });
+  fireEvent.change(screen.getByLabelText("已发布指标或技能"), {
+    target: { value: metric.value },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "检查计划权限" }));
+  expect(await screen.findByText("计划可执行")).toBeTruthy();
+  expect(screen.getByText(/可披露结果\s+未评估/)).toBeTruthy();
+  expect(screen.getByText(/导出用途\s+未授权/)).toBeTruthy();
+  expect(directoryApi).toHaveBeenCalledWith(
+    "effective/employee/diagnosis",
+    "POST",
+    expect.objectContaining({
+      kind: "metric",
+      app: "sales",
+      agent: "agent",
+      source: "ledger",
+    }),
+  );
+  fireEvent.change(screen.getByLabelText("公司编码（可选）"), {
+    target: { value: "61003" },
+  });
+  expect(screen.queryByText("计划可执行")).toBeNull();
+}, 20000);
 
 test("审计页可按记录展开差异", async () => {
   rs.mocked(directoryApi).mockResolvedValueOnce([

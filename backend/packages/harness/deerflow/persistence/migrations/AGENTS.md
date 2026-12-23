@@ -234,3 +234,7 @@ Tests: `test_migration_0041_im_notice_preferences.py`.
 ### 2026-12-20 调度与确认集成
 
 `0073_dispatch_learning` 接在 `0072_review` 后，只新增 `sc_dispatch_choices` 与 `sc_dispatch_behaviors`，元数据在 `persistence/intelligence_router.py`。重复升级、降级及再升级均在临时 SQLite 检查。回退会删除两张表中的临时选择和复核行为。回退代码前还要检查已启用的模型版本与策略兼容性。
+
+### 应用财历与关账
+
+`0078_application_governance` 接在 `0077_glossary` 后。新增应用财历、来源关账合同和关账观测三张表。降级先检查三个表均未写入配置或观测，发现数据即阻止回退。回归见 `tests/test_application_governance_migration.py`。

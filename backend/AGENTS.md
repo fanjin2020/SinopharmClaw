@@ -41,12 +41,16 @@ user-facing behavior and the relevant `AGENTS.md` for development changes.
 
 - 应用成员资格优先于智能体名单，公司分配不裁剪数据范围。查询与历史导出复核角色、公司及技能。运行 test_business_apps.py、test_agent_account_grants.py、test_enterprise_hardening.py。
 
+- 已发布指标共享 `applications/disclosure.py` 的披露规则。受保护值只在完整法人、独立月份的单元上发布，历史回执按披露版本复核。二维试算与精确部门下钻沿用已发布目录、字段用途和组织映射；回归执行 `test_application_disclosure.py`、`test_application_breakdowns.py` 和 `test_skill_studio.py`。
+
 - 聊天入口仅使用当轮获准的 Skill。网关只校验访问，后台试算结果不可拼成聊天答复。本人查询暂未开放，内部读取按登录账号、有效主职与公司范围定位，只接收白名单字段或经薪资角色核验的明确月份。公开模型工具不得传入本人查询、账号或薪资行。不得将历史私密答复自动注入模型。
 - 调整本人问答后运行 test_employee_questions.py、test_hr_database_sources.py 和 test_hr_routing.py，核对撤权、同名员工、无权限的下级公司及切换话题。
 - 开通本地账号时员工绑定可省略。账号编辑省略任职字段表示保留，显式空值表示解除绑定并使旧会话失效。组织、角色和应用独立核验。分级管理员只能维护全部生效部门授权均在辖区内的未绑定普通账号。生产单点登录沿用有效任职核验。回归执行 test_admin_users_router.py 和 test_console_access.py。
 - 账号角色和启停状态的组合变更通过 `update_account_access` 一次提交。在同一事务内检查是否还有其他在用管理员。
 - 草稿和数据库智能体沿用受限工具列表。修改运行中间件时，同步核对授权、输入清理、可选脱敏、令牌预算及手动压缩。创建者可编辑的技能正文只放入当次请求视图。
 - 数据源绑定、账号公司范围和查询条件由网关分别校验。修改外部组织映射或人员口径后，运行 `test_hr_database_sources.py`、`test_lead_agent_model_resolution.py` 和 `test_context_compaction.py`。
+
+- 派生维度由 `app/gateway/applications/derived_dimensions.py` 定义。已发布规则只引用单个物理字段，规划查询时继续核验该字段的用途授权与披露限制。数值区间统一为包含下限、到达上限时进入下一段或默认类别。为新驱动开放前，须复核 SQL 参数类型、文本相等比较和接口分类结果。回归见 `tests/test_derived_dimensions.py`。
 
 Image result URL policy: [image search guide](packages/harness/deerflow/community/image_search/AGENTS.md).
 

@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 
 from starlette.concurrency import run_in_threadpool
 
-from app.gateway.applications import catalog, execute
+from app.gateway.applications import catalog, execute, query_budget
 from app.gateway.applications.api_transport import client_for
 
 
@@ -153,6 +153,12 @@ def _key_part(value) -> str:
 
 
 async def fetch_rows(row):
+    async with query_budget.budget.admit(row, "api.scan") as lease:
+        lease.connected()
+        return await _fetch_rows(row)
+
+
+async def _fetch_rows(row):
     cfg = row["config"]
     token = await _token(row)
     paging = bool(cfg.get("page_param"))
@@ -237,5 +243,5 @@ def describe(row, records):
     if row["config"]["company_field"] not in fields:
         raise ValueError("缺少公司编码")
     table = dict(label=previous.get("label", row["name"]), company_key=row["config"]["company_field"], mode="code", enabled=previous.get("enabled", False), fields=fields)
-    keep = {k: old[k] for k in ("metrics", "editions", "saved_at") if k in old}
+    keep = {k: old[k] for k in ("metrics", "derived_dimensions", "editions", "saved_at") if k in old}
     return dict(tables={"rows": table}, relations=[], scanned_at=datetime.now(UTC).isoformat(), **keep)

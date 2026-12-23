@@ -6,10 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   knowledgePayload,
+  type GlossaryWarning,
   type Knowledge,
 } from "@/core/organization/applications";
 import { directoryApi } from "@/core/organization/directory";
 
+import { BreakdownPreview } from "./breakdown-preview";
+import { GlossaryWarnings } from "./glossary-reference";
 import { PublishedMetricPreview } from "./published-metric-preview";
 
 interface Inspection {
@@ -21,6 +24,7 @@ interface Inspection {
     value: string | null;
   }[];
   removed: string[];
+  glossary_warnings?: GlossaryWarning[];
 }
 
 export function RuleCheck({
@@ -97,6 +101,7 @@ export function RuleCheck({
         <Button disabled={busy} size="sm" onClick={() => void run(false)}>
           校验并试算草稿
         </Button>
+        <GlossaryWarnings warnings={checked?.glossary_warnings} />
         {checked && (
           <div className="divide-y rounded-lg border px-3">
             {checked.checks.map((c) => (
@@ -157,6 +162,7 @@ export function RuleCheck({
         )}
       </div>
       {published && <PublishedMetricPreview key={path} path={path} />}
+      {published && <BreakdownPreview key={path + "/breakdowns"} path={path} />}
       {error && (
         <p role="alert" className="text-destructive">
           {error}

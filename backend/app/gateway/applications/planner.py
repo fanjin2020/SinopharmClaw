@@ -6,9 +6,18 @@ from decimal import Decimal
 
 import sqlalchemy as sa
 
-from app.gateway.applications import catalog, disclosure, metrics, periods
+from app.gateway.applications import catalog, derived_dimensions, disclosure, metric_units, metrics, periods
 from app.gateway.data_sources.access import business_access
+from deerflow.persistence.applications import fiscal_calendars
 from deerflow.persistence.organization.model import OrganizationUnitRow as Unit
+
+
+@dataclass(frozen=True)
+class Completeness:
+    status: str
+    complete: bool = False
+    closed_through: int | None = None
+    epoch: str | None = None
 
 
 @dataclass(frozen=True)
@@ -21,6 +30,7 @@ class Plan:
     required: tuple[str, ...]
     export: bool
     threshold: tuple[str, Decimal] | None = None
+    period_evidence: tuple[Completeness, ...] = ()
 
 
 def matches(text, items):
@@ -51,22 +61,42 @@ def dimension(pub, chain, label):
         for k, f in pub["tables"][t]["fields"].items():
             if f["enabled"] and label in (k, f["label"], *re.split(r"[,，、;；\s]+", f["aliases"])):
                 found.append((t, k, edge))
+    for item in pub.get("derived_dimensions", []):
+        if item["name"] != label:
+            continue
+        rule = derived_dimensions.DIMENSION.validate_python(item)
+        for t, edge in routes:
+            if t == rule.table and pub["tables"][t]["fields"].get(rule.field, {}).get("enabled"):
+                found.append((t, rule.field, edge, rule))
     if len(found) != 1:
         raise ValueError("分组字段不在已审核路径中或存在重名，请指定唯一的分组名称")
     return found[0]
 
 
 LIMITS = {"大于": ">", "超过": ">", "高于": ">", "低于": "<", "小于": "<", "不低于": ">=", "不高于": "<=", "至少": ">=", "至多": "<=", "等于": "="}
-THRESHOLD = re.compile(r"(不低于|不高于|至少|至多|超过|大于|小于|高于|低于|等于|>=|<=|=|>|<)\s*(-?\d{1,15}(?:\.\d{1,6})?)\s*(万元|亿元|元|人|笔|单|%|％)?")
+UNIT_NAMES = "|".join(re.escape(unit) for unit in sorted((*metric_units.SCALES, "％"), key=len, reverse=True))
+THRESHOLD = re.compile(r"(不低于|不高于|至少|至多|超过|大于|小于|高于|低于|等于|>=|<=|=|>|<)\s*(-?\d{1,15}(?:\.\d{1,6})?)\s*(" + UNIT_NAMES + r")?")
 
 
-def shape(rest):
+def shape(rest, derived_names=()):
+    group = ""
+    if derived_names:
+        options = "|".join(re.escape(name) for name in sorted(derived_names, key=len, reverse=True))
+        pattern = r"按\s*(" + options + r")(?=统计|分组|汇总|分析|对比|拆分|拆|展示|列出|看看|查询|呢|的|\s|[，。、？！,?!]|$)"
+        found = list(re.finditer(pattern, rest))
+        if len(found) > 1:
+            raise ValueError("一次仅支持一个派生分组")
+        if found:
+            match = found[0]
+            group = match[1]
+            rest = rest[: match.start()] + " " + rest[match.end() :]
     monthly = bool(re.search(r"按月(?:份)?|逐月|每月|各月|分月", rest))
     rest = re.sub(r"按月(?:份)?|逐月|每月|各月|分月", " ", rest)
-    group = ""
     rest = re.sub(r"各(?:家)?公司|分公司统计|按公司", "按公司", rest)
     rest = re.sub(r"各二级公司", "按二级公司", rest)
     if m := re.search(r"按\s*([^\s，、。？,?]{1,40}?)(?=统计|分组|汇总|分析|对比|拆分|拆|展示|列出|看看|查询|呢|的|\s|[，。？,?]|$)", rest):
+        if group:
+            raise ValueError("一次仅支持一个分组")
         group = m[1]
         rest = rest[: m.start()] + rest[m.end() :]
     # 未识别的业务条件不能被静默丢弃，否则会把局部统计答成全量。
@@ -80,7 +110,21 @@ def shape(rest):
     return monthly, group
 
 
-def build(row, names, period, *, fixed_group=None, fixed_monthly=False):
+def _read_count(graph, required, period, monthly):
+    if monthly:
+        total = len(required) * period.length
+    else:
+        total = len(required)
+        if period.length > 1:
+            total += sum(period.length - 1 for n in required if graph.items[n].aggregation and graph.items[n].aggregation.time == "月均")
+    return total * (2 if period.comparison else 1)
+
+
+def read_count(plan, row):
+    return _read_count(metrics.Graph(row["published"]["metrics"]), plan.required, plan.period, plan.monthly)
+
+
+def build(row, names, period, *, fixed_group=None, fixed_monthly=False, company_count=1, check_aggregation=True):
     pub = row["published"]
     graph = metrics.Graph(pub["metrics"])
     required = tuple(dict.fromkeys(k for name in names for k in graph.leaves(name)))
@@ -90,16 +134,24 @@ def build(row, names, period, *, fixed_group=None, fixed_monthly=False):
         if len(names) != 1 or period.comparison:
             raise ValueError("请指定一个指标筛选当前值，比较期间请另行查询")
         op, num, unit = match.groups()
-        expected = graph.items[names[0]].unit
-        weight = {"万元": 10000, "亿元": 100000000}
-        if unit and unit.replace("％", "%") != expected and not (unit in weight and expected == "元"):
-            raise ValueError("比较单位与已发布指标不一致")
-        threshold = (LIMITS.get(op, op), Decimal(num) * (weight[unit] if unit in weight and expected == "元" else 1))
+        m = graph.items[names[0]]
+        expected = m.unit
+        unit = (unit or (m.units.display if m.units else expected)).replace("％", "%")
+        amount = Decimal(num)
+        if m.units:
+            amount = metric_units.convert(amount, unit, expected)
+        elif unit != expected:
+            if unit not in ("万元", "亿元") or expected != "元":
+                raise ValueError("比较单位与已发布指标不一致")
+            amount = metric_units.convert(amount, unit, expected)
+        threshold = (LIMITS.get(op, op), amount)
         residual = residual[: match.start()] + " " + residual[match.end() :]
-    monthly, group = shape(residual) if fixed_group is None else (fixed_monthly, fixed_group)
+    monthly, group = shape(residual, [rule["name"] for rule in pub.get("derived_dimensions", [])]) if fixed_group is None else (fixed_monthly, fixed_group)
     if monthly and not period.start:
         raise ValueError("按月分析请提供年度、季度或月份区间")
-    count = len(required) * (period.length if monthly else 1) * (2 if period.comparison else 1)
+    if check_aggregation:
+        metrics.check_aggregation(graph, names, period, monthly=monthly, group=group, company_count=company_count)
+    count = _read_count(graph, required, period, monthly)
     if count > 96 or len(names) > 12:
         raise ValueError("查询计划过大，请减少指标或月份")
     dims = {}
@@ -128,7 +180,9 @@ def build(row, names, period, *, fixed_group=None, fixed_monthly=False):
                 uses.append((m.table, m.time_key, "group"))
         uses.extend((m.table, c.field, "aggregate") for c in m.filters)
         if dims[name]:
-            t, k, edge = dims[name]
+            t, k, edge = dims[name][:3]
+            if len(dims[name]) == 4:
+                derived_dimensions.field_check(dims[name][3], pub, derived_dimensions.adapter(row))
             if pub["tables"][t]["fields"][k].get("sensitive"):
                 raise PermissionError("敏感字段不能作为报告分组")
             if t not in row["permissions"]:
@@ -176,12 +230,28 @@ async def choose(db, uid, text, sources, scope, resolve, rank, only=None):
         return {"answer": "数据源结构核验已过期，请管理员重新学习并审核。"}
     try:
         rest = rest.replace(row["name"], " ")
-        period = periods.parse(rest)
-        # 不把金额阈值误识别为公司编号。只屏蔽已完整解析的数值，稍后放回计划复核。
-        conditions = THRESHOLD.findall(period.rest)
+        # 六位金额也可能恰好符合年月或法人编码格式，先提取阈值，再识别期间和范围。
+        conditions = THRESHOLD.findall(rest)
         if len(conditions) > 1:
             raise ValueError("一次仅支持一个汇总值筛选条件")
-        company_text = THRESHOLD.sub(" ", period.rest)
+        rest = THRESHOLD.sub(" ", rest)
+        fiscal = re.findall(r"财年累计|QTD|LTM", rest, flags=re.IGNORECASE)
+        closed = "仅已关账" in rest
+        for phrase in fiscal:
+            rest = rest.replace(phrase, " ")
+        if fiscal:
+            rest = re.sub(r"截至|截止(?:到)?", " ", rest)
+        rest = rest.replace("仅已关账", " ")
+        period = periods.parse(rest)
+        if fiscal:
+            if len(fiscal) != 1 or period.length != 1:
+                raise ValueError("财年累计、QTD 和 LTM 需要单独指定截止月份")
+            period = await cumulative(db, row, fiscal[0].upper(), period.start, comparison=period.comparison, rest=period.rest, closed_only=closed)
+        elif closed:
+            if not period.start:
+                raise ValueError("已关账查询需要指定年月")
+            period = replace(period, closed_only=True, token=period.token + "仅已关账")
+        company_text = period.rest
         resolved = await resolve(db, company_text, scope)
         if isinstance(resolved, dict):
             return resolved
@@ -197,14 +267,31 @@ async def choose(db, uid, text, sources, scope, resolve, rank, only=None):
         return {"answer": str(exc) if type(exc) is ValueError else "请重新核验已发布的指标口径。"}
 
 
-async def authorized(db, uid, row, names, period, limited, *, group=None, monthly=False):
+async def authorized(db, uid, row, names, period, limited, *, group=None, monthly=False, check_completeness=True):
     """结构化计划和自然语言计划共用同一套表、字段及公司匹配检查。"""
     if not limited or not row["permissions"] or not catalog.fresh_enough(row):
         raise PermissionError
-    plan, tables = build(row, names, period, fixed_group=group, fixed_monthly=monthly)
+    plan, tables = build(row, names, period, fixed_group=group, fixed_monthly=monthly, company_count=len(limited), check_aggregation=False)
+    graph = metrics.Graph(row["published"]["metrics"])
+    for metric, floor, salary in disclosure.plan_leaves(row, plan):
+        disclosure.check_publication(
+            floor,
+            metric,
+            period,
+            plan.group,
+            len(limited),
+            partial=bool(row.get("_partial_companies", set()).intersection(limited)),
+            monthly=plan.monthly,
+            salary=salary,
+        )
+        if floor > 1 and not row.get("studio_person_key"):
+            _, path = catalog.scope_path(row["published"]["tables"], row["published"]["relations"], metric.table, metric.route)
+            if row["config"].get("connection") != "system-hr" or "personnel_records" not in {metric.table, *(edge["right"] for edge in path)}:
+                raise PermissionError("缺少可核验的人员去重键")
+    # 先执行所有入口共用的披露检查，再判断该指标能否在已授权单元上组合。
+    metrics.check_aggregation(graph, names, period, monthly=plan.monthly, group=plan.group, company_count=len(limited))
     if row["config"].get("connection") == "system-hr":
         if "payroll_records" in tables:
-            graph = metrics.Graph(row["published"]["metrics"])
             if any(graph.items[name].table == "payroll_records" and graph.items[name].operation not in ("合计", "平均值", "记录数", "非空数") for name in plan.required):
                 raise PermissionError("系统薪酬不允许按个人极值或金额去重披露")
             # 工资披露以完整获准的法人和独立月份为单位，禁止同时发布可相减的跨组小计。
@@ -223,4 +310,24 @@ async def authorized(db, uid, row, names, period, limited, *, group=None, monthl
         conflict = sa.select(Unit.code).where(Unit.kind == "company", Unit.active.is_(True), in_batches(Unit.code, limited.values())).group_by(Unit.code).having(sa.func.count() > 1).limit(1)
         if await db.scalar(conflict) is not None:
             return {"deny": "公司编码重复，无法安全匹配数据。"}
+    graph = metrics.Graph(row["published"]["metrics"])
+    policy_comparison = period.comparison and any(graph.items[n].aggregation and graph.items[n].aggregation.time != "禁止" for n in (*plan.names, *plan.required))
+    if check_completeness and period.start and (period.mode or period.closed_only or policy_comparison):
+        from app.gateway.applications.closing import read_watermark
+
+        base = period.baseline()
+        if monthly and period.comparison == "环比":
+            base = periods.Period(periods.shift(period.start, -1), periods.shift(period.end, -1))
+        evidence = []
+        for window in (period, base) if period.comparison else (period,):
+            value = await read_watermark(db, row, sorted(set(limited.values())), window.start, periods.shift(window.end, -1))
+            evidence.append(Completeness(value["status"], value["complete"], value["closed_through"], value["epoch"]))
+        if period.closed_only and not all(e.complete for e in evidence):
+            raise ValueError("该期间尚无覆盖所选公司的有效关账确认")
+        plan = replace(plan, period_evidence=tuple(evidence))
     return row, plan, limited
+
+
+async def cumulative(db, row, mode, through, **options):
+    history = await db.scalar(sa.select(fiscal_calendars.c.calendars).where(fiscal_calendars.c.app_id == row["app_id"]))
+    return periods.cumulative(mode, through, history or [], **options)

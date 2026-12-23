@@ -3,6 +3,7 @@
 import sqlalchemy as sa
 
 from deerflow.persistence.base import Base
+from deerflow.persistence.closing import TABLES as CLOSING_TABLES
 from deerflow.persistence.organization.access import department_ids
 from deerflow.persistence.studio import TABLES as STUDIO_TABLES
 from deerflow.persistence.user.model import UserRow
@@ -16,6 +17,13 @@ applications = sa.Table(
     sa.Column("keywords", sa.JSON, nullable=False, default=list),
     sa.Column("enabled", sa.Boolean, nullable=False, default=True),
     sa.Column("revision", sa.Integer, nullable=False, default=1),
+)
+
+fiscal_calendars = sa.Table(
+    "sc_application_fiscal_calendars",
+    Base.metadata,
+    sa.Column("app_id", sa.String(36), sa.ForeignKey(applications.c.id, ondelete="CASCADE"), primary_key=True),
+    sa.Column("calendars", sa.JSON, nullable=False),
 )
 
 
@@ -75,7 +83,7 @@ database_checks = sa.Table(
     sa.Column("ok", sa.Boolean, nullable=False),
     sa.Column("message", sa.String(255), nullable=False),
 )
-TABLES = (database_targets, database_checks, applications, legacy_agent_companies, legacy_app_companies, agent_departments, app_users, app_departments, app_agents, app_sources, *STUDIO_TABLES)
+TABLES = (database_targets, database_checks, applications, fiscal_calendars, legacy_agent_companies, legacy_app_companies, agent_departments, app_users, app_departments, app_agents, app_sources, *STUDIO_TABLES, *CLOSING_TABLES)
 
 
 def member_apps(uid: str, scope=None):

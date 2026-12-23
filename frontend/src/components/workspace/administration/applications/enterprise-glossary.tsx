@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/core/auth/AuthProvider";
+import type { GlossaryRef } from "@/core/organization/applications";
 import { directoryApi } from "@/core/organization/directory";
 
 export type EnterpriseTerm = {
@@ -14,6 +15,9 @@ export type EnterpriseTerm = {
   definition: string;
   unit: string;
   aliases: string;
+  field_type?: string;
+  rules?: Record<string, string> | null;
+  allow_model_description?: boolean;
 };
 type Edition = {
   term: EnterpriseTerm;
@@ -38,6 +42,72 @@ const fields = [
   ["unit", "单位", 32],
   ["aliases", "别名", 240],
 ] as const;
+const glossaryRules = [
+  ["population", "人群范围"],
+  ["grain", "统计粒度"],
+  [
+    "aggregation",
+    "聚合方式",
+    [
+      "合计",
+      "平均值",
+      "去重数",
+      "记录数",
+      "非空数",
+      "最大值",
+      "最小值",
+      "分布",
+    ],
+  ],
+  ["dedup_key_type", "去重键类型"],
+  ["time_additivity", "时间轴可加性", ["可加", "半可加", "不可加"]],
+  ["dimension", "量纲"],
+  ["code_system", "主数据编码体系"],
+  ["calendar", "日历"],
+  ["cardinality", "映射基数", ["一对一", "多对一", "多对多"]],
+  ["leading_zero", "前导零", ["保留", "不保留"]],
+  ["validity", "有效期"],
+  ["usage_scope", "适用范围"],
+] as const;
+
+export function GlossaryRulesForm({
+  rules,
+  update,
+}: {
+  rules?: Record<string, string> | null;
+  update: (rules: Record<string, string>) => void;
+}) {
+  return (
+    <details className="space-y-2 rounded-md border p-2">
+      <summary className="cursor-pointer text-sm">结构化口径</summary>
+      <div className="grid gap-2 md:grid-cols-2">
+        {glossaryRules.map(([key, label, choices]) => (
+          <label key={key} className="text-sm">
+            {label}
+            {choices ? (
+              <select
+                className="bg-background block w-full rounded-md border p-2"
+                value={rules?.[key] ?? ""}
+                onChange={(e) => update({ ...rules, [key]: e.target.value })}
+              >
+                <option value="">未登记</option>
+                {choices.map((value) => (
+                  <option key={value}>{value}</option>
+                ))}
+              </select>
+            ) : (
+              <Input
+                maxLength={100}
+                value={rules?.[key] ?? ""}
+                onChange={(e) => update({ ...rules, [key]: e.target.value })}
+              />
+            )}
+          </label>
+        ))}
+      </div>
+    </details>
+  );
+}
 
 export function EnterpriseGlossary({
   onApply,
@@ -45,7 +115,7 @@ export function EnterpriseGlossary({
   fieldLabel,
   defaultOpen = false,
 }: {
-  onApply?: (term: EnterpriseTerm) => boolean;
+  onApply?: (term: EnterpriseTerm, reference: GlossaryRef) => boolean;
   disabled?: boolean;
   fieldLabel?: string;
   defaultOpen?: boolean;
@@ -90,7 +160,7 @@ export function EnterpriseGlossary({
       <summary className="cursor-pointer font-medium">企业术语库</summary>
       {open && (
         <>
-          <p className="text-muted-foreground text-xs">企业术语只共享审核后的名称、定义、单位和别名。引用后请重新核对本应用业务含义，再保存草稿。</p>
+          <p className="text-muted-foreground text-xs">引用绑定当前已审核版本。请核对本应用业务口径，再保存草稿。</p>
           <div className="flex flex-wrap gap-2">
             <Input className="max-w-xs" aria-label="查找企业术语" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="搜索领域、名称或别名" />
             <Button type="button" size="sm" disabled={pending} onClick={() => { setSelected(undefined); setDraft(empty); }}>新增术语</Button>
@@ -110,6 +180,40 @@ export function EnterpriseGlossary({
                     onChange={(event) => setDraft({ ...draft, [key]: event.target.value })} />
                 </label>
               ))}
+              <label className="text-sm">
+                适用字段类型
+                <select
+                  className="bg-background block w-full rounded-md border p-2"
+                  value={draft.field_type ?? ""}
+                  disabled={pending}
+                  onChange={(e) =>
+                    setDraft({ ...draft, field_type: e.target.value })
+                  }
+                >
+                  <option value="">不限类型</option>
+                  {["数值", "文本", "日期", "布尔"].map((type) => (
+                    <option key={type}>{type}</option>
+                  ))}
+                </select>
+              </label>
+              <GlossaryRulesForm
+                rules={draft.rules}
+                update={(rules) => setDraft({ ...draft, rules })}
+              />
+              <label className="text-sm">
+                <input
+                  type="checkbox"
+                  checked={draft.allow_model_description ?? false}
+                  disabled={pending}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      allow_model_description: e.target.checked,
+                    })
+                  }
+                />{" "}
+                审核通过后允许将本版释义发送给配置的模型
+              </label>
               <div className="flex gap-2">
                 <Button size="sm" type="button" disabled={pending || !draft.domain.trim() || !draft.name.trim() || !draft.definition.trim()}
                   onClick={() => void run(async () => {
@@ -152,7 +256,7 @@ export function EnterpriseGlossary({
                     if (version === undefined) return;
                     void run(async () => {
                       const term = await directoryApi<EnterpriseTerm>(path + "/" + item.id + "/versions/" + version);
-                      if (onApply(term)) setNotice("已引用术语 V" + version + "，请核对并保存本应用草稿。");
+                      if (onApply(term, { term_id: item.id, version })) setNotice("已引用术语 V" + version + "，请核对并保存本应用草稿。");
                     });
                   }}>{fieldLabel ? "引用到「" + fieldLabel + "」" : "引用到当前字段"}</Button>}
                 </div>

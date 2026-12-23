@@ -26,6 +26,7 @@ from deerflow.persistence.channel_connections.model import (
 from deerflow.persistence.channel_leases.model import ChannelLeaseRow
 from deerflow.persistence.channel_runtime_configs.model import ChannelRuntimeConfigRow
 from deerflow.persistence.channel_thread_bindings.model import ChannelThreadBindingRow
+from deerflow.persistence.closing import TABLES as closing_tables
 from deerflow.persistence.evolution import TABLES as evolution_tables
 from deerflow.persistence.extension_leases.model import ExtensionExecutionLeaseRow
 from deerflow.persistence.feedback.model import FeedbackRow
@@ -67,6 +68,7 @@ __all__ = [
     "AgentRow",
     "agent_account_grants",
     "application_tables",
+    "closing_tables",
     "evolution_tables",
     "governance_tables",
     "intelligence_tables",

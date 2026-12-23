@@ -250,11 +250,12 @@ async def test_same_snapshot_two_recipients_and_disclosure_limit(hr_data, monkey
         result = await assets.run(who, app, body, Trial(month="2026-11"))
         return {c["group"]: c["value"] for c in result["cells"]}
 
-    assert await values(uid, a) == {"": "12"}
-    assert await values(admin, a) == {"": "35"}
-    assert await values(uid, a, "department_unit_id") == {deps["61003"]: "12"}
-    assert await values(admin, a, "department_unit_id") == {deps["61003"]: "12", target: "8", deps["61004"]: "15"}
-    assert await values(uid, await figure(9), "department_unit_id") == {deps["61003"]: "12"}
+    for who, group in ((uid, ""), (uid, "公司"), (admin, ""), (uid, "department_unit_id"), (admin, "department_unit_id")):
+        with pytest.raises(HTTPException) as denied:
+            await values(who, a, group)
+        assert denied.value.status_code == 403
+    assert {k: v for k, v in (await values(admin, a, "公司")).items() if v is not None} == {"61003": "20", "61004": "15"}
+    assert {k: v for k, v in (await values(admin, await figure(18), "公司")).items() if v is not None} == {"61003": "20"}
 
 
 @pytest.mark.asyncio
@@ -431,8 +432,7 @@ def test_api_disclosure_counts_different_people_only():
     assert totals("AAAAAA") == {}
     assert totals("ABCD") == {}
     assert totals("ABCDE") == {"61003": 5}
-    with pytest.raises(ValueError):
-        totals(["A", "B", "C", "D", "E", None])
+    assert totals(["A", "B", "C", "D", "E", None]) == {}
 
 
 @pytest.mark.asyncio
@@ -495,13 +495,26 @@ async def test_0067_upgrade_downgrade_and_reapply(tmp_path):
         prior = await inspect()
         await asyncio.to_thread(bootstrap._upgrade, cfg, "0070_employees")
         assert (await inspect()) - prior == {"employees"}
+        await asyncio.to_thread(bootstrap._upgrade, cfg, "0071_evolution")
+        rollback_floor = await inspect()
+        assert prior | {"employees"} <= rollback_floor
         await asyncio.to_thread(bootstrap._upgrade, cfg, "head")
-        assert prior | {"employees"} <= await inspect()
-        added = {"sc_column_profiles", "sc_router_conformal_states", "sc_studio_confirmations", "sc_dispatch_choices", "sc_dispatch_behaviors", "sc_dispatch_choice_limits"}
+        added = {
+            "sc_column_profiles",
+            "sc_router_conformal_states",
+            "sc_studio_confirmations",
+            "sc_dispatch_choices",
+            "sc_dispatch_behaviors",
+            "sc_dispatch_choice_limits",
+            "sc_enterprise_glossary",
+            "sc_application_fiscal_calendars",
+            "application_closing_configs",
+            "application_closing_periods",
+        }
         current = await inspect()
-        assert added <= current
+        assert added <= current - rollback_floor
         await asyncio.to_thread(command.downgrade, cfg, "0071_evolution")
-        assert await inspect() == current - added
+        assert await inspect() == rollback_floor
         await asyncio.to_thread(bootstrap._upgrade, cfg, "head")
         assert await inspect() == current
     finally:

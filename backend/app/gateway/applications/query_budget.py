@@ -1,0 +1,232 @@
+"""应用取数准入。SQL 连接与 API 分页共享网关进程的预算。"""
+
+import asyncio
+import logging
+import os
+from collections import Counter
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from hashlib import sha256
+from time import monotonic
+from urllib.parse import urlsplit
+
+import sqlalchemy as sa
+from sqlalchemy.ext.compiler import compiles
+
+from app.data_targets import normalize_host
+
+logger = logging.getLogger(__name__)
+
+
+def _setting(name, default, minimum=1, maximum=1000):
+    raw = os.getenv("SC_QUERY_" + name)
+    if raw is None:
+        return default
+    if raw.isascii() and raw.isdecimal() and len(raw) <= 8:
+        value = int(raw)
+        if minimum <= value <= maximum:
+            return value
+    raise ValueError("应用查询预算配置无效：" + name)
+
+
+@dataclass(frozen=True)
+class Limits:
+    total: int
+    application: int
+    source: int
+    queue: int
+    wait_ms: int
+    execution_ms: int
+    slow_ms: int
+
+
+def _limits():
+    return Limits(
+        _setting("TOTAL", 12),
+        _setting("PER_APP", 4),
+        _setting("PER_SOURCE", 3),
+        _setting("QUEUE", 24, 0),
+        _setting("WAIT_MS", 1500, maximum=60_000),
+        _setting("EXECUTION_MS", 15000, maximum=120_000),
+        _setting("SLOW_MS", 1000, maximum=120_000),
+    )
+
+
+def source_key(row):
+    """同一配置地址跨应用共用容量。按地址和端口汇总同一服务的库与接口。"""
+    cfg = row["config"]
+    if row.get("kind") != "database" and cfg.get("url"):
+        endpoint = urlsplit(cfg["url"])
+        return ("http", normalize_host(endpoint.hostname).rstrip("."), endpoint.port or (443 if endpoint.scheme == "https" else 80))
+    if cfg.get("host") and cfg.get("port"):
+        return ("sql", normalize_host(cfg["host"]).rstrip("."), cfg["port"])
+    return ("registered", cfg.get("connection") or row.get("id", "unknown"))
+
+
+class BudgetError(TimeoutError):
+    """沿用现有超时处理，保留可安全呈现的准入原因。"""
+
+
+@dataclass
+class Lease:
+    app: str
+    source: tuple
+    limits: Limits
+    ready: asyncio.Future
+    phase: str = "connect"
+
+    def connected(self):
+        self.phase = "execute"
+
+
+class QueryBudget:
+    def __init__(self):
+        self._apps = Counter()
+        self._sources = Counter()
+        self._active = 0
+        self._pending = []
+
+    def _available(self, item):
+        return self._active < item.limits.total and self._apps[item.app] < item.limits.application and self._sources[item.source] < item.limits.source
+
+    def _grant(self, item):
+        self._active += 1
+        self._apps[item.app] += 1
+        self._sources[item.source] += 1
+        item.ready.set_result(None)
+
+    def _drain(self):
+        # 按入队顺序给符合预算的项发放容量。受来源约束的项不占住其他来源的空闲容量。
+        for item in self._pending[:]:
+            if not item.ready.done() and self._available(item):
+                self._pending.remove(item)
+                self._grant(item)
+
+    def _release(self, item):
+        self._active -= 1
+        for counts, key in ((self._apps, item.app), (self._sources, item.source)):
+            counts[key] -= 1
+            if not counts[key]:
+                del counts[key]
+        self._drain()
+
+    @asynccontextmanager
+    async def admit(self, row, template, *, source=None, limits=None):
+        limits = limits or _limits()
+        item = Lease(row.get("app_id", ""), source or source_key(row), limits, asyncio.get_running_loop().create_future())
+        start = monotonic()
+        phase = "queue"
+        error = "none"
+        try:
+            if self._available(item):
+                self._grant(item)
+            else:
+                if len(self._pending) >= limits.queue:
+                    error = "queue_full"
+                    raise BudgetError("查询队列已满，请稍后再试")
+                self._pending.append(item)
+                try:
+                    async with asyncio.timeout(limits.wait_ms / 1000):
+                        # 请求取消和容量发放可能同时发生。保留完成状态以便回收已发放的容量。
+                        await asyncio.shield(item.ready)
+                except TimeoutError:
+                    error = "queue_timeout"
+                    raise BudgetError("查询排队超时，请稍后再试") from None
+            phase = "admitted"
+            async with asyncio.timeout(limits.execution_ms / 1000):
+                yield item
+        except asyncio.CancelledError:
+            error = "cancelled"
+            raise
+        except TimeoutError:
+            if error == "none":
+                error = "execution_timeout"
+            raise
+        except Exception:
+            error = "failed"
+            raise
+        finally:
+            if item.ready.done():
+                self._release(item)
+            elif item in self._pending:
+                self._pending.remove(item)
+            elapsed = round((monotonic() - start) * 1000)
+            if error != "none" or elapsed >= limits.slow_ms:
+                logger.info("应用查询 source=%s template=%s ms=%d stage=%s error=%s", row.get("id", ""), template, elapsed, item.phase if phase == "admitted" else phase, error)
+
+
+budget = QueryBudget()
+
+
+class _Estimate(sa.sql.expression.Executable, sa.sql.expression.ClauseElement):
+    inherit_cache = False
+
+    def __init__(self, statement):
+        self.statement = statement
+
+
+@compiles(_Estimate, "postgresql")
+def _compile_estimate(element, compiler, **kwargs):
+    return "EXPLAIN (FORMAT JSON) " + compiler.process(element.statement, **kwargs)
+
+
+async def explain(conn, row, statement):
+    """仅对显式启用的 PostgreSQL asyncpg 指标执行纯规划估算，记录有限的告警标识。"""
+    if os.getenv("SC_QUERY_PG_EXPLAIN") != "1" or row["config"].get("connection") != "postgresql":
+        return
+    if not isinstance(statement, sa.sql.Select) or (conn.dialect.name, conn.dialect.driver) != ("postgresql", "asyncpg"):
+        return
+    budget_ms = _setting("PG_EXPLAIN_MS", 200, maximum=1000)
+    alert_cost = _setting("PG_EXPLAIN_ALERT_COST", 100_000, maximum=10_000_000)
+    start = monotonic()
+    error = None
+    # 无法取得或回滚保存点时事务已不适合继续执行正式查询。
+    savepoint = await conn.begin_nested()
+    try:
+        # PostgreSQL 在本会话执行服务端时间限制。回滚保存点也恢复原有超时。
+        await conn.execute(sa.text("SELECT set_config('statement_timeout', :ms, true)"), {"ms": str(budget_ms)})
+        estimate = (await conn.execute(_Estimate(statement))).scalar_one()
+    except sa.exc.DBAPIError as exc:
+        if exc.connection_invalidated or conn.invalidated:
+            raise
+        error = "estimate_failed"
+    else:
+        if isinstance(estimate, list) and estimate and isinstance(estimate[0], dict):
+            plan = estimate[0].get("Plan")
+            cost = plan.get("Total Cost") if isinstance(plan, dict) else None
+            if isinstance(cost, (int, float)) and cost >= alert_cost:
+                error = "estimated_high_cost"
+    finally:
+        await savepoint.rollback()
+    if error:
+        logger.info("应用查询 source=%s template=metric.aggregate ms=%d stage=estimate error=%s", row.get("id", ""), round((monotonic() - start) * 1000), error)
+
+
+async def execute_metric(conn, row, statement):
+    """在已有连接预算内执行指标，慢查询诊断只记录绑定参数占位的模板标识。"""
+    slow_ms = _setting("SLOW_MS", 1000, maximum=120_000)
+    await explain(conn, row, statement)
+    start = monotonic()
+    error = "none"
+    try:
+        return await conn.execute(statement)
+    except asyncio.CancelledError:
+        error = "cancelled"
+        raise
+    except TimeoutError:
+        error = "execution_timeout"
+        raise
+    except Exception:
+        error = "failed"
+        raise
+    finally:
+        elapsed = round((monotonic() - start) * 1000)
+        if error != "none" or elapsed >= slow_ms:
+            # 只在需要诊断时编译标识。诊断失败不覆盖原业务执行结果。
+            label = "metric.aggregate"
+            try:
+                template = statement.compile(dialect=conn.dialect).string
+                label += "." + sha256(template.encode()).hexdigest()[:16]
+            except (AttributeError, sa.exc.CompileError):
+                pass
+            logger.info("应用查询 source=%s template=%s ms=%d stage=execute error=%s", row.get("id", ""), label, elapsed, error)

@@ -224,7 +224,10 @@ async def test_200_fields_two_hop_scope_and_drift(hr_data, monkeypatch):
     metrics = draft["tables"]["receivables"]["fields"]
     metrics["metric_204"].update(enabled=True, label="应收金额", aliases="赊销余额")
     metrics["region"].update(enabled=True, label="销售大区")
-    settings = Knowledge(**{k: draft[k] for k in ("tables", "revision", "relations")}, metrics=[dict(name="应收金额合计", aliases="赊销余额合计", table="receivables", field="metric_204", operation="合计")])
+    settings = Knowledge(
+        **{k: draft[k] for k in ("tables", "revision", "relations")},
+        metrics=[dict(name="应收金额合计", aliases="赊销余额合计", table="receivables", field="metric_204", operation="合计", aggregation={"organization": "可加", "organization_basis": "每张应收账单经账套唯一归属一个法人"})],
+    )
     await service.publish(aid, sid, settings)
     await grant_resources(sf, aid, sid, [uid, users["admin"]], list(schema.tables))
     result = await runtime.dispatch(uid, aid, "按销售大区统计赊销余额合计", "data")

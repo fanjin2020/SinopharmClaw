@@ -11,14 +11,14 @@ from fastapi import HTTPException
 from starlette.concurrency import run_in_threadpool
 
 from app.gateway.applications import api_catalog, catalog, database_access, database_browser, impact, learning, lineage, metrics
-from app.gateway.applications.contracts import EXTERNAL_DATABASES, Application, Knowledge, Source
+from app.gateway.applications.contracts import EXTERNAL_DATABASES, Application, Knowledge, Metric, Source
 from app.gateway.data_sources import database
 from app.gateway.organization.controls import advance_many, audit
 from deerflow.config.credentials_key import get_credentials_cipher
 from deerflow.persistence.agents.access_model import agent_account_grants
 from deerflow.persistence.agents.grants import AgentGrantStore
 from deerflow.persistence.agents.model import AgentRow
-from deerflow.persistence.applications import agent_departments, app_agents, app_departments, app_sources, app_users, applications, database_checks, member_apps
+from deerflow.persistence.applications import agent_departments, app_agents, app_departments, app_sources, app_users, applications, database_checks, fiscal_calendars, member_apps
 from deerflow.persistence.governance import fields as column_grants
 from deerflow.persistence.organization.access import active_department
 from deerflow.persistence.organization.model import OrganizationUnitRow
@@ -36,6 +36,9 @@ async def _check(db, col, ids, condition=sa.true()):
 async def listing():
     async with database.require_session_factory()() as db:
         apps = {r["id"]: {**r, "user_ids": [], "company_ids": [], "agents": {}, "sources": []} for r in (await db.execute(sa.select(applications).order_by(applications.c.name))).mappings()}
+        for aid, calendars in await db.execute(sa.select(fiscal_calendars)):
+            if aid in apps:
+                apps[aid]["fiscal_calendars"] = calendars
         for table, key in [(app_users, "user_ids"), (app_departments, "company_ids")]:
             for aid, value in await db.execute(sa.select(table)):
                 if aid in apps:
@@ -83,6 +86,18 @@ async def save_app(body: Application, aid=None):
                 conflict()
         else:
             await db.execute(applications.insert().values(id=key, **values))
+        if body.fiscal_calendars is not None:
+            calendars = [entry.model_dump() for entry in body.fiscal_calendars]
+            months = [entry["effective_month"] for entry in calendars]
+            old = await db.scalar(sa.select(fiscal_calendars.c.calendars).where(fiscal_calendars.c.app_id == key))
+            if months != sorted(set(months)) or old and calendars[: len(old)] != old:
+                raise ValueError("财历版本按生效年月递增，已发布版本须保留")
+            if calendars and calendars != old:
+                if old:
+                    await db.execute(fiscal_calendars.update().where(fiscal_calendars.c.app_id == key).values(calendars=calendars))
+                else:
+                    await db.execute(fiscal_calendars.insert().values(app_id=key, calendars=calendars))
+                await audit(db, "发布应用财历版本", key, 版本=len(calendars))
         await _check(db, UserRow.id, users)
         await _check(db, OrganizationUnitRow.id, companies, active_department(OrganizationUnitRow.__table__))
         await _check(db, AgentRow.id, body.agents)
@@ -312,6 +327,10 @@ async def learn(aid, sid, *, automatic=False, mode=None, revision=None):
             draft["saved_at"] = datetime.now(UTC).isoformat()
     if mode != "full":
         catalog.restore_workspace(row["draft"], draft)
+    if row["kind"] == "database":
+        from .structure_remap import capture_grants, detect
+
+        detect(row, draft)
     # 未发布草稿允许暂时取消字段或更换公司路径。兼容性只比较物理结构与线上版本。
     changes = catalog.differences(row["published"] or row["draft"], draft)
     if changes:
@@ -324,6 +343,8 @@ async def learn(aid, sid, *, automatic=False, mode=None, revision=None):
     async with database.require_session_factory()() as db, db.begin():
         # 使用乐观锁，防止扫描过程中用旧结果覆盖管理员刚刚修改的连接。
         updates = {"draft": draft}
+        if row["kind"] == "database":
+            await capture_grants(db, sid, draft)
         if mode:
             await audit(db, "学习数据库结构", sid, 应用=aid, 方式="全量" if mode == "full" else "增量", 表数=len(draft["tables"]))
         effect = lineage.assess(row["published"], verification) if row["published"] else None
@@ -364,6 +385,8 @@ def describe(draft, revision):
 
 
 def reviewed(row, body):
+    from . import derived_dimensions, glossary
+
     if not row["draft"] or body.revision != row["revision"]:
         conflict()
     checked = catalog.review(row["draft"], body)
@@ -379,32 +402,43 @@ def reviewed(row, body):
         raise ValueError("编码映射只能用于以公司编码过滤的来源")
     if (row["kind"] != "database" or row["config"].get("connection") == "system-hr") and (any(t.get("dept_key") for t in checked["tables"].values()) or any(e.get("route") for e in checked["relations"])):
         raise ValueError("命名路径与外部部门键仅支持已核验的外部数据库。")
-    items = body.metrics if body.metrics is not None else checked.get("metrics", [])
-    checked["metrics"] = metrics.validate(checked, items, row["config"].get("connection") == "system-hr")
+    items = glossary.keep_metric_refs(checked.get("metrics", []), body.metrics)
+    checked["metrics"] = metrics.validate(checked, items, row["config"].get("connection") == "system-hr", previous=(row["published"] or {}).get("metrics", []))
+    if body.derived_dimensions is not None or checked.get("derived_dimensions"):
+        rules = body.derived_dimensions if body.derived_dimensions is not None else derived_dimensions.DIMENSIONS.validate_python(checked["derived_dimensions"])
+        checked["derived_dimensions"] = derived_dimensions.validate(checked, rules, derived_dimensions.adapter(row))
     return checked
 
 
 async def save_draft(aid, sid, body: Knowledge):
+    from . import glossary
+
     async with database.require_session_factory()() as db, db.begin():
         row = await source_row(db, aid, sid)
         if not row["draft"] or row["revision"] != body.revision:
             conflict()
         data = catalog.review(row["draft"], body, publishing=False)
-        data["metrics"] = [m.model_dump() for m in body.metrics] if body.metrics is not None else data.get("metrics", [])
+        data["metrics"] = [m.model_dump() for m in glossary.keep_metric_refs(data.get("metrics", []), body.metrics)] if body.metrics is not None else data.get("metrics", [])
+        glossary_warnings = await glossary.check(db, data, row["draft"], write=True)
+        if body.derived_dimensions is not None:
+            data["derived_dimensions"] = [rule.model_dump(mode="json") for rule in body.derived_dimensions]
         data.update(editions=row["draft"].get("editions", []), saved_at=datetime.now(UTC).isoformat())
         await _update(db, aid, sid, body.revision, draft=data)
         await audit(db, "保存数据知识草稿", sid, 应用=aid, 指标数=len(data["metrics"]))
     # 用实际落库的草稿刷新前端，尤其是服务端规范化后的字段、保存时间与新版本。
-    return describe(data, body.revision + 1)
+    return {**describe(data, body.revision + 1), "glossary_warnings": glossary_warnings}
 
 
 async def inspect_rules(aid, sid, body):
     """仅使用管理员输入的虚拟数值校验草稿，不能借助试算读取业务库。"""
     async with database.require_session_factory()() as db:
         row = await source_row(db, aid, sid)
-    checked = reviewed(row, body)
+        checked = reviewed(row, body)
+        from . import glossary
+
+        glossary_warnings = await glossary.check(db, checked, row["draft"], write=True)
     graph = metrics.Graph(checked["metrics"])
-    previous = {m["name"]: m for m in (row["published"] or {}).get("metrics", [])}
+    previous = {m["name"]: Metric.model_validate(m).model_dump() for m in (row["published"] or {}).get("metrics", [])}
     changed = {k for k, m in graph.items.items() if previous.get(k) != m.model_dump()}
     affected = set(changed)
     for _ in range(len(graph.items)):
@@ -420,7 +454,7 @@ async def inspect_rules(aid, sid, body):
             links = [m.table, *(e["right"] for e in edges), checked["tables"][anchor]["company_key"]]
         value = graph.value(k, body.samples)
         result.append(dict(name=k, depends=graph.dependencies[k], path=links, value=None if value is None else format(value, "f"), status="变更" if k in changed else "受影响" if k in affected else "未变"))
-    return {"checks": result, "removed": sorted(previous.keys() - graph.items.keys())}
+    return {"checks": result, "removed": sorted(previous.keys() - graph.items.keys()), "glossary_warnings": glossary_warnings}
 
 
 async def suggest(aid, sid, body):
@@ -436,11 +470,18 @@ async def suggest(aid, sid, body):
     return hints
 
 
-async def publish(aid, sid, body: Knowledge):
+async def publish(aid, sid, body: Knowledge, *, uid=None):
+    from . import glossary
+
     async with database.require_session_factory()() as db, db.begin():
         row = await source_row(db, aid, sid)
         await impact.confirm(db, row, body.impact_stamp)
+        if body.shadow_report_id:
+            from .shadow_regression import confirm
+
+            await confirm(db, row, body, uid)
         checked = reviewed(row, body)
+        glossary_warnings = await glossary.check(db, checked, row["draft"], write=True, publishing=True, released=row["published"])
         checked["origin_version"] = (row["published"] or {}).get("origin_version") or str(uuid4())
         # 取消发布的表不保留旧许可，重新开放前需由角色管理员复核。
         enabled = [name for name, t in checked["tables"].items() if t["enabled"]]
@@ -459,20 +500,22 @@ async def publish(aid, sid, body: Knowledge):
                 await db.execute(column_grants.update().where(where).values(permissions=kept))
         # 口径版本只用于管理员比较和恢复草稿，不能直接恢复历史授权。
         history = row["draft"].get("editions", [])
-        if not history or history[0]["metrics"] != checked["metrics"]:
-            history = [dict(version=body.revision + 1, at=datetime.now(UTC).isoformat(), metrics=checked["metrics"]), *history[:9]]
-        await audit(db, "发布指标字典", sid, 版本=body.revision + 1, 应用=aid, 表=enabled, 指标数=len(checked["metrics"]))
+        dimensions = checked.get("derived_dimensions", [])
+        if not history or history[0]["metrics"] != checked["metrics"] or history[0].get("derived_dimensions", []) != dimensions:
+            history = [dict(version=body.revision + 1, at=datetime.now(UTC).isoformat(), metrics=checked["metrics"], derived_dimensions=dimensions), *history[:9]]
+        await audit(db, "发布指标字典", sid, 版本=body.revision + 1, 应用=aid, 表=enabled, 指标数=len(checked["metrics"]), 派生维度数=len(dimensions))
         # 撤销发布后重新启用的连接可能已换库，不能凭同名同类型复用旧的联合审批与别名。
         extra = {"config": {**row["config"], "require_dictionary": True}} if row["kind"] == "api" else {}
         # 审核标记只留在编辑草稿，避免影响字段权限比较或进入在线查询。
         workspace = checked.pop("workspace", None)
         checked.pop("suspended_metrics", None)
+        checked.pop("remap", None)
         await lineage.sync(db, aid, sid, checked)
         draft = {**checked, "editions": history}
         if workspace:
             draft["workspace"] = workspace
         await _update(db, aid, sid, body.revision, draft=draft, published=checked, **extra)
-        return {"revision": body.revision + 1}
+        return {"revision": body.revision + 1, "glossary_warnings": glossary_warnings}
 
 
 async def refresh_catalogs():

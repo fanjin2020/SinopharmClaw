@@ -219,12 +219,13 @@ async def snapshots(db, source, body, fields, result, method, target):
                 candidates = []
                 for old, r in history.items():
                     prior = r["summary"]
-                    if old in fields or f"{body.table}.{old}" not in changes.get("removed", []) or r["method"] != method or not prior.get("signature"):
+                    if old in fields or f"{body.table}.{old}" not in changes.get("removed", []) or r["method"] != method or prior.get("target") != target or not prior.get("signature"):
                         continue
                     if pick := candidate(prior["field"], safe, prior["signature"], sig, old, key):
                         candidates.append(pick)
                 if candidates:
                     info["review_candidates"] = sorted(candidates, key=lambda x: (-x["profile_similarity"], -x["name_similarity"], x["previous"]))[:3]
+                    desc["review_candidates"] = info["review_candidates"]
         items.append(
             dict(
                 app_id=source["app_id"],

@@ -9,9 +9,12 @@ from deerflow.persistence.evolution import concepts, edges
 
 from .metrics import Graph, terms
 
+METRIC_ANNOTATIONS = {"aliases", "glossary_ref", "glossary_rules"}
+
 
 def field_contract(field):
-    return {k: v for k, v in (field or {}).items() if k not in ("label", "aliases", "example")}
+    # 术语引用用来辅助复核，变更引用或其审核注释不更改字段授权用途。
+    return {k: v for k, v in (field or {}).items() if k not in ("label", "aliases", "example", "glossary_ref", "glossary_rules")}
 
 
 def dependency_graph(pub):
@@ -33,6 +36,8 @@ def dependency_graph(pub):
             links.add((edge["left"] + "." + edge["column"], k, "join"))
             links.add((edge["right"] + "." + edge["target"], k, "join"))
             links.add(("scope:" + edge["right"], k, "path"))
+    for rule in pub.get("derived_dimensions", []):
+        links.add((rule["table"] + "." + rule["field"], "dimension:" + rule["name"], "dimension"))
     graph = Graph(pub.get("metrics", []))
     for name, m in graph.items.items():
         dest = "metric:" + name
@@ -57,7 +62,9 @@ def projection(pub):
             obj["fields"] = {key: field_contract(field) for key, field in table["fields"].items() if field.get("enabled") or key in (table.get("company_key"), table.get("dept_key")) or field.get("unique")}
             out["tables"][name] = obj
     out["relations"] = [e for e in out.get("relations", []) if e["enabled"]]
-    out["metrics"] = [{k: v for k, v in m.items() if k != "aliases"} for m in out.get("metrics", [])]
+    out["metrics"] = [{k: v for k, v in m.items() if k not in METRIC_ANNOTATIONS} for m in out.get("metrics", [])]
+    if not out.get("derived_dimensions"):
+        out.pop("derived_dimensions", None)
     return out
 
 
@@ -121,6 +128,8 @@ def suspend(pub, impact):
     for name, k in bad:
         checked["tables"][name]["fields"][k]["enabled"] = False
     checked["metrics"] = [m for m in checked.get("metrics", []) if m["name"] not in metrics]
+    if "derived_dimensions" in checked:
+        checked["derived_dimensions"] = [rule for rule in checked["derived_dimensions"] if (rule["table"], rule["field"]) not in bad]
     return checked
 
 
@@ -152,13 +161,14 @@ def signature_for(pub, metric, person="", groups=()):
             dim = dimension(pub, group_tables, group)
             if dim:
                 used.add((dim[0], dim[1]))
-                rules.append(dim)
+                rules.append((*dim[:3], dim[3].model_dump(mode="json")) if len(dim) == 4 else dim)
         for t, k in sorted(used):
             field = pub["tables"][t]["fields"][k]
             if not field.get("enabled"):
                 raise ValueError("依赖列已暂停")
             fields[t + "." + k] = field_contract(field)
-    return digest([pub.get("origin_version"), rules, fields, [graph.items[k].model_dump(exclude={"aliases"}) for k in sorted(required)]])
+    contracts = [graph.items[key].model_dump(exclude=METRIC_ANNOTATIONS) for key in sorted(required)]
+    return digest([pub.get("origin_version"), rules, fields, contracts])
 
 
 async def sync(db, app, sid, pub):

@@ -280,6 +280,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ### Admin user management
 
+账号有效权限中的发布计划诊断面向系统管理员。选择应用、智能体与资源后立即按目标账号复核授权。更改测试条件时清空诊断结果，分别展示计划及可披露结果状态。回归覆盖见 `governance.dom.test.tsx`。
+
 先选应用再选角色，继承与直接授权分开。全局角色页只读汇总，编辑时才请求对应角色和本应用的可选资源。用量先汇总再分页。业务数据只在角色管理授权。
 
 应用与智能体分配复用 AudienceEditor。公司数据范围只在用户管理维护。来源密钥不得回填，字段草稿须独立审核发布。

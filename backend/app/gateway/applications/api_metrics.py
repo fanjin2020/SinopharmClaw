@@ -4,7 +4,7 @@ from collections import defaultdict
 from datetime import date
 from decimal import Decimal
 
-from app.gateway.applications import api_catalog, disclosure
+from app.gateway.applications import api_catalog, derived_dimensions, disclosure
 
 
 def restrict(row, scope, rows):
@@ -29,7 +29,7 @@ def _month(value, mode, numeric):
     return d.year * 100 + d.month
 
 
-def aggregate(records, row, metric, period, group, dim):
+def aggregate(records, row, metric, period, group, dim, *, scope=None):
     from app.gateway.applications.analysis import OPS
 
     fields = row["published"]["tables"]["rows"]["fields"]
@@ -40,15 +40,17 @@ def aggregate(records, row, metric, period, group, dim):
         used.add(metric.time_key)
     # 工坊可明确指定受审人员键。行数和员工人数不能互相替代，缺失键必须拒绝。
     person = row.get("studio_person_key")
-    if row.get("minimum_people", 1) > 1 and not person:
-        raise ValueError("缺少人员去重键")
     if person:
         used.add(person)
     minimum = disclosure.minimum(row, (fields[k] for k in used))
-    disclosure.check_period(minimum, metric.time_key, period)
+    companies = len(scope) if scope is not None else len({company for company, _ in records})
+    partial = bool(scope is not None and row.get("_partial_companies", set()).intersection(scope))
+    disclosure.check_publication(minimum, metric, period, group, companies, partial=partial)
+    if minimum > 1 and not person:
+        raise ValueError("缺少可核验的人员去重键")
     subjects = defaultdict(set)
     groups = defaultdict(list)
-    company_subjects = defaultdict(lambda: defaultdict(set))
+    invalid_groups = set()
     for company, entry in records:
         for key in used:
             if key not in entry:
@@ -63,22 +65,24 @@ def aggregate(records, row, metric, period, group, dim):
         if any(entry[f.field] is None or not OPS[f.op](entry[f.field], Decimal(f.value) if fields[f.field]["numeric"] else f.value) for f in metric.filters):
             continue
         k = company if group == "公司" else entry[dim[1]] if dim else ""
+        if dim and len(dim) == 4:
+            k = derived_dimensions.ordinal(dim[3], k)
+        if k not in groups and len(groups) >= row.get("_breakdown_limit", 10000):
+            raise ValueError("结果分组超过上限，请缩小查询范围")
+        values = groups[k]
+        identity = entry[person] if person else None
+        if person and (isinstance(identity, bool) or not isinstance(identity, str | int) or not str(identity).strip()):
+            invalid_groups.add(k)
+            continue
         if metric.operation == "记录数" or entry[metric.field] is not None:
-            identity = len(groups[k])
             if person:
-                identity = entry[person]
-                if isinstance(identity, bool) or not isinstance(identity, (str, int)) or not str(identity).strip():
-                    raise ValueError("接口人员键缺失或无效")
-                identity = str(identity).strip()
-                subjects[k].add(identity)
-            if minimum > 1 and group != "公司":
-                company_subjects[k][company].add(identity)
-            groups[k].append(entry[metric.field])
+                subjects[k].add(str(identity).strip())
+            values.append(entry[metric.field])
     result = {}
     for k, values in groups.items():
-        if (len(subjects[k]) if person else len(values)) < minimum:
+        if k in invalid_groups:
             continue
-        if any(len(samples) < minimum for samples in company_subjects.get(k, {}).values()):
+        if (len(subjects[k]) if person else len(values)) < minimum:
             continue
         op = metric.operation
         if op == "合计":
@@ -91,5 +95,6 @@ def aggregate(records, row, metric, period, group, dim):
             v = min(values)
         else:
             v = len(set(values)) if op == "去重数" else len(values)
-        result[k] = Decimal(v)
+        label = dim[3].labels[k] if dim and len(dim) == 4 else k
+        result[label] = Decimal(v)
     return result

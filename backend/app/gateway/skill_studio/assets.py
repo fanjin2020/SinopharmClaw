@@ -8,7 +8,7 @@ from uuid import uuid4
 import sqlalchemy as sa
 from fastapi import HTTPException
 
-from app.gateway.applications import analysis, catalog, federation, lineage, metrics, periods, planner, service
+from app.gateway.applications import analysis, catalog, closing, federation, lineage, metrics, periods, planner, service
 from app.gateway.operations import window
 from app.gateway.organization.result_scope import current, digest
 from deerflow.persistence.intelligence import joint_rules
@@ -232,8 +232,11 @@ async def prepare(db, uid, app, steps, trial):
                 raise HTTPException(422, "分解需要同来源、同分组的独立数量指标，不能与截断排名混用。")
     if reads * len(set(months) | set(prior.values())) > 96:
         raise HTTPException(422, "读取步骤过多，请拆分技能。")
-    scope = digest([uid, await current(db, uid, app), [(p.signature, [federation.published_stamp(s) for s in p.sources]) for p in plans]])
-    return plans, scope
+    scope_inputs = [uid, await current(db, uid, app), [(p.signature, [federation.published_stamp(s) for s in p.sources]) for p in plans]]
+    closing_epochs = await closing.studio_epochs(db, {source["id"] for plan in plans for source in plan.sources})
+    if closing_epochs:
+        scope_inputs.append(closing_epochs)
+    return plans, digest(scope_inputs)
 
 
 async def listing(db, uid, app):
@@ -260,14 +263,17 @@ async def listing(db, uid, app):
 async def extract(plan, month):
     if plan.info["closed_through"] and month > plan.info["closed_through"]:
         return [("", "pending", None)]
-    if plan.joint:
-        _, _, result = await federation.collect_joint(plan.plan, plan.scope, strict=True)
-    else:
-        async with session()() as db:
+    async with session()() as db:
+        if not await closing.studio_closed(db, plan.sources, plan.scope.values(), int(month.replace("-", ""))):
+            return [("", "pending", None)]
+        if not plan.joint:
             live = await service.source_row(db, plan.row["app_id"], plan.row["id"])
             check_source(live)
             if live["revision"] != plan.row["revision"] or federation.published_stamp(live) != federation.published_stamp(plan.row):
                 stale()
+    if plan.joint:
+        _, _, result = await federation.collect_joint(plan.plan, plan.scope, strict=True)
+    else:
         result = await analysis.collect({**plan.row, "secret": live["secret"]}, plan.plan, plan.scope)
     values = next(iter(next(iter(result.values())).values()))
     rows = []

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,7 +18,32 @@ import {
   removeMetric,
 } from "@/core/organization/knowledge-review";
 
+import { EnterpriseGlossary, GlossaryRulesForm } from "./enterprise-glossary";
+import { GlossaryWarnings } from "./glossary-reference";
+
 const style = "bg-background block w-full rounded-md border p-2 text-sm";
+const knownUnits = [
+  "分",
+  "元",
+  "万元",
+  "亿元",
+  "美元",
+  "万美元",
+  "人",
+  "人次",
+  "笔",
+  "单",
+  "比例",
+  "%",
+  "元/人",
+  "万元/人",
+  "美元/人",
+];
+const defaultAggregation: NonNullable<BusinessMetric["aggregation"]> = {
+  time: "禁止",
+  organization: "禁止",
+  organization_basis: "",
+};
 function options(entries: string[]) {
   return entries.map((k) => (
     <option key={k} value={k}>
@@ -67,9 +92,17 @@ export function MetricCenter({
     };
   }
   const [form, set] = useState(() => base(table));
+  const activeForm = useRef<BusinessMetric>(null);
+  useEffect(() => {
+    activeForm.current = form;
+    return () => {
+      activeForm.current = null;
+    };
+  }, [form]);
   const [editing, edit] = useState<number>();
   const [error, fail] = useState("");
   const [term, search] = useState(initialMetric ?? "");
+  const [glossaryOpen, setGlossaryOpen] = useState(false);
   const composite = !form.table;
   const active = draft.tables[form.table ?? ""];
   function patch(next: Partial<BusinessMetric>) {
@@ -102,6 +135,13 @@ export function MetricCenter({
     const name = form.name.trim();
     if (!name || items.some((m, i) => i !== editing && m.name === name))
       return fail("请填写不重复的指标名称");
+    if (
+      form.units &&
+      ![form.unit, form.units.storage, form.units.display].every(
+        (unit) => unit && knownUnits.includes(unit),
+      )
+    )
+      return fail("请选择存储、计算和展示单位");
     if (composite && !form.formula?.trim())
       return fail("请填写公式或引用已定义的指标");
     if (
@@ -164,7 +204,8 @@ export function MetricCenter({
                     <strong>{m.name}</strong>
                     <span className="text-muted-foreground text-xs">
                       {m.formula ? "复合" : "基础"} ·{" "}
-                      {m.unit?.trim() ? m.unit : "未设单位"}
+                      {m.units?.display ??
+                        (m.unit?.trim() ? m.unit : "未设单位")}
                     </span>
                   </div>
                   <p className="text-muted-foreground text-xs break-all">
@@ -240,6 +281,8 @@ export function MetricCenter({
                   aliases: form.aliases,
                   unit: form.unit,
                   definition: form.definition,
+                  glossary_ref: form.glossary_ref,
+                  glossary_rules: form.glossary_rules,
                 });
               }}
             >
@@ -257,10 +300,11 @@ export function MetricCenter({
             />
           </label>
           <label>
-            单位
+            {form.units ? "计算单位" : "单位"}
             <Input
               maxLength={30}
               placeholder="元、人、%"
+              list={form.units ? "metric-allowed-units" : undefined}
               value={form.unit ?? ""}
               onChange={(e) => patch({ unit: e.target.value })}
             />
@@ -283,7 +327,205 @@ export function MetricCenter({
               onChange={(e) => patch({ definition: e.target.value })}
             />
           </label>
+          <div className="space-y-2 md:col-span-2">
+            {form.glossary_ref && (
+              <div className="flex flex-wrap items-center gap-2">
+                已引用术语 V{form.glossary_ref.version}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => patch({ glossary_ref: null })}
+                >
+                  移除引用
+                </Button>
+              </div>
+            )}
+            <GlossaryWarnings
+              warnings={draft.glossary_warnings?.filter(
+                (warning) =>
+                  warning.kind === "metric" && warning.name === form.name,
+              )}
+            />
+            <GlossaryRulesForm
+              rules={form.glossary_rules}
+              update={(rules) => patch({ glossary_rules: rules })}
+            />
+            <Button
+              size="sm"
+              type="button"
+              variant="outline"
+              aria-expanded={glossaryOpen}
+              onClick={() => setGlossaryOpen((open) => !open)}
+            >
+              引用企业术语
+            </Button>
+            {glossaryOpen && (
+              <EnterpriseGlossary
+                defaultOpen
+                fieldLabel={form.name.trim() || undefined}
+                onApply={(term, reference) => {
+                  if (
+                    activeForm.current !== form ||
+                    !window.confirm(
+                      "将术语「" +
+                        term.name +
+                        "」V" +
+                        reference.version +
+                        " 引用到指标草稿？",
+                    )
+                  )
+                    return false;
+                  patch({ glossary_ref: reference });
+                  return true;
+                }}
+              />
+            )}
+          </div>
         </div>
+        <details className="space-y-3 rounded-lg border p-3">
+          <summary className="cursor-pointer">单位换算与汇总策略</summary>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={!!form.units}
+              onChange={(e) =>
+                patch({
+                  units: e.target.checked
+                    ? {
+                        storage: form.unit ?? "",
+                        display: form.unit ?? "",
+                        precision: 2,
+                      }
+                    : null,
+                })
+              }
+            />
+            分开登记存储、计算和展示单位
+          </label>
+          <datalist id="metric-allowed-units">{options(knownUnits)}</datalist>
+          {form.units && (
+            <div className="grid gap-3 md:grid-cols-3">
+              <label>
+                {composite ? "公式结果基准单位" : "存储单位"}
+                <Input
+                  list="metric-allowed-units"
+                  value={form.units.storage}
+                  onChange={(e) =>
+                    patch({
+                      units: { ...form.units!, storage: e.target.value },
+                    })
+                  }
+                />
+              </label>
+              <label>
+                展示单位
+                <Input
+                  list="metric-allowed-units"
+                  value={form.units.display}
+                  onChange={(e) =>
+                    patch({
+                      units: { ...form.units!, display: e.target.value },
+                    })
+                  }
+                />
+              </label>
+              <label>
+                展示小数位
+                <Input
+                  type="number"
+                  min={0}
+                  max={8}
+                  value={form.units.precision}
+                  onChange={(e) =>
+                    patch({
+                      units: {
+                        ...form.units!,
+                        precision: Number(e.target.value),
+                      },
+                    })
+                  }
+                />
+              </label>
+            </div>
+          )}
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={!!form.aggregation}
+              onChange={(e) =>
+                patch({
+                  aggregation: e.target.checked
+                    ? { ...defaultAggregation }
+                    : null,
+                })
+              }
+            />
+            登记时间及组织汇总策略
+          </label>
+          {form.aggregation && (
+            <div className="grid gap-3 md:grid-cols-2">
+              <label>
+                跨期汇总
+                <select
+                  className={style}
+                  value={form.aggregation.time}
+                  onChange={(e) =>
+                    patch({
+                      aggregation: {
+                        ...form.aggregation!,
+                        time: e.target.value as typeof defaultAggregation.time,
+                      },
+                    })
+                  }
+                >
+                  {options(
+                    composite
+                      ? ["禁止", "重算"]
+                      : ["禁止", "可加", "重算", "期末", "月均"],
+                  )}
+                </select>
+              </label>
+              <label>
+                跨公司汇总
+                <select
+                  className={style}
+                  value={form.aggregation.organization}
+                  onChange={(e) =>
+                    patch({
+                      aggregation: {
+                        ...form.aggregation!,
+                        organization: e.target
+                          .value as typeof defaultAggregation.organization,
+                      },
+                    })
+                  }
+                >
+                  {options(
+                    composite ? ["禁止", "重算"] : ["禁止", "可加", "重算"],
+                  )}
+                </select>
+              </label>
+              {form.aggregation.organization !== "禁止" && (
+                <label className="md:col-span-2">
+                  组织互斥归属或全局去重口径
+                  <Input
+                    maxLength={500}
+                    value={form.aggregation.organization_basis}
+                    onChange={(e) =>
+                      patch({
+                        aggregation: {
+                          ...form.aggregation!,
+                          organization_basis: e.target.value,
+                        },
+                      })
+                    }
+                  />
+                </label>
+              )}
+            </div>
+          )}
+        </details>
         {composite ? (
           <div className="space-y-2">
             <details className="space-y-2 rounded-lg border p-3">
@@ -327,10 +569,24 @@ export function MetricCenter({
                       !window.confirm("用占比模板替换当前公式？")
                     )
                       return;
-                    patch({
-                      formula: "[" + numerator + "]/[" + denominator + "]*100",
-                      unit: "%",
-                    });
+                    patch(
+                      form.units
+                        ? {
+                            formula:
+                              "[" + numerator + "]/[" + denominator + "]",
+                            unit: "比例",
+                            units: {
+                              ...form.units,
+                              storage: "比例",
+                              display: "%",
+                            },
+                          }
+                        : {
+                            formula:
+                              "[" + numerator + "]/[" + denominator + "]*100",
+                            unit: "%",
+                          },
+                    );
                   }}
                 >
                   使用占比公式
@@ -344,7 +600,11 @@ export function MetricCenter({
                 rows={3}
                 value={form.formula ?? ""}
                 maxLength={500}
-                placeholder="例如，毛利润除以营业收入乘以100"
+                placeholder={
+                  form.units
+                    ? "例如，毛利润除以营业收入"
+                    : "例如，毛利润除以营业收入乘以100"
+                }
                 onChange={(e) => patch({ formula: e.target.value })}
               />
             </label>

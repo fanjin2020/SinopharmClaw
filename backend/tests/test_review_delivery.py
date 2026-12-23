@@ -66,12 +66,18 @@ def test_strict_comparison_and_summary():
 
 
 def test_evidence_links_and_group_totals():
-    from app.gateway.skill_studio.compute import build
+    from app.gateway.applications.periods import Period
+    from app.gateway.skill_studio.compute import additive, build
     from app.gateway.skill_studio.contracts import Step, Trial
 
     step = Step(asset_id="a", version=1, group="公司", diagnostics=True)
     plan = SimpleNamespace(
-        step=step, info=dict(unit="元", name="费用", minimum_people=1), joint=False, row={"published": {"metrics": [dict(name="费用", field="w", table="t", unit="元")]}}, plan=SimpleNamespace(names=["费用"]), scope={k: k for k in "abcde"}
+        step=step,
+        info=dict(unit="元", name="费用", minimum_people=1),
+        joint=False,
+        row={"config": {}, "published": {"metrics": [dict(name="费用", field="w", table="t", unit="元")], "tables": {"t": {"fields": {"w": {}}}}}},
+        plan=SimpleNamespace(names=["费用"], required=["费用"], period=Period(), dimensions={"费用": None}),
+        scope={k: k for k in "abcde"},
     )
     raw = {("2026-02", "a"): [(k, "value", str(x)) for k, x in zip("abcde", [10, 11, 12, 13, 100], strict=True)], ("2026-01", "a"): [(k, "value", "10") for k in "abcde"]}
     trial = Trial(month="2026-02", comparison="环比")
@@ -81,6 +87,8 @@ def test_evidence_links_and_group_totals():
     assert len([x for x in cells if x["kind"] == "anomaly" and x["value"] == "59.356"]) == 1
     raw["2026-01", "a"].pop()
     assert not any(x["kind"] == "attribution" for x in build([plan], trial, raw))
+    plan.row["published"]["tables"]["t"]["fields"]["w"]["minimum"] = 5
+    assert not additive(plan)
 
 
 def test_head_projection_determinism():

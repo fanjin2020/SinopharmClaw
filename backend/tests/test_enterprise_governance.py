@@ -247,12 +247,15 @@ def test_scope_integrity_and_distribution():
     from app.gateway.applications.metrics import Metric
     from app.gateway.applications.periods import Period
 
-    fields = {"cat": dict(type="TEXT", numeric=False, minimum=2), "amt": dict(type="INT", numeric=True)}
+    fields = {"cat": dict(type="TEXT", numeric=False), "amt": dict(type="INT", numeric=True)}
     row = {"kind": "api", "config": {"company_field": "code", "path": "rows"}, "published": {"tables": {"rows": {"fields": fields}}}}
     records = [dict(code="A", cat="东", amt=1), dict(code="A", cat="东", amt=None), dict(code="A", cat="西", amt=3), dict(code="B", cat="北", amt=100)]
     allowed = api_metrics.restrict(row, {"local": "A"}, records)
     metric = Metric(name="笔数", table="rows", field="amt", operation="记录数")
-    assert api_metrics.aggregate(allowed, row, metric, Period(), "分类", ("rows", "cat", None)) == {"东": 2}
+    assert api_metrics.aggregate(allowed, row, metric, Period(), "分类", ("rows", "cat", None)) == {"东": 2, "西": 1}
+    fields["cat"]["minimum"] = 2
+    with pytest.raises(PermissionError):
+        api_metrics.aggregate(allowed, row, metric, Period(), "分类", ("rows", "cat", None))
     row["_partial_companies"] = {"local"}
     with pytest.raises(ValueError, match="部门授权"):
         api_catalog.translate(row, {"local": "A"})
@@ -263,23 +266,32 @@ def test_distinct_null_groups_and_suppression():
     from app.gateway.applications.metrics import Metric
     from app.gateway.applications.periods import Period
 
-    fields = {k: dict(numeric=k == "v") for k in ("cid", "v", "category")}
+    fields = {k: dict(numeric=k in ("v", "ym"), type="INT" if k in ("v", "ym") else "TEXT") for k in ("cid", "v", "category", "person", "ym")}
     pub = {"tables": {"measure": {"enabled": True, "mode": "code", "company_key": "cid", "fields": fields}}, "relations": []}
     row = {"config": {"connection": "test"}, "published": pub}
     with sa.create_engine("sqlite://").begin() as db:
-        db.exec_driver_sql("create table measure(cid text,v integer,category text)")
-        db.exec_driver_sql("insert into measure values ('A',3,'北'),('A',null,'南'),('A',3,'北'),('B',9,'西')")
+        db.exec_driver_sql("create table measure(cid text,v integer,category text,person text,ym integer)")
+        db.exec_driver_sql("insert into measure values ('A',3,'北','p1',202601),('A',null,'南','p2',202601),('A',3,'北','p3',202601),('B',9,'西','p4',202601)")
 
-        def query(op, *, grouped=False):
-            m = Metric(name="核对指标", table="measure", field="v", operation=op)
-            stmt, _ = statement(row, m, Period(), "类目" if grouped else "", ("measure", "category", None) if grouped else None, {"org": "A"}, None)
+        def query(op, *, grouped=False, monthly=False):
+            m = Metric(name="核对指标", table="measure", field="v", operation=op, time_key="ym" if monthly else "")
+            period = Period(202601, 202602) if monthly else Period()
+            stmt, _ = statement(row, m, period, "类目" if grouped else "", ("measure", "category", None) if grouped else None, {"org": "A"}, None)
             return db.execute(stmt).all()
 
         assert query("记录数") == [(3,)] and query("非空数") == [(2,)] and query("去重数") == [(1,)]
         fields["v"]["minimum"] = 3
-        assert query("合计") == []
+        row["studio_person_key"] = "person"
+        with pytest.raises(ValueError, match="月份"):
+            query("合计")
+        assert query("合计", monthly=True) == []
+        fields["v"]["minimum"] = 2
+        assert query("合计", monthly=True) == [(6,)]
+        with pytest.raises(PermissionError):
+            query("合计", monthly=True, grouped=True)
+        del row["studio_person_key"]
         fields["v"]["minimum"] = 1
-        db.execute(sa.text("insert into measure values ('A',1,:label)"), [dict(label=f"公司{i}") for i in range(1001)])
+        db.execute(sa.text("insert into measure values ('A',1,:label,'p1',202601)"), [dict(label=f"公司{i}") for i in range(1001)])
         assert len(query("记录数", grouped=True)) == 1003
     assert not catalog.compatible({"tables": {}, "relations": [dict(left="a", right="b", column="id", target="ref", enabled=True)]}, {"tables": {}, "relations": []})
 

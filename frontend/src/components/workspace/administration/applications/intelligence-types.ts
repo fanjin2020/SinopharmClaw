@@ -12,6 +12,12 @@ export interface Rule {
   roles: string[];
   formula: string;
   parts: InputMetric[];
+  department_alignment?: DepartmentAlignment;
+}
+export interface DepartmentAlignment {
+  company_id: string;
+  start: number;
+  end: number;
 }
 export interface Catalog {
   sources: {

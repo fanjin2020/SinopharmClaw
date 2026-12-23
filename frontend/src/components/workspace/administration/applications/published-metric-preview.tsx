@@ -16,6 +16,8 @@ export function PublishedMetricPreview({ path }: { path: string }) {
   const [result, setResult] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState("普通");
+  const cumulative = ["财年累计", "QTD", "LTM"].includes(mode);
   const url = path + "/metric-preview";
 
   async function run(form?: HTMLFormElement) {
@@ -30,16 +32,23 @@ export function PublishedMetricPreview({ path }: { path: string }) {
       const data = new FormData(form);
       const metric = data.get("metric");
       const company = data.get("company");
-      const mode = data.get("mode");
-      if (typeof metric !== "string" || typeof company !== "string" || typeof mode !== "string") {
+      if (
+        typeof metric !== "string" ||
+        typeof company !== "string" ||
+        typeof mode !== "string"
+      ) {
         throw new Error("请重新选择指标、公司和期间口径。");
       }
       const { answer } = await directoryApi<{ answer: string }>(url, "POST", {
         metric,
         company_code: company || null,
-        start: Number(data.get("start")),
+        start: cumulative ? null : Number(data.get("start")),
         end: Number(data.get("end")),
         mode,
+        comparison: data.get("comparison") ?? "",
+        group: data.get("group") === "on" ? "公司" : "",
+        monthly: data.get("monthly") === "on",
+        closed_only: data.get("closed") === "on",
       });
       setResult(answer);
     } catch (cause) {
@@ -55,7 +64,8 @@ export function PublishedMetricPreview({ path }: { path: string }) {
     <section className="space-y-3 rounded-xl border p-4">
       <h3 className="font-semibold">已发布指标真数试算</h3>
       <p className="text-muted-foreground">
-        按本人权限查询发布版本的汇总。财年累计按起止月份合并查询，适用于业务口径允许跨月汇总的指标。
+        按本人权限试算已发布指标。财年累计、QTD 和 LTM
+        按应用财历与截止月确定区间。
       </p>
       {!options ? (
         <Button
@@ -113,16 +123,18 @@ export function PublishedMetricPreview({ path }: { path: string }) {
                 ))}
               </select>
             </label>
-            <label>
-              起始年月
-              <Input
-                required
-                name="start"
-                pattern="[0-9]{6}"
-                inputMode="numeric"
-                placeholder="202601"
-              />
-            </label>
+            {!cumulative && (
+              <label>
+                起始年月
+                <Input
+                  required
+                  name="start"
+                  pattern="[0-9]{6}"
+                  inputMode="numeric"
+                  placeholder="202601"
+                />
+              </label>
+            )}
             <label>
               截止年月
               <Input
@@ -135,12 +147,44 @@ export function PublishedMetricPreview({ path }: { path: string }) {
             </label>
             <label>
               期间口径
-              <select name="mode" className="block w-full rounded border p-2">
-                {["普通", "同比", "环比", "财年累计"].map((mode) => (
-                  <option key={mode}>{mode}</option>
-                ))}
+              <select
+                name="mode"
+                className="block w-full rounded border p-2"
+                value={mode}
+                onChange={(e) => setMode(e.target.value)}
+              >
+                {["普通", "同比", "环比", "财年累计", "QTD", "LTM"].map(
+                  (mode) => (
+                    <option key={mode}>{mode}</option>
+                  ),
+                )}
               </select>
             </label>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" name="closed" />
+              仅使用已关账期间
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" name="monthly" />
+              逐月统计
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" name="group" />
+              按公司分组
+            </label>
+            {cumulative && (
+              <label>
+                比较口径
+                <select
+                  name="comparison"
+                  className="block w-full rounded border p-2"
+                >
+                  <option value="">仅当前期间</option>
+                  <option value="同比">同比</option>
+                  <option value="环比">环比</option>
+                </select>
+              </label>
+            )}
           </fieldset>
           <Button type="submit" size="sm" disabled={busy}>
             执行真数试算

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { scrollToLineageTarget } from "@/core/organization/admin-links";
 
 import {
   api,
@@ -425,6 +426,8 @@ export function Registry({
           {catalog.history.map((a) => (
             <div
               key={a.id + a.version}
+              id={"lineage-asset-" + a.id + "-" + a.version}
+              ref={scrollToLineageTarget}
               className="flex flex-wrap items-center gap-2 border-t pt-3"
             >
               <div className="mr-auto">

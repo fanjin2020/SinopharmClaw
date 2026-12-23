@@ -27,6 +27,7 @@ import { directoryApi } from "@/core/organization/directory";
 
 import { DatabaseAccess } from "./database-access";
 import { DatabaseRow, type DictionaryTab } from "./database-row";
+import { HealthScorecard } from "./health-scorecard";
 import { IntelligenceDesk } from "./intelligence-desk";
 import { KnowledgeEditor } from "./knowledge-editor";
 import { SourceEditor } from "./source-editor";
@@ -318,7 +319,21 @@ export function Sources({
   if (tab === "quality") {
     return (
       <div className="space-y-4">
-        <IntelligenceDesk aid={app.id} tab="quality" />
+        <HealthScorecard
+          aid={app.id}
+          onOpen={(target) => {
+            if (target === "quality") {
+              document.getElementById("application-quality-cases")?.scrollIntoView();
+            } else if (target === "roles") {
+              window.location.assign(withAdminScope(ADMIN_PAGES.roles, { app: app.id }));
+            } else {
+              window.history.pushState(null, "", applicationLink(target, { app: app.id }));
+            }
+          }}
+        />
+        <div id="application-quality-cases">
+          <IntelligenceDesk aid={app.id} tab="quality" />
+        </div>
         <Button variant="outline" size="sm" asChild>
           <Link href={withAdminScope(ADMIN_PAGES.studio, { app: app.id })}>
             前往业务技能工坊

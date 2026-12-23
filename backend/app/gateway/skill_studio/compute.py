@@ -4,7 +4,7 @@ from decimal import Decimal, localcontext
 
 from fastapi import HTTPException
 
-from app.gateway.applications import metrics, periods
+from app.gateway.applications import disclosure, metrics, periods
 
 from .diagnostics import append_diagnostics
 from .slots import month
@@ -51,7 +51,7 @@ def additive(plan):
     if plan.joint or plan.step.group != "公司":
         return False
     m = metrics.Graph(plan.row["published"]["metrics"]).items[plan.plan.names[0]]
-    return not m.formula and m.operation == "合计" and plan.info["minimum_people"] == 1
+    return not m.formula and m.operation == "合计" and plan.info["minimum_people"] == 1 and all(floor == 1 for _, floor, _ in disclosure.plan_leaves(plan.row, plan.plan)) and (m.aggregation is None or m.aggregation.organization == "可加")
 
 
 def build(plans, trial, raw):

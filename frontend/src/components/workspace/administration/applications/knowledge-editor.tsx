@@ -29,7 +29,10 @@ import {
   REVIEW_PAGE_SIZE,
 } from "@/core/organization/knowledge-review";
 
+import { ClosingPanel } from "./closing-panel";
+import { DerivedDimensionEditor } from "./derived-dimension-editor";
 import { DictionaryExchange } from "./dictionary-exchange";
+import { ShadowRegression, StructureRemap } from "./draft-reviews";
 import { FieldReview } from "./field-review";
 import { GlossaryReference } from "./glossary-reference";
 import { describeImpact, type Impact } from "./impact";
@@ -93,12 +96,25 @@ export function KnowledgeEditor({
   const [batch, setBatch] = useState<AbortController | null>(null);
   useEffect(() => () => batch?.abort(), [batch]);
   const [comparison, setComparison] = useState("");
-  const working = pending || !!batch;
+  const [remapBusy, setRemapBusy] = useState(false);
+  const [shadowReport, setShadowReport] = useState<{
+    id: string;
+    payload: string;
+  }>();
+  const payload = knowledgePayload({
+    ...draft,
+    workspace: { table, decisions: draft.workspace?.decisions ?? {} },
+  });
+  const matchingReport =
+    shadowReport?.payload === JSON.stringify(payload)
+      ? shadowReport.id
+      : undefined;
+  const working = pending || !!batch || remapBusy;
   useEffect(() => {
     onWorkingChange?.(working);
     return () => onWorkingChange?.(false);
   }, [working, onWorkingChange]);
-  const unsaved = dirty || metricDirty || pending || !!batch;
+  const unsaved = dirty || metricDirty || working;
   useEffect(() => {
     onDirtyChange?.(unsaved);
     if (!unsaved) return;
@@ -242,7 +258,11 @@ export function KnowledgeEditor({
   }
 
   async function publish(saveOnly = false) {
-    if (metricDirty || pending || batch) return;
+    if (metricDirty || working) return;
+    if (!saveOnly && shadowReport && !matchingReport) {
+      setError("草稿已变化，请重新运行影子回归或解除旧报告关联。");
+      return;
+    }
     if (!saveOnly && issue) {
       setError(issue);
       return;
@@ -250,10 +270,6 @@ export function KnowledgeEditor({
     setPending(true);
     setError("");
     notify("");
-    const payload = knowledgePayload({
-      ...draft,
-      workspace: { table, decisions: draft.workspace?.decisions ?? {} },
-    });
     try {
       let stamp: string | undefined;
       if (!saveOnly && source.published) {
@@ -274,7 +290,13 @@ export function KnowledgeEditor({
       const next = await directoryApi<Knowledge>(
         path + (saveOnly ? "/draft" : "/knowledge"),
         "PUT",
-        stamp ? { ...payload, impact_stamp: stamp } : payload,
+        {
+          ...payload,
+          ...(!saveOnly && stamp ? { impact_stamp: stamp } : {}),
+          ...(!saveOnly && matchingReport
+            ? { shadow_report_id: matchingReport }
+            : {}),
+        },
       );
       setComparison("");
       remember({});
@@ -331,6 +353,11 @@ export function KnowledgeEditor({
           });
           if (JSON.stringify(draft.metrics) !== JSON.stringify(latest.metrics))
             changed.push("指标");
+          if (
+            JSON.stringify(draft.derived_dimensions) !==
+            JSON.stringify(latest.derived_dimensions)
+          )
+            changed.push("派生维度");
           if (
             JSON.stringify(draft.relations) !== JSON.stringify(latest.relations)
           )
@@ -454,7 +481,7 @@ export function KnowledgeEditor({
           停止分析，保留完成的建议
         </Button>
       )}
-      <fieldset disabled={pending || !!batch} className="min-w-0 space-y-4">
+      <fieldset disabled={working} className="min-w-0 space-y-4">
         <section aria-label="数据定义工作区" className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <nav aria-label="数据定义" className="flex flex-wrap gap-2">
@@ -482,7 +509,10 @@ export function KnowledgeEditor({
             </nav>
             {source.published && (
               <Link
-                href={withAdminScope(ADMIN_PAGES.roles, { app: app.id, source: source.id })}
+                href={withAdminScope(ADMIN_PAGES.roles, {
+                  app: app.id,
+                  source: source.id,
+                })}
                 className="text-sm underline underline-offset-4"
                 onNavigate={(event) => {
                   if (!canNavigateFromDraft()) event.preventDefault();
@@ -795,12 +825,17 @@ export function KnowledgeEditor({
               </Button>
             </div>
             {glossaryOpen && (
-              <section id="enterprise-glossary-panel" className="rounded-xl border p-4">
+              <section
+                id="enterprise-glossary-panel"
+                className="rounded-xl border p-4"
+              >
                 <GlossaryReference
                   key={table}
                   draft={draft}
                   table={table}
                   update={update}
+                  appId={app.id}
+                  sourceId={source.id}
                   disabled={working || metricDirty}
                 />
               </section>
@@ -856,20 +891,29 @@ export function KnowledgeEditor({
           />
         )}
         {tab === "metrics" && (
-          <MetricCenter
-            initialMetric={initialMetric}
-            draft={draft}
-            table={table}
-            update={update}
-            system={source.connection === "system-hr"}
-            dirty={metricDirty}
-            setDirty={setMetricDirty}
-            studioSource={
-              source.published && source.kind !== "web"
-                ? { app: app.id, source: source.id }
-                : undefined
-            }
-          />
+          <>
+            <MetricCenter
+              initialMetric={initialMetric}
+              draft={draft}
+              table={table}
+              update={update}
+              system={source.connection === "system-hr"}
+              dirty={metricDirty}
+              setDirty={setMetricDirty}
+              studioSource={
+                source.published && source.kind !== "web"
+                  ? { app: app.id, source: source.id }
+                  : undefined
+              }
+            />
+            {(source.kind === "api" || source.connection === "postgresql") && (
+              <DerivedDimensionEditor
+                draft={draft}
+                table={table}
+                update={(change) => update({ ...draft, ...change })}
+              />
+            )}
+          </>
         )}
         {tab === "check" && (
           <>
@@ -879,7 +923,58 @@ export function KnowledgeEditor({
               published={source.published}
               update={update}
             />
+            {source.kind === "database" &&
+              source.connection !== "system-hr" &&
+              source.published && (
+                <ShadowRegression
+                  key={path}
+                  path={path}
+                  payload={payload}
+                  disabled={metricDirty || !!issue || working}
+                  onAccept={(id, checked) => {
+                    setShadowReport({ id, payload: JSON.stringify(checked) });
+                    notify(
+                      "影子回归已关联到当前草稿。发布时会重新核验版本与授权。",
+                    );
+                  }}
+                />
+              )}
+            {source.kind === "database" &&
+              source.connection !== "system-hr" && (
+                <StructureRemap
+                  key={path + "/" + draft.revision}
+                  path={path}
+                  revision={draft.revision}
+                  disabled={dirty || metricDirty || pending || !!batch}
+                  onBusy={setRemapBusy}
+                  onApplied={(next) => {
+                    setDraft(next);
+                    setShadowReport(undefined);
+                    remember({});
+                    notify("重映射已写入草稿 · 版本 " + next.revision + "。");
+                    void refresh().catch(() =>
+                      toast.warning(
+                        "草稿已保存，列表刷新失败，请刷新页面核对。",
+                      ),
+                    );
+                  }}
+                />
+              )}
+            {source.kind === "database" &&
+              source.connection !== "system-hr" &&
+              (dirty || metricDirty) && (
+                <p className="text-muted-foreground text-sm">
+                  请保存当前草稿后再预览结构重映射。
+                </p>
+              )}
             <SourceLineage appId={app.id} sourceId={source.id} />
+            {source.published && source.connection !== "system-hr" && (
+              <ClosingPanel
+                path={path}
+                sourceRevision={source.revision}
+                kind={source.kind}
+              />
+            )}
           </>
         )}
       </fieldset>
@@ -892,6 +987,24 @@ export function KnowledgeEditor({
         {notice && (
           <p role="status" className="text-teal-700 dark:text-teal-300">
             {notice}
+          </p>
+        )}
+        {shadowReport && (
+          <p className="text-muted-foreground">
+            {matchingReport
+              ? "发布将核验已关联的影子回归。"
+              : "已关联的影子回归版本过期。"}
+            <Button
+              size="sm"
+              variant="link"
+              disabled={working}
+              onClick={() => {
+                setShadowReport(undefined);
+                notify("");
+              }}
+            >
+              解除关联
+            </Button>
           </p>
         )}
         {metricDirty && (
@@ -920,13 +1033,13 @@ export function KnowledgeEditor({
           </span>
           <Button
             variant="outline"
-            disabled={pending || metricDirty || !!batch}
+            disabled={working || metricDirty}
             onClick={() => void publish(true)}
           >
             保存草稿
           </Button>
           <Button
-            disabled={pending || metricDirty || !!batch}
+            disabled={working || metricDirty}
             onClick={() => void publish()}
           >
             确认并发布

@@ -175,11 +175,10 @@ function Desk({
   const [error, setError] = useState("");
   const [tab, setTab] = useState(() => {
     const params = new URLSearchParams(window.location.search);
-    return admin &&
-      (params.has("source") || administration) &&
-      "/" + encodeURIComponent(params.get("app") ?? "") === root
-      ? "资产管理"
-      : "执行技能";
+    if (!admin || "/" + encodeURIComponent(params.get("app") ?? "") !== root)
+      return "执行技能";
+    if (params.get("tab") === "reviews") return "审批与版本";
+    return params.has("source") || administration ? "资产管理" : "执行技能";
   });
   const [busy, setBusy] = useState(false);
   const [editor, setEditor] = useState(0);

@@ -15,7 +15,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/core/auth/AuthProvider";
 import { ADMIN_PAGES } from "@/core/auth/workspace-administration";
-import { withAdminScope } from "@/core/organization/admin-links";
+import {
+  scrollToLineageTarget,
+  withAdminScope,
+} from "@/core/organization/admin-links";
 import {
   useRoleSummary,
   useRoleResources,
@@ -176,7 +179,12 @@ export function RoleManagement() {
           .map((r) => {
             const count = r.account_count;
             return (
-              <section className="space-y-4 rounded-xl border p-5" key={r.id}>
+              <section
+                className="space-y-4 rounded-xl border p-5"
+                key={r.id}
+                id={"lineage-role-" + r.id}
+                ref={scrollToLineageTarget}
+              >
                 <div className="flex justify-between">
                   <div>
                     <p className="mb-1 text-xs font-medium text-teal-700 dark:text-teal-300">

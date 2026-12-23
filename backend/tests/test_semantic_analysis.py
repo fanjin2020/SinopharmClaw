@@ -13,11 +13,25 @@ hr_data = fixtures.hr_data
 
 
 def basic(name, field, operation="合计"):
-    return dict(name=name, table="personnel_records", field=field, operation=operation, time_key="ledger_period", unit="元")
+    return dict(
+        name=name,
+        table="personnel_records",
+        field=field,
+        operation=operation,
+        time_key="ledger_period",
+        unit="元",
+        aggregation={"time": "可加" if operation == "合计" else "重算", "organization": "可加" if operation == "合计" else "重算", "organization_basis": "测试数据按独占法人归属"},
+    )
 
 
 def definitions():
-    return [basic("营业额", "sales"), basic("成本额", "cost"), dict(name="毛利润", formula="营业额减去成本额", unit="元"), dict(name="毛利率", aliases="销售毛利占比", formula="毛利润除以营业额乘以100", unit="%")]
+    compound = {"time": "重算", "organization": "重算", "organization_basis": "按相同范围重算分子和分母"}
+    return [
+        basic("营业额", "sales"),
+        basic("成本额", "cost"),
+        dict(name="毛利润", formula="营业额减去成本额", unit="元", aggregation=compound),
+        dict(name="毛利率", aliases="销售毛利占比", formula="毛利润除以营业额乘以100", unit="%", aggregation=compound),
+    ]
 
 
 def test_decimal_graph_and_natural_formula():

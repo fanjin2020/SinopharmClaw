@@ -1,14 +1,15 @@
 """有效权限、变更审计和费用结算。仅挂载在管理后台的管理员会话路由下。"""
 
+from typing import Annotated
 from uuid import UUID
 
 import sqlalchemy as sa
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 from sqlalchemy.exc import IntegrityError
 
 from app.gateway.auth.repositories.sqlite import SQLiteUserRepository
 from app.gateway.deps import get_user_repository
-from app.gateway.organization import billing
+from app.gateway.organization import access_diagnosis, billing
 from app.gateway.organization.controls import audit, operator
 from app.gateway.organization.management import check_account, managed_companies, regional
 from app.gateway.routers.business_roles import _role_guard
@@ -108,6 +109,23 @@ async def effective(user_id: UUID, request: Request, repo: SQLiteUserRepository 
                     dict(app=name, metrics=metrics, source="直接与部门继承" if direct and inherited else "直接授权" if direct else "部门继承", roles=roles, agents=[cfg.get("display_name") or key for key, cfg in await db.execute(agents)])
                 )
         return dict(active=active, companies=companies if active else [], applications=items, partial=bool(manager))
+
+
+@router.get("/effective/{user_id}/diagnosis-options", dependencies=system)
+async def diagnosis_options(user_id: UUID, app: str = Query("", max_length=100), agent: str = Query("", max_length=100), repo: SQLiteUserRepository = Depends(get_user_repository)):
+    async with repo.session_factory() as db:
+        return await access_diagnosis.options(db, str(user_id), app, agent)
+
+
+@router.post("/effective/{user_id}/diagnosis", dependencies=system)
+async def diagnose(
+    user_id: UUID,
+    request: Request,
+    body: Annotated[access_diagnosis.MetricCheck | access_diagnosis.JointCheck | access_diagnosis.SkillCheck, Body(discriminator="kind")],
+    repo: SQLiteUserRepository = Depends(get_user_repository),
+):
+    async with repo.session_factory.begin() as db:
+        return await access_diagnosis.diagnose(db, str(request.state.user.id), str(user_id), body)
 
 
 @router.get("/operations/metrics", dependencies=system)

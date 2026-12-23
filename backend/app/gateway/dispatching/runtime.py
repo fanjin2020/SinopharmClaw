@@ -117,12 +117,16 @@ async def _joints(db, uid, aid, policy, questions):
     for item in live:
         rule = item["rule"]
         names = [rule["name"], *_aliases(rule)]
-        if not policy[0].intersection(rule["roles"]) or (questions and not any(n in q for q in questions for n in names)):
+        if not policy[0].intersection(rule["roles"]):
             continue
-        decision = await federation.choose(db, uid, aid, rule["name"], policy)
-        if isinstance(decision, tuple) and decision[1].rule.name == rule["name"]:
-            for name in names:
-                result[name] = [part["source_id"] for part in rule["parts"]]
+        checks = [q for q in questions if any(name in q for name in names)] if questions else [rule["name"]]
+        for phrase in checks:
+            # 保留实际提问中的月份和分组，必要的统计条件也是权限检查的一部分。
+            decision = await federation.choose(db, uid, aid, phrase, policy)
+            if isinstance(decision, tuple) and decision[1].rule.name == rule["name"]:
+                for name in names:
+                    result[name] = [part["source_id"] for part in rule["parts"]]
+                break
     return result
 
 

@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 import sqlalchemy as sa
 from starlette.concurrency import run_in_threadpool
 
-from app.gateway.applications import database_access
+from app.gateway.applications import database_access, query_budget
 from app.gateway.applications.connectors import independent
 from app.gateway.applications.contracts import EXTERNAL_DATABASES, business_schema
 from app.gateway.applications.targets import check_target
@@ -25,20 +25,29 @@ async def credential(row):
 @asynccontextmanager
 async def connection(row):
     cfg = row["config"]
-    if cfg["connection"] == "system-hr":
-        await database.check_database_sources(["system-hr"])
-        async with database.require_session_factory()() as db, db.begin():
-            yield await db.connection(), None
-        return
-    if cfg["connection"] in EXTERNAL_DATABASES:
-        context = await database_access.authorize(row["app_id"], cfg)
-        async with independent(cfg, row["name"], await credential(row), trusted_context=context) as handle:
-            yield handle
-        return
-    _, profile = await database.load_external_source(cfg["connection"])
-    check_target(row["app_id"], dict(host=profile.host, port=profile.port, tls=profile.tls))
-    async with database.external_read_connection(profile) as conn:
-        yield conn, profile.db_schema
+    name = cfg["connection"]
+    profile = None
+    source = None
+    if name not in EXTERNAL_DATABASES and name != "system-hr":
+        _, profile = await database.load_external_source(name)
+        check_target(row["app_id"], dict(host=profile.host, port=profile.port, tls=profile.tls))
+        source = query_budget.source_key({"config": {"host": profile.host, "port": profile.port}})
+    async with query_budget.budget.admit(row, "sql.read", source=source) as lease:
+        if name == "system-hr":
+            await database.check_database_sources(["system-hr"])
+            async with database.require_session_factory()() as db, db.begin():
+                conn = await db.connection()
+                lease.connected()
+                yield conn, None
+        elif profile is not None:
+            async with database.external_read_connection(profile) as conn:
+                lease.connected()
+                yield conn, profile.db_schema
+        else:
+            context = await database_access.authorize(row["app_id"], cfg)
+            async with independent(cfg, row["name"], await credential(row), trusted_context=context) as handle:
+                lease.connected()
+                yield handle
 
 
 def _key_metadata(inspector, name, schema):
@@ -95,7 +104,24 @@ def _scan(conn, names, schema, previous, system):
             label = PERSONNEL_FIELD_LABELS.get(key, key) if system and name == "personnel_records" else key
             f = dict(type=dtype, numeric=isinstance(c["type"], (sa.Integer, sa.Numeric, sa.Float)), unique=key in unique, label=(c.get("comment") or label)[:100], aliases="", enabled=False)
             if prev.get("type") == dtype:
-                f.update({k: prev[k] for k in ("label", "aliases", "enabled", "definition", "unit", "owner", "sensitive", "minimum", "calculation", "time_key", "grain", "example") if k in prev})
+                retained = (
+                    "label",
+                    "aliases",
+                    "enabled",
+                    "definition",
+                    "unit",
+                    "owner",
+                    "sensitive",
+                    "minimum",
+                    "breakdown",
+                    "calculation",
+                    "time_key",
+                    "grain",
+                    "example",
+                    "glossary_ref",
+                    "glossary_rules",
+                )
+                f.update({key: prev[key] for key in retained if key in prev})
             fields[key] = f
         suggested = next((k for k in ("company_unit_id", "company_code", "company_id", "org_code") if k in fields), "")
         if system and name == "organization_units":
@@ -140,7 +166,7 @@ def _scan(conn, names, schema, previous, system):
         if _edges(edge) in route_names:
             edge["route"] = route_names[_edges(edge)]
     # 增量扫描保留人工指标与历史口径。依赖失效的版本只存在草稿中，重新审核时逐项拦截。
-    retained = {key: previous[key] for key in ("metrics", "editions", "saved_at") if key in previous}
+    retained = {key: previous[key] for key in ("metrics", "derived_dimensions", "editions", "saved_at") if key in previous}
     return dict(tables=tables, relations=rel, scanned_at=datetime.now(UTC).isoformat(), **retained)
 
 
@@ -284,6 +310,8 @@ def scope_path(tables, relations, start, route=""):
 def review(draft, body, *, publishing=True):
     from copy import deepcopy
 
+    from .contracts import GlossaryRef, GlossaryRules
+
     data = deepcopy(draft)
     tables = data["tables"]
     if set(tables) != set(body.tables):
@@ -315,6 +343,12 @@ def review(draft, body, *, publishing=True):
             item = change["fields"][col]
             if not isinstance(item, dict):
                 raise ValueError("字段配置错误")
+            for attr, model in (("glossary_ref", GlossaryRef), ("glossary_rules", GlossaryRules)):
+                if attr in item:
+                    if item[attr] is None:
+                        field.pop(attr, None)
+                    else:
+                        field[attr] = model.model_validate(item[attr]).model_dump()
             field.update(label=str(item.get("label", "")).strip()[:100], aliases=str(item.get("aliases", "")).strip()[:300], enabled=item.get("enabled") is True)
             for attr, limit in (("definition", 500), ("unit", 50), ("owner", 80), ("grain", 100), ("example", 200), ("time_key", 255)):
                 field[attr] = str(item.get(attr, "")).strip()[:limit]
@@ -323,6 +357,10 @@ def review(draft, body, *, publishing=True):
             if type(minimum) is not int or not 1 <= minimum <= 10000:
                 raise ValueError("最小样本数应为 1 至 10000 的整数")
             field["minimum"] = max(2 if field["sensitive"] else 1, minimum)
+            if item.get("breakdown") is True and field["enabled"] and field["minimum"] == 1:
+                field["breakdown"] = True
+            else:
+                field.pop("breakdown", None)
             calc = item.get("calculation", "自动")
             if calc not in ("自动", "记录数", "非空数", "去重数", "合计", "平均值", "分布", "最大值", "最小值") or field["time_key"] and field["time_key"] not in table["fields"]:
                 raise ValueError("请核对指标口径和时间字段")

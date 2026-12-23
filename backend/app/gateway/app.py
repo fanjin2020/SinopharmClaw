@@ -912,17 +912,20 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
                 set_subagent_batch_submitter(batch_service)
                 app.state.subagent_batches_available = True
 
+        from app.gateway.applications.closing import watch_probes
         from app.gateway.applications.service import watch_catalogs
         from app.gateway.dispatching.manager import watch as watch_dispatch
 
         trainer = asyncio.create_task(watch_dispatch(), name="dispatch-training")
         monitor = asyncio.create_task(watch_catalogs(), name="application-catalogs")
+        closing_monitor = asyncio.create_task(watch_probes(), name="application-closing")
         try:
             yield
         finally:
             monitor.cancel()
             trainer.cancel()
-            await asyncio.gather(monitor, trainer, return_exceptions=True)
+            closing_monitor.cancel()
+            await asyncio.gather(monitor, trainer, closing_monitor, return_exceptions=True)
 
             # 启动上下文异常退出时也需释放已创建的服务和后台任务。
             await _shutdown_startup_trash_sweep(app)
@@ -1292,19 +1295,29 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
     app.include_router(skill_studio.router)
     app.include_router(applications.router)
     from app.gateway.routers import (
+        application_breakdowns,
+        application_closing,
         application_dictionary,
         application_glossary,
+        application_health,
         application_intelligence,
+        application_joint_preview,
         application_lineage,
         application_mapping,
         application_metric_preview,
+        application_reviews,
     )
 
+    app.include_router(application_breakdowns.router)
+    app.include_router(application_closing.router)
     app.include_router(application_dictionary.router)
     app.include_router(application_glossary.router)
+    app.include_router(application_health.router)
+    app.include_router(application_joint_preview.router)
     app.include_router(application_lineage.router)
     app.include_router(application_mapping.router)
     app.include_router(application_metric_preview.router)
+    app.include_router(application_reviews.router)
     app.include_router(application_intelligence.router)
     app.include_router(application_intelligence.personal)
     from app.gateway.routers import intelligent_dispatch

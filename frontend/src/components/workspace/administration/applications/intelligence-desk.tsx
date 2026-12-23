@@ -108,7 +108,7 @@ function DeskView({ aid, tab }: View) {
             busy={busy}
           />
         ) : (
-          <JointEditor catalog={state.catalog} run={run} busy={busy} />
+          <JointEditor base={base} catalog={state.catalog} run={run} busy={busy} />
         )
       ) : (
         !error && <p role="status">正在读取应用配置…</p>

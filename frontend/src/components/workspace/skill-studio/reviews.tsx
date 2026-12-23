@@ -3,7 +3,10 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ADMIN_PAGES } from "@/core/auth/workspace-administration";
-import { withAdminScope } from "@/core/organization/admin-links";
+import {
+  scrollToLineageTarget,
+  withAdminScope,
+} from "@/core/organization/admin-links";
 
 import { api, type Context, type Review } from "./api";
 import { field, panel } from "./fields";
@@ -77,7 +80,11 @@ function Card({
       setPublished(action === "publish");
     });
   return (
-    <article className={panel}>
+    <article
+      className={panel}
+      id={"lineage-review-" + item.id}
+      ref={scrollToLineageTarget}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <b>
           {item.body.title} · V{item.revision}

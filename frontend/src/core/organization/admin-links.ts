@@ -72,3 +72,15 @@ export function applicationLink(
     view: view === "overview" ? undefined : view,
   });
 }
+
+// 管理页异步加载目录后才会挂载链接指向的对象。
+export function scrollToLineageTarget(element: HTMLElement | null) {
+  if (
+    element &&
+    window.location.hash === "#" + encodeURIComponent(element.id)
+  ) {
+    window.requestAnimationFrame(() =>
+      element.scrollIntoView({ block: "nearest" }),
+    );
+  }
+}

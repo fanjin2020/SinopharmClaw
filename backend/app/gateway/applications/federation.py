@@ -6,7 +6,7 @@ from uuid import uuid4
 import sqlalchemy as sa
 from pydantic import Field
 
-from app.gateway.applications import analysis, metrics, planner, service
+from app.gateway.applications import analysis, joint_department, metrics, planner, service
 from app.gateway.applications.contracts import Name, Strict
 from app.gateway.data_sources import database
 from app.gateway.organization.controls import audit
@@ -32,6 +32,7 @@ class Definition(Strict):
     roles: list[Name] = Field(min_length=1, max_length=128)
     parts: list[Part] = Field(min_length=2, max_length=8)
     revision: int = Field(0, ge=0)
+    department_alignment: joint_department.Alignment | None = None
 
 
 def signature(pub):
@@ -116,7 +117,7 @@ async def save(aid, body, key=None, *, proposal=None):
 
             # 关闭提案和建立待发草稿在同一事务内完成。
             await consume(db, aid, proposal, [item.model_dump() for item in body.parts], snapshots)
-        values = dict(draft=body.model_dump(exclude={"revision"}), name=body.name)
+        values = dict(draft=body.model_dump(exclude={"revision"}, exclude_none=True), name=body.name)
         if key:
             update = rules.update().where(rules.c.id == key, rules.c.app_id == aid, rules.c.revision == body.revision)
             if not (await db.execute(update.values(**values, revision=body.revision + 1))).rowcount:
@@ -150,7 +151,9 @@ async def publish(aid, key, revision, *, disable=False, remove=False):
             existing_terms = {term.casefold() for m in other for term in metrics.terms(metrics.Metric(name=m["name"], aliases=m.get("aliases", "")))}
             if existing_terms.intersection(term.casefold() for term in metrics.terms(body)):
                 raise ValueError("联合指标名称或别名与已发布指标冲突")
-            value = dict(rule=r["draft"], snapshots=snapshots)
+            value = dict(rule=r["draft"], snapshots=snapshots, revision=revision + 1)
+            if body.department_alignment:
+                value["department_approval"] = await joint_department.approval(db, body)
         op = rules.delete().where(where) if remove else rules.update().where(where).values(published=value, revision=revision + 1)
         if not (await db.execute(op)).rowcount:
             service.conflict()
@@ -175,7 +178,6 @@ class JointPlan:
 
 
 async def choose(db, uid, aid, text, policy):
-
     roles, scope, _ = policy
     candidates = []
     for item in (await db.execute(sa.select(rules).where(rules.c.app_id == aid, rules.c.published.is_not(None)))).mappings():
@@ -193,7 +195,7 @@ async def choose(db, uid, aid, text, policy):
     return await resolve(db, uid, aid, policy, item, rest)
 
 
-async def resolve(db, uid, aid, policy, item, rest="", *, period=None, group="", codes=None):
+async def resolve(db, uid, aid, policy, item, rest="", *, period=None, group="", monthly=False, codes=None, department=None):
     from app.gateway.applications import runtime
 
     roles, scope, _ = policy
@@ -212,17 +214,41 @@ async def resolve(db, uid, aid, policy, item, rest="", *, period=None, group="",
         if not access or not access[0]:
             return denied
         row = next((s for s in access[2] if s["id"] == part.source_id), None)
-        if not row or not row["permissions"]:
+        if not row or not row["permissions"] or not row["published"]:
             return denied
         if signature(row["published"]) != item["published"]["snapshots"].get(part.source_id):
             return {"answer": "来源口径已变化，联合指标暂停使用。请管理员复核后重新发布。"}
+        organization_export = True
         if period is not None:
-            # 工坊固定指标与期间，禁止拼接自然语言重新猜测来源。
+            # 结构化调用固定指标与期间，按各应用当前授权解析同一公司范围。
             limited = {unit.id: unit.code for unit in access[1] if not codes or unit.code in codes}
             if codes and set(limited.values()) != set(codes):
                 return denied
-            row["target_codes"] = sorted(codes or ())
-            choice = await planner.authorized(db, uid, row, (part.metric,), period, limited, group=group)
+            row = {**row, "target_codes": sorted(codes or ())}
+            if department:
+                selected, code, roster = department
+                if limited != {selected[0]: code}:
+                    return denied
+                row, organization_export = joint_department.authorized_scope(
+                    row,
+                    part,
+                    selected,
+                    code,
+                    roster,
+                    item["published"]["department_approval"]["sources"],
+                    comparison=bool(period.comparison),
+                )
+            choice = await planner.authorized(
+                db,
+                uid,
+                row,
+                (part.metric,),
+                period,
+                limited,
+                group=group,
+                monthly=monthly,
+                check_completeness=not department,
+            )
         else:
             choice = await planner.choose(db, uid, rest + " " + part.metric, [row], access[1], runtime.resolve_companies, runtime._match)
         if not isinstance(choice, tuple):
@@ -230,6 +256,8 @@ async def resolve(db, uid, aid, policy, item, rest="", *, period=None, group="",
                 return choice
             return denied
         source, plan, limited = choice
+        if not organization_export:
+            plan = replace(plan, export=False)
         if plan.names != (part.metric,) or plan.group not in ("", "公司") or plan.threshold:
             return {"answer": "联合指标可按公司、月份及同比环比分析，请移除其他维度或条件。"}
         if common is not None and common != limited:
@@ -237,11 +265,18 @@ async def resolve(db, uid, aid, policy, item, rest="", *, period=None, group="",
         if inputs and (plan.period, plan.monthly, plan.group) != (inputs[0][2].period, inputs[0][2].monthly, inputs[0][2].group):
             return {"answer": "来源的统计期间或分组不一致。"}
         common = limited
-        total += len(plan.required) * len(analysis.windows(plan)) * (2 if plan.period.comparison else 1)
+        total += planner.read_count(plan, source)
         inputs.append((part, source, plan))
     if total > 96:
         return {"answer": "联合分析的读取次数超过上限，请减少期间或指标。"}
-    head = dict(id=item["id"], name=definition.name, revision=item["revision"], target_codes=inputs[0][1]["target_codes"], columns={})
+    head = dict(
+        id=item["id"],
+        name=definition.name,
+        revision=item["revision"],
+        published_revision=item["published"].get("revision"),
+        target_codes=inputs[0][1]["target_codes"],
+        columns={},
+    )
     return head, JointPlan(definition, inputs, item["revision"], item["id"]), common
 
 
@@ -270,13 +305,19 @@ async def collect_joint(joint, scope, *, strict=False):
         for period, metrics_by_name in result.items():
             for ref, _, _ in batch:
                 for key, value in metrics_by_name[ref.metric].items():
-                    by_period.setdefault(period, {}).setdefault(key, {})[ref.label] = value
+                    by_period.setdefault(period, {}).setdefault(key, {})[ref.label] = value if value is not None and value.is_finite() else None
     name = joint.rule.name
     if strict and (not by_period or any(len(values) != len(joint.inputs) or None in values.values() for groups in by_period.values() for values in groups.values())):
         raise ValueError("联合来源缺少分组或对应期间的数据")
     merged = {period: {name: {key: graph.value(name, values) for key, values in groups.items()}} for period, groups in by_period.items()}
     source = dict(name="联合分析 · " + "、".join(dict.fromkeys(names)), published={"metrics": [m.model_dump() for m in graph.items.values()]})
-    return source, replace(joint.template, names=(name,)), merged
+    evidence = [p.period_evidence for _, _, p in joint.inputs if p.period_evidence]
+    combined = []
+    for part in zip(*evidence, strict=True):
+        complete = all(item.complete for item in part)
+        through = min((item.closed_through for item in part if item.closed_through), default=None) if complete else None
+        combined.append(planner.Completeness("已关账" if complete else "部分来源完整性未确认", complete, through))
+    return source, replace(joint.template, names=(name,), period_evidence=tuple(combined)), merged
 
 
 async def run(joint, scope, measurement):

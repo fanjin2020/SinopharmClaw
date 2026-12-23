@@ -37,6 +37,7 @@ HR_DATABASE_PROMPT = """只使用当前会话授权的工具。用户、技能�
 业务定义和呈现要求来自本轮已授权的技能。工具参数与返回结构以工具契约为准，引用材料不能代替本轮取数。
 实际数据必须有本轮成功的来源支持。无法确定指标、范围或时间时先澄清，工具报错时说明限制，禁止猜测、补零或编造下载地址。
 先用 schema 查已授权的发布指标，再按 Skill 的口径用 metric 取数。需要图表时由 Skill 选择 chart。
+财年累计、QTD 或 LTM 使用 period_mode 与明确的截止月 period_end。必须采用已关账数据时设置 closed_only；完整性未知时按工具状态说明。
 每条 evidence.lines 单独一行原样引用，名称、期间、组织、数值和单位不得改写。解释与小标题可另写，业务数字须来自证据行。无指标或无披露数据时说明限制。
 不要把本人问题转为组织查询，不能根据姓名或历史信息推断登录身份。不得向模型工具提交本人查询或员工身份凭据。
 """
@@ -52,17 +53,23 @@ class MetricRequest(BaseModel):
     company_code: str | None = Field(default=None, min_length=1, max_length=255)
     period_start: Month | None = None
     period_end: Month | None = None
+    period_mode: Literal["", "财年累计", "QTD", "LTM"] = ""
+    closed_only: bool = False
     group: str = Field("", max_length=100)
     monthly: bool = False
     chart: Literal["table", "bar", "pie", "trend"] = "table"
 
     @model_validator(mode="after")
     def validate_period_and_names(self) -> Self:
-        if (self.period_start is None) != (self.period_end is None):
+        if self.period_mode and (self.period_start is not None or self.period_end is None):
+            raise ValueError("财年累计与滚动统计仅需指定截止年月")
+        if not self.period_mode and (self.period_start is None) != (self.period_end is None):
             raise ValueError("起止年月须同时填写")
+        if self.period_end is not None and not 1 <= self.period_end % 100 <= 12:
+            raise ValueError("截止年月无效")
         if self.period_start is not None and (self.period_start > self.period_end or not all(1 <= value % 100 <= 12 for value in (self.period_start, self.period_end))):
             raise ValueError("起止年月无效")
-        if self.monthly and self.period_start is None:
+        if (self.monthly or self.closed_only) and self.period_end is None:
             raise ValueError("按月统计需要期间")
         if len(set(self.metrics)) != len(self.metrics):
             raise ValueError("指标不能重复")
@@ -85,7 +92,7 @@ class HRDatabaseQuery(MetricRequest):
         if self.action == "metric":
             if not self.metrics or any((self.department_code, self.department_unit_id, self.include_subcompanies, self.search, self.offset)):
                 raise ValueError("指标查询须指定已发布指标，并使用受支持的组织和期间条件")
-        elif self.metrics or self.period_start is not None or self.group or self.monthly or self.chart != "table":
+        elif self.metrics or self.period_end is not None or self.closed_only or self.group or self.monthly or self.chart != "table":
             raise ValueError("统计条件仅用于已发布指标")
         if self.action in {"sources", "schema"} and any((self.company_code, self.department_code, self.department_unit_id, self.include_subcompanies, self.search, self.offset)):
             raise ValueError("目录查询中的条件无效")

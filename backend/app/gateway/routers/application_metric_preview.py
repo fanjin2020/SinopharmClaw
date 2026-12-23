@@ -24,14 +24,19 @@ class Preview(BaseModel):
     model_config = ConfigDict(extra="forbid")
     metric: str = Field(min_length=1, max_length=100)
     company_code: str | None = Field(default=None, max_length=255)
-    start: int = Field(ge=190001, le=219912)
+    start: int | None = Field(None, ge=190001, le=219912)
     end: int = Field(ge=190001, le=219912)
-    mode: Literal["普通", "同比", "环比", "财年累计"] = "普通"
+    mode: Literal["普通", "同比", "环比", "财年累计", "QTD", "LTM"] = "普通"
+    closed_only: bool = False
+    comparison: Literal["", "同比", "环比"] = ""
+    group: Literal["", "公司"] = ""
+    monthly: bool = False
 
 
 @router.get("")
 async def options(request: Request, aid: str, sid: str):
     uid = str(request.state.user.id)
+
     async def describe():
         try:
             return await metric_read.describe(uid, aid, sid)
@@ -49,18 +54,34 @@ async def options(request: Request, aid: str, sid: str):
 
 @router.post("")
 async def trial(request: Request, aid: str, sid: str, body: Preview):
-    if body.mode == "财年累计" and not 0 <= (body.end // 100 - body.start // 100) * 12 + body.end % 100 - body.start % 100 < 12:
+    if body.mode == "财年累计" and body.start is not None and not 0 <= (body.end // 100 - body.start // 100) * 12 + body.end % 100 - body.start % 100 < 12:
         raise HTTPException(422, "财年累计需明确财年起始月与截止月，且区间最多十二个月。")
+    mode = body.mode if body.mode in ("QTD", "LTM") or (body.mode == "财年累计" and body.start is None) else ""
+    if body.comparison and not mode:
+        raise HTTPException(422, "请通过期间口径选择同比或环比。")
     try:
-        query = MetricRequest(metrics=[body.metric], company_code=body.company_code, period_start=body.start, period_end=body.end)
+        query = MetricRequest(
+            metrics=[body.metric],
+            company_code=body.company_code,
+            period_start=body.start,
+            period_end=body.end,
+            period_mode=mode,
+            closed_only=body.closed_only,
+            group=body.group,
+            monthly=body.monthly,
+        )
     except ValidationError:
         raise HTTPException(422, "请核对指标和起止年月。") from None
 
     async def read():
         try:
             return await metric_read.read(
-                str(request.state.user.id), aid, query, source_id=sid,
-                comparison=body.mode if body.mode in ("同比", "环比") else "", preview=True,
+                str(request.state.user.id),
+                aid,
+                query,
+                source_id=sid,
+                comparison=body.mode if body.mode in ("同比", "环比") else body.comparison,
+                preview=True,
             )
         except PermissionError:
             raise HTTPException(403, "当前账号缺少查询该指标或组织范围的权限。") from None

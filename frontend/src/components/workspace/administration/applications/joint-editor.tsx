@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { scrollToLineageTarget } from "@/core/organization/admin-links";
 
 import {
   selectStyle,
@@ -11,6 +12,8 @@ import {
   type Rule,
   type InputMetric,
 } from "./intelligence-types";
+import { JointDepartmentApproval } from "./joint-department-approval";
+import { PublishedJointPreview } from "./published-joint-preview";
 
 const part = (label: string): InputMetric => ({
   label,
@@ -27,7 +30,12 @@ const initial = (): Rule => ({
   parts: [part("A"), part("B")],
 });
 
-export function JointEditor({ catalog, run, busy }: DeskProps) {
+export function JointEditor({
+  base,
+  catalog,
+  run,
+  busy,
+}: DeskProps & { base: string }) {
   const [draft, set] = useState(initial);
   const [editing, edit] = useState<{ id: string; revision: number }>();
   const [proposal, setProposal] = useState("");
@@ -91,7 +99,12 @@ export function JointEditor({ catalog, run, busy }: DeskProps) {
         </section>
       )}
       {rules.map((r) => (
-        <article key={r.id} className="space-y-2 rounded-xl border p-3">
+        <article
+          key={r.id}
+          id={"lineage-joint-" + r.id}
+          ref={scrollToLineageTarget}
+          className="space-y-2 rounded-xl border p-3"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <strong>
               {r.draft.name} · v{r.revision}
@@ -147,7 +160,10 @@ export function JointEditor({ catalog, run, busy }: DeskProps) {
             >
               编辑草稿
             </Button>
-            {(!r.active || r.changed || r.stale) && (
+            {(!r.active ||
+              r.changed ||
+              r.stale ||
+              r.draft.department_alignment) && (
               <Button
                 size="sm"
                 disabled={busy || !!editing}
@@ -187,6 +203,12 @@ export function JointEditor({ catalog, run, busy }: DeskProps) {
               {r.active ? "停用" : "删除草稿"}
             </Button>
           </div>
+          {r.active && !r.stale && (
+            <PublishedJointPreview
+              key={r.id + "/" + r.revision}
+              path={base + "joint/" + encodeURIComponent(r.id)}
+            />
+          )}
         </article>
       ))}
       <form
@@ -342,6 +364,12 @@ export function JointEditor({ catalog, run, busy }: DeskProps) {
               onChange={(e) => set({ ...draft, formula: e.target.value })}
             />
           </label>
+          <JointDepartmentApproval
+            value={draft.department_alignment}
+            update={(department_alignment) =>
+              set({ ...draft, department_alignment })
+            }
+          />
           <div className="space-y-2">
             <h4>入口角色</h4>
             <p className="text-muted-foreground text-xs">
