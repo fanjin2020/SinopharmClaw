@@ -102,3 +102,27 @@
 | 口径、版本、运行编号、允许导出、金额或运行数 | 依事件类型出现，用于串起一次发布、导出或结算的审计证据                                 |
 
 **验收案例**　给测试账号分配一个部门节点，保存后用对象编号查询变更记录；从变更详情对照部门和账号，再由测试账号验证可见范围。之后撤销该授权，检查新请求、历史查看与文件下载都符合当前权限。排障材料可记录时间、运行编号和脱敏错误，避免直接附上完整员工信息、登录凭据或原始业务表。
+
+---
+
+## 运行策略、生产存储架构与运维全字段详解
+
+### 1. 运行限制与对话策略（`/workspace/admin/runtime`）
+
+系统已将「单轮运行上限」与「聊天历史引用轮数」合并至同一页面统一维护（原 `/workspace/admin/context` 仍保留兼容）：
+
+| 字段名称 | 系统标识 | 默认值与范围 | 含义与生效说明 |
+| --- | --- | --- | --- |
+| **单轮最大推理步数** | `run_max_steps` | 受全局上限约束 | 限制单次对话工具调用与推理循环次数，防止失控消耗 Token |
+| **单轮最大耗时** | `run_timeout_seconds` | 按全局策略配置 | 超时后安全中断并标记 `timeout`，保护网关与外库 |
+| **聊天历史引用轮数** | `chat_history_turns` | 留空自动 / `0~500` | 留空自动引用相关历史；填 `1~500` 限定最近 N 轮；填 `0` 关闭自动引用，下一轮生效 |
+
+### 2. 生产级持久化与分布式架构说明（PostgreSQL + Redis）
+
+系统全面支持单机与企业高可用两种部署模式：
+
+| 组件 | 单机默认模式 | 企业生产模式（当前线上已切换） | 关键配置项 |
+| --- | --- | --- | --- |
+| **应用主数据库** | SQLite：`.sinopharm/data/sinopharm.db`（自动平滑兼容旧 `.deer-flow/data/deerflow.db`） | **PostgreSQL 15+**（`AsyncPostgresStore` + 全量 78 个 Alembic 迁移） | `config.yaml` 中 `database.backend: postgres` 与 `database.postgres_url` |
+| **分布式缓存与限流** | 进程内内存 / SQL 表 | **Redis 6+（AOF 持久化）**，统一承载登录限流、分布式查询并发预算、已结账汇总缓存 | 环境变量 `SC_REDIS_URL`（同时兼容 `SC_CLOSING_CACHE_REDIS_URL` / `SC_QUERY_BUDGET_REDIS_URL` / `SC_LOGIN_THROTTLE_REDIS_URL`） |
+| **主库平滑迁移工具** | — | `backend/scripts/migrate_sqlite_to_postgres.py` | 自动执行 `alembic upgrade head`、外键安全批量导入、序列重置与 100% 逐表行数核验 |
