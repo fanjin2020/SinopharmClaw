@@ -200,16 +200,16 @@ export default async function HandbookPage({
           </Button>
         </form>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto grid max-w-7xl gap-6 px-4 py-5 sm:px-6 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-8 lg:py-7">
-          <aside className="lg:sticky lg:top-5 lg:max-h-[calc(100dvh-7rem)] lg:self-start lg:overflow-auto">
-            <div className="hidden rounded-xl border p-3 lg:block">
-              <HandbookSidebar
-                activeSlug={query ? undefined : chapter.slug}
-                outlines={sidebarOutlines}
-              />
-            </div>
-            <details className="rounded-xl border p-3 lg:hidden">
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <aside className="bg-muted/20 hidden w-72 shrink-0 overflow-y-auto border-r px-3 py-5 lg:block">
+          <HandbookSidebar
+            activeSlug={query ? undefined : chapter.slug}
+            outlines={sidebarOutlines}
+          />
+        </aside>
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+          <div className="mx-auto max-w-4xl px-4 py-5 sm:px-8 lg:py-7">
+            <details className="mb-5 rounded-xl border p-3 lg:hidden">
               <summary className="cursor-pointer text-sm font-medium">
                 全部章节与三级目录
               </summary>
@@ -220,13 +220,13 @@ export default async function HandbookPage({
                 />
               </div>
             </details>
-          </aside>
-          <div className="min-w-0 pb-10">
-            {query ? (
-              <ChapterSearch query={query} />
-            ) : (
-              <ChapterContent chapter={chapter} />
-            )}
+            <div className="min-w-0 pb-10">
+              {query ? (
+                <ChapterSearch query={query} />
+              ) : (
+                <ChapterContent chapter={chapter} />
+              )}
+            </div>
           </div>
         </div>
       </div>
