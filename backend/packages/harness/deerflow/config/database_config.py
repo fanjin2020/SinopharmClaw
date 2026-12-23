@@ -277,8 +277,16 @@ class DatabaseConfig(BaseModel):
 
     @property
     def sqlite_path(self) -> str:
-        """Unified SQLite file path shared by checkpointer and app."""
-        return os.path.join(self._resolved_sqlite_dir, "deerflow.db")
+        """Unified SQLite file path shared by checkpointer and app.
+
+        Defaults to ``sinopharm.db``; falls back to an existing legacy ``deerflow.db``
+        when ``sinopharm.db`` has not yet been created so upgrades preserve live data.
+        """
+        preferred = os.path.join(self._resolved_sqlite_dir, "sinopharm.db")
+        legacy = os.path.join(self._resolved_sqlite_dir, "deerflow.db")
+        if not os.path.exists(preferred) and os.path.exists(legacy):
+            return legacy
+        return preferred
 
     # 后相容别名
     @property

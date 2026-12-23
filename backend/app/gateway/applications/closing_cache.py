@@ -34,7 +34,7 @@ def _ttl_seconds() -> int:
 
 def _get_redis():
     global _redis_client, _redis_url_loaded
-    url = os.getenv("SC_CLOSING_CACHE_REDIS_URL", "").strip()
+    url = (os.getenv("SC_CLOSING_CACHE_REDIS_URL") or os.getenv("SC_REDIS_URL") or "").strip()
     if not url:
         return None
     if _redis_url_loaded == url:

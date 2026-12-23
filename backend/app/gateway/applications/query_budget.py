@@ -79,12 +79,86 @@ class Lease:
         self.phase = "execute"
 
 
+_redis_client = None
+_redis_url_loaded = None
+
+
+def _get_budget_redis():
+    global _redis_client, _redis_url_loaded
+    url = (os.getenv("SC_QUERY_BUDGET_REDIS_URL") or os.getenv("SC_REDIS_URL") or "").strip()
+    if not url:
+        return None
+    if _redis_url_loaded == url:
+        return _redis_client
+    _redis_url_loaded = url
+    try:
+        import redis  # type: ignore
+
+        _redis_client = redis.Redis.from_url(url, socket_connect_timeout=1.0, socket_timeout=1.0)
+    except Exception:
+        logger.warning("无法初始化查询预算 Redis 客户端，回退至单进程预算控制")
+        _redis_client = None
+    return _redis_client
+
+
+_ACQUIRE_LUA = """
+local total_key, app_key, src_key = KEYS[1], KEYS[2], KEYS[3]
+local total_lim, app_lim, src_lim, ttl = tonumber(ARGV[1]), tonumber(ARGV[2]), tonumber(ARGV[3]), tonumber(ARGV[4])
+local cur_t = tonumber(redis.call('GET', total_key) or '0')
+local cur_a = tonumber(redis.call('GET', app_key) or '0')
+local cur_s = tonumber(redis.call('GET', src_key) or '0')
+if cur_t >= total_lim or cur_a >= app_lim or cur_s >= src_lim then
+  return 0
+end
+redis.call('INCR', total_key); redis.call('EXPIRE', total_key, ttl)
+redis.call('INCR', app_key); redis.call('EXPIRE', app_key, ttl)
+redis.call('INCR', src_key); redis.call('EXPIRE', src_key, ttl)
+return 1
+"""
+
+_RELEASE_LUA = """
+for i = 1, #KEYS do
+  local v = tonumber(redis.call('DECR', KEYS[i]))
+  if v <= 0 then
+    redis.call('DEL', KEYS[i])
+  end
+end
+return 1
+"""
+
+
 class QueryBudget:
     def __init__(self):
         self._apps = Counter()
         self._sources = Counter()
         self._active = 0
         self._pending = []
+
+    def _redis_keys(self, item: Lease) -> tuple[str, str, str]:
+        src_digest = sha256(repr(item.source).encode()).hexdigest()[:16]
+        return ("sc:qbudget:total", f"sc:qbudget:app:{item.app}", f"sc:qbudget:src:{src_digest}")
+
+    def _redis_try_acquire(self, item: Lease) -> bool | None:
+        client = _get_budget_redis()
+        if client is None:
+            return None
+        try:
+            ttl = max(10, int(item.limits.execution_ms / 1000) + 15)
+            keys = self._redis_keys(item)
+            ok = client.eval(_ACQUIRE_LUA, 3, *keys, item.limits.total, item.limits.application, item.limits.source, ttl)
+            return bool(ok)
+        except Exception:
+            logger.debug("Redis 查询预算获取失败，回退至单进程预算")
+            return None
+
+    def _redis_release(self, item: Lease) -> None:
+        client = _get_budget_redis()
+        if client is None:
+            return
+        try:
+            client.eval(_RELEASE_LUA, 3, *self._redis_keys(item))
+        except Exception:
+            logger.debug("Redis 查询预算释放失败，依赖安全 TTL 自动回收")
 
     def _available(self, item):
         return self._active < item.limits.total and self._apps[item.app] < item.limits.application and self._sources[item.source] < item.limits.source
@@ -125,7 +199,14 @@ class QueryBudget:
         start = monotonic()
         phase = "queue"
         error = "none"
+        redis_acquired = False
         try:
+            redis_ok = self._redis_try_acquire(item)
+            if redis_ok is True:
+                redis_acquired = True
+            elif redis_ok is False:
+                error = "queue_full"
+                raise BudgetError("分布式查询预算已满，请稍后再试")
             if self._available(item):
                 self._grant(item)
             else:
@@ -154,6 +235,8 @@ class QueryBudget:
             error = "failed"
             raise
         finally:
+            if redis_acquired:
+                self._redis_release(item)
             if item.ready.done():
                 self._release(item)
             elif item in self._pending:

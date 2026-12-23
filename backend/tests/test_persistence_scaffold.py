@@ -28,7 +28,7 @@ class TestDatabaseConfig:
 
     def test_sqlite_paths_unified(self):
         c = DatabaseConfig(backend="sqlite", sqlite_dir="./mydata")
-        assert c.sqlite_path.endswith("deerflow.db")
+        assert c.sqlite_path.endswith("sinopharm.db")
         assert "mydata" in c.sqlite_path
         # 后相兼容的别名指向同一文件
         assert c.checkpointer_sqlite_path == c.sqlite_path
@@ -38,7 +38,7 @@ class TestDatabaseConfig:
         c = DatabaseConfig(backend="sqlite", sqlite_dir="./data")
         url = c.app_sqlalchemy_url
         assert url.startswith("sqlite+aiosqlite:///")
-        assert "deerflow.db" in url
+        assert "sinopharm.db" in url
 
     def test_app_sqlalchemy_url_postgres(self):
         c = DatabaseConfig(

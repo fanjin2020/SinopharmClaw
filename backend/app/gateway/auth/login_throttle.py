@@ -24,11 +24,12 @@ the first throttle call from the live config. Tests swap the store through
 from __future__ import annotations
 
 import logging
+import os
 import threading
 from typing import Any
 
 from deerflow.config.auth_config import LocalAuthConfig, resolve_login_throttle_storage
-from deerflow.persistence.login_throttle import LoginThrottleStore, MemoryLoginThrottleStore, SqlLoginThrottleStore
+from deerflow.persistence.login_throttle import LoginThrottleStore, MemoryLoginThrottleStore, RedisLoginThrottleStore, SqlLoginThrottleStore
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +38,14 @@ _install_lock = threading.Lock()
 
 
 def resolve_login_throttle_store(config: Any | None, *, session_factory: Any | None) -> LoginThrottleStore:
+    redis_url = (os.getenv("SC_LOGIN_THROTTLE_REDIS_URL") or os.getenv("SC_REDIS_URL") or "").strip()
+    if redis_url:
+        try:
+            store = RedisLoginThrottleStore(redis_url)
+            logger.info("Login throttle store resolved to distributed Redis backend.")
+            return store
+        except Exception:
+            logger.warning("无法初始化登录限流 Redis 存储，回退至数据库/内存存储。")
     """Build the store ``config`` asks for, given the (possibly absent) ORM session factory.
 
     ``auto`` never raises: with no database to share, or a configured database
