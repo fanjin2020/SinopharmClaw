@@ -57,6 +57,13 @@ def business_schema(name):
     return bool(name and name == name.strip() and len(name) <= 63 and name.lower() not in _INTERNAL and not name.lower().startswith(("pg_", "sys$", "apex_")))
 
 
+class SourceGovernance(Strict):
+    closing_cache_enabled: bool = False
+    shadow_regression_enabled: bool = False
+    query_max_concurrency: int | None = Field(None, ge=1, le=32)
+    query_execution_ms: int | None = Field(None, ge=1000, le=120_000)
+
+
 class Source(Strict):
     impact_stamp: str | None = Field(default=None, min_length=64, max_length=64)
     name: Name
@@ -65,6 +72,7 @@ class Source(Strict):
     keywords: Keys = []
     enabled: bool = True
     revision: int = 0
+    governance: SourceGovernance | None = None
     url: str = Field("", max_length=2000)
     secret: SecretStr | None = Field(None, max_length=2048)
     clear_secret: bool = False

@@ -29,10 +29,8 @@ import {
   REVIEW_PAGE_SIZE,
 } from "@/core/organization/knowledge-review";
 
-import { ClosingPanel } from "./closing-panel";
 import { DerivedDimensionEditor } from "./derived-dimension-editor";
 import { DictionaryExchange } from "./dictionary-exchange";
-import { ShadowRegression, StructureRemap } from "./draft-reviews";
 import { FieldReview } from "./field-review";
 import { GlossaryReference } from "./glossary-reference";
 import { describeImpact, type Impact } from "./impact";
@@ -41,7 +39,7 @@ import { MappingReview } from "./mapping-review";
 import { MetricCenter } from "./metric-center";
 import { RelationEditor } from "./relation-editor";
 import { RuleCheck } from "./rule-check";
-import { SourceLineage } from "./source-lineage";
+import { SourceGovernanceTab } from "./source-governance-tab";
 
 const style = "bg-background w-full min-w-0 rounded-md border p-2 text-sm";
 type Tab = DictionarySection;
@@ -221,6 +219,11 @@ export function KnowledgeEditor({
       tab: "check",
       title: "试算与版本",
       detail: issue ? "有待处理项" : "可进入试算",
+    },
+    {
+      tab: "governance",
+      title: "治理与运维",
+      detail: "关账探针、影子回归、结构映射、血缘与查询配额",
     },
   ];
 
@@ -916,66 +919,42 @@ export function KnowledgeEditor({
           </>
         )}
         {tab === "check" && (
-          <>
-            <RuleCheck
-              draft={draft}
-              path={path}
-              published={source.published}
-              update={update}
-            />
-            {source.kind === "database" &&
-              source.connection !== "system-hr" &&
-              source.published && (
-                <ShadowRegression
-                  key={path}
-                  path={path}
-                  payload={payload}
-                  disabled={metricDirty || !!issue || working}
-                  onAccept={(id, checked) => {
-                    setShadowReport({ id, payload: JSON.stringify(checked) });
-                    notify(
-                      "影子回归已关联到当前草稿。发布时会重新核验版本与授权。",
-                    );
-                  }}
-                />
-              )}
-            {source.kind === "database" &&
-              source.connection !== "system-hr" && (
-                <StructureRemap
-                  key={path + "/" + draft.revision}
-                  path={path}
-                  revision={draft.revision}
-                  disabled={dirty || metricDirty || pending || !!batch}
-                  onBusy={setRemapBusy}
-                  onApplied={(next) => {
-                    setDraft(next);
-                    setShadowReport(undefined);
-                    remember({});
-                    notify("重映射已写入草稿 · 版本 " + next.revision + "。");
-                    void refresh().catch(() =>
-                      toast.warning(
-                        "草稿已保存，列表刷新失败，请刷新页面核对。",
-                      ),
-                    );
-                  }}
-                />
-              )}
-            {source.kind === "database" &&
-              source.connection !== "system-hr" &&
-              (dirty || metricDirty) && (
-                <p className="text-muted-foreground text-sm">
-                  请保存当前草稿后再预览结构重映射。
-                </p>
-              )}
-            <SourceLineage appId={app.id} sourceId={source.id} />
-            {source.published && source.connection !== "system-hr" && (
-              <ClosingPanel
-                path={path}
-                sourceRevision={source.revision}
-                kind={source.kind}
-              />
-            )}
-          </>
+          <RuleCheck
+            draft={draft}
+            path={path}
+            published={source.published}
+            update={update}
+          />
+        )}
+        {tab === "governance" && (
+          <SourceGovernanceTab
+            appId={app.id}
+            source={source}
+            path={path}
+            revision={draft.revision}
+            payload={payload}
+            dirty={dirty}
+            metricDirty={metricDirty}
+            issue={issue}
+            working={working}
+            pending={pending}
+            batchActive={!!batch}
+            onAcceptShadow={(id, checked) => {
+              setShadowReport({ id, payload: JSON.stringify(checked) });
+              notify("影子回归已关联到当前草稿。发布时会重新核验版本与授权。");
+            }}
+            onRemapBusy={setRemapBusy}
+            onRemapApplied={(next) => {
+              setDraft(next);
+              setShadowReport(undefined);
+              remember({});
+              notify("重映射已写入草稿 · 版本 " + next.revision + "。");
+              void refresh().catch(() =>
+                toast.warning("草稿已保存，列表刷新失败，请刷新页面核对。"),
+              );
+            }}
+            refresh={refresh}
+          />
         )}
       </fieldset>
       <div className="bg-background sticky bottom-0 z-10 space-y-2 border-t py-3 text-sm break-words">

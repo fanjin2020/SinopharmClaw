@@ -19,10 +19,26 @@ type Shadow = {
   direction?: "up" | "down";
   reason?: string;
   metric?: string;
+  old_unit?: string;
+  new_unit?: string;
+  unit_normalized?: boolean;
   companies?: number;
   period?: string;
   snapshot_at?: string;
   expires_at?: string;
+};
+type BatchShadowItem = Shadow & { case_id: string; question: string };
+type BatchShadow = {
+  enabled: boolean;
+  summary: {
+    total: number;
+    equal: number;
+    changed: number;
+    missing: number;
+    incomparable: number;
+    denied: number;
+  };
+  items: BatchShadowItem[];
 };
 
 const shadowStatus = {
@@ -47,6 +63,10 @@ export function ShadowRegression({
   const [cases, setCases] = useState<CaseList>();
   const [selected, select] = useState("");
   const [report, setReport] = useState<{ result: Shadow; payload: Payload }>();
+  const [batchReport, setBatchReport] = useState<{
+    result: BatchShadow;
+    payload: Payload;
+  }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -69,6 +89,11 @@ export function ShadowRegression({
     report && JSON.stringify(report.payload) === JSON.stringify(payload)
       ? report.result
       : undefined;
+  const currentBatch =
+    batchReport &&
+    JSON.stringify(batchReport.payload) === JSON.stringify(payload)
+      ? batchReport.result
+      : undefined;
 
   async function compare() {
     setError("");
@@ -88,6 +113,36 @@ export function ShadowRegression({
     }
   }
 
+  async function compareAll() {
+    setError("");
+    setBatchReport(undefined);
+    setBusy(true);
+    try {
+      const result = await directoryApi<BatchShadow>(
+        path + "/shadow-regression/batch",
+        "POST",
+        { knowledge: payload },
+      );
+      setBatchReport({ result, payload });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "批量回归执行失败");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function acceptResult(item: Shadow) {
+    if (
+      !item.id ||
+      !item.expires_at ||
+      Date.now() >= Date.parse(item.expires_at)
+    ) {
+      setError("影子回归已过期，请重新执行。");
+      return;
+    }
+    onAccept(item.id, payload);
+  }
+
   return (
     <section
       className="space-y-2 rounded-lg border p-3 text-sm"
@@ -100,7 +155,9 @@ export function ShadowRegression({
         </p>
       )}
       {cases?.enabled === false && (
-        <p className="text-muted-foreground">此来源尚未登记为隔离试点。</p>
+        <p className="text-muted-foreground">
+          此来源尚未开启发布前影子回归，可在上方「来源治理开关与查询配额」中直接启用。
+        </p>
       )}
       {cases?.enabled && !cases.cases.length && (
         <p className="text-muted-foreground">
@@ -136,9 +193,19 @@ export function ShadowRegression({
           >
             运行影子回归
           </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={disabled || busy}
+            onClick={() => void compareAll()}
+          >
+            批量回归全部用例（{cases.cases.length}）
+          </Button>
         </div>
       )}
-      {report && !current && <p role="status">草稿已更改，请重新运行回归。</p>}
+      {(report && !current) || (batchReport && !currentBatch) ? (
+        <p role="status">草稿已更改，请重新运行回归。</p>
+      ) : null}
       {current && (
         <div className="space-y-1" role="status">
           <p>
@@ -149,6 +216,9 @@ export function ShadowRegression({
                 ? " · 下降"
                 : ""}
             {current.metric ? " · " + current.metric : ""}
+            {current.unit_normalized && current.old_unit && current.new_unit
+              ? ` · 单位已归一化（${current.old_unit} → ${current.new_unit}）`
+              : ""}
           </p>
           {current.reason && <p>{current.reason}</p>}
           {current.snapshot_at && (
@@ -163,21 +233,54 @@ export function ShadowRegression({
                 size="sm"
                 variant="outline"
                 disabled={disabled}
-                onClick={() => {
-                  if (
-                    !current.id ||
-                    !current.expires_at ||
-                    Date.now() >= Date.parse(current.expires_at)
-                  ) {
-                    setError("影子回归已过期，请重新执行。");
-                    return;
-                  }
-                  onAccept(current.id, payload);
-                }}
+                onClick={() => acceptResult(current)}
               >
                 关联至本次发布
               </Button>
             )}
+        </div>
+      )}
+      {currentBatch && (
+        <div className="space-y-2 rounded-md border p-2" role="status">
+          <p className="text-xs font-medium">
+            批量回归汇总：共 {currentBatch.summary.total} 条 · 一致{" "}
+            {currentBatch.summary.equal} · 变动 {currentBatch.summary.changed} ·
+            缺数 {currentBatch.summary.missing} · 不可比{" "}
+            {currentBatch.summary.incomparable} · 无权{" "}
+            {currentBatch.summary.denied}
+          </p>
+          <ul className="max-h-56 space-y-1 overflow-y-auto text-xs">
+            {currentBatch.items.map((item) => (
+              <li
+                key={item.case_id}
+                className="flex flex-wrap items-center justify-between gap-2 border-t pt-1"
+              >
+                <span className="min-w-0 flex-1 break-words">
+                  {item.question} · <strong>{shadowStatus[item.status]}</strong>
+                  {item.direction === "up"
+                    ? "（上升）"
+                    : item.direction === "down"
+                      ? "（下降）"
+                      : ""}
+                  {item.unit_normalized && item.old_unit && item.new_unit
+                    ? ` · 单位已归一化（${item.old_unit} → ${item.new_unit}）`
+                    : ""}
+                  {item.reason ? " · " + item.reason : ""}
+                </span>
+                {item.id &&
+                  (item.status === "equal" || item.status === "changed") && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={disabled}
+                      onClick={() => acceptResult(item)}
+                    >
+                      关联此结果
+                    </Button>
+                  )}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </section>

@@ -5,7 +5,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import Field
 
-from app.gateway.applications import shadow_regression, structure_remap
+from app.gateway.applications import service, shadow_regression, structure_remap
+from app.gateway.applications.contracts import SourceGovernance, Strict
 from app.gateway.routers.applications import _private, _run
 from app.gateway.routers.database_sources import require_database_source_admin
 from app.gateway.sensitive_input import SensitiveInputRoute
@@ -22,6 +23,16 @@ class Apply(structure_remap.Patch):
     impact_stamp: str = Field(min_length=64, max_length=64)
 
 
+class GovernanceUpdate(Strict):
+    revision: int = Field(ge=0)
+    governance: SourceGovernance
+
+
+@router.put("/governance")
+async def update_governance(request: Request, aid: str, sid: str, body: GovernanceUpdate):
+    return await _run(service.save_governance(str(request.state.user.id), aid, sid, body.revision, body.governance))
+
+
 @router.get("/shadow-cases")
 async def shadow_cases(request: Request, aid: str, sid: str):
     return await _run(shadow_regression.owned_cases(str(request.state.user.id), aid, sid))
@@ -30,6 +41,11 @@ async def shadow_cases(request: Request, aid: str, sid: str):
 @router.post("/shadow-regression")
 async def shadow(request: Request, aid: str, sid: str, body: shadow_regression.Check):
     return await _run(shadow_regression.run(str(request.state.user.id), aid, sid, body))
+
+
+@router.post("/shadow-regression/batch")
+async def shadow_batch(request: Request, aid: str, sid: str, body: shadow_regression.BatchCheck):
+    return await _run(shadow_regression.run_batch(str(request.state.user.id), aid, sid, body))
 
 
 @router.get("/remap")

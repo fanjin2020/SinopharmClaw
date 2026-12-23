@@ -1,8 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ADMIN_PAGES } from "@/core/auth/workspace-administration";
+import {
+  applicationLink,
+  withAdminScope,
+} from "@/core/organization/admin-links";
 import { directoryApi } from "@/core/organization/directory";
 
 type Rate = {
@@ -193,9 +199,11 @@ function Counts({
 }
 
 function HealthDetails({
+  aid,
   data,
   onOpen,
 }: {
+  aid: string;
   data: Scorecard;
   onOpen?: (target: Target) => void;
 }) {
@@ -229,13 +237,27 @@ function HealthDetails({
           {connections.items.length > 0 && (
             <ul className="space-y-1 text-xs">
               {connections.items.map((item) => (
-                <li className="break-words" key={item.source_id}>
-                  {item.source} · {states[item.status]}
-                  {item.checked_at && ` · ${time(item.checked_at)}`}
-                  {item.status === "stale" &&
-                    item.last_result &&
-                    ` · 上次${states[item.last_result]}`}
-                  {item.duration_ms !== null && ` · ${item.duration_ms} 毫秒`}
+                <li
+                  className="flex flex-wrap items-center justify-between gap-2 break-words"
+                  key={item.source_id}
+                >
+                  <span>
+                    {item.source} · {states[item.status]}
+                    {item.checked_at && ` · ${time(item.checked_at)}`}
+                    {item.status === "stale" &&
+                      item.last_result &&
+                      ` · 上次${states[item.last_result]}`}
+                    {item.duration_ms !== null && ` · ${item.duration_ms} 毫秒`}
+                  </span>
+                  {item.status !== "healthy" &&
+                    item.status !== "unsupported" && (
+                      <Link
+                        href={applicationLink("sources", { app: aid })}
+                        className="text-primary shrink-0 underline underline-offset-4"
+                      >
+                        去验证
+                      </Link>
+                    )}
                 </li>
               ))}
             </ul>
@@ -261,16 +283,28 @@ function HealthDetails({
               <ul className="mt-2 max-h-56 space-y-1 overflow-auto">
                 {fieldCheck.items.map((item) => (
                   <li
-                    className="break-words"
+                    className="flex flex-wrap items-center justify-between gap-2 break-words"
                     key={JSON.stringify([
                       item.source_id,
                       item.table,
                       item.field,
                     ])}
                   >
-                    {item.source} / {item.table} / {item.field} ·{" "}
-                    {item.category} · 待补{" "}
-                    {item.missing.map((key) => fields[key]).join("、")}
+                    <span>
+                      {item.source} / {item.table} / {item.field} ·{" "}
+                      {item.category} · 待补{" "}
+                      {item.missing.map((key) => fields[key]).join("、")}
+                    </span>
+                    <Link
+                      href={applicationLink("knowledge", {
+                        app: aid,
+                        source: item.source_id,
+                        section: "fields",
+                      })}
+                      className="text-primary shrink-0 underline underline-offset-4"
+                    >
+                      去补全
+                    </Link>
                   </li>
                 ))}
               </ul>
@@ -305,11 +339,35 @@ function HealthDetails({
               <ul className="mt-2 max-h-56 space-y-1 overflow-auto">
                 {authorization.items.map((item, index) => (
                   <li
-                    className="break-words"
+                    className="flex flex-wrap items-center justify-between gap-2 break-words"
                     key={JSON.stringify([item.source_id, item.metric, index])}
                   >
-                    {item.source} / {item.metric} ·{" "}
-                    {states[item.status] ?? item.status}
+                    <span>
+                      {item.source} / {item.metric} ·{" "}
+                      {states[item.status] ?? item.status}
+                    </span>
+                    <Link
+                      href={
+                        item.status === "invalid_metric" ||
+                        item.status === "stale_catalog"
+                          ? applicationLink("metrics", {
+                              app: aid,
+                              source: item.source_id,
+                              metric: item.metric,
+                              section: "metrics",
+                            })
+                          : withAdminScope(ADMIN_PAGES.roles, {
+                              app: aid,
+                              source: item.source_id,
+                            })
+                      }
+                      className="text-primary shrink-0 underline underline-offset-4"
+                    >
+                      {item.status === "invalid_metric" ||
+                      item.status === "stale_catalog"
+                        ? "去修复"
+                        : "去授权"}
+                    </Link>
                   </li>
                 ))}
               </ul>
@@ -428,7 +486,7 @@ function HealthView({
           {error}
         </p>
       )}
-      {snapshot && <HealthDetails data={snapshot} onOpen={onOpen} />}
+      {snapshot && <HealthDetails aid={aid} data={snapshot} onOpen={onOpen} />}
     </section>
   );
 }

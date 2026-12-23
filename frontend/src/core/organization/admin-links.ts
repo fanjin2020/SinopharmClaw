@@ -31,6 +31,7 @@ export const dictionarySections = [
   "relations",
   "metrics",
   "check",
+  "governance",
 ] as const;
 export type DictionarySection = (typeof dictionarySections)[number];
 

@@ -66,9 +66,13 @@ def _stable(value):
 
 async def token(db, actor, row, plan, scope):
     """调用方同一会话先重编译授权计划。任一状态缺失时跳过缓存。"""
+    if os.getenv("SC_CLOSING_CACHE_DISABLED") == "1":
+        return None
     source_id = row["id"]
     opted_in = os.getenv("SC_CLOSING_CACHE_SOURCE_IDS", "").split(",")
-    if not actor or source_id not in {item.strip() for item in opted_in if item.strip()} or not _eligible(row, plan, scope):
+    gov_enabled = bool((row.get("config") or {}).get("governance", {}).get("closing_cache_enabled"))
+    env_enabled = source_id in {item.strip() for item in opted_in if item.strip()}
+    if not actor or not (gov_enabled or env_enabled) or not _eligible(row, plan, scope):
         return None
     import sqlalchemy as sa
 

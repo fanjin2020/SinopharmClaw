@@ -7,6 +7,12 @@ export interface DatabaseTarget {
   enabled: boolean;
   blocked: boolean;
 }
+export interface SourceGovernance {
+  closing_cache_enabled: boolean;
+  shadow_regression_enabled: boolean;
+  query_max_concurrency?: number | null;
+  query_execution_ms?: number | null;
+}
 export interface Source {
   id: string;
   name: string;
@@ -18,6 +24,7 @@ export interface Source {
   has_secret: boolean;
   has_draft: boolean;
   published: boolean;
+  governance?: SourceGovernance;
   url?: string;
   host?: string;
   port?: number;

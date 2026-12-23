@@ -135,3 +135,68 @@ test("重映射预览互斥候选，再提交版本与影响摘要", async () =>
     impact_stamp: "snapshot",
   });
 });
+
+test("影子回归支持一键批量回归与同量纲单位归一化提示", async () => {
+  const api = rs.mocked(directoryApi);
+  api.mockResolvedValueOnce({
+    enabled: true,
+    cases: [
+      { id: "c1", question: "一月收入" },
+      { id: "c2", question: "二月收入" },
+    ],
+  });
+  api.mockResolvedValueOnce({
+    enabled: true,
+    summary: {
+      total: 2,
+      equal: 1,
+      changed: 0,
+      missing: 0,
+      incomparable: 1,
+      denied: 0,
+    },
+    items: [
+      {
+        case_id: "c1",
+        question: "一月收入",
+        id: "r1",
+        status: "equal",
+        metric: "收入",
+        old_unit: "元",
+        new_unit: "万元",
+        unit_normalized: true,
+        expires_at: "2099-01-01T00:00:00Z",
+      },
+      {
+        case_id: "c2",
+        question: "二月收入",
+        status: "incomparable",
+        reason: "跨量纲",
+      },
+    ],
+  });
+  const onAccept = rs.fn();
+  const payload = knowledgePayload({
+    tables: {},
+    relations: [],
+    revision: 3,
+    scanned_at: "2026-01-01",
+  });
+  render(
+    <ShadowRegression
+      path="source"
+      payload={payload}
+      disabled={false}
+      onAccept={onAccept}
+    />,
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "批量回归全部用例（2）" }),
+  );
+  expect(
+    await screen.findByText(/批量回归汇总：共 2 条 · 一致 1/),
+  ).toBeTruthy();
+  expect(screen.getByText(/单位已归一化（元 → 万元）/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "关联此结果" }));
+  expect(onAccept).toHaveBeenCalledWith("r1", payload);
+});

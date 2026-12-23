@@ -9,8 +9,9 @@ from uuid import UUID, uuid4
 
 import sqlalchemy as sa
 from fastapi import HTTPException
+from pydantic import Field
 
-from app.gateway.applications import analysis, lineage, metrics, planner, profile_policy, runtime, service
+from app.gateway.applications import analysis, lineage, metric_units, metrics, planner, profile_policy, runtime, service
 from app.gateway.applications.contracts import EXTERNAL_DATABASES, Knowledge, Strict
 from app.gateway.data_sources import database
 from app.gateway.organization import result_scope
@@ -28,11 +29,18 @@ class Check(Strict):
     case_id: UUID
 
 
+class BatchCheck(Strict):
+    knowledge: Knowledge
+    case_ids: list[UUID] | None = Field(default=None, max_length=50)
+
+
 def pilot(row):
     config = row["config"]
     allowed = os.getenv("SINOPHARM_SHADOW_PILOTS", "").split(",")
     key = f"{row['id']}:{profile_policy.generation_for(row)}"
-    return row["kind"] == "database" and not config.get("builtin_hr") and config.get("connection") in EXTERNAL_DATABASES and key in {item.strip() for item in allowed}
+    gov_enabled = bool((config.get("governance") or {}).get("shadow_regression_enabled"))
+    env_enabled = key in {item.strip() for item in allowed if item.strip()}
+    return row["kind"] == "database" and not config.get("builtin_hr") and config.get("connection") in EXTERNAL_DATABASES and (gov_enabled or env_enabled)
 
 
 async def owned_cases(uid, aid, sid):
@@ -60,7 +68,10 @@ def comparable(published, old, pending, new):
     draft_graph = metrics.Graph(pending["metrics"])
     name = old.names[0]
     operand = base_graph.items[old.required[0]]
-    return len(analysis.leaf_windows(operand, old.period)) == 1 and base_graph.items[name].unit == draft_graph.items[name].unit and read_basis(published, old) == read_basis(pending, new)
+    old_unit = base_graph.items[name].unit
+    new_unit = draft_graph.items[name].unit
+    unit_ok = old_unit == new_unit or (metric_units.kind(old_unit) is not None and metric_units.kind(old_unit) == metric_units.kind(new_unit))
+    return len(analysis.leaf_windows(operand, old.period)) == 1 and unit_ok and read_basis(published, old) == read_basis(pending, new)
 
 
 def outcome(before, after, tolerance):
@@ -156,9 +167,18 @@ async def run(uid, aid, sid, body):
         return {"status": "denied", "reason": "当前组织范围无法执行已批准的读取路径。"}
     values = {name: groups.get("") for name, groups in collected[(plan.period.start, plan.period.end)].items()}
     name = plan.names[0]
-    before = metrics.Graph(approved["published"]["metrics"]).value(name, values)
-    after = metrics.Graph(pending["metrics"]).value(name, values)
-    status, direction = outcome(before, after, tolerance)
+    base_graph = metrics.Graph(approved["published"]["metrics"])
+    draft_graph = metrics.Graph(pending["metrics"])
+    before = base_graph.value(name, values)
+    after = draft_graph.value(name, values)
+    old_unit = base_graph.items[name].unit
+    new_unit = draft_graph.items[name].unit
+    unit_normalized = False
+    compared_after = after
+    if old_unit != new_unit and after is not None:
+        compared_after = metric_units.convert(after, new_unit, old_unit)
+        unit_normalized = True
+    status, direction = outcome(before, compared_after, tolerance)
     report_id = str(uuid4())
     async with database.require_session_factory().begin() as db:
         replay = await prepare(db, uid, aid, sid, body.knowledge, case_id)
@@ -180,6 +200,7 @@ async def run(uid, aid, sid, body):
             period=plan.period.label,
             companies=len(scope),
             snapshot_at=at.isoformat(),
+            unit_normalized=unit_normalized,
         )
     return {
         "id": report_id,
@@ -187,12 +208,39 @@ async def run(uid, aid, sid, body):
         "direction": direction,
         "review": "pending",
         "metric": name,
+        "old_unit": old_unit,
+        "new_unit": new_unit,
+        "unit_normalized": unit_normalized,
         "period": plan.period.label,
         "companies": len(scope),
         "revision": body.knowledge.revision,
         "snapshot_at": at.isoformat(),
         "expires_at": (datetime.now(UTC) + EXPIRY).isoformat(),
     }
+
+
+async def run_batch(uid, aid, sid, body: BatchCheck):
+    listing = await owned_cases(uid, aid, sid)
+    if not listing["enabled"]:
+        return {
+            "enabled": False,
+            "summary": {"total": 0, "equal": 0, "changed": 0, "missing": 0, "incomparable": 0, "denied": 0},
+            "items": [],
+        }
+    target_cases = listing["cases"]
+    if body.case_ids is not None:
+        wanted = {str(cid) for cid in body.case_ids}
+        target_cases = [c for c in target_cases if str(c["id"]) in wanted]
+    target_cases = target_cases[:50]
+    items = []
+    counts = {"equal": 0, "changed": 0, "missing": 0, "incomparable": 0, "denied": 0}
+    for case in target_cases:
+        res = await run(uid, aid, sid, Check(knowledge=body.knowledge, case_id=UUID(str(case["id"]))))
+        st = res.get("status", "incomparable")
+        if st in counts:
+            counts[st] += 1
+        items.append({"case_id": str(case["id"]), "question": case["question"], **res})
+    return {"enabled": True, "summary": {"total": len(items), **counts}, "items": items}
 
 
 async def confirm(db, row, body, uid):

@@ -113,6 +113,14 @@ class QueryBudget:
     @asynccontextmanager
     async def admit(self, row, template, *, source=None, limits=None):
         limits = limits or _limits()
+        gov = (row.get("config") or {}).get("governance") or {}
+        if isinstance(gov, dict):
+            max_conc = gov.get("query_max_concurrency")
+            exec_ms = gov.get("query_execution_ms")
+            if isinstance(max_conc, int) and max_conc >= 1:
+                limits = Limits(limits.total, limits.application, min(max_conc, limits.total), limits.queue, limits.wait_ms, limits.execution_ms, limits.slow_ms)
+            if isinstance(exec_ms, int) and exec_ms >= 1000:
+                limits = Limits(limits.total, limits.application, limits.source, limits.queue, limits.wait_ms, min(exec_ms, 120_000), limits.slow_ms)
         item = Lease(row.get("app_id", ""), source or source_key(row), limits, asyncio.get_running_loop().create_future())
         start = monotonic()
         phase = "queue"

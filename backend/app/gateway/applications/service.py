@@ -11,7 +11,7 @@ from fastapi import HTTPException
 from starlette.concurrency import run_in_threadpool
 
 from app.gateway.applications import api_catalog, catalog, database_access, database_browser, impact, learning, lineage, metrics
-from app.gateway.applications.contracts import EXTERNAL_DATABASES, Application, Knowledge, Metric, Source
+from app.gateway.applications.contracts import EXTERNAL_DATABASES, Application, Knowledge, Metric, Source, SourceGovernance
 from app.gateway.data_sources import database
 from app.gateway.organization.controls import advance_many, audit
 from deerflow.config.credentials_key import get_credentials_cipher
@@ -223,8 +223,13 @@ async def save_source(aid, body: Source, sid=None):
         values = dict(kind=body.kind, config=config, name=body.name, secret=secret, enabled=body.enabled)
         if token and body.clear_secret:
             raise ValueError("不能同时填写新凭据并清除凭据")
+        if config.get("governance") is None:
+            if previous.get("governance"):
+                config["governance"] = previous["governance"]
+            else:
+                config.pop("governance", None)
         if sid:
-            changed = any(previous.get(k) != config.get(k) for k in set(config) | set(previous) if k not in {"role_ids", "keywords"})
+            changed = any(previous.get(k) != config.get(k) for k in set(config) | set(previous) if k not in {"role_ids", "keywords", "governance"})
             if body.kind == "api" and token and not old["secret"]:
                 changed = True
             if token and not changed and old["secret"]:
@@ -256,6 +261,23 @@ async def save_source(aid, body: Source, sid=None):
             await db.execute(app_sources.insert().values(id=key, app_id=aid, **values))
         await audit(db, "维护数据源", key, 应用=aid, 类型=body.kind, 轮换凭据=bool(token), 启用=body.enabled)
     return {"id": key}
+
+
+async def save_governance(uid, aid, sid, revision: int, governance: SourceGovernance):
+    async with database.require_session_factory()() as db, db.begin():
+        row = await source_row(db, aid, sid)
+        if row["revision"] != revision:
+            conflict()
+        cfg = dict(row["config"])
+        if governance.closing_cache_enabled and (row["kind"] != "database" or cfg.get("connection") != "postgresql"):
+            raise ValueError("已结账缓存目前仅支持外部 PostgreSQL 数据库来源")
+        if governance.shadow_regression_enabled and (row["kind"] != "database" or cfg.get("builtin_hr") or cfg.get("connection") not in EXTERNAL_DATABASES):
+            raise ValueError("发布前影子回归仅支持外部数据库来源")
+        gov = governance.model_dump()
+        cfg["governance"] = gov
+        await _update(db, aid, sid, revision, config=cfg)
+        await audit(db, "更新来源治理配置", sid, actor_id=uid, 应用=aid, **gov)
+    return {"id": sid, "revision": revision + 1, "governance": gov}
 
 
 async def browse_database(aid, sid, requested=None):
