@@ -235,15 +235,31 @@ function Preview({
               ))}
             </ol>
           )}
-          {result.candidates.map((c) => (
+          {result.candidates.length >= 2 && (() => {
+            const top1 = result.candidates[0]!;
+            const top2 = result.candidates[1]!;
+            const gap = top1.score - top2.score;
+            return (
+              <p className="text-muted-foreground text-xs">
+                归因对比：首选「{top1.name}」领先次优「{top2.name}」{" "}
+                <strong>{(gap * 100).toFixed(1)}%</strong>
+                {gap < 0.08 ? "（分差较小，易触发澄清或受上下文影响）" : "（区分度清晰）"}
+              </p>
+            );
+          })()}
+          {result.candidates.map((c, idx) => (
             <div
               key={c.id}
               className="grid grid-cols-[minmax(5rem,1fr)_2fr_3rem] items-center gap-3"
             >
-              <span className="truncate">{c.name}</span>
+              <span className={"truncate " + (idx === 0 ? "font-medium" : "")}>
+                {c.name}
+              </span>
               <div className="bg-muted h-2 overflow-hidden rounded-full">
                 <div
-                  className="h-full bg-teal-600"
+                  className={
+                    "h-full " + (idx === 0 ? "bg-teal-600" : "bg-teal-600/45")
+                  }
                   style={{ width: percent(c.score) }}
                 />
               </div>
@@ -279,7 +295,22 @@ function BatchPreview({
   const [rows, setRows] = useState<
     { question: string; base: Trial; candidate?: Trial }[]
   >([]);
+  const [onlyIssues, setOnlyIssues] = useState(false);
   const [error, setError] = useState("");
+
+  function loadSampleQuestions() {
+    const generated: string[] = [];
+    for (const agent of state.agents) {
+      const skillNames = Object.keys(agent.skills);
+      if (skillNames.length) {
+        generated.push(`用${agent.name}查一下上月${skillNames[0]}`);
+      } else {
+        generated.push(`让${agent.name}帮我分析本月情况`);
+      }
+      if (generated.length >= 10) break;
+    }
+    if (generated.length) setLines(generated.join("\n"));
+  }
 
   async function runBatch() {
     const questions = lines
@@ -364,6 +395,18 @@ function BatchPreview({
             >
               {running ? "批量匹配中…" : "运行批量对比"}
             </Button>
+            {state.agents.length > 0 && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="w-full"
+                disabled={running}
+                onClick={loadSampleQuestions}
+              >
+                载入当前能力演练题
+              </Button>
+            )}
           </div>
         </div>
         {error && (
@@ -373,10 +416,20 @@ function BatchPreview({
         )}
         {rows.length > 0 && (
           <div className="space-y-2" role="status">
-            <p className="text-xs font-medium">
-              共测试 {rows.length} 句 · 需澄清 {clarifyCount} 句
-              {compareModel ? ` · 模型差异 ${diffCount} 句` : ""}
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <p className="font-medium">
+                共测试 {rows.length} 句 · 需澄清 {clarifyCount} 句
+                {compareModel ? ` · 模型差异 ${diffCount} 句` : ""}
+              </p>
+              <label className="flex items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={onlyIssues}
+                  onChange={(e) => setOnlyIssues(e.target.checked)}
+                />
+                仅看差异或澄清项
+              </label>
+            </div>
             <div className="max-h-72 overflow-auto rounded-lg border">
               <table className="w-full text-left text-xs">
                 <thead className="bg-muted sticky top-0">
@@ -388,7 +441,21 @@ function BatchPreview({
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((r, idx) => {
+                  {rows
+                    .filter((r) => {
+                      if (!onlyIssues) return true;
+                      const changed =
+                        r.candidate &&
+                        (r.base.agent !== r.candidate.agent ||
+                          r.base.skill !== r.candidate.skill ||
+                          r.base.state !== r.candidate.state);
+                      return (
+                        changed ||
+                        r.base.state === "clarify" ||
+                        r.base.state === "ambiguous"
+                      );
+                    })
+                    .map((r, idx) => {
                     const changed =
                       r.candidate &&
                       (r.base.agent !== r.candidate.agent ||
@@ -450,6 +517,9 @@ export function DispatchConsole() {
   const [tab, select] = useState<Tab>(samples ? "训练样本" : "调度测试");
   const [advanced, expand] = useState(samples);
   const daily: Tab[] = ["调度测试", "调度记录", "效果监控"];
+  const [eventFilter, setEventFilter] = useState<
+    "all" | "uncorrected" | "issues"
+  >("all");
   const [error, fail] = useState("");
   const [busy, pending] = useState(false);
   const [prefill, fill] = useState<{
@@ -749,7 +819,41 @@ export function DispatchConsole() {
                 </p>
               )}
               {!state.events.length && <p>尚无调度记录</p>}
-              {state.events.map((e, i) => (
+              {state.events.length > 0 && (
+                <div className="mb-3 flex flex-wrap gap-1.5 text-xs">
+                  {(
+                    [
+                      ["all", "全部"],
+                      ["uncorrected", "仅看未纠正"],
+                      ["issues", "仅看异常或澄清"],
+                    ] as const
+                  ).map(([key, name]) => (
+                    <Button
+                      key={key}
+                      type="button"
+                      size="sm"
+                      variant={eventFilter === key ? "secondary" : "outline"}
+                      onClick={() => setEventFilter(key)}
+                    >
+                      {name}
+                    </Button>
+                  ))}
+                </div>
+              )}
+              {state.events
+                .filter((e) => {
+                  if (eventFilter === "uncorrected") return !e.corrected;
+                  if (eventFilter === "issues")
+                    return (
+                      Boolean(e.failure_type) ||
+                      e.state === "clarify" ||
+                      e.state === "ambiguous" ||
+                      e.signal === "wrong" ||
+                      e.signal === "review_negative"
+                    );
+                  return true;
+                })
+                .map((e, i) => (
                 <div
                   className="flex flex-wrap items-center justify-between gap-2 border-t py-3"
                   key={i}

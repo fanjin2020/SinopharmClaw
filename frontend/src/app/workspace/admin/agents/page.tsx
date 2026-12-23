@@ -46,6 +46,25 @@ export default function ManagedAgents() {
     enabled: admin,
     retry: false,
   });
+  const statsQuery = useQuery({
+    queryKey: ["dispatch-agent-stats", user?.id],
+    queryFn: ({ signal }) =>
+      directoryApi<{
+        days: number;
+        agents: Record<
+          string,
+          {
+            runs: number;
+            clarify: number;
+            failed: number;
+            avg_ms: number | null;
+          }
+        >;
+      }>("dispatch/agent-stats", "GET", undefined, signal),
+    enabled: admin,
+    retry: false,
+  });
+  const agentStats = statsQuery.data?.agents ?? {};
   const apps = applications.data ?? [];
   const rows = query.data ?? [];
   const items = rows.filter(
@@ -202,6 +221,35 @@ export default function ManagedAgents() {
                     {item.description}
                   </p>
                 )}
+                {admin && agentStats[item.id] && (() => {
+                  const s = agentStats[item.id]!;
+                  const clarifyRate = s.runs
+                    ? Math.round((s.clarify / s.runs) * 100)
+                    : 0;
+                  return (
+                    <div className="bg-muted/40 mt-3 flex flex-wrap gap-3 rounded-lg px-3 py-1.5 text-xs">
+                      <span>
+                        近 {statsQuery.data?.days ?? 30} 天调度{" "}
+                        <strong>{s.runs}</strong> 次
+                      </span>
+                      <span
+                        className={
+                          clarifyRate > 30
+                            ? "text-amber-700 dark:text-amber-300"
+                            : ""
+                        }
+                      >
+                        澄清率 {clarifyRate}%
+                      </span>
+                      {s.failed > 0 && (
+                        <span className="text-destructive">
+                          异常 {s.failed} 次
+                        </span>
+                      )}
+                      {s.avg_ms !== null && <span>平均 {s.avg_ms} ms</span>}
+                    </div>
+                  );
+                })()}
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-3">
                   <span className="text-muted-foreground text-xs">
                     连续追问 · {item.follow_up ? "开启" : "关闭"}

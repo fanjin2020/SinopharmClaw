@@ -36,6 +36,56 @@ async def dashboard(request: Request):
     return await _run(manager.dashboard(await runtime.catalog(request)))
 
 
+@router.get("/agent-stats")
+async def agent_stats(days: int = Query(default=30, ge=1, le=90)):
+    """按智能体汇总近 N 天调度命中、澄清率与平均耗时（不含提问或用户身份）。"""
+    from datetime import timedelta
+
+    import sqlalchemy as sa
+
+    from deerflow.persistence.governance import now
+    from deerflow.persistence.intelligence_router import traces
+
+    async def collect():
+        since = now() - timedelta(days=days)
+        async with database.require_session_factory()() as db:
+            rows = (
+                await db.execute(
+                    sa.select(traces.c.agent_id, traces.c.state, traces.c.failure_type, traces.c.elapsed_ms)
+                    .where(traces.c.created_at >= since)
+                    .order_by(traces.c.created_at.desc())
+                    .limit(5000)
+                )
+            ).all()
+        stats: dict[str, dict] = {}
+        for agent_id, st, failure_type, elapsed_ms in rows:
+            if not agent_id:
+                continue
+            item = stats.setdefault(agent_id, {"runs": 0, "clarify": 0, "failed": 0, "ms_sum": 0, "ms_count": 0})
+            item["runs"] += 1
+            if st in ("clarify", "ambiguous"):
+                item["clarify"] += 1
+            if failure_type:
+                item["failed"] += 1
+            if isinstance(elapsed_ms, (int, float)) and elapsed_ms >= 0:
+                item["ms_sum"] += elapsed_ms
+                item["ms_count"] += 1
+        return {
+            "days": days,
+            "agents": {
+                aid: {
+                    "runs": v["runs"],
+                    "clarify": v["clarify"],
+                    "failed": v["failed"],
+                    "avg_ms": round(v["ms_sum"] / v["ms_count"]) if v["ms_count"] else None,
+                }
+                for aid, v in stats.items()
+            },
+        }
+
+    return await _run(collect())
+
+
 @router.post("/preview")
 async def preview(request: Request, body: Trial):
     from fastapi import HTTPException
