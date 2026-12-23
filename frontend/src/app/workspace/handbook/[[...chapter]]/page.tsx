@@ -9,7 +9,6 @@ import {
   HandbookSidebar,
   type HandbookOutlineItem,
 } from "@/components/workspace/handbook-sidebar";
-import { WorkspaceSidebarTrigger } from "@/components/workspace/workspace-sidebar-trigger";
 import { getServerSideUser } from "@/core/auth/server";
 import { ACCOUNT_DISABLED_LOGIN_URL, buildLoginUrl } from "@/core/auth/types";
 import {
@@ -168,7 +167,6 @@ export default async function HandbookPage({
       className="flex min-h-0 flex-1 flex-col"
     >
       <header className="bg-background flex shrink-0 flex-wrap items-center gap-3 border-b px-3 py-3 sm:px-6">
-        <WorkspaceSidebarTrigger aria-label="切换工作台菜单" />
         <Link
           href={HANDBOOK_PATH}
           prefetch={false}

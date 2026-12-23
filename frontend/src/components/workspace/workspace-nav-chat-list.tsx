@@ -121,15 +121,16 @@ export function WorkspaceNavChatList() {
               }
               asChild
             >
-              <Link
+              <a
                 className="text-muted-foreground"
                 href={HANDBOOK_PATH}
-                prefetch={false}
+                target="_blank"
+                rel="noopener noreferrer"
                 aria-label={t.sidebar.handbook}
               >
                 <BookOpen />
                 <span>{t.sidebar.handbook}</span>
-              </Link>
+              </a>
             </SidebarMenuButton>
           </SidebarMenuItem>
         )}

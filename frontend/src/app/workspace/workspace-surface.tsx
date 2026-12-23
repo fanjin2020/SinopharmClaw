@@ -7,6 +7,7 @@ import { useState, type ReactNode } from "react";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { useWorkspaceLocation } from "@/components/workspace/workspace-location";
 import { isAdministrationPath } from "@/core/auth/workspace-administration";
+import { HANDBOOK_PATH } from "@/core/handbook/catalog";
 
 // 后台直达时不加载聊天导航，也不注册会话轮询和工作台快捷键。
 const WorkspaceSidebar = dynamic(() =>
@@ -32,7 +33,10 @@ export function WorkspaceSurface({
   const [open, setOpen] = useState(defaultOpen);
   useWorkspaceLocation(pathname);
 
-  if (isAdministrationPath(pathname)) {
+  const isHandbookPath =
+    pathname === HANDBOOK_PATH || pathname.startsWith(`${HANDBOOK_PATH}/`);
+
+  if (isAdministrationPath(pathname) || isHandbookPath) {
     return (
       <div className="bg-background flex h-dvh min-w-0 flex-col">
         {children}

@@ -260,15 +260,15 @@ export function AdministrationLayout({
                 size="icon"
                 className="size-11 md:size-9"
               >
-                <Link
+                <a
                   href={HANDBOOK_PATH}
-                  onNavigate={confirmNavigation}
-                  prefetch={false}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   aria-label={t.sidebar.handbook}
                   title={t.sidebar.handbook}
                 >
                   <BookOpen aria-hidden />
-                </Link>
+                </a>
               </Button>
             )}
             <Button
