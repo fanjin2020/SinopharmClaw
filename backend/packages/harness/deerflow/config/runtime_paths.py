@@ -6,21 +6,30 @@ from pathlib import Path
 
 def project_root() -> Path:
     """Return the caller project root for runtime-owned files."""
-    if env_root := os.getenv("DEER_FLOW_PROJECT_ROOT"):
+    if env_root := (os.getenv("SINOPHARM_PROJECT_ROOT") or os.getenv("DEER_FLOW_PROJECT_ROOT")):
         root = Path(env_root).resolve()
         if not root.exists():
-            raise ValueError(f"DEER_FLOW_PROJECT_ROOT is set to '{env_root}', but the resolved path '{root}' does not exist.")
+            raise ValueError(f"SINOPHARM_PROJECT_ROOT/DEER_FLOW_PROJECT_ROOT is set to '{env_root}', but the resolved path '{root}' does not exist.")
         if not root.is_dir():
-            raise ValueError(f"DEER_FLOW_PROJECT_ROOT is set to '{env_root}', but the resolved path '{root}' is not a directory.")
+            raise ValueError(f"SINOPHARM_PROJECT_ROOT/DEER_FLOW_PROJECT_ROOT is set to '{env_root}', but the resolved path '{root}' is not a directory.")
         return root
     return Path.cwd().resolve()
 
 
 def runtime_home() -> Path:
-    """Return the writable DeerFlow state directory."""
-    if env_home := os.getenv("DEER_FLOW_HOME"):
+    """Return the writable SinopharmClaw state directory.
+
+    Defaults to ``.sinopharm``; falls back to an existing legacy ``.deer-flow``
+    directory when ``.sinopharm`` does not yet exist.
+    """
+    if env_home := (os.getenv("SINOPHARM_HOME") or os.getenv("DEER_FLOW_HOME")):
         return Path(env_home).resolve()
-    return project_root() / ".deer-flow"
+    root = project_root()
+    preferred = root / ".sinopharm"
+    legacy = root / ".deer-flow"
+    if not preferred.exists() and legacy.exists():
+        return legacy
+    return preferred
 
 
 def resolve_path(value: str | os.PathLike[str], *, base: Path | None = None) -> Path:

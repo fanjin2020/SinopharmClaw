@@ -167,8 +167,8 @@ class DatabaseConfig(BaseModel):
         description="Delta-mode checkpoint history cache. Performance-only; safe to differ across workers.",
     )
     sqlite_dir: str = Field(
-        default=".deer-flow/data",
-        description=("Directory for the SQLite database file. Both checkpointer and application data share {sqlite_dir}/deerflow.db."),
+        default=".sinopharm/data",
+        description=("Directory for the SQLite database file. Both checkpointer and application data share {sqlite_dir}/sinopharm.db."),
     )
     postgres_url: str = Field(
         default="",
@@ -273,7 +273,12 @@ class DatabaseConfig(BaseModel):
         """Resolve sqlite_dir to an absolute path (relative to CWD)."""
         from pathlib import Path
 
-        return str(Path(self.sqlite_dir).resolve())
+        preferred = Path(self.sqlite_dir).resolve()
+        if self.sqlite_dir == ".sinopharm/data" and not preferred.exists():
+            legacy = Path(".deer-flow/data").resolve()
+            if legacy.exists():
+                return str(legacy)
+        return str(preferred)
 
     @property
     def sqlite_path(self) -> str:

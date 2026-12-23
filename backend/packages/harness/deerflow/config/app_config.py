@@ -75,7 +75,7 @@ logger = logging.getLogger(__name__)
 
 CONFIG_FILE_DATABASE_DEFAULTS = {
     "backend": "sqlite",
-    "sqlite_dir": ".deer-flow/data",
+    "sqlite_dir": ".sinopharm/data",
 }
 
 

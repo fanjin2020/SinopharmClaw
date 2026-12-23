@@ -73,3 +73,7 @@ config.yaml.bak
 /pr-build/issue*-before.png
 /pr-build/issue*-after.png
 .monocle/
+
+# SinopharmClaw runtime state directory
+.sinopharm/
+backend/.sinopharm/
