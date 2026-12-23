@@ -266,6 +266,184 @@ function Preview({
   );
 }
 
+function BatchPreview({
+  state,
+  correct,
+}: {
+  state: State;
+  correct: (id: string, skill: string, question: string) => void;
+}) {
+  const [lines, setLines] = useState("");
+  const [compareModel, setCompareModel] = useState("");
+  const [running, setRunning] = useState(false);
+  const [rows, setRows] = useState<
+    { question: string; base: Trial; candidate?: Trial }[]
+  >([]);
+  const [error, setError] = useState("");
+
+  async function runBatch() {
+    const questions = lines
+      .split(/\r?\n/)
+      .map((q) => q.trim())
+      .filter(Boolean)
+      .slice(0, 20);
+    if (!questions.length) return;
+    setRunning(true);
+    setError("");
+    setRows([]);
+    try {
+      const results: { question: string; base: Trial; candidate?: Trial }[] =
+        [];
+      for (const question of questions) {
+        const base = await directoryApi<Trial>("dispatch/preview", "POST", {
+          question,
+        });
+        const candidate = compareModel
+          ? await directoryApi<Trial>("dispatch/preview", "POST", {
+              question,
+              model_id: compareModel,
+            })
+          : undefined;
+        results.push({ question, base, candidate });
+      }
+      setRows(results);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "批量测试失败");
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  const diffCount = rows.filter(
+    (r) =>
+      r.candidate &&
+      (r.base.agent !== r.candidate.agent ||
+        r.base.skill !== r.candidate.skill ||
+        r.base.state !== r.candidate.state),
+  ).length;
+  const clarifyCount = rows.filter((r) => r.base.state === "clarify").length;
+
+  return (
+    <details className="rounded-xl border p-4">
+      <summary className="cursor-pointer font-medium">
+        批量回归测试与新旧模型 A/B 对比（最多 20 句）
+      </summary>
+      <div className="mt-3 space-y-3">
+        <div className="grid gap-2 md:grid-cols-[minmax(0,1fr)_14rem]">
+          <textarea
+            aria-label="批量测试问法"
+            rows={4}
+            className="bg-background rounded-md border px-3 py-2 text-sm"
+            placeholder="每行输入一条业务问法，例如：&#10;查看上月各公司人工成本&#10;对比今年上半年营收同比"
+            disabled={running}
+            value={lines}
+            onChange={(e) => setLines(e.target.value)}
+          />
+          <div className="space-y-2">
+            <select
+              aria-label="A/B 对比模型"
+              className="bg-background h-9 w-full rounded-md border px-2"
+              value={compareModel}
+              disabled={running}
+              onChange={(e) => setCompareModel(e.target.value)}
+            >
+              <option value="">仅测当前模型（不做对比）</option>
+              <option value="builtin">对比内置模型</option>
+              {state.versions.map((v) => (
+                <option value={v.id} key={v.id}>
+                  对比 {versionName(v.id)}
+                </option>
+              ))}
+            </select>
+            <Button
+              type="button"
+              size="sm"
+              className="w-full"
+              disabled={running || !lines.trim()}
+              onClick={() => void runBatch()}
+            >
+              {running ? "批量匹配中…" : "运行批量对比"}
+            </Button>
+          </div>
+        </div>
+        {error && (
+          <p role="alert" className="text-destructive text-xs">
+            {error}
+          </p>
+        )}
+        {rows.length > 0 && (
+          <div className="space-y-2" role="status">
+            <p className="text-xs font-medium">
+              共测试 {rows.length} 句 · 需澄清 {clarifyCount} 句
+              {compareModel ? ` · 模型差异 ${diffCount} 句` : ""}
+            </p>
+            <div className="max-h-72 overflow-auto rounded-lg border">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-muted sticky top-0">
+                  <tr>
+                    <th className="p-2">问法</th>
+                    <th className="p-2">当前模型命中</th>
+                    {compareModel && <th className="p-2">对比模型命中</th>}
+                    <th className="p-2">操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r, idx) => {
+                    const changed =
+                      r.candidate &&
+                      (r.base.agent !== r.candidate.agent ||
+                        r.base.skill !== r.candidate.skill ||
+                        r.base.state !== r.candidate.state);
+                    return (
+                      <tr
+                        key={idx}
+                        className={
+                          "border-t " +
+                          (changed ? "bg-amber-500/10" : "")
+                        }
+                      >
+                        <td className="p-2 break-words">{r.question}</td>
+                        <td className="p-2">
+                          {label(state, r.base.agent, r.base.skill)} ·{" "}
+                          {statusNames[r.base.state]} · {percent(r.base.score)}
+                        </td>
+                        {compareModel && r.candidate && (
+                          <td className="p-2">
+                            {label(state, r.candidate.agent, r.candidate.skill)}{" "}
+                            · {statusNames[r.candidate.state]} ·{" "}
+                            {percent(r.candidate.score)}
+                            {changed && (
+                              <span className="ml-1 font-medium text-amber-700 dark:text-amber-300">
+                                （差异）
+                              </span>
+                            )}
+                          </td>
+                        )}
+                        <td className="p-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() =>
+                              correct(r.base.agent, r.base.skill, r.question)
+                            }
+                          >
+                            纠正
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </div>
+    </details>
+  );
+}
+
 export function DispatchConsole() {
   const [state, setState] = useState<State>();
   const samples = useSearchParams()?.get("tab") === "samples";
@@ -386,6 +564,62 @@ export function DispatchConsole() {
               </div>
             ))}
           </div>
+          {(() => {
+            const checks: [string, boolean][] = [
+              ["自动调度总开关", Boolean(state.settings.enabled)],
+              ["Router V3 引擎", Boolean(state.settings.router_v3)],
+              ["技能自动调度", Boolean(state.settings.auto_skills)],
+              ["定时增量训练", Boolean(state.settings.scheduled)],
+              ["门控模型训练", Boolean(state.settings.train_gated)],
+              ["自动离线评估", Boolean(state.settings.auto_evaluate)],
+              ["自动影子放量", Boolean(state.settings.auto_release)],
+              ["异常自动回滚", Boolean(state.settings.auto_rollback)],
+            ];
+            const readyCount = checks.filter(([, ok]) => ok).length;
+            return (
+              <details className="rounded-xl border px-4 py-2.5 text-xs">
+                <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2">
+                  <span>
+                    自动调度与全自动放量就绪度：<strong>{readyCount} / 8</strong>{" "}
+                    项已开启
+                  </span>
+                  <span className="text-muted-foreground">
+                    {readyCount === 8
+                      ? "全自动闭环已就绪"
+                      : "展开查看未开启项"}
+                  </span>
+                </summary>
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  {checks.map(([name, ok]) => (
+                    <span
+                      key={name}
+                      className={
+                        "rounded-full border px-2 py-0.5 " +
+                        (ok
+                          ? "border-teal-600/40 bg-teal-600/10 text-teal-700 dark:text-teal-300"
+                          : "text-muted-foreground")
+                      }
+                    >
+                      {ok ? "✓ " : "○ "}
+                      {name}
+                    </span>
+                  ))}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="link"
+                    className="ml-auto h-auto p-0 text-xs"
+                    onClick={() => {
+                      expand(true);
+                      select("策略设置");
+                    }}
+                  >
+                    前往策略设置调整 →
+                  </Button>
+                </div>
+              </details>
+            );
+          })()}
           <nav
             aria-label="调度功能"
             className="flex flex-wrap gap-1 border-b pb-2"
@@ -436,6 +670,7 @@ export function DispatchConsole() {
           {tab === "调度测试" && (
             <>
               <Preview state={state} correct={correct} />
+              <BatchPreview state={state} correct={correct} />
               <Lab />
             </>
           )}

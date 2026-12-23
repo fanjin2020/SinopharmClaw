@@ -21,8 +21,40 @@ import { AudienceEditor, type Audience } from "./audience-editor";
 import type { AgentEntry } from "./managed-agent-tree";
 
 export type AgentAction =
-  | { mode: "create"; app?: string }
+  | {
+      mode: "create";
+      app?: string;
+      prefill?: {
+        display_name?: string;
+        description?: string;
+        soul?: string;
+        follow_up?: boolean;
+      };
+    }
   | { mode: "edit" | "grant" | "remove"; entry: AgentEntry };
+
+const SOUL_TEMPLATES = [
+  {
+    name: "人力薪酬分析",
+    description: "负责组织人员规模、结构变化及薪酬成本的受控数据分析与月报解读。",
+    soul: "你是企业人力与薪酬分析助手。\n1. 所有人数、薪酬和人工成本数据必须严格通过已授权指标和业务技能获取，严禁估算或编造。\n2. 输出结论时须注明统计期间、数据单位、统计口径与结账状态；缺数月份不补零。\n3. 严格遵守小样本披露保护规则，不推算个人明细。",
+  },
+  {
+    name: "财务经营分析",
+    description: "负责营收、费用、预算执行率及子公司经营对标分析。",
+    soul: "你是企业财务经营分析助手。\n1. 先给出核心经营结论与同比/环比变化，再按公司或维度拆解主要贡献项。\n2. 明确区分累计口径与期末时点口径，不得对期末指标跨月简单相加。\n3. 对未结账月份或缺失数据给出清晰提示。",
+  },
+  {
+    name: "业务制度顾问",
+    description: "负责企业规章制度解读、流程问答与合规口径核对。",
+    soul: "你是企业业务制度顾问。\n1. 回答必须基于已审核生效的制度文档，注明制度名称、版本及有效期间。\n2. 遇到未涵盖或跨版本的制度问题，明确提示需向制度归口部门确认，不得自行臆断。",
+  },
+  {
+    name: "通用办公助手",
+    description: "协助日常办公文档整理、摘要提炼与跨业务问题引导。",
+    soul: "你是企业智能办公助手。\n1. 回答简洁、条理清晰，优先使用要点列表和表格。\n2. 涉及企业核心经营数据时，引导用户使用对应业务技能或受控数据查询。",
+  },
+] as const;
 const labels = {
   create: "新增智能体",
   edit: "修改智能体",
@@ -118,6 +150,13 @@ export function ManagedAgentDialog({
     }
   }
   const [error, setError] = useState("");
+  const prefill = action.mode === "create" ? action.prefill : undefined;
+  const [descValue, setDescValue] = useState(
+    row?.description ?? prefill?.description ?? "",
+  );
+  const [soulValue, setSoulValue] = useState(
+    row?.soul ?? prefill?.soul ?? "",
+  );
   const input = mode === "create" || mode === "edit";
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -236,17 +275,40 @@ export function ManagedAgentDialog({
                   智能体名称
                   <Input
                     name="display_name"
-                    defaultValue={row?.display_name}
+                    defaultValue={row?.display_name ?? prefill?.display_name}
                     required
                     maxLength={100}
                     placeholder="例如 组织人员分析"
                   />
                 </label>
+                <div className="space-y-1">
+                  <span className="text-muted-foreground text-xs">
+                    快速套用角色指令模板（点击自动填充简介与工作指令）：
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {SOUL_TEMPLATES.map((tpl) => (
+                      <Button
+                        key={tpl.name}
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2 text-xs"
+                        onClick={() => {
+                          if (!descValue.trim()) setDescValue(tpl.description);
+                          setSoulValue(tpl.soul);
+                        }}
+                      >
+                        + {tpl.name}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
                 <label className="block space-y-1">
                   简介
                   <Textarea
                     name="description"
-                    defaultValue={row?.description}
+                    value={descValue}
+                    onChange={(e) => setDescValue(e.target.value)}
                     maxLength={4000}
                     placeholder="说明适合回答哪些问题"
                   />
@@ -256,7 +318,8 @@ export function ManagedAgentDialog({
                   <Textarea
                     className="max-h-72 min-h-36"
                     name="soul"
-                    defaultValue={row?.soul}
+                    value={soulValue}
+                    onChange={(e) => setSoulValue(e.target.value)}
                     maxLength={100000}
                     placeholder="说明回答口径、输出格式和工作要求"
                   />
@@ -266,7 +329,7 @@ export function ManagedAgentDialog({
                     type="checkbox"
                     name="follow_up"
                     className="mt-1"
-                    defaultChecked={row?.follow_up ?? true}
+                    defaultChecked={row?.follow_up ?? prefill?.follow_up ?? true}
                   />
                   <span>
                     连续追问

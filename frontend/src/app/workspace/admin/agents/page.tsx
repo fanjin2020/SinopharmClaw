@@ -21,6 +21,7 @@ import {
 import { TreeLayout } from "@/components/workspace/administration/tree-layout";
 import { useAuth } from "@/core/auth/AuthProvider";
 import { ADMIN_PAGES } from "@/core/auth/workspace-administration";
+import { withAdminScope } from "@/core/organization/admin-links";
 import type { Application } from "@/core/organization/applications";
 import { directoryApi } from "@/core/organization/directory";
 
@@ -69,6 +70,25 @@ export default function ManagedAgents() {
       setAction({ mode: "edit", entry: { ...entry, ...latest } });
     } catch {
       toast.error("无法读取指令，请检查权限后重试");
+    }
+  }
+  async function cloneAgent(entry: AgentEntry) {
+    try {
+      const latest = await directoryApi<Pick<AgentEntry, "soul">>(
+        "agents/" + entry.id + "/editor",
+      );
+      setAction({
+        mode: "create",
+        app: entry.app_id ?? undefined,
+        prefill: {
+          display_name: (entry.display_name + "（副本）").slice(0, 100),
+          description: entry.description ?? "",
+          soul: latest.soul ?? "",
+          follow_up: entry.follow_up,
+        },
+      });
+    } catch {
+      toast.error("无法读取原智能体指令，请检查权限后重试");
     }
   }
   async function refresh() {
@@ -187,6 +207,22 @@ export default function ManagedAgents() {
                     连续追问 · {item.follow_up ? "开启" : "关闭"}
                   </span>
                   <div className="flex flex-wrap gap-2">
+                    {item.app_id && (
+                      <Button size="sm" variant="ghost" asChild>
+                        <Link
+                          href={withAdminScope(ADMIN_PAGES.studio, {
+                            app: item.app_id,
+                          })}
+                        >
+                          技能工坊
+                        </Link>
+                      </Button>
+                    )}
+                    {admin && (
+                      <Button size="sm" variant="ghost" asChild>
+                        <Link href={ADMIN_PAGES.routing}>调度测试</Link>
+                      </Button>
+                    )}
                     <Button
                       size="sm"
                       variant="outline"
@@ -196,6 +232,14 @@ export default function ManagedAgents() {
                     </Button>
                     {admin && (
                       <>
+                        <Button
+                          size="sm"
+                          disabled={!apps.length || applications.isError}
+                          variant="outline"
+                          onClick={() => void cloneAgent(item)}
+                        >
+                          复制
+                        </Button>
                         <Button
                           size="sm"
                           disabled={!apps.length || applications.isError}

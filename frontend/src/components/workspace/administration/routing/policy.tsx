@@ -94,28 +94,30 @@ export function Versions({ state, busy, save }: Props) {
               )}
             </p>
             {v.summary.projection && (
-              <div className="space-y-1 rounded-lg border p-3 text-xs">
-                <p>
-                  {v.summary.automatic ? "定时训练" : "手动训练"} · 新增审核问法{" "}
-                  {v.summary.increment ?? 0} 条 · 可用纠错对{" "}
-                  {v.summary.pair_count ?? 0} 组
-                </p>
-                <p>
-                  投影 / 融合 / 校准 / 盲测分别为{" "}
-                  {v.summary.projection.sizes.join(" / ")} 条
-                </p>
-                {v.summary.projection.sets.total ? (
+              <details className="rounded-lg border p-3 text-xs">
+                <summary className="cursor-pointer font-medium">
+                  算法与校准明细（{v.summary.automatic ? "定时训练" : "手动训练"}{" "}
+                  · 新增审核问法 {v.summary.increment ?? 0} 条 · 可用纠错对{" "}
+                  {v.summary.pair_count ?? 0} 组）
+                </summary>
+                <div className="mt-2 space-y-1">
                   <p>
-                    盲测候选覆盖 {v.summary.projection.sets.hits}/
-                    {v.summary.projection.sets.total} · 空集{" "}
-                    {v.summary.projection.sets.empty} · 多项{" "}
-                    {v.summary.projection.sets.multiple} · 单项误选{" "}
-                    {v.summary.projection.sets.singleton_wrong}
+                    投影 / 融合 / 校准 / 盲测分别为{" "}
+                    {v.summary.projection.sizes.join(" / ")} 条
                   </p>
-                ) : (
-                  <p>尚无有效盲测，无法估计候选覆盖率。</p>
-                )}
-              </div>
+                  {v.summary.projection.sets.total ? (
+                    <p>
+                      盲测候选覆盖 {v.summary.projection.sets.hits}/
+                      {v.summary.projection.sets.total} · 空集{" "}
+                      {v.summary.projection.sets.empty} · 多项{" "}
+                      {v.summary.projection.sets.multiple} · 单项误选{" "}
+                      {v.summary.projection.sets.singleton_wrong}
+                    </p>
+                  ) : (
+                    <p>尚无有效盲测，无法估计候选覆盖率。</p>
+                  )}
+                </div>
+              </details>
             )}
             {r.total ? (
               <>
