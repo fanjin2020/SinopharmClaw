@@ -14,9 +14,10 @@ from deerflow.persistence.applications import app_sources, applications, databas
 from deerflow.persistence.intelligence import cases, enterprise_glossary, joint_rules, observations
 from deerflow.persistence.organization.business import user_business_roles
 from deerflow.persistence.organization.role_scope import role_apps, role_resources
+from deerflow.persistence.user.model import UserRow
 
-# 保持看板查询有界，尚未遍历的授权仅显示待核验。
-ASSIGNMENT_LIMIT = 100
+# 保持看板查询有界，仅遍历未停用的有效账号，尚未遍历的授权仅显示待核验。
+ASSIGNMENT_LIMIT = 250
 LOW_SAMPLE = 10
 PROBE_MAX_AGE = timedelta(hours=72)
 DIAGNOSIS = {
@@ -53,7 +54,7 @@ async def connection_status(db, aid, sources, now):
     items = []
     for row in sources:
         stamp, ok = saved.get(row["id"], (None, None))
-        if row["kind"] != "database":
+        if row["kind"] not in ("database", "api"):
             state = "unsupported"
         elif not stamp or stamp > now:
             state = "unchecked"
@@ -222,7 +223,15 @@ def _path_tables(row, metric):
 
 async def _inspect_assignments(db, aid, pending):
     assignments = user_business_roles.c
-    query = sa.select(assignments.user_id).join(role_apps, role_apps.c.role_id == assignments.role_id).where(role_apps.c.app_id == aid).distinct().order_by(assignments.user_id).limit(ASSIGNMENT_LIMIT + 1)
+    query = (
+        sa.select(assignments.user_id)
+        .join(role_apps, role_apps.c.role_id == assignments.role_id)
+        .join(UserRow, UserRow.id == assignments.user_id)
+        .where(role_apps.c.app_id == aid, UserRow.disabled.is_(False))
+        .distinct()
+        .order_by(assignments.user_id)
+        .limit(ASSIGNMENT_LIMIT + 1)
+    )
     candidates = list(await db.scalars(query))
     for uid in candidates[:ASSIGNMENT_LIMIT]:
         policy = await runtime._policy(db, uid, aid)

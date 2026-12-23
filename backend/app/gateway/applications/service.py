@@ -269,8 +269,8 @@ async def save_governance(uid, aid, sid, revision: int, governance: SourceGovern
         if row["revision"] != revision:
             conflict()
         cfg = dict(row["config"])
-        if governance.closing_cache_enabled and (row["kind"] != "database" or cfg.get("connection") != "postgresql"):
-            raise ValueError("已结账缓存目前仅支持外部 PostgreSQL 数据库来源")
+        if governance.closing_cache_enabled and (row["kind"] != "database" or cfg.get("connection") not in {"postgresql", "mysql", "dameng", "vastbase"}):
+            raise ValueError("已结账缓存目前支持 PostgreSQL、MySQL、达梦、Vastbase 外部数据库来源")
         if governance.shadow_regression_enabled and (row["kind"] != "database" or cfg.get("builtin_hr") or cfg.get("connection") not in EXTERNAL_DATABASES):
             raise ValueError("发布前影子回归仅支持外部数据库来源")
         gov = governance.model_dump()

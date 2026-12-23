@@ -245,3 +245,48 @@ async def run(uid, aid, sid, body, *, apply=False, stamp=None):
         await service._update(db, aid, sid, body.revision, draft=updated)
         await audit(db, "保存结构重映射草稿", sid, actor_id=uid, application=aid, mappings=len(body.mappings), metrics=len(affected))
         return {**response, "draft": service.describe(updated, body.revision + 1)}
+
+
+def compare_live_schema(published, live):
+    """纯函数比对已发布字典与实时发现的外库结构，输出缺失表、缺失列与新增列。"""
+    pub_tables = (published or {}).get("tables", {})
+    live_tables = (live or {}).get("tables", {})
+    missing_tables = []
+    missing_columns = []
+    added_columns = []
+    for tname, tspec in sorted(pub_tables.items()):
+        if not tspec.get("enabled"):
+            continue
+        if tname not in live_tables:
+            missing_tables.append(tname)
+            continue
+        live_fields = live_tables[tname].get("fields", {})
+        pub_fields = tspec.get("fields", {})
+        for col, fspec in sorted(pub_fields.items()):
+            if fspec.get("enabled") and col not in live_fields:
+                missing_columns.append({"table": tname, "column": col})
+        for col in sorted(live_fields):
+            if col not in pub_fields:
+                added_columns.append({"table": tname, "column": col})
+    drifted = bool(missing_tables or missing_columns or added_columns)
+    return {
+        "status": "drifted" if drifted else "clean",
+        "missing_tables": missing_tables,
+        "missing_columns": missing_columns[:100],
+        "added_columns": added_columns[:100],
+    }
+
+
+async def drift_check(aid, sid):
+    """主动连接外部数据库对比已发布字典，只读巡检结构漂移，不修改任何草稿。"""
+    from app.gateway.applications import catalog
+    from app.gateway.applications.contracts import EXTERNAL_DATABASES
+
+    async with database.require_session_factory()() as db:
+        row = await service.source_row(db, aid, sid)
+    cfg = row["config"] or {}
+    if row["kind"] != "database" or cfg.get("builtin_hr") or cfg.get("connection") not in EXTERNAL_DATABASES or not row["published"]:
+        return {"status": "unsupported", "checked_at": datetime.now(UTC).isoformat(), "missing_tables": [], "missing_columns": [], "added_columns": []}
+    live = await catalog.discover(row)
+    diff = compare_live_schema(row["published"], live)
+    return {**diff, "checked_at": datetime.now(UTC).isoformat()}

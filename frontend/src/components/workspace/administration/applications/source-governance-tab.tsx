@@ -32,8 +32,9 @@ function GovernanceControls({
 }) {
   const isExternalDb =
     source.kind === "database" && source.connection !== "system-hr";
-  const isPostgres =
-    source.kind === "database" && source.connection === "postgresql";
+  const supportsClosingCache =
+    source.kind === "database" &&
+    ["postgresql", "mysql", "dameng", "vastbase"].includes(source.connection);
   const initial: SourceGovernance = {
     closing_cache_enabled: source.governance?.closing_cache_enabled ?? false,
     shadow_regression_enabled:
@@ -114,7 +115,7 @@ function GovernanceControls({
             type="checkbox"
             className="mt-1"
             checked={form.closing_cache_enabled}
-            disabled={disabled || busy || !isPostgres}
+            disabled={disabled || busy || !supportsClosingCache}
             onChange={(e) =>
               setForm((prev) => ({
                 ...prev,
@@ -125,9 +126,9 @@ function GovernanceControls({
           <span>
             启用已结账汇总缓存
             <span className="text-muted-foreground block text-xs">
-              {isPostgres
-                ? "仅缓存已确认关账月份的授权简单汇总，关账重开或版本变更自动失效"
-                : "当前仅外部 PostgreSQL 来源支持"}
+              {supportsClosingCache
+                ? "缓存已确认关账月份的授权简单汇总（默认 30 分钟，支持 Redis 分布式后端，关账重开或版本变更自动失效）"
+                : "当前支持 PostgreSQL、MySQL、达梦、Vastbase 外部数据库来源"}
             </span>
           </span>
         </label>
@@ -181,6 +182,105 @@ function GovernanceControls({
           保存治理配置
         </Button>
       </div>
+    </section>
+  );
+}
+
+type DriftResult = {
+  status: "clean" | "drifted" | "unsupported";
+  checked_at: string;
+  missing_tables: string[];
+  missing_columns: { table: string; column: string }[];
+  added_columns: { table: string; column: string }[];
+};
+
+function SchemaDriftPanel({
+  path,
+  disabled,
+}: {
+  path: string;
+  disabled: boolean;
+}) {
+  const [result, setResult] = useState<DriftResult>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function checkDrift() {
+    setBusy(true);
+    setError("");
+    try {
+      setResult(
+        await directoryApi<DriftResult>(path + "/drift-check", "POST"),
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "结构漂移巡检失败");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section
+      className="space-y-2 rounded-lg border p-3 text-sm"
+      aria-label="外库结构漂移巡检"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="font-medium">外库结构漂移巡检</h3>
+          <p className="text-muted-foreground text-xs">
+            主动只读比对实时外库列结构与已发布字典，不修改现有草稿。
+          </p>
+        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={disabled || busy}
+          onClick={() => void checkDrift()}
+        >
+          {busy ? "巡检中…" : "立即巡检结构漂移"}
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className="text-destructive text-xs">
+          {error}
+        </p>
+      )}
+      {result && (
+        <div role="status" className="space-y-1 text-xs">
+          {result.status === "clean" && (
+            <p className="text-teal-700 dark:text-teal-300">
+              结构一致，未检测到表或列漂移（巡检于{" "}
+              {new Date(result.checked_at).toLocaleString()}）。
+            </p>
+          )}
+          {result.status === "unsupported" && (
+            <p className="text-muted-foreground">
+              当前来源未发布或不支持外部库结构漂移巡检。
+            </p>
+          )}
+          {result.status === "drifted" && (
+            <div className="space-y-1 text-amber-700 dark:text-amber-300">
+              <p className="font-medium">
+                检测到结构漂移：缺失表 {result.missing_tables.length} 张 ·
+                缺失列 {result.missing_columns.length} 个 · 新增列{" "}
+                {result.added_columns.length} 个。请使用下方「结构变更重映射」生成替换草稿。
+              </p>
+              {result.missing_tables.length > 0 && (
+                <p>缺失表：{result.missing_tables.join("、")}</p>
+              )}
+              {result.missing_columns.length > 0 && (
+                <p>
+                  缺失列：
+                  {result.missing_columns
+                    .slice(0, 10)
+                    .map((c) => `${c.table}.${c.column}`)
+                    .join("、")}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }
@@ -242,6 +342,9 @@ export function SourceGovernanceTab({
           disabled={metricDirty || !!issue || working}
           onAccept={onAcceptShadow}
         />
+      )}
+      {isExternalDb && source.published && (
+        <SchemaDriftPanel path={path} disabled={working} />
       )}
       {isExternalDb && (
         <StructureRemap

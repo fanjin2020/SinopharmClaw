@@ -10,6 +10,8 @@ interface OrgNode {
   id: string;
   code: string;
   name: string;
+  parent_id?: string | null;
+  has_children?: boolean;
 }
 
 interface Options {
@@ -41,6 +43,9 @@ export function BreakdownPreview({ path }: { path: string }) {
   const [companies, setCompanies] = useState<string[]>([]);
   const [dimension, setDimension] = useState("month");
   const [departments, setDepartments] = useState<OrgNode[]>();
+  const [selectedDept, setSelectedDept] = useState("");
+  const [treeMode, setTreeMode] = useState(false);
+  const [deptTrail, setDeptTrail] = useState<OrgNode[]>([]);
   const [results, setResults] = useState<Results>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -57,13 +62,21 @@ export function BreakdownPreview({ path }: { path: string }) {
     }
   }
 
-  function loadDepartment(company: string) {
+  function loadDepartment(company: string, parent?: string) {
     setDepartments(undefined);
+    setSelectedDept("");
     return request(async () => {
-      const data = await directoryApi<{ departments: OrgNode[] }>(
-        url + "?company=" + encodeURIComponent(company),
-      );
+      const qs =
+        "?company=" +
+        encodeURIComponent(company) +
+        (parent ? "&parent=" + encodeURIComponent(parent) : "");
+      const data = await directoryApi<{
+        departments: OrgNode[];
+        tree_mode?: boolean;
+      }>(url + qs);
       setDepartments(data.departments);
+      setTreeMode(!!data.tree_mode);
+      if (!parent) setDeptTrail([]);
     });
   }
 
@@ -199,24 +212,75 @@ export function BreakdownPreview({ path }: { path: string }) {
               </span>
             </label>
             {dimension === "department" && (
-              <label>
-                部门（限一家公司的当前授权）
-                <select
-                  name="department"
-                  className={selector}
-                  required
-                  disabled={companies.length !== 1 || !departments?.length}
-                >
-                  <option value="">
-                    {departments?.length ? "请选择部门" : "暂无可选部门"}
-                  </option>
-                  {departments?.map(({ id, code, name }) => (
-                    <option key={id} value={id}>
-                      {name}（{code}）
+              <div className="space-y-1">
+                <label className="block">
+                  部门（限一家公司的当前授权{treeMode ? " · 组织树逐级展开" : ""}）
+                  <select
+                    name="department"
+                    className={selector}
+                    required
+                    value={selectedDept}
+                    onChange={(event) => setSelectedDept(event.target.value)}
+                    disabled={companies.length !== 1 || !departments?.length}
+                  >
+                    <option value="">
+                      {departments?.length ? "请选择部门" : "暂无可选部门"}
                     </option>
-                  ))}
-                </select>
-              </label>
+                    {departments?.map(({ id, code, name, has_children }) => (
+                      <option key={id} value={id}>
+                        {name}（{code}）{has_children ? " ▸" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {companies.length === 1 &&
+                  (deptTrail.length > 0 ||
+                    departments?.some((d) => d.has_children)) && (
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      {deptTrail.length > 0 && (
+                        <>
+                          <span className="text-muted-foreground">
+                            路径：{deptTrail.map((n) => n.name).join(" / ")}
+                          </span>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            disabled={busy}
+                            onClick={() => {
+                              const nextTrail = deptTrail.slice(0, -1);
+                              setDeptTrail(nextTrail);
+                              const prevParent = nextTrail.at(-1)?.id;
+                              void loadDepartment(companies[0]!, prevParent);
+                            }}
+                          >
+                            返回上级
+                          </Button>
+                        </>
+                      )}
+                      {(() => {
+                        const picked = departments?.find(
+                          (d) => d.id === selectedDept && d.has_children,
+                        );
+                        if (!picked) return null;
+                        return (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => {
+                              setDeptTrail((prev) => [...prev, picked]);
+                              void loadDepartment(companies[0]!, picked.id);
+                            }}
+                          >
+                            展开「{picked.name}」下级部门
+                          </Button>
+                        );
+                      })()}
+                    </div>
+                  )}
+              </div>
             )}
             <label>
               起始月份

@@ -128,3 +128,51 @@ async def test_shadow_batch_aggregates_summary(monkeypatch):
     assert res["summary"] == {"total": 2, "equal": 1, "changed": 0, "missing": 0, "incomparable": 1, "denied": 0}
     assert len(res["items"]) == 2
     assert res["items"][0]["unit_normalized"] is True
+
+
+def test_closing_cache_supports_dameng_mysql_and_configurable_ttl(monkeypatch):
+    assert {"postgresql", "mysql", "dameng", "vastbase"} <= closing_cache.CACHEABLE_CONNECTIONS
+    monkeypatch.setenv("SC_CLOSING_CACHE_TTL_SECONDS", "3600")
+    assert closing_cache._ttl_seconds() == 3600
+    monkeypatch.setenv("SC_CLOSING_CACHE_TTL_SECONDS", "10")
+    # 低于 60 秒下限时回退默认 TTL
+    assert closing_cache._ttl_seconds() == closing_cache.TTL_SECONDS
+
+
+def test_schema_drift_comparison():
+    from app.gateway.applications import structure_remap
+
+    published = {
+        "tables": {
+            "ledger": {
+                "enabled": True,
+                "fields": {
+                    "company": {"enabled": True},
+                    "amount": {"enabled": True},
+                    "ignored_col": {"enabled": False},
+                },
+            },
+            "removed_tbl": {"enabled": True, "fields": {"id": {"enabled": True}}},
+        }
+    }
+    live = {
+        "tables": {
+            "ledger": {
+                "fields": {
+                    "company": {},
+                    "amount_new": {},
+                }
+            }
+        }
+    }
+    diff = structure_remap.compare_live_schema(published, live)
+    assert diff["status"] == "drifted"
+    assert diff["missing_tables"] == ["removed_tbl"]
+    assert diff["missing_columns"] == [{"table": "ledger", "column": "amount"}]
+    assert diff["added_columns"] == [{"table": "ledger", "column": "amount_new"}]
+
+    clean = structure_remap.compare_live_schema(
+        {"tables": {"ledger": {"enabled": True, "fields": {"company": {"enabled": True}}}}},
+        {"tables": {"ledger": {"fields": {"company": {}}}}},
+    )
+    assert clean["status"] == "clean"

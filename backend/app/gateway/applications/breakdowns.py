@@ -59,11 +59,42 @@ def approved_field(tables, table, key):
     return bool(field.get("enabled") and field.get("breakdown") and not field.get("sensitive") and field.get("minimum", 1) == 1 and key not in (t.get("company_key"), t.get("dept_key")))
 
 
-async def department_nodes(db, company, authorized):
-    rows = (await db.execute(sa.select(Unit.id, Unit.code, Unit.name).where(Unit.company_id == company, Unit.active.is_(True), Unit.kind == "department").order_by(Unit.id).limit(DEPARTMENTS + 1))).all()
-    if len(rows) > DEPARTMENTS:
-        raise ValueError("公司部门节点超过试点上限")
-    return rows, [{"id": key, "code": code, "name": name} for key, code, name in rows if key in authorized]
+async def department_nodes(db, company, authorized, parent=None):
+    base = sa.select(Unit.id, Unit.code, Unit.name, Unit.parent_id).where(Unit.company_id == company, Unit.active.is_(True), Unit.kind == "department")
+    tree_mode = False
+    if parent:
+        rows = (await db.execute(base.where(Unit.parent_id == parent).order_by(Unit.id).limit(DEPARTMENTS + 1))).all()
+        if len(rows) > DEPARTMENTS:
+            raise ValueError("当前层级子部门数量超过单级上限")
+        tree_mode = True
+    else:
+        rows = (await db.execute(base.order_by(Unit.id).limit(DEPARTMENTS + 1))).all()
+        if len(rows) > DEPARTMENTS:
+            # 超过 128 个部门的大型公司自动切换为组织树逐级展开模式，先返回一级部门
+            rows = (
+                await db.execute(
+                    base.where(sa.or_(Unit.parent_id == company, Unit.parent_id.is_(None))).order_by(Unit.id).limit(DEPARTMENTS + 1)
+                )
+            ).all()
+            if len(rows) > DEPARTMENTS:
+                raise ValueError("一级部门节点超过单级上限")
+            tree_mode = True
+    node_ids = [key for key, *_ in rows]
+    has_child_ids = set()
+    if node_ids:
+        has_child_ids = set(
+            await db.scalars(
+                sa.select(Unit.parent_id)
+                .where(Unit.company_id == company, Unit.parent_id.in_(node_ids), Unit.active.is_(True), Unit.kind == "department")
+                .distinct()
+            )
+        )
+    allowed = [
+        {"id": key, "code": code, "name": name, "parent_id": pid, "has_children": key in has_child_ids}
+        for key, code, name, pid in rows
+        if key in authorized or key in has_child_ids
+    ]
+    return rows, allowed, tree_mode
 
 
 async def visible_source(db, uid, aid, sid):
@@ -75,14 +106,14 @@ async def visible_source(db, uid, aid, sid):
     return row, policy[1]
 
 
-async def options(uid, aid, sid, company=None):
+async def options(uid, aid, sid, company=None, parent=None):
     async with database.require_session_factory()() as db:
         row, companies = await visible_source(db, uid, aid, sid)
         if company:
             if row["kind"] != "database" or company not in {key for key, _, _ in companies}:
                 raise PermissionError
-            _, departments = await department_nodes(db, company, row["_department_ids"])
-            return {"departments": departments}
+            _, departments, tree_mode = await department_nodes(db, company, row["_department_ids"], parent=parent)
+            return {"departments": departments, "tree_mode": tree_mode, "parent": parent or ""}
         tables = row["published"]["tables"]
         dimensions = [
             {"table": table, "field": key, "label": f"{t['label']} · {field['label']}"}
@@ -163,13 +194,23 @@ async def prepare(db, uid, aid, sid, body):
         if row["kind"] != "database":
             raise PermissionError
         company, code = next(iter(scope.items()))
-        nodes, allowed = await department_nodes(db, company, row["_department_ids"])
-        department = next((node for node in allowed if node["id"] == body.department), None)
-        if department is None:
+        # O(1) 精准定位目标部门节点，不再受全公司 128 部门总数上限限制
+        target = (
+            await db.execute(
+                sa.select(Unit.id, Unit.code, Unit.name).where(
+                    Unit.id == body.department,
+                    Unit.company_id == company,
+                    Unit.active.is_(True),
+                    Unit.kind == "department",
+                )
+            )
+        ).first()
+        if target is None or target[0] not in row["_department_ids"]:
             raise PermissionError
+        department = {"id": target[0], "code": target[1], "name": target[2]}
         company_plan = await authorized(db, uid, row, body, period, scope, "公司")
         export = department_rights(row, company_plan) and company_plan.export
-        row = {**row, "_department_ids": frozenset({body.department}), "_partial_companies": frozenset({company}), "_department_map": {company: [(key, source_code) for key, source_code, _ in nodes]}}
+        row = {**row, "_department_ids": frozenset({body.department}), "_partial_companies": frozenset({company}), "_department_map": {company: [(target[0], target[1])]}}
         plan = await authorized(db, uid, row, body, period, scope, "")
         readings = [Read(plan, scope, code)]
     else:

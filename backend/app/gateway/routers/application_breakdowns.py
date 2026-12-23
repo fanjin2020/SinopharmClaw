@@ -23,8 +23,14 @@ async def checked(operation):
 
 
 @router.get("")
-async def options(request: Request, aid: str, sid: str, company: str | None = Query(default=None, max_length=36)):
-    return await checked(breakdowns.options(str(request.state.user.id), aid, sid, company))
+async def options(
+    request: Request,
+    aid: str,
+    sid: str,
+    company: str | None = Query(default=None, max_length=36),
+    parent: str | None = Query(default=None, max_length=36),
+):
+    return await checked(breakdowns.options(str(request.state.user.id), aid, sid, company, parent))
 
 
 @router.post("")

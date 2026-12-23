@@ -61,3 +61,8 @@ async def preview(request: Request, aid: str, sid: str, body: structure_remap.Pa
 @router.post("/remap/apply")
 async def apply(request: Request, aid: str, sid: str, body: Apply):
     return await _run(structure_remap.run(str(request.state.user.id), aid, sid, body, apply=True, stamp=body.impact_stamp))
+
+
+@router.post("/drift-check")
+async def drift_check(aid: str, sid: str):
+    return await _run(structure_remap.drift_check(aid, sid))

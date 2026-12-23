@@ -1,6 +1,8 @@
-"""已确认关账的简单汇总试点。只存单网关进程内的授权汇总。"""
+"""已确认关账的简单汇总缓存。支持单进程内存与可选 Redis 分布式后端，按关账 epoch 与版本自动失效。"""
 
 import asyncio
+import json
+import logging
 import os
 from collections import OrderedDict
 from contextlib import asynccontextmanager
@@ -10,10 +12,42 @@ from decimal import Decimal
 from hashlib import sha256
 from time import monotonic
 
-MAX_ENTRIES = 256
-TTL_SECONDS = 60
+logger = logging.getLogger(__name__)
+
+MAX_ENTRIES = 512
+TTL_SECONDS = 1800
+CACHEABLE_CONNECTIONS = frozenset({"postgresql", "mysql", "dameng", "vastbase"})
 _values = OrderedDict()
 _stripes = {}
+_redis_client = None
+_redis_url_loaded = None
+
+
+def _ttl_seconds() -> int:
+    raw = os.getenv("SC_CLOSING_CACHE_TTL_SECONDS")
+    if raw and raw.isascii() and raw.isdecimal():
+        val = int(raw)
+        if 60 <= val <= 86400:
+            return val
+    return TTL_SECONDS
+
+
+def _get_redis():
+    global _redis_client, _redis_url_loaded
+    url = os.getenv("SC_CLOSING_CACHE_REDIS_URL", "").strip()
+    if not url:
+        return None
+    if _redis_url_loaded == url:
+        return _redis_client
+    _redis_url_loaded = url
+    try:
+        import redis  # type: ignore
+
+        _redis_client = redis.Redis.from_url(url, socket_connect_timeout=1.0, socket_timeout=1.0)
+    except Exception:
+        logger.warning("无法初始化关账缓存 Redis 客户端，回退至单进程内存缓存")
+        _redis_client = None
+    return _redis_client
 
 
 @dataclass
@@ -26,7 +60,7 @@ def _eligible(row, plan, scope):
     if (
         not row.get("enabled")
         or row["kind"] != "database"
-        or row["config"].get("connection") != "postgresql"
+        or row["config"].get("connection") not in CACHEABLE_CONNECTIONS
         or not scope
         or set(scope).intersection(row.get("_partial_companies", ()))
         or row.get("studio_person_key")
@@ -136,15 +170,38 @@ async def singleflight(key):
             del _stripes[index]
 
 
+def _encode_data(data):
+    period_key, metrics_map = next(iter(data.items()))
+    metric_name, val_map = next(iter(metrics_map.items()))
+    return json.dumps({"p": list(period_key), "m": metric_name, "v": str(val_map[""])})
+
+
+def _decode_data(raw):
+    parsed = json.loads(raw)
+    return {tuple(parsed["p"]): {parsed["m"]: {"": Decimal(parsed["v"])}}}
+
+
 def get(key):
-    if key is None or (entry := _values.get(key)) is None:
+    if key is None:
         return None
-    expires, result = entry
-    if expires <= monotonic():
-        del _values[key]
-        return None
-    _values.move_to_end(key)
-    return deepcopy(result)
+    if (entry := _values.get(key)) is not None:
+        expires, result = entry
+        if expires <= monotonic():
+            del _values[key]
+        else:
+            _values.move_to_end(key)
+            return deepcopy(result)
+    client = _get_redis()
+    if client is not None:
+        try:
+            raw = client.get("sc:closing:" + key.hex())
+            if raw is not None:
+                decoded = _decode_data(raw)
+                _values[key] = (monotonic() + min(_ttl_seconds(), 300), deepcopy(decoded))
+                return decoded
+        except Exception:
+            logger.debug("读取 Redis 关账缓存失败，回退至回源查询")
+    return None
 
 
 def put(key, data):
@@ -157,7 +214,14 @@ def put(key, data):
     values = next(iter(metrics_result.values()))
     if set(values) != {""} or not isinstance(values[""], Decimal) or not values[""].is_finite():
         return
-    _values[key] = (monotonic() + TTL_SECONDS, deepcopy(data))
+    ttl = _ttl_seconds()
+    _values[key] = (monotonic() + ttl, deepcopy(data))
     _values.move_to_end(key)
     while len(_values) > MAX_ENTRIES:
         _values.popitem(last=False)
+    client = _get_redis()
+    if client is not None:
+        try:
+            client.setex("sc:closing:" + key.hex(), ttl, _encode_data(data))
+        except Exception:
+            logger.debug("写入 Redis 关账缓存失败，仅保留进程内缓存")
