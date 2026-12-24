@@ -28,15 +28,22 @@ async def describe(uid, aid, source=None):
         scope = {k: code for k, code, _ in policy[1]}
         answer = []
         for row in options:
+            items = row["published"].get("metrics", [])
+            if not items:
+                continue
+            try:
+                graph = metrics.Graph(items)
+            except (PermissionError, ValueError, KeyError):
+                continue
             available = []
-            for m in row["published"].get("metrics", []):
+            for m in items:
                 name = m["name"]
                 # 这里只验证资格，月份是固定的元数据探针，不表示来源有该月数据。
                 candidates = ((periods.Period(), ""), (periods.Period(202601, 202602), ""), (periods.Period(202601, 202602), "公司"))
                 allowed = []
                 for period, group in candidates:
                     try:
-                        checked = await planner.authorized(db, uid, row, (name,), period, scope, group=group)
+                        checked = await planner.authorized(db, uid, row, (name,), period, scope, group=group, graph=graph)
                     except (PermissionError, ValueError, KeyError):
                         continue
                     if isinstance(checked, tuple):
@@ -91,12 +98,13 @@ async def read(uid, aid, query: MetricRequest, *, source_id=None, record=None, c
         async with sf() as db:
             row, plan, scope = await select_plan(db, uid, aid, query, source_id, comparison=comparison)
             version = signature(row)
-            secret = await db.scalar(sa.select(app_sources.c.secret).where(app_sources.c.id == row["id"], app_sources.c.app_id == aid))
             token = await closing_cache.token(db, uid, row, plan, scope)
         async with closing_cache.singleflight(token):
-            data = closing_cache.get(token)
+            data = await closing_cache.get(token)
             hit = data is not None
             if not hit:
+                async with sf() as db:
+                    secret = await db.scalar(sa.select(app_sources.c.secret).where(app_sources.c.id == row["id"], app_sources.c.app_id == aid))
                 with window.query(deadline):
                     data = await analysis.collect(dict(row, secret=secret), plan, scope)
             async with sf.begin() as db:
@@ -108,7 +116,7 @@ async def read(uid, aid, query: MetricRequest, *, source_id=None, record=None, c
                 if record:
                     await record(db, row["id"])
             if not hit:
-                closing_cache.put(
+                await closing_cache.put(
                     token,
                     data,
                     allow_grouped=closing_cache._allow_grouped_or_monthly(current),

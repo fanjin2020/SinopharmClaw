@@ -124,9 +124,10 @@ def read_count(plan, row):
     return _read_count(metrics.Graph(row["published"]["metrics"]), plan.required, plan.period, plan.monthly)
 
 
-def build(row, names, period, *, fixed_group=None, fixed_monthly=False, company_count=1, check_aggregation=True):
+def build(row, names, period, *, fixed_group=None, fixed_monthly=False, company_count=1, check_aggregation=True, graph=None):
     pub = row["published"]
-    graph = metrics.Graph(pub["metrics"])
+    if graph is None:
+        graph = metrics.Graph(pub["metrics"])
     required = tuple(dict.fromkeys(k for name in names for k in graph.leaves(name)))
     threshold = None
     residual = period.rest
@@ -267,13 +268,14 @@ async def choose(db, uid, text, sources, scope, resolve, rank, only=None):
         return {"answer": str(exc) if type(exc) is ValueError else "请重新核验已发布的指标口径。"}
 
 
-async def authorized(db, uid, row, names, period, limited, *, group=None, monthly=False, check_completeness=True):
+async def authorized(db, uid, row, names, period, limited, *, group=None, monthly=False, check_completeness=True, graph=None):
     """结构化计划和自然语言计划共用同一套表、字段及公司匹配检查。"""
     if not limited or not row["permissions"] or not catalog.fresh_enough(row):
         raise PermissionError
-    plan, tables = build(row, names, period, fixed_group=group, fixed_monthly=monthly, company_count=len(limited), check_aggregation=False)
-    graph = metrics.Graph(row["published"]["metrics"])
-    for metric, floor, salary in disclosure.plan_leaves(row, plan):
+    if graph is None:
+        graph = metrics.Graph(row["published"]["metrics"])
+    plan, tables = build(row, names, period, fixed_group=group, fixed_monthly=monthly, company_count=len(limited), check_aggregation=False, graph=graph)
+    for metric, floor, salary in disclosure.plan_leaves(row, plan, graph=graph):
         disclosure.check_publication(
             floor,
             metric,
@@ -310,7 +312,6 @@ async def authorized(db, uid, row, names, period, limited, *, group=None, monthl
         conflict = sa.select(Unit.code).where(Unit.kind == "company", Unit.active.is_(True), in_batches(Unit.code, limited.values())).group_by(Unit.code).having(sa.func.count() > 1).limit(1)
         if await db.scalar(conflict) is not None:
             return {"deny": "公司编码重复，无法安全匹配数据。"}
-    graph = metrics.Graph(row["published"]["metrics"])
     policy_comparison = period.comparison and any(graph.items[n].aggregation and graph.items[n].aggregation.time != "禁止" for n in (*plan.names, *plan.required))
     if check_completeness and period.start and (period.mode or period.closed_only or policy_comparison):
         from app.gateway.applications.closing import read_watermark

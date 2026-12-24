@@ -55,7 +55,7 @@ async def test_suggestions_exclude_credentials_and_unobserved_fields(monkeypatch
 
 
 @pytest.mark.asyncio
-async def test_hr_employee_snapshots_bonus_and_salary_permissions(hr_data):
+async def test_hr_employee_snapshots_bonus_and_salary_permissions(hr_data, monkeypatch):
     users, _, sf = await fixtures.setup(hr_data)
     admin, other = users["admin"], users["branch"]
     aid = "hr"
@@ -125,7 +125,17 @@ async def test_hr_employee_snapshots_bonus_and_salary_permissions(hr_data):
         await ask(202612, "总应发", who=other, company_code="61003")
     with pytest.raises(ValueError):
         HRDatabaseQuery(action="payroll")
-    sources = await metric_read.describe(admin, aid)
+    real_graph = metrics.Graph
+    built = []
+
+    def counted_graph(items):
+        built.append(items)
+        return real_graph(items)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(metrics, "Graph", counted_graph)
+        sources = await metric_read.describe(admin, aid, source=sid)
+    assert len(built) == 1
     assert "常规工资" in {m["name"] for row in sources["sources"] for m in row["metrics"]}
     # 敏感工资单元先校验完整法人范围，再检查聚合口径。
     with pytest.raises(PermissionError, match="完整法人"):

@@ -160,4 +160,4 @@ class Grant(Strict):
 class Download(Strict):
     trial: Trial
     proof: Key
-    format: Literal["docx", "xlsx", "pdf"]
+    format: Literal["docx", "xlsx", "pdf", "html"]

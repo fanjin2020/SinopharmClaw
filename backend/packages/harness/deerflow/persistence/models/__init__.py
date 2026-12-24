@@ -28,6 +28,7 @@ from deerflow.persistence.channel_runtime_configs.model import ChannelRuntimeCon
 from deerflow.persistence.channel_thread_bindings.model import ChannelThreadBindingRow
 from deerflow.persistence.closing import TABLES as closing_tables
 from deerflow.persistence.evolution import TABLES as evolution_tables
+from deerflow.persistence.ops_jobs import jobs as ops_jobs_table
 from deerflow.persistence.extension_leases.model import ExtensionExecutionLeaseRow
 from deerflow.persistence.feedback.model import FeedbackRow
 from deerflow.persistence.governance import TABLES as governance_tables
@@ -70,6 +71,7 @@ __all__ = [
     "application_tables",
     "closing_tables",
     "evolution_tables",
+    "ops_jobs_table",
     "governance_tables",
     "intelligence_tables",
     "dispatch_tables",

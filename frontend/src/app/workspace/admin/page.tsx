@@ -80,6 +80,7 @@ type OpsHealth = {
   };
   backup: {
     available: boolean;
+    status?: "ok" | "failed" | "stale" | "unknown";
     ok: boolean;
     last_backup_at: string | null;
     filename: string | null;
@@ -96,11 +97,12 @@ type OpsHealth = {
     last_sent_at: string | null;
     last_status: string | null;
   };
+  async_jobs_status?: "available" | "unavailable";
   async_jobs?: {
     job_id: string;
     kind: string;
-    status: "running" | "completed" | "failed";
-    started_at: string;
+    status: "queued" | "running" | "completed" | "failed";
+    started_at: string | null;
     finished_at: string | null;
     summary: string;
   }[];
@@ -156,34 +158,19 @@ export default function AdminPage() {
       directoryApi<OpsHealth>("system/ops-health", "GET", undefined, signal),
     enabled: isAdmin,
     retry: false,
+    refetchInterval: (query) =>
+      query.state.data?.async_jobs?.some(({ status }) => status === "queued" || status === "running") ? 5000 : false,
   });
 
   if (user?.system_role === "regional_admin") redirect(ADMIN_PAGES.users);
   if (!isAdmin) return null;
 
-  async function runFullDriftScan(asyncMode: boolean) {
+  async function runFullDriftScan() {
     setScanningDrift(true);
     try {
-      if (asyncMode) {
-        await directoryApi("system/drift-scan?async_mode=true", "POST");
-        await queryClient.invalidateQueries({
-          queryKey: ["admin-home-ops-health"],
-        });
-        toast.success("已提交后台异步全库漂移巡检任务，稍后刷新查看结果");
-      } else {
-        const res = await directoryApi<{
-          scanned: number;
-          drifted: number;
-          clean: number;
-          errors: number;
-        }>("system/drift-scan", "POST");
-        await queryClient.invalidateQueries({
-          queryKey: ["admin-home-ops-health"],
-        });
-        toast.success(
-          `全库漂移巡检完成：共检 ${res.scanned} 个外库 · 正常 ${res.clean} · 漂移 ${res.drifted}${res.errors ? ` · 异常 ${res.errors}` : ""}`,
-        );
-      }
+      const result = await directoryApi<{ queued: boolean }>("system/drift-scan", "POST");
+      await queryClient.invalidateQueries({ queryKey: ["admin-home-ops-health"] });
+      toast.success(result.queued ? "已提交全库漂移巡检" : "已有巡检任务，继续跟踪现有任务");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "全库漂移巡检失败");
     } finally {
@@ -341,21 +328,13 @@ export default function AdminPage() {
               size="sm"
               variant="outline"
               disabled={scanningDrift}
-              onClick={() => void runFullDriftScan(false)}
+              onClick={() => void runFullDriftScan()}
             >
               <RefreshCw
                 size={14}
                 className={scanningDrift ? "animate-spin" : ""}
               />
-              {scanningDrift ? "巡检中…" : "立即全库漂移巡检"}
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={scanningDrift}
-              onClick={() => void runFullDriftScan(true)}
-            >
-              后台异步巡检
+              {scanningDrift ? "提交中…" : "提交全库漂移巡检"}
             </Button>
             <Button
               size="sm"
@@ -397,9 +376,13 @@ export default function AdminPage() {
             <p className="text-sm font-semibold">
               {opsQuery.isLoading
                 ? "…"
-                : ops?.backup.available && ops.backup.ok
-                  ? new Date(ops.backup.last_backup_at!).toLocaleString("zh-CN")
-                  : "暂无自动备份记录"}
+                : ops?.backup.status === "failed"
+                  ? "最近一次备份失败"
+                  : ops?.backup.status === "stale"
+                    ? "备份已超出有效期"
+                    : ops?.backup.ok && ops.backup.last_backup_at
+                      ? new Date(ops.backup.last_backup_at).toLocaleString("zh-CN")
+                      : "暂无可信备份记录"}
             </p>
             <p className="text-muted-foreground">
               {ops?.backup.available
@@ -427,9 +410,11 @@ export default function AdminPage() {
                   : "全部已检外库结构一致"}
             </p>
             <p className="text-muted-foreground">
-              {ops?.async_jobs?.[0]
-                ? `最近任务：${ops.async_jobs[0].summary}`
-                : "检测到漂移将自动推送至运维告警群"}
+              {ops?.async_jobs_status === "unavailable"
+                ? "暂时无法读取巡检任务状态"
+                : ops?.async_jobs?.[0]
+                  ? `最近任务：${ops.async_jobs[0].summary}`
+                  : "检测到漂移将自动推送至运维告警群"}
             </p>
           </div>
           <div className="bg-muted/30 space-y-1 rounded-lg border p-3 text-xs">

@@ -1,3 +1,4 @@
+import httpx
 import pytest
 
 from app.gateway.routers import admin_ops
@@ -25,7 +26,7 @@ def test_sso_status_detection(monkeypatch):
 
 
 def test_webhook_payload_formatting_and_masking():
-    assert admin_ops._mask_url("https://open.feishu.cn/open-apis/bot/v2/hook/abcdef123456") == "https://open.feishu.cn/***123456"
+    assert admin_ops._mask_url("https://open.feishu.cn/open-apis/bot/v2/hook/abcdef123456") == "https://open.feishu.cn/***"
     feishu = admin_ops._build_webhook_payload("feishu", "漂移告警", "缺失 1 列")
     assert feishu["msg_type"] == "text"
     assert "漂移告警" in feishu["content"]["text"]
@@ -53,4 +54,50 @@ async def test_update_alert_webhook_rejects_insecure_http(tmp_path, monkeypatch)
     assert saved["enabled"] is True
     assert saved["configured"] is True
     assert saved["channel"] == "wecom"
-    assert "123456" in saved["masked_url"]
+    assert "123456" not in saved["masked_url"]
+
+
+@pytest.mark.parametrize(("channel", "code", "expected"), [("feishu", {"code": 0}, True), ("feishu", {"code": 1}, False), ("wecom", {"errcode": 0}, True), ("wecom", {"errcode": 4}, False), ("feishu", [], False)])
+def test_webhook_requires_business_acceptance(channel, code, expected):
+    assert admin_ops._webhook_accepted(channel, httpx.Response(200, json=code)) is expected
+    assert not admin_ops._webhook_accepted(channel, httpx.Response(500, json=code))
+
+
+@pytest.mark.asyncio
+async def test_unavailable_database_is_unhealthy(monkeypatch):
+    def offline():
+        raise RuntimeError("unavailable")
+
+    monkeypatch.setattr(admin_ops.database, "require_session_factory", offline)
+    assert await admin_ops._check_database_health() == {"backend": "unknown", "healthy": False}
+
+
+@pytest.mark.asyncio
+async def test_html_export_refuses_changed_authorization(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.gateway.skill_studio import delivery
+
+    def no_audit():
+        pytest.fail("a denied export must not record delivery")
+
+    monkeypatch.setattr(delivery, "session", no_audit)
+    results = iter([{"proof": "receipt", "export_allowed": True, "cells": []}, {"proof": "receipt", "export_allowed": False}])
+
+    async def refresh():
+        return next(results)
+
+    request = SimpleNamespace(format="html", proof="receipt", trial=SimpleNamespace(mode="live"))
+    with pytest.raises(admin_ops.HTTPException) as exc:
+        await delivery.download("user", "app", "key", 1, SimpleNamespace(title="Report"), request, refresh)
+    assert exc.value.status_code == 403
+
+
+def test_html_report_escapes_title_and_cells():
+    from types import SimpleNamespace
+
+    from app.gateway.skill_studio.delivery import render_briefing
+
+    document = render_briefing(SimpleNamespace(title="<Example>"), 1, {"proof": "receipt", "cells": []})
+    assert "&lt;Example&gt;" in document
+    assert "<Example>" not in document

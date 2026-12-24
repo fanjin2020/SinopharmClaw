@@ -5,19 +5,19 @@ import json
 import logging
 import os
 import shutil
-import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlparse
 
 import httpx
+import sqlalchemy as sa
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from app.gateway.applications import closing_cache, structure_remap
+from app.gateway.applications import closing_cache, ops_jobs, structure_remap
 from app.gateway.data_sources import database
-from app.gateway.routers.applications import _private, _run
+from app.gateway.routers.applications import _private
 from app.gateway.routers.database_sources import require_database_source_admin
 
 logger = logging.getLogger(__name__)
@@ -28,7 +28,6 @@ router = APIRouter(
     dependencies=[Depends(require_database_source_admin), Depends(_private)],
 )
 
-_async_jobs: list[dict] = []
 _alert_config_memory: dict | None = None
 
 
@@ -44,7 +43,19 @@ def _detect_db_backend() -> str:
     return "unknown"
 
 
-def _check_redis_health() -> dict:
+async def _check_database_health() -> dict:
+    backend = _detect_db_backend()
+    try:
+        async with asyncio.timeout(2):
+            async with database.require_session_factory()() as db:
+                await db.execute(sa.text("SELECT 1"))
+    except Exception as exc:
+        logger.warning("Database health probe failed: %s", type(exc).__name__)
+        return {"backend": backend, "healthy": False}
+    return {"backend": backend, "healthy": True}
+
+
+async def _check_redis_health() -> dict:
     url = (os.getenv("SC_CLOSING_CACHE_REDIS_URL") or os.getenv("SC_REDIS_URL") or "").strip()
     if not url:
         return {"configured": False, "healthy": False}
@@ -52,7 +63,7 @@ def _check_redis_health() -> dict:
     if client is None:
         return {"configured": True, "healthy": False}
     try:
-        return {"configured": True, "healthy": bool(client.ping())}
+        return {"configured": True, "healthy": bool(await client.ping())}
     except Exception:
         return {"configured": True, "healthy": False}
 
@@ -78,6 +89,8 @@ def _read_backup_status() -> dict:
     candidates = []
     if env_path := os.getenv("SC_BACKUP_STATUS_PATH"):
         candidates.append(Path(env_path))
+    if directory := os.getenv("SC_BACKUP_DIR"):
+        candidates.append(Path(directory) / "latest_backup.json")
     if home := os.getenv("SINOPHARM_HOME"):
         candidates.append(Path(home) / "backups" / "latest_backup.json")
     candidates.append(Path("/home/research/apps/deerflow-hr/backups/latest_backup.json"))
@@ -95,9 +108,14 @@ def _read_backup_status() -> dict:
         if path.is_file():
             try:
                 data = json.loads(path.read_text(encoding="utf-8"))
+                stamp = datetime.fromisoformat(data["timestamp"].replace("Z", "+00:00"))
+                max_age = max(1, int(os.getenv("SC_BACKUP_MAX_AGE_HOURS", "36")))
+                age = (datetime.now(UTC) - stamp).total_seconds()
+                status = "failed" if not data.get("ok") else "stale" if age > max_age * 3600 else "ok" if age >= -300 else "unknown"
                 return {
                     "available": True,
-                    "ok": bool(data.get("ok")),
+                    "status": status,
+                    "ok": status == "ok",
                     "last_backup_at": data.get("timestamp"),
                     "filename": data.get("filename"),
                     "size_bytes": data.get("size_bytes"),
@@ -128,17 +146,16 @@ def _mask_url(url: str) -> str:
     if not url:
         return ""
     parsed = urlparse(url)
-    host = parsed.netloc
-    tail = url[-6:] if len(url) > 12 else ""
-    return f"{parsed.scheme}://{host}/***{tail}" if host else "***"
+    host = parsed.hostname
+    return f"{parsed.scheme}://{host}/***" if host else "***"
 
 
-def _load_alert_config() -> dict:
+async def _load_alert_config() -> dict:
     global _alert_config_memory
     client = closing_cache._get_redis()
     if client is not None:
         try:
-            raw = client.get("sc:ops:alert_webhook")
+            raw = await client.get("sc:ops:alert_webhook")
             if raw:
                 text = raw.decode() if isinstance(raw, bytes) else str(raw)
                 _alert_config_memory = json.loads(text)
@@ -157,14 +174,14 @@ def _load_alert_config() -> dict:
     return {"enabled": False, "channel": "feishu", "url": "", "last_sent_at": None, "last_status": None}
 
 
-def _save_alert_config(cfg: dict) -> None:
+async def _save_alert_config(cfg: dict) -> None:
     global _alert_config_memory
     _alert_config_memory = dict(cfg)
     raw = json.dumps(cfg, ensure_ascii=False)
     client = closing_cache._get_redis()
     if client is not None:
         try:
-            client.set("sc:ops:alert_webhook", raw)
+            await client.set("sc:ops:alert_webhook", raw)
         except Exception:
             pass
     try:
@@ -183,6 +200,7 @@ def _public_alert_summary(cfg: dict) -> dict:
         "configured": bool(cfg.get("url")),
         "masked_url": _mask_url(cfg.get("url") or ""),
         "last_sent_at": cfg.get("last_sent_at"),
+        "last_attempt_at": cfg.get("last_attempt_at"),
         "last_status": cfg.get("last_status"),
     }
 
@@ -195,8 +213,23 @@ def _build_webhook_payload(channel: str, title: str, content: str) -> dict:
     return {"title": title, "content": content, "timestamp": datetime.now(UTC).isoformat()}
 
 
+def _webhook_accepted(channel: str, response: httpx.Response) -> bool:
+    if not response.is_success:
+        return False
+    if channel == "generic":
+        return True
+    try:
+        body = response.json()
+    except ValueError:
+        return False
+    if not isinstance(body, dict):
+        return False
+    code = body.get("errcode") if channel == "wecom" else body.get("code", body.get("StatusCode"))
+    return type(code) is int and code == 0
+
+
 async def send_ops_alert(title: str, content: str, *, force: bool = False) -> dict:
-    cfg = _load_alert_config()
+    cfg = await _load_alert_config()
     url = (cfg.get("url") or "").strip()
     if not url or (not force and not cfg.get("enabled")):
         return {"sent": False, "reason": "webhook_disabled_or_unconfigured"}
@@ -206,16 +239,18 @@ async def send_ops_alert(title: str, content: str, *, force: bool = False) -> di
     try:
         async with httpx.AsyncClient(timeout=8.0) as http:
             resp = await http.post(url, json=payload)
-        ok = 200 <= resp.status_code < 300
-        cfg["last_sent_at"] = now
-        cfg["last_status"] = f"HTTP {resp.status_code}" if ok else f"失败 HTTP {resp.status_code}"
-        _save_alert_config(cfg)
+        ok = _webhook_accepted(channel, resp)
+        cfg["last_attempt_at"] = now
+        if ok:
+            cfg["last_sent_at"] = now
+        cfg["last_status"] = f"已接收 HTTP {resp.status_code}" if ok else f"平台未确认接收 HTTP {resp.status_code}"
+        await _save_alert_config(cfg)
         return {"sent": ok, "status_code": resp.status_code}
     except Exception as exc:
-        cfg["last_sent_at"] = now
-        cfg["last_status"] = f"发送异常: {str(exc)[:80]}"
-        _save_alert_config(cfg)
-        return {"sent": False, "error": str(exc)[:200]}
+        cfg["last_attempt_at"] = now
+        cfg["last_status"] = f"发送异常: {type(exc).__name__}"
+        await _save_alert_config(cfg)
+        return {"sent": False, "error": "告警请求未能完成"}
 
 
 class AlertWebhookUpdate(BaseModel):
@@ -227,22 +262,33 @@ class AlertWebhookUpdate(BaseModel):
 @router.get("/ops-health")
 async def ops_health():
     """汇总主数据库、Redis、关账缓存命中率、自动备份、SSO 状态、告警 Webhook、异步任务与 Schema 漂移告警。"""
+    db_health = await _check_database_health()
+    jobs_status = "unavailable"
+    recent_jobs = []
+    if db_health["healthy"]:
+        try:
+            async with asyncio.timeout(2):
+                recent_jobs = await ops_jobs.recent()
+            jobs_status = "available"
+        except Exception as exc:
+            logger.warning("Operations job status unavailable: %s", type(exc).__name__)
     return {
-        "database": {"backend": _detect_db_backend(), "healthy": True},
-        "redis": _check_redis_health(),
+        "database": db_health,
+        "redis": await _check_redis_health(),
         "sso": _detect_sso_status(),
         "closing_cache": closing_cache.stats(),
-        "backup": _read_backup_status(),
-        "alert_webhook": _public_alert_summary(_load_alert_config()),
-        "async_jobs": _async_jobs[:10],
-        "drift_alerts": structure_remap.list_drift_alerts(),
+        "backup": await asyncio.to_thread(_read_backup_status),
+        "alert_webhook": _public_alert_summary(await _load_alert_config()),
+        "async_jobs": recent_jobs,
+        "async_jobs_status": jobs_status,
+        "drift_alerts": await structure_remap.list_drift_alerts(),
     }
 
 
 @router.put("/alert-webhook")
 async def update_alert_webhook(body: AlertWebhookUpdate):
     """配置飞书 / 企微 / 通用运维告警 Webhook（仅允许 https 或本机测试地址）。"""
-    current = _load_alert_config()
+    current = await _load_alert_config()
     new_url = body.url.strip() or current.get("url", "")
     if new_url:
         parsed = urlparse(new_url)
@@ -255,7 +301,7 @@ async def update_alert_webhook(body: AlertWebhookUpdate):
         "channel": body.channel,
         "url": new_url,
     }
-    _save_alert_config(updated)
+    await _save_alert_config(updated)
     return _public_alert_summary(updated)
 
 
@@ -272,53 +318,34 @@ async def test_alert_webhook():
     return result
 
 
-async def _run_drift_scan_with_alert(job: dict | None = None) -> dict:
-    try:
-        res = await structure_remap.scan_all_sources_drift()
-        if res.get("drifted", 0) > 0:
-            drifted_items = [i for i in res.get("items", []) if i.get("status") == "drifted"]
-            lines = [
-                f"- {i.get('source_name')}：缺表 {len(i.get('missing_tables') or [])} / 缺列 {len(i.get('missing_columns') or [])}，影响 {len(i.get('impacted_metrics') or [])} 个指标、{len(i.get('impacted_skills') or [])} 个技能"
-                for i in drifted_items[:10]
-            ]
-            await send_ops_alert(
-                f"外库 Schema 漂移告警（{res['drifted']} 个数据源）",
-                "\n".join(lines),
-            )
-        if job is not None:
-            job["status"] = "completed"
-            job["finished_at"] = datetime.now(UTC).isoformat()
-            job["summary"] = f"共检 {res['scanned']} 个外库 · 正常 {res['clean']} · 漂移 {res['drifted']} · 异常 {res['errors']}"
-        return res
-    except Exception as exc:
-        if job is not None:
-            job["status"] = "failed"
-            job["finished_at"] = datetime.now(UTC).isoformat()
-            job["summary"] = str(exc)[:160]
-        raise
+async def notify_drift(res: dict) -> None:
+    if not res.get("drifted"):
+        return
+    items = [item for item in res["items"] if item["status"] == "drifted"]
+    lines = [
+        f"- {i['source_name']}：缺表 {len(i.get('missing_tables') or [])} / 缺列 {len(i.get('missing_columns') or [])}，影响 {len(i.get('impacted_metrics') or [])} 个指标、{len(i.get('impacted_skills') or [])} 个技能"
+        for i in items[:10]
+    ]
+    await send_ops_alert(f"外库 Schema 漂移告警（{res['drifted']} 个数据源）", "\n".join(lines))
 
 
-@router.post("/drift-scan")
-async def drift_scan(async_mode: bool = Query(default=False)):
-    """全量只读巡检所有已发布外部数据库来源的结构漂移与影响面；支持后台异步执行并在漂移时自动推送告警。"""
-    if async_mode:
-        job = {
-            "job_id": uuid.uuid4().hex[:12],
-            "kind": "full_drift_scan",
-            "status": "running",
-            "started_at": datetime.now(UTC).isoformat(),
-            "finished_at": None,
-            "summary": "正在后台巡检外库结构…",
-        }
-        _async_jobs.insert(0, job)
-        del _async_jobs[20:]
-        asyncio.create_task(_run_drift_scan_with_alert(job))
-        return {"queued": True, "job": job}
-    return await _run(_run_drift_scan_with_alert())
+@router.post("/drift-scan", status_code=202)
+async def drift_scan(async_mode: bool = Query(default=True, deprecated=True)):
+    """提交或复用持久化巡检。旧参数已废弃，两种值均返回 202 和任务对象。"""
+    job, created = await ops_jobs.submit()
+    return {"queued": created, "job": job}
+
+
+@router.get("/drift-scan/{job_id}")
+async def drift_scan_status(job_id: str):
+    rows = await ops_jobs.recent(job_id) if len(job_id) == 32 else []
+    if not rows:
+        raise HTTPException(status_code=404, detail="未找到巡检任务")
+    return rows[0]
 
 
 @router.post("/closing-cache/clear")
 async def clear_closing_cache():
     """手动清空已关账汇总缓存（本地进程 + Redis 分布式键）。"""
-    cleared = closing_cache.invalidate_all()
+    cleared = await closing_cache.invalidate_all()
     return {"cleared": cleared, "stats": closing_cache.stats()}
