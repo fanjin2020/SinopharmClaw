@@ -11,19 +11,19 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import tool
 from langgraph.prebuilt.tool_node import ToolCallRequest
 
-from deerflow.agents.middlewares.artifact_capture_middleware import ArtifactCaptureMiddleware
-from deerflow.agents.middlewares.artifact_resolution_middleware import ArtifactResolutionMiddleware
-from deerflow.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
-from deerflow.agents.middlewares.sandbox_audit_middleware import SandboxAuditMiddleware
-from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware, build_lead_runtime_middlewares
-from deerflow.agents.middlewares.tool_receipt_middleware import ToolReceiptMiddleware
-from deerflow.agents.thread_state import ThreadState, merge_artifacts, merge_tool_artifacts
-from deerflow.config.app_config import AppConfig
-from deerflow.config.guardrails_config import GuardrailProviderConfig, GuardrailsConfig
-from deerflow.config.sandbox_config import SandboxConfig
-from deerflow.guardrails.middleware import GuardrailMiddleware
-from deerflow.guardrails.provider import GuardrailDecision
-from deerflow.tools.artifact_registry import extract_artifacts_from_result, render_artifact_registry
+from sinopharm.agents.middlewares.artifact_capture_middleware import ArtifactCaptureMiddleware
+from sinopharm.agents.middlewares.artifact_resolution_middleware import ArtifactResolutionMiddleware
+from sinopharm.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
+from sinopharm.agents.middlewares.sandbox_audit_middleware import SandboxAuditMiddleware
+from sinopharm.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware, build_lead_runtime_middlewares
+from sinopharm.agents.middlewares.tool_receipt_middleware import ToolReceiptMiddleware
+from sinopharm.agents.thread_state import ThreadState, merge_artifacts, merge_tool_artifacts
+from sinopharm.config.app_config import AppConfig
+from sinopharm.config.guardrails_config import GuardrailProviderConfig, GuardrailsConfig
+from sinopharm.config.sandbox_config import SandboxConfig
+from sinopharm.guardrails.middleware import GuardrailMiddleware
+from sinopharm.guardrails.provider import GuardrailDecision
+from sinopharm.tools.artifact_registry import extract_artifacts_from_result, render_artifact_registry
 
 
 def entry(ref="/mnt/user-data/outputs/report.md", handle="art_1234abcd"):
@@ -168,7 +168,7 @@ def test_reference_shape_accepts_only_absolute_or_http_refs(ref):
 
 @pytest.mark.parametrize("structured", [{}, [], {"custom": "x" * 1000000}, {"custom": "😀" * 2000}, {"custom": [None] * 100000}])
 def test_empty_or_oversized_structured_payload_is_not_checkpointed(structured, monkeypatch):
-    import deerflow.tools.artifact_registry as registry
+    import sinopharm.tools.artifact_registry as registry
 
     def never_serialize(*args, **kwargs):
         raise AssertionError("oversized or empty payload must be rejected before serialization")

@@ -1,4 +1,4 @@
-"""Tests for MCP tools cache staleness detection (``deerflow.mcp.cache``).
+"""Tests for MCP tools cache staleness detection (``sinopharm.mcp.cache``).
 
 Regression coverage for the content-signature invalidation fix. The cache used
 to invalidate on a strict extensions-config *mtime* ``>`` comparison and tracked
@@ -12,7 +12,7 @@ tools serving in the LangGraph-embedded runtime and every non-writer worker:
 3. a resolved-path switch to a different config file whose mtime is <= the one
    recorded at initialization.
 
-The fix mirrors ``deerflow.config.app_config``'s ``(path, (mtime, size,
+The fix mirrors ``sinopharm.config.app_config``'s ``(path, (mtime, size,
 sha256))`` detection so both runtime-editable config files share one staleness
 signal. These tests fail on the pre-fix code (cases 1-3 return ``False``) and
 pass afterwards.
@@ -30,9 +30,9 @@ from pathlib import Path
 
 import pytest
 
-import deerflow.mcp.cache as cache_module
-from deerflow.config.extensions_config import ExtensionsConfig, atomic_write_extensions_config
-from deerflow.config.file_signature import get_config_signature
+import sinopharm.mcp.cache as cache_module
+from sinopharm.config.extensions_config import ExtensionsConfig, atomic_write_extensions_config
+from sinopharm.config.file_signature import get_config_signature
 
 _MISSING = object()
 
@@ -77,7 +77,7 @@ def _server(command: str = "npx") -> dict:
 
 @pytest.fixture()
 def cache_globals():
-    """Snapshot/restore ``deerflow.mcp.cache`` module globals and reset the lock."""
+    """Snapshot/restore ``sinopharm.mcp.cache`` module globals and reset the lock."""
     saved = {name: getattr(cache_module, name, _MISSING) for name in _TRACKED_GLOBALS}
 
     cache_module._mcp_tools_cache = None
@@ -101,7 +101,7 @@ def cache_globals():
     cache_module._cache_generation = 0
     # ``_has_mcp_reconciliation_state`` 现
     # 在也算作持久-唯一部署的绑定，因此"从未初始化"也要求有新鲜的池子单通。
-    from deerflow.mcp.session_pool import reset_session_pool
+    from sinopharm.mcp.session_pool import reset_session_pool
 
     reset_session_pool()
 
@@ -126,9 +126,9 @@ def _patch_discovery(monkeypatch, flat_fake):
     tool list to the first selected server (the rest succeed with zero tools).
     The flattened ordering the tests assert is unchanged.
     """
-    from deerflow.mcp.client import build_servers_config
-    from deerflow.mcp.session_pool import get_session_pool, normalized_connection_fingerprint
-    from deerflow.mcp.tools import ServerDiscoveryResult
+    from sinopharm.mcp.client import build_servers_config
+    from sinopharm.mcp.session_pool import get_session_pool, normalized_connection_fingerprint
+    from sinopharm.mcp.tools import ServerDiscoveryResult
 
     async def grouped(*, extensions_config, server_names=None, session_pool=None, personal_user_id=None):
         pool = session_pool if session_pool is not None else get_session_pool()
@@ -143,7 +143,7 @@ def _patch_discovery(monkeypatch, flat_fake):
             groups[name] = ServerDiscoveryResult(tools=tuple(tools) if index == 0 else (), pool=pool if is_stdio else None, binding=binding)
         return groups
 
-    monkeypatch.setattr("deerflow.mcp.tools.get_mcp_tools_by_server", grouped)
+    monkeypatch.setattr("sinopharm.mcp.tools.get_mcp_tools_by_server", grouped)
 
 
 def _initialize_against(monkeypatch, config_path: Path) -> None:
@@ -532,9 +532,9 @@ def test_config_change_during_initialization_reconciles_in_place_for_same_server
     epoch advances, which fences the session created under the superseded
     connection while leaving every other server untouched.
     """
-    from deerflow.mcp import session_pool as session_pool_module
-    from deerflow.mcp.client import build_server_params
-    from deerflow.mcp.session_pool import normalized_connection_fingerprint
+    from sinopharm.mcp import session_pool as session_pool_module
+    from sinopharm.mcp.client import build_server_params
+    from sinopharm.mcp.session_pool import normalized_connection_fingerprint
 
     class FakeSession:
         def __init__(self, command: str) -> None:
@@ -619,9 +619,9 @@ def test_superseded_initializer_cannot_seed_replacement_pool(cache_globals, monk
     """
     from unittest.mock import AsyncMock
 
-    from deerflow.mcp import session_pool as session_pool_module
-    from deerflow.mcp import tools as tools_module
-    from deerflow.mcp.session_pool import normalized_connection_fingerprint
+    from sinopharm.mcp import session_pool as session_pool_module
+    from sinopharm.mcp import tools as tools_module
+    from sinopharm.mcp.session_pool import normalized_connection_fingerprint
 
     cfg = tmp_path / "extensions_config.json"
     _write_extensions_config(cfg, {"A": _server("old-cmd")})
@@ -654,8 +654,8 @@ def test_superseded_initializer_cannot_seed_replacement_pool(cache_globals, monk
             return await real_get_mcp_tools_by_server(*args, **kwargs)
 
         monkeypatch.setattr(tools_module, "get_mcp_tools_by_server", _gated_get_mcp_tools)
-        monkeypatch.setattr("deerflow.mcp.tools.get_initial_oauth_headers", AsyncMock(return_value={}))
-        monkeypatch.setattr("deerflow.mcp.tools.build_mcp_tool_interceptors", lambda *a, **k: [])
+        monkeypatch.setattr("sinopharm.mcp.tools.get_initial_oauth_headers", AsyncMock(return_value={}))
+        monkeypatch.setattr("sinopharm.mcp.tools.build_mcp_tool_interceptors", lambda *a, **k: [])
         monkeypatch.setattr("langchain_mcp_adapters.client.MultiServerMCPClient", FakeClient)
 
         stale = asyncio.create_task(cache_module.initialize_mcp_tools())
@@ -735,7 +735,7 @@ def test_automatic_stale_invalidation_retires_session_pool_before_reinitializing
     otherwise the fresh wrappers can keep reusing sessions created from the old
     connection config.
     """
-    from deerflow.mcp import session_pool as session_pool_module
+    from sinopharm.mcp import session_pool as session_pool_module
 
     real_reset_session_pool = session_pool_module.reset_session_pool
     real_reset_session_pool()
@@ -771,7 +771,7 @@ def test_automatic_stale_invalidation_retires_session_pool_before_reinitializing
 
 def test_reset_mcp_tools_cache_retires_session_pool_before_releasing_initializers(cache_globals, monkeypatch):
     """A reset must not let fresh tool wrappers publish with the retiring pool."""
-    from deerflow.mcp import session_pool as session_pool_module
+    from sinopharm.mcp import session_pool as session_pool_module
 
     real_reset_session_pool = session_pool_module.reset_session_pool
     real_reset_session_pool()
@@ -863,7 +863,7 @@ def test_cancelled_initializer_releases_generation_claim(cache_globals, monkeypa
 
 def test_skills_only_change_keeps_tools_and_pool(cache_globals, monkeypatch, tmp_path):
     """Toggling a skill must not rebuild tools, replace the pool, or close sessions."""
-    from deerflow.mcp.session_pool import get_session_pool, reset_session_pool
+    from sinopharm.mcp.session_pool import get_session_pool, reset_session_pool
 
     cfg = tmp_path / "extensions_config.json"
     _write_extensions_config(cfg, {"srv1": _server()}, skills={"skill-a": {"enabled": True}})
@@ -1059,7 +1059,7 @@ def test_refresh_is_noop_before_initialization(cache_globals, monkeypatch):
 
 def test_refresh_retires_cache_when_last_server_is_disabled(cache_globals, monkeypatch, tmp_path):
     """Disabling the last server converges the cache without swapping the pool."""
-    from deerflow.mcp.session_pool import get_session_pool, reset_session_pool
+    from sinopharm.mcp.session_pool import get_session_pool, reset_session_pool
 
     cfg = tmp_path / "extensions_config.json"
     _write_extensions_config(cfg, {"srv1": _server()})
@@ -1212,7 +1212,7 @@ def test_initialization_hands_the_snapshotted_config_to_discovery(cache_globals,
     _write_extensions_config(cfg, {"srv1": _server("npx")})
     monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
 
-    from deerflow.mcp import session_pool as session_pool_module
+    from sinopharm.mcp import session_pool as session_pool_module
 
     seen: dict[str, object] = {}
     claimed_pool = session_pool_module.get_session_pool()
@@ -1311,7 +1311,7 @@ def test_lazy_init_does_not_leak_credentials_on_malformed_config(cache_globals, 
 
 def _assert_cache_survives_edit(monkeypatch, cfg, sentinel, rewrite):
     """Initialize with *sentinel*, apply *rewrite*, and prove nothing was retired."""
-    from deerflow.mcp.session_pool import get_session_pool, reset_session_pool
+    from sinopharm.mcp.session_pool import get_session_pool, reset_session_pool
 
     monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
 
@@ -1373,7 +1373,7 @@ def test_interceptor_order_change_is_still_stale(cache_globals, monkeypatch, tmp
 
 def test_path_switch_with_equivalent_mcp_config_keeps_tools_and_pool(cache_globals, monkeypatch, tmp_path):
     """Switching to a file whose MCP slice is identical must not retire sessions."""
-    from deerflow.mcp.session_pool import get_session_pool, reset_session_pool
+    from sinopharm.mcp.session_pool import get_session_pool, reset_session_pool
 
     cfg_a = tmp_path / "a_extensions_config.json"
     cfg_b = tmp_path / "b_extensions_config.json"
@@ -1478,12 +1478,12 @@ class TestLazyInitializationFailure:
     def test_runtime_error_from_discovery_without_running_loop_runs_once(self, cache_globals, monkeypatch, tmp_path, caplog):
         calls = self._install_failing_discovery(monkeypatch, tmp_path)
 
-        with caplog.at_level("ERROR", logger="deerflow.mcp.cache"):
+        with caplog.at_level("ERROR", logger="sinopharm.mcp.cache"):
             assert cache_module.get_cached_mcp_tools() == []
 
         assert calls == [threading.current_thread().name]
         assert cache_module._cache_initialized is False
-        logged = [record for record in caplog.records if record.name == "deerflow.mcp.cache" and record.levelname == "ERROR"]
+        logged = [record for record in caplog.records if record.name == "sinopharm.mcp.cache" and record.levelname == "ERROR"]
         assert len(logged) == 1
         # 失败必须归咎于按类型分类的发现错误，绝不是由
         # 于误导性Ayncio环形错误 -- -- 原始
@@ -1497,14 +1497,14 @@ class TestLazyInitializationFailure:
         async def _call_from_running_loop():
             return cache_module.get_cached_mcp_tools()
 
-        with caplog.at_level("ERROR", logger="deerflow.mcp.cache"):
+        with caplog.at_level("ERROR", logger="sinopharm.mcp.cache"):
             assert asyncio.run(_call_from_running_loop()) == []
 
         assert len(calls) == 1
         assert cache_module._cache_initialized is False
         # 被登录的失败必须是发现错误，而不是误导"
         # asyncio.run ())不能从运行的事件循环中调用".
-        logged = [record for record in caplog.records if record.name == "deerflow.mcp.cache" and record.levelname == "ERROR"]
+        logged = [record for record in caplog.records if record.name == "sinopharm.mcp.cache" and record.levelname == "ERROR"]
         assert len(logged) == 1
         # 失败必须归咎于按类型分类的发现错误，绝不是由
         # 于误导性Ayncio环形错误 -- -- 原始

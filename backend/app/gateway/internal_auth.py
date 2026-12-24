@@ -8,8 +8,8 @@ from types import SimpleNamespace
 from typing import Any
 
 from app.gateway.utils import constant_time_equals
-from deerflow.config.paths import make_safe_user_id
-from deerflow.runtime.user_context import DEFAULT_USER_ID
+from sinopharm.config.paths import make_safe_user_id
+from sinopharm.runtime.user_context import DEFAULT_USER_ID
 
 INTERNAL_AUTH_HEADER_NAME = "X-DeerFlow-Internal-Token"
 INTERNAL_OWNER_USER_ID_HEADER_NAME = "X-DeerFlow-Owner-User-Id"

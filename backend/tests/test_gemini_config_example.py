@@ -7,10 +7,10 @@ import httpx
 import pytest
 import yaml
 
-from deerflow.config.app_config import AppConfig
-from deerflow.config.model_config import ModelConfig
-from deerflow.config.sandbox_config import SandboxConfig
-from deerflow.models.factory import create_chat_model
+from sinopharm.config.app_config import AppConfig
+from sinopharm.config.model_config import ModelConfig
+from sinopharm.config.sandbox_config import SandboxConfig
+from sinopharm.models.factory import create_chat_model
 
 
 @pytest.mark.parametrize("thinking_enabled,effort", [(True, None), (True, "medium"), (True, "high"), (False, "minimal")])
@@ -21,7 +21,7 @@ def test_gemini_example_request(thinking_enabled, effort):
     lines = example[start:].split("\n\n", 1)[0].splitlines()
     settings = yaml.safe_load("\n".join(line.removeprefix("  # ") for line in lines))[0]
     settings["api_key"] = "test-key"
-    config = AppConfig(models=[ModelConfig(**settings)], sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"))
+    config = AppConfig(models=[ModelConfig(**settings)], sandbox=SandboxConfig(use="sinopharm.sandbox.local:LocalSandboxProvider"))
     requests = []
 
     def respond(request):

@@ -12,7 +12,7 @@ import pytest
 def public_dns():
     """Keep mocked tool calls offline while exercising the real URL safety check."""
     with patch(
-        "deerflow.community.url_safety.resolve_host_addresses",
+        "sinopharm.community.url_safety.resolve_host_addresses",
         return_value=[ipaddress.ip_address("93.184.216.34")],
     ):
         yield
@@ -20,8 +20,8 @@ def public_dns():
 
 class TestWebSearchTool:
     @patch.dict("os.environ", {}, clear=True)
-    @patch("deerflow.community.fastcrw.tools.FirecrawlApp")
-    @patch("deerflow.community.fastcrw.tools.get_app_config")
+    @patch("sinopharm.community.fastcrw.tools.FirecrawlApp")
+    @patch("sinopharm.community.fastcrw.tools.get_app_config")
     def test_search_uses_web_search_config(self, mock_get_app_config, mock_fastcrw_cls):
         search_config = MagicMock()
         search_config.model_extra = {"api_key": "fastcrw-search-key", "max_results": 7}
@@ -33,7 +33,7 @@ class TestWebSearchTool:
         ]
         mock_fastcrw_cls.return_value.search.return_value = mock_result
 
-        from deerflow.community.fastcrw.tools import web_search_tool
+        from sinopharm.community.fastcrw.tools import web_search_tool
 
         result = web_search_tool.invoke({"query": "test query"})
 
@@ -49,8 +49,8 @@ class TestWebSearchTool:
         mock_fastcrw_cls.return_value.search.assert_called_once_with("test query", limit=7)
 
     @patch.dict("os.environ", {"CRW_API_KEY": "env-key", "CRW_API_URL": "http://self-hosted:3000"}, clear=True)
-    @patch("deerflow.community.fastcrw.tools.FirecrawlApp")
-    @patch("deerflow.community.fastcrw.tools.get_app_config")
+    @patch("sinopharm.community.fastcrw.tools.FirecrawlApp")
+    @patch("sinopharm.community.fastcrw.tools.get_app_config")
     def test_search_falls_back_to_env_and_default_max_results(self, mock_get_app_config, mock_fastcrw_cls):
         mock_get_app_config.return_value.get_tool_config.return_value = None
 
@@ -58,7 +58,7 @@ class TestWebSearchTool:
         mock_result.web = []
         mock_fastcrw_cls.return_value.search.return_value = mock_result
 
-        from deerflow.community.fastcrw.tools import web_search_tool
+        from sinopharm.community.fastcrw.tools import web_search_tool
 
         result = web_search_tool.invoke({"query": "q"})
 
@@ -67,13 +67,13 @@ class TestWebSearchTool:
         mock_fastcrw_cls.return_value.search.assert_called_once_with("q", limit=5)
 
     @patch.dict("os.environ", {}, clear=True)
-    @patch("deerflow.community.fastcrw.tools.FirecrawlApp")
-    @patch("deerflow.community.fastcrw.tools.get_app_config")
+    @patch("sinopharm.community.fastcrw.tools.FirecrawlApp")
+    @patch("sinopharm.community.fastcrw.tools.get_app_config")
     def test_search_returns_error_string_on_exception(self, mock_get_app_config, mock_fastcrw_cls):
         mock_get_app_config.return_value.get_tool_config.return_value = None
         mock_fastcrw_cls.return_value.search.side_effect = RuntimeError("boom")
 
-        from deerflow.community.fastcrw.tools import web_search_tool
+        from sinopharm.community.fastcrw.tools import web_search_tool
 
         assert web_search_tool.invoke({"query": "q"}) == "Error: boom"
 
@@ -86,12 +86,12 @@ class TestWebFetchTool:
         These tests exercise fetch behavior, not backend isolation; the
         fail-closed backend guard is covered in TestFastcrwBackendIsolation.
         """
-        with patch("deerflow.community.fastcrw.tools._validate_backend_base_url", return_value=None):
+        with patch("sinopharm.community.fastcrw.tools._validate_backend_base_url", return_value=None):
             yield
 
     @patch.dict("os.environ", {}, clear=True)
-    @patch("deerflow.community.fastcrw.tools.FirecrawlApp")
-    @patch("deerflow.community.fastcrw.tools.get_app_config")
+    @patch("sinopharm.community.fastcrw.tools.FirecrawlApp")
+    @patch("sinopharm.community.fastcrw.tools.get_app_config")
     @pytest.mark.usefixtures("public_dns")
     def test_fetch_uses_web_fetch_config(self, mock_get_app_config, mock_fastcrw_cls):
         fetch_config = MagicMock()
@@ -109,7 +109,7 @@ class TestWebFetchTool:
         mock_scrape_result.metadata = MagicMock(title="Fetched Page")
         mock_fastcrw_cls.return_value.scrape.return_value = mock_scrape_result
 
-        from deerflow.community.fastcrw.tools import web_fetch_tool
+        from sinopharm.community.fastcrw.tools import web_fetch_tool
 
         result = web_fetch_tool.invoke({"url": "https://example.com"})
 
@@ -122,8 +122,8 @@ class TestWebFetchTool:
         )
 
     @patch.dict("os.environ", {}, clear=True)
-    @patch("deerflow.community.fastcrw.tools.FirecrawlApp")
-    @patch("deerflow.community.fastcrw.tools.get_app_config")
+    @patch("sinopharm.community.fastcrw.tools.FirecrawlApp")
+    @patch("sinopharm.community.fastcrw.tools.get_app_config")
     @pytest.mark.usefixtures("public_dns")
     def test_fetch_returns_error_when_no_content(self, mock_get_app_config, mock_fastcrw_cls):
         mock_get_app_config.return_value.get_tool_config.return_value = None
@@ -133,29 +133,29 @@ class TestWebFetchTool:
         mock_scrape_result.metadata = MagicMock(title="Empty")
         mock_fastcrw_cls.return_value.scrape.return_value = mock_scrape_result
 
-        from deerflow.community.fastcrw.tools import web_fetch_tool
+        from sinopharm.community.fastcrw.tools import web_fetch_tool
 
         assert web_fetch_tool.invoke({"url": "https://example.com"}) == "Error: No content found"
 
     @patch.dict("os.environ", {}, clear=True)
-    @patch("deerflow.community.fastcrw.tools.FirecrawlApp")
-    @patch("deerflow.community.fastcrw.tools.get_app_config")
+    @patch("sinopharm.community.fastcrw.tools.FirecrawlApp")
+    @patch("sinopharm.community.fastcrw.tools.get_app_config")
     @pytest.mark.usefixtures("public_dns")
     def test_fetch_returns_error_string_on_exception(self, mock_get_app_config, mock_fastcrw_cls):
         mock_get_app_config.return_value.get_tool_config.return_value = None
         mock_fastcrw_cls.return_value.scrape.side_effect = RuntimeError("scrape failed")
 
-        from deerflow.community.fastcrw.tools import web_fetch_tool
+        from sinopharm.community.fastcrw.tools import web_fetch_tool
 
         assert web_fetch_tool.invoke({"url": "https://example.com"}) == "Error: scrape failed"
 
     @patch.dict("os.environ", {}, clear=True)
-    @patch("deerflow.community.fastcrw.tools.FirecrawlApp")
-    @patch("deerflow.community.fastcrw.tools.get_app_config")
+    @patch("sinopharm.community.fastcrw.tools.FirecrawlApp")
+    @patch("sinopharm.community.fastcrw.tools.get_app_config")
     def test_fetch_rejects_metadata_ip(self, mock_get_app_config, mock_fastcrw_cls):
         mock_get_app_config.return_value.get_tool_config.return_value = None
 
-        from deerflow.community.fastcrw.tools import web_fetch_tool
+        from sinopharm.community.fastcrw.tools import web_fetch_tool
 
         result = web_fetch_tool.invoke({"url": "http://169.254.169.254/latest/meta-data/"})
 
@@ -163,15 +163,15 @@ class TestWebFetchTool:
         mock_fastcrw_cls.assert_not_called()
 
     @patch.dict("os.environ", {}, clear=True)
-    @patch("deerflow.community.fastcrw.tools.FirecrawlApp")
-    @patch("deerflow.community.fastcrw.tools.get_app_config")
+    @patch("sinopharm.community.fastcrw.tools.FirecrawlApp")
+    @patch("sinopharm.community.fastcrw.tools.get_app_config")
     def test_fetch_rejects_dns_resolving_to_private(self, mock_get_app_config, mock_fastcrw_cls):
         mock_get_app_config.return_value.get_tool_config.return_value = None
 
-        from deerflow.community.fastcrw.tools import web_fetch_tool
+        from sinopharm.community.fastcrw.tools import web_fetch_tool
 
         with patch(
-            "deerflow.community.url_safety.resolve_host_addresses",
+            "sinopharm.community.url_safety.resolve_host_addresses",
             return_value=[ipaddress.ip_address("10.0.0.5")],
         ):
             result = web_fetch_tool.invoke({"url": "https://internal.example.com/"})
@@ -180,8 +180,8 @@ class TestWebFetchTool:
         mock_fastcrw_cls.assert_not_called()
 
     @patch.dict("os.environ", {}, clear=True)
-    @patch("deerflow.community.fastcrw.tools.FirecrawlApp")
-    @patch("deerflow.community.fastcrw.tools.get_app_config")
+    @patch("sinopharm.community.fastcrw.tools.FirecrawlApp")
+    @patch("sinopharm.community.fastcrw.tools.get_app_config")
     def test_fetch_allows_private_when_opted_in(self, mock_get_app_config, mock_fastcrw_cls):
         fetch_config = MagicMock()
         fetch_config.model_extra = {"allow_private_addresses": True, "base_url": "http://localhost:3000"}
@@ -192,7 +192,7 @@ class TestWebFetchTool:
         mock_scrape_result.metadata = MagicMock(title="Private Page")
         mock_fastcrw_cls.return_value.scrape.return_value = mock_scrape_result
 
-        from deerflow.community.fastcrw.tools import web_fetch_tool
+        from sinopharm.community.fastcrw.tools import web_fetch_tool
 
         result = web_fetch_tool.invoke({"url": "http://10.0.0.5/dashboard"})
 
@@ -203,8 +203,8 @@ class TestWebFetchTool:
         )
 
     @patch.dict("os.environ", {}, clear=True)
-    @patch("deerflow.community.fastcrw.tools.FirecrawlApp")
-    @patch("deerflow.community.fastcrw.tools.get_app_config")
+    @patch("sinopharm.community.fastcrw.tools.FirecrawlApp")
+    @patch("sinopharm.community.fastcrw.tools.get_app_config")
     @pytest.mark.usefixtures("public_dns")
     def test_fetch_builds_client_from_the_validated_config_snapshot(self, mock_get_app_config, mock_fastcrw_cls):
         # 端点屏幕读取了配置一次。后读还原了不同
@@ -226,7 +226,7 @@ class TestWebFetchTool:
         mock_scrape_result.metadata = MagicMock(title="Fetched Page")
         mock_fastcrw_cls.return_value.scrape.return_value = mock_scrape_result
 
-        from deerflow.community.fastcrw.tools import web_fetch_tool
+        from sinopharm.community.fastcrw.tools import web_fetch_tool
 
         result = web_fetch_tool.invoke({"url": "https://example.com"})
 
@@ -238,15 +238,15 @@ class TestFastcrwBackendIsolation:
     """Fail-closed delegated-backend SSRF guard (issue #5970)."""
 
     @patch.dict("os.environ", {}, clear=True)
-    @patch("deerflow.community.fastcrw.tools.FirecrawlApp")
-    @patch("deerflow.community.fastcrw.tools.get_app_config")
+    @patch("sinopharm.community.fastcrw.tools.FirecrawlApp")
+    @patch("sinopharm.community.fastcrw.tools.get_app_config")
     @pytest.mark.usefixtures("public_dns")
     def test_fetch_fails_closed_on_self_hosted_backend(self, mock_get_app_config, mock_fastcrw_cls):
         fetch_config = MagicMock()
         fetch_config.model_extra = {"base_url": "http://localhost:3000"}
         mock_get_app_config.return_value.get_tool_config.return_value = fetch_config
 
-        from deerflow.community.fastcrw.tools import web_fetch_tool
+        from sinopharm.community.fastcrw.tools import web_fetch_tool
 
         result = web_fetch_tool.invoke({"url": "https://example.com"})
 
@@ -254,13 +254,13 @@ class TestFastcrwBackendIsolation:
         mock_fastcrw_cls.assert_not_called()
 
     @patch.dict("os.environ", {"CRW_API_URL": "http://localhost:3000"}, clear=True)
-    @patch("deerflow.community.fastcrw.tools.FirecrawlApp")
-    @patch("deerflow.community.fastcrw.tools.get_app_config")
+    @patch("sinopharm.community.fastcrw.tools.FirecrawlApp")
+    @patch("sinopharm.community.fastcrw.tools.get_app_config")
     @pytest.mark.usefixtures("public_dns")
     def test_fetch_fails_closed_on_env_backend(self, mock_get_app_config, mock_fastcrw_cls):
         mock_get_app_config.return_value.get_tool_config.return_value = None
 
-        from deerflow.community.fastcrw.tools import web_fetch_tool
+        from sinopharm.community.fastcrw.tools import web_fetch_tool
 
         result = web_fetch_tool.invoke({"url": "https://example.com"})
 
@@ -268,8 +268,8 @@ class TestFastcrwBackendIsolation:
         mock_fastcrw_cls.assert_not_called()
 
     @patch.dict("os.environ", {}, clear=True)
-    @patch("deerflow.community.fastcrw.tools.FirecrawlApp")
-    @patch("deerflow.community.fastcrw.tools.get_app_config")
+    @patch("sinopharm.community.fastcrw.tools.FirecrawlApp")
+    @patch("sinopharm.community.fastcrw.tools.get_app_config")
     @pytest.mark.usefixtures("public_dns")
     def test_fetch_allows_self_hosted_backend_when_confirmed(self, mock_get_app_config, mock_fastcrw_cls):
         fetch_config = MagicMock()
@@ -281,7 +281,7 @@ class TestFastcrwBackendIsolation:
         mock_scrape_result.metadata = MagicMock(title="T")
         mock_fastcrw_cls.return_value.scrape.return_value = mock_scrape_result
 
-        from deerflow.community.fastcrw.tools import web_fetch_tool
+        from sinopharm.community.fastcrw.tools import web_fetch_tool
 
         result = web_fetch_tool.invoke({"url": "https://example.com"})
 
@@ -289,8 +289,8 @@ class TestFastcrwBackendIsolation:
         mock_fastcrw_cls.return_value.scrape.assert_called_once_with("https://example.com", formats=["markdown"])
 
     @patch.dict("os.environ", {}, clear=True)
-    @patch("deerflow.community.fastcrw.tools.FirecrawlApp")
-    @patch("deerflow.community.fastcrw.tools.get_app_config")
+    @patch("sinopharm.community.fastcrw.tools.FirecrawlApp")
+    @patch("sinopharm.community.fastcrw.tools.get_app_config")
     @pytest.mark.usefixtures("public_dns")
     def test_fetch_allows_public_backend(self, mock_get_app_config, mock_fastcrw_cls):
         mock_get_app_config.return_value.get_tool_config.return_value = None
@@ -300,7 +300,7 @@ class TestFastcrwBackendIsolation:
         mock_scrape_result.metadata = MagicMock(title="T")
         mock_fastcrw_cls.return_value.scrape.return_value = mock_scrape_result
 
-        from deerflow.community.fastcrw.tools import web_fetch_tool
+        from sinopharm.community.fastcrw.tools import web_fetch_tool
 
         result = web_fetch_tool.invoke({"url": "https://example.com"})
 
@@ -327,8 +327,8 @@ _OMITTED = object()
     ],
 )
 @patch.dict("os.environ", {}, clear=True)
-@patch("deerflow.community.fastcrw.tools.FirecrawlApp")
-@patch("deerflow.community.fastcrw.tools.get_app_config")
+@patch("sinopharm.community.fastcrw.tools.FirecrawlApp")
+@patch("sinopharm.community.fastcrw.tools.get_app_config")
 def test_search_normalizes_max_results_before_calling_the_client(mock_get_app_config, mock_fastcrw_cls, caplog, configured, expected_limit, warns):
     search_config = MagicMock()
     extra: dict[str, object] = {"api_key": "fastcrw-search-key"}
@@ -341,9 +341,9 @@ def test_search_normalizes_max_results_before_calling_the_client(mock_get_app_co
     mock_result.web = []
     mock_fastcrw_cls.return_value.search.return_value = mock_result
 
-    from deerflow.community.fastcrw.tools import web_search_tool
+    from sinopharm.community.fastcrw.tools import web_search_tool
 
-    with caplog.at_level(logging.WARNING, logger="deerflow.community.fastcrw.tools"):
+    with caplog.at_level(logging.WARNING, logger="sinopharm.community.fastcrw.tools"):
         result = web_search_tool.invoke({"query": "q"})
 
     assert result == "[]"

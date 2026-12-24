@@ -18,18 +18,18 @@ from langchain_core.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import ConfigDict
 
-from deerflow.agents.thread_state import ThreadState
-from deerflow.config.app_config import AppConfig
-from deerflow.config.browser_run_preferences import BrowserRunPreferences
-from deerflow.config.paths import Paths
-from deerflow.config.sandbox_config import SandboxConfig
-from deerflow.runtime.events.store.memory import MemoryRunEventStore
-from deerflow.runtime.goal import build_goal_state, read_thread_goal, write_thread_goal
-from deerflow.runtime.runs import worker
-from deerflow.runtime.runs.manager import RunManager
-from deerflow.runtime.runs.schemas import RunStatus
-from deerflow.runtime.runs.store.memory import MemoryRunStore
-from deerflow.runtime.user_context import get_effective_user_id, reset_current_user, set_current_user
+from sinopharm.agents.thread_state import ThreadState
+from sinopharm.config.app_config import AppConfig
+from sinopharm.config.browser_run_preferences import BrowserRunPreferences
+from sinopharm.config.paths import Paths
+from sinopharm.config.sandbox_config import SandboxConfig
+from sinopharm.runtime.events.store.memory import MemoryRunEventStore
+from sinopharm.runtime.goal import build_goal_state, read_thread_goal, write_thread_goal
+from sinopharm.runtime.runs import worker
+from sinopharm.runtime.runs.manager import RunManager
+from sinopharm.runtime.runs.schemas import RunStatus
+from sinopharm.runtime.runs.store.memory import MemoryRunStore
+from sinopharm.runtime.user_context import get_effective_user_id, reset_current_user, set_current_user
 
 
 class _ToolLoopModel(BaseChatModel):
@@ -67,7 +67,7 @@ async def _run_until_recursion_cap(tmp_path: Path, *, with_goal: bool, with_time
     token = set_current_user(SimpleNamespace(id="recursion-cap-user", role="admin"))
     try:
         with (
-            patch("deerflow.config.paths._paths", paths),
+            patch("sinopharm.config.paths._paths", paths),
             patch.dict("os.environ", {"DEER_FLOW_HOME": str(tmp_path), "LANGSMITH_TRACING": "false", "LANGCHAIN_TRACING_V2": "false"}),
             patch.object(worker, "create_goal_evaluator_model", lambda **kwargs: evaluator_calls.append(kwargs)),
         ):
@@ -85,7 +85,7 @@ async def _run_until_recursion_cap(tmp_path: Path, *, with_goal: bool, with_time
 
             model = _ToolLoopModel(calls=[])
             graph = create_agent(model=model, tools=[write_part], state_schema=ThreadState, context_schema=dict, checkpointer=saver)
-            app_config = AppConfig(sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"))
+            app_config = AppConfig(sandbox=SandboxConfig(use="sinopharm.sandbox.local:LocalSandboxProvider"))
             app_config.title.enabled = app_config.memory.enabled = app_config.memory.injection_enabled = False
             if with_goal:
                 await write_thread_goal(saver, record.thread_id, build_goal_state("Write the report.", max_continuations=2), create_if_missing=True)

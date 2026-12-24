@@ -1,6 +1,6 @@
 """Regression test for the Docker Compose default published bind address.
 
-``README.md`` documents DeerFlow as being deployed by default "in a local
+``README.md`` documents Sinopharm as being deployed by default "in a local
 trusted environment (accessible only via the 127.0.0.1 loopback interface)",
 but the shipped compose files published the nginx entry as
 ``"${PORT:-2026}:2026"``, which Docker binds to ``0.0.0.0`` (and ``[::]``). The
@@ -160,7 +160,7 @@ def _render(tmp_path: Path, variant: str) -> subprocess.CompletedProcess[str]:
     docker_dir = tmp_path / "docker"
     shutil.copytree(REPO_ROOT / "docker", docker_dir)
     (tmp_path / "frontend").mkdir(exist_ok=True)
-    env = {key: value for key, value in os.environ.items() if not key.startswith(("DEER_FLOW_", "COMPOSE_"))}
+    env = {key: value for key, value in os.environ.items() if not key.startswith(("SINOPHARM_", "DEER_FLOW_", "COMPOSE_"))}
     # 提供部署脚本在调用 Compose 前设置的挂载路径和内部凭据占位值。
     env.update(
         DEER_FLOW_ROOT=str(tmp_path),
@@ -176,7 +176,7 @@ def _render(tmp_path: Path, variant: str) -> subprocess.CompletedProcess[str]:
     if variant == "prod":
         files.extend(["-f", str(docker_dir / "docker-compose.provisioner.yaml")])
     return subprocess.run(
-        [*COMPOSE_COMMAND, "--profile", "*", "-p", "deer-flow-env-file-test", *files, "config", "--format", "json"],
+        [*COMPOSE_COMMAND, "--profile", "*", "-p", "sinopharm-env-file-test", *files, "config", "--format", "json"],
         env=env,
         capture_output=True,
         text=True,

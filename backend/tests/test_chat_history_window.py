@@ -4,9 +4,9 @@ import pytest
 from langchain.agents.middleware.types import ModelRequest
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
-from deerflow.agents.middlewares.chat_history_window_middleware import ChatHistoryWindowMiddleware
-from deerflow.config.browser_run_preferences import BROWSER_RUN_PREFERENCES_KEY, BrowserRunPreferences
-from deerflow.runtime.runs.worker import _build_runtime_context
+from sinopharm.agents.middlewares.chat_history_window_middleware import ChatHistoryWindowMiddleware
+from sinopharm.config.browser_run_preferences import BROWSER_RUN_PREFERENCES_KEY, BrowserRunPreferences
+from sinopharm.runtime.runs.worker import _build_runtime_context
 
 
 @pytest.mark.parametrize("turns,start", [(0, 5), (1, 3), (2, 1)])

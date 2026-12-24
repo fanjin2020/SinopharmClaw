@@ -9,8 +9,8 @@ import test_business_apps as fixtures
 from fastapi import HTTPException
 
 from app.gateway.dispatching import engine, manager, runtime
-from deerflow.persistence.governance import now
-from deerflow.persistence.intelligence_router import models, traces
+from sinopharm.persistence.governance import now
+from sinopharm.persistence.intelligence_router import models, traces
 
 hr_data = fixtures.hr_data
 
@@ -73,7 +73,7 @@ async def test_choice_rechecked_and_consumed_once(hr_data, monkeypatch):
 @pytest.mark.asyncio
 async def test_implicit_events_are_not_labels(hr_data, monkeypatch):
     from app.gateway.dispatching import behavior
-    from deerflow.persistence.intelligence_router import samples
+    from sinopharm.persistence.intelligence_router import samples
 
     sf, agents = await prepare(hr_data, monkeypatch)
     for i in range(2):
@@ -112,7 +112,7 @@ def test_new_migration_reversible():
     from alembic.migration import MigrationContext
     from alembic.operations import Operations
 
-    mod = import_module("deerflow.persistence.migrations.versions.0073_dispatch_learning")
+    mod = import_module("sinopharm.persistence.migrations.versions.0073_dispatch_learning")
     assert mod.down_revision == "0072_review"
     db = sa.create_engine("sqlite://")
     with db.begin() as conn, Operations.context(MigrationContext.configure(conn)):
@@ -187,7 +187,7 @@ def test_simulated_questions_are_independent():
 @pytest.mark.asyncio
 async def test_automatic_candidate_shadow_promotion_and_guard(hr_data, monkeypatch):
     from app.gateway.organization.controls import operator
-    from deerflow.persistence.intelligence_router import eval_runs, samples
+    from sinopharm.persistence.intelligence_router import eval_runs, samples
 
     rows = mocked_training(monkeypatch)
     token = operator.set(str(hr_data[0]["admin"].id))
@@ -265,7 +265,7 @@ async def test_benchmark_stops_when_incomplete_and_never_persists(monkeypatch):
 async def test_refuse_stale_card_and_no_history_when_session_setting_is_off(hr_data, monkeypatch):
     from app.gateway.dispatching import choices, learning
     from app.gateway.routers import agents as agents_api
-    from deerflow.persistence.intelligence_router import choice_cards
+    from sinopharm.persistence.intelligence_router import choice_cards
 
     monkeypatch.setattr(agents_api, "_require_agents_api_enabled", lambda: None)
     sf, _ = await prepare(hr_data, monkeypatch)
@@ -362,7 +362,7 @@ async def test_staff_chat_endpoint_to_admission(hr_data, monkeypatch):
     await prepare(hr_data, monkeypatch)
     monkeypatch.setattr(agents_api, "_require_agents_api_enabled", lambda: None)
     from app.gateway.organization.runtime_policy import system_policy
-    from deerflow.persistence.user.model import UserPreferenceRow
+    from sinopharm.persistence.user.model import UserPreferenceRow
 
     async with hr_data[2].begin() as db:
         connection = await db.connection()
@@ -403,7 +403,7 @@ async def test_real_bge_sqlite_roundtrip_when_enabled(hr_data, monkeypatch):
         pytest.skip("仅在显式指定本地编码器时执行")
     from app.enterprise.router_v3 import ranker, routing
     from app.gateway.dispatching import learning
-    from deerflow.persistence.intelligence_router import samples
+    from sinopharm.persistence.intelligence_router import samples
     from scripts.benchmark import routing_lab
 
     sf, _ = await prepare(hr_data, monkeypatch, train_gated=True)

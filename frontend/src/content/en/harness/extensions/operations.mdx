@@ -15,14 +15,14 @@ Run the `make` wrappers from the root of the SinopharmClaw checkout. Each one ca
 
 | `make` target                          | CLI (run from `backend/`)                                                      | Effect                                                                  |
 | -------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| `make extension-install SOURCE=<src>`  | `deerflow extensions install <src> [--yes] [--required]`                        | Install a package and add an enabled `plugins:` record                  |
-| `make extension-upgrade SOURCE=<src>`  | `deerflow extensions upgrade <src> [--yes]`                                     | Replace an installed package, keeping its record's settings             |
-| `make extension-list`                  | `deerflow extensions list`                                                      | Print configured extensions in load order                               |
-| `make extension-enable NAME=<name>`    | `deerflow extensions enable <name>`                                             | Set `enabled: true`                                                     |
-| `make extension-disable NAME=<name>`   | `deerflow extensions disable <name>`                                            | Set `enabled: false`; package and `config` stay                         |
-| `make extension-remove NAME=<name>`    | `deerflow extensions remove <name>`                                             | Remove the record, uninstall the package, delete its snapshot           |
+| `make extension-install SOURCE=<src>`  | `sinopharm extensions install <src> [--yes] [--required]`                        | Install a package and add an enabled `plugins:` record                  |
+| `make extension-upgrade SOURCE=<src>`  | `sinopharm extensions upgrade <src> [--yes]`                                     | Replace an installed package, keeping its record's settings             |
+| `make extension-list`                  | `sinopharm extensions list`                                                      | Print configured extensions in load order                               |
+| `make extension-enable NAME=<name>`    | `sinopharm extensions enable <name>`                                             | Set `enabled: true`                                                     |
+| `make extension-disable NAME=<name>`   | `sinopharm extensions disable <name>`                                            | Set `enabled: false`; package and `config` stay                         |
+| `make extension-remove NAME=<name>`    | `sinopharm extensions remove <name>`                                             | Remove the record, uninstall the package, delete its snapshot           |
 
-Invoke the CLI directly as `uv run --frozen --no-group extensions deerflow extensions <command>`, which is what the wrappers do. Running it without the `extensions` dependency group means a broken or missing extension package cannot stop you from listing, disabling, or removing it.
+Invoke the CLI directly as `uv run --frozen --no-group extensions sinopharm extensions <command>`, which is what the wrappers do. Running it without the `extensions` dependency group means a broken or missing extension package cannot stop you from listing, disabling, or removing it.
 
 `NAME` matches a record's `name`, its `package` (distribution name, compared after normalization), or its `use` value. Exactly one record must match, otherwise the command fails with `expected exactly one configured extension matching '<name>'`.
 
@@ -42,8 +42,8 @@ Answering anything other than `y` or `yes` prints `Extension installation cancel
 On success:
 
 ```text
-Installed and enabled hello (deerflow-extension-hello). Restart SinopharmClaw to load it.
-Upgraded hello (deerflow-extension-hello). Restart SinopharmClaw to load it.
+Installed and enabled hello (sinopharm-extension-hello). Restart SinopharmClaw to load it.
+Upgraded hello (sinopharm-extension-hello). Restart SinopharmClaw to load it.
 Enabled hello. Restart SinopharmClaw to apply the change.
 Disabled hello. Restart SinopharmClaw to apply the change.
 Removed hello. Restart SinopharmClaw to apply the change.
@@ -53,7 +53,7 @@ Removed hello. Restart SinopharmClaw to apply the change.
 
 ```text
 NAME	STATE	PACKAGE	ENTRY POINT
-hello	enabled	deerflow-extension-hello	deerflow_extension_hello:install
+hello	enabled	sinopharm-extension-hello	deerflow_extension_hello:install
 my_local_ext:install	enabled	-	my_local_ext:install
 ```
 
@@ -78,7 +78,7 @@ The manager validates the file before running any `uv` command. It refuses to co
 ```yaml
 plugins:
   - name: hello
-    package: deerflow-extension-hello
+    package: sinopharm-extension-hello
     use: deerflow_extension_hello:install
     enabled: true
     required: false
@@ -129,10 +129,10 @@ Set `required: true` only when the deployment is incorrect without the extension
 
 | Source                                                        | Example                                                                 | Accepted |
 | ------------------------------------------------------------- | ----------------------------------------------------------------------- | -------- |
-| Package requirement from an index                             | `deerflow-extension-acme==1.2.3`                                         | Yes      |
+| Package requirement from an index                             | `sinopharm-extension-acme==1.2.3`                                         | Yes      |
 | Public Git over HTTPS, pinned to a commit                     | `git+https://git.example.org/acme/deerflow-extension-acme.git@<commit>`       | Yes      |
 | HTTPS direct reference                                        | `https://example.com/deerflow_extension_acme-1.2.3-py3-none-any.whl`     | Yes      |
-| Local directory (absolute path)                               | `$HOME/src/deerflow-extension-hello`                                     | Yes, as a snapshot |
+| Local directory (absolute path)                               | `$HOME/src/sinopharm-extension-hello`                                     | Yes, as a snapshot |
 | HTTP to `localhost`, `127.0.0.1`, or `::1`                    | `http://127.0.0.1:8080/pkg.whl`                                          | Yes, with a warning if it ends up in `uv.lock` |
 | Git SSH shorthand                                             | `git@git.example.org:acme/x.git`                                              | No       |
 | SSH URL                                                       | `git+ssh://git@git.example.org/acme/x.git`                                    | No       |
@@ -158,7 +158,7 @@ Because the snapshot is a copy, edits to your working directory reach SinopharmC
 
 ### Plugins with browser assets
 
-A plugin that declares `BrowserAssets` ships a `ui_manifest.json` and the static files it lists inside its Python package. The bookmarks example keeps them under `deerflow_extension_bookmarks/static/dist/`. For operators this means:
+A plugin that declares `BrowserAssets` ships a `ui_manifest.json` and the static files it lists inside its Python package. The bookmarks example keeps them under `sinopharm_extension_bookmarks/static/dist/`. For operators this means:
 
 - **The files must be in what gets installed.** A local directory is snapshotted as-is, so build any JavaScript bundle before `install` or `upgrade`: the manager runs the Python build backend, not a JavaScript build. For an index or Git source, the files must be inside the built wheel.
 - **The snapshot rules still apply.** A local directory containing symlinks or secret-looking files is rejected by the manager before the Gateway ever reads the manifest.
@@ -173,7 +173,7 @@ Manifest errors are listed in [Troubleshooting](/docs/harness/extensions/trouble
 `upgrade` replaces the source of an extension that is already installed and keeps its record: `config`, `required`, and `enabled` stay as they are.
 
 - A local directory must already have a snapshot. The old snapshot is kept aside and restored if the upgrade fails.
-- A package requirement must name a distribution already in the `extensions` group, for example `deerflow-extension-acme==1.3.0`.
+- A package requirement must name a distribution already in the `extensions` group, for example `sinopharm-extension-acme==1.3.0`.
 - A Git URL must point to a repository already pinned in the group; pass the new commit.
 
 Anything else fails with `... is not installed; use install`. The new version must keep the same entry-point target (`use`). If the target changed, remove the extension and install it again.

@@ -6,12 +6,12 @@ import logging
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from deerflow.persistence.thread_meta import THREAD_PINNED_METADATA_KEY, InvalidMetadataFilterError, ThreadMetaRepository
+from sinopharm.persistence.thread_meta import THREAD_PINNED_METADATA_KEY, InvalidMetadataFilterError, ThreadMetaRepository
 
 
 @pytest.fixture
 async def repo(tmp_path):
-    from deerflow.persistence.engine import close_engine, get_session_factory, init_engine
+    from sinopharm.persistence.engine import close_engine, get_session_factory, init_engine
 
     url = f"sqlite+aiosqlite:///{tmp_path / 'test.db'}"
     await init_engine("sqlite", url=url, sqlite_dir=str(tmp_path))
@@ -356,7 +356,7 @@ class TestThreadMetaRepository:
         await repo.create("t1", metadata={"env": "prod"})
         await repo.create("t2", metadata={"env": "staging"})
 
-        with caplog.at_level(logging.WARNING, logger="deerflow.persistence.thread_meta.sql"):
+        with caplog.at_level(logging.WARNING, logger="sinopharm.persistence.thread_meta.sql"):
             with pytest.raises(InvalidMetadataFilterError, match="rejected") as exc_info:
                 await repo.search(metadata={"bad;key": "x"})
         assert any("bad;key" in r.message for r in caplog.records)
@@ -369,7 +369,7 @@ class TestThreadMetaRepository:
         await repo.create("t1", metadata={"env": "prod"})
         await repo.create("t2", metadata={"env": "staging"})
 
-        with caplog.at_level(logging.WARNING, logger="deerflow.persistence.thread_meta.sql"):
+        with caplog.at_level(logging.WARNING, logger="sinopharm.persistence.thread_meta.sql"):
             results = await repo.search(metadata={"env": "prod", "bad;key": "x"})
         ids = {r["thread_id"] for r in results}
         assert ids == {"t1"}
@@ -404,7 +404,7 @@ class TestThreadMetaRepository:
         await repo.create("t1", metadata={"env": "prod"})
         await repo.create("t2", metadata={"env": "staging"})
 
-        with caplog.at_level(logging.WARNING, logger="deerflow.persistence.thread_meta.sql"):
+        with caplog.at_level(logging.WARNING, logger="sinopharm.persistence.thread_meta.sql"):
             with pytest.raises(InvalidMetadataFilterError, match="rejected"):
                 await repo.search(metadata={1: "x"})
         assert any("1" in r.message for r in caplog.records)
@@ -415,7 +415,7 @@ class TestThreadMetaRepository:
         await repo.create("t1", metadata={"env": "prod"})
         await repo.create("t2", metadata={"env": "staging"})
 
-        with caplog.at_level(logging.WARNING, logger="deerflow.persistence.thread_meta.sql"):
+        with caplog.at_level(logging.WARNING, logger="sinopharm.persistence.thread_meta.sql"):
             with pytest.raises(InvalidMetadataFilterError, match="rejected"):
                 await repo.search(metadata={"env": ["prod", "staging"]})
 
@@ -425,7 +425,7 @@ class TestThreadMetaRepository:
         await repo.create("t1", metadata={"env": "prod"})
         await repo.create("t2", metadata={"env": "staging"})
 
-        with caplog.at_level(logging.WARNING, logger="deerflow.persistence.thread_meta.sql"):
+        with caplog.at_level(logging.WARNING, logger="sinopharm.persistence.thread_meta.sql"):
             with pytest.raises(InvalidMetadataFilterError, match="rejected"):
                 await repo.search(metadata={"a.b": "anything"})
         assert any("a.b" in r.message for r in caplog.records)
@@ -523,7 +523,7 @@ class TestThreadMetaRepository:
 
     @pytest.mark.anyio
     async def test_membership_exposed_via_reserved_metadata_key(self, repo):
-        from deerflow.persistence.thread_meta import THREAD_PROJECT_METADATA_KEY
+        from sinopharm.persistence.thread_meta import THREAD_PROJECT_METADATA_KEY
 
         record = await repo.create("t1", user_id="u1")
         assert THREAD_PROJECT_METADATA_KEY not in record["metadata"]
@@ -537,8 +537,8 @@ class TestThreadMetaRepository:
         dict IS the ORM row's ``metadata_json`` object, so reading a member
         thread mutates the row in place and a later update in the same session
         persists ``deerflow_project_id`` into stored user metadata."""
-        from deerflow.persistence.projects import ProjectRepository
-        from deerflow.persistence.thread_meta.model import ThreadMetaRow
+        from sinopharm.persistence.projects import ProjectRepository
+        from sinopharm.persistence.thread_meta.model import ThreadMetaRow
 
         projects = ProjectRepository(repo._sf)
         p = await projects.create(name="P", user_id="u1")
@@ -571,7 +571,7 @@ class TestThreadMetaRepository:
 
     @pytest.mark.anyio
     async def test_set_project_moves_and_preserves_updated_at(self, repo):
-        from deerflow.persistence.projects import ProjectRepository
+        from sinopharm.persistence.projects import ProjectRepository
 
         projects = ProjectRepository(repo._sf)
         p = await projects.create(name="P", user_id="u1")
@@ -589,7 +589,7 @@ class TestThreadMetaRepository:
 
     @pytest.mark.anyio
     async def test_set_project_rejects_foreign_thread_foreign_project_archived(self, repo):
-        from deerflow.persistence.projects import ProjectRepository
+        from sinopharm.persistence.projects import ProjectRepository
 
         projects = ProjectRepository(repo._sf)
         mine = await projects.create(name="mine", user_id="u1")
@@ -615,11 +615,11 @@ class TestThreadMetaRepository:
         POST /api/threads (create) and /threads/{id}/move.
         """
         from app.gateway.services import _ensure_thread_metadata
-        from deerflow.persistence.projects import ProjectRepository
-        from deerflow.persistence.thread_meta.model import ThreadMetaRow
-        from deerflow.runtime.runs.manager import RunRecord
-        from deerflow.runtime.runs.schemas import DisconnectMode, RunStatus
-        from deerflow.runtime.runs.worker import RunContext
+        from sinopharm.persistence.projects import ProjectRepository
+        from sinopharm.persistence.thread_meta.model import ThreadMetaRow
+        from sinopharm.runtime.runs.manager import RunRecord
+        from sinopharm.runtime.runs.schemas import DisconnectMode, RunStatus
+        from sinopharm.runtime.runs.worker import RunContext
 
         projects = ProjectRepository(repo._sf)
         project = await projects.create(name="P")
@@ -638,10 +638,10 @@ class TestThreadMetaRepository:
         created with that name, so a sidebar listing it at once shows it; the
         worker would copy the title only when the run ends."""
         from app.gateway.services import _ensure_thread_metadata
-        from deerflow.persistence.thread_meta.model import ThreadMetaRow
-        from deerflow.runtime.runs.manager import RunRecord
-        from deerflow.runtime.runs.schemas import DisconnectMode, RunStatus
-        from deerflow.runtime.runs.worker import RunContext
+        from sinopharm.persistence.thread_meta.model import ThreadMetaRow
+        from sinopharm.runtime.runs.manager import RunRecord
+        from sinopharm.runtime.runs.schemas import DisconnectMode, RunStatus
+        from sinopharm.runtime.runs.worker import RunContext
 
         run_ctx = RunContext(checkpointer=None, thread_store=repo)
         cases = [("t1", {"title": "Checklist · 10-07 09:00", "messages": []}, "Checklist · 10-07 09:00"), ("t2", {"messages": []}, None), ("t3", {"title": "  "}, None)]
@@ -654,7 +654,7 @@ class TestThreadMetaRepository:
 
     @pytest.mark.anyio
     async def test_create_with_project_assignment_and_rejection(self, repo):
-        from deerflow.persistence.projects import ProjectNotAssignableError, ProjectRepository
+        from sinopharm.persistence.projects import ProjectNotAssignableError, ProjectRepository
 
         projects = ProjectRepository(repo._sf)
         p = await projects.create(name="P", user_id="u1")
@@ -668,8 +668,8 @@ class TestThreadMetaRepository:
 
     @pytest.mark.anyio
     async def test_search_project_filter_three_states(self, repo):
-        from deerflow.persistence.projects import ProjectRepository
-        from deerflow.persistence.thread_meta.base import PROJECT_FILTER_UNSET
+        from sinopharm.persistence.projects import ProjectRepository
+        from sinopharm.persistence.thread_meta.base import PROJECT_FILTER_UNSET
 
         projects = ProjectRepository(repo._sf)
         p = await projects.create(name="P", user_id="u1")
@@ -688,7 +688,7 @@ class TestThreadMetaRepository:
         """§5.2 race: move-vs-delete resolves to cleared membership or rejection."""
         import asyncio
 
-        from deerflow.persistence.projects import ProjectRepository
+        from sinopharm.persistence.projects import ProjectRepository
 
         projects = ProjectRepository(repo._sf)
         for i in range(10):
@@ -715,7 +715,7 @@ class TestThreadMetaRepository:
         metadata references a deleted project."""
         import asyncio
 
-        from deerflow.persistence.projects import ProjectNotAssignableError, ProjectRepository
+        from sinopharm.persistence.projects import ProjectNotAssignableError, ProjectRepository
 
         projects = ProjectRepository(repo._sf)
 
@@ -748,7 +748,7 @@ class TestJsonMatchCompilation:
         from sqlalchemy import Column, MetaData, String, Table, create_engine
         from sqlalchemy.types import JSON
 
-        from deerflow.persistence.json_compat import json_match
+        from sinopharm.persistence.json_compat import json_match
 
         metadata = MetaData()
         t = Table("t", metadata, Column("data", JSON), Column("id", String))
@@ -789,7 +789,7 @@ class TestJsonMatchCompilation:
         from sqlalchemy.dialects import postgresql
         from sqlalchemy.types import JSON
 
-        from deerflow.persistence.json_compat import json_match
+        from sinopharm.persistence.json_compat import json_match
 
         metadata = MetaData()
         t = Table("t", metadata, Column("data", JSON), Column("id", String))
@@ -829,7 +829,7 @@ class TestJsonMatchCompilation:
         from sqlalchemy import Column, MetaData, String, Table
         from sqlalchemy.types import JSON
 
-        from deerflow.persistence.json_compat import json_match
+        from sinopharm.persistence.json_compat import json_match
 
         metadata = MetaData()
         t = Table("t", metadata, Column("data", JSON), Column("id", String))
@@ -847,7 +847,7 @@ class TestJsonMatchCompilation:
         from sqlalchemy import Column, MetaData, String, Table
         from sqlalchemy.types import JSON
 
-        from deerflow.persistence.json_compat import json_match
+        from sinopharm.persistence.json_compat import json_match
 
         metadata = MetaData()
         t = Table("t", metadata, Column("data", JSON), Column("id", String))
@@ -861,7 +861,7 @@ class TestJsonMatchCompilation:
         from sqlalchemy.dialects import mysql
         from sqlalchemy.types import JSON
 
-        from deerflow.persistence.json_compat import json_match
+        from sinopharm.persistence.json_compat import json_match
 
         metadata = MetaData()
         t = Table("t", metadata, Column("data", JSON), Column("id", String))
@@ -874,7 +874,7 @@ class TestJsonMatchCompilation:
         from sqlalchemy import Column, MetaData, String, Table
         from sqlalchemy.types import JSON
 
-        from deerflow.persistence.json_compat import json_match
+        from sinopharm.persistence.json_compat import json_match
 
         metadata = MetaData()
         t = Table("t", metadata, Column("data", JSON), Column("id", String))
@@ -894,7 +894,7 @@ class TestJsonMatchCompilation:
         from sqlalchemy.dialects import postgresql
         from sqlalchemy.types import JSON
 
-        from deerflow.persistence.json_compat import json_match
+        from sinopharm.persistence.json_compat import json_match
 
         metadata = MetaData()
         t = Table("t", metadata, Column("data", JSON), Column("id", String))
@@ -912,7 +912,7 @@ class TestJsonMatchCompilation:
 
 class TestJsonValueMatches:
     def test_distinguishes_missing_null_bool_int_and_float(self):
-        from deerflow.persistence.json_compat import json_value_matches
+        from sinopharm.persistence.json_compat import json_value_matches
 
         assert json_value_matches({}, "value", None) is False
         assert json_value_matches({"value": None}, "value", None) is True

@@ -17,7 +17,7 @@ replaces those channels nor writes a long-term user profile. No embedding servic
 or additional model call is required by the feature itself.
 
 The standard lead-agent builders (including custom-agent bootstrap) and
-`DeerFlowClient` expose three tools through the existing authorization filter:
+`SinopharmClient` expose three tools through the existing authorization filter:
 
 - `task_note`: save, replace or delete a named note, with at most eight notes,
   750 characters and four source IDs per note. Parallel additions reserve the
@@ -158,9 +158,9 @@ sources can still be read. `scope_unavailable` denotes a scope mismatch instead.
 
 Subagent compaction does not archive into the parent's thread. The feature does
 not transfer arbitrary parent state into children and does not resume a stopped
-run automatically. Direct `create_deerflow_agent` integrations can explicitly
+run automatically. Direct `create_sinopharm_agent` integrations can explicitly
 compose these middleware/tools; automatic installation is limited to the standard
-lead builders and `DeerFlowClient`.
+lead builders and `SinopharmClient`.
 
 ## Evidence
 

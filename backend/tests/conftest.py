@@ -32,7 +32,7 @@ _executor_mock.SubagentStatus = MagicMock
 _executor_mock.MAX_CONCURRENT_SUBAGENTS = 3
 _executor_mock.get_background_task_result = MagicMock()
 
-sys.modules["deerflow.subagents.executor"] = _executor_mock
+sys.modules["sinopharm.subagents.executor"] = _executor_mock
 
 
 @pytest.fixture()
@@ -66,7 +66,7 @@ def provisioner_module():
 # ---------------------------------------------------------------------------
 #
 # 存储器方法默认读取自上下文var ``user_id`` (见
-# ``deerflow.runtime.user_context`` ).
+# ``sinopharm.runtime.user_context`` ).
 # 如果没有这个测试夹具，每个先前存在的持久性测试都会提高 RuntimeError,
 # 因为上下文var是未设置的。 测试夹具在每个测试上设置了
 # 一个默认测试用户。 测试中明确想要验证行为 * 没有用户 * 的测试
@@ -77,7 +77,7 @@ def provisioner_module():
 def _reset_skill_storage_singleton():
     """Reset the SkillStorage singleton between tests to prevent cross-test contamination."""
     try:
-        from deerflow.skills.storage import reset_skill_storage
+        from sinopharm.skills.storage import reset_skill_storage
     except ImportError:
         yield
         return
@@ -99,7 +99,7 @@ def _reset_frozen_checkpoint_channel_mode(monkeypatch):
     not leak across tests. Mirrors the per-test ``monkeypatch.setattr``
     resets already used in test_client.py / test_lead_agent_model_resolution.py.
     """
-    from deerflow.runtime import checkpoint_mode
+    from sinopharm.runtime import checkpoint_mode
 
     monkeypatch.setattr(checkpoint_mode, "_frozen_checkpoint_channel_mode", None)
     monkeypatch.setattr(checkpoint_mode, "_frozen_checkpoint_snapshot_frequency", None)
@@ -120,7 +120,7 @@ def _restore_title_config_singleton():
     independent regardless of order.
     """
     try:
-        from deerflow.config.title_config import reset_title_config
+        from sinopharm.config.title_config import reset_title_config
     except ImportError:
         yield
         return
@@ -141,7 +141,7 @@ def _isolate_trace_context():
     test's trace would leak into the next and quietly satisfy assertions
     about ids the test under exercise never bound.
     """
-    from deerflow.trace_context import bind_trace_id, reset_trace_id
+    from sinopharm.trace_context import bind_trace_id, reset_trace_id
 
     token = bind_trace_id(None)
     try:
@@ -163,7 +163,7 @@ def _auto_user_context(request):
         return
 
     try:
-        from deerflow.runtime.user_context import (
+        from sinopharm.runtime.user_context import (
             reset_current_user,
             set_current_user,
         )
@@ -182,8 +182,8 @@ def _auto_user_context(request):
 @pytest.fixture
 def registration_config(monkeypatch):
     """需要走注册流程的接口测试显式选用独立配置，避免依赖本机或线上注册开关。"""
-    from deerflow.config.app_config import AppConfig
+    from sinopharm.config.app_config import AppConfig
 
     config = AppConfig.from_file(str(Path(__file__).resolve().parents[2] / "config.example.yaml"))
     config.auth.local.allow_registration = True
-    monkeypatch.setattr("deerflow.config.app_config.get_app_config", lambda: config)
+    monkeypatch.setattr("sinopharm.config.app_config.get_app_config", lambda: config)

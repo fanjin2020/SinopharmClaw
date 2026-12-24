@@ -124,10 +124,10 @@ The project version lives in **five** places:
 
 | File | What |
 |------|------|
-| `backend/pyproject.toml` | root `deer-flow` |
-| `backend/packages/harness/pyproject.toml` | `deerflow-harness` |
+| `backend/pyproject.toml` | root `sinopharm` |
+| `backend/packages/harness/pyproject.toml` | `sinopharm-harness` |
 | `frontend/package.json` | `deer-flow-frontend` |
-| `backend/uv.lock` | `deer-flow` + `deerflow-harness` `[[package]]` entries |
+| `backend/uv.lock` | `sinopharm` + `sinopharm-harness` `[[package]]` entries |
 
 > `frontend/pnpm-lock.yaml` does **not** store our project version — leave it
 > alone (its `2.0.0` hits are third-party deps like `cffi`).

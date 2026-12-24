@@ -1,6 +1,6 @@
 name: Nightly Build
 
-# 夜间建造了从默认分支出的三个 DeerFlow 容器图像(
+# 夜间建造了从默认分支出的三个 Sinopharm 容器图像(
 # 后端，前端，提供方)和 Helm 图表，发布到 GHCR.
 #
 # 这反映了标记驱动的放出工作流程 container.yaml +
@@ -10,9 +10,9 @@ name: Nightly Build
 # 它一直跟踪最后的放出 `v*`. 图像只被AMD64-只匹配放出所建。
 #
 # 活体( 运行中仓库的主人 ):
-#   ghcr.io / <所有者> /deer-flow- {后端，前端，提供人}:夜间 ghcr.io
-#   / <所有者> /deer-flow- {后端，前端，提供人}:夜间- YYYYMMDD
-#   oci://ghcr.io/<owner>/charts/deer-flow   chart version <base>-nightly.YYYYMMDD-<sha>
+#   ghcr.io / <所有者> /sinopharm- {后端，前端，提供人}:夜间 ghcr.io
+#   / <所有者> /sinopharm- {后端，前端，提供人}:夜间- YYYYMMDD
+#   oci://ghcr.io/<owner>/charts/sinopharm   chart version <base>-nightly.YYYYMMDD-<sha>
 #
 # 夜行图默认值 image.tag =夜行图和 image.registry
 # = ghcr.io /<所有者>(在工作流程中被注
@@ -62,7 +62,7 @@ jobs:
         # Chart.yaml 上，所以版本用户看到，图版无法分出。
         run: |
           set -euo pipefail
-          BASE=$(grep -m1 '^version:' deploy/helm/deer-flow/Chart.yaml | awk '{print $2}')
+          BASE=$(grep -m1 '^version:' deploy/helm/sinopharm/Chart.yaml | awk '{print $2}')
           # A malformed/missing Chart.yaml version would yield an empty BASE ->
           # `-nightly.<date>-<sha>` (invalid semver) that now flows into both
           # the chart publish and the frontend About-page version. Fail loudly.
@@ -87,9 +87,9 @@ jobs:
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 #v6.0.3
 
       - name: Lint chart
-        run: helm lint deploy/helm/deer-flow
+        run: helm lint deploy/helm/sinopharm
       - name: Validate templates render
-        run: helm template deer-flow deploy/helm/deer-flow --include-crds >/dev/null
+        run: helm template sinopharm deploy/helm/sinopharm --include-crds >/dev/null
 
       # 图表 `config:` 块嵌入 a config_version 千万别落后
       # config.example.yaml共享( 共享)。 chart.yaml 通过脚
@@ -200,7 +200,7 @@ jobs:
         # 补丁只是工作流程 - 没有承诺返回。
         run: |
           set -eu
-          CHART=deploy/helm/deer-flow
+          CHART=deploy/helm/sinopharm
           echo "Nightly chart version: ${NIGHTLY}"
           sed -i "s|^version:.*|version: ${NIGHTLY}|" "$CHART/Chart.yaml"
           sed -i "s|^appVersion:.*|appVersion: \"${NIGHTLY}\"|" "$CHART/Chart.yaml"
@@ -218,7 +218,7 @@ jobs:
           echo "--- image block ---"; sed -n '11,14p' "$CHART/values.yaml"
 
       - name: Lint patched chart
-        run: helm lint deploy/helm/deer-flow
+        run: helm lint deploy/helm/sinopharm
 
       - name: Log in to GHCR
         run: |
@@ -227,7 +227,7 @@ jobs:
 
       - name: Package and push chart
         run: |
-          helm package deploy/helm/deer-flow --destination ./packages
+          helm package deploy/helm/sinopharm --destination ./packages
           for pkg in ./packages/*.tgz; do
             echo "--- pushing $pkg"
             helm push "$pkg" oci://ghcr.io/${{ github.repository_owner }}/charts

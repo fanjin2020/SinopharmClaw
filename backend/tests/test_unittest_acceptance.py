@@ -14,9 +14,9 @@ from langchain_core.tools import StructuredTool
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode
 
-from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
-from deerflow.sandbox.local.local_sandbox import LocalSandbox, PathMapping
-from deerflow.subagents.acceptance_checks import check_acceptance_criteria, render_acceptance_section, render_acceptance_segment
+from sinopharm.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
+from sinopharm.sandbox.local.local_sandbox import LocalSandbox, PathMapping
+from sinopharm.subagents.acceptance_checks import check_acceptance_criteria, render_acceptance_section, render_acceptance_segment
 
 
 def _summary(total=2, options="", newline="\n"):
@@ -95,7 +95,7 @@ def test_recorded_error_status_still_overrides_positive_counts():
 @pytest.fixture
 def executor_module(monkeypatch):
     # 装配替换执行者。使用其实际收成执行。
-    path = Path(__file__).parents[1] / "packages/harness/deerflow/subagents/executor.py"
+    path = Path(__file__).parents[1] / "packages/harness/sinopharm/subagents/executor.py"
     spec = importlib.util.spec_from_file_location("_unittest_evidence_executor", path)
     module = importlib.util.module_from_spec(spec)
     monkeypatch.setitem(sys.modules, spec.name, module)
@@ -127,7 +127,7 @@ class SandboxMessages(MessagesState):
 async def test_native_unittest_results_reach_parent_acceptance(tmp_path, monkeypatch, executor_module, methods, expected):
     (tmp_path / "test_sample.py").write_text("import unittest\nclass Sample(unittest.TestCase):\n" + methods, encoding="utf-8")
     sandbox = LocalSandbox("unittest-evidence", path_mappings=[PathMapping("/mnt/user-data/workspace", str(tmp_path))])
-    monkeypatch.setattr("deerflow.sandbox.sandbox_provider.get_sandbox_provider", lambda: SimpleNamespace(get=lambda sandbox_id: sandbox if sandbox_id == sandbox.id else None))
+    monkeypatch.setattr("sinopharm.sandbox.sandbox_provider.get_sandbox_provider", lambda: SimpleNamespace(get=lambda sandbox_id: sandbox if sandbox_id == sandbox.id else None))
     outputs = []
 
     async def bash(command: str) -> str:

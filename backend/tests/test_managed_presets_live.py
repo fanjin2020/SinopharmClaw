@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.gateway.routers import managed_models as router
-from deerflow.config.managed_models import ManagedModel
+from sinopharm.config.managed_models import ManagedModel
 
 pytestmark = [
     pytest.mark.live,

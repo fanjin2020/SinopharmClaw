@@ -9,8 +9,8 @@ from uuid import NAMESPACE_URL, uuid5
 from pydantic import BaseModel, Field
 
 from app.gateway.organization.schema import SourceCompany, SourceDepartment
-from deerflow.persistence.organization.catalog import CatalogTransaction, OrganizationRecord
-from deerflow.persistence.organization.sql import OrganizationUnit
+from sinopharm.persistence.organization.catalog import CatalogTransaction, OrganizationRecord
+from sinopharm.persistence.organization.sql import OrganizationUnit
 
 
 class OrganizationImport(BaseModel):

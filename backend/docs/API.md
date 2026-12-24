@@ -385,7 +385,7 @@ the next request without restarting the Gateway. IM channel runs get the same
 default unless a channel `session.config` sets `recursion_limit` (GitHub channel
 runs have their own floor; see
 [CONFIGURATION.md](CONFIGURATION.md#recursion-limits)); embedded
-`DeerFlowClient` runs retain their own defaults and override paths. A run that
+`SinopharmClient` runs retain their own defaults and override paths. A run that
 reaches the limit ends with status `error` and `stop_reason: "recursion_capped"`;
 its stream `error` event and the `/wait` error envelope use the name
 `GraphRecursionError`, and the message lists up to five outputs the run created
@@ -470,7 +470,7 @@ no block; only the current request's value applies.
   Changing or omitting it can invalidate reuse of the following conversation
   prefix. Actual cache hits, cost and latency depend on the model provider;
   offline message-order tests do not establish those outcomes.
-- Subagents and embedded `DeerFlowClient` runs do not receive it; the lead
+- Subagents and embedded `SinopharmClient` runs do not receive it; the lead
   agent decides the user-facing output shape. Runs the server starts
   (schedules, IM channels, GitHub agents, MCP notifications, and extensions
   unless the plugin passes a `client`) carry none, even on a thread a custom
@@ -1458,7 +1458,7 @@ DELETE /api/threads/{thread_id}/uploads/{filename}
 
 ### Thread Cleanup
 
-Remove DeerFlow-managed local thread files under `.deer-flow/threads/{thread_id}` after the LangGraph thread itself has been deleted.
+Remove Sinopharm-managed local thread files under `.deer-flow/threads/{thread_id}` after the LangGraph thread itself has been deleted.
 
 ```http
 DELETE /api/threads/{thread_id}

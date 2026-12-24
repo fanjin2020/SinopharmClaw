@@ -9,8 +9,8 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.gateway.organization.writes import insert_unique
-from deerflow.persistence.governance import calls, prices, results, statements
-from deerflow.persistence.organization.administration import usage
+from sinopharm.persistence.governance import calls, prices, results, statements
+from sinopharm.persistence.organization.administration import usage
 
 TZ = ZoneInfo("Asia/Shanghai")
 MONTH = r"^20[0-9]{2}-(0[1-9]|1[0-2])$"

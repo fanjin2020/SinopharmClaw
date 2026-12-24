@@ -21,10 +21,10 @@ from app.gateway.routers.agents import (
     get_agent,
     update_agent,
 )
-from deerflow.config.agents_api_config import load_agents_api_config_from_dict
-from deerflow.config.app_config import AppConfig, reset_app_config, set_app_config
-from deerflow.config.model_config import ModelConfig
-from deerflow.config.sandbox_config import SandboxConfig
+from sinopharm.config.agents_api_config import load_agents_api_config_from_dict
+from sinopharm.config.app_config import AppConfig, reset_app_config, set_app_config
+from sinopharm.config.model_config import ModelConfig
+from sinopharm.config.sandbox_config import SandboxConfig
 
 pytestmark = pytest.mark.asyncio
 
@@ -32,12 +32,12 @@ pytestmark = pytest.mark.asyncio
 @pytest.fixture
 def _agent_env(tmp_path: Path, monkeypatch):
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    monkeypatch.setattr("deerflow.config.paths._paths", None)
+    monkeypatch.setattr("sinopharm.config.paths._paths", None)
     load_agents_api_config_from_dict({"enabled": True})
     set_app_config(
         AppConfig(
             models=[ModelConfig(name="agent-model", display_name="Agent Model", description=None, use="langchain_openai:ChatOpenAI", model="agent-model")],
-            sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+            sandbox=SandboxConfig(use="sinopharm.sandbox.local:LocalSandboxProvider"),
         )
     )
     try:

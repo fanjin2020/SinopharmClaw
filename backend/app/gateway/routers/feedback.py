@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from app.enterprise.router_v3.reward_scorer import sync_vote
 from app.gateway.authz import require_permission
 from app.gateway.deps import get_current_user, get_feedback_repo, get_run_store
-from deerflow.utils.thread_id import ThreadId
+from sinopharm.utils.thread_id import ThreadId
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/threads", tags=["feedback"])

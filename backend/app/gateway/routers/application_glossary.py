@@ -10,7 +10,7 @@ from app.gateway.authz import authorize_model_use
 from app.gateway.routers.applications import _private, _run
 from app.gateway.routers.database_sources import require_database_source_admin
 from app.gateway.sensitive_input import SensitiveInputRoute
-from deerflow.config import get_app_config
+from sinopharm.config import get_app_config
 
 router = APIRouter(
     prefix="/api/v1/admin/enterprise-glossary",

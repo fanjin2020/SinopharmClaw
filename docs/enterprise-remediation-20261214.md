@@ -20,15 +20,15 @@
 
 ## 二、业务扩展
 
-- [薪酬汇总](../backend/app/gateway/data_sources/payroll.py)和[参数校验](../backend/packages/harness/deerflow/tools/hr_database.py)支持跨年。年月范围是 190001 至 299912，月份为 01 至 12。两端一起传或一起省略。省略时按授权范围和发放类型取最新月，从当年 1 月算起。指定期间为空时不切换其他年份。缺少常规工资的月份用 `missing_months` 返回，不补零。年终奖单查不做逐月工资缺失判断。
+- [薪酬汇总](../backend/app/gateway/data_sources/payroll.py)和[参数校验](../backend/packages/harness/sinopharm/tools/hr_database.py)支持跨年。年月范围是 190001 至 299912，月份为 01 至 12。两端一起传或一起省略。省略时按授权范围和发放类型取最新月，从当年 1 月算起。指定期间为空时不切换其他年份。缺少常规工资的月份用 `missing_months` 返回，不补零。年终奖单查不做逐月工资缺失判断。
 - 统计仍按人员编码去重，金额以分累计、按元输出。分页只影响展示行。12 月常规工资和年终奖分开记单。已更新[薪酬报告技能](../skills/public/payroll-report/SKILL.md)及后台中文帮助。已安装的个人副本需要由创建者核对更新。
 - 模拟数据与正式数据使用独立部署和独立数据库。`SC_PAYROLL_DATASET` 是整库标识，默认 `simulated`。切成 `official` 不会转换、筛除或识别已有模拟记录。只有确认正式库来源后才可切换。本次没有迁移或重标现有数据。
 - [账号仓储](../backend/app/gateway/auth/repositories/sqlite.py)统一处理开户、员工绑定、授权和回滚。列表按创建时间和 ID 稳定排序。用户接口默认每页 200 个账号，最多 201 个含探测行。授权选择器每页展示 50 行，保留跨页选择。旧的全量选择入口仍会逐页加载全部候选，大规模使用前应测量内存并评估服务端搜索。
-- [迁移版本](../backend/packages/harness/deerflow/persistence/migrations/versions)冻结 0057 至 0063 的表、约束、索引和迁移所需列。保留版本号、依赖顺序和历史回填规则，不再从当前业务模型导入这些结构。新业务字段仍应新增修订。
+- [迁移版本](../backend/packages/harness/sinopharm/persistence/migrations/versions)冻结 0057 至 0063 的表、约束、索引和迁移所需列。保留版本号、依赖顺序和历史回填规则，不再从当前业务模型导入这些结构。新业务字段仍应新增修订。
 
 ## 三、代码质量与维护
 
-1. [运行输入](../backend/app/gateway/run_input.py)负责外部消息角色、元数据、目标、委派结果和持久化输入校验。[流式消息](../backend/app/channels/response_stream.py)负责增量合并和附件提取。[统计验证](../backend/packages/harness/deerflow/tools/hr_verification.py)与问题调度、数据库读取分离。保留现有路由和兼容入口。
+1. [运行输入](../backend/app/gateway/run_input.py)负责外部消息角色、元数据、目标、委派结果和持久化输入校验。[流式消息](../backend/app/channels/response_stream.py)负责增量合并和附件提取。[统计验证](../backend/packages/harness/sinopharm/tools/hr_verification.py)与问题调度、数据库读取分离。保留现有路由和兼容入口。
 2. 优化网关异常退出时的资源清理，收窄部分查询与应用接口的异常捕获。正常消息入队和发送使用调试日志，去掉会话编号。仍需分批维护其余大型模块和历史注释。
 3. 前端 `noImplicitAny` 已启用，补齐文档页面参数、消息流、图形库和测试模拟响应的类型。新增运维面板返回值结构检查。
 4. 按代码重写配置示例、镜像构建、认证、权限和关停相关中文注释，更新[安全上报与数据留存说明](../SECURITY.md)。移出两张未被引用的旧问题对照图，保留持续集成所需的 `backend/.test_durations`。未修改本地已有的 `.workbuddy`。

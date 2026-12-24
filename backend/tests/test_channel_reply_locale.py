@@ -1,4 +1,4 @@
-"""Language of DeerFlow's own IM replies (``app/channels/reply_locale.py``)."""
+"""Language of Sinopharm's own IM replies (``app/channels/reply_locale.py``)."""
 
 from __future__ import annotations
 
@@ -12,9 +12,9 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from app.channels import goal_status
 from app.channels.reply_locale import CONNECT_REPLY_TEXT, ReplyLocaleResolver, connect_reply_text, resolve_reply_locale
 from app.scheduler.notification_text import NOTIFICATION_LOCALES
-from deerflow.persistence.base import Base
-from deerflow.persistence.user.model import UserRow
-from deerflow.persistence.user.preferences import UserPreferencesRepository
+from sinopharm.persistence.base import Base
+from sinopharm.persistence.user.model import UserRow
+from sinopharm.persistence.user.preferences import UserPreferencesRepository
 
 
 @pytest.fixture
@@ -119,7 +119,7 @@ async def test_channel_service_gives_its_manager_and_channels_one_resolver(monke
     from app.channels import service as channel_service
     from app.channels.service import ChannelService
     from app.channels.store import JsonChannelStore
-    from deerflow import reflection
+    from sinopharm import reflection
 
     started_configs = []
 

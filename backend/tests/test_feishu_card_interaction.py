@@ -587,8 +587,8 @@ class TestCardClickEndToEndRouting:
 
     def test_card_answer_resumes_existing_thread(self, tmp_path, monkeypatch):
         from app.channels.manager import ChannelManager
-        from deerflow.persistence.channel_connections import ChannelConnectionRepository, ChannelCredentialCipher
-        from deerflow.persistence.engine import close_engine, get_session_factory, init_engine
+        from sinopharm.persistence.channel_connections import ChannelConnectionRepository, ChannelCredentialCipher
+        from sinopharm.persistence.engine import close_engine, get_session_factory, init_engine
 
         monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
 
@@ -679,8 +679,8 @@ class TestCardClickEndToEndRouting:
         binding with workspace_id; Feishu binds connections with workspace_id=chat_id,
         so the synthetic inbound must carry it or every click is rejected as unbound."""
         from app.channels.manager import ChannelManager
-        from deerflow.persistence.channel_connections import ChannelConnectionRepository, ChannelCredentialCipher
-        from deerflow.persistence.engine import close_engine, get_session_factory, init_engine
+        from sinopharm.persistence.channel_connections import ChannelConnectionRepository, ChannelCredentialCipher
+        from sinopharm.persistence.engine import close_engine, get_session_factory, init_engine
 
         monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
 

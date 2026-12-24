@@ -18,7 +18,7 @@ services:
       timeout: 3s
       retries: 10
     networks:
-      - deer-flow
+      - sinopharm
     restart: unless-stopped
 
   # 反向代理
@@ -46,7 +46,7 @@ services:
       gateway:
         condition: service_healthy
     networks:
-      - deer-flow
+      - sinopharm
     restart: unless-stopped
 
   # Next.js 前端使用独立运行包，静态资源和文档索引随镜像提供。
@@ -66,7 +66,7 @@ services:
       - path: ../frontend/.env
         required: false
     networks:
-      - deer-flow
+      - sinopharm
     restart: unless-stopped
 
   # ── 网关 API ────────────────────────────────────────────────────────────
@@ -145,7 +145,7 @@ services:
       retries: 30
       start_period: 20s
     networks:
-      - deer-flow
+      - sinopharm
     restart: unless-stopped
 
 
@@ -153,5 +153,5 @@ volumes:
   redis-data:
 
 networks:
-  deer-flow:
+  sinopharm:
     driver: bridge

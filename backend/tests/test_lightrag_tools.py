@@ -7,11 +7,11 @@ from unittest.mock import AsyncMock
 import pytest
 from pydantic import ValidationError
 
-import deerflow.community.lightrag.tools as lightrag_tools
-from deerflow.community.lightrag.client import LightRAGAPIError, LightRAGConnectionError
-from deerflow.community.lightrag.formatting import format_retrieval_result
-from deerflow.config.tool_config import ToolConfig
-from deerflow.tools.tools import get_available_tools
+import sinopharm.community.lightrag.tools as lightrag_tools
+from sinopharm.community.lightrag.client import LightRAGAPIError, LightRAGConnectionError
+from sinopharm.community.lightrag.formatting import format_retrieval_result
+from sinopharm.config.tool_config import ToolConfig
+from sinopharm.tools.tools import get_available_tools
 
 CHUNK_ID = "71a4613a-e91b-4d3b-bdff-6f45d9ac1f80"
 
@@ -63,7 +63,7 @@ def _config(
     search_config = ToolConfig(
         name="knowledge_search",
         group="knowledge",
-        use="deerflow.community.lightrag.tools:knowledge_search_tool",
+        use="sinopharm.community.lightrag.tools:knowledge_search_tool",
         **settings,
     )
     return SimpleNamespace(
@@ -178,7 +178,7 @@ async def test_invalid_settings_return_english_guidance_without_leaking_values(
     fake = FakeLightRAGClient()
     _install(monkeypatch, fake, config=_config(mode="vector"))
 
-    with caplog.at_level(logging.WARNING, logger="deerflow.community.lightrag.tools"):
+    with caplog.at_level(logging.WARNING, logger="sinopharm.community.lightrag.tools"):
         result = await lightrag_tools.knowledge_search("leave")
 
     assert result == "Error: Invalid LightRAG settings for knowledge_search; check config.yaml."
@@ -203,7 +203,7 @@ async def test_base_url_with_plain_or_encoded_userinfo_is_rejected_without_leaki
     fake = FakeLightRAGClient()
     _install(monkeypatch, fake, config=_config(base_url=base_url))
 
-    with caplog.at_level(logging.WARNING, logger="deerflow.community.lightrag.tools"):
+    with caplog.at_level(logging.WARNING, logger="sinopharm.community.lightrag.tools"):
         result = await lightrag_tools.knowledge_search("leave")
 
     assert result == "Error: Invalid LightRAG settings for knowledge_search; check config.yaml."
@@ -242,7 +242,7 @@ async def test_api_error_is_returned_as_readable_text_and_logged(
     fake = FakeLightRAGClient(error=LightRAGAPIError("RAG query is too short"))
     _install(monkeypatch, fake)
 
-    with caplog.at_level(logging.WARNING, logger="deerflow.community.lightrag.tools"):
+    with caplog.at_level(logging.WARNING, logger="sinopharm.community.lightrag.tools"):
         result = await lightrag_tools.knowledge_search("ab")
 
     assert result == "Error: RAG query is too short"
@@ -257,7 +257,7 @@ async def test_connection_error_is_english_and_does_not_leak_key(
     fake = FakeLightRAGClient(error=LightRAGConnectionError("ConnectError: refused lightrag-secret"))
     _install(monkeypatch, fake)
 
-    with caplog.at_level(logging.WARNING, logger="deerflow.community.lightrag.tools"):
+    with caplog.at_level(logging.WARNING, logger="sinopharm.community.lightrag.tools"):
         result = await lightrag_tools.knowledge_search("leave")
 
     assert result == "Error: Unable to connect to LightRAG (http://lightrag.test): ConnectError: refused [REDACTED]"
@@ -357,7 +357,7 @@ def test_tool_assembly_hides_credentials_without_network_io(monkeypatch: pytest.
     tool_config = ToolConfig(
         name="knowledge_search",
         group="knowledge",
-        use="deerflow.community.lightrag.tools:knowledge_search_tool",
+        use="sinopharm.community.lightrag.tools:knowledge_search_tool",
         base_url="http://lightrag.test",
         api_key="lightrag-secret",
         mode="hybrid",
@@ -397,18 +397,18 @@ def test_shared_knowledge_search_name_keeps_first_configured_entry() -> None:
     accidentally configuring both entries gets a documented outcome (the
     first entry wins) instead of silent provider swapping.
     """
-    from deerflow.config.app_config import AppConfig
-    from deerflow.config.sandbox_config import SandboxConfig
+    from sinopharm.config.app_config import AppConfig
+    from sinopharm.config.sandbox_config import SandboxConfig
 
     ragflow_entry = ToolConfig(
         name="knowledge_search",
         group="knowledge",
-        use="deerflow.community.ragflow.tools:knowledge_search_tool",
+        use="sinopharm.community.ragflow.tools:knowledge_search_tool",
     )
     lightrag_entry = ToolConfig(
         name="knowledge_search",
         group="knowledge",
-        use="deerflow.community.lightrag.tools:knowledge_search_tool",
+        use="sinopharm.community.lightrag.tools:knowledge_search_tool",
     )
 
     config = AppConfig(tools=[ragflow_entry, lightrag_entry], sandbox=SandboxConfig(use="example.remote:Sandbox"))

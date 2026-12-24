@@ -32,17 +32,17 @@ import pytest
 from blockbuster import BlockingError
 
 # 导入前面的每个模块: 循环上的导入本身是被封堵的 IO。
-from deerflow.community.browser_automation import tools as browser_tools
-from deerflow.community.browserless import tools as browserless_tools
-from deerflow.community.crawl4ai import tools as crawl4ai_tools
-from deerflow.community.firecrawl import tools as firecrawl_tools
-from deerflow.community.infoquest import tools as infoquest_tools
-from deerflow.community.jina_ai import tools as jina_tools
-from deerflow.community.jsonify import tools as jsonify_tools
-from deerflow.community.lightrag import tools as lightrag_tools
-from deerflow.community.ragflow import tools as ragflow_tools
-from deerflow.community.searxng import tools as searxng_tools
-from deerflow.community.tavily import tools as tavily_tools
+from sinopharm.community.browser_automation import tools as browser_tools
+from sinopharm.community.browserless import tools as browserless_tools
+from sinopharm.community.crawl4ai import tools as crawl4ai_tools
+from sinopharm.community.firecrawl import tools as firecrawl_tools
+from sinopharm.community.infoquest import tools as infoquest_tools
+from sinopharm.community.jina_ai import tools as jina_tools
+from sinopharm.community.jsonify import tools as jsonify_tools
+from sinopharm.community.lightrag import tools as lightrag_tools
+from sinopharm.community.ragflow import tools as ragflow_tools
+from sinopharm.community.searxng import tools as searxng_tools
+from sinopharm.community.tavily import tools as tavily_tools
 
 pytestmark = pytest.mark.asyncio
 
@@ -186,7 +186,7 @@ async def test_async_community_tool_resolves_config_off_the_loop(module: ModuleT
 async def test_blocking_probe_inline_config_read_actually_trips_the_gate(monkeypatch: pytest.MonkeyPatch) -> None:
     """Meta-check: the loader reached from tool code on the loop is caught by the gate.
 
-    The gate only flags IO whose stack passes through ``deerflow.*``, so the
+    The gate only flags IO whose stack passes through ``sinopharm.*``, so the
     probe goes through a tool module's own sync config helper.
     """
     reads = _ConfigReads()

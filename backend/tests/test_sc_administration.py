@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 def test_history_longer_than_six():
     from langchain_core.messages import AIMessage, HumanMessage
 
-    from deerflow.tools.hr_database import HRDatabaseHistoryMiddleware
+    from sinopharm.tools.hr_database import HRDatabaseHistoryMiddleware
 
     messages = [HumanMessage("查询华南公司人数"), AIMessage("第一个答复")]
     for n in range(14):
@@ -21,9 +21,9 @@ def test_history_longer_than_six():
 
 @pytest.mark.asyncio
 async def test_admin_schema_and_snapshot(tmp_path):
-    from deerflow.persistence import bootstrap
-    from deerflow.persistence.organization.administration import insert_snapshot, login_origin, record_usage, system_policy, usage
-    from deerflow.persistence.user.model import UserRow
+    from sinopharm.persistence import bootstrap
+    from sinopharm.persistence.organization.administration import insert_snapshot, login_origin, record_usage, system_policy, usage
+    from sinopharm.persistence.user.model import UserRow
 
     engine = create_async_engine("sqlite+aiosqlite:///" + str(tmp_path / "scope.db"))
     try:
@@ -60,16 +60,16 @@ async def test_regional_boundary_and_usage(tmp_path, monkeypatch):
 
     from app.gateway.organization.management import check_account, managed_users
     from app.gateway.routers import management
-    from deerflow.persistence import bootstrap
-    from deerflow.persistence import engine as engine_module
-    from deerflow.persistence.agents.model import AgentRow
-    from deerflow.persistence.organization.access import organization_user_grants as grants
-    from deerflow.persistence.organization.administration import login_origin, usage
-    from deerflow.persistence.organization.business import employee_accounts as binding
-    from deerflow.persistence.organization.model import OrganizationUnitRow as Unit
-    from deerflow.persistence.organization.personnel import personnel_records as persons
-    from deerflow.persistence.run.sql import RunRepository
-    from deerflow.persistence.user.model import UserRow
+    from sinopharm.persistence import bootstrap
+    from sinopharm.persistence import engine as engine_module
+    from sinopharm.persistence.agents.model import AgentRow
+    from sinopharm.persistence.organization.access import organization_user_grants as grants
+    from sinopharm.persistence.organization.administration import login_origin, usage
+    from sinopharm.persistence.organization.business import employee_accounts as binding
+    from sinopharm.persistence.organization.model import OrganizationUnitRow as Unit
+    from sinopharm.persistence.organization.personnel import personnel_records as persons
+    from sinopharm.persistence.run.sql import RunRepository
+    from sinopharm.persistence.user.model import UserRow
 
     engine = create_async_engine("sqlite+aiosqlite:///" + str(tmp_path / "regional.db"))
     await bootstrap.bootstrap_schema(engine, backend="sqlite")
@@ -99,7 +99,7 @@ async def test_regional_boundary_and_usage(tmp_path, monkeypatch):
         agents = await management.list_managed_agents(request, repo)
         assert {row["display_name"] for row in agents} == {"one", "two"}
 
-        from deerflow.persistence.organization.administration import account_profile
+        from sinopharm.persistence.organization.administration import account_profile
 
         async with sf() as session:
             profile = (await session.execute(account_profile("two"))).one()

@@ -12,11 +12,11 @@ import pytest
 import pytest_asyncio
 from langchain_core.messages import HumanMessage, ToolMessage
 
-from deerflow.config.app_config import AppConfig
-from deerflow.config.managed_models import ManagedModel
-from deerflow.models.factory import create_chat_model
-from deerflow.models.patched_deepseek import PatchedChatDeepSeek
-from deerflow.models.reasoning import resolve_reasoning_contract, resolve_reasoning_request
+from sinopharm.config.app_config import AppConfig
+from sinopharm.config.managed_models import ManagedModel
+from sinopharm.models.factory import create_chat_model
+from sinopharm.models.patched_deepseek import PatchedChatDeepSeek
+from sinopharm.models.reasoning import resolve_reasoning_contract, resolve_reasoning_request
 
 _MODELS = ("kimi-k3.1-pro", "kimi-k3.1-pro-highspeed")
 _OMITTED = {"temperature", "top_p", "n", "presence_penalty", "frequency_penalty", "thinking"}
@@ -88,7 +88,7 @@ async def _call(model, mode, messages=None, **kwargs):
 @pytest.mark.parametrize("model_id", _MODELS)
 def test_exact_presets_declare_required_thinking_and_native_effort(model_id):
     profile = _profile(model_id)
-    assert profile.use == "deerflow.models.patched_deepseek:PatchedChatDeepSeek"
+    assert profile.use == "sinopharm.models.patched_deepseek:PatchedChatDeepSeek"
     assert profile.supports_vision and profile.supports_thinking and profile.supports_reasoning_effort
     contract = resolve_reasoning_contract(profile)
     assert (contract.thinking, contract.dialect, contract.history) == ("required", "none", "preserve")

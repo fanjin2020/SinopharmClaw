@@ -1,6 +1,6 @@
 # SinopharmClaw 版本记录
 
-记录 SinopharmClaw 的部署、功能和文档更新。日期按北京时间（UTC+8）记录。项目基于 [DeerFlow v2.2.0](https://github.com/bytedance/deer-flow/tree/v2.2.0)。
+记录 SinopharmClaw 的部署、功能和文档更新。日期按北京时间（UTC+8）记录。项目基于 [Sinopharm v2.2.0](https://github.com/bytedance/deer-flow/tree/v2.2.0)。
 
 ## 2026-12-23　应用计算与数据治理
 

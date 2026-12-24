@@ -22,15 +22,15 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from packaging.version import Version
 
-from deerflow.runtime.runs import worker
-from deerflow.runtime.runs.manager import RunRecord, RunStartOutcome
-from deerflow.runtime.runs.schemas import DisconnectMode, RunStatus
-from deerflow.runtime.runs.worker import (
+from sinopharm.runtime.runs import worker
+from sinopharm.runtime.runs.manager import RunRecord, RunStartOutcome
+from sinopharm.runtime.runs.schemas import DisconnectMode, RunStatus
+from sinopharm.runtime.runs.worker import (
     _compose_sse_event,
     _publish_stream_item,
     _unpack_stream_item,
 )
-from deerflow.runtime.stream_bridge.memory import MemoryStreamBridge
+from sinopharm.runtime.stream_bridge.memory import MemoryStreamBridge
 
 SUBAGENT_NS = ("tools:call_subagent_1",)
 
@@ -275,27 +275,27 @@ _THREAD_ID = "thread-subgraph-stream-integration"
 def real_executor_module():
     """Swap the conftest MagicMock for the real subagent executor module.
 
-    conftest.py mocks ``deerflow.subagents.executor`` to break a package-init
-    import cycle; by the time this fixture runs every other deerflow module is
+    conftest.py mocks ``sinopharm.subagents.executor`` to break a package-init
+    import cycle; by the time this fixture runs every other sinopharm module is
     already imported, so a fresh import of the real module is safe.
     """
-    original = sys.modules.get("deerflow.subagents.executor")
-    sys.modules.pop("deerflow.subagents.executor", None)
-    subagents_pkg = sys.modules.get("deerflow.subagents")
+    original = sys.modules.get("sinopharm.subagents.executor")
+    sys.modules.pop("sinopharm.subagents.executor", None)
+    subagents_pkg = sys.modules.get("sinopharm.subagents")
     if subagents_pkg is not None and hasattr(subagents_pkg, "executor"):
         delattr(subagents_pkg, "executor")
 
-    module = importlib.import_module("deerflow.subagents.executor")
+    module = importlib.import_module("sinopharm.subagents.executor")
     # Hermetic in CI (no config.yaml )——与 test_subagent_executor 相同的默认。
     module.get_app_config = lambda: SimpleNamespace(tool_search=SimpleNamespace(enabled=False))
     module.build_tracing_callbacks = lambda: []
     yield module
 
     if original is not None:
-        sys.modules["deerflow.subagents.executor"] = original
+        sys.modules["sinopharm.subagents.executor"] = original
     else:
-        sys.modules.pop("deerflow.subagents.executor", None)
-    subagents_pkg = sys.modules.get("deerflow.subagents")
+        sys.modules.pop("sinopharm.subagents.executor", None)
+    subagents_pkg = sys.modules.get("sinopharm.subagents")
     if subagents_pkg is not None and hasattr(subagents_pkg, "executor"):
         delattr(subagents_pkg, "executor")
 
@@ -391,7 +391,7 @@ def _build_delegating_parent_graph(executor_module, monkeypatch, *, child_emits_
     from langgraph.config import get_stream_writer
     from langgraph.graph import END, START, MessagesState, StateGraph
 
-    from deerflow.subagents.config import SubagentConfig
+    from sinopharm.subagents.config import SubagentConfig
 
     child_builder = StateGraph(MessagesState)
     child_builder.add_node(
@@ -631,7 +631,7 @@ class TestMessageSeqStamping:
 
     @staticmethod
     async def _seeded_store():
-        from deerflow.runtime.events.store.memory import MemoryRunEventStore
+        from sinopharm.runtime.events.store.memory import MemoryRunEventStore
 
         store = MemoryRunEventStore()
         await store.put(
@@ -645,7 +645,7 @@ class TestMessageSeqStamping:
 
     @pytest.mark.asyncio
     async def test_root_values_frame_stamps_a_persisted_message(self):
-        from deerflow.runtime.runs.worker import _MessageSeqStamper
+        from sinopharm.runtime.runs.worker import _MessageSeqStamper
 
         bridge = _FakeBridge()
         await _publish_stream_item(
@@ -666,7 +666,7 @@ class TestMessageSeqStamping:
     async def test_a_message_not_in_the_feed_is_left_unstamped(self):
         """A message still streaming has no seq yet — and needs none: appending
         it at the tail is already its correct position."""
-        from deerflow.runtime.runs.worker import _MessageSeqStamper
+        from sinopharm.runtime.runs.worker import _MessageSeqStamper
 
         bridge = _FakeBridge()
         await _publish_stream_item(
@@ -686,7 +686,7 @@ class TestMessageSeqStamping:
     @pytest.mark.asyncio
     async def test_subgraph_frames_are_not_stamped(self):
         """A subagent frame does not belong to the thread feed's ordering."""
-        from deerflow.runtime.runs.worker import _MessageSeqStamper
+        from sinopharm.runtime.runs.worker import _MessageSeqStamper
 
         bridge = _FakeBridge()
         await _publish_stream_item(
@@ -723,7 +723,7 @@ class TestMessageSeqStamping:
     async def test_a_resolved_identity_is_not_looked_up_twice(self):
         """Only a frame carrying messages it has not seen costs a query — in a
         real run that is the compaction frame, not every frame."""
-        from deerflow.runtime.runs.worker import _MessageSeqStamper
+        from sinopharm.runtime.runs.worker import _MessageSeqStamper
 
         store = await self._seeded_store()
         calls: list[list[str]] = []
@@ -762,7 +762,7 @@ class TestMessageSeqStamping:
         afterwards rolls past the history page and compacts is exactly the
         misplacement this stamper exists to prevent (#4696 review).
         """
-        from deerflow.runtime.runs.worker import _MessageSeqStamper
+        from sinopharm.runtime.runs.worker import _MessageSeqStamper
 
         store = await self._seeded_store()
         generation = 0
@@ -792,7 +792,7 @@ class TestMessageSeqStamping:
         carries a streaming message — a query per frame on exactly the long
         threads this stamper is careful to cost one query in.
         """
-        from deerflow.runtime.runs.worker import _MessageSeqStamper
+        from sinopharm.runtime.runs.worker import _MessageSeqStamper
 
         store = await self._seeded_store()
         calls: list[list[str]] = []
@@ -818,7 +818,7 @@ class TestMessageSeqStamping:
         The except clause degrades the frame to "no seq"; treating that answer
         as final would make one failed query as permanent as a real miss.
         """
-        from deerflow.runtime.runs.worker import _MessageSeqStamper
+        from sinopharm.runtime.runs.worker import _MessageSeqStamper
 
         store = await self._seeded_store()
         generation = 0
@@ -850,7 +850,7 @@ class TestMessageSeqStamping:
         The feed's earliest-seq-wins rule makes a resolved answer final, so an
         advancing feed must not turn the positive cache into a per-write query.
         """
-        from deerflow.runtime.runs.worker import _MessageSeqStamper
+        from sinopharm.runtime.runs.worker import _MessageSeqStamper
 
         store = await self._seeded_store()
         calls: list[list[str]] = []
@@ -880,8 +880,8 @@ class TestMessageSeqStamping:
         one connected to the journal, and a lambda pointing at the wrong object
         fails silently — the stamper simply keeps every miss.
         """
-        from deerflow.runtime.journal import RunJournal
-        from deerflow.runtime.runs.worker import _build_seq_stamper
+        from sinopharm.runtime.journal import RunJournal
+        from sinopharm.runtime.runs.worker import _build_seq_stamper
 
         store = await self._seeded_store()
         journal = RunJournal("r1", "t1", store, flush_threshold=100)
@@ -904,7 +904,7 @@ class TestMessageSeqStamping:
     @pytest.mark.asyncio
     async def test_a_run_without_a_journal_still_builds_a_stamper(self):
         """No writer to report feed growth is not a reason to stop stamping."""
-        from deerflow.runtime.runs.worker import _build_seq_stamper
+        from sinopharm.runtime.runs.worker import _build_seq_stamper
 
         stamper = _build_seq_stamper(await self._seeded_store(), "t1", None)
 
@@ -923,9 +923,9 @@ class TestMessageSeqStamping:
         exactly the background runs that need it. The stamper therefore
         soft-resolves the id once, when it is built, the same way the
         worker's write paths beside it do (unset → no filter)."""
-        from deerflow.persistence.engine import close_engine, get_session_factory, init_engine
-        from deerflow.runtime.events.store.db import DbRunEventStore
-        from deerflow.runtime.runs.worker import _MessageSeqStamper
+        from sinopharm.persistence.engine import close_engine, get_session_factory, init_engine
+        from sinopharm.runtime.events.store.db import DbRunEventStore
+        from sinopharm.runtime.runs.worker import _MessageSeqStamper
 
         url = f"sqlite+aiosqlite:///{tmp_path / 'seqs.db'}"
         await init_engine("sqlite", url=url, sqlite_dir=str(tmp_path))

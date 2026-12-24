@@ -105,8 +105,8 @@ def _canonical_origin(content: str, method: str, host: str, upgrade: str = "") -
         ("GET", "localhost:2026", ""),
         ("GET", "localhost", ""),
         # LAN 地名和入侵域保持不变。
-        ("GET", "deerflow.lan:2026", ""),
-        ("GET", "deerflow.example.com", ""),
+        ("GET", "sinopharm.lan:2026", ""),
+        ("GET", "sinopharm.example.com", ""),
         # 后缀出数字拼音的后缀不能相匹配。
         ("GET", "127.0.0.1.evil.example", ""),
         ("GET", "evil-127.0.0.1.example:2026", ""),

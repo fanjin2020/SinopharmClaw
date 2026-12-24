@@ -29,7 +29,7 @@ Run this from the repository root:
 
 ```bash
 python scripts/sandbox_memory_profile.py \
-  --namespace deer-flow \
+  --namespace sinopharm \
   --selector app=deer-flow-sandbox \
   --sample empty \
   --include-processes \

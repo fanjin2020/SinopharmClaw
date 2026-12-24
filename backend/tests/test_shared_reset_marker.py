@@ -1,6 +1,6 @@
 """Shared cache-reset markers for Gateway processes that share one config directory.
 
-``deerflow.config.shared_reset_marker`` is the generic helper behind the MCP
+``sinopharm.config.shared_reset_marker`` is the generic helper behind the MCP
 tools-cache reset (``.<extensions config>.mcp-cache-reset.json``) and the skills
 prompt-cache reset (``.<extensions config>.skills-cache-reset.json``). A writer
 publishes a fresh random generation with an atomic replace; every other process
@@ -17,10 +17,10 @@ from pathlib import Path
 import pytest
 from support.symlinks import symlink_or_skip
 
-import deerflow.config.shared_reset_marker as shared_reset_marker_module
-from deerflow.config.extensions_config import ExtensionsConfig
-from deerflow.config.file_signature import get_config_signature
-from deerflow.config.shared_reset_marker import (
+import sinopharm.config.shared_reset_marker as shared_reset_marker_module
+from sinopharm.config.extensions_config import ExtensionsConfig
+from sinopharm.config.file_signature import get_config_signature
+from sinopharm.config.shared_reset_marker import (
     SharedResetChange,
     SharedResetMarker,
     SharedResetMarkerTracker,

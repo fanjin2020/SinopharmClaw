@@ -36,7 +36,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PYPROJECT="$ROOT/backend/pyproject.toml"
 HARNESS_PYPROJECT="$ROOT/backend/packages/harness/pyproject.toml"
 PACKAGE="$ROOT/frontend/package.json"
-CHART="$ROOT/deploy/helm/deer-flow/Chart.yaml"
+CHART="$ROOT/deploy/helm/sinopharm/Chart.yaml"
 
 for f in "$PYPROJECT" "$HARNESS_PYPROJECT" "$PACKAGE" "$CHART"; do
   if [ ! -f "$f" ]; then
@@ -63,7 +63,7 @@ import sys
 pyproject, harness, package, chart, version = sys.argv[1:6]
 
 # backend/pyproject.toml and backend/packages/harness/pyproject.toml —
-# version = "..." (deerflow-harness is a workspace member; `uv lock` below
+# version = "..." (sinopharm-harness is a workspace member; `uv lock` below
 # moves its backend/uv.lock entry in lockstep)
 for path in (pyproject, harness):
     with open(path) as f:
@@ -88,7 +88,7 @@ if new == src:
 with open(package, "w") as f:
     f.write(new)
 
-# deploy/helm/deer-flow/Chart.yaml — version: X.Y.Z and appVersion: "X.Y.Z"
+# deploy/helm/sinopharm/Chart.yaml — version: X.Y.Z and appVersion: "X.Y.Z"
 with open(chart) as f:
     src = f.read()
 new = re.sub(r'(?m)^version:\s*\S+', f'version: {version}', src, count=1)
@@ -109,7 +109,7 @@ echo "  backend/pyproject.toml"
 echo "  backend/packages/harness/pyproject.toml"
 echo "  backend/uv.lock"
 echo "  frontend/package.json"
-echo "  deploy/helm/deer-flow/Chart.yaml (version + appVersion)"
+echo "  deploy/helm/sinopharm/Chart.yaml (version + appVersion)"
 echo
 
 if ! bash "$ROOT/scripts/verify_versions.sh" "$VERSION"; then

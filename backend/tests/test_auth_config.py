@@ -37,15 +37,15 @@ def test_auth_config_from_env():
 def test_auth_config_missing_secret_generates_and_persists(tmp_path, caplog):
     import logging
 
-    from deerflow.config.paths import Paths
+    from sinopharm.config.paths import Paths
 
     old = cfg._auth_config
     cfg._auth_config = None
     secret_file = tmp_path / ".jwt_secret"
     try:
         # 仅替换本测试看见的映射，避免清空整个进程环境后丢失 Windows 上的空值变量。
-        with patch.object(os, "environ", {}), patch("deerflow.env.load_selected_env_file", return_value=True):
-            with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=tmp_path)), caplog.at_level(logging.WARNING):
+        with patch.object(os, "environ", {}), patch("sinopharm.env.load_selected_env_file", return_value=True):
+            with patch("sinopharm.config.paths.get_paths", return_value=Paths(base_dir=tmp_path)), caplog.at_level(logging.WARNING):
                 config = cfg.get_auth_config()
             assert config.jwt_secret
             assert any("AUTH_JWT_SECRET" in msg for msg in caplog.messages)
@@ -56,7 +56,7 @@ def test_auth_config_missing_secret_generates_and_persists(tmp_path, caplog):
 
 
 def test_auth_config_reuses_persisted_secret(tmp_path):
-    from deerflow.config.paths import Paths
+    from sinopharm.config.paths import Paths
 
     old = cfg._auth_config
     cfg._auth_config = None
@@ -64,8 +64,8 @@ def test_auth_config_reuses_persisted_secret(tmp_path):
     (tmp_path / ".jwt_secret").write_text(persisted, encoding="utf-8")
     try:
         # 仅替换本测试看见的映射，避免清空整个进程环境后丢失 Windows 上的空值变量。
-        with patch.object(os, "environ", {}), patch("deerflow.env.load_selected_env_file", return_value=True):
-            with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=tmp_path)):
+        with patch.object(os, "environ", {}), patch("sinopharm.env.load_selected_env_file", return_value=True):
+            with patch("sinopharm.config.paths.get_paths", return_value=Paths(base_dir=tmp_path)):
                 config = cfg.get_auth_config()
             assert config.jwt_secret == persisted
     finally:
@@ -73,15 +73,15 @@ def test_auth_config_reuses_persisted_secret(tmp_path):
 
 
 def test_auth_config_empty_secret_file_generates_new(tmp_path):
-    from deerflow.config.paths import Paths
+    from sinopharm.config.paths import Paths
 
     old = cfg._auth_config
     cfg._auth_config = None
     (tmp_path / ".jwt_secret").write_text("", encoding="utf-8")
     try:
         # 仅替换本测试看见的映射，避免清空整个进程环境后丢失 Windows 上的空值变量。
-        with patch.object(os, "environ", {}), patch("deerflow.env.load_selected_env_file", return_value=True):
-            with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=tmp_path)):
+        with patch.object(os, "environ", {}), patch("sinopharm.env.load_selected_env_file", return_value=True):
+            with patch("sinopharm.config.paths.get_paths", return_value=Paths(base_dir=tmp_path)):
                 config = cfg.get_auth_config()
             assert config.jwt_secret
             assert len(config.jwt_secret) > 20
@@ -97,7 +97,7 @@ def test_jwt_secret_creation_keeps_a_peer_replica_value(tmp_path, monkeypatch):
     process found none but before it writes. A truncating write would replace
     the peer's value and both replicas would keep different secrets.
     """
-    from deerflow.config.paths import Paths
+    from sinopharm.config.paths import Paths
 
     secret_file = tmp_path / ".jwt_secret"
 
@@ -106,7 +106,7 @@ def test_jwt_secret_creation_keeps_a_peer_replica_value(tmp_path, monkeypatch):
         return "this-replica-secret-value-0123456789"
 
     monkeypatch.setattr(cfg.secrets, "token_urlsafe", peer_wins_the_race)
-    with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=tmp_path)):
+    with patch("sinopharm.config.paths.get_paths", return_value=Paths(base_dir=tmp_path)):
         secret = cfg._load_or_create_secret()
 
     assert secret == "peer-replica-secret-value-0123456789"
@@ -116,7 +116,7 @@ def test_jwt_secret_creation_keeps_a_peer_replica_value(tmp_path, monkeypatch):
 def test_concurrent_jwt_secret_creators_converge(tmp_path):
     import threading
 
-    from deerflow.config.paths import Paths
+    from sinopharm.config.paths import Paths
 
     workers = 8
     barrier = threading.Barrier(workers)
@@ -129,7 +129,7 @@ def test_concurrent_jwt_secret_creators_converge(tmp_path):
         with lock:
             results.append(value)
 
-    with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=tmp_path)):
+    with patch("sinopharm.config.paths.get_paths", return_value=Paths(base_dir=tmp_path)):
         threads = [threading.Thread(target=run) for _ in range(workers)]
         for thread in threads:
             thread.start()
@@ -144,9 +144,9 @@ def test_concurrent_jwt_secret_creators_converge(tmp_path):
 
 
 def test_unusable_jwt_secret_location_keeps_the_actionable_error(tmp_path):
-    from deerflow.config.paths import Paths
+    from sinopharm.config.paths import Paths
 
     not_a_directory = tmp_path / "home"
     not_a_directory.write_text("", encoding="utf-8")
-    with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=not_a_directory)), pytest.raises(RuntimeError, match="AUTH_JWT_SECRET"):
+    with patch("sinopharm.config.paths.get_paths", return_value=Paths(base_dir=not_a_directory)), pytest.raises(RuntimeError, match="AUTH_JWT_SECRET"):
         cfg._load_or_create_secret()

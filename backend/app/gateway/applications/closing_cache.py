@@ -159,7 +159,7 @@ async def token(db, actor, row, plan, scope):
 
     from app.data_targets import normalize_host
     from app.gateway.applications import closing, database_access, disclosure, periods
-    from deerflow.persistence.applications import database_checks, database_targets
+    from sinopharm.persistence.applications import database_checks, database_targets
 
     cfg = row["config"]
     target = database_targets

@@ -6,11 +6,11 @@ import test_business_apps as fixtures
 
 from app.gateway.organization.accounts import directory, page_users
 from app.gateway.organization.controls import advance_many
-from deerflow.persistence.organization.access import department_ids
-from deerflow.persistence.organization.access import organization_user_grants as grants
-from deerflow.persistence.organization.details import department_details
-from deerflow.persistence.organization.model import OrganizationUnitRow as Unit
-from deerflow.persistence.user.model import UserRow
+from sinopharm.persistence.organization.access import department_ids
+from sinopharm.persistence.organization.access import organization_user_grants as grants
+from sinopharm.persistence.organization.details import department_details
+from sinopharm.persistence.organization.model import OrganizationUnitRow as Unit
+from sinopharm.persistence.user.model import UserRow
 
 hr_data = fixtures.hr_data
 

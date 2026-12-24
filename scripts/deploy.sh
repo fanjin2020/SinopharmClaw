@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# deploy.sh - 建设，起步，或起站 DeerFlow 生产服务。
+# deploy.sh - 建设，起步，或起站 Sinopharm 生产服务。
 #
 # Commands:
 #   deploy.sh -建+起 deploy.sh
@@ -476,7 +476,7 @@ echo ""
 # 启动/ 上启动
 
 report_startup_failure() {
-    echo -e "${RED}✗ DeerFlow services failed to become ready.${NC}" >&2
+    echo -e "${RED}✗ Sinopharm services failed to become ready.${NC}" >&2
     echo '  If Docker Compose reports "unknown flag: --wait", upgrade to a version that' >&2
     echo '  supports `docker compose up --wait`.' >&2
     echo '  If it reports "env_file.0 must be a string", upgrade to Docker Compose 2.24+.' >&2
@@ -508,7 +508,7 @@ fi
 
 echo ""
 echo "=========================================="
-echo "  DeerFlow is running!"
+echo "  Sinopharm is running!"
 echo "=========================================="
 echo ""
 RESOLVED_PORT="$(read_dotenv_value PORT)"

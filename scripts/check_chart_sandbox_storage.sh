@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 显示 Helm 图表保存网关和提供者在同一逻辑上
-# DeerFlow 共享主机时状态根 PVC 背对沙箱投影挂载。
+# Sinopharm 共享主机时状态根 PVC 背对沙箱投影挂载。
 #
 # 提供方网关发送了基于 DEER_FLOW_HOST_BASE_DIR
 # 的提供方 extra_mount 主机路径。在 USERDATA_PVC
@@ -16,7 +16,7 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-CHART="$ROOT/deploy/helm/deer-flow"
+CHART="$ROOT/deploy/helm/sinopharm"
 
 if ! command -v helm >/dev/null 2>&1; then
   echo "::error::helm is required to run this check" >&2
@@ -30,7 +30,7 @@ render_component() {
   local template="$1"
   local output="$2"
   shift 2
-  helm template deer-flow "$CHART" --include-crds --show-only "$template" "$@" >"$output"
+  helm template sinopharm "$CHART" --include-crds --show-only "$template" "$@" >"$output"
 }
 
 if ! render_component templates/gateway-deployment.yaml "$TMP/gateway.yaml"; then
@@ -57,7 +57,7 @@ has_env() { grep -qE "^[[:space:]]*- name: $1$" "$2"; }
 
 has_gateway_home_mount_contract() {
   grep -A1 -E '^[[:space:]]*mountPath: /app/backend/\.deer-flow$' "$1" |
-    grep -qE '^[[:space:]]*subPath: deer-flow$'
+    grep -qE '^[[:space:]]*subPath: sinopharm$'
 }
 
 errors=0
@@ -79,7 +79,7 @@ echo "## Shared home PVC render"
 [ "$gateway_root" = "$provisioner_root" ]; check $? "Gateway and provisioner state roots match"
 [ "$gateway_root" = "/app/backend/.deer-flow" ]; check $? "Shared logical state root is /app/backend/.deer-flow"
 has_env USERDATA_PVC_NAME "$TMP/provisioner.yaml"; check $? "Provisioner USERDATA_PVC_NAME is present"
-has_gateway_home_mount_contract "$TMP/gateway.yaml"; check $? "Gateway home mount keeps subPath deer-flow at the shared logical root"
+has_gateway_home_mount_contract "$TMP/gateway.yaml"; check $? "Gateway home mount keeps subPath sinopharm at the shared logical root"
 
 echo "## persistence.home.enabled=false render"
 if has_env DEER_FLOW_HOST_BASE_DIR "$TMP/provisioner-ephemeral.yaml"; then

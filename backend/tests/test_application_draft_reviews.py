@@ -12,9 +12,9 @@ from fastapi import HTTPException
 
 from app.gateway.applications import catalog, experiences, profile_policy, service, shadow_regression, structure_remap
 from app.gateway.applications.contracts import Application, Criterion, Knowledge, Metric
-from deerflow.persistence.applications import app_sources
-from deerflow.persistence.governance import audit_events, fields
-from deerflow.persistence.intelligence import cases
+from sinopharm.persistence.applications import app_sources
+from sinopharm.persistence.governance import audit_events, fields
+from sinopharm.persistence.intelligence import cases
 
 pytestmark = pytest.mark.asyncio
 hr_data = fixtures.hr_data

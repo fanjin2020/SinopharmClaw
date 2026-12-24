@@ -79,7 +79,7 @@
 
 推荐继续放在：
 
-- `backend/packages/harness/deerflow/sandbox/tools.py`
+- `backend/packages/harness/sinopharm/sandbox/tools.py`
 
 并在 `config.example.yaml` 中默认加入 `file:read` 组。
 
@@ -426,11 +426,11 @@ MCP 可以是补充，但 `glob` / `grep` 作为 SinopharmClaw 的基础 coding 
 tools:
   - name: glob
     group: file:read
-    use: deerflow.sandbox.tools:glob_tool
+    use: sinopharm.sandbox.tools:glob_tool
 
   - name: grep
     group: file:read
-    use: deerflow.sandbox.tools:grep_tool
+    use: sinopharm.sandbox.tools:grep_tool
 ```
 
 ## Final Recommendation

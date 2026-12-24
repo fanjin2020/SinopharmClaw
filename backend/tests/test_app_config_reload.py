@@ -8,30 +8,30 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-import deerflow.config.app_config as app_config_module
-import deerflow.config.extensions_config as extensions_config_module
-from deerflow.config.acp_config import load_acp_config_from_dict
-from deerflow.config.agents_api_config import get_agents_api_config, load_agents_api_config_from_dict
-from deerflow.config.app_config import AppConfig, get_app_config, peek_loaded_app_config, reset_app_config
-from deerflow.config.checkpointer_config import get_checkpointer_config, load_checkpointer_config_from_dict
-from deerflow.config.database_config import DatabaseConfig
-from deerflow.config.extensions_config import (
+import sinopharm.config.app_config as app_config_module
+import sinopharm.config.extensions_config as extensions_config_module
+from sinopharm.config.acp_config import load_acp_config_from_dict
+from sinopharm.config.agents_api_config import get_agents_api_config, load_agents_api_config_from_dict
+from sinopharm.config.app_config import AppConfig, get_app_config, peek_loaded_app_config, reset_app_config
+from sinopharm.config.checkpointer_config import get_checkpointer_config, load_checkpointer_config_from_dict
+from sinopharm.config.database_config import DatabaseConfig
+from sinopharm.config.extensions_config import (
     ExtensionsConfig,
     atomic_write_extensions_config,
     reload_extensions_config,
     reset_extensions_config,
     set_extensions_config,
 )
-from deerflow.config.guardrails_config import get_guardrails_config, load_guardrails_config_from_dict
-from deerflow.config.memory_config import get_memory_config, load_memory_config_from_dict
-from deerflow.config.stream_bridge_config import get_stream_bridge_config, load_stream_bridge_config_from_dict
-from deerflow.config.subagents_config import get_subagents_app_config, load_subagents_config_from_dict
-from deerflow.config.summarization_config import get_summarization_config, load_summarization_config_from_dict
-from deerflow.config.title_config import get_title_config, load_title_config_from_dict
-from deerflow.config.tool_search_config import get_tool_search_config, load_tool_search_config_from_dict
-from deerflow.runtime.checkpointer import get_checkpointer, reset_checkpointer
-from deerflow.runtime.store import get_store, reset_store
-from deerflow.storage import BlobNotConfiguredError, get_blob_store, get_blob_store_if_enabled, reset_blob_store
+from sinopharm.config.guardrails_config import get_guardrails_config, load_guardrails_config_from_dict
+from sinopharm.config.memory_config import get_memory_config, load_memory_config_from_dict
+from sinopharm.config.stream_bridge_config import get_stream_bridge_config, load_stream_bridge_config_from_dict
+from sinopharm.config.subagents_config import get_subagents_app_config, load_subagents_config_from_dict
+from sinopharm.config.summarization_config import get_summarization_config, load_summarization_config_from_dict
+from sinopharm.config.title_config import get_title_config, load_title_config_from_dict
+from sinopharm.config.tool_search_config import get_tool_search_config, load_tool_search_config_from_dict
+from sinopharm.runtime.checkpointer import get_checkpointer, reset_checkpointer
+from sinopharm.runtime.store import get_store, reset_store
+from sinopharm.storage import BlobNotConfiguredError, get_blob_store, get_blob_store_if_enabled, reset_blob_store
 
 
 def _reset_config_singletons() -> None:
@@ -55,7 +55,7 @@ def _write_config(path: Path, *, model_name: str, supports_thinking: bool) -> No
     path.write_text(
         yaml.safe_dump(
             {
-                "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+                "sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"},
                 "models": [
                     {
                         "name": model_name,
@@ -78,7 +78,7 @@ def _write_config_with_agents_api(
     agents_api: dict | None = None,
 ) -> None:
     config = {
-        "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+        "sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"},
         "models": [
             {
                 "name": model_name,
@@ -96,7 +96,7 @@ def _write_config_with_agents_api(
 
 def _write_config_with_sections(path: Path, sections: dict | None = None) -> None:
     config = {
-        "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+        "sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"},
         "models": [
             {
                 "name": "first-model",
@@ -204,7 +204,7 @@ def test_resolve_checkpoint_graph_cache_max_tolerates_stub_configs() -> None:
     from types import SimpleNamespace
     from unittest.mock import MagicMock
 
-    from deerflow.config.database_config import resolve_checkpoint_graph_cache_max
+    from sinopharm.config.database_config import resolve_checkpoint_graph_cache_max
 
     assert resolve_checkpoint_graph_cache_max(None, "accessor_graph_max", 64) == 64
     assert resolve_checkpoint_graph_cache_max(SimpleNamespace(), "accessor_graph_max", 64) == 64
@@ -232,7 +232,7 @@ def test_app_config_defaults_missing_database_to_sqlite(tmp_path, monkeypatch):
     config = AppConfig.from_file(str(config_path))
 
     assert config.database.backend == "sqlite"
-    assert config.database.sqlite_dir == ".deer-flow/data"
+    assert config.database.sqlite_dir == ".sinopharm/data"
 
 
 def test_app_config_preserves_config_yaml_extension_middlewares(tmp_path, monkeypatch):
@@ -309,7 +309,7 @@ def test_app_config_loads_extension_middlewares_from_extensions_config(tmp_path,
 
 
 def test_app_config_loads_middleware_kwargs_from_config_yaml(tmp_path, monkeypatch):
-    from deerflow.config.extensions_config import ConfiguredMiddlewareSpec
+    from sinopharm.config.extensions_config import ConfiguredMiddlewareSpec
 
     config_path = tmp_path / "config.yaml"
     extensions_path = tmp_path / "extensions_config.json"
@@ -347,7 +347,7 @@ def test_app_config_defaults_empty_database_to_sqlite(tmp_path, monkeypatch):
         yaml.safe_dump(
             {
                 "database": {},
-                "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+                "sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"},
             }
         ),
         encoding="utf-8",
@@ -358,7 +358,7 @@ def test_app_config_defaults_empty_database_to_sqlite(tmp_path, monkeypatch):
     config = AppConfig.from_file(str(config_path))
 
     assert config.database.backend == "sqlite"
-    assert config.database.sqlite_dir == ".deer-flow/data"
+    assert config.database.sqlite_dir == ".sinopharm/data"
 
 
 def test_app_config_coerces_commented_out_list_sections(tmp_path, monkeypatch):
@@ -374,7 +374,7 @@ def test_app_config_coerces_commented_out_list_sections(tmp_path, monkeypatch):
     config_path.write_text(
         yaml.safe_dump(
             {
-                "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+                "sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"},
                 "models": None,
                 "tools": None,
                 "tool_groups": None,
@@ -404,7 +404,7 @@ def test_app_config_coerces_commented_out_object_sections(tmp_path, monkeypatch)
     config_path.write_text(
         yaml.safe_dump(
             {
-                "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+                "sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"},
                 "memory": None,
                 "summarization": None,
                 "guardrails": None,
@@ -451,7 +451,7 @@ def test_app_config_warns_when_no_models_configured(tmp_path, monkeypatch, caplo
     config_path.write_text(
         yaml.safe_dump(
             {
-                "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+                "sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"},
                 "models": None,
             }
         ),
@@ -459,7 +459,7 @@ def test_app_config_warns_when_no_models_configured(tmp_path, monkeypatch, caplo
     )
     monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(extensions_path))
 
-    with caplog.at_level("WARNING", logger="deerflow.config.app_config"):
+    with caplog.at_level("WARNING", logger="sinopharm.config.app_config"):
         AppConfig.from_file(str(config_path))
 
     assert "No models are configured" in caplog.text
@@ -774,8 +774,8 @@ def test_get_app_config_does_not_reset_persistence_singletons_when_database_chan
     def _reset_store() -> None:
         reset_calls["store"] += 1
 
-    monkeypatch.setattr("deerflow.runtime.checkpointer.reset_checkpointer", _reset_checkpointer)
-    monkeypatch.setattr("deerflow.runtime.store.reset_store", _reset_store)
+    monkeypatch.setattr("sinopharm.runtime.checkpointer.reset_checkpointer", _reset_checkpointer)
+    monkeypatch.setattr("sinopharm.runtime.store.reset_store", _reset_store)
 
     try:
         get_app_config()
@@ -941,7 +941,7 @@ def test_get_memory_config_falls_back_on_broken_config(tmp_path, monkeypatch):
 # 表示 config.example.yaml 船舶的航道和回滚方式。
 _MODES_CONFIG = """\
 sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: sinopharm.sandbox.local:LocalSandboxProvider
 models:
   - name: first-model
     use: langchain_openai:ChatOpenAI
@@ -949,10 +949,10 @@ models:
 memory:
   prescreen:
     mode: {prescreen}
-    use: deerflow.agents.memory.prescreen.typesafe:TypeSafeMemoryPrescreen
+    use: sinopharm.agents.memory.prescreen.typesafe:TypeSafeMemoryPrescreen
   signal_classification:
     mode: {classification}
-    use: deerflow.agents.memory.signals.typesafe:TypeSafeSignalClassifier
+    use: sinopharm.agents.memory.signals.typesafe:TypeSafeSignalClassifier
 """
 
 
@@ -1033,7 +1033,7 @@ def test_get_app_config_keeps_extensions_snapshot_when_search_file_disappears_du
     extensions_path = _stage_singleton_configs(tmp_path, monkeypatch, middlewares=["pkg.first:FirstMiddleware"])
     monkeypatch.delenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH")
     monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(tmp_path))
-    monkeypatch.setattr(extensions_config_module, "__file__", str(tmp_path / "isolated/backend/packages/harness/deerflow/config/extensions_config.py"))
+    monkeypatch.setattr(extensions_config_module, "__file__", str(tmp_path / "isolated/backend/packages/harness/sinopharm/config/extensions_config.py"))
 
     try:
         initial = get_app_config()
@@ -1089,7 +1089,7 @@ def test_get_app_config_keeps_config_yaml_extension_override_after_extensions_re
     config_path.write_text(
         yaml.safe_dump(
             {
-                "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+                "sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"},
                 "models": [{"name": "model-a", "use": "langchain_openai:ChatOpenAI", "model": "gpt-test"}],
                 "extensions": {"middlewares": ["pkg.from_yaml:YamlMiddleware"]},
             }

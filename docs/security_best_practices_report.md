@@ -12,7 +12,7 @@
 2. 部分数据缺失可能产生看似完整的答案。现在逐家核对外部公司，查询错误会阻止使用先前成功的统计结果覆盖回答，入职和离职分开校验。
 3. 管理操作存在部分写入、旧数据覆盖及跨账号回调风险。现在账号角色与启停共用事务，整批权限校验成功后才替换，组织详情重新读取，离开页面后丢弃旧回调。
 
-保留原有 Next.js 页面、FastAPI 网关、LangGraph 运行时、应用层与运行库的依赖方向、数据库表和迁移链。此次没有新建服务，也没有新增数据库迁移。代码路径相对项目根目录，行号以本次修改后的文件为准。表中 H 表示 `backend/packages/harness/deerflow`，G 表示 `backend/app/gateway`，W 表示 `frontend/src/components/workspace`。
+保留原有 Next.js 页面、FastAPI 网关、LangGraph 运行时、应用层与运行库的依赖方向、数据库表和迁移链。此次没有新建服务，也没有新增数据库迁移。代码路径相对项目根目录，行号以本次修改后的文件为准。表中 H 表示 `backend/packages/harness/sinopharm`，G 表示 `backend/app/gateway`，W 表示 `frontend/src/components/workspace`。
 
 ## Codex 审查逐项处理
 
@@ -71,31 +71,31 @@
 
 | 编号 | 问题与影响 | 处理方式 |
 | --- | --- | --- |
-| B1 | 创建智能体时，父目录不可用也可能被报告为智能体已存在 | [文件存储](../backend/packages/harness/deerflow/persistence/agents/file.py#L128)单独准备父目录，仅对目标目录执行排他创建和冲突处理。错误日志测试检查异常对象及实际文件名，兼容 Windows 路径显示 |
+| B1 | 创建智能体时，父目录不可用也可能被报告为智能体已存在 | [文件存储](../backend/packages/harness/sinopharm/persistence/agents/file.py#L128)单独准备父目录，仅对目标目录执行排他创建和冲突处理。错误日志测试检查异常对象及实际文件名，兼容 Windows 路径显示 |
 | B2 | 渠道接收附件时，构造 HTTP 客户端会同步加载证书，内联附件也产生等待 | [附件接收](../backend/app/channels/manager.py#L1481)仅在首次需要下载时在线程中创建客户端，同一条消息内复用，离开作用域时关闭。保留重名文件排他创建和脱敏日志 |
-| B3 | 旧品牌提示和实际返回内容不一致 | 统一 [MCP 客户端](../backend/packages/harness/deerflow/client.py#L1519)、[任务运行时](../backend/packages/harness/deerflow/mcp/tasks/runtime.py#L93)和[依赖提示](../backend/packages/harness/deerflow/reflection/resolvers.py#L22)的产品名，更新网关、任务及 ACP 断言。保留公开类名和协议头 |
-| B4 | 部署说明遗漏多副本约束、密钥和索引配置，示例测试依赖旧英文注释 | 补回 [Helm 配置说明](../deploy/helm/deer-flow/README.md)，核对模板渲染。Gemini 示例和开发启动脚本按模型标识与命令识别，保留行为断言 |
+| B3 | 旧品牌提示和实际返回内容不一致 | 统一 [MCP 客户端](../backend/packages/harness/sinopharm/client.py#L1519)、[任务运行时](../backend/packages/harness/sinopharm/mcp/tasks/runtime.py#L93)和[依赖提示](../backend/packages/harness/sinopharm/reflection/resolvers.py#L22)的产品名，更新网关、任务及 ACP 断言。保留公开类名和协议头 |
+| B4 | 部署说明遗漏多副本约束、密钥和索引配置，示例测试依赖旧英文注释 | 补回 [Helm 配置说明](../deploy/helm/sinopharm/README.md)，核对模板渲染。Gemini 示例和开发启动脚本按模型标识与命令识别，保留行为断言 |
 | B5 | Windows 异步循环初始化被测试网络限制误拦截，测试进程还可能污染后续 Git 配置 | 在事件循环就绪后再启用测试网络限制。Git 测试按现有配置条数追加临时钩子配置，结束后撤销。钉钉本机回环测试使用局部代理例外 |
 | B6 | 测试样本准备在 Windows 发生路径长度和时间戳兼容问题 | [长文件名测试](../backend/tests/test_local_sandbox_atomic_writes.py#L291)使用 Windows 扩展路径保留 243 字符文件名。渠道测试只对实际符号链接指定不跟随链接选项。未改系统注册表、全局代理或 Git 配置 |
-| B7 | 多实例刷新同一 MCP 令牌时，客户端准备证书可能阻塞续租，第二个实例重复使用旧令牌并被拒绝 | [刷新流程](../backend/packages/harness/deerflow/mcp/oauth.py#L442)在线程中构造客户端，保留原有租期、请求超时和校验。新增线程断言，使用本机模拟端点复核两个实例跨三个租期仅发出一次刷新请求 |
+| B7 | 多实例刷新同一 MCP 令牌时，客户端准备证书可能阻塞续租，第二个实例重复使用旧令牌并被拒绝 | [刷新流程](../backend/packages/harness/sinopharm/mcp/oauth.py#L442)在线程中构造客户端，保留原有租期、请求超时和校验。新增线程断言，使用本机模拟端点复核两个实例跨三个租期仅发出一次刷新请求 |
 | B8 | 记忆文档在 Windows 上用反斜杠与文档里的正斜杠比较，造成误报 | 统一文档测试的路径表示，继续从运行时解析用户与智能体目录，并保留旧路径禁用检查 |
 | B9 | 记忆淘汰测试的近期确认日期固定在 8 月，到了 12 月已不再符合近期样本的假设 | [记忆更新测试](../backend/tests/test_memory_updater.py#L266)使用相对日期，分别设置为距执行日 1 天和 588 天，保留原来的新旧排序断言。生产衰减策略不变 |
 | B10 | Windows 自动换行使沙箱读回值与样本字符串不同，16 组同步和异步测试失败。pnpm 测试的临时搜索路径也遗漏系统工具 | 明确按原文写入样本，保留逐字比较。Windows 下只向原有测试路径追加系统工具目录，继续隔离真实包管理器 |
 | B11 | 在 Windows 生成 Linux 节点的挂载配置时，部分目录被拼成反斜杠路径 | [部署路径处理](../docker/provisioner/app.py#L155)以配置的目标根目录决定路径规则。路径拼接、根目录范围校验和 PVC 相对路径使用同一套规则，补充 Linux、Windows 盘符和共享目录三类测试 |
 | B12 | 支持包和启动器测试各自截取脚本，中文注释变动后 36 项断言无法运行。网关慢启动测试还会在计时过程中反复派生系统命令 | 从命令边界提取同一段脚本，只传递样本所需的环境变量。等待测试用内存时钟推进真实轮询，仍验证超时、启动成功、清理次数和错误提示。配置版本脚本测试复用仓库的 Git Bash 查找方式 |
 | B13 | 两个已提交的技能创建脚本在翻译注释后，现有 CI 例外登记的文件摘要过期 | 逐个比对 `58fc5bd` 中已预审的原文件。两份脚本的 Python 语法树、固定命令、参数列表、调用位置及标准流处理均一致。只刷新[原两条记录](../.github/skill-review-waivers.v1.json)的主摘要，未增加例外或延长期限。可信基线的校验规则和运行时扫描均保留，当前工作区修改无法自行批准远端检查 |
-| B14 | 部分 Python 版本对用户信息中含方括号的 URL 解析结果不一致，技能历史回滚测试的样本也存在 Windows 换行差异 | [技能扫描](../backend/packages/harness/deerflow/skills/skillscan/orchestrator.py#L1445)统一拒绝将这类格式识别为可信本机地址，正常 IPv6 地址仍可识别。回滚测试按原文写入，保留并发顺序和历史内容断言 |
+| B14 | 部分 Python 版本对用户信息中含方括号的 URL 解析结果不一致，技能历史回滚测试的样本也存在 Windows 换行差异 | [技能扫描](../backend/packages/harness/sinopharm/skills/skillscan/orchestrator.py#L1445)统一拒绝将这类格式识别为可信本机地址，正常 IPv6 地址仍可识别。回滚测试按原文写入，保留并发顺序和历史内容断言 |
 | B15 | 上传最长文件名受 Windows 临时目录长度影响，异常路径断言依赖字符串转义方式 | 沙箱和上传共用测试路径适配函数，保留 255 字节同名去重、批内文件内容和错误响应检查。日志检查改为比较完整异常文本 |
-| B16 | 网页提取器降级后，无基准地址时可能丢失相对链接或重复标题 | [正文回退](../backend/packages/harness/deerflow/utils/readability.py#L229)同时覆盖有无基准地址的情形。核对相对链接、图片、文档基准地址和不完整标记，不替换正常提取的无链接正文 |
+| B16 | 网页提取器降级后，无基准地址时可能丢失相对链接或重复标题 | [正文回退](../backend/packages/harness/sinopharm/utils/readability.py#L229)同时覆盖有无基准地址的情形。核对相对链接、图片、文档基准地址和不完整标记，不替换正常提取的无链接正文 |
 | B17 | 阻塞检查中的默认下载样本没有地址，延迟创建客户端后跳过了读取过程 | 以渠道是否注册专用读取器区分两条路径。模拟默认下载时提供保留域名地址，读取器由测试替身接管。断言实际落盘字节并重跑完整阻塞组 |
-| B18 | 插件能力初始化失败时可能留下部分已准备的绑定，关闭后仍能读到旧绑定 | [能力装配](../backend/packages/harness/deerflow/extensions/host_capabilities.py#L66)先在局部保存待发布内容，成功后统一发布，关闭时清空。Windows 实测不支持的自动发布启动会明确失败，绑定为空且技能原文不变。Ubuntu 实测正常发布、撤销与重启 |
+| B18 | 插件能力初始化失败时可能留下部分已准备的绑定，关闭后仍能读到旧绑定 | [能力装配](../backend/packages/harness/sinopharm/extensions/host_capabilities.py#L66)先在局部保存待发布内容，成功后统一发布，关闭时清空。Windows 实测不支持的自动发布启动会明确失败，绑定为空且技能原文不变。Ubuntu 实测正常发布、撤销与重启 |
 | B19 | 依赖 POSIX 目录描述符的技能测试在 Windows 上将不稳定摘要误判为版本冲突 | [资产版本测试](../backend/tests/test_skill_asset_versions.py#L18)将五个稳定摘要用例限定在具备相应原语的平台，并在 Windows 单独验证不支持的摘要不能复用。原五项和端到端发布均已在 Ubuntu 执行，未降低生产发布要求 |
 
 ### 关键修改跳转
 
 - **授权与账户**　[账户一次更新](../backend/app/gateway/auth/repositories/sqlite.py#L311) · [分批授权](../backend/app/gateway/data_sources/grants.py#L52) · [授权保存保护](../frontend/src/components/workspace/capabilities/company-permissions-dialog.tsx#L120) · [智能体更新响应](../backend/app/gateway/routers/agents.py#L766)
-- **查询与结果**　[查询入口](../backend/app/gateway/data_sources/query.py#L357) · [外部映射](../backend/app/gateway/data_sources/query.py#L392) · [外部只读连接](../backend/app/gateway/data_sources/database.py#L197) · [统计取值](../backend/packages/harness/deerflow/tools/hr_database.py#L176) · [汇总核对](../backend/packages/harness/deerflow/tools/hr_database.py#L238)
-- **模型与工具**　[受限装配](../backend/packages/harness/deerflow/agents/lead_agent/agent.py#L1199) · [执行校验](../backend/packages/harness/deerflow/agents/middlewares/tool_error_handling_middleware.py#L347) · [本轮上下文](../backend/packages/harness/deerflow/tools/hr_database.py#L267) · [记忆开关](../backend/packages/harness/deerflow/config/agents_config.py#L35) · [历史窗口](../backend/packages/harness/deerflow/agents/middlewares/chat_history_window_middleware.py#L17)
+- **查询与结果**　[查询入口](../backend/app/gateway/data_sources/query.py#L357) · [外部映射](../backend/app/gateway/data_sources/query.py#L392) · [外部只读连接](../backend/app/gateway/data_sources/database.py#L197) · [统计取值](../backend/packages/harness/sinopharm/tools/hr_database.py#L176) · [汇总核对](../backend/packages/harness/sinopharm/tools/hr_database.py#L238)
+- **模型与工具**　[受限装配](../backend/packages/harness/sinopharm/agents/lead_agent/agent.py#L1199) · [执行校验](../backend/packages/harness/sinopharm/agents/middlewares/tool_error_handling_middleware.py#L347) · [本轮上下文](../backend/packages/harness/sinopharm/tools/hr_database.py#L267) · [记忆开关](../backend/packages/harness/sinopharm/config/agents_config.py#L35) · [历史窗口](../backend/packages/harness/sinopharm/agents/middlewares/chat_history_window_middleware.py#L17)
 - **输入与管理**　[请求校验](../backend/app/gateway/sensitive_input.py#L8) · [管理写入日志](../backend/app/gateway/trace_middleware.py#L15) · [组织增量校验](../backend/app/gateway/organization/importing.py#L108) · [导入原文](../frontend/src/components/workspace/administration/organization-import-dialog.tsx#L47) · [绑定差异](../frontend/src/components/workspace/agents/agent-settings-dialog.tsx#L258) · [切换账号](../frontend/src/app/workspace/agents/new/page.tsx#L47) · [工作区缩写](../frontend/src/components/workspace/workspace-header.tsx#L41)
 
 ## 检查范围与证据
@@ -164,29 +164,29 @@
 - [`backend/app/gateway/routers/organization.py`](../backend/app/gateway/routers/organization.py)
 - [`backend/app/gateway/sensitive_input.py`](../backend/app/gateway/sensitive_input.py)　新增
 - [`backend/app/gateway/trace_middleware.py`](../backend/app/gateway/trace_middleware.py)
-- [`backend/packages/harness/deerflow/agents/lead_agent/agent.py`](../backend/packages/harness/deerflow/agents/lead_agent/agent.py)
-- [`backend/packages/harness/deerflow/agents/lead_agent/prompt.py`](../backend/packages/harness/deerflow/agents/lead_agent/prompt.py)
-- [`backend/packages/harness/deerflow/agents/middlewares/chat_history_window_middleware.py`](../backend/packages/harness/deerflow/agents/middlewares/chat_history_window_middleware.py)
-- [`backend/packages/harness/deerflow/agents/middlewares/input_sanitization_middleware.py`](../backend/packages/harness/deerflow/agents/middlewares/input_sanitization_middleware.py)
-- [`backend/packages/harness/deerflow/agents/middlewares/read_before_write_middleware.py`](../backend/packages/harness/deerflow/agents/middlewares/read_before_write_middleware.py)
-- [`backend/packages/harness/deerflow/agents/middlewares/tool_error_handling_middleware.py`](../backend/packages/harness/deerflow/agents/middlewares/tool_error_handling_middleware.py)
-- [`backend/packages/harness/deerflow/client.py`](../backend/packages/harness/deerflow/client.py)
-- [`backend/packages/harness/deerflow/community/boxlite/box.py`](../backend/packages/harness/deerflow/community/boxlite/box.py)
-- [`backend/packages/harness/deerflow/community/browser_automation/session.py`](../backend/packages/harness/deerflow/community/browser_automation/session.py)
-- [`backend/packages/harness/deerflow/community/opensandbox/provider.py`](../backend/packages/harness/deerflow/community/opensandbox/provider.py)
-- [`backend/packages/harness/deerflow/config/agents_config.py`](../backend/packages/harness/deerflow/config/agents_config.py)
-- [`backend/packages/harness/deerflow/extensions/host_capabilities.py`](../backend/packages/harness/deerflow/extensions/host_capabilities.py)
-- [`backend/packages/harness/deerflow/mcp/oauth.py`](../backend/packages/harness/deerflow/mcp/oauth.py)
-- [`backend/packages/harness/deerflow/mcp/tasks/runtime.py`](../backend/packages/harness/deerflow/mcp/tasks/runtime.py)
-- [`backend/packages/harness/deerflow/persistence/agents/file.py`](../backend/packages/harness/deerflow/persistence/agents/file.py)
-- [`backend/packages/harness/deerflow/persistence/organization/catalog.py`](../backend/packages/harness/deerflow/persistence/organization/catalog.py)
-- [`backend/packages/harness/deerflow/reflection/resolvers.py`](../backend/packages/harness/deerflow/reflection/resolvers.py)
-- [`backend/packages/harness/deerflow/runtime/context_compaction.py`](../backend/packages/harness/deerflow/runtime/context_compaction.py)
-- [`backend/packages/harness/deerflow/sandbox/remote_list_dir.py`](../backend/packages/harness/deerflow/sandbox/remote_list_dir.py)
-- [`backend/packages/harness/deerflow/sandbox/remote_search.py`](../backend/packages/harness/deerflow/sandbox/remote_search.py)
-- [`backend/packages/harness/deerflow/skills/skillscan/orchestrator.py`](../backend/packages/harness/deerflow/skills/skillscan/orchestrator.py)
-- [`backend/packages/harness/deerflow/tools/hr_database.py`](../backend/packages/harness/deerflow/tools/hr_database.py)
-- [`backend/packages/harness/deerflow/utils/readability.py`](../backend/packages/harness/deerflow/utils/readability.py)
+- [`backend/packages/harness/sinopharm/agents/lead_agent/agent.py`](../backend/packages/harness/sinopharm/agents/lead_agent/agent.py)
+- [`backend/packages/harness/sinopharm/agents/lead_agent/prompt.py`](../backend/packages/harness/sinopharm/agents/lead_agent/prompt.py)
+- [`backend/packages/harness/sinopharm/agents/middlewares/chat_history_window_middleware.py`](../backend/packages/harness/sinopharm/agents/middlewares/chat_history_window_middleware.py)
+- [`backend/packages/harness/sinopharm/agents/middlewares/input_sanitization_middleware.py`](../backend/packages/harness/sinopharm/agents/middlewares/input_sanitization_middleware.py)
+- [`backend/packages/harness/sinopharm/agents/middlewares/read_before_write_middleware.py`](../backend/packages/harness/sinopharm/agents/middlewares/read_before_write_middleware.py)
+- [`backend/packages/harness/sinopharm/agents/middlewares/tool_error_handling_middleware.py`](../backend/packages/harness/sinopharm/agents/middlewares/tool_error_handling_middleware.py)
+- [`backend/packages/harness/sinopharm/client.py`](../backend/packages/harness/sinopharm/client.py)
+- [`backend/packages/harness/sinopharm/community/boxlite/box.py`](../backend/packages/harness/sinopharm/community/boxlite/box.py)
+- [`backend/packages/harness/sinopharm/community/browser_automation/session.py`](../backend/packages/harness/sinopharm/community/browser_automation/session.py)
+- [`backend/packages/harness/sinopharm/community/opensandbox/provider.py`](../backend/packages/harness/sinopharm/community/opensandbox/provider.py)
+- [`backend/packages/harness/sinopharm/config/agents_config.py`](../backend/packages/harness/sinopharm/config/agents_config.py)
+- [`backend/packages/harness/sinopharm/extensions/host_capabilities.py`](../backend/packages/harness/sinopharm/extensions/host_capabilities.py)
+- [`backend/packages/harness/sinopharm/mcp/oauth.py`](../backend/packages/harness/sinopharm/mcp/oauth.py)
+- [`backend/packages/harness/sinopharm/mcp/tasks/runtime.py`](../backend/packages/harness/sinopharm/mcp/tasks/runtime.py)
+- [`backend/packages/harness/sinopharm/persistence/agents/file.py`](../backend/packages/harness/sinopharm/persistence/agents/file.py)
+- [`backend/packages/harness/sinopharm/persistence/organization/catalog.py`](../backend/packages/harness/sinopharm/persistence/organization/catalog.py)
+- [`backend/packages/harness/sinopharm/reflection/resolvers.py`](../backend/packages/harness/sinopharm/reflection/resolvers.py)
+- [`backend/packages/harness/sinopharm/runtime/context_compaction.py`](../backend/packages/harness/sinopharm/runtime/context_compaction.py)
+- [`backend/packages/harness/sinopharm/sandbox/remote_list_dir.py`](../backend/packages/harness/sinopharm/sandbox/remote_list_dir.py)
+- [`backend/packages/harness/sinopharm/sandbox/remote_search.py`](../backend/packages/harness/sinopharm/sandbox/remote_search.py)
+- [`backend/packages/harness/sinopharm/skills/skillscan/orchestrator.py`](../backend/packages/harness/sinopharm/skills/skillscan/orchestrator.py)
+- [`backend/packages/harness/sinopharm/tools/hr_database.py`](../backend/packages/harness/sinopharm/tools/hr_database.py)
+- [`backend/packages/harness/sinopharm/utils/readability.py`](../backend/packages/harness/sinopharm/utils/readability.py)
 
 </details>
 
@@ -297,9 +297,9 @@
 - [`VERSION_HISTORY.md`](../VERSION_HISTORY.md)
 - [`backend/AGENTS.md`](../backend/AGENTS.md)
 - [`backend/README.md`](../backend/README.md)
-- [`backend/packages/harness/deerflow/sandbox/AGENTS.md`](../backend/packages/harness/deerflow/sandbox/AGENTS.md)
-- [`backend/packages/harness/deerflow/tools/AGENTS.md`](../backend/packages/harness/deerflow/tools/AGENTS.md)
-- [`deploy/helm/deer-flow/README.md`](../deploy/helm/deer-flow/README.md)
+- [`backend/packages/harness/sinopharm/sandbox/AGENTS.md`](../backend/packages/harness/sinopharm/sandbox/AGENTS.md)
+- [`backend/packages/harness/sinopharm/tools/AGENTS.md`](../backend/packages/harness/sinopharm/tools/AGENTS.md)
+- [`deploy/helm/sinopharm/README.md`](../deploy/helm/sinopharm/README.md)
 - [`docker/provisioner/README.md`](../docker/provisioner/README.md)
 - [`docs/backend_baseline_20261212.md`](../docs/backend_baseline_20261212.md)　新增
 - [`docs/security_best_practices_report.md`](../docs/security_best_practices_report.md)　新增

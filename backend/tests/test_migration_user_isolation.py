@@ -12,10 +12,10 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import create_engine
 
-from deerflow.config.database_config import DatabaseConfig
-from deerflow.config.paths import Paths
-from deerflow.persistence.base import Base
-from deerflow.persistence.thread_meta.model import ThreadMetaRow
+from sinopharm.config.database_config import DatabaseConfig
+from sinopharm.config.paths import Paths
+from sinopharm.persistence.base import Base
+from sinopharm.persistence.thread_meta.model import ThreadMetaRow
 
 
 @pytest.fixture
@@ -436,7 +436,7 @@ class TestThreadOwnersFromDatabase:
             raise ModuleNotFoundError("No module named 'psycopg'")
 
         monkeypatch.setattr("sqlalchemy.create_engine", _no_driver)
-        database = DatabaseConfig(backend="postgres", postgres_url="postgresql://user@localhost/deerflow")
+        database = DatabaseConfig(backend="postgres", postgres_url="postgresql://user@localhost/sinopharm")
         _make_legacy_threads(base_dir, "t-alice")
 
         assert _run_migration(monkeypatch, base_dir, database) == 1

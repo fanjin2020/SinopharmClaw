@@ -14,7 +14,7 @@ from app.gateway.applications.contracts import Application, Source
 from app.gateway.organization.accounts import EmployeeAssignment, bind_employee, directory
 from app.gateway.organization.role_policy import BusinessRole
 from app.gateway.routers import business_roles, management
-from deerflow.persistence.organization.administration import usage
+from sinopharm.persistence.organization.administration import usage
 
 hr_data = fixtures.hr_data
 
@@ -31,7 +31,7 @@ async def test_role_requires_matching_application_and_revocation(hr_data):
     async with sf.begin() as db:
         from app.gateway.applications.runtime import _policy
         from app.gateway.data_sources.access import business_access
-        from deerflow.persistence.applications import app_users
+        from sinopharm.persistence.applications import app_users
 
         # 批量分配应用也会更新账号版本，模拟管理页读取最新版本后提交。
         current = (await directory(db))["accounts"][branch]["revision"]
@@ -90,13 +90,13 @@ async def test_console_agent_lifecycle_and_scope(hr_data, monkeypatch, tmp_path)
     from app.gateway.auth_disabled import AUTH_SOURCE_SESSION
     from app.gateway.deps import get_user_repository
     from app.gateway.routers import agents
-    from deerflow.persistence.agents.sql import SqlAgentStore
+    from sinopharm.persistence.agents.sql import SqlAgentStore
 
     users, _, sf = await setup(hr_data)
     repo = SQLiteUserRepository(sf)
     store = SqlAgentStore(f"sqlite:///{tmp_path / 'hr.db'}")
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "home"))
-    monkeypatch.setattr("deerflow.config.paths._paths", None)
+    monkeypatch.setattr("sinopharm.config.paths._paths", None)
     monkeypatch.setattr(agents, "get_agent_store", lambda: store)
     monkeypatch.setattr(management, "_require_agents_api_enabled", lambda: None)
     app = FastAPI()
@@ -160,7 +160,7 @@ def test_profile_parameters_are_structured(kind, dialect, monkeypatch, tmp_path)
 async def test_company_inheritance_does_not_create_direct_membership(hr_data):
     from app.gateway.applications.runtime import _policy
     from app.gateway.organization.role_policy import Resource, save_role
-    from deerflow.persistence.applications import app_departments, app_users
+    from sinopharm.persistence.applications import app_departments, app_users
 
     users, companies, sf = await setup(hr_data)
     target = users["branch"]
@@ -187,7 +187,7 @@ async def test_regional_scope_applies_to_totals_and_delegation(hr_data):
     from datetime import UTC, datetime
 
     from app.gateway.organization.management import check_assignment
-    from deerflow.persistence.user.model import UserRow
+    from sinopharm.persistence.user.model import UserRow
 
     users, companies, sf = await setup(hr_data)
     uid = users["branch"]
@@ -237,7 +237,7 @@ async def test_role_summary_and_lazy_permissions_are_admin_only(hr_data):
     from app.gateway.auth_disabled import AUTH_SOURCE_SESSION
     from app.gateway.deps import get_user_repository
     from app.gateway.organization.role_policy import Resource, save_role
-    from deerflow.persistence.user.model import UserRow
+    from sinopharm.persistence.user.model import UserRow
 
     users, _, sf = await setup(hr_data)
     other = (await service.save_app(Application(name="运营系统")))["id"]
@@ -308,7 +308,7 @@ async def test_independent_database_explicitly_enables_tls(kind, monkeypatch):
 @pytest.mark.asyncio
 async def test_regional_directory_rechecks_only_visible_page(hr_data):
     from app.gateway.organization.accounts import grants, people
-    from deerflow.persistence.user.model import UserRow
+    from sinopharm.persistence.user.model import UserRow
 
     users, companies, sf = await setup(hr_data)
     uid, current = users["admin"], companies["61003"]
@@ -334,8 +334,8 @@ async def test_regional_admin_can_open_and_manage_unbound_accounts_within_scope(
     from app.gateway.data_sources.access import business_access
     from app.gateway.organization.accounts import grants
     from app.gateway.organization.management import check_account
-    from deerflow.persistence.organization.business import employee_accounts
-    from deerflow.persistence.user.model import UserRow
+    from sinopharm.persistence.organization.business import employee_accounts
+    from sinopharm.persistence.user.model import UserRow
 
     users, departments, sf = await setup(hr_data)
     manager = users["branch"]

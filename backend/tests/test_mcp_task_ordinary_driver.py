@@ -3,8 +3,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from deerflow.mcp.tasks import TaskReference, TaskStatus, TaskSubmitRequest
-from deerflow.mcp.tasks.ordinary import McpTaskProtocolError, OrdinaryMcpTaskDriver
+from sinopharm.mcp.tasks import TaskReference, TaskStatus, TaskSubmitRequest
+from sinopharm.mcp.tasks.ordinary import McpTaskProtocolError, OrdinaryMcpTaskDriver
 
 
 class FakeCaller:

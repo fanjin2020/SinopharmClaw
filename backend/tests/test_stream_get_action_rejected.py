@@ -19,8 +19,8 @@ from _router_auth_helpers import make_authed_test_app
 from fastapi.testclient import TestClient
 
 from app.gateway.routers import thread_runs
-from deerflow.runtime import RunManager, RunStatus
-from deerflow.runtime.stream_bridge import MemoryStreamBridge
+from sinopharm.runtime import RunManager, RunStatus
+from sinopharm.runtime.stream_bridge import MemoryStreamBridge
 
 THREAD_ID = "thread-get-action"
 

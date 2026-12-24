@@ -14,8 +14,8 @@ from app.gateway.applications import analysis, catalog, disclosure, metric_read,
 from app.gateway.data_sources import database
 from app.gateway.operations import window
 from app.gateway.organization.controls import audit
-from deerflow.persistence.applications import app_sources
-from deerflow.persistence.organization.model import OrganizationUnitRow as Unit
+from sinopharm.persistence.applications import app_sources
+from sinopharm.persistence.organization.model import OrganizationUnitRow as Unit
 
 COMPANIES = 12
 DEPARTMENTS = 128

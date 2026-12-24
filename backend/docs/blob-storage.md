@@ -11,7 +11,7 @@ On a single gateway both are correct. Behind a load balancer, the instance handl
 
 ## Contract
 
-`deerflow/storage/contract.py`
+`sinopharm/storage/contract.py`
 
 - `BlobRef` — `{sha256, size, kind, content_type}`. The digest is the address, so writes are idempotent and dedup is free.
 - `BlobStore` — plain ABC, tiered like `MemoryStorage`:
@@ -25,7 +25,7 @@ Reads **verify the digest**. A content-addressed store that silently returns wro
 
 ## Backend
 
-`deerflow/storage/backends/local_fs/` (default)
+`sinopharm/storage/backends/local_fs/` (default)
 
 ```
 <root>/<kind>/<sha256[:2]>/<sha256>          the bytes
@@ -45,7 +45,7 @@ blob_storage:
   enabled: true                # 默认 false
   backend: local_fs            # 存储/后端/ 或 module.Class / 模块: Class 下的文件夹名称
   backend_config:
-    root: /mnt/shared/deerflow-blobs   # 默认值: { runtime_home } /blobs,绝对值
+    root: /mnt/shared/sinopharm-blobs   # 默认值: { runtime_home } /blobs,绝对值
 ```
 
 Fail-fast on an unresolvable backend (`ValueError`), mirroring `MemoryConfig.manager_class`: blobs are persistent state, so silently substituting a different backend would strand previously written content.
@@ -126,7 +126,7 @@ This is also the seam [#5188](https://github.com/bytedance/deer-flow/issues/5188
 
 ## Adding a backend
 
-`packages/harness/deerflow/storage/AGENTS.md` owns the depth — the drop-in
+`packages/harness/sinopharm/storage/AGENTS.md` owns the depth — the drop-in
 folder contract, the portability rule and the durability rules a new backend has
 to keep. In short:
 

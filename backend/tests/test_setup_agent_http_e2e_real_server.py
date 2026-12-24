@@ -54,8 +54,8 @@ def _build_fake_create_chat_model(agent_name: str):
 
 
 @pytest.fixture
-def isolated_deer_flow_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    """Stand up an isolated DeerFlow data root + config under tmp_path.
+def isolated_sinopharm_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Stand up an isolated Sinopharm data root + config under tmp_path.
 
     - Sets ``DEER_FLOW_HOME`` so paths land under tmp_path, not the real
       ``.deer-flow`` directory.
@@ -102,7 +102,7 @@ models:
     api_key: $OPENAI_API_KEY
     base_url: $OPENAI_API_BASE
 sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: sinopharm.sandbox.local:LocalSandboxProvider
 agents_api:
   enabled: true
 database:
@@ -119,10 +119,10 @@ def _reset_process_singletons(monkeypatch: pytest.MonkeyPatch) -> None:
     a handful of module-level caches that production normally never resets,
     so they pick up our test-only ``DEER_FLOW_HOME`` and sqlite path:
 
-    - ``deerflow.config.app_config`` caches the parsed ``config.yaml``.
-    - ``deerflow.config.paths`` caches the ``Paths`` singleton derived from
+    - ``sinopharm.config.app_config`` caches the parsed ``config.yaml``.
+    - ``sinopharm.config.paths`` caches the ``Paths`` singleton derived from
       ``DEER_FLOW_HOME`` at first access.
-    - ``deerflow.persistence.engine`` caches the SQLAlchemy engine and
+    - ``sinopharm.persistence.engine`` caches the SQLAlchemy engine and
       session factory after the first call to ``init_engine_from_config``.
 
     ``raising=False`` keeps the fixture resilient if upstream renames or
@@ -131,9 +131,9 @@ def _reset_process_singletons(monkeypatch: pytest.MonkeyPatch) -> None:
     to call ``get_app_config()``/``get_paths()`` will surface the real
     incompatibility loudly.
     """
-    from deerflow.config import app_config as app_config_module
-    from deerflow.config import paths as paths_module
-    from deerflow.persistence import engine as engine_module
+    from sinopharm.config import app_config as app_config_module
+    from sinopharm.config import paths as paths_module
+    from sinopharm.persistence import engine as engine_module
 
     for module, attr in (
         (app_config_module, "_app_config"),
@@ -147,7 +147,7 @@ def _reset_process_singletons(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
-def isolated_app(isolated_deer_flow_home: Path, monkeypatch: pytest.MonkeyPatch):
+def isolated_app(isolated_sinopharm_home: Path, monkeypatch: pytest.MonkeyPatch):
     """Build a fresh FastAPI app inside a clean DEER_FLOW_HOME.
 
     Each test gets its own sqlite DB and checkpoint store under ``tmp_path``,
@@ -155,10 +155,10 @@ def isolated_app(isolated_deer_flow_home: Path, monkeypatch: pytest.MonkeyPatch)
     """
     _reset_process_singletons(monkeypatch)
 
-    from deerflow.config import app_config as app_config_module
+    from sinopharm.config import app_config as app_config_module
 
     cfg = app_config_module.get_app_config()
-    assert Path(cfg.database.sqlite_dir).resolve() == (isolated_deer_flow_home / "db").resolve()
+    assert Path(cfg.database.sqlite_dir).resolve() == (isolated_sinopharm_home / "db").resolve()
 
     from app.gateway.app import create_app
 
@@ -210,7 +210,7 @@ def _wait_for_file(path: Path, *, timeout: float = 10.0) -> bool:
 @pytest.mark.no_auto_user
 def test_real_http_create_agent_lands_in_authenticated_user_dir(
     isolated_app: Any,
-    isolated_deer_flow_home: Path,
+    isolated_sinopharm_home: Path,
     monkeypatch: pytest.MonkeyPatch,
 ):
     """The full real-server contract test.
@@ -222,16 +222,16 @@ def test_real_http_create_agent_lands_in_authenticated_user_dir(
     4. Assert SOUL.md exists under users/<authenticated_uid>/agents/<name>/.
     5. Assert NOTHING exists under users/default/agents/<name>/.
     """
-    # ``deerflow.agents.lead_agent.agent`` 导入 ``create_chat_model`` 与 ``from deerflow.models import
+    # ``sinopharm.agents.lead_agent.agent`` 导入 ``create_chat_model`` 与 ``from sinopharm.models import
     # create_chat_model`` 模块载荷时间， 将符号重新装入自己的名片空间， 因此唯一拦截到呼叫的补丁是 ``lead_agent.agent`` 上绑定的名称—— 补丁
-    # ``deerflow.models.create_chat_model`` 将太迟了。
+    # ``sinopharm.models.create_chat_model`` 将太迟了。
     agent_name = "real-http-agent"
 
     from starlette.testclient import TestClient
 
     with (
         patch(
-            "deerflow.agents.lead_agent.agent.create_chat_model",
+            "sinopharm.agents.lead_agent.agent.create_chat_model",
             new=_build_fake_create_chat_model(agent_name),
         ),
         TestClient(isolated_app) as client,
@@ -302,14 +302,14 @@ def test_real_http_create_agent_lands_in_authenticated_user_dir(
         assert "event:" in transcript, f"no SSE events in response: {transcript[:500]!r}"
 
         # -- -- 4. 核实文件系统结果 -- --
-        expected_dir = isolated_deer_flow_home / "users" / auth_uid / "agents" / agent_name
-        default_dir = isolated_deer_flow_home / "users" / "default" / "agents" / agent_name
+        expected_dir = isolated_sinopharm_home / "users" / auth_uid / "agents" / agent_name
+        default_dir = isolated_sinopharm_home / "users" / "default" / "agents" / agent_name
 
         # 调用 setup_agent 工具运行在背景中，由 Ayncio 任务产生 start_run; SSE- 排水管通常等着它， 但我们加一个范围投票强烈反对调度器紧张。
         assert _wait_for_file(expected_dir / "SOUL.md", timeout=15.0), (
             "SOUL.md did not appear under users/<auth_uid>/agents/. "
             f"Expected: {expected_dir / 'SOUL.md'}. "
-            f"tmp tree: {sorted(str(p.relative_to(isolated_deer_flow_home)) for p in isolated_deer_flow_home.rglob('SOUL.md'))}. "
+            f"tmp tree: {sorted(str(p.relative_to(isolated_sinopharm_home)) for p in isolated_sinopharm_home.rglob('SOUL.md'))}. "
             f"SSE transcript tail: {transcript[-1000:]!r}"
         )
 

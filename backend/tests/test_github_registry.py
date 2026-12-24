@@ -38,7 +38,7 @@ def base_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     would otherwise survive into this one and short-circuit the scan.
     """
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    from deerflow.config import paths as paths_module
+    from sinopharm.config import paths as paths_module
 
     monkeypatch.setattr(paths_module, "_paths", None)
     _invalidate_cache()

@@ -5,7 +5,7 @@ import asyncio
 import sqlalchemy as sa
 from pydantic import Field
 
-from deerflow.persistence.organization.model import OrganizationUnitRow as Unit
+from sinopharm.persistence.organization.model import OrganizationUnitRow as Unit
 
 from . import api_catalog, catalog, execute, profile_policy, runtime
 from .contracts import Name, Strict

@@ -12,6 +12,10 @@ const STATUS_LABELS: Record<string, string> = {
   partial_available: "部分结果可用",
 };
 
+function textOr(value: string | null | undefined, fallback: string): string {
+  return value === "" ? fallback : (value ?? fallback);
+}
+
 function escapeHtml(text: string): string {
   return text
     .replaceAll("&", "&amp;")
@@ -74,7 +78,7 @@ export function buildExecutiveBriefingHtml(options: {
       ? `${request.month} 至 ${request.end_month}`
       : request.month
     : "—";
-  const comparisonText = request?.comparison || "无对比";
+  const comparisonText = textOr(request?.comparison, "无对比");
   const validCells = result.cells.filter((c) => c.value !== null).length;
   const nonValueCells = result.cells.length - validCells;
   const redlineCount = result.citations.reduce(
@@ -234,7 +238,7 @@ export function buildExecutiveBriefingHtml(options: {
   </header>
 
   <section class="kpis">
-    <div class="kpi"><div class="kpi-label">报告状态</div><div class="kpi-val">${escapeHtml((result.status && STATUS_LABELS[result.status]) || result.status || "已核验")}</div></div>
+    <div class="kpi"><div class="kpi-label">报告状态</div><div class="kpi-val">${escapeHtml(result.status ? (STATUS_LABELS[result.status] ?? result.status) : "已核验")}</div></div>
     <div class="kpi"><div class="kpi-label">已核验有效证据</div><div class="kpi-val">${validCells} 项</div></div>
     <div class="kpi"><div class="kpi-label">待结账 / 受限项</div><div class="kpi-val">${nonValueCells} 项</div></div>
     <div class="kpi"><div class="kpi-label">制度红线待复核</div><div class="kpi-val">${redlineCount} 项</div></div>
@@ -279,7 +283,7 @@ export function downloadExecutiveBriefingHtml(
   title: string,
   period?: string,
 ): void {
-  const safeName = `${title}_${period || "report"}_经营简报.html`.replace(
+  const safeName = `${title}_${textOr(period, "report")}_经营简报.html`.replace(
     /[\\/:*?"<>|]+/g,
     "_",
   );
@@ -295,5 +299,5 @@ export function downloadExecutiveBriefingHtml(
 }
 
 export function briefingTitleFor(published?: Published): string {
-  return published?.title || "业务技能试跑分析简报";
+  return textOr(published?.title, "业务技能试跑分析简报");
 }

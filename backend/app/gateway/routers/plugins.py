@@ -7,13 +7,13 @@ import logging
 import re
 from types import MappingProxyType
 
-from deerflow_extension_api.auth import resolve_principal
+from sinopharm_extension_api.auth import resolve_principal
 from fastapi import APIRouter, HTTPException, Request, Response
 
 from app.gateway.deps import require_admin_user
-from deerflow.extensions import get_runtime_diagnostics
-from deerflow.extensions.browser_assets import LoadedBrowserAssets, valid_asset_path
-from deerflow.extensions.plugin_tools import plugin_settings
+from sinopharm.extensions import get_runtime_diagnostics
+from sinopharm.extensions.browser_assets import LoadedBrowserAssets, valid_asset_path
+from sinopharm.extensions.plugin_tools import plugin_settings
 
 router = APIRouter(prefix="/api/plugins", tags=["plugins"])
 logger = logging.getLogger(__name__)
@@ -135,11 +135,11 @@ async def plugin_asset(request: Request, namespace: str, revision: str, path: st
 @router.post("/{namespace}/actions/{action_name}")
 async def invoke_plugin_action(request: Request, namespace: str, action_name: str):
     """Invoke an installed action with the authenticated viewer and deployment settings."""
-    from deerflow_extension_api.agent_runs import AgentRunError, resolve_agent_runs
-    from deerflow_extension_api.auth import resolve_principal
-    from deerflow_extension_api.plugins import ActionContext
+    from sinopharm_extension_api.agent_runs import AgentRunError, resolve_agent_runs
+    from sinopharm_extension_api.auth import resolve_principal
+    from sinopharm_extension_api.plugins import ActionContext
 
-    from deerflow.extensions.plugin_tools import plugin_settings
+    from sinopharm.extensions.plugin_tools import plugin_settings
 
     principal = resolve_principal(request)
     if principal is None:

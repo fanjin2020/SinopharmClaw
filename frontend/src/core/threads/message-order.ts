@@ -33,7 +33,7 @@ import { SKILL_USAGES_KEY } from "../skills/usage";
 
 // 串-全局种子位置， 由后端连接到历史行和 `values` 框信
 // 息中， 它已经坚持了。 镜像 MESSAGE_SEQ_KEY in
-// `deerflow/runtime/events/message_identity.py`.
+// `sinopharm/runtime/events/message_identity.py`.
 export const MESSAGE_SEQ_KEY = "deerflow_seq";
 
 const INJECTED_USER_MESSAGE_ID_SUFFIX = "__user";

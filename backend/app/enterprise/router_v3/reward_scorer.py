@@ -4,8 +4,8 @@ import logging
 
 import sqlalchemy as sa
 
-from deerflow.persistence.intelligence import observations
-from deerflow.persistence.intelligence_router import anchors, dpo_pairs, traces
+from sinopharm.persistence.intelligence import observations
+from sinopharm.persistence.intelligence_router import anchors, dpo_pairs, traces
 
 # 空结果、读取故障和数据字典变更需要分别定位，不能作为改选智能体的训练证据。
 _SOURCE_FAILURES = {"timeout": "TIMEOUT", "read_error": "READ_ERROR", "drift": "DRIFT", "empty": "EMPTY", "no_data": "EMPTY"}

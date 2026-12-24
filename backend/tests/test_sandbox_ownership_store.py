@@ -23,7 +23,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from deerflow.community.aio_sandbox.ownership import (
+from sinopharm.community.aio_sandbox.ownership import (
     MemoryOwnershipStore,
     OwnershipBackendError,
     RenewOutcome,
@@ -32,8 +32,8 @@ from deerflow.community.aio_sandbox.ownership import (
     make_sandbox_ownership_store,
     resolve_ownership_config,
 )
-from deerflow.config.sandbox_config import SandboxOwnershipConfig
-from deerflow.config.stream_bridge_config import StreamBridgeConfig
+from sinopharm.config.sandbox_config import SandboxOwnershipConfig
+from sinopharm.config.stream_bridge_config import StreamBridgeConfig
 
 REDIS_TEST_URL = os.environ.get("DEER_FLOW_TEST_REDIS_URL", "redis://localhost:6379/15")
 
@@ -75,7 +75,7 @@ class _StoreFactory:
             # 一个后端交谈， 就像 redis 客户端自然所做的那样。
             store._leases = self._shared_leases
         else:
-            from deerflow.community.aio_sandbox.ownership.redis import RedisOwnershipStore
+            from sinopharm.community.aio_sandbox.ownership.redis import RedisOwnershipStore
 
             store = RedisOwnershipStore(
                 owner_id=owner_id,
@@ -431,7 +431,7 @@ def test_redis_lease_timing_allows_operational_ttl():
     ],
 )
 def test_redis_store_rounds_validated_ttl_up_near_range_boundaries(renewal_interval_seconds, expected_ttl_milliseconds):
-    from deerflow.community.aio_sandbox.ownership.redis import RedisOwnershipStore
+    from sinopharm.community.aio_sandbox.ownership.redis import RedisOwnershipStore
 
     config = SandboxOwnershipConfig(
         type="redis",
@@ -518,7 +518,7 @@ def test_redis_backend_error_is_wrapped_not_leaked():
     in the dev group. Gating it on a live Redis would mean the fail-closed
     contract was never exercised in CI, which is the one place it matters.
     """
-    from deerflow.community.aio_sandbox.ownership.redis import RedisOwnershipStore
+    from sinopharm.community.aio_sandbox.ownership.redis import RedisOwnershipStore
 
     store = RedisOwnershipStore(
         owner_id="A",
@@ -598,7 +598,7 @@ def test_concurrent_claims_serialize_to_one_winner(stores):
 @pytest.mark.integration
 @requires_redis
 def test_redis_store_declares_cross_process_support():
-    from deerflow.community.aio_sandbox.ownership.redis import RedisOwnershipStore
+    from sinopharm.community.aio_sandbox.ownership.redis import RedisOwnershipStore
 
     store = RedisOwnershipStore(owner_id="A", redis_url=REDIS_TEST_URL, ttl_seconds=60, key_prefix=f"deerflow:test:{uuid.uuid4().hex}")
     try:

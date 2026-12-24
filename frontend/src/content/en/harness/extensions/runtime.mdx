@@ -62,10 +62,10 @@ A missing marker skips the check. Otherwise the rule before 1.0 is: same major a
 A refusal names the range to install:
 
 ```text
-Extension acme_audit:install: extension requires extension-api 0.2.2, host provides 0.2.1. Install a matching version: pip install 'deerflow-extension-api>=0.2.2,<0.3'
+Extension acme_audit:install: extension requires extension-api 0.2.2, host provides 0.2.1. Install a matching version: pip install 'sinopharm-extension-api>=0.2.2,<0.3'
 ```
 
-The marker is a safety net for `--no-deps` installs and editable checkouts. Your package's `deerflow-extension-api` dependency range is the primary compatibility mechanism.
+The marker is a safety net for `--no-deps` installs and editable checkouts. Your package's `sinopharm-extension-api` dependency range is the primary compatibility mechanism.
 
 ### Table prefixes
 
@@ -84,7 +84,7 @@ The host excludes tables with that prefix from `alembic revision --autogenerate`
 
 `LoadedExtensions` is immutable. Each lead run resolves it once when the run starts and uses that same object for its task store, its lifecycle notifications, and agent construction. The run also publishes the snapshot on its runtime context, and the `task` tool reads it back, so every subagent the run delegates to is built from the same extension generation as the Lead Agent. A caller-supplied value under that host-internal key is never trusted.
 
-Callers that do not publish a snapshot, such as the embedded `DeerFlowClient` or a standalone LangGraph Server, fall back to the process-wide set.
+Callers that do not publish a snapshot, such as the embedded `SinopharmClient` or a standalone LangGraph Server, fall back to the process-wide set.
 
 Because loading is startup-only, the process-wide set does not change while a Gateway runs. The per-run binding matters for hosts and tests that replace it, and it guarantees that one run never mixes two generations.
 

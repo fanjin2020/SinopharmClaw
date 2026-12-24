@@ -15,7 +15,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
-      - 'backend/packages/harness/deerflow/community/aio_sandbox/**'
+      - 'backend/packages/harness/sinopharm/community/aio_sandbox/**'
       - 'backend/tests/test_aio_sandbox_local_backend.py'
       - '.github/workflows/sandbox-image-smoke.yml'
 

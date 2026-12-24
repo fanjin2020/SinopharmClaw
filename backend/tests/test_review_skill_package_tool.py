@@ -6,9 +6,9 @@ from types import SimpleNamespace
 import pytest
 from support.symlinks import symlink_or_skip
 
-from deerflow.config.paths import Paths, make_safe_user_id
-from deerflow.skills.storage.local_skill_storage import LocalSkillStorage
-from deerflow.tools.builtins.review_skill_package_tool import review_skill_package
+from sinopharm.config.paths import Paths, make_safe_user_id
+from sinopharm.skills.storage.local_skill_storage import LocalSkillStorage
+from sinopharm.tools.builtins.review_skill_package_tool import review_skill_package
 
 
 def _runtime(user_id: str = "default") -> SimpleNamespace:
@@ -50,7 +50,7 @@ def test_review_skill_package_installed_skill_uses_storage_without_activation(mo
     (public_dir / "SKILL.md").write_text(_skill_content(), encoding="utf-8")
     storage = LocalSkillStorage(host_path=str(tmp_path), container_path="/mnt/skills")
 
-    monkeypatch.setattr("deerflow.tools.builtins.review_skill_package_tool.get_or_new_user_skill_storage", lambda user_id: storage)
+    monkeypatch.setattr("sinopharm.tools.builtins.review_skill_package_tool.get_or_new_user_skill_storage", lambda user_id: storage)
 
     command = review_skill_package.func(
         target="skill://public/demo-skill",
@@ -104,8 +104,8 @@ def deployment(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     paths = Paths(tmp_path / ".deer-flow")
     storage = LocalSkillStorage(host_path=str(tmp_path / "skills"), container_path="/mnt/skills")
-    monkeypatch.setattr("deerflow.tools.builtins.review_skill_package_tool.get_paths", lambda: paths)
-    monkeypatch.setattr("deerflow.tools.builtins.review_skill_package_tool.get_or_new_skill_storage", lambda: storage)
+    monkeypatch.setattr("sinopharm.tools.builtins.review_skill_package_tool.get_paths", lambda: paths)
+    monkeypatch.setattr("sinopharm.tools.builtins.review_skill_package_tool.get_or_new_skill_storage", lambda: storage)
     return paths
 
 
@@ -171,11 +171,11 @@ def test_review_skill_package_rejects_another_users_package(deployment, target_f
 @pytest.mark.parametrize("skills_root_for", [lambda home: home, lambda home: home.parent], ids=["deer-flow-home", "ancestor"])
 def test_review_skill_package_ignores_skills_root_that_contains_user_dirs(deployment, monkeypatch, caplog, skills_root_for):
     storage = LocalSkillStorage(host_path=str(skills_root_for(deployment.base_dir)), container_path="/mnt/skills")
-    monkeypatch.setattr("deerflow.tools.builtins.review_skill_package_tool.get_or_new_skill_storage", lambda: storage)
+    monkeypatch.setattr("sinopharm.tools.builtins.review_skill_package_tool.get_or_new_skill_storage", lambda: storage)
     package = deployment.user_custom_skills_dir("bob") / "secret-skill"
     _write_package(package, _skill_content("secret-skill"))
 
-    with caplog.at_level("WARNING", logger="deerflow.tools.builtins.review_skill_package_tool"):
+    with caplog.at_level("WARNING", logger="sinopharm.tools.builtins.review_skill_package_tool"):
         command = review_skill_package.func(
             target=str(package),
             runtime=_runtime("alice"),

@@ -11,9 +11,9 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from deerflow.agents.memory.backends.mem0 import mem0_manager
-from deerflow.agents.memory.backends.mem0.client import Mem0APIError, Mem0Client
-from deerflow.agents.memory.manager import MemoryReadError
+from sinopharm.agents.memory.backends.mem0 import mem0_manager
+from sinopharm.agents.memory.backends.mem0.client import Mem0APIError, Mem0Client
+from sinopharm.agents.memory.manager import MemoryReadError
 
 PRIVATE = "synthetic-private-value"
 
@@ -106,10 +106,10 @@ def test_context_does_not_swallow_unrelated_programming_errors(monkeypatch):
 @pytest.mark.parametrize("policy", ["fail_open", "fail_closed"])
 @pytest.mark.parametrize("record_id", [[PRIVATE], {"private": PRIVATE}], ids=["list-id", "object-id"])
 def test_prompt_loader_preserves_read_policy_for_unusable_ids(monkeypatch, policy, record_id):
-    from deerflow.agents.lead_agent.prompt import _get_memory_context
+    from sinopharm.agents.lead_agent.prompt import _get_memory_context
 
     manager = _manager(monkeypatch, lambda request: httpx.Response(200, json={"results": [{"id": record_id, "memory": PRIVATE}]}), policy)
-    monkeypatch.setattr("deerflow.agents.memory.get_memory_manager", lambda: manager)
+    monkeypatch.setattr("sinopharm.agents.memory.get_memory_manager", lambda: manager)
     config = SimpleNamespace(memory=SimpleNamespace(enabled=True, injection_enabled=True, backend_config={"failure_policy": {"read": policy}}))
     try:
         if policy == "fail_open":
@@ -123,10 +123,10 @@ def test_prompt_loader_preserves_read_policy_for_unusable_ids(monkeypatch, polic
 
 @pytest.mark.parametrize("policy", ["fail_open", "fail_closed"])
 def test_prompt_loader_keeps_valid_memory_context(monkeypatch, policy):
-    from deerflow.agents.lead_agent.prompt import _get_memory_context
+    from sinopharm.agents.lead_agent.prompt import _get_memory_context
 
     manager = _manager(monkeypatch, lambda request: httpx.Response(200, json={"results": [{"id": "valid", "memory": "a valid fact"}]}), policy)
-    monkeypatch.setattr("deerflow.agents.memory.get_memory_manager", lambda: manager)
+    monkeypatch.setattr("sinopharm.agents.memory.get_memory_manager", lambda: manager)
     config = SimpleNamespace(memory=SimpleNamespace(enabled=True, injection_enabled=True, backend_config={"failure_policy": {"read": policy}}))
     try:
         assert _get_memory_context("Research-Agent", app_config=config, user_id="user-1") == "<memory>\n- a valid fact\n</memory>\n"

@@ -43,8 +43,8 @@ async def agent_stats(days: int = Query(default=30, ge=1, le=90)):
 
     import sqlalchemy as sa
 
-    from deerflow.persistence.governance import now
-    from deerflow.persistence.intelligence_router import traces
+    from sinopharm.persistence.governance import now
+    from sinopharm.persistence.intelligence_router import traces
 
     async def collect():
         since = now() - timedelta(days=days)
@@ -127,7 +127,7 @@ async def preview(request: Request, body: Trial):
 async def policy(body: Settings):
     async def apply():
         async with database.require_session_factory().begin() as db:
-            from deerflow.persistence.intelligence_router import models
+            from sinopharm.persistence.intelligence_router import models
 
             current, active, _ = await manager.policy(db)
             if current != body.settings:

@@ -76,7 +76,7 @@ A cursor from one reader is rejected by a reader with a different scope, so a cu
 
 ### Return types
 
-All return types are frozen dataclasses from `deerflow_extension_api`.
+All return types are frozen dataclasses from `sinopharm_extension_api`.
 
 **`RunStatusView`**: one run's lifecycle state.
 
@@ -179,7 +179,7 @@ from collections import Counter
 from collections.abc import Mapping
 from typing import Any
 
-from deerflow_extension_api import (
+from sinopharm_extension_api import (
     ExtensionRegistry,
     ExtensionRuntimeDeps,
     InvalidRunEvidenceCursor,
@@ -273,7 +273,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from deerflow_extension_api import (
+from sinopharm_extension_api import (
     ExtensionRegistry,
     InvalidRunEvidenceCursor,
     RunEvidenceReader,

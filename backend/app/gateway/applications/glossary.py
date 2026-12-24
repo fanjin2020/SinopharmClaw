@@ -14,7 +14,7 @@ from pydantic import Field, field_validator
 from app.gateway.applications.contracts import GlossaryRef, GlossaryRules, Metric, Strict
 from app.gateway.data_sources import database
 from app.gateway.organization.controls import audit
-from deerflow.persistence.intelligence import enterprise_glossary as glossary
+from sinopharm.persistence.intelligence import enterprise_glossary as glossary
 
 
 class Definition(Strict):
@@ -270,7 +270,7 @@ ALIGNMENT_RULES = ("code_system", "cardinality", "leading_zero", "grain", "valid
 
 async def align(uid, aid, sid, body: Suggestion):
     from app.gateway.data_sources.access import business_access
-    from deerflow.persistence.applications import member_apps
+    from sinopharm.persistence.applications import member_apps
 
     from . import catalog, runtime, service
 
@@ -418,8 +418,8 @@ async def cold_start(aid, sid, body: Suggestion):
 async def explain(aid, sid, body: Explain):
     from langchain_core.messages import HumanMessage, SystemMessage
 
-    from deerflow.models.factory import create_chat_model
-    from deerflow.utils.llm_text import strip_think_blocks
+    from sinopharm.models.factory import create_chat_model
+    from sinopharm.utils.llm_text import strip_think_blocks
 
     from . import learning, service
 

@@ -1,8 +1,8 @@
 """Runs endpoints — create, stream, wait, cancel.
 
 Implements the LangGraph Platform runs API on top of
-:class:`deerflow.agents.runs.RunManager` and
-:class:`deerflow.agents.stream_bridge.StreamBridge`.
+:class:`sinopharm.agents.runs.RunManager` and
+:class:`sinopharm.agents.stream_bridge.StreamBridge`.
 
 SSE format is aligned with the LangGraph Platform protocol so that
 the ``useStream`` React hook from ``@langchain/langgraph-sdk/react``
@@ -66,20 +66,20 @@ from app.gateway.services import (
 )
 from app.gateway.sse_headers import sse_response_headers
 from app.gateway.utils import sanitize_log_param
-from deerflow.agents.human_input import read_human_input_response
-from deerflow.agents.middlewares.dynamic_context_middleware import strip_injected_user_message_id_suffix
-from deerflow.authz.sandbox_authz import safe_app_config_async
-from deerflow.config.database_capabilities import ReportFormat
-from deerflow.config.paths import get_paths, make_safe_user_id
-from deerflow.runtime import CancelOutcome, ConflictError, RunRecord, RunStatus, ThreadOperationKind, serialize_channel_values_for_api
-from deerflow.runtime.goal import is_active_goal
-from deerflow.runtime.runs.store.base import format_run_cursor_created_at, normalize_run_created_at_iso
-from deerflow.runtime.secret_context import redact_config_secrets, redact_metadata_secrets
-from deerflow.runtime.user_context import get_effective_user_id
-from deerflow.utils.llm_text import strip_leading_think_blocks
-from deerflow.utils.messages import ORIGINAL_USER_CONTENT_KEY, get_original_user_content_text, message_to_text
-from deerflow.utils.thread_id import ThreadId
-from deerflow.workspace_changes import get_workspace_changes_response
+from sinopharm.agents.human_input import read_human_input_response
+from sinopharm.agents.middlewares.dynamic_context_middleware import strip_injected_user_message_id_suffix
+from sinopharm.authz.sandbox_authz import safe_app_config_async
+from sinopharm.config.database_capabilities import ReportFormat
+from sinopharm.config.paths import get_paths, make_safe_user_id
+from sinopharm.runtime import CancelOutcome, ConflictError, RunRecord, RunStatus, ThreadOperationKind, serialize_channel_values_for_api
+from sinopharm.runtime.goal import is_active_goal
+from sinopharm.runtime.runs.store.base import format_run_cursor_created_at, normalize_run_created_at_iso
+from sinopharm.runtime.secret_context import redact_config_secrets, redact_metadata_secrets
+from sinopharm.runtime.user_context import get_effective_user_id
+from sinopharm.utils.llm_text import strip_leading_think_blocks
+from sinopharm.utils.messages import ORIGINAL_USER_CONTENT_KEY, get_original_user_content_text, message_to_text
+from sinopharm.utils.thread_id import ThreadId
+from sinopharm.workspace_changes import get_workspace_changes_response
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/threads", tags=["runs"])
@@ -1483,7 +1483,7 @@ async def join_existing_run_stream(thread_id: ThreadId, run_id: str, request: Re
 
 async def _answer_statistics(event_store, thread_id, row, user_id, source_ids):
     """只复核同次运行中选中回答之前可见的工具证据。"""
-    from deerflow.tools.hr_verification import evidence_bundle
+    from sinopharm.tools.hr_verification import evidence_bundle
 
     events = await event_store.list_messages_by_run(thread_id, row["run_id"], limit=65, before_seq=row["seq"], user_id=user_id)
     if len(events) > 64:
@@ -1531,7 +1531,7 @@ async def export_answer_report(thread_id: ThreadId, request: Request, message_id
     """只从已授权会话读取指定的最终答复，不接受客户端传入正文、账号或文件路径。"""
     from app.gateway.report_export import MEDIA_TYPES
     from app.gateway.services import _load_scope_agent_config
-    from deerflow.tools.hr_routing import visible_text
+    from sinopharm.tools.hr_routing import visible_text
 
     user_id = await _run_scope_user_id(request, thread_id)
     manager = get_run_manager(request)
@@ -1581,7 +1581,7 @@ async def export_answer_report(thread_id: ThreadId, request: Request, message_id
     # 统计回答须核验原始来源、可见证据及正文。
     if metadata.get("statistics_ref") or metadata.get("has_profile"):
         from app.gateway.applications.metric_read import source_ids_for_export
-        from deerflow.tools.hr_verification import statistics_ref, verified_body
+        from sinopharm.tools.hr_verification import statistics_ref, verified_body
 
         if not agent or not agent.database_source_ids or not agent.database_capabilities.data_query:
             raise HTTPException(403, "当前智能体已关闭统计查询")

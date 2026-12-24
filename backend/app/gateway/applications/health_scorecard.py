@@ -10,11 +10,11 @@ from fastapi import HTTPException
 
 from app.gateway.applications import api_catalog, catalog, execute, experiences, metrics, periods, planner, runtime
 from app.gateway.data_sources import database
-from deerflow.persistence.applications import app_sources, applications, database_checks
-from deerflow.persistence.intelligence import cases, enterprise_glossary, joint_rules, observations
-from deerflow.persistence.organization.business import user_business_roles
-from deerflow.persistence.organization.role_scope import role_apps, role_resources
-from deerflow.persistence.user.model import UserRow
+from sinopharm.persistence.applications import app_sources, applications, database_checks
+from sinopharm.persistence.intelligence import cases, enterprise_glossary, joint_rules, observations
+from sinopharm.persistence.organization.business import user_business_roles
+from sinopharm.persistence.organization.role_scope import role_apps, role_resources
+from sinopharm.persistence.user.model import UserRow
 
 # 保持看板查询有界，仅遍历未停用的有效账号，尚未遍历的授权仅显示待核验。
 ASSIGNMENT_LIMIT = 250

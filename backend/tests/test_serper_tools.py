@@ -11,7 +11,7 @@ import pytest
 @pytest.fixture(autouse=True)
 def reset_api_key_warned(monkeypatch):
     """Reset the module-level warning flag before each test."""
-    import deerflow.community.serper.tools as serper_mod
+    import sinopharm.community.serper.tools as serper_mod
 
     monkeypatch.delenv("SERPER_BASE_URL", raising=False)
     serper_mod._api_key_warned = set()
@@ -21,7 +21,7 @@ def reset_api_key_warned(monkeypatch):
 
 @pytest.fixture
 def mock_config_with_key():
-    with patch("deerflow.community.serper.tools.get_app_config") as mock:
+    with patch("sinopharm.community.serper.tools.get_app_config") as mock:
         tool_config = MagicMock()
         tool_config.model_extra = {"api_key": "test-serper-key", "max_results": 5}
         mock.return_value.get_tool_config.return_value = tool_config
@@ -30,7 +30,7 @@ def mock_config_with_key():
 
 @pytest.fixture
 def mock_config_no_key():
-    with patch("deerflow.community.serper.tools.get_app_config") as mock:
+    with patch("sinopharm.community.serper.tools.get_app_config") as mock:
         tool_config = MagicMock()
         tool_config.model_extra = {}
         mock.return_value.get_tool_config.return_value = tool_config
@@ -67,7 +67,7 @@ class TestSerperBaseUrl:
         ],
     )
     def test_tools_post_to_configured_endpoint(self, monkeypatch, mock_config_with_key, tool_name: str, route: str, base_url: str | None, expected_base: str) -> None:
-        import deerflow.community.serper.tools as serper_mod
+        import sinopharm.community.serper.tools as serper_mod
 
         if base_url is not None:
             monkeypatch.setenv("SERPER_BASE_URL", base_url)
@@ -76,7 +76,7 @@ class TestSerperBaseUrl:
             "organic": [{"title": "Example", "link": "https://example.com", "snippet": "Result"}],
             "images": [{"title": "Example", "imageUrl": "https://example.com/image.jpg"}],
         }
-        with patch("deerflow.community.serper.tools.httpx.Client") as client_class:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as client_class:
             post = client_class.return_value.__enter__.return_value.post
             post.return_value = response
             result = json.loads(getattr(serper_mod, tool_name).invoke({"query": "https://model-input.invalid"}))
@@ -91,10 +91,10 @@ class TestSerperBaseUrl:
 
     @pytest.mark.parametrize("route", ["search", "images"])
     def test_endpoint_is_resolved_before_transport(self, monkeypatch, route: str) -> None:
-        import deerflow.community.serper.tools as serper_mod
+        import sinopharm.community.serper.tools as serper_mod
 
         monkeypatch.setenv("SERPER_BASE_URL", "https://first.example/")
-        with patch("deerflow.community.serper.tools.httpx.Client") as client_class:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as client_class:
             client = MagicMock()
             client.post.return_value = _make_serper_response([])
 
@@ -113,8 +113,8 @@ class TestSerperBaseUrl:
     @pytest.mark.parametrize("route", ["search", "images"])
     @pytest.mark.parametrize("redact_urls", [False, True], ids=["plain-log", "redacted-log"])
     def test_override_diagnostic_omits_credentials(self, monkeypatch, caplog, route: str, redact_urls: bool) -> None:
-        import deerflow.community.serper.tools as serper_mod
-        from deerflow.logging_config import UrlRedactionFilter
+        import sinopharm.community.serper.tools as serper_mod
+        from sinopharm.logging_config import UrlRedactionFilter
 
         if redact_urls:
             # 生产伐木在根接器上安装了这个滤波器。在进
@@ -122,7 +122,7 @@ class TestSerperBaseUrl:
             monkeypatch.setattr(caplog.handler, "filters", [*caplog.handler.filters, UrlRedactionFilter()])
 
         monkeypatch.setenv("SERPER_BASE_URL", "https://user:password@proxy.example:8443/api/v1/")
-        with caplog.at_level(logging.DEBUG, logger=serper_mod.__name__), patch("deerflow.community.serper.tools.httpx.Client") as client_class:
+        with caplog.at_level(logging.DEBUG, logger=serper_mod.__name__), patch("sinopharm.community.serper.tools.httpx.Client") as client_class:
             post = client_class.return_value.__enter__.return_value.post
             post.return_value = _make_serper_response([])
             _, error = serper_mod._serper_post(f"https://google.serper.dev/{route}", "test-secret-api-key", "test", 5)
@@ -145,79 +145,79 @@ class TestSerperBaseUrl:
 
 class TestGetApiKey:
     def test_returns_config_key_when_present(self):
-        with patch("deerflow.community.serper.tools.get_app_config") as mock:
+        with patch("sinopharm.community.serper.tools.get_app_config") as mock:
             tool_config = MagicMock()
             tool_config.model_extra = {"api_key": "from-config"}
             mock.return_value.get_tool_config.return_value = tool_config
 
-            from deerflow.community.serper.tools import _get_api_key
+            from sinopharm.community.serper.tools import _get_api_key
 
             assert _get_api_key("web_search") == "from-config"
 
     def test_falls_back_to_env_when_config_key_empty(self):
-        with patch("deerflow.community.serper.tools.get_app_config") as mock:
+        with patch("sinopharm.community.serper.tools.get_app_config") as mock:
             tool_config = MagicMock()
             tool_config.model_extra = {"api_key": ""}
             mock.return_value.get_tool_config.return_value = tool_config
             with patch.dict("os.environ", {"SERPER_API_KEY": "env-key"}):
-                from deerflow.community.serper.tools import _get_api_key
+                from sinopharm.community.serper.tools import _get_api_key
 
                 assert _get_api_key("web_search") == "env-key"
 
     def test_falls_back_to_env_when_config_key_whitespace(self):
-        with patch("deerflow.community.serper.tools.get_app_config") as mock:
+        with patch("sinopharm.community.serper.tools.get_app_config") as mock:
             tool_config = MagicMock()
             tool_config.model_extra = {"api_key": "   "}
             mock.return_value.get_tool_config.return_value = tool_config
             with patch.dict("os.environ", {"SERPER_API_KEY": "env-key"}):
-                from deerflow.community.serper.tools import _get_api_key
+                from sinopharm.community.serper.tools import _get_api_key
 
                 assert _get_api_key("web_search") == "env-key"
 
     def test_falls_back_to_env_when_config_key_null(self):
-        with patch("deerflow.community.serper.tools.get_app_config") as mock:
+        with patch("sinopharm.community.serper.tools.get_app_config") as mock:
             tool_config = MagicMock()
             tool_config.model_extra = {"api_key": None}
             mock.return_value.get_tool_config.return_value = tool_config
             with patch.dict("os.environ", {"SERPER_API_KEY": "env-key"}):
-                from deerflow.community.serper.tools import _get_api_key
+                from sinopharm.community.serper.tools import _get_api_key
 
                 assert _get_api_key("web_search") == "env-key"
 
     def test_falls_back_to_env_when_no_config(self):
-        with patch("deerflow.community.serper.tools.get_app_config") as mock:
+        with patch("sinopharm.community.serper.tools.get_app_config") as mock:
             mock.return_value.get_tool_config.return_value = None
             with patch.dict("os.environ", {"SERPER_API_KEY": "env-only"}):
-                from deerflow.community.serper.tools import _get_api_key
+                from sinopharm.community.serper.tools import _get_api_key
 
                 assert _get_api_key("web_search") == "env-only"
 
     def test_returns_none_when_no_key_anywhere(self):
-        with patch("deerflow.community.serper.tools.get_app_config") as mock:
+        with patch("sinopharm.community.serper.tools.get_app_config") as mock:
             mock.return_value.get_tool_config.return_value = None
             with patch.dict("os.environ", {}, clear=True):
                 import os
 
                 os.environ.pop("SERPER_API_KEY", None)
-                from deerflow.community.serper.tools import _get_api_key
+                from sinopharm.community.serper.tools import _get_api_key
 
                 assert _get_api_key("web_search") is None
 
     def test_returns_none_when_env_key_whitespace(self):
-        with patch("deerflow.community.serper.tools.get_app_config") as mock:
+        with patch("sinopharm.community.serper.tools.get_app_config") as mock:
             mock.return_value.get_tool_config.return_value = None
             with patch.dict("os.environ", {"SERPER_API_KEY": "   "}):
-                from deerflow.community.serper.tools import _get_api_key
+                from sinopharm.community.serper.tools import _get_api_key
 
                 assert _get_api_key("web_search") is None
 
     def test_reads_config_for_requested_tool_name(self):
-        with patch("deerflow.community.serper.tools.get_app_config") as mock:
+        with patch("sinopharm.community.serper.tools.get_app_config") as mock:
             tool_config = MagicMock()
             tool_config.model_extra = {"api_key": "image-key"}
             mock.return_value.get_tool_config.return_value = tool_config
 
-            from deerflow.community.serper.tools import _get_api_key
+            from sinopharm.community.serper.tools import _get_api_key
 
             assert _get_api_key("image_search") == "image-key"
             mock.return_value.get_tool_config.assert_called_with("image_search")
@@ -227,59 +227,59 @@ class TestCountForRequest:
     """Serper delegates "invalid" to the shared owner, then applies its 10-result cap."""
 
     def test_returns_value_when_valid_positive_int(self):
-        from deerflow.community.serper.tools import _count_for_request
+        from sinopharm.community.serper.tools import _count_for_request
 
         assert _count_for_request(3) == 3
 
     def test_returns_value_for_numeric_string(self):
-        from deerflow.community.serper.tools import _count_for_request
+        from sinopharm.community.serper.tools import _count_for_request
 
         assert _count_for_request("7") == 7
 
     def test_keeps_integral_float(self):
-        from deerflow.community.serper.tools import _count_for_request
+        from sinopharm.community.serper.tools import _count_for_request
 
         assert _count_for_request(4.0) == 4
 
     def test_caps_value_at_serper_maximum(self):
-        from deerflow.community.serper.tools import _count_for_request
+        from sinopharm.community.serper.tools import _count_for_request
 
         assert _count_for_request(999) == 10
 
     @pytest.mark.parametrize("value", ["oops", None, object(), 0, -3, float("inf")])
     def test_returns_default_for_invalid_values(self, value):
-        from deerflow.community.serper.tools import _count_for_request
+        from sinopharm.community.serper.tools import _count_for_request
 
         assert _count_for_request(value) == 5
 
     @pytest.mark.parametrize("value", [True, False])
     def test_rejects_booleans(self, value):
         """bool is an int subclass, so it must never be coerced to 1 (#5865)."""
-        from deerflow.community.serper.tools import _count_for_request
+        from sinopharm.community.serper.tools import _count_for_request
 
         assert _count_for_request(value) == 5
 
     def test_rejects_non_integral_float(self):
         """A fractional float is a miswritten config value, not a truncation candidate (#5865)."""
-        from deerflow.community.serper.tools import _count_for_request
+        from sinopharm.community.serper.tools import _count_for_request
 
         assert _count_for_request(3.5) == 5
 
     def test_warns_under_the_serper_label_on_the_module_logger(self, caplog):
-        from deerflow.community.serper.tools import _count_for_request
+        from sinopharm.community.serper.tools import _count_for_request
 
-        with caplog.at_level(logging.WARNING, logger="deerflow.community.serper.tools"):
+        with caplog.at_level(logging.WARNING, logger="sinopharm.community.serper.tools"):
             _count_for_request(True)
 
         assert "Invalid Serper max_results=True; using default 5" in caplog.text
-        assert [record.name for record in caplog.records] == ["deerflow.community.serper.tools"]
+        assert [record.name for record in caplog.records] == ["sinopharm.community.serper.tools"]
 
 
 class TestMissingKeyError:
     def test_warns_once_per_tool_name(self, caplog):
         import logging
 
-        import deerflow.community.serper.tools as serper_mod
+        import sinopharm.community.serper.tools as serper_mod
 
         with caplog.at_level(logging.WARNING):
             serper_mod._missing_key_error("q1", "web_search")
@@ -292,7 +292,7 @@ class TestMissingKeyError:
     def test_warns_separately_for_each_tool(self, caplog):
         import logging
 
-        import deerflow.community.serper.tools as serper_mod
+        import sinopharm.community.serper.tools as serper_mod
 
         with caplog.at_level(logging.WARNING):
             serper_mod._missing_key_error("q1", "web_search")
@@ -303,7 +303,7 @@ class TestMissingKeyError:
         assert any("image_search" in m for m in warned_tools)
 
     def test_returns_structured_error_json(self):
-        import deerflow.community.serper.tools as serper_mod
+        import sinopharm.community.serper.tools as serper_mod
 
         parsed = json.loads(serper_mod._missing_key_error("hello", "web_search"))
         assert parsed["error"] == "SERPER_API_KEY is not configured"
@@ -312,127 +312,127 @@ class TestMissingKeyError:
 
 class TestSafePublicUrl:
     def test_https_public_hostname_passes(self):
-        from deerflow.community.serper.tools import _safe_public_url
+        from sinopharm.community.serper.tools import _safe_public_url
 
         assert _safe_public_url("https://example.com/i.jpg") == "https://example.com/i.jpg"
 
     def test_public_ip_literal_passes(self):
-        from deerflow.community.serper.tools import _safe_public_url
+        from sinopharm.community.serper.tools import _safe_public_url
 
         assert _safe_public_url("https://8.8.8.8/i.jpg") == "https://8.8.8.8/i.jpg"
 
     def test_localhost_is_filtered(self):
-        from deerflow.community.serper.tools import _safe_public_url
+        from sinopharm.community.serper.tools import _safe_public_url
 
         assert _safe_public_url("http://localhost/x.jpg") == ""
 
     def test_localhost_subdomain_is_filtered(self):
-        from deerflow.community.serper.tools import _safe_public_url
+        from sinopharm.community.serper.tools import _safe_public_url
 
         assert _safe_public_url("http://foo.localhost/x.jpg") == ""
 
     def test_trailing_dot_localhost_is_filtered(self):
-        from deerflow.community.serper.tools import _safe_public_url
+        from sinopharm.community.serper.tools import _safe_public_url
 
         # FQDN 根标签 : localhost.仍然决心回转。
         assert _safe_public_url("http://localhost./x.jpg") == ""
 
     def test_trailing_dot_loopback_ip_is_filtered(self):
-        from deerflow.community.serper.tools import _safe_public_url
+        from sinopharm.community.serper.tools import _safe_public_url
 
         assert _safe_public_url("http://127.0.0.1./x.jpg") == ""
 
     def test_trailing_dot_private_ip_is_filtered(self):
-        from deerflow.community.serper.tools import _safe_public_url
+        from sinopharm.community.serper.tools import _safe_public_url
 
         assert _safe_public_url("http://10.0.0.1./x.jpg") == ""
 
     def test_trailing_dot_public_host_passes(self):
-        from deerflow.community.serper.tools import _safe_public_url
+        from sinopharm.community.serper.tools import _safe_public_url
 
         # 公共主机上出现后台点是无害的，绝不能拒绝。
         assert _safe_public_url("https://example.com./i.jpg") == "https://example.com./i.jpg"
 
     def test_private_ip_is_filtered(self):
-        from deerflow.community.serper.tools import _safe_public_url
+        from sinopharm.community.serper.tools import _safe_public_url
 
         assert _safe_public_url("http://10.0.0.1/x.jpg") == ""
 
     def test_ipv4_mapped_ipv6_loopback_is_filtered(self):
-        from deerflow.community.serper.tools import _safe_public_url
+        from sinopharm.community.serper.tools import _safe_public_url
 
         assert _safe_public_url("http://[::ffff:127.0.0.1]/x.jpg") == ""
 
     def test_malformed_ipv6_url_does_not_raise(self):
-        from deerflow.community.serper.tools import _safe_public_url
+        from sinopharm.community.serper.tools import _safe_public_url
 
         assert _safe_public_url("http://[::1/i.jpg") == ""
 
     def test_non_http_scheme_is_filtered(self):
-        from deerflow.community.serper.tools import _safe_public_url
+        from sinopharm.community.serper.tools import _safe_public_url
 
         assert _safe_public_url("file:///etc/passwd") == ""
 
     def test_non_string_is_filtered(self):
-        from deerflow.community.serper.tools import _safe_public_url
+        from sinopharm.community.serper.tools import _safe_public_url
 
         assert _safe_public_url(None) == ""
 
     def test_decimal_encoded_loopback_is_filtered(self):
-        from deerflow.community.serper.tools import _safe_public_url
+        from sinopharm.community.serper.tools import _safe_public_url
 
         # 2130706433 == 127.0.0.1
         assert _safe_public_url("http://2130706433/x.jpg") == ""
 
     def test_hex_encoded_loopback_is_filtered(self):
-        from deerflow.community.serper.tools import _safe_public_url
+        from sinopharm.community.serper.tools import _safe_public_url
 
         # 0x7f000001 == 127.0.0.1
         assert _safe_public_url("http://0x7f000001/x.jpg") == ""
 
     def test_octal_encoded_loopback_is_filtered(self):
-        from deerflow.community.serper.tools import _safe_public_url
+        from sinopharm.community.serper.tools import _safe_public_url
 
         # 0177.0.0.1 == 127.0.0.1
         assert _safe_public_url("http://0177.0.0.1/x.jpg") == ""
 
     def test_decimal_encoded_private_ip_is_filtered(self):
-        from deerflow.community.serper.tools import _safe_public_url
+        from sinopharm.community.serper.tools import _safe_public_url
 
         # 167772161 == 10.0.0.1
         assert _safe_public_url("http://167772161/x.jpg") == ""
 
     def test_decimal_encoded_public_ip_passes(self):
-        from deerflow.community.serper.tools import _safe_public_url
+        from sinopharm.community.serper.tools import _safe_public_url
 
         # 134744072 == 8.8.8.8
         assert _safe_public_url("http://134744072/i.jpg") == "http://134744072/i.jpg"
 
     def test_domain_with_hex_chars_is_not_treated_as_ip(self):
-        from deerflow.community.serper.tools import _safe_public_url
+        from sinopharm.community.serper.tools import _safe_public_url
 
         assert _safe_public_url("https://cafe.com/i.jpg") == "https://cafe.com/i.jpg"
 
     def test_out_of_range_octet_is_not_treated_as_ip(self):
-        from deerflow.community.serper.tools import _safe_public_url
+        from sinopharm.community.serper.tools import _safe_public_url
 
         # 999.1.1.1不是有效的IPv4字节。作为主机名处理，不被封。
         assert _safe_public_url("https://999.1.1.1/i.jpg") == "https://999.1.1.1/i.jpg"
 
     def test_too_many_octets_is_not_treated_as_ip(self):
-        from deerflow.community.serper.tools import _safe_public_url
+        from sinopharm.community.serper.tools import _safe_public_url
 
         # 超过4个被点的部件不能是IPv4升。作为主机名处理。
         assert _safe_public_url("https://1.2.3.4.5/i.jpg") == "https://1.2.3.4.5/i.jpg"
 
     def test_empty_octet_is_not_treated_as_ip(self):
-        from deerflow.community.serper.tools import _safe_public_url
+        from sinopharm.community.serper.tools import _safe_public_url
 
         # 空点部分 e.g. 后继/后继点)不能解码为 IP.
         assert _safe_public_url("https://1.2..3/i.jpg") == "https://1.2..3/i.jpg"
 
     def test_trailing_octet_out_of_range_is_not_treated_as_ip(self):
-        from deerflow.community.serper.tools import _safe_public_url
+        from sinopharm.community.serper.tools import _safe_public_url
 
         # 领先的八分位是有效的，但后导块超过其范围。
         assert _safe_public_url("https://1.2.3.999/i.jpg") == "https://1.2.3.999/i.jpg"
@@ -446,10 +446,10 @@ class TestWebSearchTool:
         ]
         mock_resp = _make_serper_response(organic)
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import web_search_tool
+            from sinopharm.community.serper.tools import web_search_tool
 
             result = web_search_tool.invoke({"query": "python tutorial"})
             parsed = json.loads(result)
@@ -468,10 +468,10 @@ class TestWebSearchTool:
         organic = [{"title": f"R{i}", "link": f"https://x.com/{i}", "snippet": f"S{i}"} for i in range(10)]
         mock_resp = _make_serper_response(organic)
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import web_search_tool
+            from sinopharm.community.serper.tools import web_search_tool
 
             result = web_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -487,11 +487,11 @@ class TestWebSearchTool:
         organic = [{"title": f"R{i}", "link": f"https://x.com/{i}", "snippet": f"S{i}"} for i in range(10)]
         mock_resp = _make_serper_response(organic)
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_post = mock_client_cls.return_value.__enter__.return_value.post
             mock_post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import web_search_tool
+            from sinopharm.community.serper.tools import web_search_tool
 
             result = web_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -507,11 +507,11 @@ class TestWebSearchTool:
         organic = [{"title": f"R{i}", "link": f"https://x.com/{i}", "snippet": f"S{i}"} for i in range(20)]
         mock_resp = _make_serper_response(organic)
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_post = mock_client_cls.return_value.__enter__.return_value.post
             mock_post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import web_search_tool
+            from sinopharm.community.serper.tools import web_search_tool
 
             result = web_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -526,10 +526,10 @@ class TestWebSearchTool:
         mock_resp = _make_serper_response(organic)
 
         with patch.dict("os.environ", {"SERPER_API_KEY": "env-key"}):
-            with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+            with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
                 mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_resp
 
-                from deerflow.community.serper.tools import web_search_tool
+                from sinopharm.community.serper.tools import web_search_tool
 
                 result = web_search_tool.invoke({"query": "test", "max_results": 2})
                 parsed = json.loads(result)
@@ -538,7 +538,7 @@ class TestWebSearchTool:
 
     def test_config_max_results_overrides_parameter(self):
         """Config max_results overrides the parameter passed at call time, matching ddg_search behaviour."""
-        with patch("deerflow.community.serper.tools.get_app_config") as mock:
+        with patch("sinopharm.community.serper.tools.get_app_config") as mock:
             tool_config = MagicMock()
             tool_config.model_extra = {"api_key": "test-key", "max_results": 3}
             mock.return_value.get_tool_config.return_value = tool_config
@@ -546,10 +546,10 @@ class TestWebSearchTool:
             organic = [{"title": f"R{i}", "link": f"https://x.com/{i}", "snippet": f"S{i}"} for i in range(10)]
             mock_resp = _make_serper_response(organic)
 
-            with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+            with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
                 mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_resp
 
-                from deerflow.community.serper.tools import web_search_tool
+                from sinopharm.community.serper.tools import web_search_tool
 
                 result = web_search_tool.invoke({"query": "test", "max_results": 8})
                 parsed = json.loads(result)
@@ -560,10 +560,10 @@ class TestWebSearchTool:
         """Empty organic list returns structured error, matching ddg_search convention."""
         mock_resp = _make_serper_response([])
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import web_search_tool
+            from sinopharm.community.serper.tools import web_search_tool
 
             result = web_search_tool.invoke({"query": "no results"})
             parsed = json.loads(result)
@@ -578,7 +578,7 @@ class TestWebSearchTool:
 
             os.environ.pop("SERPER_API_KEY", None)
 
-            from deerflow.community.serper.tools import web_search_tool
+            from sinopharm.community.serper.tools import web_search_tool
 
             result = web_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -594,9 +594,9 @@ class TestWebSearchTool:
 
             os.environ.pop("SERPER_API_KEY", None)
 
-            from deerflow.community.serper.tools import web_search_tool
+            from sinopharm.community.serper.tools import web_search_tool
 
-            with caplog.at_level(logging.WARNING, logger="deerflow.community.serper.tools"):
+            with caplog.at_level(logging.WARNING, logger="sinopharm.community.serper.tools"):
                 web_search_tool.invoke({"query": "q1"})
                 web_search_tool.invoke({"query": "q2"})
 
@@ -608,10 +608,10 @@ class TestWebSearchTool:
         mock_error_response.status_code = 403
         mock_error_response.text = "Forbidden"
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.side_effect = httpx.HTTPStatusError("403", request=MagicMock(), response=mock_error_response)
 
-            from deerflow.community.serper.tools import web_search_tool
+            from sinopharm.community.serper.tools import web_search_tool
 
             result = web_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -620,10 +620,10 @@ class TestWebSearchTool:
         assert "403" in parsed["error"]
 
     def test_network_exception_returns_error_json(self, mock_config_with_key):
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.side_effect = Exception("timeout")
 
-            from deerflow.community.serper.tools import web_search_tool
+            from sinopharm.community.serper.tools import web_search_tool
 
             result = web_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -636,10 +636,10 @@ class TestWebSearchTool:
         mock_error_response.text = "Forbidden"
         mock_error_response.raise_for_status.side_effect = httpx.HTTPStatusError("403", request=MagicMock(), response=mock_error_response)
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_error_response
 
-            from deerflow.community.serper.tools import web_search_tool
+            from sinopharm.community.serper.tools import web_search_tool
 
             result = web_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -651,11 +651,11 @@ class TestWebSearchTool:
         organic = [{"title": "T", "link": "https://x.com", "snippet": "S"}]
         mock_resp = _make_serper_response(organic)
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_post = mock_client_cls.return_value.__enter__.return_value.post
             mock_post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import web_search_tool
+            from sinopharm.community.serper.tools import web_search_tool
 
             web_search_tool.invoke({"query": "hello world"})
 
@@ -668,17 +668,17 @@ class TestWebSearchTool:
         assert payload["num"] == 5
 
     def test_uses_env_key_when_config_absent(self):
-        with patch("deerflow.community.serper.tools.get_app_config") as mock:
+        with patch("sinopharm.community.serper.tools.get_app_config") as mock:
             mock.return_value.get_tool_config.return_value = None
             with patch.dict("os.environ", {"SERPER_API_KEY": "env-only-key"}):
                 organic = [{"title": "T", "link": "https://x.com", "snippet": "S"}]
                 mock_resp = _make_serper_response(organic)
 
-                with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+                with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
                     mock_post = mock_client_cls.return_value.__enter__.return_value.post
                     mock_post.return_value = mock_resp
 
-                    from deerflow.community.serper.tools import web_search_tool
+                    from sinopharm.community.serper.tools import web_search_tool
 
                     web_search_tool.invoke({"query": "env key test"})
                     headers = mock_post.call_args.kwargs["headers"]
@@ -690,10 +690,10 @@ class TestWebSearchTool:
         organic = [{}]
         mock_resp = _make_serper_response(organic)
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import web_search_tool
+            from sinopharm.community.serper.tools import web_search_tool
 
             result = web_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -704,10 +704,10 @@ class TestWebSearchTool:
         mock_resp = MagicMock()
         mock_resp.json.side_effect = json.JSONDecodeError(" Expecting value", "doc", 0)
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import web_search_tool
+            from sinopharm.community.serper.tools import web_search_tool
 
             result = web_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -720,10 +720,10 @@ class TestWebSearchTool:
         mock_resp.json.return_value = ["unexpected", "list"]
         mock_resp.raise_for_status = MagicMock()
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import web_search_tool
+            from sinopharm.community.serper.tools import web_search_tool
 
             result = web_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -736,10 +736,10 @@ class TestWebSearchTool:
         mock_resp.json.return_value = {"organic": {"unexpected": "dict"}}
         mock_resp.raise_for_status = MagicMock()
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import web_search_tool
+            from sinopharm.community.serper.tools import web_search_tool
 
             result = web_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -752,10 +752,10 @@ class TestWebSearchTool:
         mock_resp.json.return_value = {"organic": None}
         mock_resp.raise_for_status = MagicMock()
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import web_search_tool
+            from sinopharm.community.serper.tools import web_search_tool
 
             result = web_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -765,10 +765,10 @@ class TestWebSearchTool:
     def test_non_dict_organic_items_are_ignored(self, mock_config_with_key):
         mock_resp = _make_serper_response(["bad", {"title": "T", "link": "https://x.com", "snippet": "S"}])
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import web_search_tool
+            from sinopharm.community.serper.tools import web_search_tool
 
             result = web_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -784,10 +784,10 @@ class TestWebSearchTool:
         """
         mock_resp = _make_serper_response(["bad", 3, None, ["nested"]])
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import web_search_tool
+            from sinopharm.community.serper.tools import web_search_tool
 
             result = web_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -796,10 +796,10 @@ class TestWebSearchTool:
         assert parsed["query"] == "test"
 
     def test_timeout_returns_error(self, mock_config_with_key):
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.side_effect = httpx.TimeoutException("Read timed out")
 
-            from deerflow.community.serper.tools import web_search_tool
+            from sinopharm.community.serper.tools import web_search_tool
 
             result = web_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -811,11 +811,11 @@ class TestWebSearchTool:
         organic = [{"title": "T", "link": "https://x.com", "snippet": "S"}]
         mock_resp = _make_serper_response(organic)
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_post = mock_client_cls.return_value.__enter__.return_value.post
             mock_post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import web_search_tool
+            from sinopharm.community.serper.tools import web_search_tool
 
             long_query = "a" * 1000
             web_search_tool.invoke({"query": long_query})
@@ -827,11 +827,11 @@ class TestWebSearchTool:
         organic = [{"title": "T", "link": "https://x.com", "snippet": "S"}]
         mock_resp = _make_serper_response(organic)
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_post = mock_client_cls.return_value.__enter__.return_value.post
             mock_post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import web_search_tool
+            from sinopharm.community.serper.tools import web_search_tool
 
             web_search_tool.invoke({"query": "  hello world  "})
             payload = mock_post.call_args.kwargs["json"]
@@ -857,10 +857,10 @@ class TestImageSearchTool:
         ]
         mock_resp = _make_serper_images_response(images)
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import image_search_tool
+            from sinopharm.community.serper.tools import image_search_tool
 
             result = image_search_tool.invoke({"query": "cat photo"})
             parsed = json.loads(result)
@@ -877,11 +877,11 @@ class TestImageSearchTool:
         images = [{"title": "T", "imageUrl": "https://x.com/i.jpg", "thumbnailUrl": "https://x.com/t.jpg"}]
         mock_resp = _make_serper_images_response(images)
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_post = mock_client_cls.return_value.__enter__.return_value.post
             mock_post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import image_search_tool
+            from sinopharm.community.serper.tools import image_search_tool
 
             image_search_tool.invoke({"query": "hello world"})
 
@@ -899,10 +899,10 @@ class TestImageSearchTool:
         images = [{"title": "Only thumb", "thumbnailUrl": "https://x.com/thumb.jpg"}]
         mock_resp = _make_serper_images_response(images)
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import image_search_tool
+            from sinopharm.community.serper.tools import image_search_tool
 
             result = image_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -914,10 +914,10 @@ class TestImageSearchTool:
         images = [{"title": "Only image", "imageUrl": "https://x.com/full.jpg"}]
         mock_resp = _make_serper_images_response(images)
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import image_search_tool
+            from sinopharm.community.serper.tools import image_search_tool
 
             result = image_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -930,10 +930,10 @@ class TestImageSearchTool:
         images = [{"title": "T", "imageUrl": "http://10.0.0.1/full.jpg", "thumbnailUrl": "https://example.com/t.jpg"}]
         mock_resp = _make_serper_images_response(images)
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import image_search_tool
+            from sinopharm.community.serper.tools import image_search_tool
 
             result = image_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -947,10 +947,10 @@ class TestImageSearchTool:
         images = [{"title": "T", "imageUrl": "https://example.com/full.jpg", "thumbnailUrl": "http://127.0.0.1/t.jpg"}]
         mock_resp = _make_serper_images_response(images)
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import image_search_tool
+            from sinopharm.community.serper.tools import image_search_tool
 
             result = image_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -966,10 +966,10 @@ class TestImageSearchTool:
         images = [{"title": f"I{i}", "imageUrl": f"https://x.com/{i}.jpg"} for i in range(10)]
         mock_resp = _make_serper_images_response(images)
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import image_search_tool
+            from sinopharm.community.serper.tools import image_search_tool
 
             result = image_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -985,11 +985,11 @@ class TestImageSearchTool:
         images = [{"title": f"I{i}", "imageUrl": f"https://x.com/{i}.jpg"} for i in range(20)]
         mock_resp = _make_serper_images_response(images)
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_post = mock_client_cls.return_value.__enter__.return_value.post
             mock_post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import image_search_tool
+            from sinopharm.community.serper.tools import image_search_tool
 
             result = image_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -1001,10 +1001,10 @@ class TestImageSearchTool:
     def test_empty_images_returns_error_json(self, mock_config_with_key):
         mock_resp = _make_serper_images_response([])
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import image_search_tool
+            from sinopharm.community.serper.tools import image_search_tool
 
             result = image_search_tool.invoke({"query": "no results"})
             parsed = json.loads(result)
@@ -1017,10 +1017,10 @@ class TestImageSearchTool:
         """Same containment rule on the images container, which shares the helper."""
         mock_resp = _make_serper_images_response(["https://x/y.png", 7])
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import image_search_tool
+            from sinopharm.community.serper.tools import image_search_tool
 
             result = image_search_tool.invoke({"query": "no results"})
             parsed = json.loads(result)
@@ -1034,7 +1034,7 @@ class TestImageSearchTool:
 
             os.environ.pop("SERPER_API_KEY", None)
 
-            from deerflow.community.serper.tools import image_search_tool
+            from sinopharm.community.serper.tools import image_search_tool
 
             result = image_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -1047,10 +1047,10 @@ class TestImageSearchTool:
         mock_error_response.status_code = 403
         mock_error_response.text = "Forbidden"
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.side_effect = httpx.HTTPStatusError("403", request=MagicMock(), response=mock_error_response)
 
-            from deerflow.community.serper.tools import image_search_tool
+            from sinopharm.community.serper.tools import image_search_tool
 
             result = image_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -1059,10 +1059,10 @@ class TestImageSearchTool:
         assert "403" in parsed["error"]
 
     def test_network_exception_returns_error_json(self, mock_config_with_key):
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.side_effect = Exception("timeout")
 
-            from deerflow.community.serper.tools import image_search_tool
+            from sinopharm.community.serper.tools import image_search_tool
 
             result = image_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -1070,17 +1070,17 @@ class TestImageSearchTool:
         assert "error" in parsed
 
     def test_uses_env_key_when_config_absent(self):
-        with patch("deerflow.community.serper.tools.get_app_config") as mock:
+        with patch("sinopharm.community.serper.tools.get_app_config") as mock:
             mock.return_value.get_tool_config.return_value = None
             with patch.dict("os.environ", {"SERPER_API_KEY": "env-only-key"}):
                 images = [{"title": "T", "imageUrl": "https://x.com/i.jpg"}]
                 mock_resp = _make_serper_images_response(images)
 
-                with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+                with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
                     mock_post = mock_client_cls.return_value.__enter__.return_value.post
                     mock_post.return_value = mock_resp
 
-                    from deerflow.community.serper.tools import image_search_tool
+                    from sinopharm.community.serper.tools import image_search_tool
 
                     image_search_tool.invoke({"query": "env key test"})
                     headers = mock_post.call_args.kwargs["headers"]
@@ -1093,10 +1093,10 @@ class TestImageSearchTool:
         mock_resp = _make_serper_images_response(images)
 
         with patch.dict("os.environ", {"SERPER_API_KEY": "env-key"}):
-            with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+            with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
                 mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_resp
 
-                from deerflow.community.serper.tools import image_search_tool
+                from sinopharm.community.serper.tools import image_search_tool
 
                 result = image_search_tool.invoke({"query": "test", "max_results": 2})
                 parsed = json.loads(result)
@@ -1105,7 +1105,7 @@ class TestImageSearchTool:
 
     def test_config_max_results_overrides_parameter(self):
         """Config max_results overrides the parameter passed at call time."""
-        with patch("deerflow.community.serper.tools.get_app_config") as mock:
+        with patch("sinopharm.community.serper.tools.get_app_config") as mock:
             tool_config = MagicMock()
             tool_config.model_extra = {"api_key": "test-key", "max_results": 3}
             mock.return_value.get_tool_config.return_value = tool_config
@@ -1113,10 +1113,10 @@ class TestImageSearchTool:
             images = [{"title": f"I{i}", "imageUrl": f"https://x.com/{i}.jpg"} for i in range(10)]
             mock_resp = _make_serper_images_response(images)
 
-            with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+            with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
                 mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_resp
 
-                from deerflow.community.serper.tools import image_search_tool
+                from sinopharm.community.serper.tools import image_search_tool
 
                 result = image_search_tool.invoke({"query": "test", "max_results": 8})
                 parsed = json.loads(result)
@@ -1131,9 +1131,9 @@ class TestImageSearchTool:
 
             os.environ.pop("SERPER_API_KEY", None)
 
-            from deerflow.community.serper.tools import image_search_tool
+            from sinopharm.community.serper.tools import image_search_tool
 
-            with caplog.at_level(logging.WARNING, logger="deerflow.community.serper.tools"):
+            with caplog.at_level(logging.WARNING, logger="sinopharm.community.serper.tools"):
                 image_search_tool.invoke({"query": "q1"})
                 image_search_tool.invoke({"query": "q2"})
 
@@ -1144,10 +1144,10 @@ class TestImageSearchTool:
         mock_resp = MagicMock()
         mock_resp.json.side_effect = json.JSONDecodeError(" Expecting value", "doc", 0)
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import image_search_tool
+            from sinopharm.community.serper.tools import image_search_tool
 
             result = image_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -1160,10 +1160,10 @@ class TestImageSearchTool:
         mock_resp.json.return_value = ["unexpected", "list"]
         mock_resp.raise_for_status = MagicMock()
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import image_search_tool
+            from sinopharm.community.serper.tools import image_search_tool
 
             result = image_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -1176,10 +1176,10 @@ class TestImageSearchTool:
         mock_resp.json.return_value = {"images": {"unexpected": "dict"}}
         mock_resp.raise_for_status = MagicMock()
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import image_search_tool
+            from sinopharm.community.serper.tools import image_search_tool
 
             result = image_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -1192,10 +1192,10 @@ class TestImageSearchTool:
         mock_resp.json.return_value = {"images": None}
         mock_resp.raise_for_status = MagicMock()
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import image_search_tool
+            from sinopharm.community.serper.tools import image_search_tool
 
             result = image_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -1206,10 +1206,10 @@ class TestImageSearchTool:
         images = ["bad", {"title": "T", "imageUrl": "https://x.com/i.jpg"}]
         mock_resp = _make_serper_images_response(images)
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import image_search_tool
+            from sinopharm.community.serper.tools import image_search_tool
 
             result = image_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -1218,10 +1218,10 @@ class TestImageSearchTool:
         assert parsed["results"][0]["image_url"] == "https://x.com/i.jpg"
 
     def test_timeout_returns_error(self, mock_config_with_key):
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.side_effect = httpx.TimeoutException("Read timed out")
 
-            from deerflow.community.serper.tools import image_search_tool
+            from sinopharm.community.serper.tools import image_search_tool
 
             result = image_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -1233,11 +1233,11 @@ class TestImageSearchTool:
         images = [{"title": "T", "imageUrl": "https://x.com/i.jpg"}]
         mock_resp = _make_serper_images_response(images)
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_post = mock_client_cls.return_value.__enter__.return_value.post
             mock_post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import image_search_tool
+            from sinopharm.community.serper.tools import image_search_tool
 
             long_query = "a" * 1000
             image_search_tool.invoke({"query": long_query})
@@ -1249,11 +1249,11 @@ class TestImageSearchTool:
         images = [{"title": "T", "imageUrl": "https://x.com/i.jpg"}]
         mock_resp = _make_serper_images_response(images)
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_post = mock_client_cls.return_value.__enter__.return_value.post
             mock_post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import image_search_tool
+            from sinopharm.community.serper.tools import image_search_tool
 
             image_search_tool.invoke({"query": "  cat photo  "})
             payload = mock_post.call_args.kwargs["json"]
@@ -1265,10 +1265,10 @@ class TestImageSearchTool:
         images = [{}]
         mock_resp = _make_serper_images_response(images)
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import image_search_tool
+            from sinopharm.community.serper.tools import image_search_tool
 
             result = image_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -1284,10 +1284,10 @@ class TestImageSearchTool:
         ]
         mock_resp = _make_serper_images_response(images)
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import image_search_tool
+            from sinopharm.community.serper.tools import image_search_tool
 
             result = image_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -1305,10 +1305,10 @@ class TestImageSearchTool:
         ]
         mock_resp = _make_serper_images_response(images)
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import image_search_tool
+            from sinopharm.community.serper.tools import image_search_tool
 
             result = image_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -1327,10 +1327,10 @@ class TestImageSearchTool:
         ]
         mock_resp = _make_serper_images_response(images)
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as mock_client_cls:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as mock_client_cls:
             mock_client_cls.return_value.__enter__.return_value.post.return_value = mock_resp
 
-            from deerflow.community.serper.tools import image_search_tool
+            from sinopharm.community.serper.tools import image_search_tool
 
             result = image_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
@@ -1340,8 +1340,8 @@ class TestImageSearchTool:
 
 
 def test_package_exports_image_search_tool():
-    from deerflow.community.serper import image_search_tool
-    from deerflow.community.serper.tools import image_search_tool as direct_image_search_tool
+    from sinopharm.community.serper import image_search_tool
+    from sinopharm.community.serper.tools import image_search_tool as direct_image_search_tool
 
     assert image_search_tool is direct_image_search_tool
 
@@ -1349,9 +1349,9 @@ def test_package_exports_image_search_tool():
 class TestSearchTimeRange:
     @pytest.mark.parametrize(("time_range", "expected_tbs"), [("day", "qdr:d"), ("week", "qdr:w"), ("month", "qdr:m"), ("year", "qdr:y")])
     def test_forwards_native_time_filter(self, mock_config_with_key, time_range, expected_tbs):
-        from deerflow.community.serper.tools import web_search_tool
+        from sinopharm.community.serper.tools import web_search_tool
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as client:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as client:
             post = client.return_value.__enter__.return_value.post
             post.return_value = _make_serper_response([{"title": "Recent result", "link": "https://example.com", "snippet": "Recent content"}])
             result = json.loads(web_search_tool.invoke({"query": " recent releases ", "time_range": time_range}))
@@ -1362,9 +1362,9 @@ class TestSearchTimeRange:
 
     @pytest.mark.parametrize("arguments", [{"query": "releases"}, {"query": "releases", "time_range": None}])
     def test_omitted_or_null_keeps_original_request(self, mock_config_with_key, arguments):
-        from deerflow.community.serper.tools import web_search_tool
+        from sinopharm.community.serper.tools import web_search_tool
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as client:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as client:
             post = client.return_value.__enter__.return_value.post
             post.return_value = _make_serper_response([])
             web_search_tool.invoke(arguments)
@@ -1375,16 +1375,16 @@ class TestSearchTimeRange:
     def test_invalid_time_range_rejected_before_http(self, mock_config_with_key, time_range):
         from pydantic import ValidationError
 
-        from deerflow.community.serper.tools import web_search_tool
+        from sinopharm.community.serper.tools import web_search_tool
 
-        with patch("deerflow.community.serper.tools.httpx.Client") as client:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as client:
             client.return_value.__enter__.return_value.post.return_value = _make_serper_response([])
             with pytest.raises(ValidationError):
                 web_search_tool.invoke({"query": "releases", "time_range": time_range})
             client.assert_not_called()
 
     def test_tool_schema_advertises_optional_shared_values(self):
-        from deerflow.community.serper.tools import web_search_tool
+        from sinopharm.community.serper.tools import web_search_tool
 
         schema = web_search_tool.args_schema.model_json_schema()
         parameter = schema["properties"]["time_range"]
@@ -1394,10 +1394,10 @@ class TestSearchTimeRange:
         assert schema["$defs"]["SearchTimeRange"]["enum"] == ["day", "week", "month", "year"]
 
     def test_image_search_keeps_its_schema_and_payload(self, mock_config_with_key):
-        from deerflow.community.serper.tools import image_search_tool
+        from sinopharm.community.serper.tools import image_search_tool
 
         assert "time_range" not in image_search_tool.args_schema.model_json_schema()["properties"]
-        with patch("deerflow.community.serper.tools.httpx.Client") as client:
+        with patch("sinopharm.community.serper.tools.httpx.Client") as client:
             post = client.return_value.__enter__.return_value.post
             post.return_value = _make_serper_images_response([])
             image_search_tool.invoke({"query": "landscape"})

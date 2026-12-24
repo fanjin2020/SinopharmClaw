@@ -13,12 +13,12 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from app.gateway.applications import closing
 from app.gateway.applications import closing_contract as spec
 from app.gateway.data_sources import database
-from deerflow.persistence.applications import app_sources, applications
-from deerflow.persistence.closing import TABLES, closing_configs
-from deerflow.persistence.governance import audit_events
-from deerflow.persistence.intelligence import joint_rules
-from deerflow.persistence.studio import assets
-from deerflow.persistence.user.model import UserRow
+from sinopharm.persistence.applications import app_sources, applications
+from sinopharm.persistence.closing import TABLES, closing_configs
+from sinopharm.persistence.governance import audit_events
+from sinopharm.persistence.intelligence import joint_rules
+from sinopharm.persistence.studio import assets
+from sinopharm.persistence.user.model import UserRow
 
 
 @pytest_asyncio.fixture

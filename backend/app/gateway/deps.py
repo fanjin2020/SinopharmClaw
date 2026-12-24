@@ -4,7 +4,7 @@
 missing, except ``get_store`` which returns ``None``.
 
 ``AppConfig`` is intentionally *not* cached on ``app.state``. Routers and the
-run path resolve it through :func:`deerflow.config.app_config.get_app_config`,
+run path resolve it through :func:`sinopharm.config.app_config.get_app_config`,
 which performs mtime-based hot reload, so edits to ``config.yaml`` take
 effect on the next request without a process restart. The engines created in
 :func:`langgraph_runtime` (stream bridge, persistence, checkpointer, store,
@@ -29,16 +29,16 @@ from fastapi import FastAPI, HTTPException, Request
 from langgraph.types import Checkpointer
 
 from app.gateway.auth.errors import AuthErrorCode
-from deerflow.community.browser_automation.session import browser_multi_worker_error
-from deerflow.config.app_config import AppConfig, get_app_config
-from deerflow.config.channel_leader_lease_config import CHANNEL_LEADER_LEASE_FIELD, ChannelLeaderLeaseConfig, ChannelLeaderLeaseConfigError, channel_leader_lease_from_app_config
-from deerflow.config.credentials_key import CREDENTIALS_KEY_ENV_VAR, CREDENTIALS_KEY_FILENAME, GENERATE_KEY_COMMAND, CredentialsKeyError, parse_credentials_keys
-from deerflow.config.deployment_config import multi_instance_declaration
-from deerflow.persistence.feedback import FeedbackRepository
-from deerflow.runtime import ORPHAN_RECOVERY_STOP_REASON, STARTUP_ORPHAN_RECOVERY_ERROR, RunContext, RunManager, StreamBridge
-from deerflow.runtime.events.store.base import RunEventStore
-from deerflow.runtime.runs.store.base import RunStore
-from deerflow.utils.file_io import await_drained
+from sinopharm.community.browser_automation.session import browser_multi_worker_error
+from sinopharm.config.app_config import AppConfig, get_app_config
+from sinopharm.config.channel_leader_lease_config import CHANNEL_LEADER_LEASE_FIELD, ChannelLeaderLeaseConfig, ChannelLeaderLeaseConfigError, channel_leader_lease_from_app_config
+from sinopharm.config.credentials_key import CREDENTIALS_KEY_ENV_VAR, CREDENTIALS_KEY_FILENAME, GENERATE_KEY_COMMAND, CredentialsKeyError, parse_credentials_keys
+from sinopharm.config.deployment_config import multi_instance_declaration
+from sinopharm.persistence.feedback import FeedbackRepository
+from sinopharm.runtime import ORPHAN_RECOVERY_STOP_REASON, STARTUP_ORPHAN_RECOVERY_ERROR, RunContext, RunManager, StreamBridge
+from sinopharm.runtime.events.store.base import RunEventStore
+from sinopharm.runtime.runs.store.base import RunStore
+from sinopharm.utils.file_io import await_drained
 
 logger = logging.getLogger(__name__)
 
@@ -294,7 +294,7 @@ def credentials_key_consumers(config: AppConfig) -> list[str]:
         consumers.append("channel_connections.enabled=true")
     extensions = getattr(config, "extensions", None)
     if extensions is not None:
-        # deerflow.mcp.oauth_store 数据库中不断旋转刷新符。
+        # sinopharm.mcp.oauth_store 数据库中不断旋转刷新符。
         for name, server in extensions.get_enabled_mcp_servers().items():
             oauth = server.oauth
             if oauth is not None and oauth.enabled and oauth.grant_type == "refresh_token":
@@ -386,7 +386,7 @@ def _validate_login_throttle_storage(config: AppConfig) -> None:
     local = getattr(getattr(config, "auth", None), "local", None)
     if local is None:
         return
-    from deerflow.config.auth_config import LocalAuthConfig, resolve_login_throttle_storage
+    from sinopharm.config.auth_config import LocalAuthConfig, resolve_login_throttle_storage
 
     selector = getattr(local, "throttle_storage", LocalAuthConfig.model_fields["throttle_storage"].default)
     db_backend = getattr(getattr(config, "database", None), "backend", None)
@@ -425,8 +425,8 @@ def _validate_memory_retrieval_index(config: AppConfig) -> None:
     backend_config = dict(getattr(memory, "backend_config", None) or {})
     if backend_config.get("retrieval_adapter", "fts5") != "fts5":
         return  # 已停用，或自定义 RetrievalPort 拥有自有存储器的工厂
-    from deerflow.agents.memory.backends.deermem.deermem.core.paths import retrieval_index_directory
-    from deerflow.agents.memory.manager import resolve_deermem_storage_path
+    from sinopharm.agents.memory.backends.deermem.deermem.core.paths import retrieval_index_directory
+    from sinopharm.agents.memory.manager import resolve_deermem_storage_path
 
     storage_path = resolve_deermem_storage_path(backend_config)
     index_dir = retrieval_index_directory(storage_path, backend_config.get("retrieval_index_path"))
@@ -436,7 +436,7 @@ def _validate_memory_retrieval_index(config: AppConfig) -> None:
         "%s but the DeerMem retrieval index at %s is inside memory storage_path %s: every Gateway instance opens the same "
         "SQLite WAL index over the shared memory volume, rebuilds it under its peers at startup and deletes it from under them "
         "on corruption recovery. Set memory.backend_config.retrieval_index_path to an instance-local directory (the Helm chart "
-        "mounts an emptyDir at /var/lib/deerflow/memory-index).",
+        "mounts an emptyDir at /var/lib/sinopharm/memory-index).",
         declaration.knob,
         index_dir,
         storage_path,
@@ -586,7 +586,7 @@ def _log_recovered_stream_cleanup_result(task: asyncio.Task[None], run_id: str) 
 
 async def _cleanup_recovered_scheduled_goals(recovered_runs: list[RunRecord], *, run_manager: RunManager, checkpointer: Checkpointer) -> None:
     """Clear only confirmed occurrence-owned goals after durable orphan recovery."""
-    from deerflow.runtime.runs.worker import clear_recovered_scheduled_goal
+    from sinopharm.runtime.runs.worker import clear_recovered_scheduled_goal
 
     for record in recovered_runs:
         metadata = getattr(record, "metadata", None) or {}
@@ -640,8 +640,8 @@ async def _flush_recovered_stream_cleanups(
 if TYPE_CHECKING:
     from app.gateway.auth.local_provider import LocalAuthProvider
     from app.gateway.auth.repositories.sqlite import SQLiteUserRepository
-    from deerflow.persistence.thread_meta.base import ThreadMetaStore
-    from deerflow.runtime import RunRecord
+    from sinopharm.persistence.thread_meta.base import ThreadMetaStore
+    from sinopharm.runtime import RunRecord
 
 
 T = TypeVar("T")
@@ -697,7 +697,7 @@ async def _terminalize_recovered_runs(
 def get_config() -> AppConfig:
     """Return the freshest ``AppConfig`` for the current request.
 
-    Routes through :func:`deerflow.config.app_config.get_app_config`, which
+    Routes through :func:`sinopharm.config.app_config.get_app_config`, which
     honours runtime ``ContextVar`` overrides and reloads ``config.yaml`` from
     disk when its mtime changes. ``AppConfig`` is not cached on ``app.state``
     at all — the only startup-time snapshot lives as a local
@@ -711,7 +711,7 @@ def get_config() -> AppConfig:
     Hot-reload boundary: fields backed by startup-time singletons
     (engines, sandbox provider, IM channels, logging handler) require a
     process restart to change at runtime. The authoritative list lives in
-    :mod:`deerflow.config.reload_boundary` and is mirrored by the
+    :mod:`sinopharm.config.reload_boundary` and is mirrored by the
     standardised ``"startup-only:"`` prefix on the matching
     ``Field(description=...)`` in :class:`AppConfig` — IDE hover on those
     fields will surface the boundary inline. See
@@ -756,11 +756,11 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
             yield
     """
     from app.gateway.production import validate_runtime
-    from deerflow.persistence.engine import close_engine, get_session_factory, init_engine_from_config
-    from deerflow.runtime import make_store, make_stream_bridge
-    from deerflow.runtime.checkpoint_mode import freeze_checkpoint_channel_mode, freeze_checkpoint_snapshot_frequency
-    from deerflow.runtime.checkpointer.async_provider import make_checkpointer
-    from deerflow.runtime.events.store import make_run_event_store
+    from sinopharm.persistence.engine import close_engine, get_session_factory, init_engine_from_config
+    from sinopharm.runtime import make_store, make_stream_bridge
+    from sinopharm.runtime.checkpoint_mode import freeze_checkpoint_channel_mode, freeze_checkpoint_snapshot_frequency
+    from sinopharm.runtime.checkpointer.async_provider import make_checkpointer
+    from sinopharm.runtime.events.store import make_run_event_store
 
     # 先验证进程隔离、凭据与数据库，避免服务部分初始化后才发现配置不兼容。
     validate_runtime(startup_config)
@@ -784,7 +784,7 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
         # 栈重设最后的连接。在此同步注册回路。
         # 同时覆盖下面的每个启动失败和取消路径。
         try:
-            from deerflow.extensions.notify import (
+            from sinopharm.extensions.notify import (
                 drain_extension_notify_dispatches,
                 reset_extension_notify_loop,
                 set_extension_notify_loop,
@@ -854,9 +854,9 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
         stack.callback(reset_login_throttle_store)
 
         if sf is not None:
-            from deerflow.persistence.feedback import FeedbackRepository
-            from deerflow.persistence.personal_access_tokens import PersonalAccessTokenRepository
-            from deerflow.persistence.run import RunRepository
+            from sinopharm.persistence.feedback import FeedbackRepository
+            from sinopharm.persistence.personal_access_tokens import PersonalAccessTokenRepository
+            from sinopharm.persistence.run import RunRepository
 
             app.state.run_store = RunRepository(sf)
             app.state.feedback_repo = FeedbackRepository(sf)
@@ -864,7 +864,7 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
 
             app.state.pat_repo = PersonalAccessTokenRepository(sf, last_used_write_interval_seconds=PAT_LAST_USED_WRITE_INTERVAL_SECONDS)
         else:
-            from deerflow.runtime.runs.store.memory import MemoryRunStore
+            from sinopharm.runtime.runs.store.memory import MemoryRunStore
 
             app.state.run_store = MemoryRunStore()
             app.state.feedback_repo = None
@@ -875,11 +875,11 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
         run_events_config = getattr(config, "run_events", None)
         app.state.run_events_config = run_events_config
         app.state.run_event_store = make_run_event_store(run_events_config)
-        from deerflow.runtime.events.terminal import RecoveryTerminalPublisher
+        from sinopharm.runtime.events.terminal import RecoveryTerminalPublisher
 
         app.state.recovery_terminal_publisher = RecoveryTerminalPublisher(app.state.run_event_store, app.state.run_store)
 
-        from deerflow.extensions.run_evidence import StoreRunEvidenceReader, StoreRunEvidenceReaderFactory
+        from sinopharm.extensions.run_evidence import StoreRunEvidenceReader, StoreRunEvidenceReaderFactory
 
         # 网关生命周期级服务属于受信任的运维扩展，不绑定单个 HTTP 请求主体。
         # 传入 None 表示可跨用户读取事件，事件内容未经脱敏。
@@ -896,11 +896,11 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
         # 服务是应用扫描的。 捕获此应用程序的不可改变扩展
         # 集一次关闭在同一对象上， 以进行拆卸。 整个过
         # 程的单子在关闭前可能被另一个应用/ 测试所取代。
-        from deerflow.extensions import EMPTY_EXTENSIONS, record_runtime_diagnostics
-        from deerflow.extensions.gateway import start_services, stop_services
+        from sinopharm.extensions import EMPTY_EXTENSIONS, record_runtime_diagnostics
+        from sinopharm.extensions.gateway import start_services, stop_services
 
         extensions = getattr(app.state, "extensions", EMPTY_EXTENSIONS)
-        from deerflow.extensions.host_capabilities import HostCapabilities
+        from sinopharm.extensions.host_capabilities import HostCapabilities
 
         host_capabilities = HostCapabilities(config, app.state.run_store, app.state.run_event_store)
         app.state.skill_mutation_host = host_capabilities
@@ -933,19 +933,19 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
             )
         )
 
-        from deerflow.persistence.thread_meta import make_thread_store
+        from sinopharm.persistence.thread_meta import make_thread_store
 
         app.state.thread_store = make_thread_store(sf, app.state.store)
         if sf is not None:
-            from deerflow.persistence.mcp_tasks import McpTaskRepository
-            from deerflow.persistence.projects import ProjectDocumentRepository, ProjectRepository
-            from deerflow.persistence.scheduled_task_events import ScheduledTaskEventRepository
-            from deerflow.persistence.scheduled_task_runs import (
+            from sinopharm.persistence.mcp_tasks import McpTaskRepository
+            from sinopharm.persistence.projects import ProjectDocumentRepository, ProjectRepository
+            from sinopharm.persistence.scheduled_task_events import ScheduledTaskEventRepository
+            from sinopharm.persistence.scheduled_task_runs import (
                 ScheduledTaskRunRepository,
             )
-            from deerflow.persistence.scheduled_tasks import ScheduledTaskRepository
-            from deerflow.persistence.subagent_batches import SubagentBatchRepository
-            from deerflow.persistence.thread_reads import ThreadReadRepository
+            from sinopharm.persistence.scheduled_tasks import ScheduledTaskRepository
+            from sinopharm.persistence.subagent_batches import SubagentBatchRepository
+            from sinopharm.persistence.thread_reads import ThreadReadRepository
 
             app.state.project_repo = ProjectRepository(sf)
             app.state.project_document_repo = ProjectDocumentRepository(sf)
@@ -1008,7 +1008,7 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
         # 无跑道有租赁，因此所有飞行行被回收(未改变的行为)
         # . 在多工模式(Postgres)中，只有到
         # 期租赁的跑道被回收。另一个活工拥有的跑道被跳出。
-        from deerflow.utils.time import now_iso
+        from sinopharm.utils.time import now_iso
 
         recovered_runs = await app.state.run_manager.reconcile_orphaned_inflight_runs(
             error=STARTUP_ORPHAN_RECOVERY_ERROR,
@@ -1286,7 +1286,7 @@ def get_local_provider() -> LocalAuthProvider:
     global _cached_local_provider, _cached_repo
     if _cached_repo is None:
         from app.gateway.auth.repositories.sqlite import SQLiteUserRepository
-        from deerflow.persistence.engine import get_session_factory
+        from sinopharm.persistence.engine import get_session_factory
 
         sf = get_session_factory()
         if sf is None:

@@ -1,4 +1,4 @@
-"""Live integration tests for DeerFlowClient with real external APIs.
+"""Live integration tests for SinopharmClient with real external APIs.
 
 These tests require a working config.yaml with valid API credentials.
 They can incur API costs and create local sandboxes, artifacts, or files.
@@ -17,9 +17,9 @@ from pathlib import Path
 
 import pytest
 
-from deerflow.client import DeerFlowClient, StreamEvent
-from deerflow.sandbox.security import is_host_bash_allowed
-from deerflow.uploads.manager import PathTraversalError
+from sinopharm.client import SinopharmClient, StreamEvent
+from sinopharm.sandbox.security import is_host_bash_allowed
+from sinopharm.uploads.manager import PathTraversalError
 
 pytestmark = pytest.mark.live
 
@@ -44,8 +44,8 @@ if _skip_reason:
 
 @pytest.fixture(scope="module")
 def client():
-    """Create a real DeerFlowClient (no mocks)."""
-    return DeerFlowClient(thinking_enabled=False)
+    """Create a real SinopharmClient (no mocks)."""
+    return SinopharmClient(thinking_enabled=False)
 
 
 @pytest.fixture

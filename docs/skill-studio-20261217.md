@@ -28,11 +28,11 @@
 | 子系统 | 文件 | 行为 |
 | --- | --- | --- |
 | 入口 | `backend/app/gateway/routers/skill_studio.py` | `/api/v1/skill-studio`，网页登录会话，禁止个人令牌代替后台操作。目录、资产、制度、工坊角色的维护接口要求系统管理员 |
-| 持久化 | `backend/packages/harness/deerflow/persistence/studio.py` | 新增 9 张 `sc_studio_*` 表，分别存储角色操作、资产、草稿、版本、试跑、申请、绑定、操作记录、制度 |
+| 持久化 | `backend/packages/harness/sinopharm/persistence/studio.py` | 新增 9 张 `sc_studio_*` 表，分别存储角色操作、资产、草稿、版本、试跑、申请、绑定、操作记录、制度 |
 | 编译与执行 | `backend/app/gateway/skill_studio/assets.py`、`applications/planner.py`、`applications/federation.py` | 固定口径和来源签名，先完成各步骤授权，再取数，最后重新核验。在一个技能内不接受相同操作数的汇总和分组混用 |
 | 创作 | `authoring.py`、`contracts.py`、`workflow.py` | 本地目录匹配或受控模型建议。结构校验、显式采用、保存修订、拒绝过期写入，试跑表仅存校验摘要与回归状态 |
 | 发布 | `release.py`、`access.py` | 内容扫描、独立审核、申请幂等键、受众指纹、绑定代次。旧草稿批准不得覆盖新稿。停用不删除版本。回滚复核旧口径、受众和扫描策略 |
-| 调度及历史 | `execution.py`、`dispatching/runtime.py`、`organization/result_scope.py`、`deerflow/tools/skill_plan.py` | 通过现有只读工具提交服务端绑定步骤。聊天模型生成引用，核对编号、月份、指标、分组、数值、单位。历史复核当前账号和绑定代次 |
+| 调度及历史 | `execution.py`、`dispatching/runtime.py`、`organization/result_scope.py`、`sinopharm/tools/skill_plan.py` | 通过现有只读工具提交服务端绑定步骤。聊天模型生成引用，核对编号、月份、指标、分组、数值、单位。历史复核当前账号和绑定代次 |
 | 制度与文件 | `delivery.py` | 限定知识库、具体文档、标题、月份及公司。只引用出处，不把片段当作指令。复用报告导出器，符合条件的 Excel 结果添加原生图表 |
 | 用户界面 | `frontend/src/components/workspace/skill-studio` | 入口 `/workspace/capabilities/studio`。按应用切换执行页、作者工作区、审批列表、资产设置 |
 

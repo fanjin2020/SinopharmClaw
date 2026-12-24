@@ -10,7 +10,7 @@ from fastapi import HTTPException
 from app.gateway.applications import catalog
 from app.gateway.applications.contracts import EXTERNAL_DATABASES, business_schema
 from app.gateway.data_sources import database
-from deerflow.persistence.applications import app_sources, database_checks
+from sinopharm.persistence.applications import app_sources, database_checks
 
 
 def _directory(conn, default, requested, driver, permitted):

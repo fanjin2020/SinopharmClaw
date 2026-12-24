@@ -9,7 +9,7 @@ import { Callout } from "nextra/components";
 
 <Callout type="warning" emoji="🧪">
   **Experimental.** The plugin contract is `api_version` 1. The inline
-  `BrowserModule` transport arrived in `deerflow-extension-api` 0.2.2, and the
+  `BrowserModule` transport arrived in `sinopharm-extension-api` 0.2.2, and the
   manifest-based `BrowserAssets` transport in **0.2.3**. The page and action
   interfaces are shared by both and may still change before 1.0.
 </Callout>
@@ -171,7 +171,7 @@ A plugin ships its browser code in one of two transports. Both produce the same 
 | `inline-v1` | `BrowserModule`  | 0.2.2 | One self-contained file of at most 512 KiB: no relative imports, CSS files, images, or WASM |
 | `assets-v1` | `BrowserAssets`  | 0.2.3 | A directory of files listed in a manifest: split modules, stylesheets, images, fonts, WASM, source maps |
 
-In both, `module` is an identifier matching `[a-z][a-z0-9.-]{0,95}`, such as `bookmarks.v1`, never a URL, and it must equal the `module` in the default export. A plugin that uses `BrowserAssets` needs `deerflow-extension-api>=0.2.3`, and the host frontend and backend must both be at the matching version. An older frontend cannot load an `assets-v1` plugin, and the failure is limited to that plugin.
+In both, `module` is an identifier matching `[a-z][a-z0-9.-]{0,95}`, such as `bookmarks.v1`, never a URL, and it must equal the `module` in the default export. A plugin that uses `BrowserAssets` needs `sinopharm-extension-api>=0.2.3`, and the host frontend and backend must both be at the matching version. An older frontend cannot load an `assets-v1` plugin, and the failure is limited to that plugin.
 
 ### Inline modules
 
@@ -378,7 +378,7 @@ What remains the plugin's job: authorizing access to its own data by `principal.
 
 ## Walkthrough: the bookmarks example
 
-`examples/deerflow-extension-bookmarks` (version 0.2.0, which requires `deerflow-extension-api>=0.2.3`) is a complete plugin: users save the last visible answer from a conversation menu, then search, rename, open, or delete their bookmarks on a **My bookmarks** page. The Agent can search them too. It exercises every piece of this chapter:
+`examples/sinopharm-extension-bookmarks` (version 0.2.0, which requires `sinopharm-extension-api>=0.2.3`) is a complete plugin: users save the last visible answer from a conversation menu, then search, rename, open, or delete their bookmarks on a **My bookmarks** page. The Agent can search them too. It exercises every piece of this chapter:
 
 1. **Config and state.** `install()` requires `config.enabled` (a boolean) and an absolute `config.storage_path`, and opens a SQLite store there. Mount a persistent directory for it in containers.
 2. **The contribution.** Namespace `community.bookmarks`, `enabled=config["enabled"]`, `BrowserAssets("bookmarks.v1", Path(__file__).parent)`, five `BackendAction`s (`save`, `search`, `get`, `rename`, `delete`), and one read-only `ModelTool`, `search_bookmarks`, which the model sees as `ext_community_bookmarks_search_bookmarks_<hash>`.
@@ -393,11 +393,11 @@ The deployment record looks like this:
 ```yaml
 plugins:
   - name: bookmarks
-    use: deerflow_extension_bookmarks:install
+    use: sinopharm_extension_bookmarks:install
     enabled: true
     config:
       enabled: true
-      storage_path: /var/lib/deerflow/bookmarks.sqlite
+      storage_path: /var/lib/sinopharm/bookmarks.sqlite
 ```
 
 After a restart and a browser refresh, the card appears in the Extensions tab, the sidebar gains **My bookmarks**, and the conversation menus gain **Bookmarks**. The example uses single-host SQLite storage. It is not a multi-node storage pattern.
@@ -415,7 +415,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from deerflow_extension_api import (
+from sinopharm_extension_api import (
     ActionContext,
     BackendAction,
     BrowserModule,

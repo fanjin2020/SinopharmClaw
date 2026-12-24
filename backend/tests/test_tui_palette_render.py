@@ -2,8 +2,8 @@
 
 from rich.console import Console
 
-from deerflow.tui.command_registry import build_registry
-from deerflow.tui.render import render_palette
+from sinopharm.tui.command_registry import build_registry
+from sinopharm.tui.render import render_palette
 
 
 def _text(renderable) -> str:

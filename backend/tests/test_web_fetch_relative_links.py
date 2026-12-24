@@ -7,8 +7,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from deerflow.community.browserless.browserless_client import BrowserlessFetchResult
-from deerflow.utils.readability import ReadabilityExtractor
+from sinopharm.community.browserless.browserless_client import BrowserlessFetchResult
+from sinopharm.utils.readability import ReadabilityExtractor
 
 PAGE_URL = "https://example.com/docs/current"
 
@@ -21,7 +21,7 @@ def _article(links: str, *, head: str = "") -> str:
 @pytest.mark.parametrize("provider", ["jina_ai", "browserless", "infoquest"])
 @pytest.mark.anyio
 async def test_web_fetch_resolves_relative_links_through_real_extraction(monkeypatch, provider):
-    module = importlib.import_module(f"deerflow.community.{provider}.tools")
+    module = importlib.import_module(f"sinopharm.community.{provider}.tools")
     html = _article('<a href="../next">Next</a> <a href="/reference">Reference</a>')
     monkeypatch.setattr(module, "get_app_config", lambda: SimpleNamespace(get_tool_config=lambda name: None))
     if provider == "jina_ai":
@@ -89,7 +89,7 @@ def test_extract_article_uses_first_document_base(base, expected):
 def test_python_extraction_fallback_preserves_article_text(monkeypatch):
     import subprocess
 
-    from deerflow.utils import readability
+    from sinopharm.utils import readability
 
     original = readability.simple_json_from_html_string
 
@@ -139,7 +139,7 @@ def test_document_base_skips_target_only_base():
 
 @pytest.mark.parametrize("destination", ["href=../next", "HREF='../next'", 'href="../next?x=1&amp;y=2"', 'href = "../next" href="/ignored"'])
 def test_rewriter_changes_only_destination_values(destination):
-    from deerflow.utils.readability import _resolve_html_urls
+    from sinopharm.utils.readability import _resolve_html_urls
 
     html = """<!-- <a href="/comment"> -->\n<script>const sample = "<a href=/script>";</script>\n""" + f"<p><b>Misnested <i>text</b> tail</i> <a {destination}>Next</a></p>"
     result = _resolve_html_urls(html, PAGE_URL)
@@ -152,7 +152,7 @@ def test_rewriter_changes_only_destination_values(destination):
 
 @pytest.mark.parametrize("tag", ["textarea", "title", "xmp", "iframe", "noembed", "noframes"])
 def test_rewriter_preserves_link_examples_in_text_elements(tag):
-    from deerflow.utils.readability import _resolve_html_urls
+    from sinopharm.utils.readability import _resolve_html_urls
 
     example = f'<{tag}><a href="/literal">Example</a></{tag}>'
     html = example + '<a href="../next">Next</a>'
@@ -161,14 +161,14 @@ def test_rewriter_preserves_link_examples_in_text_elements(tag):
 
 @pytest.mark.parametrize("attribute", ["href", 'href=""', "href=''", 'href href="/ignored"'])
 def test_empty_destination_uses_document_base(attribute):
-    from deerflow.utils.readability import _resolve_html_urls
+    from sinopharm.utils.readability import _resolve_html_urls
 
     html = f"<a {attribute}>Current</a>"
     assert f'href="{PAGE_URL}"' in _resolve_html_urls(html, PAGE_URL)
 
 
 def test_textarea_with_script_example_does_not_hide_following_links():
-    from deerflow.utils.readability import _resolve_html_urls
+    from sinopharm.utils.readability import _resolve_html_urls
 
     example = '<textarea><script><a href="/literal"></textarea>'
     html = example + '<a href="../next">Next</a>'
@@ -176,7 +176,7 @@ def test_textarea_with_script_example_does_not_hide_following_links():
 
 
 def test_pages_without_base_skip_html5_tree_construction(monkeypatch):
-    from deerflow.utils import readability
+    from sinopharm.utils import readability
 
     def unexpected_parse(*args, **kwargs):
         pytest.fail("A page without a base prefix must not build an HTML5 tree")
@@ -194,7 +194,7 @@ def test_pages_without_base_skip_html5_tree_construction(monkeypatch):
     ],
 )
 def test_base_precheck_retains_case_insensitive_tree_selection(head):
-    from deerflow.utils.readability import _resolve_html_urls
+    from sinopharm.utils.readability import _resolve_html_urls
 
     html = _article('<a href="next">Next</a>', head=head)
     assert '<a href="https://cdn.example.com/next">Next</a>' in _resolve_html_urls(html, PAGE_URL)
@@ -209,7 +209,7 @@ def test_base_precheck_retains_case_insensitive_tree_selection(head):
     ],
 )
 def test_base_precheck_false_positives_do_not_override_page_url(head):
-    from deerflow.utils.readability import _resolve_html_urls
+    from sinopharm.utils.readability import _resolve_html_urls
 
     html = _article('<a href="../next">Next</a>', head=head)
     assert '<a href="https://example.com/next">Next</a>' in _resolve_html_urls(html, PAGE_URL)
@@ -219,7 +219,7 @@ def test_falls_back_when_extraction_returns_unextracted_document(monkeypatch):
     """When Readability.js returns the raw document instead of the extracted
     article (e.g. on Windows), the resolved HTML's <body> content is used so
     that <a> destinations survive."""
-    import deerflow.utils.readability as R
+    import sinopharm.utils.readability as R
 
     monkeypatch.setattr(
         R,
@@ -240,7 +240,7 @@ def test_link_free_article_with_link_bearing_chrome_does_not_fall_back(monkeypat
     """A legitimately link-free article whose page chrome has links must NOT
     trigger the unextracted-document fallback — Readability correctly strips
     the chrome, and the article body genuinely has no links."""
-    import deerflow.utils.readability as R
+    import sinopharm.utils.readability as R
 
     prose = "Long enough prose for the readability extractor to retain this as content. "
     html = f'<html><head><title>Guide</title></head><body><nav><a href="/home">Home</a> <a href="/about">About</a></nav><article><p>{prose * 4}</p></article></body></html>'

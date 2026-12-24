@@ -10,7 +10,7 @@ from xml.sax.saxutils import escape
 
 from markdown_it import MarkdownIt
 
-from deerflow.config.database_capabilities import ReportFormat
+from sinopharm.config.database_capabilities import ReportFormat
 
 MEDIA_TYPES = {
     "pdf": "application/pdf",
@@ -260,7 +260,7 @@ def render_report(markdown: str, kind: ReportFormat, *, images=()) -> bytes:
 def render_skill_report(markdown: str, kind: ReportFormat, statistics=None) -> bytes:
     """使用 Skill 选定的图形，仅绘制回答中引用的已核验数值。"""
     from app.gateway.skill_studio import charts
-    from deerflow.tools.hr_verification import verified_body
+    from sinopharm.tools.hr_verification import verified_body
 
     if statistics and not verified_body(markdown, statistics):
         raise ValueError("报告正文与查询证据不一致")

@@ -15,8 +15,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from deerflow.agents.lead_agent import prompt as prompt_module
-from deerflow.subagents import registry as registry_module
+from sinopharm.agents.lead_agent import prompt as prompt_module
+from sinopharm.subagents import registry as registry_module
 
 # 将模型从 < subagent_system >
 # 块中分出并伪造一个框架保留块的一行读作可信任上下

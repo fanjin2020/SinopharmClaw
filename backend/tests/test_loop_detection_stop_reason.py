@@ -23,15 +23,15 @@ from unittest.mock import AsyncMock
 import pytest
 from langchain_core.messages import AIMessage
 
-from deerflow.runtime import RunContext, RunManager, RunStatus
-from deerflow.runtime.runs.worker import run_agent
+from sinopharm.runtime import RunContext, RunManager, RunStatus
+from sinopharm.runtime.runs.worker import run_agent
 
 
 @pytest.mark.asyncio
 async def test_worker_surfaces_stop_reason_from_loop_detection():
     """The worker persists ``stop_reason=loop_capped`` when the real
     LoopDetectionMiddleware triggers a hard stop during streaming."""
-    from deerflow.agents.middlewares.loop_detection_middleware import LoopDetectionMiddleware
+    from sinopharm.agents.middlewares.loop_detection_middleware import LoopDetectionMiddleware
 
     run_manager = RunManager()
     record = await run_manager.create("thread-1")
@@ -93,8 +93,8 @@ async def test_worker_surfaces_stop_reason_from_loop_detection():
 async def test_worker_surfaces_stop_reason_from_token_budget():
     """The worker persists ``stop_reason=token_capped`` when the real
     TokenBudgetMiddleware triggers a hard stop during streaming."""
-    from deerflow.agents.middlewares.token_budget_middleware import TokenBudgetMiddleware
-    from deerflow.config.token_budget_config import TokenBudgetConfig
+    from sinopharm.agents.middlewares.token_budget_middleware import TokenBudgetMiddleware
+    from sinopharm.config.token_budget_config import TokenBudgetConfig
 
     run_manager = RunManager()
     record = await run_manager.create("thread-1")
@@ -162,8 +162,8 @@ async def test_worker_surfaces_stop_reason_from_safety_finish_reason():
     SafetyFinishReasonMiddleware strips tool_calls on a safety termination."""
     from unittest.mock import MagicMock
 
-    from deerflow.agents.middlewares.safety_finish_reason_middleware import SafetyFinishReasonMiddleware
-    from deerflow.agents.middlewares.safety_termination_detectors import SafetyTermination
+    from sinopharm.agents.middlewares.safety_finish_reason_middleware import SafetyFinishReasonMiddleware
+    from sinopharm.agents.middlewares.safety_termination_detectors import SafetyTermination
 
     # 总是起火的探测器，模拟任何提供方安全信号。
     always_detector = MagicMock()
@@ -224,7 +224,7 @@ async def test_worker_surfaces_stop_reason_from_safety_finish_reason():
 async def test_worker_surfaces_stop_reason_from_model_length_finish_reason():
     """The worker persists ``stop_reason=model_length_capped`` when the
     provider caps a terminal assistant response with ``finish_reason=length``."""
-    from deerflow.agents.middlewares.model_length_finish_reason_middleware import ModelLengthFinishReasonMiddleware
+    from sinopharm.agents.middlewares.model_length_finish_reason_middleware import ModelLengthFinishReasonMiddleware
 
     mw = ModelLengthFinishReasonMiddleware()
     captured_runtime: list[Any] = [None]
@@ -277,7 +277,7 @@ async def test_worker_surfaces_stop_reason_from_model_length_finish_reason():
 async def test_worker_surfaces_stop_reason_from_subagent_limit():
     """The worker persists ``stop_reason=subagent_limit_capped`` when the
     real SubagentLimitMiddleware hits the total per-run cap."""
-    from deerflow.agents.middlewares.subagent_limit_middleware import SubagentLimitMiddleware
+    from sinopharm.agents.middlewares.subagent_limit_middleware import SubagentLimitMiddleware
 
     # max_total =1:第一代表团将顶盖用完。
     mw = SubagentLimitMiddleware(max_concurrent=3, max_total=1)

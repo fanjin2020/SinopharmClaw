@@ -16,8 +16,8 @@ deferred to a separate proposal and PR.
 
 | Concern | Owner |
 | --- | --- |
-| Catalog and localized metadata | `backend/packages/harness/deerflow/capabilities/builtin.json` |
-| Validated manifest schema | `deerflow.capabilities.catalog.PluginManifest` |
+| Catalog and localized metadata | `backend/packages/harness/sinopharm/capabilities/builtin.json` |
+| Validated manifest schema | `sinopharm.capabilities.catalog.PluginManifest` |
 | Installation/status adapters | `backend/app/gateway/capabilities.py` |
 | Catalog and safe discovery HTTP API | `backend/app/gateway/routers/capabilities.py` |
 | Personal MCP settings, secrets, enable/delete | `/api/mcp/personal/config` and `.deer-flow/users/<user_id>/integrations/mcp.json` |
@@ -67,11 +67,11 @@ Edit, toggle and delete personal entries using the existing MCP controls.
 An Agent selects these connections through **Plugins and skills**, just like
 other MCP servers. New tool selection applies on the next run.
 
-`deerflow.capabilities.business` implements fixed HTTPS provider endpoints,
+`sinopharm.capabilities.business` implements fixed HTTPS provider endpoints,
 bounded responses and timeouts, no redirect following or automatic write retries,
 and validates the robot's `errcode` even on HTTP 200. Errors omit provider bodies
 and credential-bearing URLs. Tool schemas never include credentials. An exact
-`sys.executable -I -m deerflow.capabilities.business <provider>` launcher with
+`sys.executable -I -m sinopharm.capabilities.business <provider>` launcher with
 only the provider's known credential environment keys is accepted by the MCP
 API; arbitrary interpreter paths/modules/flags/environment remain rejected.
 The isolated interpreter ignores the working directory and Python environment

@@ -13,10 +13,10 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import create_async_engine
 
-import deerflow.persistence.models  # noqa: F401  -- registers ORM models
-from deerflow.persistence.base import Base
-from deerflow.persistence.bootstrap import bootstrap_schema
-from deerflow.persistence.engine import close_engine, init_engine
+import sinopharm.persistence.models  # noqa: F401  -- registers ORM models
+from sinopharm.persistence.base import Base
+from sinopharm.persistence.bootstrap import bootstrap_schema
+from sinopharm.persistence.engine import close_engine, init_engine
 
 pytestmark = pytest.mark.asyncio
 

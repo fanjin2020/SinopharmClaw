@@ -31,7 +31,7 @@ def normalize_sync_pg_url(url: str) -> str:
 
 def run_alembic_upgrade(pg_url: str) -> None:
     backend_dir = Path(__file__).resolve().parent.parent
-    alembic_ini = backend_dir / "packages/harness/deerflow/persistence/migrations/alembic.ini"
+    alembic_ini = backend_dir / "packages/harness/sinopharm/persistence/migrations/alembic.ini"
     env = os.environ.copy()
     env["DEER_FLOW_DATABASE_BACKEND"] = "postgres"
     env["DEER_FLOW_DATABASE_POSTGRES_URL"] = pg_url

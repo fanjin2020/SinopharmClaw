@@ -1,7 +1,7 @@
 """Real checkpointers and run-shaped checkpoint writers for thread-listing tests.
 
 Each saver kind takes a different path through
-``deerflow.runtime.checkpointer.thread_spans``: ``memory`` walks ``list(None)``
+``sinopharm.runtime.checkpointer.thread_spans``: ``memory`` walks ``list(None)``
 (one thread at a time), ``sqlite`` and ``postgres`` query the primary-key
 index, and ``cached-sqlite`` must unwrap the delta-history cache first.
 ``postgres`` runs only with ``DEERFLOW_TEST_POSTGRES_URL`` (or
@@ -38,8 +38,8 @@ def make_saver(kind: str) -> Iterator[Any]:
         try:
             saver = SqliteSaver(conn)
             if kind == "cached-sqlite":
-                from deerflow.runtime.checkpoint_cache.memory import MemoryCheckpointHistoryCache
-                from deerflow.runtime.checkpointer.cached_saver import CachedHistorySaver
+                from sinopharm.runtime.checkpoint_cache.memory import MemoryCheckpointHistoryCache
+                from sinopharm.runtime.checkpointer.cached_saver import CachedHistorySaver
 
                 saver = CachedHistorySaver(saver, MemoryCheckpointHistoryCache(128), key_prefix="thread-list-test")
             yield saver

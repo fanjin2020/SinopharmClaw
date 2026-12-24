@@ -12,7 +12,7 @@ from app.gateway.applications.contracts import EXTERNAL_DATABASES, business_sche
 from app.gateway.applications.targets import check_target
 from app.gateway.data_sources import database
 from app.gateway.data_sources.query import PERSONNEL_FIELD_LABELS
-from deerflow.config.credentials_key import get_credentials_cipher
+from sinopharm.config.credentials_key import get_credentials_cipher
 
 # 系统库包含登录和密钥等内部表，只开放已有的业务对象。外部连接使用管理员列出的表和视图。
 SYSTEM_TABLES = {"organization_units", "personnel_records", "payroll_records"}

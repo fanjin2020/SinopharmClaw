@@ -115,12 +115,12 @@ class Transport:
 
 
 async def run_one(case, arm, repetition, output, config, provider):
-    from deerflow.config.app_config import AppConfig
-    from deerflow.extensions.registry import ExtensionRegistry
-    from deerflow.subagents.config import SubagentConfig
-    from deerflow.subagents.context_snapshot import ParentContextSnapshot
-    from deerflow.subagents.executor import SubagentExecutor
-    from deerflow.tools.builtins.task_tool import task_tool
+    from sinopharm.config.app_config import AppConfig
+    from sinopharm.extensions.registry import ExtensionRegistry
+    from sinopharm.subagents.config import SubagentConfig
+    from sinopharm.subagents.context_snapshot import ParentContextSnapshot
+    from sinopharm.subagents.executor import SubagentExecutor
+    from sinopharm.tools.builtins.task_tool import task_tool
 
     job_id = f"{case.name}__{repetition}__{arm}"
     directory = output / job_id
@@ -177,7 +177,7 @@ async def run_one(case, arm, repetition, output, config, provider):
         app_config = AppConfig.model_validate(
             {
                 "models": [{"name": "eval", "use": "langchain_openai:ChatOpenAI", "model": provider[2], "context_window": config["context_window"]}],
-                "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+                "sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"},
                 "authorization": {"enabled": False},
                 "skills": {"deferred_discovery": False},
                 "tool_search": {"enabled": False},
@@ -259,9 +259,9 @@ async def run_live(args):
     random.Random(config["order_seed"]).shuffle(jobs)
     source_paths = list(ROOT.glob("*.py")) + [
         args.config.resolve(),
-        REPO / "backend/packages/harness/deerflow/subagents/context_snapshot.py",
-        REPO / "backend/packages/harness/deerflow/subagents/executor.py",
-        REPO / "backend/packages/harness/deerflow/tools/builtins/task_tool.py",
+        REPO / "backend/packages/harness/sinopharm/subagents/context_snapshot.py",
+        REPO / "backend/packages/harness/sinopharm/subagents/executor.py",
+        REPO / "backend/packages/harness/sinopharm/tools/builtins/task_tool.py",
     ]
     metadata = {
         "config": config,
@@ -273,7 +273,7 @@ async def run_live(args):
         "git_revision": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip(),
         "git_dirty": bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=REPO, text=True)),
         "sha256": {str(path.relative_to(REPO)) if path.is_relative_to(REPO) else "external-config": hashlib.sha256(path.read_bytes()).hexdigest() for path in source_paths},
-        "versions": {name: importlib.metadata.version(name) for name in ("deerflow-harness", "langchain", "langgraph", "langchain-openai", "httpx")},
+        "versions": {name: importlib.metadata.version(name) for name in ("sinopharm-harness", "langchain", "langgraph", "langchain-openai", "httpx")},
         "jobs": [f"{case.name}__{rep}__{arm}" for case, arm, rep in jobs],
     }
     (output / "run.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
@@ -281,7 +281,7 @@ async def run_live(args):
     logging.getLogger("httpcore").setLevel(logging.WARNING)
     env = {"DEER_FLOW_HOME": str(output / "runtime"), "LANGCHAIN_TRACING_V2": "false", "LANGSMITH_TRACING": "false"}
     with patch.dict(os.environ, env):
-        import deerflow.subagents.executor as executor_module
+        import sinopharm.subagents.executor as executor_module
 
         # 范围仪器化，用于此独立运行，并在之后恢复。
         with patch.object(executor_module, "create_chat_model", side_effect=lambda *a, **kw: CURRENT_MODEL.get()), patch.object(executor_module, "build_tracing_callbacks", return_value=[]):

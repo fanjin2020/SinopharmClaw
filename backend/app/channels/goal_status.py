@@ -17,8 +17,8 @@ import math
 from collections.abc import Mapping
 
 from app.scheduler.notification_text import goal_reason_text
-from deerflow.persistence.scheduled_task_runs.finalization import CHECK_FAILURE_CODES
-from deerflow.runtime.goal import is_active_goal
+from sinopharm.persistence.scheduled_task_runs.finalization import CHECK_FAILURE_CODES
+from sinopharm.runtime.goal import is_active_goal
 
 _TEXT: dict[str, dict[str, str]] = {
     "en-US": {
@@ -59,7 +59,7 @@ _TEXT: dict[str, dict[str, str]] = {
     },
 }
 
-# 站起，用户或外面的东西 DeerFlow,接下来(网络栏的筹码).
+# 站起，用户或外面的东西 Sinopharm,接下来(网络栏的筹码).
 _WAITING_KEYS = {"needs_user_input": "waiting_for_you", "external_wait": "waiting"}
 
 

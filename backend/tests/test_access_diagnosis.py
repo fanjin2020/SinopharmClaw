@@ -19,13 +19,13 @@ from app.gateway.organization import access_diagnosis
 from app.gateway.routers import management
 from app.gateway.skill_studio import delivery, release, workflow
 from app.gateway.skill_studio.contracts import Apply, Case, Decision, Trial
-from deerflow.persistence.agents.model import AgentRow
-from deerflow.persistence.applications import app_agents, app_users
-from deerflow.persistence.governance import audit_events, fields
-from deerflow.persistence.intelligence import joint_rules
-from deerflow.persistence.organization.business import employee_accounts, user_business_roles
-from deerflow.persistence.user.model import UserRow
-from deerflow.tools.hr_database import MetricRequest
+from sinopharm.persistence.agents.model import AgentRow
+from sinopharm.persistence.applications import app_agents, app_users
+from sinopharm.persistence.governance import audit_events, fields
+from sinopharm.persistence.intelligence import joint_rules
+from sinopharm.persistence.organization.business import employee_accounts, user_business_roles
+from sinopharm.persistence.user.model import UserRow
+from sinopharm.tools.hr_database import MetricRequest
 
 hr_data = apps.hr_data
 

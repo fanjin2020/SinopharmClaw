@@ -22,7 +22,7 @@ import pytest
 
 from app.channels import manager as mgr
 from app.channels.message_bus import InboundMessage
-from deerflow.uploads.manager import get_uploads_dir
+from sinopharm.uploads.manager import get_uploads_dir
 
 pytestmark = pytest.mark.asyncio
 
@@ -30,7 +30,7 @@ pytestmark = pytest.mark.asyncio
 async def test_ingest_inbound_files_does_not_block_event_loop(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
     # 重建缓存路径，确保本次上传写到测试的临时目录。
-    import deerflow.config.paths as paths_mod
+    import sinopharm.config.paths as paths_mod
 
     monkeypatch.setattr(paths_mod, "_paths", None)
 

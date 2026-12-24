@@ -65,7 +65,7 @@ graph TB
 
 - `request.state.user`
 - `request.state.auth`
-- `deerflow.runtime.user_context` 的 `ContextVar`
+- `sinopharm.runtime.user_context` 的 `ContextVar`
 
 `ContextVar` 是这里的核心边界。上层 Gateway 负责写入身份，下层 persistence / file path 只读取结构化的当前用户，不反向依赖 `app.gateway.auth` 具体类型。
 
@@ -460,16 +460,16 @@ thread 归属读取 Gateway 所配置数据库（`config.yaml` 的 `database`）
 | `app/gateway/auth/oidc_state.py` | OIDC state 管理：signed cookie 存储 state/nonce/code_verifier |
 | `app/gateway/auth/user_provisioning.py` | OIDC 用户自动创建、email linking、domain 限制 |
 | `app/gateway/auth/models.py` | 用户数据模型（含 `oauth_provider` / `oauth_id`） |
-| `packages/harness/deerflow/config/auth_config.py` | OIDC 配置模型（OIDCProviderConfig / OIDCAuthConfig） |
+| `packages/harness/sinopharm/config/auth_config.py` | OIDC 配置模型（OIDCProviderConfig / OIDCAuthConfig） |
 | `app/gateway/auth/reset_admin.py` | 密码 reset CLI |
 | `app/gateway/auth/credential_file.py` | 0600 凭据文件写入 |
 | `app/gateway/authz.py` | 路由权限与 owner check |
-| `deerflow/runtime/user_context.py` | 当前用户 ContextVar 与 `AUTO` sentinel |
-| `deerflow/persistence/thread_meta/` | thread metadata owner filter |
-| `deerflow/config/paths.py` | per-user filesystem layout |
-| `deerflow/agents/middlewares/thread_data_middleware.py` | run 时解析用户线程目录 |
-| `deerflow/agents/memory/storage.py` | per-user memory storage |
-| `deerflow/config/agents_config.py` | per-user custom agents |
+| `sinopharm/runtime/user_context.py` | 当前用户 ContextVar 与 `AUTO` sentinel |
+| `sinopharm/persistence/thread_meta/` | thread metadata owner filter |
+| `sinopharm/config/paths.py` | per-user filesystem layout |
+| `sinopharm/agents/middlewares/thread_data_middleware.py` | run 时解析用户线程目录 |
+| `sinopharm/agents/memory/storage.py` | per-user memory storage |
+| `sinopharm/config/agents_config.py` | per-user custom agents |
 | `app/channels/manager.py` | IM channel 内部认证调用与 owner header |
 | `app/gateway/internal_auth.py` | Internal Auth header 常量、token 校验、合成用户 |
 | `scripts/migrate_user_isolation.py` | legacy 数据迁移到 per-user layout |

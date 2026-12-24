@@ -10,14 +10,14 @@ from sqlalchemy import and_, delete, insert, or_, select
 
 from app.gateway.organization.controls import advance, audit, versions_for
 from app.gateway.organization.role_policy import account_apps, role_directory
-from deerflow.persistence.organization.access import active_department
-from deerflow.persistence.organization.access import organization_user_grants as grants
-from deerflow.persistence.organization.business import business_roles as roles
-from deerflow.persistence.organization.business import employee_accounts as bindings
-from deerflow.persistence.organization.business import user_business_roles as links
-from deerflow.persistence.organization.model import OrganizationUnitRow as Unit
-from deerflow.persistence.organization.personnel import personnel_records as people
-from deerflow.persistence.user.model import UserRow
+from sinopharm.persistence.organization.access import active_department
+from sinopharm.persistence.organization.access import organization_user_grants as grants
+from sinopharm.persistence.organization.business import business_roles as roles
+from sinopharm.persistence.organization.business import employee_accounts as bindings
+from sinopharm.persistence.organization.business import user_business_roles as links
+from sinopharm.persistence.organization.model import OrganizationUnitRow as Unit
+from sinopharm.persistence.organization.personnel import personnel_records as people
+from sinopharm.persistence.user.model import UserRow
 
 
 class EmployeeAssignment(BaseModel):
@@ -93,7 +93,7 @@ async def bind_employee(session, user_id: str, assignment: EmployeeAssignment, *
         row = await session.get(UserRow, uid, with_for_update=True)
         row.token_version += 1
     if moved:
-        from deerflow.persistence.agents.access_model import agent_account_grants
+        from sinopharm.persistence.agents.access_model import agent_account_grants
 
         await session.execute(delete(agent_account_grants).where(agent_account_grants.c.user_id == uid))
 
@@ -182,8 +182,8 @@ async def directory(session, *, managed=None, tree=None):
 
 async def remove_account(session, uid: str):
     """仅删除已停用的本地普通账号，业务员工、工资和组织始终保留。"""
-    from deerflow.persistence.agents.access_model import agent_account_grants
-    from deerflow.persistence.agents.model import AgentRow
+    from sinopharm.persistence.agents.access_model import agent_account_grants
+    from sinopharm.persistence.agents.model import AgentRow
 
     row = await session.get(UserRow, uid, with_for_update=True)
     if not row or row.system_role == "admin" or not row.disabled or row.oauth_provider:

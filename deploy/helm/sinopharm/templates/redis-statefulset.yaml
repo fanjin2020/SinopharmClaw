@@ -1,0 +1,121 @@
+{{- if .Values.redis.enabled -}}
+{{- $password := .Values.redis.auth.password -}}
+{{- /* 一个用户管理的秘密胜出 `redis.auth.password` (见
+       values.yaml ),它是否携带 `redis-password`,只有运行时才知道。 */ -}}
+{{- $userSecret := include "sinopharm.redisUserSecret" . -}}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "sinopharm.redisFullname" . }}
+  namespace: {{ include "sinopharm.namespace" . }}
+  labels:
+    {{- include "sinopharm.labels" . | nindent 4 }}
+    app.kubernetes.io/component: redis
+spec:
+  serviceName: {{ include "sinopharm.redisFullname" . }}
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "sinopharm.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: redis
+  template:
+    metadata:
+      labels:
+        {{- include "sinopharm.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: redis
+    spec:
+      {{- include "sinopharm.imagePullSecrets" . | nindent 6 }}
+      securityContext:
+        # Non-root: redis:7-alpine ships a `redis` user (uid 999). The official
+        # entrypoint detects non-root and skips the gosu dance. fsGroup 999
+        # makes the data PVC group-writable.
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: redis
+          image: {{ if .Values.production.enabled }}{{ include "sc.image" (dict "root" . "name" "redis") | quote }}{{ else }}"{{ .Values.redis.image.repository }}:{{ .Values.redis.image.tag }}"{{ end }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: tcp-redis
+              containerPort: 6379
+          {{- if $userSecret }}
+          # AUTH password is read from the operator-managed Secret at runtime so
+          # it never appears in the pod spec. The key is optional there: a
+          # Secret carrying only `redis-url` keeps the bundled server
+          # unauthenticated, which is what the chart's Secret contract allows.
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "sinopharm.redisUrlSecret" . }}
+                  key: redis-password
+                  optional: true
+          {{- else if $password }}
+          # AUTH password is read at runtime so it never appears in the pod spec
+          # args. `redis-server --requirepass` + `redis-cli -a` both read it
+          # from this env.
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "sinopharm.redisUrlSecret" . }}
+                  key: redis-password
+          {{- end }}
+          command: ["sh", "-c"]
+          args:
+            - {{ include "sinopharm.redisServerArgs" . | quote }}
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - {{ include "sinopharm.redisPingCommand" . | quote }}
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - {{ include "sinopharm.redisPingCommand" . | quote }}
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          {{- with .Values.redis.primary.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      {{- if not .Values.redis.primary.persistence.enabled }}
+      # emptyDir fallback (testing only — data is lost on pod restart).
+      volumes:
+        - name: data
+          emptyDir: {}
+      {{- end }}
+  {{- if .Values.redis.primary.persistence.enabled }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          {{- include "sinopharm.labels" . | nindent 10 }}
+          app.kubernetes.io/component: redis
+      spec:
+        accessModes:
+          - {{ .Values.redis.primary.persistence.accessMode | quote }}
+        resources:
+          requests:
+            storage: {{ .Values.redis.primary.persistence.size | quote }}
+        {{- with .Values.redis.primary.persistence.storageClass }}
+        storageClassName: {{ . | quote }}
+        {{- end }}
+  {{- end }}
+{{- end -}}

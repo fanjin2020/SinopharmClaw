@@ -21,15 +21,15 @@ from sqlalchemy.schema import CreateSchema, DropSchema
 from support.run_schema import SNAPSHOT_TABLES
 
 from app.scheduler.service import ScheduledTaskService
-from deerflow.persistence.base import Base
-from deerflow.persistence.run import RunRepository
-from deerflow.persistence.run.model import RunChangeClockRow, RunRow
-from deerflow.persistence.scheduled_task_runs import ScheduledTaskRunRepository
-from deerflow.persistence.scheduled_task_runs.model import ScheduledTaskRunRow
-from deerflow.persistence.scheduled_tasks import ScheduledTaskRepository
-from deerflow.persistence.scheduled_tasks.model import ScheduledTaskRow
-from deerflow.runtime.runs.manager import RunRecord
-from deerflow.runtime.runs.schemas import DisconnectMode, RunStatus
+from sinopharm.persistence.base import Base
+from sinopharm.persistence.run import RunRepository
+from sinopharm.persistence.run.model import RunChangeClockRow, RunRow
+from sinopharm.persistence.scheduled_task_runs import ScheduledTaskRunRepository
+from sinopharm.persistence.scheduled_task_runs.model import ScheduledTaskRunRow
+from sinopharm.persistence.scheduled_tasks import ScheduledTaskRepository
+from sinopharm.persistence.scheduled_tasks.model import ScheduledTaskRow
+from sinopharm.runtime.runs.manager import RunRecord
+from sinopharm.runtime.runs.schemas import DisconnectMode, RunStatus
 
 pytestmark = pytest.mark.asyncio
 

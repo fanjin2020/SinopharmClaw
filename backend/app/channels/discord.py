@@ -28,7 +28,7 @@ from app.channels.message_bus import (
     OutboundMessage,
     ResolvedAttachment,
 )
-from deerflow.utils.file_io import await_drained
+from sinopharm.utils.file_io import await_drained
 
 logger = logging.getLogger(__name__)
 
@@ -132,7 +132,7 @@ class DiscordChannel(Channel):
         self._allowed_channels: frozenset[str] = _parse_allowed_channels(config.get("allowed_channels"))
 
         # 会话跟踪: channel_id - > Discord thread_id (在记忆中，坚持到 JSON.
-        # 使用一个专用 JSON 文件，位于通道商店状态相邻，与 ChannelStore 本身相分离，它将 IM 对话图 DeerFlow 会话ID相通。
+        # 使用一个专用 JSON 文件，位于通道商店状态相邻，与 ChannelStore 本身相分离，它将 IM 对话图 Sinopharm 会话ID相通。
         self._active_threads: dict[str, str] = {}
         # Dedupe 对尚未承诺使用总线的信息的索赔， 由
         # Discord 消息 id 记录。 每个信息都解决一次:
@@ -1236,7 +1236,7 @@ class DiscordChannel(Channel):
                 )
                 return None
 
-            thread_name = f"deerflow-{message.author.display_name}-{message.id}"[:100]
+            thread_name = f"sinopharm-{message.author.display_name}-{message.id}"[:100]
             return await message.create_thread(name=thread_name)
         except self._discord_module.errors.HTTPException as exc:
             if exc.code == 50024:

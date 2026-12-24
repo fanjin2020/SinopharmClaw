@@ -43,8 +43,8 @@ async def test_breakdown_rejects_unavailable_company_and_unreviewed_field(monkey
 async def test_published_company_category_and_canonical_department(hr_data):
     from app.gateway.applications import service
     from app.gateway.applications.contracts import Application, Knowledge, Source
-    from deerflow.persistence.governance import fields
-    from deerflow.persistence.organization.model import OrganizationUnitRow as Unit
+    from sinopharm.persistence.governance import fields
+    from sinopharm.persistence.organization.model import OrganizationUnitRow as Unit
 
     users, depts, sf = await fixtures.setup(hr_data)
     owner = users["admin"]

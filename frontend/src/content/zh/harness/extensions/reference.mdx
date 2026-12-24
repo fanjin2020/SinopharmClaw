@@ -1,16 +1,16 @@
 ---
 title: 参考
-description: deerflow-extension-api 0.2.4 中的每一个公开名称，按主题分组，附签名、字段和默认值。另含兼容性规则和契约的版本历史。
+description: sinopharm-extension-api 0.2.4 中的每一个公开名称，按主题分组，附签名、字段和默认值。另含兼容性规则和契约的版本历史。
 ---
 
 import { Callout } from "nextra/components";
 
 # 参考
 
-本页列出契约版本 **0.2.4** 中 `deerflow_extension_api.__all__` 的每一个名称。请从包根导入：
+本页列出契约版本 **0.2.4** 中 `sinopharm_extension_api.__all__` 的每一个名称。请从包根导入：
 
 ```python
-from deerflow_extension_api import ExtensionRegistry, MiddlewarePlacement, Placement
+from sinopharm_extension_api import ExtensionRegistry, MiddlewarePlacement, Placement
 ```
 
 这个包没有任何依赖，也从不导入 SinopharmClaw。下文写成 `Any` 的类型（例如中间件或路由器）由宿主在运行时校验，而不是由契约校验。
@@ -27,7 +27,7 @@ ExtensionInstall = Callable[[ExtensionRegistry, Mapping[str, Any]], None]
 
 ### `extension(*, api, name=None)`
 
-装饰器，为 install 函数标记编写时所用的契约版本（`__deerflow_api__`）和一个可选名称（`__deerflow_name__`）。可选；见[兼容性规则](#兼容性规则)。
+装饰器，为 install 函数标记编写时所用的契约版本（`__sinopharm_api__`）和一个可选名称（`__sinopharm_name__`）。可选；见[兼容性规则](#兼容性规则)。
 
 ```python
 @extension(api="0.2.0", name="hello")
@@ -127,7 +127,7 @@ class MiddlewareContributor(Protocol):
 
 ### `EXTENSION_TASK_STORE_KEY`
 
-`"__deerflow_extension_task_store"`。`task_store_from_runtime()` 背后由宿主拥有的 runtime context 键。只通过该辅助函数读取，永远不要写入。
+`"__sinopharm_extension_task_store"`。`task_store_from_runtime()` 背后由宿主拥有的 runtime context 键。只通过该辅助函数读取，永远不要写入。
 
 ## 任务生命周期
 
@@ -512,7 +512,7 @@ class ReleasePolicyProvider(Protocol):
   - 1.0 之后：major 相同，且宿主版本不低于声明版本。
 
   不是点分数字字符串的标记会被拒绝。没有标记的 install 函数不做检查。
-- **包元数据**是主要机制：声明 `deerflow-extension-api>=0.2,<0.3`，让依赖解析器在任何东西加载之前就拒绝不匹配的宿主。标记用来覆盖绕过依赖解析的安装方式。
+- **包元数据**是主要机制：声明 `sinopharm-extension-api>=0.2,<0.3`，让依赖解析器在任何东西加载之前就拒绝不匹配的宿主。标记用来覆盖绕过依赖解析的安装方式。
 - **自己声明框架依赖。** 契约不依赖任何东西。导入 LangChain、LangGraph 或 FastAPI 的扩展需要自己声明它们。
 
 ## 版本历史

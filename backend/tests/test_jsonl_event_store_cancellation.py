@@ -7,7 +7,7 @@ import threading
 
 import pytest
 
-from deerflow.runtime.events.store.jsonl import JsonlRunEventStore
+from sinopharm.runtime.events.store.jsonl import JsonlRunEventStore
 
 
 def _event(run_id="r1", content="message"):

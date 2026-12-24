@@ -17,20 +17,20 @@ import sys
 
 import pytest
 
-from deerflow.runtime.runs.worker import _SubagentEventBuffer
+from sinopharm.runtime.runs.worker import _SubagentEventBuffer
 
 
 def test_worker_imports_first_without_circular_import():
     """Gateway startup imports worker early; importing it first must not trigger
-    a circular import through deerflow.subagents (regression for the #3779 fix).
+    a circular import through sinopharm.subagents (regression for the #3779 fix).
 
     pytest preloads many modules, so the cycle only reproduces when worker is the
-    first deerflow import — hence a clean subprocess.
+    first sinopharm import — hence a clean subprocess.
     """
     repo_backend = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     env = {**os.environ, "PYTHONPATH": repo_backend}
     result = subprocess.run(
-        [sys.executable, "-c", "import deerflow.runtime.runs.worker"],
+        [sys.executable, "-c", "import sinopharm.runtime.runs.worker"],
         capture_output=True,
         text=True,
         env=env,
@@ -204,7 +204,7 @@ async def test_roundtrip_step_is_listable_but_not_in_message_feed():
     # 端到端对正的内存店:一串坚持子智能体步骤可取回通过 list_events
     # (fetch-on-expansed),但从未被漏入会话消息
     # 活塞 list_messages,该消息活塞过滤出分类为:"消息".
-    from deerflow.runtime.events.store.memory import MemoryRunEventStore
+    from sinopharm.runtime.events.store.memory import MemoryRunEventStore
 
     store = MemoryRunEventStore()
     buffer = _SubagentEventBuffer(store, "thread_1", "run_1")

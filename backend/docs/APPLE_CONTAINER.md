@@ -83,7 +83,7 @@ docker stop <id>     # 应付--rm的自动搬走
 
 ### Implementation Details
 
-The implementation is in `backend/packages/harness/deerflow/community/aio_sandbox/local_backend.py`:
+The implementation is in `backend/packages/harness/sinopharm/community/aio_sandbox/local_backend.py`:
 
 - `_detect_runtime()`: Detects available runtime at startup
 - `_start_container()`: Uses detected runtime, skips Docker-specific options for Apple Container
@@ -96,14 +96,14 @@ No configuration changes are needed! The system works automatically.
 However, you can verify the runtime in use by checking the logs:
 
 ```
-INFO:deerflow.community.aio_sandbox.local_backend:Detected Apple Container: container version 0.1.0
-INFO:deerflow.community.aio_sandbox.local_backend:Starting container using container: ...
+INFO:sinopharm.community.aio_sandbox.local_backend:Detected Apple Container: container version 0.1.0
+INFO:sinopharm.community.aio_sandbox.local_backend:Starting container using container: ...
 ```
 
 Or for Docker:
 ```
-INFO:deerflow.community.aio_sandbox.local_backend:Apple Container not available, falling back to Docker
-INFO:deerflow.community.aio_sandbox.local_backend:Starting container using docker: ...
+INFO:sinopharm.community.aio_sandbox.local_backend:Apple Container not available, falling back to Docker
+INFO:sinopharm.community.aio_sandbox.local_backend:Starting container using docker: ...
 ```
 
 ## Container Images
@@ -112,7 +112,7 @@ Both runtimes use OCI-compatible images. The default image works with both:
 
 ```yaml
 sandbox:
-  use: deerflow.community.aio_sandbox:AioSandboxProvider
+  use: sinopharm.community.aio_sandbox:AioSandboxProvider
   image: enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest  # 默认图像
 ```
 

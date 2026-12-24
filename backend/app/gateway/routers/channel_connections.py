@@ -22,11 +22,11 @@ from app.channels.runtime_config_store import (
 from app.channels.wechat_qr_login import QRLoginError, WechatQRLogin
 from app.gateway.deps import require_admin_user
 from app.gateway.persistent_writes import run_drained_write
-from deerflow.config.channel_connections_config import ChannelConnectionsConfig
-from deerflow.config.deployment_config import multi_instance_declaration
-from deerflow.persistence.channel_connections import ChannelConnectionRepository
-from deerflow.persistence.engine import get_session_factory
-from deerflow.utils.file_io import await_drained
+from sinopharm.config.channel_connections_config import ChannelConnectionsConfig
+from sinopharm.config.deployment_config import multi_instance_declaration
+from sinopharm.persistence.channel_connections import ChannelConnectionRepository
+from sinopharm.persistence.engine import get_session_factory
+from sinopharm.utils.file_io import await_drained
 
 router = APIRouter(prefix="/api/channels", tags=["channel-connections"])
 logger = logging.getLogger(__name__)
@@ -178,7 +178,7 @@ def _get_user_id(request: Request) -> str:
 
 
 def _get_app_config():
-    from deerflow.config.app_config import get_app_config
+    from sinopharm.config.app_config import get_app_config
 
     return get_app_config()
 

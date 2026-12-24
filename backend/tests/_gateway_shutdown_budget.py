@@ -12,7 +12,7 @@ grace-period tests instead of silently outgrowing the deployments.
 from __future__ import annotations
 
 from app.gateway.deps import _RUN_DRAIN_TIMEOUT_SECONDS
-from deerflow.config.memory_config import MemoryConfig
+from sinopharm.config.memory_config import MemoryConfig
 
 #: 拆卸步骤 ``app.gateway.app.lifespan``, 每人在
 # 进行前要等待: ``_SHUTDOWN_HOOK_TIMEOUT_SECONDS``。

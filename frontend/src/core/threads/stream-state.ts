@@ -99,7 +99,7 @@ function mergeToolArtifacts(
 /**
  * 将 a LangGraph `updates` 帧被倒入聊天
  * UI 所渲染的状态域。 更新按节点名称和载减输入来分组，不完全
- * 的状态快照，因此这些域必须反射 `deerflow.agents.thread_state`
+ * 的状态快照，因此这些域必须反射 `sinopharm.agents.thread_state`
  * 中被简化的被分配到浅薄的状态域。
  *
  * 故意排除 `messages`. SDK 的

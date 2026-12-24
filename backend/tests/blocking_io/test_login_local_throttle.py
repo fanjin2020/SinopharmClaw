@@ -32,12 +32,12 @@ from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async
 from starlette.requests import Request
 
 # 预先导入，所以路由器的懒惰导入在门下被缓存出"无".
-import deerflow.persistence.models  # noqa: F401
+import sinopharm.persistence.models  # noqa: F401
 from app.gateway.auth import login_throttle
 from app.gateway.routers import auth as auth_router
-from deerflow.config.auth_config import LocalAuthConfig
-from deerflow.persistence.base import Base
-from deerflow.persistence.login_throttle import LoginThrottleRow, LoginThrottleStore, MemoryLoginThrottleStore, SqlLoginThrottleStore
+from sinopharm.config.auth_config import LocalAuthConfig
+from sinopharm.persistence.base import Base
+from sinopharm.persistence.login_throttle import LoginThrottleRow, LoginThrottleStore, MemoryLoginThrottleStore, SqlLoginThrottleStore
 
 pytestmark = pytest.mark.asyncio
 

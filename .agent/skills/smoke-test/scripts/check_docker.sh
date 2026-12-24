@@ -56,7 +56,7 @@ if [ -n "$port_2026_usage" ]; then
 
         process_command="$(ps -p "$pid" -o command= 2>/dev/null || true)"
         case "$process_command" in
-            *[Dd]eer[Ff]low*|*[Dd]eerflow*|*[Nn]ginx*deerflow*|*deerflow/*[Nn]ginx*)
+            *[Dd]eer[Ff]low*|*[Dd]eerflow*|*[Nn]ginx*sinopharm*|*sinopharm/*[Nn]ginx*)
                 deerflow_process_found=1
                 ;;
         esac
@@ -65,9 +65,9 @@ $(printf '%s\n' "$port_2026_usage" | awk 'NR > 1 {print $2}')
 EOF
 
     if [ "$deerflow_process_found" -eq 1 ]; then
-        echo "✓ Port 2026 is occupied by DeerFlow"
+        echo "✓ Port 2026 is occupied by Sinopharm"
     else
-        echo "✗ Port 2026 must be free before starting DeerFlow"
+        echo "✗ Port 2026 must be free before starting Sinopharm"
         exit 1
     fi
 else

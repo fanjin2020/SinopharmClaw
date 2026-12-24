@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from deerflow.runtime.events.store.db import DbRunEventStore
+from sinopharm.runtime.events.store.db import DbRunEventStore
 
 
 class _PausedDeleteSession:

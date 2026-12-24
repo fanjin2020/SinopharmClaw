@@ -22,9 +22,9 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import create_async_engine
 
-import deerflow.persistence.models  # noqa: F401
-from deerflow.persistence import bootstrap as bootstrap_mod
-from deerflow.persistence.bootstrap import _get_head_revision, bootstrap_schema
+import sinopharm.persistence.models  # noqa: F401
+from sinopharm.persistence import bootstrap as bootstrap_mod
+from sinopharm.persistence.bootstrap import _get_head_revision, bootstrap_schema
 
 pytestmark = pytest.mark.asyncio
 

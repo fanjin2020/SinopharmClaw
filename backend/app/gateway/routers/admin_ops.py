@@ -78,12 +78,17 @@ def _read_backup_status() -> dict:
     candidates = []
     if env_path := os.getenv("SC_BACKUP_STATUS_PATH"):
         candidates.append(Path(env_path))
+    if backup_dir := os.getenv("SC_BACKUP_DIR"):
+        candidates.append(Path(backup_dir) / "latest_backup.json")
     if home := os.getenv("SINOPHARM_HOME"):
         candidates.append(Path(home) / "backups" / "latest_backup.json")
-    candidates.append(Path("/home/research/apps/deerflow-hr/backups/latest_backup.json"))
+    backup_dir = Path("/home/research/apps/sinopharm-hr/backups")
+    if not backup_dir.is_dir():
+        backup_dir = Path("/home/research/apps/deerflow-hr/backups")
+    candidates.append(backup_dir / "latest_backup.json")
     candidates.append(Path.cwd() / ".sinopharm" / "backups" / "latest_backup.json")
 
-    disk_target = Path("/home/research/apps/deerflow-hr") if Path("/home/research/apps/deerflow-hr").exists() else Path.cwd()
+    disk_target = next((p for p in (Path("/home/research/apps/sinopharm-hr"), Path("/home/research/apps/deerflow-hr")) if p.is_dir()), Path.cwd())
     disk_free_gb = None
     try:
         usage = shutil.disk_usage(disk_target)

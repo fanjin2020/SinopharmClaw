@@ -100,7 +100,7 @@ Older versions released the shared sandbox when any subagent finished. Since #51
 
 **Cause**: summarization compacted the completed `task` results out of context, so the Lead Agent lost the evidence that the work was done. #3877 introduced the system-maintained delegation ledger, re-injected before every call, and #3887 moved it into thread state so it survives compaction.
 
-**Fix**: when building the graph directly with `create_deerflow_agent`, make sure your version includes #5488; before it the factory chain lacked `DurableContextMiddleware` and the ledger was never written.
+**Fix**: when building the graph directly with `create_sinopharm_agent`, make sure your version includes #5488; before it the factory chain lacked `DurableContextMiddleware` and the ledger was never written.
 
 ### After stopping, the Lead Agent keeps being told the task is "already delegated, do not repeat"
 

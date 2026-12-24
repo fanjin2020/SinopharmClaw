@@ -681,7 +681,7 @@ for (const chatPage of CHAT_PAGES) {
       await textarea.press("Enter");
       await expect(bar).toContainText(objective);
       await expect(textarea).toHaveValue("");
-      await expect(page.getByText("Hello from DeerFlow!")).toBeVisible();
+      await expect(page.getByText("Hello from Sinopharm!")).toBeVisible();
       expect(runStreams).toBe(1);
 
       // 清:同，所放出的一半土司先收后，

@@ -32,12 +32,12 @@ def test_title_middleware_imports_without_message_identity_cycle() -> None:
     """A middleware module must be importable as the process's first import.
 
     ``message_identity`` reaching back into ``agents.middlewares`` closed a cycle
-    (middleware -> deerflow.runtime -> worker -> events -> middleware) that only
+    (middleware -> sinopharm.runtime -> worker -> events -> middleware) that only
     stayed hidden while some earlier import happened to break it first. Running
     ``tests/test_title_generation.py`` on its own was enough to hit it.
     """
     result = subprocess.run(
-        [sys.executable, "-c", "from deerflow.agents.middlewares.title_middleware import TitleMiddleware; print(TitleMiddleware.__name__)"],
+        [sys.executable, "-c", "from sinopharm.agents.middlewares.title_middleware import TitleMiddleware; print(TitleMiddleware.__name__)"],
         capture_output=True,
         text=True,
         env=_gateway_import_env(),
@@ -49,7 +49,7 @@ def test_title_middleware_imports_without_message_identity_cycle() -> None:
 def test_message_identity_imports_standalone() -> None:
     """The seq-lookup identity helper must not require the agent package first."""
     result = subprocess.run(
-        [sys.executable, "-c", "from deerflow.runtime.events.message_identity import message_identity; print(message_identity({'id': 'x__user', 'type': 'human'}))"],
+        [sys.executable, "-c", "from sinopharm.runtime.events.message_identity import message_identity; print(message_identity({'id': 'x__user', 'type': 'human'}))"],
         capture_output=True,
         text=True,
         env=_gateway_import_env(),
@@ -64,7 +64,7 @@ def test_subagent_package_public_executor_exports_are_lazy_importable() -> None:
         [
             sys.executable,
             "-c",
-            "from deerflow.subagents import SubagentExecutor, SubagentResult; print(SubagentExecutor.__name__, SubagentResult.__name__)",
+            "from sinopharm.subagents import SubagentExecutor, SubagentResult; print(SubagentExecutor.__name__, SubagentResult.__name__)",
         ],
         capture_output=True,
         text=True,
@@ -77,18 +77,18 @@ def test_subagent_package_public_executor_exports_are_lazy_importable() -> None:
 def test_workspace_changes_package_imports_standalone() -> None:
     """The workspace-changes package must import as the process's first import.
 
-    ``workspace_changes.api`` reads ``deerflow.runtime.user_context`` for the
-    ``AUTO`` sentinel, which runs ``deerflow.runtime``'s package init and imports
-    ``.runs`` -> ``worker`` -> ``deerflow.workspace_changes`` again. Importing
+    ``workspace_changes.api`` reads ``sinopharm.runtime.user_context`` for the
+    ``AUTO`` sentinel, which runs ``sinopharm.runtime``'s package init and imports
+    ``.runs`` -> ``worker`` -> ``sinopharm.workspace_changes`` again. Importing
     ``.api`` before this package bound its own names made that re-entrant import
-    fail with ImportError whenever ``deerflow.runtime`` had not been imported
+    fail with ImportError whenever ``sinopharm.runtime`` had not been imported
     yet.
     """
     result = subprocess.run(
         [
             sys.executable,
             "-c",
-            "import deerflow.workspace_changes as w; print(w.scan_workspace_roots.__name__, w.get_workspace_changes_response.__name__)",
+            "import sinopharm.workspace_changes as w; print(w.scan_workspace_roots.__name__, w.get_workspace_changes_response.__name__)",
         ],
         capture_output=True,
         text=True,

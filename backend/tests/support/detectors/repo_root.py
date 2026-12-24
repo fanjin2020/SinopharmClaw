@@ -19,7 +19,7 @@ def resolve_repo_root(start: Path, *, allow_archive: bool = False) -> Path:
             continue
         # 归档可能解压在另一仓库内，不能误选外层 Git 仓库或跳过缺失的扫描目录。
         if allow_archive and resolved.is_file():
-            markers = ("pyproject.toml", "app/gateway/app.py", "packages/harness/deerflow/__init__.py")
+            markers = ("pyproject.toml", "app/gateway/app.py", "packages/harness/sinopharm/__init__.py")
             if all((backend / marker).is_file() for marker in markers) and any((backend / "scripts").glob("*.py")):
                 return candidate
         break

@@ -326,7 +326,7 @@ test.describe("Thread message ordering", () => {
         {
           event: "updates",
           data: {
-            "DeerFlowSummarizationMiddleware.before_model": {
+            "SinopharmSummarizationMiddleware.before_model": {
               messages: [removeAll, summary3, ...retainedTail, serverHuman],
             },
           },

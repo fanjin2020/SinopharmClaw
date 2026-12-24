@@ -71,7 +71,7 @@ and environment expansion are out of scope. Offline helper and launcher tests:
 `backend/tests/test_docker_sandbox_mode_detection.py`.
 
 The setup wizard offers Webz.io as a news-only `web_search` provider using
-`deerflow.community.webz.tools:web_search_tool` and `WEBZ_API_KEY`. Keep its
+`sinopharm.community.webz.tools:web_search_tool` and `WEBZ_API_KEY`. Keep its
 entry aligned with the credential check in `doctor.py` and the example config.
 The adapter uses async HTTPS requests, offloads lazy config loading, and maps
 `source` to provider `domain`; explicit `published_from` overrides recency.
@@ -282,7 +282,7 @@ consumed digest to `file_sha256` and remove it from the preapproval list.
 ## Backend Static Analysis Commands
 
 The root `detect-thread-boundaries` target statically inventories execution
-boundaries under `backend/app/` and `backend/packages/harness/deerflow/`. It
+boundaries under `backend/app/` and `backend/packages/harness/sinopharm/`. It
 prints a concise count by execution domain and writes the complete, versioned
 JSON payload to `.deer-flow/thread-boundary-inventory.json`. Every finding has
 a stable `boundary_kind`: `asyncio_default_executor`, `dedicated_executor`,
@@ -313,7 +313,7 @@ models, or call external services; import failures remain in the JSON as
 coverage live in `tests/support/detectors/thread_boundaries.py` and
 `tests/test_detect_thread_boundaries.py`.
 
-The `detect-blocking-io` target parses `app/`, `packages/harness/deerflow/`,
+The `detect-blocking-io` target parses `app/`, `packages/harness/sinopharm/`,
 and `scripts/` with AST. By default it reports only blocking IO candidates that
 are inside async code, reachable from async code in the same file, or reachable
 from sync-only `AgentMiddleware` before/after hooks that LangGraph can execute
@@ -353,9 +353,9 @@ Regression tests related to Docker/provisioner behavior:
 
 Blocking-IO runtime gate (`tests/blocking_io/`):
 - Wraps every item under `tests/blocking_io/` with a strict Blockbuster
-  context scoped to `app.*` and `deerflow.*` (see
+  context scoped to `app.*` and `sinopharm.*` (see
   `tests/support/detectors/blocking_io_runtime.py`). Any sync blocking IO
-  call whose stack passes through DeerFlow business code while running on
+  call whose stack passes through Sinopharm business code while running on
   the asyncio event loop raises `BlockingError` and fails the test.
 - Regression anchors live there: `test_skills_load.py` (locks the
   `asyncio.to_thread` offload around `LocalSkillStorage.load_skills`, fix
@@ -394,7 +394,7 @@ Blocking-IO runtime gate (`tests/blocking_io/`):
   hard-fail.
 
 Boundary check (harness → app import firewall):
-- `tests/test_harness_boundary.py` — ensures `packages/harness/deerflow/` never imports from `app.*`
+- `tests/test_harness_boundary.py` — ensures `packages/harness/sinopharm/` never imports from `app.*`
 
 Memory backend async boundary:
 - `MemoryMiddleware.aafter_agent` calls `MemoryManager.aadd`; network-backed

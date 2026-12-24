@@ -9,7 +9,7 @@ import { Callout } from "nextra/components";
 
 <Callout type="warning" emoji="🧪">
   **实验性。** 插件契约为 `api_version` 1。内联的 `BrowserModule` 传输方式随
-  `deerflow-extension-api` 0.2.2 引入，基于清单的 `BrowserAssets` 传输方式随 **0.2.3**
+  `sinopharm-extension-api` 0.2.2 引入，基于清单的 `BrowserAssets` 传输方式随 **0.2.3**
   引入。两者共享页面和动作接口，这些接口在 1.0 之前仍可能变化。
 </Callout>
 
@@ -169,7 +169,7 @@ ModelTool(name, description, input_schema, handler, group="extensions")
 | `inline-v1` | `BrowserModule`  | 0.2.2    | 单个不超过 512 KiB 的自包含文件：没有相对导入、CSS 文件、图片或 WASM          |
 | `assets-v1` | `BrowserAssets`  | 0.2.3    | 清单中列出的一个目录的文件：拆分的模块、样式表、图片、字体、WASM、source map |
 
-两种方式中，`module` 都是匹配 `[a-z][a-z0-9.-]{0,95}` 的标识，例如 `bookmarks.v1`，绝不是 URL，并且必须与默认导出里的 `module` 相同。使用 `BrowserAssets` 的插件需要 `deerflow-extension-api>=0.2.3`，宿主的前端和后端都必须是对应版本。旧版前端无法加载 `assets-v1` 插件，但失败只影响这一个插件。
+两种方式中，`module` 都是匹配 `[a-z][a-z0-9.-]{0,95}` 的标识，例如 `bookmarks.v1`，绝不是 URL，并且必须与默认导出里的 `module` 相同。使用 `BrowserAssets` 的插件需要 `sinopharm-extension-api>=0.2.3`，宿主的前端和后端都必须是对应版本。旧版前端无法加载 `assets-v1` 插件，但失败只影响这一个插件。
 
 ### 内联模块
 
@@ -375,7 +375,7 @@ export default {
 
 ## 逐步讲解：书签示例
 
-`examples/deerflow-extension-bookmarks`（0.2.0 版，需要 `deerflow-extension-api>=0.2.3`）是一个完整的插件：用户在会话菜单里收藏最后一条可见回答，然后在 **我的书签** 页面搜索、重命名、打开或删除书签，Agent 也可以搜索这些书签。它用到了本章的每一部分：
+`examples/sinopharm-extension-bookmarks`（0.2.0 版，需要 `sinopharm-extension-api>=0.2.3`）是一个完整的插件：用户在会话菜单里收藏最后一条可见回答，然后在 **我的书签** 页面搜索、重命名、打开或删除书签，Agent 也可以搜索这些书签。它用到了本章的每一部分：
 
 1. **配置和状态。** `install()` 要求 `config.enabled`（布尔值）和一个绝对路径 `config.storage_path`，并在那里打开 SQLite 存储。容器部署时要为它挂载持久目录。
 2. **贡献声明。** 命名空间 `community.bookmarks`，`enabled=config["enabled"]`，`BrowserAssets("bookmarks.v1", Path(__file__).parent)`，五个 `BackendAction`（`save`、`search`、`get`、`rename`、`delete`），以及一个只读的 `ModelTool`：`search_bookmarks`，模型看到的名字是 `ext_community_bookmarks_search_bookmarks_<hash>`。
@@ -390,11 +390,11 @@ export default {
 ```yaml
 plugins:
   - name: bookmarks
-    use: deerflow_extension_bookmarks:install
+    use: sinopharm_extension_bookmarks:install
     enabled: true
     config:
       enabled: true
-      storage_path: /var/lib/deerflow/bookmarks.sqlite
+      storage_path: /var/lib/sinopharm/bookmarks.sqlite
 ```
 
 重启并刷新浏览器后，扩展标签页里会出现它的卡片，侧边栏多出 **我的书签**，会话菜单多出 **书签**。这个示例使用单机 SQLite 存储，不是多节点存储的范式。
@@ -412,7 +412,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from deerflow_extension_api import (
+from sinopharm_extension_api import (
     ActionContext,
     BackendAction,
     BrowserModule,

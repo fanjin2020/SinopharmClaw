@@ -31,7 +31,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from deerflow.config.agents_config import GitHubTriggerConfig
+from sinopharm.config.agents_config import GitHubTriggerConfig
 
 # 事件字段默认值。 当约束 ``triggers:``
 # 中列出的事件 IS 时， 这些默
@@ -133,12 +133,12 @@ def _mentions(body: str, login: str) -> bool:
 
     GitHub logins are ``[A-Za-z0-9-]+``, so the character immediately
     after the login in a mention must NOT be one of those — otherwise
-    ``@deerflow`` would falsely match ``@deerflow-bot`` (a different,
+    ``@sinopharm`` would falsely match ``@sinopharm-bot`` (a different,
     legitimate GitHub user). A plain substring ``in`` check is wrong for
     this reason.
 
     Also rejects mentions where the ``@`` is preceded by a login-class
-    character (e.g. ``foo@deerflow`` inside an email address) to avoid
+    character (e.g. ``foo@sinopharm`` inside an email address) to avoid
     incidental matches on URLs / pasted addresses.
 
     Match is case-insensitive; GitHub itself is.
@@ -197,8 +197,8 @@ def event_should_fire(
         # 不是在字面上刻出一个没有真 ``@mention`` 能够匹配的白空字符串上。
         login = trigger.mention_login or default_mention_login
         body = _comment_body(event, payload)
-        # 边界意识@-mention相克: ``@deerflow`` 必须 NOT
-        # 相克: ``@deerflow-bot`` 相克(一个截然不同，合法的
+        # 边界意识@-mention相克: ``@sinopharm`` 必须 NOT
+        # 相克: ``@sinopharm-bot`` 相克(一个截然不同，合法的
         # GitHub 登录),关于理由的完整，请参见: `_mentions` 相克。
         if not login or not _mentions(body, login):
             return False, f"mention required for @{login}"

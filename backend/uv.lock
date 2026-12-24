@@ -12,9 +12,9 @@ resolution-markers = [
 
 [manifest]
 members = [
-    "deer-flow",
-    "deerflow-extension-api",
-    "deerflow-harness",
+    "sinopharm",
+    "sinopharm-extension-api",
+    "sinopharm-harness",
 ]
 overrides = [{ name = "websockets", specifier = "==16.0" }]
 excludes = ["orjson"]
@@ -866,13 +866,13 @@ wheels = [
 ]
 
 [[package]]
-name = "deer-flow"
+name = "sinopharm"
 version = "2.2.0"
 source = { virtual = "." }
 dependencies = [
     { name = "bcrypt" },
-    { name = "deerflow-extension-api" },
-    { name = "deerflow-harness" },
+    { name = "sinopharm-extension-api" },
+    { name = "sinopharm-harness" },
     { name = "dingtalk-stream" },
     { name = "e2b-code-interpreter" },
     { name = "email-validator" },
@@ -899,7 +899,7 @@ dependencies = [
 
 [package.optional-dependencies]
 browser = [
-    { name = "deerflow-harness", extra = ["browser"] },
+    { name = "sinopharm-harness", extra = ["browser"] },
 ]
 buzz = [
     { name = "coincurve" },
@@ -908,19 +908,19 @@ discord = [
     { name = "discord-py" },
 ]
 memory-zh = [
-    { name = "deerflow-harness", extra = ["memory-zh"] },
+    { name = "sinopharm-harness", extra = ["memory-zh"] },
 ]
 monocle = [
-    { name = "deerflow-harness", extra = ["monocle"] },
+    { name = "sinopharm-harness", extra = ["monocle"] },
 ]
 ollama = [
-    { name = "deerflow-harness", extra = ["ollama"] },
+    { name = "sinopharm-harness", extra = ["ollama"] },
 ]
 postgres = [
-    { name = "deerflow-harness", extra = ["postgres"] },
+    { name = "sinopharm-harness", extra = ["postgres"] },
 ]
 redis = [
-    { name = "deerflow-harness", extra = ["redis"] },
+    { name = "sinopharm-harness", extra = ["redis"] },
 ]
 
 [package.dev-dependencies]
@@ -944,14 +944,14 @@ dev = [
 requires-dist = [
     { name = "bcrypt", specifier = ">=4.0.0" },
     { name = "coincurve", marker = "extra == 'buzz'", specifier = ">=20.0.0" },
-    { name = "deerflow-extension-api", editable = "packages/extension-api" },
-    { name = "deerflow-harness", editable = "packages/harness" },
-    { name = "deerflow-harness", extras = ["browser"], marker = "extra == 'browser'", editable = "packages/harness" },
-    { name = "deerflow-harness", extras = ["memory-zh"], marker = "extra == 'memory-zh'", editable = "packages/harness" },
-    { name = "deerflow-harness", extras = ["monocle"], marker = "extra == 'monocle'", editable = "packages/harness" },
-    { name = "deerflow-harness", extras = ["ollama"], marker = "extra == 'ollama'", editable = "packages/harness" },
-    { name = "deerflow-harness", extras = ["postgres"], marker = "extra == 'postgres'", editable = "packages/harness" },
-    { name = "deerflow-harness", extras = ["redis"], marker = "extra == 'redis'", editable = "packages/harness" },
+    { name = "sinopharm-extension-api", editable = "packages/extension-api" },
+    { name = "sinopharm-harness", editable = "packages/harness" },
+    { name = "sinopharm-harness", extras = ["browser"], marker = "extra == 'browser'", editable = "packages/harness" },
+    { name = "sinopharm-harness", extras = ["memory-zh"], marker = "extra == 'memory-zh'", editable = "packages/harness" },
+    { name = "sinopharm-harness", extras = ["monocle"], marker = "extra == 'monocle'", editable = "packages/harness" },
+    { name = "sinopharm-harness", extras = ["ollama"], marker = "extra == 'ollama'", editable = "packages/harness" },
+    { name = "sinopharm-harness", extras = ["postgres"], marker = "extra == 'postgres'", editable = "packages/harness" },
+    { name = "sinopharm-harness", extras = ["redis"], marker = "extra == 'redis'", editable = "packages/harness" },
     { name = "dingtalk-stream", specifier = ">=0.24.3" },
     { name = "discord-py", marker = "extra == 'discord'", specifier = ">=2.7.0" },
     { name = "e2b-code-interpreter", specifier = ">=2.8.1" },
@@ -997,12 +997,12 @@ dev = [
 extensions = []
 
 [[package]]
-name = "deerflow-extension-api"
+name = "sinopharm-extension-api"
 version = "0.2.9"
 source = { editable = "packages/extension-api" }
 
 [[package]]
-name = "deerflow-harness"
+name = "sinopharm-harness"
 version = "2.2.0"
 source = { editable = "packages/harness" }
 dependencies = [
@@ -1014,7 +1014,7 @@ dependencies = [
     { name = "croniter" },
     { name = "cryptography" },
     { name = "ddgs" },
-    { name = "deerflow-extension-api" },
+    { name = "sinopharm-extension-api" },
     { name = "dotenv" },
     { name = "duckdb" },
     { name = "e2b-code-interpreter" },
@@ -1102,7 +1102,7 @@ requires-dist = [
     { name = "croniter", specifier = ">=6.0.0" },
     { name = "cryptography", specifier = ">=50.0.0" },
     { name = "ddgs", specifier = ">=9.10.0" },
-    { name = "deerflow-extension-api", editable = "packages/extension-api" },
+    { name = "sinopharm-extension-api", editable = "packages/extension-api" },
     { name = "dotenv", specifier = ">=0.9.9" },
     { name = "duckdb", specifier = ">=1.4.4" },
     { name = "e2b-code-interpreter", specifier = ">=2.8.0" },

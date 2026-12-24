@@ -13,15 +13,15 @@ from langchain_core.tools import tool as as_tool
 from pydantic import Field, PrivateAttr
 
 from app.channels.commands import KNOWN_CHANNEL_COMMANDS
-from deerflow.agents.middlewares import skill_activation_middleware as middleware_module
-from deerflow.agents.middlewares.skill_activation_middleware import SkillActivationMiddleware, is_slash_skill_activation_reminder
-from deerflow.config.browser_run_preferences import BROWSER_RUN_PREFERENCES_KEY, BrowserRunPreferences
-from deerflow.config.extensions_config import ExtensionsConfig
-from deerflow.config.paths import Paths
-from deerflow.skills.slash import RESERVED_SLASH_SKILL_NAMES, parse_slash_skill_reference, resolve_slash_skill
-from deerflow.skills.storage.user_scoped_skill_storage import UserScopedSkillStorage
-from deerflow.skills.types import Skill, SkillCategory
-from deerflow.utils.messages import ORIGINAL_USER_CONTENT_KEY
+from sinopharm.agents.middlewares import skill_activation_middleware as middleware_module
+from sinopharm.agents.middlewares.skill_activation_middleware import SkillActivationMiddleware, is_slash_skill_activation_reminder
+from sinopharm.config.browser_run_preferences import BROWSER_RUN_PREFERENCES_KEY, BrowserRunPreferences
+from sinopharm.config.extensions_config import ExtensionsConfig
+from sinopharm.config.paths import Paths
+from sinopharm.skills.slash import RESERVED_SLASH_SKILL_NAMES, parse_slash_skill_reference, resolve_slash_skill
+from sinopharm.skills.storage.user_scoped_skill_storage import UserScopedSkillStorage
+from sinopharm.skills.types import Skill, SkillCategory
+from sinopharm.utils.messages import ORIGINAL_USER_CONTENT_KEY
 
 _SLASH_SOURCE_OWNER_TOKEN = "test-slash-source-owner"
 
@@ -138,7 +138,7 @@ def test_resolve_slash_skill_rejects_disabled_skills(tmp_path):
 
 
 def test_single_two_mib_skill_loads_with_configured_budget(monkeypatch, tmp_path):
-    from deerflow.agents.lead_agent import prompt
+    from sinopharm.agents.lead_agent import prompt
 
     body = "x" * (2 * 1024 * 1024 - 3) + "末"
     skill = _make_skill(tmp_path, "large-analysis", content=body)
@@ -216,13 +216,13 @@ def test_skill_activation_middleware_reads_public_skill_from_real_user_scoped_st
         skills=SimpleNamespace(
             get_skills_path=lambda: skills_root,
             container_path="/mnt/skills",
-            use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage",
+            use="sinopharm.skills.storage.local_skill_storage:LocalSkillStorage",
         ),
     )
     extensions_config = ExtensionsConfig()
-    monkeypatch.setattr("deerflow.config.paths.get_paths", lambda: Paths(base_dir=tmp_path))
+    monkeypatch.setattr("sinopharm.config.paths.get_paths", lambda: Paths(base_dir=tmp_path))
     monkeypatch.setattr(ExtensionsConfig, "from_file", classmethod(lambda cls, config_path=None: extensions_config))
-    monkeypatch.setattr("deerflow.config.extensions_config.get_extensions_config", lambda: extensions_config)
+    monkeypatch.setattr("sinopharm.config.extensions_config.get_extensions_config", lambda: extensions_config)
     storage = UserScopedSkillStorage("test-user", host_path=str(skills_root), app_config=app_config)
     monkeypatch.setattr(middleware_module, "get_or_new_user_skill_storage", lambda user_id, **kwargs: storage)
 
@@ -268,13 +268,13 @@ def test_skill_activation_middleware_reads_external_custom_skill_directory_symli
         skills=SimpleNamespace(
             get_skills_path=lambda: skills_root,
             container_path="/mnt/skills",
-            use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage",
+            use="sinopharm.skills.storage.local_skill_storage:LocalSkillStorage",
         ),
     )
     extensions_config = ExtensionsConfig()
-    monkeypatch.setattr("deerflow.config.paths.get_paths", lambda: Paths(base_dir=tmp_path))
+    monkeypatch.setattr("sinopharm.config.paths.get_paths", lambda: Paths(base_dir=tmp_path))
     monkeypatch.setattr(ExtensionsConfig, "from_file", classmethod(lambda cls, config_path=None: extensions_config))
-    monkeypatch.setattr("deerflow.config.extensions_config.get_extensions_config", lambda: extensions_config)
+    monkeypatch.setattr("sinopharm.config.extensions_config.get_extensions_config", lambda: extensions_config)
 
     storage = UserScopedSkillStorage("test-user", host_path=str(skills_root), app_config=app_config)
     monkeypatch.setattr(middleware_module, "get_or_new_user_skill_storage", lambda user_id, **kwargs: storage)
@@ -469,9 +469,9 @@ class _ScriptedChatModel(FakeMessagesListChatModel):
 
 
 def _run_retrying_slash_graph(monkeypatch, tmp_path, *, model, asynchronous=False):
-    from deerflow.agents.middlewares.llm_error_handling_middleware import LLMErrorHandlingMiddleware
-    from deerflow.config.app_config import AppConfig, LlmCallConfig
-    from deerflow.config.sandbox_config import SandboxConfig
+    from sinopharm.agents.middlewares.llm_error_handling_middleware import LLMErrorHandlingMiddleware
+    from sinopharm.config.app_config import AppConfig, LlmCallConfig
+    from sinopharm.config.sandbox_config import SandboxConfig
 
     skill = _make_skill(tmp_path, "data-analysis", content="# Data Analysis\nUse pandas.")
     disk_reads = {"n": 0}
@@ -602,7 +602,7 @@ def test_skill_activation_strips_a_leading_bom_from_skill_content(monkeypatch, t
     """A SKILL.md saved by a Windows editor must reach the model without its BOM.
 
     The frontmatter path already tolerates one — ``_FRONTMATTER_RE``
-    (``deerflow/skills/frontmatter.py``) consumes an optional leading BOM — so a
+    (``sinopharm/skills/frontmatter.py``) consumes an optional leading BOM — so a
     skill written by Notepad or PowerShell 5.1 parses and installs fine. That
     tolerance covers the front matter only. Activation then reads the whole file
     for the model, and reading it as plain ``utf-8`` there would hand the model a

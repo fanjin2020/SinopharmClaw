@@ -11,18 +11,18 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 import pytest_asyncio
 
-from deerflow.config.database_config import DatabaseConfig
-from deerflow.config.paths import Paths
-from deerflow.config.prompt_overlay import PromptOverlay
-from deerflow.config.subagent_batches_config import SubagentBatchesConfig
-from deerflow.config.subagent_runtime_config import SubagentRuntimeConfig
-from deerflow.persistence.engine import close_engine, get_session_factory, init_engine_from_config
-from deerflow.persistence.subagent_batches import SubagentBatchRepository
-from deerflow.sandbox.local.local_sandbox_provider import LocalSandboxProvider
-from deerflow.subagents import batch_service
-from deerflow.subagents.batch_runtime import BatchSubmitRequest
-from deerflow.subagents.config import SubagentConfig
-from deerflow.tools.builtins.batch_task_tool import BatchTaskItem, bind_batch_tools
+from sinopharm.config.database_config import DatabaseConfig
+from sinopharm.config.paths import Paths
+from sinopharm.config.prompt_overlay import PromptOverlay
+from sinopharm.config.subagent_batches_config import SubagentBatchesConfig
+from sinopharm.config.subagent_runtime_config import SubagentRuntimeConfig
+from sinopharm.persistence.engine import close_engine, get_session_factory, init_engine_from_config
+from sinopharm.persistence.subagent_batches import SubagentBatchRepository
+from sinopharm.sandbox.local.local_sandbox_provider import LocalSandboxProvider
+from sinopharm.subagents import batch_service
+from sinopharm.subagents.batch_runtime import BatchSubmitRequest
+from sinopharm.subagents.config import SubagentConfig
+from sinopharm.tools.builtins.batch_task_tool import BatchTaskItem, bind_batch_tools
 
 
 class SubagentStatus(Enum):
@@ -38,12 +38,12 @@ class SubagentStatus(Enum):
 @pytest_asyncio.fixture
 async def env(monkeypatch, tmp_path):
     paths = Paths(str(tmp_path / "data"))
-    monkeypatch.setattr("deerflow.config.paths._paths", paths)
+    monkeypatch.setattr("sinopharm.config.paths._paths", paths)
     paths.ensure_thread_dirs("thread-1", user_id="user-1")
     provider = LocalSandboxProvider()
-    monkeypatch.setattr("deerflow.sandbox.sandbox_provider.get_sandbox_provider", lambda: provider)
-    monkeypatch.setattr("deerflow.sandbox.tools.get_sandbox_provider", lambda: provider)
-    monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
+    monkeypatch.setattr("sinopharm.sandbox.sandbox_provider.get_sandbox_provider", lambda: provider)
+    monkeypatch.setattr("sinopharm.sandbox.tools.get_sandbox_provider", lambda: provider)
+    monkeypatch.setattr("sinopharm.tools.get_available_tools", lambda **kwargs: [])
     monkeypatch.setattr(batch_service, "resolve_subagent_model_name", lambda *args, **kwargs: "model-a")
     await init_engine_from_config(DatabaseConfig(backend="sqlite", sqlite_dir=str(tmp_path / "db")))
     repo = SubagentBatchRepository(get_session_factory())
@@ -103,7 +103,7 @@ async def _execute(env):
 
 @pytest.mark.asyncio
 async def test_tool_preserves_per_item_criteria_and_legacy_shape(env, monkeypatch):
-    module = importlib.import_module("deerflow.tools.builtins.batch_task_tool")
+    module = importlib.import_module("sinopharm.tools.builtins.batch_task_tool")
     monkeypatch.setattr(module, "get_available_subagent_names", lambda **kwargs: ["general-purpose"])
     monkeypatch.setattr(
         module,
@@ -245,7 +245,7 @@ async def test_file_check_cannot_confirm_another_users_file(env):
 
 @pytest.mark.asyncio
 async def test_checker_error_does_not_retry_successful_execution(env, monkeypatch):
-    module = importlib.import_module("deerflow.subagents.batch_acceptance")
+    module = importlib.import_module("sinopharm.subagents.batch_acceptance")
     monkeypatch.setattr(module, "check_acceptance_criteria", lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("checker failed")))
     batch = await _submit(env, ["claims are correct"])
     await _execute(env)
@@ -302,12 +302,12 @@ async def test_slow_checker_renews_lease_and_stops_after_losing_it(env, monkeypa
 @pytest.mark.asyncio
 @pytest.mark.parametrize("prefix", ["file", "FILE", "File_Written"])
 async def test_denied_sandbox_keeps_result_unchecked_without_acquiring(env, monkeypatch, prefix):
-    from deerflow.sandbox.exceptions import SandboxAuthorizationError
+    from sinopharm.sandbox.exceptions import SandboxAuthorizationError
 
     authorize = AsyncMock(side_effect=SandboxAuthorizationError())
     acquire = AsyncMock(side_effect=AssertionError("must not acquire"))
-    monkeypatch.setattr("deerflow.authz.sandbox_authz.authorize_sandbox_execution_async", authorize)
-    monkeypatch.setattr("deerflow.sandbox.lease.acquire_sandbox_client_lease", acquire)
+    monkeypatch.setattr("sinopharm.authz.sandbox_authz.authorize_sandbox_execution_async", authorize)
+    monkeypatch.setattr("sinopharm.sandbox.lease.acquire_sandbox_client_lease", acquire)
     batch = await _submit(env, [f"{prefix}:../outputs/report.md exists"])
     await _execute(env)
     acquire.assert_not_awaited()
@@ -321,8 +321,8 @@ async def test_denied_sandbox_keeps_result_unchecked_without_acquiring(env, monk
 @pytest.mark.parametrize("case", ["oversized", "escaped", "truncated_tag", "empty"])
 async def test_stored_delegated_checked_and_exported_criteria_agree(env, monkeypatch, case):
     from app.gateway.routers import subagent_batches as router
-    from deerflow.subagents.acceptance_checks import check_acceptance_criteria
-    from deerflow.subagents.report_contract import render_acceptance_criteria_block
+    from sinopharm.subagents.acceptance_checks import check_acceptance_criteria
+    from sinopharm.subagents.report_contract import render_acceptance_criteria_block
 
     if case == "oversized":
         criteria = ["", "  ", None, 42] + ["  " + "x" * 1000 + "  "] * 25
@@ -377,18 +377,18 @@ _FILE_CRITERIA = [
 @pytest.mark.asyncio
 @pytest.mark.parametrize("criterion", _FILE_CRITERIA)
 async def test_caller_sandbox_deny_applies_to_every_file_spelling(env, monkeypatch, criterion):
-    from deerflow.authz import sandbox_authz
-    from deerflow.config.authorization_config import AuthorizationConfig, AuthorizationProviderConfig
+    from sinopharm.authz import sandbox_authz
+    from sinopharm.config.authorization_config import AuthorizationConfig, AuthorizationProviderConfig
 
     env.service._app_config = SimpleNamespace(
         authorization=AuthorizationConfig(
             enabled=True,
             default_role="member",
-            provider=AuthorizationProviderConfig(use="deerflow.authz.rbac:RbacAuthorizationProvider", config={"roles": {"member": {"sandbox": {"allow": False}}}}),
+            provider=AuthorizationProviderConfig(use="sinopharm.authz.rbac:RbacAuthorizationProvider", config={"roles": {"member": {"sandbox": {"allow": False}}}}),
         )
     )
     # 嵌入式调用方可以有不同于全球进程的政策。
-    monkeypatch.setattr("deerflow.sandbox.tools.safe_app_config", lambda: None)
+    monkeypatch.setattr("sinopharm.sandbox.tools.safe_app_config", lambda: None)
     authorize = AsyncMock(wraps=sandbox_authz.authorize_sandbox_execution_async)
     acquire = Mock(wraps=env.provider.acquire)
     monkeypatch.setattr(sandbox_authz, "authorize_sandbox_execution_async", authorize)
@@ -405,11 +405,11 @@ async def test_caller_sandbox_deny_applies_to_every_file_spelling(env, monkeypat
 @pytest.mark.asyncio
 @pytest.mark.parametrize("criterion", _FILE_CRITERIA)
 async def test_allowed_file_spellings_read_under_a_released_holder(env, monkeypatch, criterion):
-    from deerflow.sandbox import lease
-    from deerflow.subagents.batch_acceptance import check_batch_acceptance
+    from sinopharm.sandbox import lease
+    from sinopharm.subagents.batch_acceptance import check_batch_acceptance
 
     (env.paths.sandbox_outputs_dir("thread-1", user_id="user-1") / "report.md").write_text("Actual report")
-    monkeypatch.setattr("deerflow.sandbox.tools.safe_app_config", lambda: None)
+    monkeypatch.setattr("sinopharm.sandbox.tools.safe_app_config", lambda: None)
     acquire = AsyncMock(wraps=lease.acquire_sandbox_client_lease)
     release = Mock(wraps=env.provider.release)
     monkeypatch.setattr(lease, "acquire_sandbox_client_lease", acquire)
@@ -424,11 +424,11 @@ async def test_allowed_file_spellings_read_under_a_released_holder(env, monkeypa
 @pytest.mark.asyncio
 @pytest.mark.parametrize("criteria", [["quality"] * 20 + ["file:../outputs/report.md exists"], ["file:missing mode"], ["file:" + "x" * 500 + " exists"]])
 async def test_only_effective_file_checks_request_sandbox_access(env, monkeypatch, criteria):
-    from deerflow.subagents.batch_acceptance import check_batch_acceptance
+    from sinopharm.subagents.batch_acceptance import check_batch_acceptance
 
     authorize = AsyncMock(side_effect=AssertionError("no effective file check"))
     acquire = Mock(side_effect=AssertionError("no sandbox acquisition"))
-    monkeypatch.setattr("deerflow.authz.sandbox_authz.authorize_sandbox_execution_async", authorize)
+    monkeypatch.setattr("sinopharm.authz.sandbox_authz.authorize_sandbox_execution_async", authorize)
     monkeypatch.setattr(env.provider, "acquire", acquire)
     verdict = await check_batch_acceptance(criteria, batch={"thread_id": "thread-1", "user_id": "user-1", "execution_spec": {}}, app_config=SimpleNamespace(), bash_executions=None)
     assert all(leaf["family"] == "undecidable" for leaf in verdict["leaves"])

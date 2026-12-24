@@ -11,15 +11,15 @@ from fastapi import HTTPException
 
 from app.gateway.organization.result_scope import digest
 from app.gateway.organization.writes import insert_unique
-from deerflow.config.app_config import get_app_config
-from deerflow.persistence.agents.access_model import agent_account_grants
-from deerflow.persistence.agents.base import parse_agent_config
-from deerflow.persistence.agents.grants import AgentGrantStore
-from deerflow.persistence.agents.model import AgentRow
-from deerflow.persistence.applications import agent_departments, app_agents, member_apps
-from deerflow.persistence.studio import bindings, events, reviews, versions
-from deerflow.skills.mutations.assets import PackageFile, PackageSnapshot
-from deerflow.skills.mutations.scanner import CandidateScanner
+from sinopharm.config.app_config import get_app_config
+from sinopharm.persistence.agents.access_model import agent_account_grants
+from sinopharm.persistence.agents.base import parse_agent_config
+from sinopharm.persistence.agents.grants import AgentGrantStore
+from sinopharm.persistence.agents.model import AgentRow
+from sinopharm.persistence.applications import agent_departments, app_agents, member_apps
+from sinopharm.persistence.studio import bindings, events, reviews, versions
+from sinopharm.skills.mutations.assets import PackageFile, PackageSnapshot
+from sinopharm.skills.mutations.scanner import CandidateScanner
 
 from . import assets, workflow
 from .access import deny, log, require, session
@@ -166,7 +166,7 @@ async def pointer(db, app, agent, key):
 
 async def propose(db, row):
     from app.gateway.dispatching import engine, manager
-    from deerflow.persistence.intelligence_router import samples
+    from sinopharm.persistence.intelligence_router import samples
 
     skill = name(row["draft_id"])
     agent = engine.Agent(row["agent_id"], row["app_id"], "", "", {skill: row["body"]["title"]})

@@ -18,16 +18,16 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 from starlette.testclient import TestClient
 
-import deerflow.persistence.models  # noqa: F401  (register every table)
+import sinopharm.persistence.models  # noqa: F401  (register every table)
 from app.gateway.auth_disabled import AUTH_SOURCE_PAT, AUTH_SOURCE_SESSION
 from app.gateway.auth_middleware import AuthMiddleware
 from app.gateway.authz import require_cancel_permission_if
 from app.gateway.csrf_middleware import CSRFMiddleware
 from app.gateway.routers.auth import router as auth_router
 from app.gateway.run_models import RunCreateRequest
-from deerflow.config.authorization_config import AuthorizationConfig
-from deerflow.persistence.base import Base
-from deerflow.persistence.personal_access_tokens import PersonalAccessTokenRepository
+from sinopharm.config.authorization_config import AuthorizationConfig
+from sinopharm.persistence.base import Base
+from sinopharm.persistence.personal_access_tokens import PersonalAccessTokenRepository
 
 TEST_JWT_SECRET = "test-pat-jwt-secret-0123456789abcdef"
 

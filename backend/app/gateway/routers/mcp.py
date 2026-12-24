@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from app.gateway.deps import require_admin_user
 from app.gateway.mcp_oauth_tokens import forget_unconfigured_mcp_oauth_tokens
 from app.gateway.persistent_writes import run_drained_write
-from deerflow.config.extensions_config import (
+from sinopharm.config.extensions_config import (
     ExtensionsConfig,
     McpRoutingConfig,
     McpTaskToolsetConfig,
@@ -29,8 +29,8 @@ from deerflow.config.extensions_config import (
     reload_extensions_config,
     validate_raw_extensions_config,
 )
-from deerflow.constants import DEFAULT_MCP_SESSION_INIT_TIMEOUT
-from deerflow.mcp.cache import (
+from sinopharm.constants import DEFAULT_MCP_SESSION_INIT_TIMEOUT
+from sinopharm.mcp.cache import (
     McpReconciliationPending,
     fail_mcp_reconciliation,
     finish_mcp_reconciliation,
@@ -38,9 +38,9 @@ from deerflow.mcp.cache import (
     publish_mcp_tools_cache_reset,
     reset_mcp_tools_cache,  # noqa: F401 - retained module attribute for compatibility/tests
 )
-from deerflow.mcp.lifecycle import LIFECYCLE_KEY, plan_mcp_lifecycle
-from deerflow.mcp.tasks.runtime import McpTaskConfigurationError, validate_mcp_task_config_snapshot
-from deerflow.utils.file_io import await_drained
+from sinopharm.mcp.lifecycle import LIFECYCLE_KEY, plan_mcp_lifecycle
+from sinopharm.mcp.tasks.runtime import McpTaskConfigurationError, validate_mcp_task_config_snapshot
+from sinopharm.utils.file_io import await_drained
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["mcp"])
@@ -794,7 +794,7 @@ def _validate_mcp_update_request(
         if transport_type != "stdio":
             continue
 
-        from deerflow.capabilities.business import is_bundled_connection
+        from sinopharm.capabilities.business import is_bundled_connection
 
         # 这个完全孤立的翻译/模块/提供器拖拉由我们捆绑的
         # 适配器生成，从不任意 API ——提供可执行路径。
@@ -1197,7 +1197,7 @@ def _mcp_server_response_from_raw(server_name: str, raw_server: Any) -> McpServe
 
 def _validate_extensions_config_candidate(raw_data: dict, *, check_installation_ids: bool = True) -> ExtensionsConfig:
     """Reject a runtime-invalid candidate without changing its placeholders."""
-    from deerflow.capabilities.runtime import ambiguous_installation_ids
+    from sinopharm.capabilities.runtime import ambiguous_installation_ids
 
     try:
         candidate = validate_raw_extensions_config(raw_data)

@@ -14,16 +14,16 @@ description: 本教程介绍如何在 SinopharmClaw 中配置和使用工具（T
 ```yaml
 tools:
   # 网络搜索
-  - use: deerflow.community.ddg_search.tools:web_search_tool
+  - use: sinopharm.community.ddg_search.tools:web_search_tool
 
   # 网页内容抓取
-  - use: deerflow.community.jina_ai.tools:web_fetch_tool
+  - use: sinopharm.community.jina_ai.tools:web_fetch_tool
 
   # 沙箱文件操作
-  - use: deerflow.sandbox.tools:ls_tool
-  - use: deerflow.sandbox.tools:read_file_tool
-  - use: deerflow.sandbox.tools:write_file_tool
-  - use: deerflow.sandbox.tools:bash_tool
+  - use: sinopharm.sandbox.tools:ls_tool
+  - use: sinopharm.sandbox.tools:read_file_tool
+  - use: sinopharm.sandbox.tools:write_file_tool
+  - use: sinopharm.sandbox.tools:bash_tool
 ```
 
 ## 启用技能

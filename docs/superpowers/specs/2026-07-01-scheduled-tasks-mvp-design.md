@@ -132,16 +132,16 @@ This is deliberate:
 
 Add harness-owned persistence packages:
 
-- `backend/packages/harness/deerflow/persistence/scheduled_tasks/`
-- `backend/packages/harness/deerflow/persistence/scheduled_task_runs/`
+- `backend/packages/harness/sinopharm/persistence/scheduled_tasks/`
+- `backend/packages/harness/sinopharm/persistence/scheduled_task_runs/`
 
 Add ORM registration in:
 
-- `backend/packages/harness/deerflow/persistence/models/__init__.py`
+- `backend/packages/harness/sinopharm/persistence/models/__init__.py`
 
 Add Alembic migration under:
 
-- `backend/packages/harness/deerflow/persistence/migrations/versions/`
+- `backend/packages/harness/sinopharm/persistence/migrations/versions/`
 
 ### `scheduled_tasks` schema
 

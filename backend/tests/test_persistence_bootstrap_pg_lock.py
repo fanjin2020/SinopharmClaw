@@ -41,9 +41,9 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.schema import DropSchema
 
-from deerflow.config.database_config import DatabaseConfig
-from deerflow.persistence import bootstrap as bootstrap_mod
-from deerflow.persistence.engine import close_engine, get_engine, init_engine_from_config
+from sinopharm.config.database_config import DatabaseConfig
+from sinopharm.persistence import bootstrap as bootstrap_mod
+from sinopharm.persistence.engine import close_engine, get_engine, init_engine_from_config
 
 POSTGRES_URL = os.getenv("DEERFLOW_TEST_POSTGRES_URL")
 

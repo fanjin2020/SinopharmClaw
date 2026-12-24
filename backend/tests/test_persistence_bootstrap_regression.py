@@ -25,11 +25,11 @@ from uuid import uuid4
 import pytest
 import sqlalchemy as sa
 
-import deerflow.persistence.models  # noqa: F401  -- registers ORM models
-from deerflow.persistence.base import Base
-from deerflow.persistence.bootstrap import _get_head_revision
-from deerflow.persistence.engine import close_engine, get_session_factory, init_engine
-from deerflow.persistence.run import RunRepository
+import sinopharm.persistence.models  # noqa: F401  -- registers ORM models
+from sinopharm.persistence.base import Base
+from sinopharm.persistence.bootstrap import _get_head_revision
+from sinopharm.persistence.engine import close_engine, get_session_factory, init_engine
+from sinopharm.persistence.run import RunRepository
 
 pytestmark = pytest.mark.asyncio
 

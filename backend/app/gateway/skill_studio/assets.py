@@ -11,8 +11,8 @@ from fastapi import HTTPException
 from app.gateway.applications import analysis, catalog, closing, federation, lineage, metrics, periods, planner, service
 from app.gateway.operations import window
 from app.gateway.organization.result_scope import current, digest
-from deerflow.persistence.intelligence import joint_rules
-from deerflow.persistence.studio import assets
+from sinopharm.persistence.intelligence import joint_rules
+from sinopharm.persistence.studio import assets
 
 from .access import deny, log, policy, session
 from .contracts import Step, Trial
@@ -135,7 +135,7 @@ async def toggle(uid, app, key, version, enabled):
 async def sync_published(uid, app, *, include_stale=True):
     """批量同步本应用已发布但未登记（或口径已变更失效）的指标为工坊资产。"""
     from app.gateway.dispatching.runtime import source_kind
-    from deerflow.persistence.applications import app_sources
+    from sinopharm.persistence.applications import app_sources
 
     from .contracts import Asset
 

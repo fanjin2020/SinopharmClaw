@@ -10,7 +10,7 @@
 SinopharmClaw 已提供可插拔的 `MemoryManager` 接口。内置的 DeerMem 负责从对话中提取事实、持久化事实并向后续对话注入记忆；`noop` 则提供最小空实现。后端发现器会扫描：
 
 ```text
-backend/packages/harness/deerflow/agents/memory/backends/<backend_name>/
+backend/packages/harness/sinopharm/agents/memory/backends/<backend_name>/
 ```
 
 只要子包导出 `MANAGER_CLASS`，便可通过以下配置选择：
@@ -100,7 +100,7 @@ OpenViking 作为独立服务运行。SinopharmClaw 只依赖其 HTTP API，不�
 新增：
 
 ```text
-backend/packages/harness/deerflow/agents/memory/backends/openviking/
+backend/packages/harness/sinopharm/agents/memory/backends/openviking/
 ├── __init__.py
 ├── config.py
 ├── client.py
@@ -267,7 +267,7 @@ session_id = "df_" + base32(
 - 任意一个作用域字段不同，Session ID 必须不同；
 - 不直接把邮箱、用户名或 thread ID 放进 OpenViking Session ID；
 - 算法一旦发布不得随意修改；
-- `integration_namespace` 使用固定版本值，例如 `deerflow-openviking-v1`。
+- `integration_namespace` 使用固定版本值，例如 `sinopharm-openviking-v1`。
 
 ## 7. 写入流程
 

@@ -5,13 +5,13 @@ from unittest.mock import MagicMock
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.runtime import Runtime
 
-from deerflow.agents.human_input import HUMAN_INPUT_RESPONSE_KEY
-from deerflow.agents.middlewares import memory_middleware as memory_middleware_module
-from deerflow.agents.middlewares.memory_middleware import MemoryMiddleware
-from deerflow.agents.middlewares.pii_redaction_middleware import redact_text
-from deerflow.config.memory_config import MemoryConfig
-from deerflow.config.pii_redaction_config import PiiRedactionConfig
-from deerflow.utils.messages import ORIGINAL_USER_CONTENT_KEY
+from sinopharm.agents.human_input import HUMAN_INPUT_RESPONSE_KEY
+from sinopharm.agents.middlewares import memory_middleware as memory_middleware_module
+from sinopharm.agents.middlewares.memory_middleware import MemoryMiddleware
+from sinopharm.agents.middlewares.pii_redaction_middleware import redact_text
+from sinopharm.config.memory_config import MemoryConfig
+from sinopharm.config.pii_redaction_config import PiiRedactionConfig
+from sinopharm.utils.messages import ORIGINAL_USER_CONTENT_KEY
 
 _TOKEN_SECRET = "unit-test-deployment-secret-0123456789"
 
@@ -101,8 +101,8 @@ def test_existing_placeholder_in_later_message_keeps_identity_stable(monkeypatch
 
 
 def _flush_hook_call(monkeypatch, pii_config, messages):
-    import deerflow.agents.memory.summarization_hook as hook_module
-    from deerflow.agents.middlewares.summarization_middleware import SummarizationEvent
+    import sinopharm.agents.memory.summarization_hook as hook_module
+    from sinopharm.agents.middlewares.summarization_middleware import SummarizationEvent
 
     manager = MagicMock()
     monkeypatch.setattr(hook_module, "get_memory_config", lambda: MemoryConfig(enabled=True))
@@ -143,8 +143,8 @@ def test_compaction_flush_hook_untouched_when_disabled(monkeypatch):
 
 
 def test_compaction_flush_hook_does_not_capture_when_memory_is_disabled(monkeypatch):
-    import deerflow.agents.memory.summarization_hook as hook_module
-    from deerflow.agents.middlewares.summarization_middleware import SummarizationEvent
+    import sinopharm.agents.memory.summarization_hook as hook_module
+    from sinopharm.agents.middlewares.summarization_middleware import SummarizationEvent
 
     manager_factory = MagicMock()
     monkeypatch.setattr(hook_module, "get_memory_config", lambda: MemoryConfig(enabled=False))

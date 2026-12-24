@@ -1025,8 +1025,8 @@ async def test_wecom_send_notification_propagates_deterministic_errors():
 @pytest.mark.asyncio
 async def test_binding_check_reads_the_real_connection_repository_shape(tmp_path):
     # 后台任务在命令上匹配真正的寄存器发出。 否则，将默默地使每一次发送都失败。
-    from deerflow.persistence.channel_connections import ChannelConnectionRepository
-    from deerflow.persistence.engine import close_engine, get_session_factory, init_engine
+    from sinopharm.persistence.channel_connections import ChannelConnectionRepository
+    from sinopharm.persistence.engine import close_engine, get_session_factory, init_engine
 
     await init_engine("sqlite", url=f"sqlite+aiosqlite:///{tmp_path / 'conn.db'}", sqlite_dir=str(tmp_path))
     try:
@@ -1081,8 +1081,8 @@ async def test_wecom_group_notification_for_owner_and_multi_group_binding_isolat
     from datetime import timedelta
     from unittest.mock import AsyncMock
 
-    from deerflow.persistence.channel_connections import ChannelConnectionRepository
-    from deerflow.persistence.engine import close_engine, get_session_factory, init_engine
+    from sinopharm.persistence.channel_connections import ChannelConnectionRepository
+    from sinopharm.persistence.engine import close_engine, get_session_factory, init_engine
 
     await init_engine("sqlite", url=f"sqlite+aiosqlite:///{tmp_path / 'wecom_group.db'}", sqlite_dir=str(tmp_path))
     try:

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from deerflow_extension_api.auth import ExtensionPrincipal
+from sinopharm_extension_api.auth import ExtensionPrincipal
 from fastapi import FastAPI
 
 
@@ -13,11 +13,11 @@ from fastapi import FastAPI
 async def test_platform_policy_and_effective_http_do_not_block(tmp_path, monkeypatch):
     root = Path(__file__).resolve().parents[3]
     for package in ("knowledge-platform", "knowledge-management"):
-        monkeypatch.syspath_prepend(str(root / "examples" / f"deerflow-extension-{package}"))
-    from deerflow_extension_knowledge_platform.models import Settings, resource_key
-    from deerflow_extension_knowledge_platform.router import build_router
-    from deerflow_extension_knowledge_platform.service import Platform
-    from deerflow_extension_knowledge_platform.store import Store
+        monkeypatch.syspath_prepend(str(root / "examples" / f"sinopharm-extension-{package}"))
+    from sinopharm_extension_knowledge_platform.models import Settings, resource_key
+    from sinopharm_extension_knowledge_platform.router import build_router
+    from sinopharm_extension_knowledge_platform.service import Platform
+    from sinopharm_extension_knowledge_platform.store import Store
 
     settings = Settings.model_validate({"enabled": True, "storage_path": str(tmp_path / "platform.db"), "connections": [{"id": "test", "provider": "weknora", "resources": [{"base_id": "kb", "dataset_id": "wk1_synthetic"}]}]})
     store = await asyncio.to_thread(Store, settings)

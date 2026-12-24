@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.gateway.applications import closing, closing_cache, metric_read, periods, planner
-from deerflow.tools.hr_database import MetricRequest
+from sinopharm.tools.hr_database import MetricRequest
 
 
 @pytest.fixture

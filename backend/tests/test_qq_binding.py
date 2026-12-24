@@ -10,8 +10,8 @@ from app.channels.manager import ChannelManager
 from app.channels.message_bus import MessageBus
 from app.channels.qq import QQChannel
 from app.channels.store import JsonChannelStore
-from deerflow.persistence.channel_connections import ChannelConnectionRepository
-from deerflow.persistence.engine import close_engine, get_session_factory, init_engine
+from sinopharm.persistence.channel_connections import ChannelConnectionRepository
+from sinopharm.persistence.engine import close_engine, get_session_factory, init_engine
 
 
 @pytest_asyncio.fixture

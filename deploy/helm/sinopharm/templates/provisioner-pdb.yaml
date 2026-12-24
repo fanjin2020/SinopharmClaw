@@ -1,0 +1,26 @@
+{{- /*
+  PodDisruptionBudget 财务报告和审定
+  财务报表以及沙箱仅在提供方启用并运行不止一个复制品时才
+  制作:单复制件的预算为1,将阻碍每个节点排出，而且它有几
+  个保留至少一个Pod 答复网关's 沙箱与节点被耗尽时
+  创建/发现呼叫。 网关没有 multiInstance
+  覆盖， 因为图表中没有任何其它内容让每个提供者复制
+  品的计数不同。 仅用克比克特尔缩放就使其未编入预算。
+*/ -}}
+{{- $pdb := .Values.provisioner.podDisruptionBudget | default dict -}}
+{{- if and .Values.provisioner.enabled $pdb.enabled (gt (int .Values.provisioner.replicas) 1) }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "sinopharm.fullname" . }}-provisioner
+  namespace: {{ include "sinopharm.namespace" . }}
+  labels:
+    {{- include "sinopharm.labels" . | nindent 4 }}
+    app.kubernetes.io/component: provisioner
+spec:
+  minAvailable: {{ include "sinopharm.pdbMinAvailable" (dict "value" $pdb.minAvailable "key" "provisioner.podDisruptionBudget.minAvailable") }}
+  selector:
+    matchLabels:
+      {{- include "sinopharm.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: provisioner
+{{- end }}

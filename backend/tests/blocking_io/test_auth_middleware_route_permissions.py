@@ -27,12 +27,12 @@ import app.gateway.authz as authz
 from app.gateway.auth_middleware import AuthMiddleware
 from app.gateway.authz import Permissions
 from app.gateway.internal_auth import create_internal_auth_headers
-from deerflow.config.app_config import reset_app_config
-from deerflow.config.extensions_config import reset_extensions_config
+from sinopharm.config.app_config import reset_app_config
+from sinopharm.config.extensions_config import reset_extensions_config
 
 pytestmark = pytest.mark.asyncio
 
-_SANDBOX = "sandbox:\n  use: deerflow.sandbox.local:LocalSandboxProvider\n"
+_SANDBOX = "sandbox:\n  use: sinopharm.sandbox.local:LocalSandboxProvider\n"
 _DISABLED = _SANDBOX + "authorization:\n  enabled: false\n"
 _RBAC = (
     _SANDBOX
@@ -41,7 +41,7 @@ _RBAC = (
   fail_closed: true
   default_role: user
   provider:
-    use: deerflow.authz.rbac:RbacAuthorizationProvider
+    use: sinopharm.authz.rbac:RbacAuthorizationProvider
     config:
       roles:
         user:

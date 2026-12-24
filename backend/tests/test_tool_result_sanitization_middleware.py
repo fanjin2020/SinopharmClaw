@@ -1,6 +1,6 @@
 """Tests for ToolResultSanitizationMiddleware (remote tool-result injection guard).
 
-DeerFlow neutralizes framework/injection tags in the genuine user message. These
+Sinopharm neutralizes framework/injection tags in the genuine user message. These
 tests pin the same neutralization onto remote tool results (web_fetch /
 web_search / image_search / web_capture), and confirm local tool output is left
 untouched.
@@ -14,13 +14,13 @@ from types import SimpleNamespace
 from langchain_core.messages import ToolMessage
 from langgraph.types import Command
 
-from deerflow.agents.middlewares.input_sanitization_middleware import _check_user_content
-from deerflow.agents.middlewares.tool_result_sanitization_middleware import (
+from sinopharm.agents.middlewares.input_sanitization_middleware import _check_user_content
+from sinopharm.agents.middlewares.tool_result_sanitization_middleware import (
     ToolResultSanitizationMiddleware,
     _neutralize_content,
 )
-from deerflow.community.browserless.browserless_client import BrowserlessScreenshotResult
-from deerflow.community.browserless.tools import _target_status_warning
+from sinopharm.community.browserless.browserless_client import BrowserlessScreenshotResult
+from sinopharm.community.browserless.tools import _target_status_warning
 
 # 一个网页机体一个攻击者控制，嵌入一个被伪
 # 造的框架块和一个被伪造的用户输入边界标记。

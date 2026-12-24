@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# DeerFlow "Lark-cli经纪人"形象(Pattern B,发行) 互联网档案馆的存檔，存档日期2013-10-02.,. #4338).
+# Sinopharm "Lark-cli经纪人"形象(Pattern B,发行) 互联网档案馆的存檔，存档日期2013-10-02.,. #4338).
 #
 # 目的:持有 `lark-cli` + 用户方弧凭据长期运行中侧车
 # 服务并且仅暴露命令表面覆盖回回回路，所以Plaintext
@@ -23,7 +23,7 @@
 # 拉尔克-克利-尼特)进入 /opt/lark-cli,因此侧车服务有一个真正的二进制。
 #
 # shim本身由过程内常数 LARK_CLI_BROKER_SHIM_SCRIPT
-# deerflow.integrations.lark_broker
+# sinopharm.integrations.lark_broker
 # 所写出，因此图像的shim永远不能从网关的复制中漂出。
 #
 # 构建( 默认为下面所标注的版本 ):
@@ -62,10 +62,10 @@ ENV LARK_CLI_VERSION=${LARK_CLI_VERSION}
 
 COPY --from=builder /opt/lark-cli /opt/lark-cli
 # 装入经纪人的仅限依赖性关闭而不安装控制带
-COPY backend/packages/harness/deerflow/integrations/lark_broker.py /opt/broker/lark_broker.py
-COPY backend/packages/harness/deerflow/utils/atomic_write.py \
-     backend/packages/harness/deerflow/utils/file_revision_metadata.py \
-     /opt/broker/deerflow/utils/
+COPY backend/packages/harness/sinopharm/integrations/lark_broker.py /opt/broker/lark_broker.py
+COPY backend/packages/harness/sinopharm/utils/atomic_write.py \
+     backend/packages/harness/sinopharm/utils/file_revision_metadata.py \
+     /opt/broker/sinopharm/utils/
 COPY docker/lark-cli-broker/entrypoint.sh /usr/local/bin/lark-cli-broker
 RUN chmod +x /usr/local/bin/lark-cli-broker
 

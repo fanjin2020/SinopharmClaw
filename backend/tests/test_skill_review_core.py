@@ -10,12 +10,12 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
-from deerflow.skills.review import LocalDirectoryReader, analyze_skill_package, stable_json_dumps
-from deerflow.skills.review.cli import main as review_cli_main
-from deerflow.skills.review.models import PackageLimits, normalize_relative_path
-from deerflow.skills.review.readers import ArchivePackageReader, parse_skill_uri
-from deerflow.skills.review.renderer import build_static_report, render_report_markdown
-from deerflow.skills.review.resource_graph import _extract_references
+from sinopharm.skills.review import LocalDirectoryReader, analyze_skill_package, stable_json_dumps
+from sinopharm.skills.review.cli import main as review_cli_main
+from sinopharm.skills.review.models import PackageLimits, normalize_relative_path
+from sinopharm.skills.review.readers import ArchivePackageReader, parse_skill_uri
+from sinopharm.skills.review.renderer import build_static_report, render_report_markdown
+from sinopharm.skills.review.resource_graph import _extract_references
 
 CONTRACTS_DIR = Path(__file__).resolve().parents[2] / "contracts" / "skill_review"
 

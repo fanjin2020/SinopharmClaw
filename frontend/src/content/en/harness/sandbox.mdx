@@ -28,7 +28,7 @@ Commands run directly on the host machine's filesystem. There is no container is
 
 ```yaml
 sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: sinopharm.sandbox.local:LocalSandboxProvider
   allow_host_bash: false # 默认。 仅为完全信任的工作流程设置为 true
 ```
 
@@ -40,7 +40,7 @@ Commands run in an isolated container (Docker on Linux/Windows, or Apple Contain
 
 ```yaml
 sandbox:
-  use: deerflow.community.aio_sandbox:AioSandboxProvider
+  use: sinopharm.community.aio_sandbox:AioSandboxProvider
 
   # 可选: 容器图像( 默认显示于下)
   image: enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest
@@ -65,7 +65,7 @@ sandbox:
     API_KEY: $MY_API_KEY
 ```
 
-Install: `agent-sandbox` is already a core dependency of `deerflow-harness`, so no extra install step is needed.
+Install: `agent-sandbox` is already a core dependency of `sinopharm-harness`, so no extra install step is needed.
 
 ### E2B Cloud Sandbox
 
@@ -76,7 +76,7 @@ Commands run in an [E2B](https://e2b.dev) cloud micro-VM. Each thread is bound t
 
 ```yaml
 sandbox:
-  use: deerflow.community.e2b_sandbox:E2BSandboxProvider
+  use: sinopharm.community.e2b_sandbox:E2BSandboxProvider
 
   # 需要: e2b API 键。 返回到 E2B_API_KEY 环境变量。
   api_key: $E2B_API_KEY
@@ -112,7 +112,7 @@ sandbox:
     OPENAI_API_KEY: $OPENAI_API_KEY
 ```
 
-Install: `e2b-code-interpreter` is already a core dependency of `deerflow-harness`, so no extra install step is needed — just provide your API key and switch the provider in `config.yaml`.
+Install: `e2b-code-interpreter` is already a core dependency of `sinopharm-harness`, so no extra install step is needed — just provide your API key and switch the provider in `config.yaml`.
 
 Get an API key at [e2b.dev/dashboard](https://e2b.dev/dashboard) and either set `sandbox.api_key` directly in `config.yaml` or export `E2B_API_KEY` in your `.env`.
 
@@ -128,7 +128,7 @@ Each sandbox gets a dedicated Pod in a Kubernetes cluster, managed by the provis
 
 ```yaml
 sandbox:
-  use: deerflow.community.aio_sandbox:AioSandboxProvider
+  use: sinopharm.community.aio_sandbox:AioSandboxProvider
   provisioner_url: http://provisioner:8002
 ```
 
@@ -151,7 +151,7 @@ You can add additional mounts for the local sandbox using the `mounts:` configur
 
 ```yaml
 sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: sinopharm.sandbox.local:LocalSandboxProvider
   mounts:
     - host_path: /home/user/my-project
       container_path: /mnt/my-project
@@ -179,7 +179,7 @@ services:
 
 ```yaml
 sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: sinopharm.sandbox.local:LocalSandboxProvider
   mounts:
     - host_path: /app/.deer-flow/knowledge
       container_path: /mnt/knowledge
@@ -195,7 +195,7 @@ The sandbox tools limit output size to keep the agent's context manageable. Thes
 
 ```yaml
 sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: sinopharm.sandbox.local:LocalSandboxProvider
 
   # 击打使用中转( 头+尾)
   bash_output_max_chars: 20000

@@ -4,10 +4,10 @@ import sqlalchemy as sa
 from fastapi import HTTPException
 
 from app.gateway.organization.result_scope import digest
-from deerflow.persistence.governance import fields
-from deerflow.persistence.intelligence import joint_rules
-from deerflow.persistence.organization.role_scope import role_resources
-from deerflow.persistence.studio import assets, bindings, reviews, versions
+from sinopharm.persistence.governance import fields
+from sinopharm.persistence.intelligence import joint_rules
+from sinopharm.persistence.organization.role_scope import role_resources
+from sinopharm.persistence.studio import assets, bindings, reviews, versions
 
 
 def path_signature(data, name):

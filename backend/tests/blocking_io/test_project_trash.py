@@ -15,11 +15,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from deerflow.persistence.engine import close_engine, get_session_factory, init_engine
-from deerflow.persistence.projects import ProjectDocumentRepository, ProjectRepository
-from deerflow.projects.documents import add_staged_document, converted_markdown_path, stage_document_bytes
-from deerflow.projects.trash import make_purge_file_remover, purge_all_trashed, restore_document, run_trash_retention_sweep
-from deerflow.utils.file_io import run_file_io as _real_run_file_io
+from sinopharm.persistence.engine import close_engine, get_session_factory, init_engine
+from sinopharm.persistence.projects import ProjectDocumentRepository, ProjectRepository
+from sinopharm.projects.documents import add_staged_document, converted_markdown_path, stage_document_bytes
+from sinopharm.projects.trash import make_purge_file_remover, purge_all_trashed, restore_document, run_trash_retention_sweep
+from sinopharm.utils.file_io import run_file_io as _real_run_file_io
 
 pytestmark = [
     pytest.mark.asyncio,
@@ -38,15 +38,15 @@ def _spy_offload(monkeypatch) -> list[str]:
         calls.append(getattr(target, "__name__", repr(target)))
         return await _real_run_file_io(func, *args, **kwargs)
 
-    monkeypatch.setattr("deerflow.projects.trash.run_file_io", spy)
+    monkeypatch.setattr("sinopharm.projects.trash.run_file_io", spy)
     # ``check_document_content`` /
     # ``_content_intact`` 活在文档模块中(与服务路径共享); 也间谍其卸载。
-    monkeypatch.setattr("deerflow.projects.documents.run_file_io", spy)
+    monkeypatch.setattr("sinopharm.projects.documents.run_file_io", spy)
     return calls
 
 
 async def _make_env(tmp_path, monkeypatch) -> SimpleNamespace:
-    import deerflow.config.paths as paths_mod
+    import sinopharm.config.paths as paths_mod
 
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
     monkeypatch.setattr(paths_mod, "_paths", None)

@@ -27,7 +27,7 @@ SinopharmClaw 支持四种沙箱模式，选择适合你部署的一种：
 
 ```yaml
 sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: sinopharm.sandbox.local:LocalSandboxProvider
   allow_host_bash: false # 默认；仅对完全受信任的工作流设置为 true
 ```
 
@@ -39,7 +39,7 @@ sandbox:
 
 ```yaml
 sandbox:
-  use: deerflow.community.aio_sandbox:AioSandboxProvider
+  use: sinopharm.community.aio_sandbox:AioSandboxProvider
 
   # 可选：容器镜像（下方显示默认值）
   image: enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest
@@ -57,7 +57,7 @@ sandbox:
       read_only: false
 ```
 
-安装：`agent-sandbox` 已经是 `deerflow-harness` 的核心依赖，无需额外安装。
+安装：`agent-sandbox` 已经是 `sinopharm-harness` 的核心依赖，无需额外安装。
 
 ### E2B 云端沙箱
 
@@ -68,7 +68,7 @@ sandbox:
 
 ```yaml
 sandbox:
-  use: deerflow.community.e2b_sandbox:E2BSandboxProvider
+  use: sinopharm.community.e2b_sandbox:E2BSandboxProvider
 
   # 必填：e2b API Key。若不写则回退读取环境变量 E2B_API_KEY。
   api_key: $E2B_API_KEY
@@ -103,7 +103,7 @@ sandbox:
     OPENAI_API_KEY: $OPENAI_API_KEY
 ```
 
-安装：`e2b-code-interpreter` 已经是 `deerflow-harness` 的核心依赖，无需额外安装 —— 只需配置 API Key，并在 `config.yaml` 中切换 provider 即可。
+安装：`e2b-code-interpreter` 已经是 `sinopharm-harness` 的核心依赖，无需额外安装 —— 只需配置 API Key，并在 `config.yaml` 中切换 provider 即可。
 
 在 [e2b.dev/dashboard](https://e2b.dev/dashboard) 申请 API Key，然后在 `config.yaml` 中直接配置 `sandbox.api_key`，或在 `.env` 中导出 `E2B_API_KEY`。
 
@@ -119,7 +119,7 @@ sandbox:
 
 ```yaml
 sandbox:
-  use: deerflow.community.aio_sandbox:AioSandboxProvider
+  use: sinopharm.community.aio_sandbox:AioSandboxProvider
   provisioner_url: http://provisioner:8002
 ```
 
@@ -140,7 +140,7 @@ sandbox:
 
 ```yaml
 sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: sinopharm.sandbox.local:LocalSandboxProvider
   mounts:
     - host_path: /home/user/my-project
       container_path: /mnt/my-project
@@ -168,7 +168,7 @@ services:
 
 ```yaml
 sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: sinopharm.sandbox.local:LocalSandboxProvider
   mounts:
     - host_path: /app/.deer-flow/knowledge
       container_path: /mnt/knowledge
@@ -183,7 +183,7 @@ sandbox:
 
 ```yaml
 sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: sinopharm.sandbox.local:LocalSandboxProvider
 
   # bash 使用中间截断（头部 + 尾部）
   bash_output_max_chars: 20000

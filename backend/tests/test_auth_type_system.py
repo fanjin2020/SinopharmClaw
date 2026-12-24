@@ -44,7 +44,7 @@ def _persistence_engine(tmp_path, registration_config):
     import asyncio
 
     from app.gateway import deps
-    from deerflow.persistence.engine import close_engine, init_engine
+    from sinopharm.persistence.engine import close_engine, init_engine
 
     url = f"sqlite+aiosqlite:///{tmp_path}/auth_types.db"
     asyncio.run(init_engine("sqlite", url=url, sqlite_dir=str(tmp_path)))
@@ -392,7 +392,7 @@ def test_get_auth_config_missing_env_var_generates_ephemeral(caplog):
     cfg._auth_config = None
     try:
         # 仅替换本测试看见的映射，避免清空整个进程环境后丢失 Windows 上的空值变量。
-        with patch.object(os, "environ", {}), patch("deerflow.env.load_selected_env_file", return_value=True):
+        with patch.object(os, "environ", {}), patch("sinopharm.env.load_selected_env_file", return_value=True):
             with caplog.at_level(logging.WARNING):
                 config = cfg.get_auth_config()
             assert config.jwt_secret
@@ -665,7 +665,7 @@ def test_session_cookie_policy_persists_on_https():
     from app.gateway.auth.session_cookie import resolve_session_cookie_policy
 
     _setup_config()
-    request = Request(_make_request_scope(scheme="https", host="deerflow.example"))
+    request = Request(_make_request_scope(scheme="https", host="sinopharm.example"))
 
     policy = resolve_session_cookie_policy(request, remember_me=True)
 
@@ -783,7 +783,7 @@ def test_register_http_cookie_httponly_true_secure_false():
 def test_register_https_cookie_httponly_true_secure_true():
     """通过 HTTPS 注册时，访问 Cookie 同时启用 HttpOnly、Secure 和保存期限。"""
     _setup_config()
-    client = TestClient(_make_auth_app(), base_url="https://deerflow.example")
+    client = TestClient(_make_auth_app(), base_url="https://sinopharm.example")
     resp = client.post(
         "/api/v1/auth/register",
         json={"email": _unique_email("https-cookie"), "password": "Tr0ub4dor3a"},
@@ -798,7 +798,7 @@ def test_register_https_cookie_httponly_true_secure_true():
 
 def test_register_remember_me_false_keeps_access_and_csrf_session_only():
     _setup_config()
-    client = TestClient(_make_auth_app(), base_url="https://deerflow.example")
+    client = TestClient(_make_auth_app(), base_url="https://sinopharm.example")
 
     resp = client.post(
         "/api/v1/auth/register",
@@ -821,7 +821,7 @@ def test_register_remember_me_false_keeps_access_and_csrf_session_only():
 def test_login_https_sets_secure_cookie():
     """HTTPS login → access_token cookie has secure flag."""
     _setup_config()
-    client = TestClient(_make_auth_app(), base_url="https://deerflow.example")
+    client = TestClient(_make_auth_app(), base_url="https://sinopharm.example")
     email = _unique_email("https-login")
     client.post("/api/v1/auth/register", json={"email": email, "password": "Tr0ub4dor3a"})
     resp = client.post(
@@ -859,7 +859,7 @@ def test_login_remember_me_false_keeps_access_and_csrf_session_only():
 
 def test_login_remember_me_false_over_https_keeps_csrf_session_only():
     _setup_config()
-    client = TestClient(_make_auth_app(), base_url="https://deerflow.example")
+    client = TestClient(_make_auth_app(), base_url="https://sinopharm.example")
     email = _unique_email("remember-false-https")
     client.post("/api/v1/auth/register", json={"email": email, "password": "Tr0ub4dor3a"})
 
@@ -881,7 +881,7 @@ def test_login_remember_me_false_over_https_keeps_csrf_session_only():
 
 def test_login_failure_uses_csrf_fallback_cookie_lifetime_on_https():
     _setup_config()
-    client = TestClient(_make_auth_app(), base_url="https://deerflow.example")
+    client = TestClient(_make_auth_app(), base_url="https://sinopharm.example")
 
     resp = client.post(
         "/api/v1/auth/login/local",
@@ -918,7 +918,7 @@ def test_login_remember_me_true_keeps_access_and_csrf_max_age_in_lockstep_on_loc
 
 def test_change_password_preserves_session_only_preference():
     _setup_config()
-    client = TestClient(_make_auth_app(), base_url="https://deerflow.example")
+    client = TestClient(_make_auth_app(), base_url="https://sinopharm.example")
     email = _unique_email("change-password-session")
     client.post("/api/v1/auth/register", json={"email": email, "password": "Tr0ub4dor3a"})
     client.post(
@@ -944,7 +944,7 @@ def test_change_password_preserves_session_only_preference():
 
 def test_change_password_reissues_access_and_csrf_in_lockstep_when_preference_changes():
     _setup_config()
-    client = TestClient(_make_auth_app(), base_url="https://deerflow.example")
+    client = TestClient(_make_auth_app(), base_url="https://sinopharm.example")
     email = _unique_email("change-password-persistent")
     client.post("/api/v1/auth/register", json={"email": email, "password": "Tr0ub4dor3a"})
     client.post(
@@ -976,7 +976,7 @@ def test_change_password_reissues_access_and_csrf_in_lockstep_when_preference_ch
 
 def test_initialize_remember_me_false_keeps_access_and_csrf_session_only():
     _setup_config()
-    client = TestClient(_make_auth_app(), base_url="https://deerflow.example")
+    client = TestClient(_make_auth_app(), base_url="https://sinopharm.example")
 
     resp = client.post(
         "/api/v1/auth/initialize",
@@ -998,7 +998,7 @@ def test_initialize_remember_me_false_keeps_access_and_csrf_session_only():
 
 def test_logout_clears_access_and_csrf_without_reissuing_csrf():
     _setup_config()
-    client = TestClient(_make_auth_app(), base_url="https://deerflow.example")
+    client = TestClient(_make_auth_app(), base_url="https://sinopharm.example")
     client.post(
         "/api/v1/auth/register",
         json={"email": _unique_email("logout-clear"), "password": "Tr0ub4dor3a"},
@@ -1019,7 +1019,7 @@ def test_logout_clears_access_and_csrf_without_reissuing_csrf():
 def test_csrf_cookie_secure_on_https():
     """HTTPS register → csrf_token cookie has secure flag but NOT httponly."""
     _setup_config()
-    client = TestClient(_make_auth_app(), base_url="https://deerflow.example")
+    client = TestClient(_make_auth_app(), base_url="https://sinopharm.example")
     resp = client.post(
         "/api/v1/auth/register",
         json={"email": _unique_email("csrf-https"), "password": "Tr0ub4dor3a"},
@@ -1059,7 +1059,7 @@ def test_csrf_cookie_persistent_on_https():
     header." The two cookies represent one session and must share a lifetime.
     """
     _setup_config()
-    client = TestClient(_make_auth_app(), base_url="https://deerflow.example")
+    client = TestClient(_make_auth_app(), base_url="https://sinopharm.example")
     resp = client.post(
         "/api/v1/auth/register",
         json={"email": _unique_email("csrf-persist"), "password": "Tr0ub4dor3a"},
@@ -1108,7 +1108,7 @@ def test_oidc_callback_access_and_csrf_cookie_lifetime_match_on_https():
     from app.gateway.routers.auth import _set_csrf_cookie, _set_session_cookie
 
     _setup_config()
-    scope = _make_request_scope(scheme="https", host="deerflow.example")
+    scope = _make_request_scope(scheme="https", host="sinopharm.example")
     scope.update(method="GET", path="/api/v1/auth/callback/example")
     response = Response()
     request = Request(scope)
@@ -1131,7 +1131,7 @@ def test_oidc_callback_access_and_csrf_cookie_stay_session_only():
     from app.gateway.routers.auth import _set_csrf_cookie, _set_session_cookie
 
     _setup_config()
-    scope = _make_request_scope(scheme="https", host="deerflow.example")
+    scope = _make_request_scope(scheme="https", host="sinopharm.example")
     scope.update(method="GET", path="/api/v1/auth/callback/example")
     response = Response()
     request = Request(scope)

@@ -25,15 +25,15 @@ def _runtime(monkeypatch, events):
 
     monkeypatch.setattr("app.gateway.app.langgraph_runtime", runtime)
     pool = SimpleNamespace(close_all=AsyncMock(side_effect=lambda: events.append("mcp_closed")))
-    monkeypatch.setattr("deerflow.mcp.session_pool.get_session_pool", lambda: pool)
+    monkeypatch.setattr("sinopharm.mcp.session_pool.get_session_pool", lambda: pool)
     return pool
 
 
 def test_shutdown_closes_provider_created_by_lazy_first_write_after_run_drain(monkeypatch):
     from app.gateway.app import _runtime_with_mcp_pool_shutdown
-    from deerflow.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
-    from deerflow.runtime import RunManager, RunStatus
-    from deerflow.sandbox import sandbox_provider as registry
+    from sinopharm.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
+    from sinopharm.runtime import RunManager, RunStatus
+    from sinopharm.sandbox import sandbox_provider as registry
 
     async def scenario():
         events = []
@@ -110,7 +110,7 @@ def test_shutdown_closes_provider_created_by_lazy_first_write_after_run_drain(mo
 
 def test_shutdown_without_provider_does_not_allocate_one(monkeypatch):
     from app.gateway.app import _runtime_with_mcp_pool_shutdown
-    from deerflow.sandbox import sandbox_provider as registry
+    from sinopharm.sandbox import sandbox_provider as registry
 
     async def scenario():
         events = []
@@ -127,7 +127,7 @@ def test_shutdown_without_provider_does_not_allocate_one(monkeypatch):
 
 def test_sandbox_shutdown_failure_is_logged_and_remains_retryable(monkeypatch, caplog):
     from app.gateway.app import _runtime_with_mcp_pool_shutdown
-    from deerflow.sandbox import sandbox_provider as registry
+    from sinopharm.sandbox import sandbox_provider as registry
 
     async def scenario():
         events = []
@@ -150,7 +150,7 @@ def test_sandbox_shutdown_failure_is_logged_and_remains_retryable(monkeypatch, c
 @pytest.mark.parametrize("cancel_during", ["mcp", "sandbox"])
 def test_shutdown_drains_sandbox_worker_across_cancellation(monkeypatch, cancel_during):
     from app.gateway.app import _runtime_with_mcp_pool_shutdown
-    from deerflow.sandbox import sandbox_provider as registry
+    from sinopharm.sandbox import sandbox_provider as registry
 
     async def scenario():
         events = []
@@ -173,7 +173,7 @@ def test_shutdown_drains_sandbox_worker_across_cancellation(monkeypatch, cancel_
             assert release_worker.wait(5.0)
             worker_finished.set()
 
-        monkeypatch.setattr("deerflow.mcp.session_pool.get_session_pool", lambda: SimpleNamespace(close_all=close_pool))
+        monkeypatch.setattr("sinopharm.mcp.session_pool.get_session_pool", lambda: SimpleNamespace(close_all=close_pool))
         monkeypatch.setattr(registry, "_default_sandbox_provider", SimpleNamespace(shutdown=close_sandbox))
         context = _runtime_with_mcp_pool_shutdown(FastAPI(), SimpleNamespace())
         await context.__aenter__()
@@ -213,9 +213,9 @@ def restore_signal_handlers():
 
 def _build_aio_provider(monkeypatch, backend, sandbox_ids):
     """Run the real AIO constructor (signal registration included) over a fake backend."""
-    from deerflow.community.aio_sandbox.sandbox_info import SandboxInfo
+    from sinopharm.community.aio_sandbox.sandbox_info import SandboxInfo
 
-    aio_mod = importlib.import_module("deerflow.community.aio_sandbox.aio_sandbox_provider")
+    aio_mod = importlib.import_module("sinopharm.community.aio_sandbox.aio_sandbox_provider")
     config = {"replicas": 10, "idle_timeout": 0, "ownership": None, "stream_bridge": None, "command_timeout": 600.0}
     monkeypatch.setattr(aio_mod.AioSandboxProvider, "_load_config", lambda _self: config)
     monkeypatch.setattr(aio_mod.AioSandboxProvider, "_create_backend", lambda _self: backend)
@@ -234,7 +234,7 @@ def _build_aio_provider(monkeypatch, backend, sandbox_ids):
 def test_stop_signal_with_main_thread_provider_destroys_sandboxes_only_after_run_drain(monkeypatch, restore_signal_handlers, signum):
     """G6/S0: a provider built on the event-loop thread must not tear down from its signal handler."""
     from app.gateway.app import _runtime_with_mcp_pool_shutdown
-    from deerflow.sandbox import sandbox_provider as registry
+    from sinopharm.sandbox import sandbox_provider as registry
 
     sandbox_ids = ["sbx-0", "sbx-1", "sbx-2"]
     events = []
@@ -291,7 +291,7 @@ def test_stop_signal_with_main_thread_provider_destroys_sandboxes_only_after_run
 def test_gateway_lifespan_owns_sandbox_shutdown_from_its_first_step(monkeypatch):
     """The declaration must precede every startup step that can build a provider."""
     from app.gateway import app as gateway_app
-    from deerflow.sandbox import sandbox_provider as registry
+    from sinopharm.sandbox import sandbox_provider as registry
 
     observed = []
 

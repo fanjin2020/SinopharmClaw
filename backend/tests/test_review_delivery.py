@@ -330,8 +330,8 @@ async def test_diagnostic_sql_uses_authorized_samples_and_saves_offline_state(mo
 
     from app.gateway.dispatching import diagnostics
     from app.gateway.dispatching.engine import Agent
-    from deerflow.persistence.evolution import conformal_states
-    from deerflow.persistence.intelligence_router import dpo_pairs, samples, traces
+    from sinopharm.persistence.evolution import conformal_states
+    from sinopharm.persistence.intelligence_router import dpo_pairs, samples, traces
 
     engine = create_async_engine("sqlite+aiosqlite://")
     try:

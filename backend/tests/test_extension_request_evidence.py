@@ -6,21 +6,21 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
-from deerflow_extension_api import InvalidRunEvidenceCursor, require_run_evidence_reader, resolve_run_evidence_reader
+from sinopharm_extension_api import InvalidRunEvidenceCursor, require_run_evidence_reader, resolve_run_evidence_reader
 from fastapi import APIRouter, HTTPException, Request
 
-from deerflow.extensions.run_evidence import StoreRunEvidenceReader, StoreRunEvidenceReaderFactory
-from deerflow.runtime.events.store.memory import MemoryRunEventStore
-from deerflow.runtime.runs.store.memory import MemoryRunStore
+from sinopharm.extensions.run_evidence import StoreRunEvidenceReader, StoreRunEvidenceReaderFactory
+from sinopharm.runtime.events.store.memory import MemoryRunEventStore
+from sinopharm.runtime.runs.store.memory import MemoryRunStore
 
 
 @pytest.fixture
 def evidence_app(monkeypatch):
     import app.gateway.app as app_module
-    import deerflow.extensions as extensions
-    from deerflow.config.app_config import AppConfig
-    from deerflow.config.sandbox_config import SandboxConfig
-    from deerflow.extensions.registry import ExtensionRegistry
+    import sinopharm.extensions as extensions
+    from sinopharm.config.app_config import AppConfig
+    from sinopharm.config.sandbox_config import SandboxConfig
+    from sinopharm.extensions.registry import ExtensionRegistry
 
     monkeypatch.setattr(app_module, "get_app_config", lambda: AppConfig(sandbox=SandboxConfig(use="test")))
     monkeypatch.setattr("app.gateway.auth_middleware.is_auth_disabled", lambda: False)

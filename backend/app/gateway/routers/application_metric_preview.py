@@ -10,7 +10,7 @@ from app.gateway.data_sources import database
 from app.gateway.routers.applications import _private, _run
 from app.gateway.routers.database_sources import require_database_source_admin
 from app.gateway.sensitive_input import SensitiveInputRoute
-from deerflow.tools.hr_database import MetricRequest
+from sinopharm.tools.hr_database import MetricRequest
 
 router = APIRouter(
     prefix="/api/v1/admin/applications/{aid}/sources/{sid}/metric-preview",

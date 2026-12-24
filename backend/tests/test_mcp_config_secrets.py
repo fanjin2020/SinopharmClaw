@@ -38,8 +38,8 @@ from app.gateway.routers.mcp import (
     update_mcp_server,
     update_mcp_server_state,
 )
-from deerflow.config.extensions_config import ExtensionsConfig, McpServerConfig
-from deerflow.mcp.tasks.runtime import set_mcp_task_config_snapshot
+from sinopharm.config.extensions_config import ExtensionsConfig, McpServerConfig
+from sinopharm.mcp.tasks.runtime import set_mcp_task_config_snapshot
 
 # ---------------------------------------------------------------------------
 # _mask_server_config (中文(简体) ).
@@ -1869,7 +1869,7 @@ async def test_skill_toggle_and_mcp_create_share_one_new_config(first_writer, mo
     """With no config anywhere, the first skill toggle and the first MCP edit
     must create and then reuse ONE file that resolution reads back."""
     from app.gateway.routers import skills as skills_router
-    from deerflow.config import extensions_config as extensions_config_module
+    from sinopharm.config import extensions_config as extensions_config_module
 
     project_dir = tmp_path / "project"
     working_dir = tmp_path / "runtime" / "nested"
@@ -1881,7 +1881,7 @@ async def test_skill_toggle_and_mcp_create_share_one_new_config(first_writer, mo
     monkeypatch.chdir(working_dir)
     # 真正的解析器，但其遗留的搜索基于一个空假的取出，因此开发者自己的
     # extensions_config.json 永远找不到或写入。
-    fake_module_file = tmp_path / "fake-backend" / "packages" / "harness" / "deerflow" / "config" / "extensions_config.py"
+    fake_module_file = tmp_path / "fake-backend" / "packages" / "harness" / "sinopharm" / "config" / "extensions_config.py"
     fake_module_file.parent.mkdir(parents=True)
     fake_module_file.write_text("", encoding="utf-8")
     monkeypatch.setattr(extensions_config_module, "__file__", str(fake_module_file))

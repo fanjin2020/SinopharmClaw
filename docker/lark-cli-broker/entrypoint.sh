@@ -1,5 +1,5 @@
 #!/bin/sh
-# DeerFlow 拉克-克利经纪人入场点(Pattern B, issue #4338.).
+# Sinopharm 拉克-克利经纪人入场点(Pattern B, issue #4338.).
 #
 # 向经纪人脚本上的两种模式之一发送:
 #

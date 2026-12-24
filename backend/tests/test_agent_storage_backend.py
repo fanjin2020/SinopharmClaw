@@ -14,19 +14,19 @@ from sqlalchemy import create_engine
 from app.gateway.auth_middleware import AuthMiddleware
 from app.gateway.deps import _validate_agent_storage
 from app.gateway.routers import agents as agents_router
-from deerflow.config.agent_storage_config import AgentStorageConfig
-from deerflow.config.agents_api_config import load_agents_api_config_from_dict
-from deerflow.config.app_config import AppConfig, reset_app_config, set_app_config
-from deerflow.config.database_config import DatabaseConfig
-from deerflow.config.extensions_config import reset_extensions_config
-from deerflow.persistence.agents import get_agent_store, make_agent_store
-from deerflow.persistence.agents.file import FileAgentStore
-from deerflow.persistence.agents.sql import SqlAgentStore
-from deerflow.persistence.base import Base
-from deerflow.persistence.managed_subagents.base import ManagedSubagentDefinition
-from deerflow.persistence.managed_subagents.file import FileManagedSubagentStore
-from deerflow.persistence.managed_subagents.sql import SqlManagedSubagentStore
-from deerflow.tools.builtins.update_agent_tool import update_agent
+from sinopharm.config.agent_storage_config import AgentStorageConfig
+from sinopharm.config.agents_api_config import load_agents_api_config_from_dict
+from sinopharm.config.app_config import AppConfig, reset_app_config, set_app_config
+from sinopharm.config.database_config import DatabaseConfig
+from sinopharm.config.extensions_config import reset_extensions_config
+from sinopharm.persistence.agents import get_agent_store, make_agent_store
+from sinopharm.persistence.agents.file import FileAgentStore
+from sinopharm.persistence.agents.sql import SqlAgentStore
+from sinopharm.persistence.base import Base
+from sinopharm.persistence.managed_subagents.base import ManagedSubagentDefinition
+from sinopharm.persistence.managed_subagents.file import FileManagedSubagentStore
+from sinopharm.persistence.managed_subagents.sql import SqlManagedSubagentStore
+from sinopharm.tools.builtins.update_agent_tool import update_agent
 
 
 def _cfg(agent_backend: str, db_backend: str, sqlite_dir: str = "/tmp/agent-store-test") -> SimpleNamespace:
@@ -83,7 +83,7 @@ def test_validation_warns_on_file_under_multiworker_postgres(monkeypatch, caplog
 def file_home(tmp_path, monkeypatch):
     """Root file stores at a temp DEER_FLOW_HOME with seeded definitions."""
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    from deerflow.config import paths as paths_module
+    from sinopharm.config import paths as paths_module
 
     monkeypatch.setattr(paths_module, "_paths", None)
     fs = FileAgentStore()
@@ -111,13 +111,13 @@ def _patch_importer(monkeypatch, cfg):
     # 预创建 schema( 代表真实运行时的 alembic 初始化， 也创建 sqlite 目录)。
     pathlib.Path(cfg.database.sqlite_dir).mkdir(parents=True, exist_ok=True)
     engine = create_engine(cfg.database.app_sync_sqlalchemy_url)
-    import deerflow.persistence.models  # noqa: F401
+    import sinopharm.persistence.models  # noqa: F401
 
     Base.metadata.create_all(engine)
     engine.dispose()
 
     monkeypatch.setattr(importer, "get_app_config", lambda: cfg)
-    monkeypatch.setattr("deerflow.persistence.engine.init_engine_from_config", _noop_init)
+    monkeypatch.setattr("sinopharm.persistence.engine.init_engine_from_config", _noop_init)
     return importer
 
 
@@ -167,7 +167,7 @@ def test_importer_dry_run_writes_nothing(file_home, monkeypatch):
 def test_legacy_source_only_blocks_file_backed_updates(tmp_path, monkeypatch, backend, memory_only, surface):
     """Retained migration sources must not override the active SQL store (#6743)."""
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    monkeypatch.setattr("deerflow.config.paths._paths", None)
+    monkeypatch.setattr("sinopharm.config.paths._paths", None)
     monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "1")
     monkeypatch.setenv("DEER_FLOW_ENV", "test")
     monkeypatch.setenv("ENVIRONMENT", "test")
@@ -183,7 +183,7 @@ def test_legacy_source_only_blocks_file_backed_updates(tmp_path, monkeypatch, ba
 
     cfg = AppConfig(
         models=[],
-        sandbox={"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+        sandbox={"use": "sinopharm.sandbox.local:LocalSandboxProvider"},
         database={"backend": "sqlite", "sqlite_dir": str(tmp_path / "db")},
         agent_storage={"backend": backend},
     )
@@ -234,7 +234,7 @@ def test_legacy_source_only_blocks_file_backed_updates(tmp_path, monkeypatch, ba
 
 def test_importer_runs_when_only_managed_subagents_exist(tmp_path, monkeypatch):
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    from deerflow.config import paths as paths_module
+    from sinopharm.config import paths as paths_module
 
     monkeypatch.setattr(paths_module, "_paths", None)
     FileManagedSubagentStore().create(
@@ -262,9 +262,9 @@ def test_read_free_functions_dispatch_to_db_backend(file_home, monkeypatch):
     are visible everywhere."""
     cfg = _cfg("db", "sqlite", str(file_home / "db"))
     _patch_importer(monkeypatch, cfg)  # 创建计划
-    monkeypatch.setattr("deerflow.config.app_config.get_app_config", lambda: cfg)
+    monkeypatch.setattr("sinopharm.config.app_config.get_app_config", lambda: cfg)
 
-    from deerflow.config.agents_config import list_custom_agents, load_agent_config, load_agent_soul
+    from sinopharm.config.agents_config import list_custom_agents, load_agent_config, load_agent_soul
 
     # 文件商店在磁盘上种子了"审查者"/"计划者";
     # db是空的，因此自由函数(现在的db后置)看不到。
@@ -286,10 +286,10 @@ def test_file_create_race_maps_file_exists_to_agent_exists(tmp_path, monkeypatch
     # 500——匹配 SqlAgentStore 's IntegrityError 路径。
     import pathlib
 
-    from deerflow.persistence.agents.base import AgentExistsError
+    from sinopharm.persistence.agents.base import AgentExistsError
 
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    from deerflow.config import paths as paths_module
+    from sinopharm.config import paths as paths_module
 
     monkeypatch.setattr(paths_module, "_paths", None)
 
@@ -314,7 +314,7 @@ def test_file_create_race_maps_file_exists_to_agent_exists(tmp_path, monkeypatch
 def _write_min_config(path, extra: dict) -> None:
     """Minimal but valid config.yaml (sandbox + models are the only hard requirements)."""
     doc = {
-        "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+        "sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"},
         "models": [{"name": "m", "use": "langchain_openai:ChatOpenAI", "model": "gpt-test"}],
         **extra,
     }
@@ -347,7 +347,7 @@ def test_get_agent_store_falls_back_to_file_without_config(tmp_path, monkeypatch
     keeps a misconfigured graph process from silently downgrading db to file."""
     monkeypatch.delenv("DEER_FLOW_CONFIG_PATH", raising=False)
     monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(tmp_path))
-    from deerflow.config import app_config
+    from sinopharm.config import app_config
 
     monkeypatch.setattr(app_config, "_legacy_config_candidates", lambda: ())
     try:
@@ -370,7 +370,7 @@ def test_get_agent_store_does_not_fallback_when_explicit_config_is_missing(tmp_p
 
 def test_get_agent_store_does_not_hide_invalid_config(monkeypatch):
     """Only missing config falls back; config errors must reach the caller."""
-    from deerflow.config import app_config
+    from sinopharm.config import app_config
 
     def raise_invalid_config():
         raise ValueError("invalid config")

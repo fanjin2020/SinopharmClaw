@@ -15,9 +15,9 @@ from typing import Any
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 
-from deerflow.agents.memory.backends.deermem.deermem.config import DeerMemConfig
-from deerflow.agents.memory.backends.deermem.deermem.core.storage import FileMemoryStorage, MemoryStorage
-from deerflow.agents.memory.backends.deermem.deermem.core.updater import MemoryUpdater, _message_identity
+from sinopharm.agents.memory.backends.deermem.deermem.config import DeerMemConfig
+from sinopharm.agents.memory.backends.deermem.deermem.core.storage import FileMemoryStorage, MemoryStorage
+from sinopharm.agents.memory.backends.deermem.deermem.core.updater import MemoryUpdater, _message_identity
 
 
 class _FakeLLM:

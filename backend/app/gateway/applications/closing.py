@@ -11,12 +11,12 @@ from fastapi import HTTPException
 from app.gateway.applications import closing_contract as contract
 from app.gateway.data_sources import database
 from app.gateway.organization.controls import audit
-from deerflow.persistence.applications import app_sources, applications
-from deerflow.persistence.closing import closing_configs as configs
-from deerflow.persistence.closing import closing_periods as periods
-from deerflow.persistence.intelligence import joint_rules
-from deerflow.persistence.studio import assets
-from deerflow.persistence.user.model import UserRow
+from sinopharm.persistence.applications import app_sources, applications
+from sinopharm.persistence.closing import closing_configs as configs
+from sinopharm.persistence.closing import closing_periods as periods
+from sinopharm.persistence.intelligence import joint_rules
+from sinopharm.persistence.studio import assets
+from sinopharm.persistence.user.model import UserRow
 
 logger = logging.getLogger(__name__)
 MANUAL_INTERVAL = timedelta(seconds=30)

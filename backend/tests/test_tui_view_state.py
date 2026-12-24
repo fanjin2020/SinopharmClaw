@@ -6,7 +6,7 @@ The reducer is the testable heart of the TUI: a pure function mapping
 
 import pytest
 
-from deerflow.tui.view_state import (
+from sinopharm.tui.view_state import (
     AssistantDelta,
     AssistantError,
     ClearRows,
@@ -97,7 +97,7 @@ def test_tool_result_without_call_id_is_ignored():
     assert state.rows == ()
 
 
-# ---流线化: DeerFlowClient.流线化只释放
+# ---流线化: SinopharmClient.流线化只释放
 # 出每个ID的增量文本(没有重发，重播转折或累积快照)和部
 # 分工具调用块。 减员后会添加文本并去复制工具卡。 -- -
 

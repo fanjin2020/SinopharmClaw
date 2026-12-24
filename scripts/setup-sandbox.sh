@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 推前沙箱容器图像 DeerFlow
+# 推前沙箱容器图像 Sinopharm
 
 set -uo pipefail
 

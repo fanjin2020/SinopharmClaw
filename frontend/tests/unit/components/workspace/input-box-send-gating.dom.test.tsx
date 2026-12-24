@@ -17,6 +17,11 @@ import { AuthProvider } from "@/core/auth/AuthProvider";
 import { DEFAULT_LOCALE, type Locale } from "@/core/i18n";
 import { I18nProvider } from "@/core/i18n/context";
 
+// Exercise the ordinary send path offline, without a follow-up or routing card.
+rs.mock("@/components/workspace/skill-studio/api", () => ({
+  api: async () => null,
+}));
+
 rs.mock("next/navigation", () => ({
   useRouter: () => ({ push: rs.fn(), replace: rs.fn(), refresh: rs.fn() }),
   usePathname: () => "/workspace",

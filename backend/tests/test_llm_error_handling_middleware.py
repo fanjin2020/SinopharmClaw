@@ -24,14 +24,14 @@ from langchain_core.tools import StructuredTool
 from langchain_openai import ChatOpenAI
 from langgraph.errors import GraphBubbleUp
 
-from deerflow.agents.middlewares.llm_error_handling_middleware import (
+from sinopharm.agents.middlewares.llm_error_handling_middleware import (
     EmptyModelResponseError,
     LLMErrorHandlingMiddleware,
     _extract_in_band_status,
     _extract_retry_after_ms,
 )
-from deerflow.config.app_config import AppConfig, LlmCallConfig
-from deerflow.config.sandbox_config import SandboxConfig
+from sinopharm.config.app_config import AppConfig, LlmCallConfig
+from sinopharm.config.sandbox_config import SandboxConfig
 
 
 @pytest.fixture(autouse=True)
@@ -45,7 +45,7 @@ def _reset_process_limiter() -> Iterator[None]:
     would freeze the cap for every later test regardless of what cap they ask
     for.
     """
-    from deerflow.agents.middlewares import llm_error_handling_middleware as mod
+    from sinopharm.agents.middlewares import llm_error_handling_middleware as mod
 
     mod._PROCESS_LIMITER = None
     mod._CAP_RESOLVED = False
@@ -154,7 +154,7 @@ def test_async_model_call_retries_busy_provider_then_succeeds(
         fake_writer,
     )
     monkeypatch.setattr(
-        "deerflow.agents.middlewares.llm_error_handling_middleware.aemit_custom_event",
+        "sinopharm.agents.middlewares.llm_error_handling_middleware.aemit_custom_event",
         fake_emit_custom_event,
     )
 
@@ -382,7 +382,7 @@ def test_sync_model_call_uses_retry_after_header(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr("time.sleep", fake_sleep)
     monkeypatch.setattr("langgraph.config.get_stream_writer", lambda: events.append)
     monkeypatch.setattr(
-        "deerflow.agents.middlewares.llm_error_handling_middleware.emit_custom_event",
+        "sinopharm.agents.middlewares.llm_error_handling_middleware.emit_custom_event",
         fake_emit_custom_event,
     )
 
@@ -820,7 +820,7 @@ def test_sync_retry_event_preserves_langgraph_control_flow(monkeypatch: pytest.M
 
     monkeypatch.setattr("langgraph.config.get_stream_writer", lambda: lambda _payload: None)
     monkeypatch.setattr(
-        "deerflow.agents.middlewares.llm_error_handling_middleware.emit_custom_event",
+        "sinopharm.agents.middlewares.llm_error_handling_middleware.emit_custom_event",
         interrupt_dispatch,
     )
 
@@ -837,7 +837,7 @@ async def test_async_retry_event_preserves_langgraph_control_flow(monkeypatch: p
 
     monkeypatch.setattr("langgraph.config.get_stream_writer", lambda: lambda _payload: None)
     monkeypatch.setattr(
-        "deerflow.agents.middlewares.llm_error_handling_middleware.aemit_custom_event",
+        "sinopharm.agents.middlewares.llm_error_handling_middleware.aemit_custom_event",
         interrupt_dispatch,
     )
 
@@ -2028,7 +2028,7 @@ def test_retry_after_date_boundaries(monkeypatch: pytest.MonkeyPatch, delta_seco
 
 @pytest.mark.parametrize("raw", ["Thu, 01 Jan 2026 00:01:00 GMT", "Thursday, 01-Jan-26 00:01:00 GMT", "Thu Jan  1 00:01:00 2026"])
 def test_retry_after_date_formats_use_utc(monkeypatch: pytest.MonkeyPatch, raw: str) -> None:
-    from deerflow.agents.middlewares import llm_error_handling_middleware as middleware
+    from sinopharm.agents.middlewares import llm_error_handling_middleware as middleware
 
     now = datetime(2026, 1, 1, tzinfo=UTC)
     monkeypatch.setattr(middleware, "time", SimpleNamespace(time=lambda: now.timestamp()))
@@ -2617,7 +2617,7 @@ def test_cap_is_frozen_at_first_construction_and_unchanged_by_later_instances() 
     and the construction-order / config-freshness race (Part B) has nothing to
     race on.
     """
-    from deerflow.agents.middlewares.llm_error_handling_middleware import _get_process_limiter
+    from sinopharm.agents.middlewares.llm_error_handling_middleware import _get_process_limiter
 
     first_mw = _build_middleware(max_concurrent_llm_calls=1)
     limiter = _get_process_limiter()
@@ -2683,7 +2683,7 @@ def test_first_constructed_cap_wins_over_later_config_snapshot() -> None:
     proves the Part A invariant (a sustained queue never admits callers above
     the frozen cap).
     """
-    from deerflow.agents.middlewares.llm_error_handling_middleware import _get_process_limiter
+    from sinopharm.agents.middlewares.llm_error_handling_middleware import _get_process_limiter
 
     # "更新"的配置(第1章)构造 FIRST ->将封顶冻结为一。
     _build_middleware(max_concurrent_llm_calls=1)
@@ -2739,7 +2739,7 @@ async def test_frozen_cap_binds_calls_across_isolated_loop() -> None:
     instance (higher cap) cannot raise it, so cross-loop in-flight calls never
     exceed the frozen cap. Replaces the prior generation-aware cross-loop test.
     """
-    from deerflow.agents.middlewares.llm_error_handling_middleware import _get_process_limiter
+    from sinopharm.agents.middlewares.llm_error_handling_middleware import _get_process_limiter
 
     # 第一构造(第1个顶点)会冻结盖。后起顶点=3个实例无法提升。
     _build_middleware(max_concurrent_llm_calls=1)
@@ -2849,7 +2849,7 @@ async def test_limiter_cancellation_after_dequeue_hands_off_to_next_waiter(
     been dequeued+granted but *before* it wakes, which is the window the prior
     limiter stranded the next waiter in.
     """
-    from deerflow.agents.middlewares.llm_error_handling_middleware import _get_process_limiter
+    from sinopharm.agents.middlewares.llm_error_handling_middleware import _get_process_limiter
 
     middleware = _build_middleware(max_concurrent_llm_calls=1)
     a_started = asyncio.Event()
@@ -2941,7 +2941,7 @@ def test_burst_first_retry_uses_jitter_not_fixed_value(monkeypatch: pytest.Monke
     middleware = _build_middleware()  # 默认值
     exc = FakeError("rate increased too quickly", status_code=429, code="limit_burst_rate")
     monkeypatch.setattr(
-        "deerflow.agents.middlewares.llm_error_handling_middleware.random.randint",
+        "sinopharm.agents.middlewares.llm_error_handling_middleware.random.randint",
         lambda lo, hi: 7000,
     )
     assert middleware._build_retry_delay_ms(None, exc, reason="burst_rate") == 7000
@@ -2961,7 +2961,7 @@ async def test_async_burst_first_retry_non_degenerate_default_config(
 
     monkeypatch.setattr(asyncio, "sleep", fake_sleep)
     monkeypatch.setattr(
-        "deerflow.agents.middlewares.llm_error_handling_middleware.random.randint",
+        "sinopharm.agents.middlewares.llm_error_handling_middleware.random.randint",
         lambda lo, hi: 7000,
     )
 
@@ -3054,7 +3054,7 @@ def test_circuit_recovery_survives_a_backward_wall_clock_step(monkeypatch: pytes
     clock caught back up. Monotonic timing is immune: the recovery window advances
     with real elapsed time regardless of what the wall clock does.
     """
-    import deerflow.agents.middlewares.llm_error_handling_middleware as mod
+    import sinopharm.agents.middlewares.llm_error_handling_middleware as mod
 
     clock = _FakeMonotonic()
     middleware = _build_middleware(retry_max_attempts=1)
@@ -3325,7 +3325,7 @@ def test_async_in_stream_504_retries_with_the_full_budget_then_succeeds(monkeypa
 
     monkeypatch.setattr("asyncio.sleep", fake_sleep)
     monkeypatch.setattr("langgraph.config.get_stream_writer", lambda: events.append)
-    monkeypatch.setattr("deerflow.agents.middlewares.llm_error_handling_middleware.aemit_custom_event", fake_emit_custom_event)
+    monkeypatch.setattr("sinopharm.agents.middlewares.llm_error_handling_middleware.aemit_custom_event", fake_emit_custom_event)
 
     result = asyncio.run(middleware.awrap_model_call(SimpleNamespace(), handler))
 

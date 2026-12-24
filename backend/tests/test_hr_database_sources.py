@@ -25,16 +25,16 @@ from app.gateway.data_sources import query as database_query
 from app.gateway.data_sources.grants import AccountGrants, CompanyGrant, save_account_grants
 from app.gateway.data_sources.query import query_hr_database
 from app.gateway.routers import database_sources
-from deerflow.config.credentials_key import CredentialsCipher
-from deerflow.persistence.base import Base
-from deerflow.persistence.organization.access import organization_user_grants
-from deerflow.persistence.organization.database_sources import hr_database_sources, hr_system_database_sources
-from deerflow.persistence.organization.details import company_details, department_details
-from deerflow.persistence.organization.model import OrganizationUnitRow
-from deerflow.persistence.organization.personnel import personnel_records
-from deerflow.persistence.user.model import UserRow
-from deerflow.tools.hr_database import HRDatabaseHistoryMiddleware, HRDatabaseQuery
-from deerflow.tools.hr_database import query_hr_database as hr_tool
+from sinopharm.config.credentials_key import CredentialsCipher
+from sinopharm.persistence.base import Base
+from sinopharm.persistence.organization.access import organization_user_grants
+from sinopharm.persistence.organization.database_sources import hr_database_sources, hr_system_database_sources
+from sinopharm.persistence.organization.details import company_details, department_details
+from sinopharm.persistence.organization.model import OrganizationUnitRow
+from sinopharm.persistence.organization.personnel import personnel_records
+from sinopharm.persistence.user.model import UserRow
+from sinopharm.tools.hr_database import HRDatabaseHistoryMiddleware, HRDatabaseQuery
+from sinopharm.tools.hr_database import query_hr_database as hr_tool
 
 PREFIX = "/api/v1/admin/database-sources"
 SYSTEM = database.SYSTEM_HR_SOURCE_ID
@@ -200,15 +200,15 @@ async def hr_data(tmp_path, monkeypatch):
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'hr.db'}")
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     monkeypatch.setattr(database, "get_session_factory", lambda: sessions)
-    from deerflow.persistence.agents.model import AgentRow
-    from deerflow.persistence.applications import TABLES, app_users
-    from deerflow.persistence.evolution import TABLES as learning_tables
-    from deerflow.persistence.governance import TABLES as controls
-    from deerflow.persistence.intelligence import TABLES as intelligence
-    from deerflow.persistence.intelligence_router import TABLES as dispatch_tables
-    from deerflow.persistence.organization.business import business_roles, employee_accounts, user_business_roles
-    from deerflow.persistence.organization.payroll import payroll_records
-    from deerflow.persistence.organization.role_scope import role_apps, role_resources
+    from sinopharm.persistence.agents.model import AgentRow
+    from sinopharm.persistence.applications import TABLES, app_users
+    from sinopharm.persistence.evolution import TABLES as learning_tables
+    from sinopharm.persistence.governance import TABLES as controls
+    from sinopharm.persistence.intelligence import TABLES as intelligence
+    from sinopharm.persistence.intelligence_router import TABLES as dispatch_tables
+    from sinopharm.persistence.organization.business import business_roles, employee_accounts, user_business_roles
+    from sinopharm.persistence.organization.payroll import payroll_records
+    from sinopharm.persistence.organization.role_scope import role_apps, role_resources
 
     tables = [
         *controls,
@@ -573,7 +573,7 @@ async def test_external_credentials_are_encrypted_and_query_requires_binding(hr_
 async def test_business_scope_salary_and_employee_binding(hr_data):
     from app.gateway.data_sources.access import business_access
     from app.gateway.organization.accounts import EmployeeAssignment, bind_employee
-    from deerflow.persistence.organization.business import user_business_roles
+    from sinopharm.persistence.organization.business import user_business_roles
 
     users, companies, sessions = hr_data
     branch = str(users["branch"].id)
@@ -596,7 +596,7 @@ async def test_business_scope_salary_and_employee_binding(hr_data):
 async def test_existing_accounts_pending_employee(hr_data):
     from app.gateway.data_sources.access import business_access
     from app.gateway.organization.accounts import directory
-    from deerflow.persistence.organization.business import employee_accounts, user_business_roles
+    from sinopharm.persistence.organization.business import employee_accounts, user_business_roles
 
     users, _, sessions = hr_data
     admin, branch = (str(users[k].id) for k in ("admin", "branch"))

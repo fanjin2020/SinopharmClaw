@@ -5,15 +5,15 @@ from sqlalchemy import and_, or_, select
 
 from app.gateway.deps import require_admin_user
 from app.gateway.routers.auth import require_session_source
-from deerflow.persistence.applications import app_users, member_apps
-from deerflow.persistence.organization.access import active_department, expand_departments, grant_active
-from deerflow.persistence.organization.access import organization_user_grants as grants
-from deerflow.persistence.organization.business import employee_accounts as bindings
-from deerflow.persistence.organization.business import user_business_roles as links
-from deerflow.persistence.organization.employment import employment_ok
-from deerflow.persistence.organization.model import OrganizationUnitRow
-from deerflow.persistence.organization.personnel import personnel_records as people
-from deerflow.persistence.user.model import UserRow
+from sinopharm.persistence.applications import app_users, member_apps
+from sinopharm.persistence.organization.access import active_department, expand_departments, grant_active
+from sinopharm.persistence.organization.access import organization_user_grants as grants
+from sinopharm.persistence.organization.business import employee_accounts as bindings
+from sinopharm.persistence.organization.business import user_business_roles as links
+from sinopharm.persistence.organization.employment import employment_ok
+from sinopharm.persistence.organization.model import OrganizationUnitRow
+from sinopharm.persistence.organization.personnel import personnel_records as people
+from sinopharm.persistence.user.model import UserRow
 
 REGIONAL = "regional_admin"
 
@@ -92,7 +92,7 @@ async def check_assignment(session, uid, assignment, target=None):
 
 
 def grantable_roles(uid):
-    from deerflow.persistence.organization.role_scope import role_apps
+    from sinopharm.persistence.organization.role_scope import role_apps
 
     return select(links.c.role_id).join(role_apps, role_apps.c.role_id == links.c.role_id).where(links.c.user_id == uid, role_apps.c.app_id.in_(member_apps(uid)))
 

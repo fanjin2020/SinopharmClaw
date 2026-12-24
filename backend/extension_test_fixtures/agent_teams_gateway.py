@@ -12,10 +12,10 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
 import uvicorn
-from deerflow_extension_api import AgentRun, AgentRunError
-from deerflow_extension_api.agent_runs import AGENT_RUNS_RESOLVER_KEY
-from deerflow_extension_api.auth import EXTENSION_PRINCIPAL_RESOLVER_KEY, ExtensionPrincipal
-from deerflow_extension_api.plugins import ToolContext
+from sinopharm_extension_api import AgentRun, AgentRunError
+from sinopharm_extension_api.agent_runs import AGENT_RUNS_RESOLVER_KEY
+from sinopharm_extension_api.auth import EXTENSION_PRINCIPAL_RESOLVER_KEY, ExtensionPrincipal
+from sinopharm_extension_api.plugins import ToolContext
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse
 from langchain.agents import create_agent
@@ -25,9 +25,9 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 from langgraph.checkpoint.memory import InMemorySaver
 
 from app.gateway.routers.plugins import router
-from deerflow.agents.middlewares.clarification_middleware import ClarificationMiddleware
-from deerflow.extensions.loader import ExtensionSpec, load_extensions
-from deerflow.tools.builtins.clarification_tool import ask_clarification_tool
+from sinopharm.agents.middlewares.clarification_middleware import ClarificationMiddleware
+from sinopharm.extensions.loader import ExtensionSpec, load_extensions
+from sinopharm.tools.builtins.clarification_tool import ask_clarification_tool
 
 
 class PreviewModel(FakeMessagesListChatModel):
@@ -103,8 +103,8 @@ class PreviewRuns:
 
 
 def create_app(directory):
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "examples/deerflow-extension-agent-teams"))
-    extensions, diagnostics = load_extensions([ExtensionSpec(use="deerflow_extension_agent_teams:install", config={"enabled": True, "storage_path": str(Path(directory) / "teams.sqlite")}, required=True)])
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "examples/sinopharm-extension-agent-teams"))
+    extensions, diagnostics = load_extensions([ExtensionSpec(use="sinopharm_extension_agent_teams:install", config={"enabled": True, "storage_path": str(Path(directory) / "teams.sqlite")}, required=True)])
     assert not diagnostics
     ((_, plugin),) = extensions.plugins
     service = plugin.backend[0].handler.__self__
@@ -184,5 +184,5 @@ window.teamView = plugin.surfaces[0].mount(root, context);
 
 
 if __name__ == "__main__":
-    with TemporaryDirectory(prefix="deerflow-teams-preview-") as directory:
+    with TemporaryDirectory(prefix="sinopharm-teams-preview-") as directory:
         uvicorn.run(create_app(directory), host="127.0.0.1", port=int(sys.argv[1]), log_level="warning")

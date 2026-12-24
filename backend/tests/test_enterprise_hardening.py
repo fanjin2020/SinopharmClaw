@@ -10,8 +10,8 @@ from fastapi import HTTPException
 from app.gateway import config, services
 from app.gateway.applications.targets import check_target
 from app.gateway.organization import result_scope
-from deerflow.persistence.governance import audit_events
-from deerflow.persistence.user.model import UserRow
+from sinopharm.persistence.governance import audit_events
+from sinopharm.persistence.user.model import UserRow
 
 hr_data = fixtures.hr_data
 
@@ -49,10 +49,10 @@ def test_production_sandbox_and_workers(monkeypatch):
 
     monkeypatch.setenv("SC_PRODUCTION", "1")
     monkeypatch.setenv("GATEWAY_WORKERS", "1")
-    cfg = SimpleNamespace(sandbox=SimpleNamespace(use="deerflow.sandbox.local:LocalSandboxProvider"))
+    cfg = SimpleNamespace(sandbox=SimpleNamespace(use="sinopharm.sandbox.local:LocalSandboxProvider"))
     with pytest.raises(ValueError, match="沙箱"):
         validate_runtime(cfg)
-    cfg.sandbox.use = "deerflow.community.aio_sandbox:AioSandboxProvider"
+    cfg.sandbox.use = "sinopharm.community.aio_sandbox:AioSandboxProvider"
     validate_runtime(cfg)
     monkeypatch.setenv("GATEWAY_WORKERS", "2")
     monkeypatch.delenv("DEER_FLOW_INTERNAL_AUTH_TOKEN", raising=False)
@@ -173,7 +173,7 @@ def test_production_flags_apply_to_all_guards(monkeypatch, name, value):
     from app.gateway.production import validate_runtime
     from app.gateway.routers.auth import _local_registration_enabled
 
-    cfg = SimpleNamespace(sandbox=SimpleNamespace(use="deerflow.community.aio_sandbox:AioSandboxProvider"))
+    cfg = SimpleNamespace(sandbox=SimpleNamespace(use="sinopharm.community.aio_sandbox:AioSandboxProvider"))
     monkeypatch.setenv(name, value)
     monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "1")
     assert not is_auth_disabled()

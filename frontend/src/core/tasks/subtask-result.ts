@@ -27,7 +27,7 @@ export interface SubtaskResultUpdate {
  * ``ToolMessage.additional_kwargs`` 张).
  *
  * 数值与 Python 合同的缩写相仿， 单位为:
- * ``backend/packages/harness/deerflow/subagents/status_contract.py``
+ * ``backend/packages/harness/sinopharm/subagents/status_contract.py``
  * (``SUBAGENT_STATUS_KEY`` / ``SUBAGENT_ERROR_KEY`` /
  * ``SUBAGENT_RESULT_BRIEF_KEY`` / ``SUBAGENT_RESULT_SHA256_KEY`` /
  * ``SUBAGENT_MODEL_NAME_KEY`` /

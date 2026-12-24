@@ -12,8 +12,8 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, Tool
 from langgraph.checkpoint.base import empty_checkpoint, uuid6
 from langgraph.checkpoint.memory import InMemorySaver
 
-from deerflow.runtime import DisconnectMode, RunRecord, RunStatus
-from deerflow.utils.messages import ORIGINAL_USER_CONTENT_KEY
+from sinopharm.runtime import DisconnectMode, RunRecord, RunStatus
+from sinopharm.utils.messages import ORIGINAL_USER_CONTENT_KEY
 
 
 def _checkpoint(

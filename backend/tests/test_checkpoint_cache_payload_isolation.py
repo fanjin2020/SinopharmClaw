@@ -8,9 +8,9 @@ from langgraph.channels import DeltaChannel
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import StateGraph
 
-from deerflow.runtime.checkpoint_cache.memory import MemoryCheckpointHistoryCache
-from deerflow.runtime.checkpoint_state import CheckpointStateAccessor
-from deerflow.runtime.checkpointer.cached_saver import CachedHistorySaver
+from sinopharm.runtime.checkpoint_cache.memory import MemoryCheckpointHistoryCache
+from sinopharm.runtime.checkpoint_state import CheckpointStateAccessor
+from sinopharm.runtime.checkpointer.cached_saver import CachedHistorySaver
 
 
 def _fold(state, writes):

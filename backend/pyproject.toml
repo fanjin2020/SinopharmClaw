@@ -1,13 +1,13 @@
 [project]
-name = "deer-flow"
+name = "sinopharm"
 version = "2.2.0"
 description = "LangGraph-based AI agent system with sandbox execution capabilities"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "deerflow-harness",
+    "sinopharm-harness",
     # 网关直接导入扩展接口，单独声明依赖以便跟踪升级。
-    "deerflow-extension-api",
+    "sinopharm-extension-api",
     "fastapi>=0.115.0",
     "httpx>=0.28.0",
     "websockets>=16.0,<17",
@@ -37,14 +37,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-postgres = ["deerflow-harness[postgres]"]
-redis = ["deerflow-harness[redis]"]
+postgres = ["sinopharm-harness[postgres]"]
+redis = ["sinopharm-harness[redis]"]
 discord = ["discord.py>=2.7.0"]
 buzz = ["coincurve>=20.0.0"]
-monocle = ["deerflow-harness[monocle]"]
-ollama = ["deerflow-harness[ollama]"]
-browser = ["deerflow-harness[browser]"]
-memory-zh = ["deerflow-harness[memory-zh]"]
+monocle = ["sinopharm-harness[monocle]"]
+ollama = ["sinopharm-harness[ollama]"]
+browser = ["sinopharm-harness[browser]"]
+memory-zh = ["sinopharm-harness[memory-zh]"]
 
 [dependency-groups]
 # 安装托管扩展时由管理工具向此依赖组写入包名和版本。
@@ -91,5 +91,5 @@ exclude-dependencies = ["orjson"]
 members = ["packages/harness", "packages/extension-api"]
 
 [tool.uv.sources]
-deerflow-harness = { workspace = true }
-deerflow-extension-api = { workspace = true }
+sinopharm-harness = { workspace = true }
+sinopharm-extension-api = { workspace = true }

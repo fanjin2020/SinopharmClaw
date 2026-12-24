@@ -12,10 +12,10 @@ from langchain_anthropic import ChatAnthropic
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_openai import ChatOpenAI
 
-from deerflow.agents.middlewares.tool_call_metadata import clone_ai_message_with_tool_calls
-from deerflow.models.claude_provider import ClaudeChatModel
+from sinopharm.agents.middlewares.tool_call_metadata import clone_ai_message_with_tool_calls
+from sinopharm.models.claude_provider import ClaudeChatModel
 
-# DeerFlow 部署使用情况 ClaudeChatModel,然后
+# Sinopharm 部署使用情况 ClaudeChatModel,然后
 # 处理请求数据由该建筑公司建造上游 ChatAnthropic 双发针
 _ANTHROPIC_MODEL_CLASSES = pytest.mark.parametrize("model_class", [ChatAnthropic, ClaudeChatModel], ids=["ChatAnthropic", "ClaudeChatModel"])
 

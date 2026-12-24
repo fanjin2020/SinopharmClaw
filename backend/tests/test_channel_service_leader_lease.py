@@ -27,9 +27,9 @@ from app.channels.base import ChannelStopTimeout
 from app.channels.leadership import ChannelLeadership
 from app.channels.service import ChannelService
 from app.channels.store import JsonChannelStore
-from deerflow import reflection
-from deerflow.persistence.base import Base
-from deerflow.persistence.channel_leases import ChannelLeaseRow, SqlChannelLeaseRepository, db_now
+from sinopharm import reflection
+from sinopharm.persistence.base import Base
+from sinopharm.persistence.channel_leases import ChannelLeaseRow, SqlChannelLeaseRepository, db_now
 
 pytestmark = pytest.mark.asyncio
 
@@ -413,9 +413,9 @@ async def test_from_app_config_turns_the_lease_on_from_the_multi_process_signal(
 
 
 async def test_an_active_lease_without_a_database_refuses_to_build(monkeypatch):
-    import deerflow.persistence.engine as engine_module
+    import sinopharm.persistence.engine as engine_module
     from app.channels.service import _make_leadership
-    from deerflow.config.channel_leader_lease_config import ChannelLeaderLeaseConfig
+    from sinopharm.config.channel_leader_lease_config import ChannelLeaderLeaseConfig
 
     monkeypatch.setattr(engine_module, "get_session_factory", lambda: None)
     with pytest.raises(RuntimeError, match="channels.leader_lease is active"):
@@ -504,11 +504,11 @@ async def test_gateway_lifespan_passes_the_gate_signal_and_the_run_worker_id():
         patch("app.gateway.app.multi_process_deployment", return_value=True) as signal,
         # 真实的 configure_logging 会将根对数提升到 INFO,用于以后的每次测试。
         patch("app.gateway.app.configure_logging"),
-        patch("deerflow.skills.projection.ensure_public_skill_projection"),
+        patch("sinopharm.skills.projection.ensure_public_skill_projection"),
         patch("app.gateway.app.auth.close_oidc_service", AsyncMock()),
         patch("app.channels.service.start_channel_service", side_effect=fake_start),
         patch("app.channels.service.stop_channel_service", AsyncMock()),
-        patch("deerflow.agents.memory.get_memory_manager", return_value=MagicMock()),
+        patch("sinopharm.agents.memory.get_memory_manager", return_value=MagicMock()),
     ):
         async with lifespan(FastAPI()):
             pass

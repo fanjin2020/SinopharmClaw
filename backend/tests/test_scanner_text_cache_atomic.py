@@ -13,7 +13,7 @@ import pytest
 @pytest.fixture
 def scanner():
     # 自动使用后导入测试夹具，初始化运行时包。
-    from deerflow.workspace_changes import scanner
+    from sinopharm.workspace_changes import scanner
 
     return scanner
 

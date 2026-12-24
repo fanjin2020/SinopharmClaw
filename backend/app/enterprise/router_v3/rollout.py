@@ -16,9 +16,9 @@ from app.gateway.dispatching import manager
 from app.gateway.dispatching.engine import clean
 from app.gateway.organization.controls import audit, operator
 from app.gateway.organization.result_scope import digest
-from deerflow.persistence.governance import as_utc
-from deerflow.persistence.intelligence import cases
-from deerflow.persistence.intelligence_router import eval_runs, models, traces
+from sinopharm.persistence.governance import as_utc
+from sinopharm.persistence.intelligence import cases
+from sinopharm.persistence.intelligence_router import eval_runs, models, traces
 
 from . import regression_gate, slm_planner, trainer_pipeline
 

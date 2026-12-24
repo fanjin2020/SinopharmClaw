@@ -9,7 +9,7 @@ import importlib
 from types import SimpleNamespace
 
 import pytest
-from deerflow_extension_api import ReleasePolicyProvider, canonical_hash, canonical_json, collect_release_policies
+from sinopharm_extension_api import ReleasePolicyProvider, canonical_hash, canonical_json, collect_release_policies
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
@@ -119,66 +119,66 @@ class _StaticChatModel(BaseChatModel):
 
 
 def _make_loop_detection_middleware():
-    from deerflow.agents.middlewares.loop_detection_middleware import LoopDetectionMiddleware
+    from sinopharm.agents.middlewares.loop_detection_middleware import LoopDetectionMiddleware
 
     return LoopDetectionMiddleware()
 
 
 def _make_subagent_limit_middleware():
-    from deerflow.agents.middlewares.subagent_limit_middleware import SubagentLimitMiddleware
+    from sinopharm.agents.middlewares.subagent_limit_middleware import SubagentLimitMiddleware
 
     return SubagentLimitMiddleware(max_concurrent=2, max_total=6)
 
 
 def _make_terminal_response_middleware():
-    from deerflow.agents.middlewares.terminal_response_middleware import TerminalResponseMiddleware
+    from sinopharm.agents.middlewares.terminal_response_middleware import TerminalResponseMiddleware
 
     return TerminalResponseMiddleware()
 
 
 def _make_llm_error_handling_middleware():
-    from deerflow.agents.middlewares.llm_error_handling_middleware import LLMErrorHandlingMiddleware
-    from deerflow.config.app_config import AppConfig
-    from deerflow.config.sandbox_config import SandboxConfig
+    from sinopharm.agents.middlewares.llm_error_handling_middleware import LLMErrorHandlingMiddleware
+    from sinopharm.config.app_config import AppConfig
+    from sinopharm.config.sandbox_config import SandboxConfig
 
     return LLMErrorHandlingMiddleware(app_config=AppConfig(sandbox=SandboxConfig(use="test")))
 
 
 def _make_model_length_finish_reason_middleware():
-    from deerflow.agents.middlewares.model_length_finish_reason_middleware import ModelLengthFinishReasonMiddleware
+    from sinopharm.agents.middlewares.model_length_finish_reason_middleware import ModelLengthFinishReasonMiddleware
 
     return ModelLengthFinishReasonMiddleware()
 
 
 def _make_todo_middleware():
-    from deerflow.agents.middlewares.todo_middleware import TodoMiddleware
+    from sinopharm.agents.middlewares.todo_middleware import TodoMiddleware
 
     return TodoMiddleware()
 
 
 def _make_token_budget_middleware():
-    from deerflow.agents.middlewares.token_budget_middleware import TokenBudgetMiddleware
-    from deerflow.config.token_budget_config import TokenBudgetConfig
+    from sinopharm.agents.middlewares.token_budget_middleware import TokenBudgetMiddleware
+    from sinopharm.config.token_budget_config import TokenBudgetConfig
 
     return TokenBudgetMiddleware(config=TokenBudgetConfig())
 
 
 def _make_deferred_tool_filter_middleware():
-    from deerflow.agents.middlewares.deferred_tool_filter_middleware import DeferredToolFilterMiddleware
+    from sinopharm.agents.middlewares.deferred_tool_filter_middleware import DeferredToolFilterMiddleware
 
     return DeferredToolFilterMiddleware(deferred_names=frozenset({"tool_b", "tool_a"}), catalog_hash="catalog-1")
 
 
 def _make_safety_finish_reason_middleware():
-    from deerflow.agents.middlewares.safety_finish_reason_middleware import SafetyFinishReasonMiddleware
+    from sinopharm.agents.middlewares.safety_finish_reason_middleware import SafetyFinishReasonMiddleware
 
     return SafetyFinishReasonMiddleware()
 
 
 def _make_summarization_middleware():
-    from deerflow.agents.middlewares.summarization_middleware import DeerFlowSummarizationMiddleware
+    from sinopharm.agents.middlewares.summarization_middleware import SinopharmSummarizationMiddleware
 
-    return DeerFlowSummarizationMiddleware(
+    return SinopharmSummarizationMiddleware(
         model=_StaticChatModel(),
         trigger=("messages", 4),
         keep=("messages", 2),
@@ -187,37 +187,37 @@ def _make_summarization_middleware():
 
 
 def _make_durable_context_middleware():
-    from deerflow.agents.middlewares.durable_context_middleware import DurableContextMiddleware
+    from sinopharm.agents.middlewares.durable_context_middleware import DurableContextMiddleware
 
     return DurableContextMiddleware()
 
 
 def _make_tool_output_budget_middleware():
-    from deerflow.agents.middlewares.tool_output_budget_middleware import ToolOutputBudgetMiddleware
+    from sinopharm.agents.middlewares.tool_output_budget_middleware import ToolOutputBudgetMiddleware
 
     return ToolOutputBudgetMiddleware()
 
 
 def _make_skill_activation_middleware():
-    from deerflow.agents.middlewares.skill_activation_middleware import SkillActivationMiddleware
+    from sinopharm.agents.middlewares.skill_activation_middleware import SkillActivationMiddleware
 
     return SkillActivationMiddleware(available_skills={"skill-b", "skill-a"}, slash_source_owner_token="test-owner-token")
 
 
 def _make_system_message_coalescing_middleware():
-    from deerflow.agents.middlewares.system_message_coalescing_middleware import SystemMessageCoalescingMiddleware
+    from sinopharm.agents.middlewares.system_message_coalescing_middleware import SystemMessageCoalescingMiddleware
 
     return SystemMessageCoalescingMiddleware()
 
 
 def _make_dynamic_context_middleware():
-    from deerflow.agents.middlewares.dynamic_context_middleware import DynamicContextMiddleware
+    from sinopharm.agents.middlewares.dynamic_context_middleware import DynamicContextMiddleware
 
     return DynamicContextMiddleware(memory_enabled=False)
 
 
 def _make_subagent_date_context_middleware():
-    from deerflow.agents.middlewares.dynamic_context_middleware import SubagentDateContextMiddleware
+    from sinopharm.agents.middlewares.dynamic_context_middleware import SubagentDateContextMiddleware
 
     return SubagentDateContextMiddleware()
 
@@ -230,31 +230,31 @@ def _make_subagent_date_context_middleware():
 # 输入并用 `pytest.param(..., marks=pytest.mark.skip(reason=...))`
 # 来标记，而不是把它丢掉——一个有记录的漏洞比一个隐形的漏洞要好。
 _MIDDLEWARE_DECLARATIONS = [
-    ("deerflow.agents.middlewares.loop_detection_middleware", "LoopDetectionMiddleware", _make_loop_detection_middleware),
-    ("deerflow.agents.middlewares.subagent_limit_middleware", "SubagentLimitMiddleware", _make_subagent_limit_middleware),
-    ("deerflow.agents.middlewares.terminal_response_middleware", "TerminalResponseMiddleware", _make_terminal_response_middleware),
-    ("deerflow.agents.middlewares.llm_error_handling_middleware", "LLMErrorHandlingMiddleware", _make_llm_error_handling_middleware),
+    ("sinopharm.agents.middlewares.loop_detection_middleware", "LoopDetectionMiddleware", _make_loop_detection_middleware),
+    ("sinopharm.agents.middlewares.subagent_limit_middleware", "SubagentLimitMiddleware", _make_subagent_limit_middleware),
+    ("sinopharm.agents.middlewares.terminal_response_middleware", "TerminalResponseMiddleware", _make_terminal_response_middleware),
+    ("sinopharm.agents.middlewares.llm_error_handling_middleware", "LLMErrorHandlingMiddleware", _make_llm_error_handling_middleware),
     (
-        "deerflow.agents.middlewares.model_length_finish_reason_middleware",
+        "sinopharm.agents.middlewares.model_length_finish_reason_middleware",
         "ModelLengthFinishReasonMiddleware",
         _make_model_length_finish_reason_middleware,
     ),
-    # DeerFlow 自有子类，不是 LangChain 基类在同
+    # Sinopharm 自有子类，不是 LangChain 基类在同
     # 入道 TodoListMiddleware 下再出口入本单元。
-    ("deerflow.agents.middlewares.todo_middleware", "TodoMiddleware", _make_todo_middleware),
-    ("deerflow.agents.middlewares.token_budget_middleware", "TokenBudgetMiddleware", _make_token_budget_middleware),
-    ("deerflow.agents.middlewares.deferred_tool_filter_middleware", "DeferredToolFilterMiddleware", _make_deferred_tool_filter_middleware),
-    ("deerflow.agents.middlewares.safety_finish_reason_middleware", "SafetyFinishReasonMiddleware", _make_safety_finish_reason_middleware),
-    ("deerflow.agents.middlewares.summarization_middleware", "DeerFlowSummarizationMiddleware", _make_summarization_middleware),
-    ("deerflow.agents.middlewares.durable_context_middleware", "DurableContextMiddleware", _make_durable_context_middleware),
-    ("deerflow.agents.middlewares.tool_output_budget_middleware", "ToolOutputBudgetMiddleware", _make_tool_output_budget_middleware),
-    ("deerflow.agents.middlewares.skill_activation_middleware", "SkillActivationMiddleware", _make_skill_activation_middleware),
-    ("deerflow.agents.middlewares.system_message_coalescing_middleware", "SystemMessageCoalescingMiddleware", _make_system_message_coalescing_middleware),
+    ("sinopharm.agents.middlewares.todo_middleware", "TodoMiddleware", _make_todo_middleware),
+    ("sinopharm.agents.middlewares.token_budget_middleware", "TokenBudgetMiddleware", _make_token_budget_middleware),
+    ("sinopharm.agents.middlewares.deferred_tool_filter_middleware", "DeferredToolFilterMiddleware", _make_deferred_tool_filter_middleware),
+    ("sinopharm.agents.middlewares.safety_finish_reason_middleware", "SafetyFinishReasonMiddleware", _make_safety_finish_reason_middleware),
+    ("sinopharm.agents.middlewares.summarization_middleware", "SinopharmSummarizationMiddleware", _make_summarization_middleware),
+    ("sinopharm.agents.middlewares.durable_context_middleware", "DurableContextMiddleware", _make_durable_context_middleware),
+    ("sinopharm.agents.middlewares.tool_output_budget_middleware", "ToolOutputBudgetMiddleware", _make_tool_output_budget_middleware),
+    ("sinopharm.agents.middlewares.skill_activation_middleware", "SkillActivationMiddleware", _make_skill_activation_middleware),
+    ("sinopharm.agents.middlewares.system_message_coalescing_middleware", "SystemMessageCoalescingMiddleware", _make_system_message_coalescing_middleware),
     # 中间器件声明所注入的 < current_date
     # > 的有效时区， 指纹的排列方式不同
     # differently.
-    ("deerflow.agents.middlewares.dynamic_context_middleware", "DynamicContextMiddleware", _make_dynamic_context_middleware),
-    ("deerflow.agents.middlewares.dynamic_context_middleware", "SubagentDateContextMiddleware", _make_subagent_date_context_middleware),
+    ("sinopharm.agents.middlewares.dynamic_context_middleware", "DynamicContextMiddleware", _make_dynamic_context_middleware),
+    ("sinopharm.agents.middlewares.dynamic_context_middleware", "SubagentDateContextMiddleware", _make_subagent_date_context_middleware),
 ]
 
 
@@ -284,7 +284,7 @@ def test_middleware_release_policy_parameters_are_canonically_serialisable(impor
 
 
 def _middleware_fingerprint(middleware):
-    from deerflow.agents.assembly_descriptor import build_assembly_descriptor
+    from sinopharm.agents.assembly_descriptor import build_assembly_descriptor
 
     return build_assembly_descriptor(
         namespace="test",
@@ -304,14 +304,14 @@ def _middleware_fingerprint(middleware):
 
 
 def _continuity_summarizer(config):
-    from deerflow.agents.middlewares.summarization_middleware import DeerFlowSummarizationMiddleware
+    from sinopharm.agents.middlewares.summarization_middleware import SinopharmSummarizationMiddleware
 
-    return DeerFlowSummarizationMiddleware(model=_StaticChatModel(), trigger=("messages", 4), keep=("messages", 2), task_continuity_config=config)
+    return SinopharmSummarizationMiddleware(model=_StaticChatModel(), trigger=("messages", 4), keep=("messages", 2), task_continuity_config=config)
 
 
 @pytest.mark.parametrize("field,value", [("enabled", False), ("max_batches", 1), ("max_records_per_batch", 1), ("max_record_chars", 1000)])
 def test_each_continuity_policy_field_changes_assembly_identity(field, value):
-    from deerflow.config.task_continuity_config import TaskContinuityConfig
+    from sinopharm.config.task_continuity_config import TaskContinuityConfig
 
     original = _continuity_summarizer(TaskContinuityConfig(enabled=True))
     changed = _continuity_summarizer(TaskContinuityConfig(**{"enabled": True, field: value}))
@@ -320,7 +320,7 @@ def test_each_continuity_policy_field_changes_assembly_identity(field, value):
 
 
 def test_disabled_continuity_retention_does_not_change_assembly_identity():
-    from deerflow.config.task_continuity_config import TaskContinuityConfig
+    from sinopharm.config.task_continuity_config import TaskContinuityConfig
 
     omitted = _continuity_summarizer(None)
     disabled = _continuity_summarizer(TaskContinuityConfig(enabled=False, max_batches=1, max_records_per_batch=1, max_record_chars=1000))
@@ -330,7 +330,7 @@ def test_disabled_continuity_retention_does_not_change_assembly_identity():
 
 @pytest.mark.parametrize("kwargs", [{"inject_tool_artifacts": False}, {"task_continuity_enabled": True}, {"skills_container_path": "/other-skills"}, {"skill_file_read_tool_names": ["custom_read"]}])
 def test_durable_context_behavior_changes_assembly_identity(kwargs):
-    from deerflow.agents.middlewares.durable_context_middleware import DurableContextMiddleware
+    from sinopharm.agents.middlewares.durable_context_middleware import DurableContextMiddleware
 
     original = DurableContextMiddleware()
     changed = DurableContextMiddleware(**kwargs)
@@ -338,7 +338,7 @@ def test_durable_context_behavior_changes_assembly_identity(kwargs):
 
 
 def test_equivalent_durable_context_configuration_has_identical_identity():
-    from deerflow.agents.middlewares.durable_context_middleware import DurableContextMiddleware
+    from sinopharm.agents.middlewares.durable_context_middleware import DurableContextMiddleware
 
     first = DurableContextMiddleware(skills_container_path="/skills/./", skill_file_read_tool_names=["read_b", "read_a", "read_a"])
     second = DurableContextMiddleware(skills_container_path="/skills", skill_file_read_tool_names=["read_a", "read_b"])

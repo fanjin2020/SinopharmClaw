@@ -11,11 +11,11 @@ test.describe("Localized documentation links", () => {
     });
     await expect(card).toHaveAttribute(
       "href",
-      "/en/docs/introduction/why-deerflow",
+      "/en/docs/introduction/why-sinopharm",
     );
 
     await card.click();
-    await expect(page).toHaveURL(/\/en\/docs\/introduction\/why-deerflow$/);
+    await expect(page).toHaveURL(/\/en\/docs\/introduction\/why-sinopharm$/);
     await expect(page.locator("main h1")).toContainText("Why SinopharmClaw");
   });
 

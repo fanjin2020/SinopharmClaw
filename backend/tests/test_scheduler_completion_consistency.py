@@ -18,14 +18,14 @@ import pytest
 from sqlalchemy import update
 
 from app.scheduler.service import ScheduledTaskService
-from deerflow.config.database_config import DatabaseConfig
-from deerflow.persistence.engine import close_engine, get_session_factory, init_engine_from_config
-from deerflow.persistence.scheduled_task_runs import ScheduledTaskRunRepository
-from deerflow.persistence.scheduled_task_runs.model import ScheduledTaskRunRow
-from deerflow.persistence.scheduled_tasks import ScheduledTaskRepository
-from deerflow.persistence.scheduled_tasks.model import ScheduledTaskRow
-from deerflow.runtime.runs.manager import RunRecord
-from deerflow.runtime.runs.schemas import DisconnectMode, RunStatus
+from sinopharm.config.database_config import DatabaseConfig
+from sinopharm.persistence.engine import close_engine, get_session_factory, init_engine_from_config
+from sinopharm.persistence.scheduled_task_runs import ScheduledTaskRunRepository
+from sinopharm.persistence.scheduled_task_runs.model import ScheduledTaskRunRow
+from sinopharm.persistence.scheduled_tasks import ScheduledTaskRepository
+from sinopharm.persistence.scheduled_tasks.model import ScheduledTaskRow
+from sinopharm.runtime.runs.manager import RunRecord
+from sinopharm.runtime.runs.schemas import DisconnectMode, RunStatus
 
 pytestmark = pytest.mark.asyncio
 
@@ -560,7 +560,7 @@ async def test_once_recovery_uses_occurrence_order_despite_clock_skew(tmp_path, 
         await _set_task_running(task_repo, "task-once-1")
         # 练习普通寄存器插入。只有后台任务的时钟会改变。
         # 降序 UUID 不得断取相好而取取取旧相。
-        with patch("deerflow.persistence.scheduled_task_runs.sql.datetime") as clock:
+        with patch("sinopharm.persistence.scheduled_task_runs.sql.datetime") as clock:
             clock.now.return_value = _NOW + timedelta(seconds=older_clock_ahead_seconds)
             older = await run_repo.create(
                 run_record_id="ffffffff-ffff-4fff-8fff-ffffffffffff",

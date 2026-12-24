@@ -18,11 +18,11 @@ from app.gateway.auth.models import User
 from app.gateway.auth_disabled import AUTH_SOURCE_SESSION
 from app.gateway.routers import scheduled_tasks
 from app.scheduler.service import ScheduledTaskService
-from deerflow.config.database_config import DatabaseConfig
-from deerflow.persistence.engine import close_engine, get_session_factory, init_engine_from_config
-from deerflow.persistence.scheduled_task_runs import ScheduledTaskRunRepository
-from deerflow.persistence.scheduled_task_runs.finalization import AGENT_STOP_LAST_ERROR_PREFIX
-from deerflow.persistence.scheduled_tasks import ScheduledTaskRepository
+from sinopharm.config.database_config import DatabaseConfig
+from sinopharm.persistence.engine import close_engine, get_session_factory, init_engine_from_config
+from sinopharm.persistence.scheduled_task_runs import ScheduledTaskRunRepository
+from sinopharm.persistence.scheduled_task_runs.finalization import AGENT_STOP_LAST_ERROR_PREFIX
+from sinopharm.persistence.scheduled_tasks import ScheduledTaskRepository
 
 
 @pytest.fixture(autouse=True)
@@ -1306,7 +1306,7 @@ async def test_create_invalid_assistant_id_is_rejected():
 
 @pytest.mark.asyncio
 async def test_create_unparsable_assistant_config_keeps_host_path_out_of_422(caplog):
-    config_file = "/srv/deer-flow/users/user-1/agents/broken-bot/config.yaml"
+    config_file = "/srv/sinopharm/users/user-1/agents/broken-bot/config.yaml"
     with patch(
         "app.gateway.routers.scheduled_tasks.load_agent_config",
         side_effect=ValueError(f"Failed to parse agent config {config_file}: mapping values are not allowed here"),

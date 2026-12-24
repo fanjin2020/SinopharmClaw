@@ -10,8 +10,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from deerflow.community.aio_sandbox import local_backend as local_backend_module
-from deerflow.community.aio_sandbox.local_backend import (
+from sinopharm.community.aio_sandbox import local_backend as local_backend_module
+from sinopharm.community.aio_sandbox.local_backend import (
     LocalContainerBackend,
     _ContainerInspection,
     _docker_server_is_desktop,
@@ -21,8 +21,8 @@ from deerflow.community.aio_sandbox.local_backend import (
     _redact_container_command_for_log,
     _resolve_docker_bind_host,
 )
-from deerflow.community.aio_sandbox.sandbox_info import SandboxInfo
-from deerflow.utils.network import get_free_port, release_port
+from sinopharm.community.aio_sandbox.sandbox_info import SandboxInfo
+from sinopharm.utils.network import get_free_port, release_port
 
 
 def test_sandbox_info_does_not_serialize_or_repr_relay_credentials():
@@ -39,11 +39,11 @@ def test_sandbox_info_does_not_serialize_or_repr_relay_credentials():
 
 
 def test_format_container_mount_uses_mount_syntax_for_docker_windows_paths():
-    args = _format_container_mount("docker", "D:/deer-flow/backend/.deer-flow/threads", "/mnt/threads", False)
+    args = _format_container_mount("docker", "D:/sinopharm/backend/.deer-flow/threads", "/mnt/threads", False)
 
     assert args == [
         "--mount",
-        "type=bind,src=D:/deer-flow/backend/.deer-flow/threads,dst=/mnt/threads",
+        "type=bind,src=D:/sinopharm/backend/.deer-flow/threads,dst=/mnt/threads",
     ]
 
 
@@ -137,7 +137,7 @@ def test_start_container_logs_redacted_env_values(monkeypatch, caplog):
 
     monkeypatch.setattr("subprocess.run", fake_run)
 
-    with caplog.at_level(logging.INFO, logger="deerflow.community.aio_sandbox.local_backend"):
+    with caplog.at_level(logging.INFO, logger="sinopharm.community.aio_sandbox.local_backend"):
         backend._start_container("sandbox-test", 18080)
 
     joined_cmd = " ".join(captured_cmd)
@@ -232,7 +232,7 @@ def test_darwin_open_keeps_docker_to_reconcile_restricted_sandbox(monkeypatch):
             return SimpleNamespace(stdout="container 0.7.0\n", stderr="", returncode=0)
         raise AssertionError(f"unexpected command: {cmd}")
 
-    monkeypatch.setattr("deerflow.community.aio_sandbox.local_backend.platform.system", lambda: "Darwin")
+    monkeypatch.setattr("sinopharm.community.aio_sandbox.local_backend.platform.system", lambda: "Darwin")
     monkeypatch.setattr("subprocess.run", fake_run)
 
     backend = LocalContainerBackend(
@@ -281,7 +281,7 @@ def test_darwin_open_uses_apple_container_without_managed_docker_sandboxes(monke
             return SimpleNamespace(stdout="other-sandbox-collision\n", stderr="", returncode=0)
         raise AssertionError(f"unexpected command: {cmd}")
 
-    monkeypatch.setattr("deerflow.community.aio_sandbox.local_backend.platform.system", lambda: "Darwin")
+    monkeypatch.setattr("sinopharm.community.aio_sandbox.local_backend.platform.system", lambda: "Darwin")
     monkeypatch.setattr("subprocess.run", fake_run)
 
     backend = LocalContainerBackend(
@@ -337,7 +337,7 @@ def test_open_create_labels_sandbox_identity_and_mode(monkeypatch):
         return "container-id"
 
     monkeypatch.setattr(backend, "_start_container", fake_start)
-    monkeypatch.setattr("deerflow.community.aio_sandbox.local_backend.get_free_port", lambda start_port=None: 18080)
+    monkeypatch.setattr("sinopharm.community.aio_sandbox.local_backend.get_free_port", lambda start_port=None: 18080)
 
     backend.create(thread_id="thread", sandbox_id="labelled-open")
 
@@ -683,11 +683,11 @@ def test_resolve_docker_bind_host_follows_host_gateway_mapping_for_dood(monkeypa
     monkeypatch.delenv("DEER_FLOW_SANDBOX_BIND_HOST", raising=False)
     monkeypatch.setenv("DEER_FLOW_SANDBOX_HOST", "host.docker.internal")
     monkeypatch.setattr(
-        "deerflow.community.aio_sandbox.local_backend._docker_server_is_desktop",
+        "sinopharm.community.aio_sandbox.local_backend._docker_server_is_desktop",
         lambda: False,
     )
     monkeypatch.setattr(
-        "deerflow.community.aio_sandbox.local_backend._resolve_sandbox_host_address",
+        "sinopharm.community.aio_sandbox.local_backend._resolve_sandbox_host_address",
         lambda host: "192.168.64.1",
     )
 
@@ -709,11 +709,11 @@ def test_resolve_docker_bind_host_uses_loopback_on_docker_desktop(monkeypatch, s
     monkeypatch.delenv("DEER_FLOW_SANDBOX_BIND_HOST", raising=False)
     monkeypatch.setenv("DEER_FLOW_SANDBOX_HOST", sandbox_host)
     monkeypatch.setattr(
-        "deerflow.community.aio_sandbox.local_backend._docker_server_is_desktop",
+        "sinopharm.community.aio_sandbox.local_backend._docker_server_is_desktop",
         lambda: True,
     )
     monkeypatch.setattr(
-        "deerflow.community.aio_sandbox.local_backend._resolve_sandbox_host_address",
+        "sinopharm.community.aio_sandbox.local_backend._resolve_sandbox_host_address",
         lambda host: "192.168.65.254",
     )
 
@@ -725,11 +725,11 @@ def test_resolve_docker_bind_host_preserves_custom_host_on_docker_desktop(monkey
     monkeypatch.delenv("DEER_FLOW_SANDBOX_BIND_HOST", raising=False)
     monkeypatch.setenv("DEER_FLOW_SANDBOX_HOST", "desktop-box")
     monkeypatch.setattr(
-        "deerflow.community.aio_sandbox.local_backend._docker_server_is_desktop",
+        "sinopharm.community.aio_sandbox.local_backend._docker_server_is_desktop",
         lambda: True,
     )
     monkeypatch.setattr(
-        "deerflow.community.aio_sandbox.local_backend._resolve_sandbox_host_address",
+        "sinopharm.community.aio_sandbox.local_backend._resolve_sandbox_host_address",
         lambda host: "192.0.2.55",
     )
 
@@ -741,7 +741,7 @@ def test_resolve_docker_bind_host_explicit_override_precedes_desktop_detection(m
     monkeypatch.setenv("DEER_FLOW_SANDBOX_BIND_HOST", "192.0.2.10")
     monkeypatch.setenv("DEER_FLOW_SANDBOX_HOST", "host.docker.internal")
     monkeypatch.setattr(
-        "deerflow.community.aio_sandbox.local_backend._docker_server_is_desktop",
+        "sinopharm.community.aio_sandbox.local_backend._docker_server_is_desktop",
         lambda: True,
     )
 
@@ -753,11 +753,11 @@ def test_resolve_docker_bind_host_brackets_ipv6_host_gateway(monkeypatch):
     monkeypatch.delenv("DEER_FLOW_SANDBOX_BIND_HOST", raising=False)
     monkeypatch.setenv("DEER_FLOW_SANDBOX_HOST", "host.docker.internal")
     monkeypatch.setattr(
-        "deerflow.community.aio_sandbox.local_backend._docker_server_is_desktop",
+        "sinopharm.community.aio_sandbox.local_backend._docker_server_is_desktop",
         lambda: False,
     )
     monkeypatch.setattr(
-        "deerflow.community.aio_sandbox.local_backend._resolve_sandbox_host_address",
+        "sinopharm.community.aio_sandbox.local_backend._resolve_sandbox_host_address",
         lambda host: "[fd00::1]",
     )
 
@@ -789,7 +789,7 @@ def test_resolve_docker_bind_host_resolves_hostname_override(monkeypatch):
     resolves to the address the daemon actually maps before use."""
     monkeypatch.setenv("DEER_FLOW_SANDBOX_BIND_HOST", "host.docker.internal")
     monkeypatch.setattr(
-        "deerflow.community.aio_sandbox.local_backend._resolve_sandbox_host_address",
+        "sinopharm.community.aio_sandbox.local_backend._resolve_sandbox_host_address",
         lambda host: "192.168.64.1" if host == "host.docker.internal" else None,
     )
     assert _resolve_docker_bind_host() == "192.168.64.1"
@@ -798,7 +798,7 @@ def test_resolve_docker_bind_host_resolves_hostname_override(monkeypatch):
 def test_resolve_docker_bind_host_rejects_unresolvable_hostname_override(monkeypatch):
     monkeypatch.setenv("DEER_FLOW_SANDBOX_BIND_HOST", "not-a-resolvable-host.invalid")
     monkeypatch.setattr(
-        "deerflow.community.aio_sandbox.local_backend._resolve_sandbox_host_address",
+        "sinopharm.community.aio_sandbox.local_backend._resolve_sandbox_host_address",
         lambda host: None,
     )
     with pytest.raises(RuntimeError, match="DEER_FLOW_SANDBOX_BIND_HOST"):
@@ -809,15 +809,15 @@ def test_resolve_docker_bind_host_uses_discovered_bridge_gateway_when_resolution
     monkeypatch.delenv("DEER_FLOW_SANDBOX_BIND_HOST", raising=False)
     monkeypatch.setenv("DEER_FLOW_SANDBOX_HOST", "host.docker.internal")
     monkeypatch.setattr(
-        "deerflow.community.aio_sandbox.local_backend._docker_server_is_desktop",
+        "sinopharm.community.aio_sandbox.local_backend._docker_server_is_desktop",
         lambda: False,
     )
     monkeypatch.setattr(
-        "deerflow.community.aio_sandbox.local_backend._resolve_sandbox_host_address",
+        "sinopharm.community.aio_sandbox.local_backend._resolve_sandbox_host_address",
         lambda host: None,
     )
     monkeypatch.setattr(
-        "deerflow.community.aio_sandbox.local_backend._docker_bridge_gateway_ip",
+        "sinopharm.community.aio_sandbox.local_backend._docker_bridge_gateway_ip",
         lambda: "192.168.64.1",
     )
 
@@ -828,15 +828,15 @@ def test_resolve_docker_bind_host_falls_back_to_static_bridge_gateway(monkeypatc
     monkeypatch.delenv("DEER_FLOW_SANDBOX_BIND_HOST", raising=False)
     monkeypatch.setenv("DEER_FLOW_SANDBOX_HOST", "host.docker.internal")
     monkeypatch.setattr(
-        "deerflow.community.aio_sandbox.local_backend._docker_server_is_desktop",
+        "sinopharm.community.aio_sandbox.local_backend._docker_server_is_desktop",
         lambda: False,
     )
     monkeypatch.setattr(
-        "deerflow.community.aio_sandbox.local_backend._resolve_sandbox_host_address",
+        "sinopharm.community.aio_sandbox.local_backend._resolve_sandbox_host_address",
         lambda host: None,
     )
     monkeypatch.setattr(
-        "deerflow.community.aio_sandbox.local_backend._docker_bridge_gateway_ip",
+        "sinopharm.community.aio_sandbox.local_backend._docker_bridge_gateway_ip",
         lambda: None,
     )
 
@@ -851,7 +851,7 @@ def test_resolve_docker_bind_host_uses_ipv6_loopback_for_ipv6_sandbox_host(monke
 
 
 def test_resolve_docker_bind_host_logs_selected_bind_reason(caplog):
-    with caplog.at_level(logging.DEBUG, logger="deerflow.community.aio_sandbox.local_backend"):
+    with caplog.at_level(logging.DEBUG, logger="sinopharm.community.aio_sandbox.local_backend"):
         assert _resolve_docker_bind_host(sandbox_host="localhost", bind_host="") == "127.0.0.1"
 
     messages = "\n".join(record.getMessage() for record in caplog.records)
@@ -934,11 +934,11 @@ def test_start_container_binds_dood_port_to_bridge_gateway(monkeypatch):
     monkeypatch.setenv("DEER_FLOW_SANDBOX_HOST", "host.docker.internal")
     monkeypatch.delenv("DEER_FLOW_SANDBOX_BIND_HOST", raising=False)
     monkeypatch.setattr(
-        "deerflow.community.aio_sandbox.local_backend._resolve_sandbox_host_address",
+        "sinopharm.community.aio_sandbox.local_backend._resolve_sandbox_host_address",
         lambda host: None,
     )
     monkeypatch.setattr(
-        "deerflow.community.aio_sandbox.local_backend._docker_bridge_gateway_ip",
+        "sinopharm.community.aio_sandbox.local_backend._docker_bridge_gateway_ip",
         lambda: "172.17.0.1",
     )
 
@@ -1065,9 +1065,9 @@ def test_resolve_sandbox_host_address_formats_and_filters(monkeypatch):
             return [(socket_module.AF_INET, None, None, "", ("0.0.0.0", 0))]
         raise OSError("no such host")
 
-    monkeypatch.setattr("deerflow.community.aio_sandbox.local_backend.socket.getaddrinfo", fake_getaddrinfo)
+    monkeypatch.setattr("sinopharm.community.aio_sandbox.local_backend.socket.getaddrinfo", fake_getaddrinfo)
 
-    from deerflow.community.aio_sandbox.local_backend import _resolve_sandbox_host_address
+    from sinopharm.community.aio_sandbox.local_backend import _resolve_sandbox_host_address
 
     assert _resolve_sandbox_host_address("v4host") == "203.0.113.7"
     # 区标识被剥去， IPv6 被括号内用于 Docker -p 语法
@@ -1379,7 +1379,7 @@ def test_restricted_discovery_uses_proxy_relay_port(monkeypatch):
         readiness.append(kwargs)
         return True
 
-    monkeypatch.setattr("deerflow.community.aio_sandbox.local_backend.wait_for_sandbox_ready", fake_ready)
+    monkeypatch.setattr("sinopharm.community.aio_sandbox.local_backend.wait_for_sandbox_ready", fake_ready)
 
     info = backend.discover("existing")
 
@@ -1687,9 +1687,9 @@ def test_open_list_reports_restricted_sandbox_for_fenced_replacement(monkeypatch
 def test_restricted_list_running_excludes_sidecars_for_overlapping_custom_prefix(monkeypatch):
     backend = _backend_for_inspect_tests()
     backend._network_mode = "allowlist"
-    backend._container_prefix = "deer-flow"
+    backend._container_prefix = "sinopharm"
     sandbox_id = "live"
-    sandbox_name = "deer-flow-live"
+    sandbox_name = "sinopharm-live"
     proxy_name, _ = backend._resource_names(sandbox_id)
     commands: list[list[str]] = []
 
@@ -1813,7 +1813,7 @@ def test_deny_pending_network_policy_events_uses_atomic_proxy_command(monkeypatc
 
     assert backend.deny_pending_network_policy_events("existing") is True
     proxy_name, _ = backend._resource_names("existing")
-    assert commands == [["docker", "exec", proxy_name, "python", "/tmp/deerflow-network-proxy.py", "deny-pending"]]
+    assert commands == [["docker", "exec", proxy_name, "python", "/tmp/sinopharm-network-proxy.py", "deny-pending"]]
 
 
 def test_is_container_running_false_on_apple_container_not_found(monkeypatch):
@@ -1869,7 +1869,7 @@ def test_absence_requires_runtime_confirmation(monkeypatch, runtime):
 @pytest.mark.parametrize(
     "error",
     [
-        'Failed to initialize: unable to resolve docker endpoint: context "deerflow-container-review-missing": context not found: open /synthetic-home/.docker/contexts/meta/context/meta.json: no such file or directory',
+        'Failed to initialize: unable to resolve docker endpoint: context "sinopharm-container-review-missing": context not found: open /synthetic-home/.docker/contexts/meta/context/meta.json: no such file or directory',
         'unable to resolve docker endpoint: context "sandbox-missing": context not found',
         "Error: container runtime not found while inspecting sandbox-missing",
         "OCI runtime failed for container sandbox-missing: executable file not found in $PATH",
@@ -1979,7 +1979,7 @@ def test_inspect_runtime_keeps_apple_resource_with_unknown_generation(monkeypatc
 
 @pytest.mark.parametrize("stopped", [False, True])
 def test_destroy_retry_releases_port_recovered_from_runtime_metadata(monkeypatch, stopped):
-    from deerflow.utils.network import PortAllocator
+    from sinopharm.utils.network import PortAllocator
 
     backend = _backend_for_inspect_tests()
     allocator = PortAllocator()
@@ -2103,7 +2103,7 @@ def test_destroy_releases_port_after_both_containers_are_removed_despite_network
 def test_confirmed_absent_teardown_releases_a_timed_out_but_removed_generations_port_once(monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
 
-    from deerflow.utils.network import PortAllocator
+    from sinopharm.utils.network import PortAllocator
 
     backend = _backend_for_inspect_tests()
     allocator = PortAllocator()
@@ -2120,7 +2120,7 @@ def test_confirmed_absent_teardown_releases_a_timed_out_but_removed_generations_
     def runtime(cmd, **kwargs):
         nonlocal removed
         if "stop" in cmd:
-            if cmd[-1].startswith("deer-flow-netproxy-"):
+            if cmd[-1].startswith("sinopharm-netproxy-"):
                 raise subprocess.CalledProcessError(1, cmd, stderr=f"Error: No such container: {cmd[-1]}")
             if cmd[-1] == "removed-generation":
                 removed = True
@@ -2397,7 +2397,7 @@ def test_apple_present_unknown_generation_does_not_inherit_pending_port(monkeypa
 
 @pytest.mark.parametrize("runtime", ["container", "docker"])
 def test_successful_unknown_generation_retry_does_not_release_a_reused_port_again(monkeypatch, runtime):
-    from deerflow.utils.network import PortAllocator
+    from sinopharm.utils.network import PortAllocator
 
     backend = _backend_for_inspect_tests()
     backend._runtime = runtime
@@ -2458,7 +2458,7 @@ def test_absent_teardown_deduplicates_a_legacy_reservation_that_later_learns_its
 
 @pytest.mark.parametrize("failed_stage", ["proxy-stop", "proxy-remove", "main-stop"])
 def test_restricted_partial_destroy_keeps_a_retryable_main_and_releases_port_once(monkeypatch, failed_stage):
-    from deerflow.utils.network import PortAllocator
+    from sinopharm.utils.network import PortAllocator
 
     backend = _backend_for_inspect_tests()
     backend._network_mode = "allowlist"
@@ -2745,7 +2745,7 @@ def test_discover_brackets_ipv6_sandbox_host_for_url(monkeypatch, sandbox_host):
         seen_urls.append(url)
         return True
 
-    monkeypatch.setattr("deerflow.community.aio_sandbox.local_backend.wait_for_sandbox_ready", fake_ready)
+    monkeypatch.setattr("sinopharm.community.aio_sandbox.local_backend.wait_for_sandbox_ready", fake_ready)
 
     info = backend.discover("sbx-ipv6")
 
@@ -2762,7 +2762,7 @@ def test_create_brackets_ipv6_sandbox_host_for_url(monkeypatch, sandbox_host):
         "_start_container",
         lambda name, port, mounts=None, **_kwargs: "container-id",
     )
-    monkeypatch.setattr("deerflow.community.aio_sandbox.local_backend.get_free_port", lambda start_port=None: 18082)
+    monkeypatch.setattr("sinopharm.community.aio_sandbox.local_backend.get_free_port", lambda start_port=None: 18082)
 
     info = backend.create(thread_id="t", sandbox_id="sbx-ipv6")
 
@@ -2772,7 +2772,7 @@ def test_create_brackets_ipv6_sandbox_host_for_url(monkeypatch, sandbox_host):
 def test_resolve_sandbox_host_address_accepts_bracketed_ipv6(monkeypatch):
     """The bracketed form must resolve (unbracketed for getaddrinfo) instead
     of failing through to the IPv4 bridge fallback."""
-    from deerflow.community.aio_sandbox.local_backend import _resolve_sandbox_host_address
+    from sinopharm.community.aio_sandbox.local_backend import _resolve_sandbox_host_address
 
     infos = [(socket.AF_INET6, socket.SOCK_STREAM, 0, "", ("fd00::1", 0, 0, 0))]
 
@@ -2780,7 +2780,7 @@ def test_resolve_sandbox_host_address_accepts_bracketed_ipv6(monkeypatch):
         assert host == "fd00::1", f"getaddrinfo must receive the unbracketed form, got {host!r}"
         return infos
 
-    monkeypatch.setattr("deerflow.community.aio_sandbox.local_backend.socket.getaddrinfo", fake_getaddrinfo)
+    monkeypatch.setattr("sinopharm.community.aio_sandbox.local_backend.socket.getaddrinfo", fake_getaddrinfo)
 
     assert _resolve_sandbox_host_address("[fd00::1]") == "[fd00::1]"
 
@@ -2838,7 +2838,7 @@ def test_start_container_passes_long_syntax_custom_network_with_fields(monkeypat
 
 def test_effective_network_target_last_name_field_wins():
     """Docker's parser lets a later name= field overwrite an earlier one."""
-    from deerflow.community.aio_sandbox.local_backend import _effective_docker_network_target as target
+    from sinopharm.community.aio_sandbox.local_backend import _effective_docker_network_target as target
 
     assert target("name=host,name=egressnet") == "egressnet"
     assert target("name=egressnet,name=host") == "host"
@@ -2869,8 +2869,8 @@ def _assert_image_starts_under_hardened_capabilities(
     sandbox_id: str,
     failure_label: str,
 ) -> None:
-    from deerflow.community.aio_sandbox.backend import SANDBOX_LOCAL_PROVIDER_READY_TIMEOUT
-    from deerflow.community.aio_sandbox.local_backend import wait_for_sandbox_ready
+    from sinopharm.community.aio_sandbox.backend import SANDBOX_LOCAL_PROVIDER_READY_TIMEOUT
+    from sinopharm.community.aio_sandbox.local_backend import wait_for_sandbox_ready
 
     if not _docker_daemon_available():
         pytest.skip("requires a running Docker daemon")

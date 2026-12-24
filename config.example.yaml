@@ -1,4 +1,4 @@
-# 应用程序 DeerFlow 的配置
+# 应用程序 Sinopharm 的配置
 #
 # Guidelines:
 # - 复制此文件到 `config.yaml` 并自定义它为您的环境
@@ -90,7 +90,7 @@ logging:
 # 调用
 # ============================================================================
 # 启用符号使用收藏并显示。
-# 启用时， DeerFlow 记录输入/输出/每个模式调用的总
+# 启用时， Sinopharm 记录输入/输出/每个模式调用的总
 # 符号并显示使用情况元数据工作空间中 UI 当提供方把它还给我
 token_usage:
   enabled: true
@@ -159,7 +159,7 @@ models:
   #   display_name: Doubao-Seed-1.8
   #   aliases: [doubao, seed 1.8]  # 在聊天#模型名别名中选择此模型的可选名称与
   #   reasoning.effort.aliases (effort值)不同。
-  #   use: deerflow.models.patched_deepseek:PatchedChatDeepSeek
+  #   use: sinopharm.models.patched_deepseek:PatchedChatDeepSeek
   #   model: doubao-seed-1-8-251228
   #   api_base: https://ark.cn-beijing.volces.com/api/v3
   #   api_key: $VOLCENGINE_API_KEY
@@ -185,7 +185,7 @@ models:
   #
   # - name: glm-5.2-cp
   #   display_name: GLM-5.2 (Coding Plan)
-  #   use: deerflow.models.patched_deepseek:PatchedChatDeepSeek
+  #   use: sinopharm.models.patched_deepseek:PatchedChatDeepSeek
   #   model: glm-5.2
   #   api_base: https://ark.cn-beijing.volces.com/api/coding/v3
   #   api_key: $VOLCENGINE_API_KEY
@@ -205,7 +205,7 @@ models:
   #
   # - name: deepseek-v4-pro-cp
   #   display_name: DeepSeek-V4-Pro (Coding Plan)
-  #   use: deerflow.models.patched_deepseek:PatchedChatDeepSeek
+  #   use: sinopharm.models.patched_deepseek:PatchedChatDeepSeek
   #   model: deepseek-v4-pro
   #   api_base: https://ark.cn-beijing.volces.com/api/coding/v3
   #   api_key: $VOLCENGINE_API_KEY
@@ -232,7 +232,7 @@ models:
   #
   # `supports_thinking` /
   # `supports_reasoning_effort` 仅说明是否存在旋钮。
-  # 提供方合同与 DeerFlow通用假设可以声明
+  # 提供方合同与 Sinopharm通用假设可以声明
   # `reasoning:` 块。然后从中取出两个布尔和每个模型创建路
   # 径(聊天、归纳、标题生成、 子智能体执行同样的正常化政策:
   #
@@ -245,7 +245,7 @@ models:
   #     effort:
   #       values: [low, medium, high]  # 提供方词汇，按显示顺序排列
   #       默认: 当调用者不选择时， 介质 # 应用
-  #       aliases: {minimal: low}      # DeerFlow 通用值 - > 提供方价值
+  #       aliases: {minimal: low}      # Sinopharm 通用值 - > 提供方价值
   #       path: reasoning_effort       # 点化标识符路径( 默认)
   #
   # `required` 认为从不接收禁用请求数据，未知的活度值从未到达提供方 (他们
@@ -265,7 +265,7 @@ models:
   # 示例 Z.AI GLM-5.3-Flash(需要思考，限制努力)
   #
   # GLM - 5.3-Flash不能使思维失去功能，只能接受低/高/最大努力。
-  # 合同继续考虑每个前景和背景呼吁、地图 DeerFlow
+  # 合同继续考虑每个前景和背景呼吁、地图 Sinopharm
   # 的通用最小/中等预设到低/高，并进行序列化
   # clear_thinking = true,因此模型在汇总后不需要精确
   # 的推理重放。 `default: high` 保留了背景调
@@ -273,7 +273,7 @@ models:
   #
   # - name: glm-5.3-flash
   #   display_name: GLM-5.3-Flash
-  #   use: deerflow.models.patched_deepseek:PatchedChatDeepSeek
+  #   use: sinopharm.models.patched_deepseek:PatchedChatDeepSeek
   #   model: glm-5.3-flash
   #   api_base: https://api.z.ai/api/paas/v4
   #   api_key: $ZAI_API_KEY
@@ -338,7 +338,7 @@ models:
   # 将思维内容平整成 " 思考 " 标记或完全抛出(ollama/ollama)#15293。
   # 本地人( 原生人 ) Ollama API (/api/chat)正确区分了思维和反应内容。
   #
-  # Install: cd backend && uv pip install 'deerflow-harness[ollama]'
+  # Install: cd backend && uv pip install 'sinopharm-harness[ollama]'
   #
   # - name: qwen3-local
   #   display_name: Qwen3 32B (Ollama)
@@ -392,7 +392,7 @@ models:
   #
   # 如果开始为 -- api- key, 请将占位符替换
   # 为该密钥( 偏好环境变量)。 Docker,
-  # localhost 是那个 DeerFlow 容器本身。使
+  # localhost 是那个 Sinopharm 容器本身。使
   # 用集装箱上可到达的地址，例如 Docker 桌面 :
   #   base_url: http://host.docker.internal:8080/v1
 
@@ -429,7 +429,7 @@ models:
   # https://ai.google.dev/gemini-api/docs/openai#thinking
   # - name: gemini-3.1-pro-preview
   #   display_name: Gemini 3.1 Pro (Thinking)
-  #   use: deerflow.models.patched_openai:PatchedChatOpenAI
+  #   use: sinopharm.models.patched_openai:PatchedChatOpenAI
   #   model: gemini-3.1-pro-preview
   #   api_key: $GEMINI_API_KEY
   #   base_url: https://generativelanguage.googleapis.com/v1beta/openai/
@@ -458,7 +458,7 @@ models:
   # See: https://platform.xiaomimimo.com/docs/en-US/usage-guide/passing-back-reasoning_content
   # - name: mimo-v2.5-pro
   #   display_name: MiMo V2.5 Pro
-  #   use: deerflow.models.patched_mimo:PatchedChatMiMo
+  #   use: sinopharm.models.patched_mimo:PatchedChatMiMo
   #   model: mimo-v2.5-pro
   #   api_key: $MIMO_API_KEY
   #   base_url: https://api.xiaomimimo.com/v1
@@ -479,7 +479,7 @@ models:
   # 示例: DeepSeek V4 模型(有思维支持)
   # - name: deepseek-v4
   #   display_name: DeepSeek V4 (Thinking)
-  #   use: deerflow.models.patched_deepseek:PatchedChatDeepSeek
+  #   use: sinopharm.models.patched_deepseek:PatchedChatDeepSeek
   #   model: deepseek-v4-pro
   #   api_key: $DEEPSEEK_API_KEY
   #   timeout: 600.0
@@ -499,7 +499,7 @@ models:
   # 示例:Kimi K2 5. 型号
   # - name: kimi-k2.5
   #   display_name: Kimi K2.5
-  #   use: deerflow.models.patched_deepseek:PatchedChatDeepSeek
+  #   use: sinopharm.models.patched_deepseek:PatchedChatDeepSeek
   #   model: kimi-k2.5
   #   api_base: https://api.moonshot.cn/v1
   #   api_key: $MOONSHOT_API_KEY
@@ -550,7 +550,7 @@ models:
   # Docs: https://platform.stepfun.com/docs/api-reference/chat-completions
   # - name: step-3.7-flash
   #   display_name: Step 3.7 Flash
-  #   use: deerflow.models.patched_stepfun:PatchedChatStepFun
+  #   use: sinopharm.models.patched_stepfun:PatchedChatStepFun
   #   model: step-3.7-flash
   #   api_key: $STEPFUN_API_KEY
   #   base_url: https://api.stepfun.com/v1
@@ -572,7 +572,7 @@ models:
   # Docs: https://platform.minimax.io/docs/api-reference/text-openai-api
   # - name: minimax-m3
   #   display_name: MiniMax M3
-  #   use: deerflow.models.patched_minimax:PatchedChatMiniMax
+  #   use: sinopharm.models.patched_minimax:PatchedChatMiniMax
   #   model: MiniMax-M3
   #   api_key: $MINIMAX_API_KEY
   #   base_url: https://api.minimax.io/v1
@@ -585,8 +585,8 @@ models:
   #   # PatchedChatMiniMax 是那个 MiniMax 适配器: 它启用
   #   reasoning_split 和 # 地图 MiniMax结构 reasoning_details
   #   和本地 reasoning_content 进入 reasoning_content
-  #   字段 DeerFlow 理解，它剥去 # 每条消息 `name` 字
-  #   段，该 # DeerFlow 中件附加( T) - MiniMax 拒绝用户信息的请求
+  #   字段 Sinopharm 理解，它剥去 # 每条消息 `name` 字
+  #   段，该 # Sinopharm 中件附加( T) - MiniMax 拒绝用户信息的请求
   #   # 名称与"用户名必须一致(2013)"
   #   不同。 宣告# 思维切换如此非思维路径(
   #   flash模式，后续建议,#标题/记忆生成)
@@ -604,11 +604,11 @@ models:
   # 没有效果(per MiniMax docs),所以上面的切换被省
   # 略为 M2.7. 后续建议端点条入行式"思维"无论如何，防御性地。
   # 仍使用 PatchedChatMiniMax 适配器:它会剥去
-  # 每端电文 `name` 字段 DeerFlow 中件附着，而
+  # 每端电文 `name` 字段 Sinopharm 中件附着，而
   # MiniMax 则会以"用户名必须一致(2013)"来拒绝。
   # - name: minimax-m2.7
   #   display_name: MiniMax M2.7
-  #   use: deerflow.models.patched_minimax:PatchedChatMiniMax
+  #   use: sinopharm.models.patched_minimax:PatchedChatMiniMax
   #   model: MiniMax-M2.7
   #   api_key: $MINIMAX_API_KEY
   #   base_url: https://api.minimax.io/v1
@@ -621,7 +621,7 @@ models:
 
   # - name: minimax-m2.7-highspeed
   #   display_name: MiniMax M2.7 Highspeed
-  #   use: deerflow.models.patched_minimax:PatchedChatMiniMax
+  #   use: sinopharm.models.patched_minimax:PatchedChatMiniMax
   #   model: MiniMax-M2.7-highspeed
   #   api_key: $MINIMAX_API_KEY
   #   base_url: https://api.minimax.io/v1
@@ -637,7 +637,7 @@ models:
   # Docs: https://platform.minimaxi.com/docs/api-reference/text-openai-api
   # - name: minimax-m3
   #   display_name: MiniMax M3
-  #   use: deerflow.models.patched_minimax:PatchedChatMiniMax
+  #   use: sinopharm.models.patched_minimax:PatchedChatMiniMax
   #   model: MiniMax-M3
   #   api_key: $MINIMAX_API_KEY
   #   base_url: https://api.minimaxi.com/v1
@@ -650,8 +650,8 @@ models:
   #   # PatchedChatMiniMax 是那个 MiniMax 适配器: 它启用
   #   reasoning_split 和 # 地图 MiniMax结构 reasoning_details
   #   和本地 reasoning_content 进入 reasoning_content
-  #   字段 DeerFlow 理解，它剥去 # 每条消息 `name` 字
-  #   段，该 # DeerFlow 中件附加( T) - MiniMax 拒绝用户信息的请求
+  #   字段 Sinopharm 理解，它剥去 # 每条消息 `name` 字
+  #   段，该 # Sinopharm 中件附加( T) - MiniMax 拒绝用户信息的请求
   #   # 名称与"用户名必须一致(2013)"
   #   不同。 宣告# 思维切换如此非思维路径(
   #   flash模式，后续建议,#标题/记忆生成)
@@ -669,11 +669,11 @@ models:
   # 没有效果(per MiniMax docs),所以上面的切换被省
   # 略为 M2.7. 后续建议端点条入行式"思维"无论如何，防御性地。
   # 仍使用 PatchedChatMiniMax 适配器:它会剥去
-  # 每端电文 `name` 字段 DeerFlow 中件附着，而
+  # 每端电文 `name` 字段 Sinopharm 中件附着，而
   # MiniMax 则会以"用户名必须一致(2013)"来拒绝。
   # - name: minimax-m2.7
   #   display_name: MiniMax M2.7
-  #   use: deerflow.models.patched_minimax:PatchedChatMiniMax
+  #   use: sinopharm.models.patched_minimax:PatchedChatMiniMax
   #   model: MiniMax-M2.7
   #   api_key: $MINIMAX_API_KEY
   #   base_url: https://api.minimaxi.com/v1
@@ -686,7 +686,7 @@ models:
 
   # - name: minimax-m2.7-highspeed
   #   display_name: MiniMax M2.7 Highspeed
-  #   use: deerflow.models.patched_minimax:PatchedChatMiniMax
+  #   use: sinopharm.models.patched_minimax:PatchedChatMiniMax
   #   model: MiniMax-M2.7-highspeed
   #   api_key: $MINIMAX_API_KEY
   #   base_url: https://api.minimaxi.com/v1
@@ -732,7 +732,7 @@ models:
   # reasoning_content 通过多回合工具调用对话被重放:
   # - name: atlascloud-qwen3-thinking
   #   display_name: Qwen3 235B Thinking (Atlas Cloud)
-  #   use: deerflow.models.patched_openai:PatchedChatOpenAI
+  #   use: sinopharm.models.patched_openai:PatchedChatOpenAI
   #   model: qwen/qwen3-235b-a22b-thinking-2507
   #   api_key: $ATLASCLOUD_API_KEY
   #   base_url: https://api.atlascloud.ai/v1
@@ -767,14 +767,14 @@ models:
   #   temperature: 0.7
 
   # 示例: vLLM )0.19.0(OpenAI兼容，与推理切
-  # 换相通) DeerFlow 's vLLM 提供方保留了
+  # 换相通) Sinopharm 's vLLM 提供方保留了
   # vLLM 跨工具调取转折和切换用书写来进行Quen风格的推理。
   # extra_body.chat_template_kwargs.enable_thinking=true/false.
   # 一些推理模型也要求服务器从
   # `vllm serve ... --reasoning-parser <parser>`.
   # - name: qwen3-32b-vllm
   #   display_name: Qwen3 32B (vLLM)
-  #   use: deerflow.models.vllm_provider:VllmChatModel
+  #   use: sinopharm.models.vllm_provider:VllmChatModel
   #   model: Qwen/Qwen3-32B
   #   api_key: $VLLM_API_KEY
   #   base_url: http://localhost:8000/v1
@@ -794,7 +794,7 @@ models:
   # 示例: Qwen3- 编码器部署在 Mindie 引擎上
   # - name: Qwen3_Coder_480B_MindIE
   #   display_name: Qwen3-Coder-480B (MindIE)
-  #   use: deerflow.models.mindie_provider:MindIEChatModel
+  #   use: sinopharm.models.mindie_provider:MindIEChatModel
   #   model: Qwen3-Coder-480B-A35B-Instruct-Client
   #   base_url: http://localhost:8989/v1
   #   api_key: $OPENAI_API_KEY
@@ -846,7 +846,7 @@ tools:
   # 每一次运行必须提交 conversation_references;见后端/docs/ API.md.
   # - name: read_conversation
   #   group: conversation
-  #   use: deerflow.tools.conversation:read_conversation
+  #   use: sinopharm.tools.conversation:read_conversation
 
   # RAGFlow知识检索只读。 解说这个单项。
   # `datasets` 是可选的。 启用它列出搜索时每
@@ -859,7 +859,7 @@ tools:
   # ID和目录列表从未到达模型。
   # - name: knowledge_search
   #   group: knowledge
-  #   use: deerflow.community.ragflow.tools:knowledge_search_tool
+  #   use: sinopharm.community.ragflow.tools:knowledge_search_tool
   #   base_url: http://localhost:9380  # Docker:使用后端可接触 URL
   #   api_key: $RAGFLOW_API_KEY
   #   datasets:  # 可选操作员控制允许列表
@@ -873,7 +873,7 @@ tools:
   #   max_total_chars: 8000
   # - name: list_knowledge_bases
   #   group: knowledge
-  #   use: deerflow.community.ragflow.tools:list_knowledge_bases_tool
+  #   use: sinopharm.community.ragflow.tools:list_knowledge_bases_tool
 
   # Jsonify data set lines 只读。 Jsonify
   # 管道运行在时间表上，当源变化时会自行修复，并将结果作为数
@@ -882,7 +882,7 @@ tools:
   # 内侧，永远不要被及时输入。 Name每个数据集。模型按名称选择。
   # - name: jsonify_dataset_rows
   #   group: data
-  #   use: deerflow.community.jsonify.tools:dataset_rows_tool
+  #   use: sinopharm.community.jsonify.tools:dataset_rows_tool
   #   datasets:
   #     llm_api_pricing: $JSONIFY_LLM_PRICING_URL  # https://factory.jsonify.com/api/serve/<id>
   #   max_rows: 100   # 每一个呼叫的盖。 模型的极限被夹住在这个
@@ -900,7 +900,7 @@ tools:
   # 内部块和参考标识符从未到达模型。
   # - name: knowledge_search
   #   group: knowledge
-  #   use: deerflow.community.lightrag.tools:knowledge_search_tool
+  #   use: sinopharm.community.lightrag.tools:knowledge_search_tool
   #   base_url: http://localhost:9621  # Docker:使用后端可接触 URL
   #   api_key: $LIGHTRAG_API_KEY  # 仅为未认证的可信任服务器关闭
   #   mode: mix
@@ -913,7 +913,7 @@ tools:
   # 网络搜索工具(使用 DuckDuckGo,不需要 API 密钥)
   - name: web_search
     group: web
-    use: deerflow.community.ddg_search.tools:web_search_tool
+    use: sinopharm.community.ddg_search.tools:web_search_tool
     max_results: 5
     # backend: auto          # DDGS 后端包括 auto、duckduckgo、brave 和 wikipedia 等。
     # region: wt-wt          # wt-wt is normalized for Wikipedia when backend includes auto/all/wikipedia.
@@ -925,7 +925,7 @@ tools:
   # 于 Docker 部署，使用 Docker 服务名而不是 localhost.
   # - name: web_search
   #   group: web
-  #   use: deerflow.community.searxng.tools:web_search_tool
+  #   use: sinopharm.community.searxng.tools:web_search_tool
   #   base_url: http://localhost:8088   # SearXNG实例 URL (默认:8088; Docker: http://searxng:8080 )
   #   max_results: 5                     # 搜索结果的最大数量
 
@@ -935,7 +935,7 @@ tools:
   # 避免在 config.yaml 中放出字面 API 密钥。取而代之的是 $VAR 形式。
   # - name: web_search
   #   group: web
-  #   use: deerflow.community.serper.tools:web_search_tool
+  #   use: sinopharm.community.serper.tools:web_search_tool
   #   max_results: 5   # 由Serper提供方限制为10
   #   max_retries: 0  # 选择1-3额外请求。可能产生费用
   #   retry_budget_seconds: 30  # >0至300;排期预算，不是I/O最后期限 # base_url:
@@ -949,7 +949,7 @@ tools:
   # https://serply.io (docs: https://serply.io/docs ).
   # - name: web_search
   #   group: web
-  #   use: deerflow.community.serply.tools:web_search_tool
+  #   use: sinopharm.community.serply.tools:web_search_tool
   #   max_results: 5                 # Serply接受每个请求的1-100 垂直:搜索
   #   # 搜索 (默认),新闻，或学者 #gl:我
   #   们 #结果的可选国家代码 #hl:en #可选界
@@ -960,7 +960,7 @@ tools:
   # ) 近期新闻报道，不是一般的网络搜索，替换活性 web_search 条目。
   # - name: web_search
   #   group: web
-  #   use: deerflow.community.webz.tools:web_search_tool
+  #   use: sinopharm.community.webz.tools:web_search_tool
   #   max_results: 5  # 被挤到1-100 # api_key:
   #   $WEBZ_API_KEY # 否则读自 WEBZ_API_KEY
 
@@ -970,14 +970,14 @@ tools:
   # 以上 `backend: brave` 选项，这称官方"勇者" API 直接。
   # - name: web_search
   #   group: web
-  #   use: deerflow.community.brave.tools:web_search_tool
+  #   use: sinopharm.community.brave.tools:web_search_tool
   #   max_results: 5                  # 由勇者号搜索 API # api_key 被封为20:
   #   $BRAVE_SEARCH_API_KEY #可选，如果被设定为 var 的 Env var
 
   # 网络搜索工具( 需要 Tavily API 密钥)
   # - name: web_search
   #   group: web
-  #   use: deerflow.community.tavily.tools:web_search_tool
+  #   use: sinopharm.community.tavily.tools:web_search_tool
   #   max_results: 5
   #   # 可选搜索源过滤器。 省略或使用 [] 以不限制此类内容。
   #   # include_domains:
@@ -989,7 +989,7 @@ tools:
   # 网络搜索工具(使用量 InfoQuest,需要 InfoQuest API 密钥)
   # - name: web_search
   #   group: web
-  #   use: deerflow.community.infoquest.tools:web_search_tool
+  #   use: sinopharm.community.infoquest.tools:web_search_tool
   #   # 用于限制搜索结果的范围， 仅返回指定时间范围内的内容。 设置为 - 1 以禁用时间过滤
   #   search_time_range: 10
 
@@ -999,7 +999,7 @@ tools:
   # Tencent Cloud SecretId / SecretKey 来做这个提供方键。
   # - name: web_search
   #   group: web
-  #   use: deerflow.community.tencent_wsa.tools:web_search_tool
+  #   use: sinopharm.community.tencent_wsa.tools:web_search_tool
   #   max_results: 5                 # 1-50; 值大于 10 请求 Tencent 的 Cnt 选项 # (需要支持 Cnt
   #                                    的 Tencent 计划) # 模式: 0 # 可选: 0=web, 1= VR,
   #   2=混合 # api_key # 选择明确的 env-var 引用:
@@ -1008,7 +1008,7 @@ tools:
   # 网络搜索工具( 使用 Exa, 需要 EXA_API_KEY )
   # - name: web_search
   #   group: web
-  #   use: deerflow.community.exa.tools:web_search_tool
+  #   use: sinopharm.community.exa.tools:web_search_tool
   #   max_results: 5
   #   search_type: auto  # 选项:自动、神经、关键词
   #   contents_max_characters: 1000
@@ -1018,7 +1018,7 @@ tools:
   # 网络搜索工具( 使用 Firecraw. Cloud 需要 FIRECRAWL_API_KEY; 自主机可能不需要密钥。)
   # - name: web_search
   #   group: web
-  #   use: deerflow.community.firecrawl.tools:web_search_tool
+  #   use: sinopharm.community.firecrawl.tools:web_search_tool
   #   max_results: 5
   #   # api_key: $FIRECRAWL_API_KEY
   #   # base_url:http: // <host > 3:302# 可选:自办"火克龙";无云 API 需要密钥
@@ -1031,7 +1031,7 @@ tools:
   # https://groundroute.ai/keys
   # - name: web_search
   #   group: web
-  #   use: deerflow.community.groundroute.tools:web_search_tool
+  #   use: sinopharm.community.groundroute.tools:web_search_tool
   #   max_results: 5                  # 被压到1-50 GroundRoute # api_key:
   #   $GROUNDROUTE_API_KEY 选择，如果env var 设定
 
@@ -1039,7 +1039,7 @@ tools:
   # 元，自主或云。 Cloud需要 CRW_API_KEY;自主可能不需要键。 )
   # - name: web_search
   #   group: web
-  #   use: deerflow.community.fastcrw.tools:web_search_tool
+  #   use: sinopharm.community.fastcrw.tools:web_search_tool
   #   max_results: 5
   #   # api_key: $CRW_API_KEY
   #   # base_url: https://fastcrw.com/api #缺省云。设置为 e.g. http://localhost:3000 自宿。
@@ -1051,7 +1051,7 @@ tools:
   # 避免在 config.yaml 中放出字面 API 密钥。取而代之的是 $VAR 形式。
   # - name: web_search
   #   group: web
-  #   use: deerflow.community.sofya.tools:web_search_tool
+  #   use: sinopharm.community.sofya.tools:web_search_tool
   #   max_results: 5                # 由"索夫亚"提供方# search_depth
   #   封顶:基本#基本读取结果页，片段只返回片段
   #   contents_max_characters: 2000 # 每结果内容上限。 0 禁用它 # api_key:
@@ -1065,7 +1065,7 @@ tools:
   # 获取密钥于 https://you.com/platform
   # - name: web_search
   #   group: web
-  #   use: deerflow.community.youcom.tools:web_search_tool
+  #   use: sinopharm.community.youcom.tools:web_search_tool
   #   max_results: 5                  # 被 You.com # api_key 所粘贴为1-100:
   #   $YDC_API_KEY # 关闭使用无键自由级
 
@@ -1077,7 +1077,7 @@ tools:
   # 在启用此条目之前请注意 Jina AI web_fetch 条目。
   # - name: web_fetch
   #   group: web
-  #   use: deerflow.community.browserless.tools:web_fetch_tool
+  #   use: sinopharm.community.browserless.tools:web_fetch_tool
   #   base_url: http://localhost:3032    # 无浏览器实例 URL (默认:3032; Docker: http://browserless:3000
   #   #令牌: $BROWSERLESS_TOKEN # API 令牌(需要为无浏览器云。可自行托管)
   #   timeout_s: 30                       # 请求超时秒# allow_private_addresses: false #
@@ -1103,7 +1103,7 @@ tools:
   #     CRAWL4AI_API_TOKEN=$CRAWL4AI_TOKEN unclecode/crawl4ai:0.9.2
   # CrawL4AI 0.9是安全默认:无记名符号是 REQUIRED 除下列情况外，
   # 对每一项请求 GET /health,而服务器启动时没有 CRAWL4AI_API_TOKEN
-  # 仅装订 127.0.0.1 (因此集装箱/遥接箱) DeerFlow 完全无法达到它。设置相同值为
+  # 仅装订 127.0.0.1 (因此集装箱/遥接箱) Sinopharm 完全无法达到它。设置相同值为
   # 服务器内和下面 `token:` 中，或请求以 HTTP )401失败。
   # 使用QQ 6.8.7:包括0.8.6在内的更早的图像，可携带已知的先入为主的RCE.
   # 对于 Docker 部署，使用 Docker 服务名来代替 localhost.
@@ -1111,7 +1111,7 @@ tools:
   # 在启用此条目之前请注意 Jina AI web_fetch 条目。
   # - name: web_fetch
   #   group: web
-  #   use: deerflow.community.crawl4ai.tools:web_fetch_tool
+  #   use: sinopharm.community.crawl4ai.tools:web_fetch_tool
   #   base_url: http://localhost:11235   # Crawl4AI 服务器 URL Docker: http://crawl4ai:11235.
   #   token: $CRAWL4AI_TOKEN              # 接发牌。 Crawl4AI 要求 0.9
   #   timeout: 30                         # 请求超时秒# allow_private_addresses: false #
@@ -1130,7 +1130,7 @@ tools:
   # ,第 localhost 号)
   # - name: web_capture
   #   group: web
-  #   use: deerflow.community.browserless.tools:web_capture_tool
+  #   use: sinopharm.community.browserless.tools:web_capture_tool
   #   base_url: http://localhost:3032       # 无浏览器实例 URL Docker: http://browserless:3000
   #   #令牌: $BROWSERLESS_TOKEN #需要有浏览器云。可自行托管的可选
   #   timeout_s: 30                         # 请求超时数秒 `timeout` 也接受)
@@ -1165,7 +1165,7 @@ tools:
   # browser_navigate 读取，由每个浏览器工具+Live共享。
   # - name: browser_navigate
   #   group: browser
-  #   use: deerflow.community.browser_automation.tools:browser_navigate_tool
+  #   use: sinopharm.community.browser_automation.tools:browser_navigate_tool
   #   headless: true                   # 仅为本地、 信任的调试设定 false
   #   timeout_ms: 30000                # 人行导航/互动暂停
   #   viewport_width: 1280
@@ -1175,7 +1175,7 @@ tools:
   #   # cdp_url: http://127.0.0.1:9222 随附于 YOUR
   #   运行 Chrome (科德克斯风格) # allow_unguarded_cdp:
   #   false # REQUIRED true 与 cdp_url: 附属于一个#已存
-  #   在 Chrome 防止 DeerFlow 从# 执行它的子资源/方向 SSRF 警卫
+  #   在 Chrome 防止 Sinopharm 从# 执行它的子资源/方向 SSRF 警卫
   #   # 而不是发射一个私人无头的。
   #   # 启动 Chrome 以 -- remote-debuging-port
   #   =9222 # # 所以您只观看了智能体驱动您
@@ -1191,40 +1191,40 @@ tools:
   #   维克诺号--workers的发射上未设置或1 (后端/多克文件，脚本/ serve.sh.
   # - name: browser_snapshot
   #   group: browser
-  #   use: deerflow.community.browser_automation.tools:browser_snapshot_tool
+  #   use: sinopharm.community.browser_automation.tools:browser_snapshot_tool
   # - name: browser_click
   #   group: browser
-  #   use: deerflow.community.browser_automation.tools:browser_click_tool
+  #   use: sinopharm.community.browser_automation.tools:browser_click_tool
   # - name: browser_type
   #   group: browser
-  #   use: deerflow.community.browser_automation.tools:browser_type_tool
+  #   use: sinopharm.community.browser_automation.tools:browser_type_tool
   # - name: browser_get_text
   #   group: browser
-  #   use: deerflow.community.browser_automation.tools:browser_get_text_tool
+  #   use: sinopharm.community.browser_automation.tools:browser_get_text_tool
   #   max_chars: 8000                  # 输出 browser_get_text 的截断上限
   # - name: browser_back
   #   group: browser
-  #   use: deerflow.community.browser_automation.tools:browser_back_tool
+  #   use: sinopharm.community.browser_automation.tools:browser_back_tool
   # - name: browser_screenshot
   #   group: browser
-  #   use: deerflow.community.browser_automation.tools:browser_screenshot_tool
+  #   use: sinopharm.community.browser_automation.tools:browser_screenshot_tool
   # - name: browser_close
   #   group: browser
-  #   use: deerflow.community.browser_automation.tools:browser_close_tool
+  #   use: sinopharm.community.browser_automation.tools:browser_close_tool
 
   # Web 获取工具( 使用 Exa)
   # NOTE: 只有一 web_fetch 提供方可以一次活化。
   # 在启用此条目之前请注意 Jina AI web_fetch 条目。
   # - name: web_fetch
   #   group: web
-  #   use: deerflow.community.exa.tools:web_fetch_tool
+  #   use: sinopharm.community.exa.tools:web_fetch_tool
   #   # api_key: $EXA_API_KEY
   #   # base_url: https://api.exa.ai #Exa-兼容端点。 超接 EXA_BASE_URL
 
   # Web 获取工具( 使用 Jina AI 阅读器)
   - name: web_fetch
     group: web
-    use: deerflow.community.jina_ai.tools:web_fetch_tool
+    use: sinopharm.community.jina_ai.tools:web_fetch_tool
     timeout: 10
     # 自动复试可能会增加上游请求和成本。
     # max_retries: 0
@@ -1237,7 +1237,7 @@ tools:
   # Web 获取工具( 使用 InfoQuest )
   # - name: web_fetch
   #   group: web
-  #   use: deerflow.community.infoquest.tools:web_fetch_tool
+  #   use: sinopharm.community.infoquest.tools:web_fetch_tool
   #   # 整个爬行过程的总体超时( 以秒计)。 设置为正值， 以启用 - 1 以禁用
   #   timeout: 10
   #   # 页面加载后等待时间( 秒)。 设定为正值以启用， - 1 以禁用
@@ -1248,7 +1248,7 @@ tools:
   # Web 获取工具( 使用 Firecrawl. Cloud 需要 FIRECRAWL_API_KEY; 自主机可能不需要密钥。)
   # - name: web_fetch
   #   group: web
-  #   use: deerflow.community.firecrawl.tools:web_fetch_tool
+  #   use: sinopharm.community.firecrawl.tools:web_fetch_tool
   #   # api_key: $FIRECRAWL_API_KEY
   #   # base_url: https: 页面存档备份，存于互联网档案馆。//<host> 3: 3002 # 可选: 自办的 Firecrawl; 无云 API
   #   需要的密钥 # allow_private_addresses: false # SSRF 守护: 保持 false 设定 true ONLY 故意内部目标。
@@ -1263,7 +1263,7 @@ tools:
   # 注释上面的 Jina AI web_fetch 条目后， 才启用此条目。
   # - name: web_fetch
   #   group: web
-  #   use: deerflow.community.groundroute.tools:web_fetch_tool
+  #   use: sinopharm.community.groundroute.tools:web_fetch_tool
   #   # api_key: $GROUNDROUTE_API_KEY
 
   # 网络取取工具(使用 fastCRW - Firecrawl-兼容的网页刮取器，单双
@@ -1272,7 +1272,7 @@ tools:
   # 注释上面的 Jina AI web_fetch 条目后， 才启用此条目。
   # - name: web_fetch
   #   group: web
-  #   use: deerflow.community.fastcrw.tools:web_fetch_tool
+  #   use: sinopharm.community.fastcrw.tools:web_fetch_tool
   #   # api_key: $CRW_API_KEY
   #   # base_url: https://fastcrw.com/api #缺省云。定为 e.g. http://localhost:3000 自宿者
   #   # allow_private_addresses: false # SSRF 守备:保持 false 生产，定作 true ONLY 故意内设目标。
@@ -1287,7 +1287,7 @@ tools:
   # 注释上面的 Jina AI web_fetch 条目后， 才启用此条目。
   # - name: web_fetch
   #   group: web
-  #   use: deerflow.community.sofya.tools:web_fetch_tool
+  #   use: sinopharm.community.sofya.tools:web_fetch_tool
   #   # api_key: $SOFYA_API_KEY
 
   # Web 获取工具( 使用 Unbrowse, 需要 UNBROWSE_API_KEY
@@ -1298,7 +1298,7 @@ tools:
   # 注释上面的 Jina AI web_fetch 条目后， 才启用此条目。
   # - name: web_fetch
   #   group: web
-  #   use: deerflow.community.unbrowse.tools:web_fetch_tool
+  #   use: sinopharm.community.unbrowse.tools:web_fetch_tool
   #   # 渲染: 自动 # 自动 # # # # # 永远( 仅是平面 HTTP ) # # # 永远( 云雾浏览器)
   #   # api_key: $UNBROWSE_API_KEY
 
@@ -1306,13 +1306,13 @@ tools:
   # ) 使用此工具在图像生成前查找参考图像
   - name: image_search
     group: web
-    use: deerflow.community.image_search.tools:image_search_tool
+    use: sinopharm.community.image_search.tools:image_search_tool
     max_results: 5
 
   # 图像搜索工具( 使用 InfoQuest )
   # - name: image_search
   #   group: web
-  #   use: deerflow.community.infoquest.tools:image_search_tool
+  #   use: sinopharm.community.infoquest.tools:image_search_tool
   #   # 用于限制图像搜索结果的范围， 仅返回指定时间范围内的内容。 设置为 - 1 以禁用时间过滤
   #   image_search_time_range: 10
   #   # 图像大小过滤器。 选项 : “ l”( 大型)、 “ m”( 中型)、 “ I”( icon)。
@@ -1324,7 +1324,7 @@ tools:
   # 避免在 config.yaml 中放出字面 API 密钥。取而代之的是 $VAR 形式。
   # - name: image_search
   #   group: web
-  #   use: deerflow.community.serper.tools:image_search_tool
+  #   use: sinopharm.community.serper.tools:image_search_tool
   #   max_results: 5   # 由Serper提供方限制为10
   #   max_retries: 0  # 选择1-3额外请求。可能产生费用
   #   retry_budget_seconds: 30  # >0至300;排期预算，不是I/O最后期限 # base_url:
@@ -1337,7 +1337,7 @@ tools:
   # 避免在 config.yaml 中放出字面 API 密钥。取而代之的是 $VAR 形式。
   # - name: image_search
   #   group: web
-  #   use: deerflow.community.brave.tools:image_search_tool
+  #   use: sinopharm.community.brave.tools:image_search_tool
   #   max_results: 5   # 由"勇敢的图像搜索"#国
   #   家封顶200: US
   #   # search_lang:en
@@ -1348,36 +1348,36 @@ tools:
   # 文件操作工具
   - name: ls
     group: file:read
-    use: deerflow.sandbox.tools:ls_tool
+    use: sinopharm.sandbox.tools:ls_tool
 
   - name: read_file
     group: file:read
-    use: deerflow.sandbox.tools:read_file_tool
+    use: sinopharm.sandbox.tools:read_file_tool
 
   - name: glob
     group: file:read
-    use: deerflow.sandbox.tools:glob_tool
+    use: sinopharm.sandbox.tools:glob_tool
     max_results: 200
 
   - name: grep
     group: file:read
-    use: deerflow.sandbox.tools:grep_tool
+    use: sinopharm.sandbox.tools:grep_tool
     max_results: 100
 
   - name: write_file
     group: file:write
-    use: deerflow.sandbox.tools:write_file_tool
+    use: sinopharm.sandbox.tools:write_file_tool
 
   - name: str_replace
     group: file:write
-    use: deerflow.sandbox.tools:str_replace_tool
+    use: sinopharm.sandbox.tools:str_replace_tool
 
   # 仅当使用孤立
   # 的外壳沙箱或当
   # sandbox.allow_host_bash: true explicitly opts into host bash.
   - name: bash
     group: bash
-    use: deerflow.sandbox.tools:bash_tool
+    use: sinopharm.sandbox.tools:bash_tool
 
 # ============================================================================
 # 工具搜索配置( 已失效工具加载)
@@ -1665,11 +1665,11 @@ safety_finish_reason:
   # 示例 – 为一个中国人扩展OpenAI相容的探测器提供方
   # 其亲亲网关使用非标准 finish_reason 符号 :
   # detectors:
-  #   - use: deerflow.agents.middlewares.safety_termination_detectors:OpenAICompatibleContentFilterDetector
+  #   - use: sinopharm.agents.middlewares.safety_termination_detectors:OpenAICompatibleContentFilterDetector
   #     config:
   #       finish_reasons: ["content_filter", "sensitive", "risk_control"]
-  #   - use: deerflow.agents.middlewares.safety_termination_detectors:AnthropicRefusalDetector
-  #   - use: deerflow.agents.middlewares.safety_termination_detectors:GeminiSafetyDetector
+  #   - use: sinopharm.agents.middlewares.safety_termination_detectors:AnthropicRefusalDetector
+  #   - use: sinopharm.agents.middlewares.safety_termination_detectors:GeminiSafetyDetector
   #
   # 示例——为内部提供方添加自定义检测器:
   # detectors:
@@ -1709,7 +1709,7 @@ uploads:
 # 微- VM 沙箱选项1:本地沙箱
 # (默认) 执行命令直接在主机上执行
 sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: sinopharm.sandbox.local:LocalSandboxProvider
   # 主机shash执行默认被禁用， 因为
   # LocalSandboxProvider 不是一个安全隔离的 shell
   # 访问边界。 只启用完全信任的单用户本地工作流程。
@@ -1765,7 +1765,7 @@ sandbox:
 # 便在模式改变后进行调节其他平台:用途 Docker
 # 无需注释使用 :
 # sandbox:
-#   use: deerflow.community.aio_sandbox:AioSandboxProvider
+#   use: sinopharm.community.aio_sandbox:AioSandboxProvider
 #
 #   #可选:要使用的集装箱图像(与 Docker 和苹果集装箱同时工作)#默认:企业
 #   -公-cn- beijing.cr.volces.com
@@ -1822,12 +1822,12 @@ sandbox:
 #   #     container_path: /home/user/shared
 #   # read_only: false (中文(简体) ).
 #   #
-#   # DeerFlow 将表面配置 container_path 值到智能体，
+#   # Sinopharm 将表面配置 container_path 值到智能体，
 #   # 这样它就可以直接读取/写入挂载目录， 如 /home/user/shared
 #
 #   # 可选: 注入沙箱容器的环境变量 # 以美元开头的值将从主机环
 #   境变量 # AIO semver 图像默认 MAX_SHELL_SESSIONS
-#   到 10. DeerFlow 离开 # 图像
+#   到 10. Sinopharm 离开 # 图像
 #   默认不变，而 subagent_runtime max_running
 #   + 1 符合， # 否则为本地和提供方注入所需的值沙箱。
 #   # 允许一个明确的值， 但必须至少是 max_running + 1。
@@ -1898,7 +1898,7 @@ sandbox:
 # 需要boxlite运行时和主机虚拟化支持 KVM 在Linux上，
 # Hypervisor.framework 在 macOS 上。
 # sandbox:
-#   use: deerflow.community.boxlite:BoxliteProvider
+#   use: sinopharm.community.boxlite:BoxliteProvider
 #   image: python:3.12-slim
 #
 #   #可选:per-box 记忆和 CPU 限制。
@@ -1925,7 +1925,7 @@ sandbox:
 # 每人 sandbox_id 得到一克3s的专用波德，由提供方管理。
 # 建议生产或希望更好的隔离和可扩展性的先进用户:
 # sandbox:
-#   use: deerflow.community.aio_sandbox:AioSandboxProvider
+#   use: sinopharm.community.aio_sandbox:AioSandboxProvider
 #   provisioner_url: http://provisioner:8002
 #   # API 供货商认证的密钥。 必须与供货商容器上的设置相匹配
 #   PROVISIONER_API_KEY。 双方必须拥有相同的值集;
@@ -1940,7 +1940,7 @@ sandbox:
 # 内温暖池中，由同一用户/行重取而不冷启动。需要可选的
 # SDK: pip安装"鹿流-发作[tenki]".
 # sandbox:
-#   use: deerflow.community.tenki:TenkiSandboxProvider
+#   use: sinopharm.community.tenki:TenkiSandboxProvider
 #   # api_key: $TENKI_API_KEY 回到了回到了 TENKI_API_KEY /
 #   TENKI_AUTH_TOKEN 地狱之地 base_url: https://tenki.cloud
 #   # 可选的。 SDK 省略 #图像时默认: 我的- 碱基图像 # 可选。 省略 # Tenki
@@ -1963,7 +1963,7 @@ sandbox:
 # 程内温暖池中， 并且只能由同一用户/ 线程回收。 需要可选
 # 的 SDK: pip安装"鹿流-harness[开放箱]".
 # sandbox:
-#   use: deerflow.community.opensandbox:OpenSandboxProvider
+#   use: sinopharm.community.opensandbox:OpenSandboxProvider
 #   image: python:3.11
 #   # api_key: $OPEN_SANDBOX_API_KEY 任选的当 SDK env
 #   var 设定为 #域名 : localhost:8080 # 可选。
@@ -2116,7 +2116,7 @@ verification:
 #     timeout_seconds:1800# 中止 + 如果未及时响应， 杀死子进程( 默认:1800 = 30分)
 #
 #   claude_code:
-#     # DeerFlow 需要一个 ACP 适配器在这里。 标准 `claude` CLI
+#     # Sinopharm 需要一个 ACP 适配器在这里。 标准 `claude` CLI
 #     # 说话 # ACP 直接安装 `claude-agent-acp` 单独使用或单独使用:
 #     command: npx
 #     args: ["-y", "@zed-industries/claude-agent-acp"]
@@ -2128,7 +2128,7 @@ verification:
 #     ANTHROPIC_API_KEY $VAR: $ANTHROPIC_API_KEY 解决来自主机环境的。
 #
 #   codex:
-#     # DeerFlow 需要一个 ACP 适配器在这里。 标准 `codex`
+#     # Sinopharm 需要一个 ACP 适配器在这里。 标准 `codex`
 #     CLI # 说话 # ACP 直接安装 `codex-acp` 单独使用或单独使用:
 #     command: npx
 #     args: ["-y", "@zed-industries/codex-acp"]
@@ -2149,7 +2149,7 @@ skills:
   # 默认: 根下的技能， 并带有出自检查回退到仓库技能/.
   # 替换为 DEER_FLOW_SKILLS_PATH, 省略此字段时。
   # 在 Docker 中，使用一个可被忽略的通道，例如被捆绑的 /app/skills 挂载。
-  # 原生窗口 : 'D:/deer-flow/skills'; WSL: /mnt/d/deer-flow/skills.
+  # 原生窗口 : 'D:/sinopharm/skills'; WSL: /mnt/d/sinopharm/skills.
   # 地图绘制请参见后端/docs/ CONFIGURATION.md #技能-和-桑德巴克-路径。
   # 无需自定义 :
   # path: /absolute/path/to/custom/skills
@@ -2374,7 +2374,7 @@ memory:
   # staleness_review_enabled 关闭之前不会看到批量。
   # prescreen:
   #   mode: "off"
-  #   use: deerflow.agents.memory.prescreen.typesafe:TypeSafeMemoryPrescreen
+  #   use: sinopharm.agents.memory.prescreen.typesafe:TypeSafeMemoryPrescreen
   #   config:
   #     skip_threshold: 0.2          # p 跳过。 暂时的， 未测量
   #     max_state_chars: 6000        # 批判的批判的字符。 取出其上
@@ -2395,7 +2395,7 @@ memory:
   # 也绝不满足强化证据门(即闸口保持决定性).
   # signal_classification:
   #   mode: "off"
-  #   use: deerflow.agents.memory.signals.typesafe:TypeSafeSignalClassifier
+  #   use: sinopharm.agents.memory.signals.typesafe:TypeSafeSignalClassifier
   #   combine: auto                  # 自动 QQ 永远 QQ 永远 : 请求与预屏共享
   #   config:
   #     hint_threshold: 0.5          # 临时、未计量
@@ -2407,15 +2407,15 @@ memory:
   #
   # OpenViking 示例( 替换此选项) DeerMem backend_config
   # 块 manager_class 打开。首次正式调整集成使用一个证书绑
-  # 定 OpenViking USER 键 DeerFlow 用户，并仅支持中间软
-  # 件模式。使用 owner_user_id: 默认值 DeerFlow 认证失效了
+  # 定 OpenViking USER 键 Sinopharm 用户，并仅支持中间软
+  # 件模式。使用 owner_user_id: 默认值 Sinopharm 认证失效了
   #
   # backend_config:
   #   base_url: http://openviking:1933
   #   owner_user_id: default
   #   api_key_env: OPENVIKING_API_KEY
   #   timeout_seconds: 30
-  #   default_peer_id: deerflow
+  #   default_peer_id: sinopharm
   #   max_seen_message_ids: 512 # 仅限散列抓取光标
   #   startup_policy: fail_fast
   #   failure_policy:
@@ -2430,7 +2430,7 @@ memory:
   #       用户概况偏好重要实体活
   #       动持续目标限制和先前决定
   #
-  # 安装在 Docker DeerFlow 使用的宿主机 OpenViking,装置 base_url 至
+  # 安装在 Docker Sinopharm 使用的宿主机 OpenViking,装置 base_url 至
   # http://host.docker.internal:1933 and allow_insecure_http: true. The bundled
   # 选项 Compose 上覆使用内部 http://openviking:1933 地址。
   #
@@ -2441,12 +2441,12 @@ memory:
   # backend_config:
   #   base_url: http://localhost:8000
   #   # api_key: $HONCHO_API_KEY #东道主翁乔。平原-http+ api_key 需要 allow_insecure_http: true
-  #   workspace_prefix: deerflow-u-   # 用户名 # workspace_overrides # # #
+  #   workspace_prefix: sinopharm-u-   # 用户名 # workspace_overrides # # #
   #   # 将特定用户名映射到自定义工作空间 # user_peer_overrides
   #   # # # 将特定用户名映射到自定义对等点名称
-  #   assistant_peer: deerflow
+  #   assistant_peer: sinopharm
   backend_config:
-    storage_path: ""            # empty = deer-flow base_dir (factory injects absolute runtime_home); a non-empty path is the root DIRECTORY (per-user memory under {storage_path}/users/{uid}/memory.json)
+    storage_path: ""            # empty = sinopharm base_dir (factory injects absolute runtime_home); a non-empty path is the root DIRECTORY (per-user memory under {storage_path}/users/{uid}/memory.json)
     storage_class: file         # 文件( 默认) 或被点 MemoryStorage 类路径。 无效的持久后端快速失败
     strict_user_scope: false    # 设置 true 在所有呼叫者进行传播后，在经过认证的部署中 user_id
     manifest_filename: memory.json # 用户-全球 JSON:版本/修订版/时间+仅用户/历史。无事实或事实索引
@@ -2565,7 +2565,7 @@ blob_storage:
   # EFS / a ReadWriteMany PVC ) 多端部署:
   #
   # backend_config:
-  #   root: /mnt/shared/deerflow-blobs
+  #   root: /mnt/shared/sinopharm-blobs
   backend_config: {}
 
 # ============================================================================
@@ -2592,7 +2592,7 @@ skill_evolution:
 # 独立遗产检查点存储器配置。 用于向后兼容。
 # 优先使用下方统一 `database` 部分，驱动从单一后端设
 # 置中驱动 LangGraph 检查点存储器， LangGraph
-# 存储，和 DeerFlow 应用数据(运行，反馈，事件).
+# 存储，和 Sinopharm 应用数据(运行，反馈，事件).
 #
 # 如果两者 `checkpointer` 和 `database` 都在场，则
 # `checkpointer` 优先使用 LangGraph 检查点存储器和仅使用Store。
@@ -2604,22 +2604,22 @@ skill_evolution:
 #
 # checkpointer:
 #   type: postgres
-#   connection_string: postgresql://user:password@localhost:5432/deerflow
+#   connection_string: postgresql://user:password@localhost:5432/sinopharm
 #   #可选:在本计划内放置 LangGraph 检查器/存储表。
 #   # 空出使用服务器默认值 search_path,通常公开。
-#   postgres_schema: deerflow
+#   postgres_schema: sinopharm
 
 # ============================================================================
 # Database
 # ============================================================================
 # 用于此选项的统一存储后端 LangGraph 检查点存储器， LangGraph
-# 存储，以及 DeerFlow 应用程序数据(运行中， 会话元数据，反馈等).
+# 存储，以及 Sinopharm 应用程序数据(运行中， 会话元数据，反馈等).
 #
 # backend: memory  -- No persistence, data lost on restart
 # backend: sqlite  -- Single-node deployment, files in sqlite_dir
 # backend: postgres -- Production multi-node deployment
 #
-# 如果此节在 config.yaml 中被省略或空出， DeerFlow 使用:
+# 如果此节在 config.yaml 中被省略或空出， Sinopharm 使用:
 #   backend: sqlite
 #   sqlite_dir: .deer-flow/data
 #
@@ -2650,7 +2650,7 @@ skill_evolution:
 #
 # NOTE: 两者都一样 `checkpointer` 财务报告和已审计财务报表 `database`
 # 已配置， `checkpointer` 优先使用 LangGraph 检查点存储器存储;
-# `database` 仍然控制 DeerFlow 应用数据。
+# `database` 仍然控制 Sinopharm 应用数据。
 # 若用 `database` 可以去去去 `checkpointer` 节。
 # database:
 #   backend: sqlite
@@ -2659,20 +2659,20 @@ skill_evolution:
 # database:
 #   backend: postgres
 #   postgres_url: $DATABASE_URL
-#   # 可选: 位置 DeerFlow ORM 表格和
+#   # 可选: 位置 Sinopharm ORM 表格和
 #   LangGraph 检查器/存储 # 表在此方案下。 留空
 #   使用服务器默认 # search_path,通常公开。
-#   postgres_schema: deerflow
+#   postgres_schema: sinopharm
 #
-# postgres_schema 只对新表格生效。启动时 DeerFlow 运行
+# postgres_schema 只对新表格生效。启动时 Sinopharm 运行
 # CREATE SCHEMA IF NOT EXISTS 并连接 search_path;
 # 它从不移动已有的表格，因此第三方表格在 `public` 被无动于衷。
 #
 # 从 `public` 到专门计划部署一个 EXISTING
-#   1. 停止 DeerFlow 服务。
-#   2. 移动 EVERY DeerFlow- 拥有的表格 AND 编号
+#   1. 停止 Sinopharm 服务。
+#   2. 移动 EVERY Sinopharm- 拥有的表格 AND 编号
 #      Alembic 状态进入新方案(以 DB。缺少任何表格串行:
-#      重新启动后 DeerFlow 重现目标计划中的空对等对象，
+#      重新启动后 Sinopharm 重现目标计划中的空对等对象，
 #      旧行在其中不显示 `public`移动 ORM 表格但离开
 #      `alembic_version` 后面特别危险，靴子圈然后治疗
 #      目标计划作为未转换， 重新定位， 并重放迁移。
@@ -2694,8 +2694,8 @@ skill_evolution:
 #        ALTER TABLE public.scheduled_task_runs SET SCHEMA 流动;
 #        -- Alembic 移徙状态 REQUIRED -- -- 见上文注:
 #        ALTER TABLE public.alembic_version SET SCHEMA 流动;
-#      拥有的 DeerFlow 套件随时间而增加。发现上面的列表所遗漏的
-#      任何表格(如 DeerFlow DB 所有者/作用),其内容如下:
+#      拥有的 Sinopharm 套件随时间而增加。发现上面的列表所遗漏的
+#      任何表格(如 Sinopharm DB 所有者/作用),其内容如下:
 #        SELECT table_name FROM information_schema.表 WHERE table_schema=“公众”;
 #      LangGraph 检查器/储存台名称也因版本而异 -- -- 列出它们的方式相同，然后
 #      ALTER. SET SCHEMA 每一处的去向 e.g.检查点。 checkpoint_blobs,
@@ -2703,7 +2703,7 @@ skill_evolution:
 #      store_migrations).
 #   3. 设定 postgres_schema:在此进行脱落并重新启动。
 #   4. 用 `SHOW search_path;` 和烟雾测试(创建运行，读取其历
-#      史)进行校验。 `public` 计划不应获得新的 DeerFlow 表格。
+#      史)进行校验。 `public` 计划不应获得新的 Sinopharm 表格。
 database:
   backend: sqlite
   sqlite_dir: .deer-flow/data
@@ -3008,7 +3008,7 @@ run_ownership:
 # ============================================================================
 # 用户自有 IM 频道连接
 # ============================================================================
-# 让登录用户连接自己 IM 的账户，从 DeerFlow 前端连
+# 让登录用户连接自己 IM 的账户，从 Sinopharm 前端连
 # 接，同时重新使用下面现有的 `channels` 运行时配置。
 #
 # 安全说明:
@@ -3027,9 +3027,9 @@ run_ownership:
 # channel_connections:
 #   enabled: false
 #   # 安全: 保持此功能， 除非你有意想要留下的开放机器人行为。
-#   # 禁用它让外部不受约束 IM 的用户创建 DeerFlow 线程/运行。
+#   # 禁用它让外部不受约束 IM 的用户创建 Sinopharm 线程/运行。
 #   require_bound_identity: true
-#   语言( en-US 或说正...CN) 员额 DeerFlow属于自己的
+#   语言( en-US 或说正...CN) 员额 Sinopharm属于自己的
 #   IM 文本: 预定任务# 通知和 /connect 财务报告和已审计财务报表
 #   /goal 答复。 用于没有网络的所有人 # UI 语言偏好(e.g.
 #   uth已禁用),对于无名 # 所有人(无效的连接代码) 的回复。 重新启用。
@@ -3066,7 +3066,7 @@ run_ownership:
 # ============================================================================
 # IM 频道配置
 # ============================================================================
-# 连接 DeerFlow 到外部的短信平台。
+# 连接 Sinopharm 到外部的短信平台。
 # 所有频道都使用出站连接 WebSocket 或投票——不需要公共连接 IP。
 
 # channels:
@@ -3239,8 +3239,8 @@ run_ownership:
 #     thread_mode: false               # 如果 true,将频道对话组合为会话
 #
 #   # Buzz ( https://github.com/block/buzz )——诺斯特-中继团队工作空间。
-#   # DeerFlow 加入为成员身份。 生成一个 keypair 并将其注册为 #
-#   接力成员， 然后@mention 或 DM DeerFlow 在 Baz. 需要
+#   # Sinopharm 加入为成员身份。 生成一个 keypair 并将其注册为 #
+#   接力成员， 然后@mention 或 DM Sinopharm 在 Baz. 需要
 #   `buzz` # 依赖 extra (uv syndate --extra bush)。
 #   buzz:
 #     enabled: false
@@ -3249,7 +3249,7 @@ run_ownership:
 #     allowed_users: []                     # 允许触发运行的阴茎( hex 或 npub) :
 #                                           # 一个pukey(hex或npub)或一个 YAML 列表。
 #                                           # DENY - BY - DEFAULT (不同于其他
-#                                           频道):空 #表示无人， DeerFlow 记录起动警告。
+#                                           频道):空 #表示无人， Sinopharm 记录起动警告。
 #     require_mention: true                 # @mention needed in channels
 #     mention_free_channels: []             # 响应每条消息的频道 UUID :
 #                                           #一 UUID (被引用或未引用)或一 YAML 列表。
@@ -3269,7 +3269,7 @@ run_ownership:
 # guardrails:
 #   enabled: true
 #   provider:
-#     use: deerflow.guardrails.builtin:AllowlistProvider
+#     use: sinopharm.guardrails.builtin:AllowlistProvider
 #     config:
 #       denied_tools: ["bash", "write_file"]
 
@@ -3307,7 +3307,7 @@ run_ownership:
 #   enabled: true
 #   fail_closed: true
 #   provider:
-#     use: deerflow.guardrails.typesafe:TypeSafeGuardrailProvider
+#     use: sinopharm.guardrails.typesafe:TypeSafeGuardrailProvider
 #     config:
 #       model: jev-latest           # 标出准确版本 e.g.jev-1.13.0)
 #                                   ,当#决定必须在整个释放中始终可以追踪
@@ -3332,7 +3332,7 @@ run_ownership:
 #   enabled: true
 #   fail_closed: true
 #   provider:
-#     use: deerflow.guardrails.openai_decisions:OpenAIDecisionsGuardrailProvider
+#     use: sinopharm.guardrails.openai_decisions:OpenAIDecisionsGuardrailProvider
 #     config:
 #       model: <name the decision model this deployment uses>   # 需要: 此# 后端舰只没有默认型号，
 #           因此批次不能进入无人选择的型号
@@ -3388,7 +3388,7 @@ run_ownership:
 #   fail_closed: true            # 权限计算失败时拒绝请求
 #   default_role: user           # 仅在请求未提供角色时使用，必须在下方配置
 #   provider:
-#     use: deerflow.authz.rbac:RbacAuthorizationProvider
+#     use: sinopharm.authz.rbac:RbacAuthorizationProvider
 #     config:
 #       # 每个资源分别配置。未声明的资源默认不受此策略限制，拒绝规则优先。
 #       # routes 按接口权限名校验，models、skills 同时限制列表和详情。
@@ -3554,7 +3554,7 @@ authorization:
 #       keycloak:
 #         display_name: Keycloak
 #         issuer: https://keycloak.example.com/realms/deerflow
-#         client_id: deerflow
+#         client_id: sinopharm
 #         client_secret: $KEYCLOAK_CLIENT_SECRET
 #         #可选:明确设置回调 URL.
 #         # redirect_uri: https://deerflow.example.com/api/v1/auth/callback/keycloak
@@ -3565,7 +3565,7 @@ authorization:
 #         token_endpoint_auth_method: client_secret_post
 #
 #         # 用户提供设置( 安全默认如下):
-#         auto_create_users: true          # 自动创建 DeerFlow 账户，登录于第一 SSO
+#         auto_create_users: true          # 自动创建 Sinopharm 账户，登录于第一 SSO
 #         require_verified_email: true     # 拒绝 SSO 在未核实的电子邮件的情况下登录 #
 #         allowed_email_domains: # 仅限于特定的电子邮件域
 #         #   - example.com
@@ -3614,8 +3614,8 @@ authorization:
 #
 # plugins:
 #   - name: example                       # PEP 621个入站名
-#     package: deerflow-extension-example # Python 由v管理的分配
-#     use: deerflow_extension_example:install
+#     package: sinopharm-extension-example # Python 由v管理的分配
+#     use: sinopharm_extension_example:install
 #     enabled: true                       # false 会跳过导入与注册。
 #     # 主机授权可选，修改后需要重启。省略时沿用旧版行为。
 #     # 需要持久数据库+ run_events.后端: db 自动更新。

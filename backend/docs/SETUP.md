@@ -10,7 +10,7 @@ SinopharmClaw uses a YAML configuration file that should be placed in the **proj
 
 1. **Navigate to project root**:
    ```bash
-   cd /path/to/deer-flow
+   cd /path/to/sinopharm
    ```
 
 2. **Copy example configuration**:
@@ -24,7 +24,7 @@ SinopharmClaw uses a YAML configuration file that should be placed in the **proj
    export OPENAI_API_KEY="your-key-here"
 
    # 可选: 从另一个目录中运行时将工程根标定
-   export DEER_FLOW_PROJECT_ROOT="/path/to/deer-flow"
+   export DEER_FLOW_PROJECT_ROOT="/path/to/sinopharm"
 
    # 备选案文B:直接编辑 config.yaml
    vim config.yaml  # 或您首选的编辑器
@@ -38,12 +38,12 @@ SinopharmClaw uses a YAML configuration file that should be placed in the **proj
    anchored to this directory; `--no-sync` retains its installed extras.
 
    ```bash
-   uv run --no-sync --project backend python -c "from deerflow.config import get_app_config; print('✓ Config loaded:', get_app_config().models[0].name)"
+   uv run --no-sync --project backend python -c "from sinopharm.config import get_app_config; print('✓ Config loaded:', get_app_config().models[0].name)"
    ```
 
 ## Important Notes
 
-- **Location**: `config.yaml` should be in `deer-flow/` (project root)
+- **Location**: `config.yaml` should be in `sinopharm/` (project root)
 - **Git**: `config.yaml` is automatically ignored by git (contains secrets)
 - **Runtime root**: Set `DEER_FLOW_PROJECT_ROOT` if SinopharmClaw may start from outside the project root
 - **Runtime data**: State defaults to `.deer-flow` under the project root; set `DEER_FLOW_HOME` to move it
@@ -58,11 +58,11 @@ The backend searches for `config.yaml` in this order:
 3. `config.yaml` under `DEER_FLOW_PROJECT_ROOT`, or the current working directory when `DEER_FLOW_PROJECT_ROOT` is unset
 4. Legacy backend/repository-root locations for monorepo compatibility
 
-**Recommended**: Place `config.yaml` in project root (`deer-flow/config.yaml`).
+**Recommended**: Place `config.yaml` in project root (`sinopharm/config.yaml`).
 
 ## Sandbox Setup (Optional but Recommended)
 
-If you plan to use Docker/Container-based sandbox (configured in `config.yaml` under `sandbox.use: deerflow.community.aio_sandbox:AioSandboxProvider`), it's highly recommended to pre-pull the container image:
+If you plan to use Docker/Container-based sandbox (configured in `config.yaml` under `sandbox.use: sinopharm.community.aio_sandbox:AioSandboxProvider`), it's highly recommended to pre-pull the container image:
 
 ```bash
 # 从工程根
@@ -82,8 +82,8 @@ If you skip this step, the image will be automatically pulled on first agent exe
 
 ```bash
 # 检查后端在寻找何处
-cd /path/to/deer-flow
-uv run --no-sync --project backend python -c "from deerflow.config.app_config import AppConfig; print(AppConfig.resolve_config_path())"
+cd /path/to/sinopharm
+uv run --no-sync --project backend python -c "from sinopharm.config.app_config import AppConfig; print(AppConfig.resolve_config_path())"
 ```
 
 If it can't find the config:

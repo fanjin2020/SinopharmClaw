@@ -19,7 +19,7 @@
 | --- | --- |
 | `app/gateway/` | HTTP 接口、身份校验和运行服务 |
 | `app/channels/` | 消息渠道与会话绑定 |
-| `packages/harness/deerflow/` | 智能体、中间件、模型、工具、沙箱和持久化 |
+| `packages/harness/sinopharm/` | 智能体、中间件、模型、工具、沙箱和持久化 |
 | `packages/extension-api/` | 第三方扩展的接口契约 |
 | `tests/` | 离线回归、接入验证和并发测试 |
 

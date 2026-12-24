@@ -19,7 +19,7 @@ API 返回的是**绝对路径**，且上传文件按用户分桶。`{DEER_FLOW_
 **示例：**
 ```python
 # Python 代码中直接访问：解析当前用户上传桶，不要手写路径
-from deerflow.uploads.manager import get_uploads_dir
+from sinopharm.uploads.manager import get_uploads_dir
 
 file_path = get_uploads_dir("abc123") / "document.pdf"
 content = file_path.read_bytes()
@@ -102,11 +102,11 @@ async function uploadAndProcess(threadId: string, file: File) {
   // {
   //   filename: "report.pdf",
   //   // path / markdown_path 是绝对路径；下面按默认数据目录 backend/.deer-flow 示例
-  //   path: "/srv/deer-flow/backend/.deer-flow/users/default/threads/abc123/user-data/uploads/report.pdf",
+  //   path: "/srv/sinopharm/backend/.deer-flow/users/default/threads/abc123/user-data/uploads/report.pdf",
   //   virtual_path: "/mnt/user-data/uploads/report.pdf",
   //   artifact_url: "/api/threads/abc123/artifacts/mnt/user-data/uploads/report.pdf",
   //   markdown_file: "report.md",
-  //   markdown_path: "/srv/deer-flow/backend/.deer-flow/users/default/threads/abc123/user-data/uploads/report.md",
+  //   markdown_path: "/srv/sinopharm/backend/.deer-flow/users/default/threads/abc123/user-data/uploads/report.md",
   //   markdown_virtual_path: "/mnt/user-data/uploads/report.md",
   //   markdown_artifact_url: "/api/threads/abc123/artifacts/mnt/user-data/uploads/report.md"
   // }
@@ -148,7 +148,7 @@ async function uploadAndProcess(threadId: string, file: File) {
 ### Python - 后端处理
 
 ```python
-from deerflow.uploads.manager import get_uploads_dir
+from sinopharm.uploads.manager import get_uploads_dir
 
 def process_uploaded_file(thread_id: str, filename: str):
     # 使用实际路径：Gateway 的上传落在解析后用户的桶里，

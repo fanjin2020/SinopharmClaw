@@ -16,9 +16,9 @@ from app.gateway.applications.contracts import Strict
 from app.gateway.data_sources import database
 from app.gateway.organization.controls import audit
 from app.gateway.organization.result_scope import digest
-from deerflow.persistence.applications import app_sources, applications, member_apps
-from deerflow.persistence.intelligence import cases, joint_rules, terms
-from deerflow.persistence.intelligence import observations as events
+from sinopharm.persistence.applications import app_sources, applications, member_apps
+from sinopharm.persistence.intelligence import cases, joint_rules, terms
+from sinopharm.persistence.intelligence import observations as events
 
 DIAGNOSTICS = {
     "ok": "已完成查询",

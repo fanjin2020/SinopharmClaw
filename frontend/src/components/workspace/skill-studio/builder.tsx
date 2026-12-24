@@ -478,7 +478,7 @@ export function Builder({
                   {s.group && (
                     <details
                       className="rounded-md border p-2"
-                      open={Boolean(s.ranking || s.diagnostics || s.distribution)}
+                      open={[s.ranking, s.diagnostics, s.distribution].some(Boolean)}
                     >
                       <summary className="text-muted-foreground cursor-pointer text-xs">
                         高阶分析（排名、结构占比与异常诊断）

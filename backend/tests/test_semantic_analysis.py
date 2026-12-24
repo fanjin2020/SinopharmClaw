@@ -113,7 +113,7 @@ async def test_published_metrics_scope_and_refresh(hr_data):
     assert "75%" in (await ask("2026年按月毛利率"))["answer"]
     assert "75%" in (await ask("2026年1月毛利率高于50%"))["answer"]
     assert "75%" not in (await ask("2026年1月毛利率高于90%"))["answer"]
-    from deerflow.persistence.governance import fields
+    from sinopharm.persistence.governance import fields
 
     async with sf.begin() as db:
         await db.execute(fields.update().where(fields.c.source_id == sid).values(permissions={"sales": ["aggregate"], "ledger_period": ["aggregate"]}))

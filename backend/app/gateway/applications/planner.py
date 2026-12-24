@@ -8,8 +8,8 @@ import sqlalchemy as sa
 
 from app.gateway.applications import catalog, derived_dimensions, disclosure, metric_units, metrics, periods
 from app.gateway.data_sources.access import business_access
-from deerflow.persistence.applications import fiscal_calendars
-from deerflow.persistence.organization.model import OrganizationUnitRow as Unit
+from sinopharm.persistence.applications import fiscal_calendars
+from sinopharm.persistence.organization.model import OrganizationUnitRow as Unit
 
 
 @dataclass(frozen=True)

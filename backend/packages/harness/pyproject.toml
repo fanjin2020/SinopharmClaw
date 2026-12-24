@@ -1,7 +1,7 @@
 [project]
-name = "deerflow-harness"
+name = "sinopharm-harness"
 version = "2.2.0"
-description = "DeerFlow agent harness framework"
+description = "Sinopharm agent harness framework"
 requires-python = ">=3.12"
 dependencies = [
     "agent-client-protocol>=0.4.0",
@@ -13,7 +13,7 @@ dependencies = [
     # 它执行的合同版本所标出， 扩展声明范围。 这里的
     # 某个范围会让 pip 解决一个比这个 habel
     # 工具更新的合同包， 使更新的扩展视图被支持运行时。
-    "deerflow-extension-api==0.2.9",
+    "sinopharm-extension-api==0.2.9",
     "dotenv>=0.9.9",
     "exa-py>=1.0.0",
     "httpx>=0.28.0",
@@ -67,14 +67,15 @@ dependencies = [
 ]
 
 [project.scripts]
-deerflow = "deerflow.tui.cli:main"
+sinopharm = "sinopharm.tui.cli:main"
+deerflow = "sinopharm.tui.cli:main"
 
 [project.optional-dependencies]
 # 终端工作台 TUI. 选择性的，这样核心吊带安装保持倾斜;
-# 控制台脚本 `deerflow` 在文本缺失时会退化为无头帮助。
+# 控制台脚本 `sinopharm` 在文本缺失时会退化为无头帮助。
 tui = ["textual>=0.80"]
 # GroundRoute 不需要额外的软件包( httpx 已经是一个核心依赖)。
-# 此空的额外存在， 因此文件 `uv add 'deerflow-harness[groundroute]'`
+# 此空的额外存在， 因此文件 `uv add 'sinopharm-harness[groundroute]'`
 # 安装命令会清空解决， 而无需“ 未知的额外” 警告。
 groundroute = []
 ollama = ["langchain-ollama>=0.3.0"]
@@ -92,12 +93,12 @@ postgres = [
 redis = ["redis>=5.0.0"]
 pymupdf = ["pymupdf4llm>=0.0.17"]
 boxlite = ["boxlite>=0.9.7"]
-# 腾讯云。 沙箱提供方 (deerflow.community.tenki。
+# 腾讯云。 沙箱提供方 (sinopharm.community.tenki。
 # 可选，所以默认安装将保留在 Tenki 之外 SDK; 只有在提供方用于。
 # 分发是 ``tenki``;它仍然运送 provider.py 和
 # sandbox.py 进口的 ``tenki_sandbox`` 单元。
 tenki = ["tenki>=1.4.0"]
-# OpenSandbox 远程沙箱提供方 deerflow.community.opensandbox.
+# OpenSandbox 远程沙箱提供方 sinopharm.community.opensandbox.
 # 同步 SDK 只有在选中此提供方时才被加载。
 opensandbox = ["opensandbox>=0.1.15,<0.2.0"]
 # 智能体可观察性(Monocle). option a default settle stays
@@ -115,4 +116,4 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["deerflow"]
+packages = ["sinopharm", "deerflow"]

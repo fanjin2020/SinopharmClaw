@@ -5,7 +5,7 @@ from starlette.testclient import TestClient
 
 from app.gateway.auth_middleware import AuthMiddleware, _is_public
 from app.gateway.csrf_middleware import CSRFMiddleware
-from deerflow.config.authorization_config import AuthorizationConfig
+from sinopharm.config.authorization_config import AuthorizationConfig
 
 
 @pytest.fixture(autouse=True)
@@ -105,7 +105,7 @@ def _make_app():
     """Create a minimal FastAPI app with AuthMiddleware for testing."""
     from fastapi import FastAPI, Request
 
-    from deerflow.runtime.user_context import get_effective_user_id
+    from sinopharm.runtime.user_context import get_effective_user_id
 
     app = FastAPI()
     app.add_middleware(AuthMiddleware)
@@ -349,7 +349,7 @@ def test_auth_disabled_does_not_clobber_valid_session_cookie(monkeypatch):
 
 def test_auth_disabled_does_not_clobber_internal_auth_identity(monkeypatch):
     from app.gateway.internal_auth import create_internal_auth_headers
-    from deerflow.runtime.user_context import DEFAULT_USER_ID
+    from sinopharm.runtime.user_context import DEFAULT_USER_ID
 
     monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "1")
     client = TestClient(_make_app())
@@ -462,7 +462,7 @@ def test_internal_auth_owner_header_of_suspended_account_rejected(tmp_path):
     from app.gateway.auth.repositories.sqlite import SQLiteUserRepository
     from app.gateway.auth_middleware import AuthMiddleware
     from app.gateway.internal_auth import create_internal_auth_headers
-    from deerflow.persistence.engine import close_engine, get_session_factory, init_engine
+    from sinopharm.persistence.engine import close_engine, get_session_factory, init_engine
 
     async def _dispatch(owner_user_id: str):
         headers = create_internal_auth_headers(owner_user_id=owner_user_id)

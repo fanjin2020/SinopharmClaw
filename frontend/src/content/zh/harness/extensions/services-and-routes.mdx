@@ -16,7 +16,7 @@ import { Callout } from "nextra/components";
 ### 契约
 
 ```python
-from deerflow_extension_api import ExtensionRuntimeDeps
+from sinopharm_extension_api import ExtensionRuntimeDeps
 
 
 class MyService:
@@ -123,7 +123,7 @@ Gateway 在**所有宿主路由之后**挂载贡献的路由，所以匹配时�
 
 ### 识别调用方
 
-处理函数永远看不到宿主的认证对象，`deerflow_extension_api` 只提供一个投影：
+处理函数永远看不到宿主的认证对象，`sinopharm_extension_api` 只提供一个投影：
 
 ```python
 @dataclass(frozen=True)
@@ -159,7 +159,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from deerflow_extension_api import (
+from sinopharm_extension_api import (
     ExtensionPrincipal,
     ExtensionRegistry,
     ExtensionRuntimeDeps,

@@ -33,8 +33,8 @@ def _is_staged(path: Path) -> bool:
 
 
 def test_managed_subagent_write_keeps_the_replace_error_when_cleanup_fails(tmp_path, monkeypatch, real_unlink):
-    from deerflow.persistence.managed_subagents import file as store_module
-    from deerflow.persistence.managed_subagents.base import ManagedSubagentDefinition
+    from sinopharm.persistence.managed_subagents import file as store_module
+    from sinopharm.persistence.managed_subagents.base import ManagedSubagentDefinition
 
     definition = ManagedSubagentDefinition(
         name="planner",
@@ -56,7 +56,7 @@ def test_managed_subagent_write_keeps_the_replace_error_when_cleanup_fails(tmp_p
 
 
 def test_agent_store_write_keeps_the_publish_error_when_cleanup_fails(tmp_path, monkeypatch, real_unlink):
-    from deerflow.persistence.agents.file import FileAgentStore
+    from sinopharm.persistence.agents.file import FileAgentStore
 
     agent_dir = tmp_path / "agents"
     agent_dir.mkdir()
@@ -73,8 +73,8 @@ def test_agent_store_write_keeps_the_publish_error_when_cleanup_fails(tmp_path, 
 
 def test_managed_subagent_write_removes_the_temp_when_the_write_fails(tmp_path, monkeypatch):
     """A failure before the publish still has to discard the staged file."""
-    from deerflow.persistence.managed_subagents import file as store_module
-    from deerflow.persistence.managed_subagents.base import ManagedSubagentDefinition
+    from sinopharm.persistence.managed_subagents import file as store_module
+    from sinopharm.persistence.managed_subagents.base import ManagedSubagentDefinition
 
     definition = ManagedSubagentDefinition(
         name="planner",
@@ -95,7 +95,7 @@ def test_managed_subagent_write_removes_the_temp_when_the_write_fails(tmp_path, 
 
 def test_agent_store_write_removes_the_temp_when_the_write_fails(tmp_path, monkeypatch):
     """The staging helper must register its path before writing the payload."""
-    from deerflow.persistence.agents import file as store_module
+    from sinopharm.persistence.agents import file as store_module
 
     agent_dir = tmp_path / "agents"
     agent_dir.mkdir()

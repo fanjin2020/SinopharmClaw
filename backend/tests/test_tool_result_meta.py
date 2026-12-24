@@ -9,7 +9,7 @@ import pytest
 from langchain_core.messages import ToolMessage
 from langgraph.types import Command
 
-from deerflow.agents.middlewares.tool_result_meta import (
+from sinopharm.agents.middlewares.tool_result_meta import (
     TOOL_META_KEY,
     TOOL_RESULT_ERROR_TYPES,
     ToolResultMeta,
@@ -108,9 +108,9 @@ def test_bash_exit_status_does_not_classify_arbitrary_stdout_as_an_auth_error():
 def test_native_bash_exit_is_stamped_before_receipt(monkeypatch, command, output, status):
     from types import SimpleNamespace
 
-    from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
-    from deerflow.agents.middlewares.tool_receipt_middleware import ToolReceiptMiddleware
-    from deerflow.sandbox.local import local_sandbox
+    from sinopharm.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
+    from sinopharm.agents.middlewares.tool_receipt_middleware import ToolReceiptMiddleware
+    from sinopharm.sandbox.local import local_sandbox
 
     monkeypatch.setattr(local_sandbox, "build_sandbox_env", lambda _injected: {"PATH": os.defpath})
     actual = local_sandbox.LocalSandbox("exit-status-probe").execute_command(command, timeout=5)

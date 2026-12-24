@@ -1,11 +1,11 @@
-"""Tests for ``deerflow.persistence.bootstrap.bootstrap_schema``.
+"""Tests for ``sinopharm.persistence.bootstrap.bootstrap_schema``.
 
 Covers the three-branch decision table:
 
 | DB state                              | Action                                  |
 |---------------------------------------|-----------------------------------------|
 | empty                                 | create_all + stamp head                 |
-| legacy (DeerFlow tables, no alembic_version) | create_all (baseline tables only, backfill) + stamp baseline + upgrade head |
+| legacy (Sinopharm tables, no alembic_version) | create_all (baseline tables only, backfill) + stamp baseline + upgrade head |
 | versioned                             | upgrade head                            |
 
 Each test seeds a temp SQLite to the relevant pre-state, runs
@@ -32,9 +32,9 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from support.postgres import asyncpg_test_url
 
 # 导入前的模型在初始化之前就已经有人居住了 Base.metadata。
-import deerflow.persistence.models  # noqa: F401
-from deerflow.persistence.base import Base
-from deerflow.persistence.bootstrap import (
+import sinopharm.persistence.models  # noqa: F401
+from sinopharm.persistence.base import Base
+from sinopharm.persistence.bootstrap import (
     _BASELINE_INDEX_NAMES,
     _BASELINE_TABLE_NAMES,
     _decide_state,
@@ -44,8 +44,8 @@ from deerflow.persistence.bootstrap import (
     _upgrade,
     bootstrap_schema,
 )
-from deerflow.persistence.migrations._helpers import _normalize_default
-from deerflow.persistence.postgres_schema import build_asyncpg_connect_args
+from sinopharm.persistence.migrations._helpers import _normalize_default
+from sinopharm.persistence.postgres_schema import build_asyncpg_connect_args
 
 # 仅通过下面的装饰器标记自动同步测试。模块级的pytestmark
 # 会假意地警告同步 ``TestDecideState`` 案例。
@@ -211,7 +211,7 @@ async def test_legacy_missing_channel_tables_get_backfilled(tmp_path: Path) -> N
     try:
         await _seed_legacy_missing_channel_tables(engine)
         tables = await _table_names(engine)
-        # Sanity检查种子前状态: ``runs`` 触发了遗产分支 has_deerflow_tables = True, 没有 alembic_version,而通道QQ表则缺席。
+        # Sanity检查种子前状态: ``runs`` 触发了遗产分支 has_sinopharm_tables = True, 没有 alembic_version,而通道QQ表则缺席。
         assert "runs" in tables
         assert "alembic_version" not in tables
         for missing in {
@@ -288,7 +288,7 @@ async def test_legacy_with_manual_workaround_column_warns_on_drift(
         async with engine.begin() as conn:
             await conn.execute(sa.text("ALTER TABLE runs ADD COLUMN token_usage_by_model JSON"))
 
-        with caplog.at_level("WARNING", logger="deerflow.persistence.migrations._helpers"):
+        with caplog.at_level("WARNING", logger="sinopharm.persistence.migrations._helpers"):
             await bootstrap_schema(engine, backend="sqlite")
 
         # 初始化仍然完成——帮助者不会阻挡漂移。
@@ -297,7 +297,7 @@ async def test_legacy_with_manual_workaround_column_warns_on_drift(
         col = await _runs_column_meta(engine, "token_usage_by_model")
         assert col["nullable"] is True
 
-        drift_warnings = [r for r in caplog.records if r.levelname == "WARNING" and r.name == "deerflow.persistence.migrations._helpers" and "safe_add_column" in r.getMessage() and "token_usage_by_model" in r.getMessage()]
+        drift_warnings = [r for r in caplog.records if r.levelname == "WARNING" and r.name == "sinopharm.persistence.migrations._helpers" and "safe_add_column" in r.getMessage() and "token_usage_by_model" in r.getMessage()]
         assert drift_warnings, "expected safe_add_column to warn about the drifted column"
         msg = drift_warnings[0].getMessage()
         assert "nullable" in msg
@@ -307,7 +307,7 @@ async def test_legacy_with_manual_workaround_column_warns_on_drift(
         # JSON ≈ JSON,所以等同性检查必须 NOT 在此生成一个“ 类型”
         # diff 条目—— 这将是一个 false 正在对齐类型大小写进行正切。
         assert "type actual=" not in msg, f"unexpected type drift on matching JSON column: {msg!r}"
-        helper_warnings = [r.getMessage() for r in caplog.records if r.levelname == "WARNING" and r.name == "deerflow.persistence.migrations._helpers"]
+        helper_warnings = [r.getMessage() for r in caplog.records if r.levelname == "WARNING" and r.name == "sinopharm.persistence.migrations._helpers"]
         assert helper_warnings == [msg], f"expected only the token_usage_by_model drift, got: {helper_warnings!r}"
     finally:
         await engine.dispose()
@@ -330,7 +330,7 @@ async def test_legacy_with_wrong_type_workaround_warns_on_type_drift(
         async with engine.begin() as conn:
             await conn.execute(sa.text("ALTER TABLE runs ADD COLUMN token_usage_by_model TEXT NOT NULL DEFAULT '{}'"))
 
-        with caplog.at_level("WARNING", logger="deerflow.persistence.migrations._helpers"):
+        with caplog.at_level("WARNING", logger="sinopharm.persistence.migrations._helpers"):
             await bootstrap_schema(engine, backend="sqlite")
 
         assert await _alembic_version(engine) == HEAD
@@ -339,7 +339,7 @@ async def test_legacy_with_wrong_type_workaround_warns_on_type_drift(
         col = await _runs_column_meta(engine, "token_usage_by_model")
         assert col["nullable"] is False
 
-        drift_warnings = [r for r in caplog.records if r.levelname == "WARNING" and r.name == "deerflow.persistence.migrations._helpers" and "safe_add_column" in r.getMessage() and "token_usage_by_model" in r.getMessage()]
+        drift_warnings = [r for r in caplog.records if r.levelname == "WARNING" and r.name == "sinopharm.persistence.migrations._helpers" and "safe_add_column" in r.getMessage() and "token_usage_by_model" in r.getMessage()]
         assert drift_warnings, "expected safe_add_column to warn about pure type drift (was silent before the family check)"
         msg = drift_warnings[0].getMessage()
         # 漂移条目必须明确列出类型不匹配的词
@@ -352,7 +352,7 @@ async def test_legacy_with_wrong_type_workaround_warns_on_type_drift(
         # 种子是完整的模型图图减去这个一列，所以其
         # 他一列修正发现已经与模型相匹配，而真实
         # 漂移决不能被埋入 false 个正数).
-        helper_warnings = [r.getMessage() for r in caplog.records if r.levelname == "WARNING" and r.name == "deerflow.persistence.migrations._helpers"]
+        helper_warnings = [r.getMessage() for r in caplog.records if r.levelname == "WARNING" and r.name == "sinopharm.persistence.migrations._helpers"]
         assert helper_warnings == [msg], f"expected only the token_usage_by_model drift, got: {helper_warnings!r}"
     finally:
         await engine.dispose()
@@ -429,11 +429,11 @@ async def test_bootstrap_warns_only_on_columns_that_really_drift(
     try:
         await seed(engine, schema)
 
-        with caplog.at_level("WARNING", logger="deerflow.persistence.migrations._helpers"):
+        with caplog.at_level("WARNING", logger="sinopharm.persistence.migrations._helpers"):
             await bootstrap_schema(engine, backend=backend, postgres_schema=schema)
 
         assert await _alembic_version(engine) == HEAD
-        warned = [r.getMessage() for r in caplog.records if r.levelname == "WARNING" and r.name == "deerflow.persistence.migrations._helpers"]
+        warned = [r.getMessage() for r in caplog.records if r.levelname == "WARNING" and r.name == "sinopharm.persistence.migrations._helpers"]
         assert [m.removeprefix("safe_add_column: ").split(" ", 1)[0] for m in warned] == expected_drift, f"unexpected drift warnings: {warned!r}"
     finally:
         if schema:
@@ -450,7 +450,7 @@ async def test_bootstrap_warns_only_on_columns_that_really_drift(
 
 
 def test_type_equivalent_matches_known_dialect_synonyms() -> None:
-    from deerflow.persistence.migrations._helpers import _type_equivalent
+    from sinopharm.persistence.migrations._helpers import _type_equivalent
 
     # JSON QQ JSONB (后方言差异， 业务上可以交换我们的方案)。 双向， 并通过生字符串。
     assert _type_equivalent(sa.JSON(), "JSONB()") is True
@@ -459,7 +459,7 @@ def test_type_equivalent_matches_known_dialect_synonyms() -> None:
 
 
 def test_type_equivalent_catches_wholesale_type_mismatch() -> None:
-    from deerflow.persistence.migrations._helpers import _type_equivalent
+    from sinopharm.persistence.migrations._helpers import _type_equivalent
 
     # 评审员设想: TEXT NOT NULL DEFAULT 工作在周围。
     assert _type_equivalent("TEXT", "JSON") is False
@@ -471,7 +471,7 @@ def test_type_equivalent_catches_wholesale_type_mismatch() -> None:
 def test_type_equivalent_ignores_type_parameters() -> None:
     """Length / precision differences are out of scope for this helper --
     the goal is wholesale-type drift, not dialect-rendered size defaults."""
-    from deerflow.persistence.migrations._helpers import _type_equivalent
+    from sinopharm.persistence.migrations._helpers import _type_equivalent
 
     assert _type_equivalent("VARCHAR(255)", "VARCHAR(500)") is True
     assert _type_equivalent("NUMERIC(10,2)", "NUMERIC(20,4)") is True
@@ -479,7 +479,7 @@ def test_type_equivalent_ignores_type_parameters() -> None:
 
 def test_type_equivalent_returns_true_on_missing_info() -> None:
     """Missing reflected info must not false-positive into a noisy warning."""
-    from deerflow.persistence.migrations._helpers import _type_equivalent
+    from sinopharm.persistence.migrations._helpers import _type_equivalent
 
     assert _type_equivalent(None, sa.JSON()) is True
     assert _type_equivalent(sa.JSON(), None) is True
@@ -490,7 +490,7 @@ def test_type_equivalent_renders_model_types_through_the_dialect() -> None:
     """The model's generic types meet reflection's dialect types on equal terms."""
     from sqlalchemy.dialects import postgresql, sqlite
 
-    from deerflow.persistence.migrations._helpers import _type_equivalent
+    from sinopharm.persistence.migrations._helpers import _type_equivalent
 
     sqlite_dialect = sqlite.dialect()
     postgres_dialect = postgresql.dialect()
@@ -551,7 +551,7 @@ async def test_empty_string_default_stays_distinct_from_no_default(
     backend: str,
 ) -> None:
     """``DEFAULT ''`` and no default drift from each other, through real reflection."""
-    from deerflow.persistence.migrations._helpers import _check_column_drift
+    from sinopharm.persistence.migrations._helpers import _check_column_drift
 
     engine, schema = await _drift_engine(tmp_path, backend)
     try:
@@ -566,11 +566,11 @@ async def test_empty_string_default_stays_distinct_from_no_default(
             # 匹配空字符串默认值时保持安静。
             _check_column_drift("drift_defaults", sa.Column("empty_default", sa.Text(), server_default=""), columns["empty_default"], inspector.dialect)
 
-        with caplog.at_level("WARNING", logger="deerflow.persistence.migrations._helpers"):
+        with caplog.at_level("WARNING", logger="sinopharm.persistence.migrations._helpers"):
             async with engine.connect() as conn:
                 await conn.run_sync(check)
 
-        warned = [r.getMessage() for r in caplog.records if r.levelname == "WARNING" and r.name == "deerflow.persistence.migrations._helpers"]
+        warned = [r.getMessage() for r in caplog.records if r.levelname == "WARNING" and r.name == "sinopharm.persistence.migrations._helpers"]
         assert len(warned) == 2, f"expected exactly the two mismatched defaults, got: {warned!r}"
         assert "drift_defaults.no_default" in warned[0] and "server_default actual=None desired=''" in warned[0], warned[0]
         assert "drift_defaults.empty_default" in warned[1] and "server_default actual='' desired=None" in warned[1], warned[1]
@@ -746,7 +746,7 @@ async def test_baseline_table_names_constant_matches_0001(tmp_path: Path) -> Non
         async with engine.connect() as conn:
             reflected = await conn.run_sync(lambda c: set(sa.inspect(c).get_table_names()))
         # ``alembic_version`` 是Alembic的记账表，不
-        # 是我们计划的一部分——常数大约 DeerFlow ——拥有的基准表。
+        # 是我们计划的一部分——常数大约 Sinopharm ——拥有的基准表。
         reflected.discard("alembic_version")
 
         assert reflected == _BASELINE_TABLE_NAMES, f"_BASELINE_TABLE_NAMES drifted from 0001_baseline.upgrade()'s output: only-in-0001={sorted(reflected - _BASELINE_TABLE_NAMES)} only-in-constant={sorted(_BASELINE_TABLE_NAMES - reflected)}"
@@ -1013,27 +1013,27 @@ async def test_legacy_backfill_duplicate_channel_connections_does_not_crash(
 
 class TestDecideState:
     def test_empty(self):
-        assert _decide_state({"has_alembic_version": False, "has_deerflow_tables": False}) == "empty"
+        assert _decide_state({"has_alembic_version": False, "has_sinopharm_tables": False}) == "empty"
 
     def test_empty_with_unrelated_tables(self):
-        # LangGraph 检查点存储器表现为但 DeerFlow 尚无。
-        # ``has_deerflow_tables``
+        # LangGraph 检查点存储器表现为但 Sinopharm 尚无。
+        # ``has_sinopharm_tables``
         # 由生产中的元数据相交而来，因
         # 此决定功能唯一需要的是"bul"本身。
-        assert _decide_state({"has_alembic_version": False, "has_deerflow_tables": False}) == "empty"
+        assert _decide_state({"has_alembic_version": False, "has_sinopharm_tables": False}) == "empty"
 
     def test_legacy(self):
-        assert _decide_state({"has_alembic_version": False, "has_deerflow_tables": True}) == "legacy"
+        assert _decide_state({"has_alembic_version": False, "has_sinopharm_tables": True}) == "legacy"
 
     def test_versioned(self):
-        assert _decide_state({"has_alembic_version": True, "has_deerflow_tables": True}) == "versioned"
+        assert _decide_state({"has_alembic_version": True, "has_sinopharm_tables": True}) == "versioned"
 
     def test_versioned_takes_precedence_over_empty(self):
         # 病理: alembic_version 行存在，但还没有管理好的表格
         # e.g. 有人从备份中只恢复了 alembic_version 表。
         # 我们仍然在升级头部，这是正确的事情:
         # alembic 会从基地运行所有修改。
-        assert _decide_state({"has_alembic_version": True, "has_deerflow_tables": False}) == "versioned"
+        assert _decide_state({"has_alembic_version": True, "has_sinopharm_tables": False}) == "versioned"
 
 
 # ---------------------------------------------------------------------------
@@ -1054,7 +1054,7 @@ def test_baseline_revision_id_is_known() -> None:
     from alembic.config import Config  # noqa: PLC0415
     from alembic.script import ScriptDirectory  # noqa: PLC0415
 
-    migrations_dir = Path(__file__).resolve().parents[1] / "packages/harness/deerflow/persistence/migrations"
+    migrations_dir = Path(__file__).resolve().parents[1] / "packages/harness/sinopharm/persistence/migrations"
     cfg = Config()
     cfg.set_main_option("script_location", str(migrations_dir))
     script = ScriptDirectory.from_config(cfg)

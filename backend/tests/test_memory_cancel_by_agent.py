@@ -8,10 +8,10 @@ from unittest.mock import MagicMock, patch
 from _router_auth_helpers import make_authed_request
 from fastapi import HTTPException
 
-from deerflow.agents.memory.backends.deermem.deer_mem import DeerMem
-from deerflow.agents.memory.backends.deermem.deermem.core.queue import ConversationContext
-from deerflow.agents.memory.manager import MemoryManager, get_memory_manager, reset_memory_manager
-from deerflow.config.memory_config import MemoryConfig, get_memory_config, set_memory_config
+from sinopharm.agents.memory.backends.deermem.deer_mem import DeerMem
+from sinopharm.agents.memory.backends.deermem.deermem.core.queue import ConversationContext
+from sinopharm.agents.memory.manager import MemoryManager, get_memory_manager, reset_memory_manager
+from sinopharm.config.memory_config import MemoryConfig, get_memory_config, set_memory_config
 
 
 def test_deermem_cancel_by_agent_uses_canonical_bucket(tmp_path) -> None:

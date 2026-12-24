@@ -16,7 +16,7 @@ from sqlalchemy import text
 from sqlalchemy.engine.url import make_url
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from deerflow.persistence import engine as engine_mod
+from sinopharm.persistence import engine as engine_mod
 
 
 def _asyncpg_url(url: str | None) -> str | None:

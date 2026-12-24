@@ -8,8 +8,8 @@ from test_intelligence_suite import hr_data as hr_fixture
 from test_intelligence_suite import prepare
 
 from app.gateway.applications import federation, glossary, lineage_view
-from deerflow.persistence.applications import app_sources
-from deerflow.persistence.studio import assets
+from sinopharm.persistence.applications import app_sources
+from sinopharm.persistence.studio import assets
 
 hr_data = hr_fixture
 

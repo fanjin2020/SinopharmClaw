@@ -154,7 +154,7 @@ def infer(draft):
 async def _invoke(payload):
     from langchain_core.messages import HumanMessage, SystemMessage
 
-    from deerflow.models.factory import create_chat_model
+    from sinopharm.models.factory import create_chat_model
 
     try:
         model = await asyncio.to_thread(create_chat_model, thinking_enabled=False, attach_tracing=False, model_overrides={"timeout": 48, "max_retries": 0, "max_tokens": 4096})

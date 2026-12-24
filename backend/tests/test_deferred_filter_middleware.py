@@ -3,7 +3,7 @@
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.tools import tool as as_tool
 
-from deerflow.agents.middlewares.deferred_tool_filter_middleware import DeferredToolFilterMiddleware
+from sinopharm.agents.middlewares.deferred_tool_filter_middleware import DeferredToolFilterMiddleware
 
 
 @as_tool

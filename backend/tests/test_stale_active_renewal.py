@@ -7,8 +7,8 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from test_terminal_store_contract import store as store
 
-from deerflow.config.run_ownership_config import RunOwnershipConfig
-from deerflow.runtime import RunManager, RunStatus
+from sinopharm.config.run_ownership_config import RunOwnershipConfig
+from sinopharm.runtime import RunManager, RunStatus
 
 
 def manager_for(run_store):
@@ -73,7 +73,7 @@ async def test_pre_rollback_renewal_retries_after_interrupted_ack(store, monkeyp
             def now(cls, tz=None):
                 return datetime.now(tz) + timedelta(seconds=1)
 
-        monkeypatch.setattr("deerflow.runtime.runs.manager.datetime", RenewalClock)
+        monkeypatch.setattr("sinopharm.runtime.runs.manager.datetime", RenewalClock)
         release.set()
         await asyncio.wait_for(renewal, 2)
 

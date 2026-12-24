@@ -12,7 +12,7 @@ from test_light_router import demo
 from app.enterprise.router_v3 import embedder, routing, slm_planner
 from app.enterprise.router_v3.schemas import Plan, Step
 from app.gateway.dispatching import engine, manager, runtime
-from deerflow.persistence.intelligence_router import models, traces
+from sinopharm.persistence.intelligence_router import models, traces
 
 hr_data = fixtures.hr_data
 
@@ -175,7 +175,7 @@ async def test_multiple_skill_tool_requires_complete_plan_and_rechecks_permissio
     from pydantic import ValidationError
 
     from app.gateway.dispatching.composition import execute_bound
-    from deerflow.tools.skill_plan import PlanQuery
+    from sinopharm.tools.skill_plan import PlanQuery
 
     agents = demo()
     request = await routing.select("人员结构，然后营业收入", agents, policy(auto_compose=True))
@@ -227,7 +227,7 @@ async def test_composition_history_rejects_second_agent_revocation(hr_data, monk
     monkeypatch.setattr(services, "_load_scope_agent_config", resolve)
     monkeypatch.setattr(runtime, "enabled_skills", lambda *args: {"staff": "", "pay": ""})
     await scope.freeze("run-multi", "thread-multi", uid, "staff", "hr", config=cfg, skill="staff", bindings=[("pay", "hr", "pay", cfg)])
-    from deerflow.persistence.governance import results
+    from sinopharm.persistence.governance import results
 
     async with sf.begin() as db:
         await scope.record_sources(db, "run-multi", uid, "hr", [("hr", "human-data")], reference="staff", skill="staff", position=0)
@@ -246,8 +246,8 @@ async def test_multiple_steps_deliver_only_verified_skill_outputs():
     from langchain.agents.middleware.types import ModelRequest, ModelResponse
     from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-    from deerflow.tools.hr_verification import FAILURE
-    from deerflow.tools.skill_plan import SkillPlanMiddleware, query_skill_plan
+    from sinopharm.tools.hr_verification import FAILURE
+    from sinopharm.tools.skill_plan import SkillPlanMiddleware, query_skill_plan
 
     plan = SkillPlanMiddleware("步骤 s1 和 s2", ["s1", "s2"])
     body = "[s1] 本次在岗人数为9人。\n[s2] 收入20元。"
@@ -378,8 +378,8 @@ async def test_composed_sqlite_and_api_apply_both_company_scopes(hr_data, monkey
     from app.gateway import services
     from app.gateway.dispatching.composition import BoundPlan, eligible
     from app.gateway.organization import result_scope as scope
-    from deerflow.persistence.applications import app_users
-    from deerflow.tools.skill_plan import PlanQuery
+    from sinopharm.persistence.applications import app_users
+    from sinopharm.tools.skill_plan import PlanQuery
 
     uid, home, other, api_id, sf, definition, _ = await suite.prepare(hr_data, monkeypatch)
     sql_id = definition.parts[0].source_id
@@ -421,7 +421,7 @@ def test_history_never_carries_a_stale_branch_into_data_prompts():
     from langchain.agents.middleware.types import ModelRequest
     from langchain_core.messages import AIMessage, HumanMessage
 
-    from deerflow.tools.hr_database import HRDatabaseHistoryMiddleware
+    from sinopharm.tools.hr_database import HRDatabaseHistoryMiddleware
 
     reader = NS(dispatch_selection=engine.Choice(agent="hr", skill="staff"))
     mid = HRDatabaseHistoryMiddleware(history_turns=12, reader=reader)

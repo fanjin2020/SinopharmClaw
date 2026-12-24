@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import JSON, Column, MetaData, String, Table, select, text
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from deerflow.persistence.json_compat import json_match
+from sinopharm.persistence.json_compat import json_match
 
 
 @pytest.fixture(params=["sqlite", "postgresql"])

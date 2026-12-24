@@ -8,17 +8,17 @@ import stat
 import sys
 from types import SimpleNamespace
 
-from deerflow.config import paths
-from deerflow.config.paths import Paths
-from deerflow.extensions.completed_run_evidence import HostCompletedRunEvidenceReader
-from deerflow.extensions.host_access import BoundHostAccess, HostAccess
-from deerflow.skills.mutations import publication
-from deerflow.skills.mutations import service as service_module
-from deerflow.skills.mutations.guard import SkillMutationRuntime, configure_mutation_runtime
-from deerflow.skills.mutations.recovery import SkillMutationRecovery
-from deerflow.skills.mutations.repository import SkillMutationRepository
-from deerflow.skills.mutations.topology import mutation_session_factory
-from deerflow.skills.storage.user_scoped_skill_storage import UserScopedSkillStorage
+from sinopharm.config import paths
+from sinopharm.config.paths import Paths
+from sinopharm.extensions.completed_run_evidence import HostCompletedRunEvidenceReader
+from sinopharm.extensions.host_access import BoundHostAccess, HostAccess
+from sinopharm.skills.mutations import publication
+from sinopharm.skills.mutations import service as service_module
+from sinopharm.skills.mutations.guard import SkillMutationRuntime, configure_mutation_runtime
+from sinopharm.skills.mutations.recovery import SkillMutationRecovery
+from sinopharm.skills.mutations.repository import SkillMutationRepository
+from sinopharm.skills.mutations.topology import mutation_session_factory
+from sinopharm.skills.storage.user_scoped_skill_storage import UserScopedSkillStorage
 
 
 def die():

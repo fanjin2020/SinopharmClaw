@@ -27,7 +27,7 @@ from blockbuster import BlockingError
 from app.channels import manager as mgr
 from app.channels.message_bus import InboundMessage, MessageBus, OutboundMessage
 from app.channels.store import JsonChannelStore
-from deerflow.config import paths as paths_mod
+from sinopharm.config import paths as paths_mod
 
 pytestmark = pytest.mark.asyncio
 

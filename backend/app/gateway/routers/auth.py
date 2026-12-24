@@ -40,8 +40,8 @@ from app.gateway.csrf_middleware import CSRF_COOKIE_NAME, _request_origin, auth_
 from app.gateway.deps import get_current_user_from_request, get_local_provider
 from app.gateway.sensitive_input import SensitiveInputRoute
 from app.gateway.utils import constant_time_equals
-from deerflow.config.auth_config import OIDCAuthConfig, OIDCProviderConfig
-from deerflow.persistence.login_throttle import LoginThrottleStore
+from sinopharm.config.auth_config import OIDCAuthConfig, OIDCProviderConfig
+from sinopharm.persistence.login_throttle import LoginThrottleStore
 
 logger = logging.getLogger(__name__)
 
@@ -196,8 +196,8 @@ def _login_throttle_policy() -> tuple[int, float]:
     ``get_app_config`` re-hashes the config file on every call, and the login
     endpoint is unauthenticated.
     """
-    from deerflow.config.app_config import get_app_config
-    from deerflow.config.auth_config import LocalAuthConfig
+    from sinopharm.config.app_config import get_app_config
+    from sinopharm.config.auth_config import LocalAuthConfig
 
     try:
         local = get_app_config().auth.local
@@ -263,7 +263,7 @@ async def _record_login_failure(ip: str, account: str | None = None) -> None:
         maximum, duration = await asyncio.to_thread(_login_throttle_policy)
     except Exception:
         # 即使配置损坏也保留本次计数。随后按既有行为报告配置错误。
-        from deerflow.config.auth_config import LocalAuthConfig
+        from sinopharm.config.auth_config import LocalAuthConfig
 
         fallback = LocalAuthConfig()
         await record(fallback.max_login_attempts, fallback.lockout_seconds)
@@ -316,7 +316,7 @@ async def login_local(
 
 def _local_registration_enabled() -> bool:
     """默认关闭本地自助注册。显式开启时仍只创建普通账号，不授予企业数据权限。"""
-    from deerflow.config.app_config import get_app_config
+    from sinopharm.config.app_config import get_app_config
 
     if is_explicit_production_environment():
         return False
@@ -736,7 +736,7 @@ def _set_csrf_cookie(response: Response, request: Request) -> None:
 
 
 def _live_oidc_config() -> OIDCAuthConfig:
-    from deerflow.config.app_config import get_app_config
+    from sinopharm.config.app_config import get_app_config
 
     return get_app_config().auth.oidc
 
@@ -890,7 +890,7 @@ async def oauth_callback(
 
     Handles the OIDC provider's redirect after user authorization.
     Validates the state cookie, exchanges the code for tokens, validates
-    the ID token, provisions/links the DeerFlow user, and sets the
+    the ID token, provisions/links the Sinopharm user, and sets the
     session cookie.
     """
     oidc_config = await _oidc_config()
@@ -975,7 +975,7 @@ async def oauth_callback(
     # 生产单点登录只认可管理员已核验的当前主职，未匹配账号留在用户管理待绑定。
     if is_explicit_production_environment():
         from app.gateway.data_sources import database
-        from deerflow.persistence.organization.employment import verified_employee
+        from sinopharm.persistence.organization.employment import verified_employee
 
         async with database.require_session_factory()() as db:
             if not await verified_employee(db, str(user.id)):

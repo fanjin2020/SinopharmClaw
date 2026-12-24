@@ -10,7 +10,7 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 # 序列化边界锁入当助理工具调用名称或参数不正确时拒绝的。
 from langchain_openai.chat_models.base import _convert_message_to_dict
 
-from deerflow.agents.middlewares.dangling_tool_call_middleware import (
+from sinopharm.agents.middlewares.dangling_tool_call_middleware import (
     DanglingToolCallMiddleware,
 )
 

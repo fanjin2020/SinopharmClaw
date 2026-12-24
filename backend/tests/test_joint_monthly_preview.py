@@ -14,12 +14,12 @@ from app.gateway.applications import catalog, closing, federation, joint_preview
 from app.gateway.applications.contracts import Application, Knowledge, Source
 from app.gateway.data_sources.grants import AccountGrants, CompanyGrant, save_account_grants
 from app.gateway.organization.role_policy import BusinessRole, save_role
-from deerflow.persistence.applications import app_users
-from deerflow.persistence.organization.access import organization_user_grants
-from deerflow.persistence.organization.business import user_business_roles
-from deerflow.persistence.organization.model import OrganizationUnitRow as Unit
-from deerflow.persistence.organization.role_scope import assigned_roles
-from deerflow.persistence.user.model import UserRow
+from sinopharm.persistence.applications import app_users
+from sinopharm.persistence.organization.access import organization_user_grants
+from sinopharm.persistence.organization.business import user_business_roles
+from sinopharm.persistence.organization.model import OrganizationUnitRow as Unit
+from sinopharm.persistence.organization.role_scope import assigned_roles
+from sinopharm.persistence.user.model import UserRow
 
 hr_data = fixtures.hr_data
 

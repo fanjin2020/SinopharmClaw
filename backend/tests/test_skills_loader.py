@@ -5,9 +5,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from deerflow.config.skills_config import SkillsConfig
-from deerflow.skills.storage import get_or_new_skill_storage
-from deerflow.skills.storage.local_skill_storage import LocalSkillStorage
+from sinopharm.config.skills_config import SkillsConfig
+from sinopharm.skills.storage import get_or_new_skill_storage
+from sinopharm.skills.storage.local_skill_storage import LocalSkillStorage
 
 
 def _write_skill(skill_dir: Path, name: str, description: str) -> None:

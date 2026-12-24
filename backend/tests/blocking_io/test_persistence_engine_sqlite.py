@@ -26,10 +26,10 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-# 预入取之 `init_engine` 懒惰 ``import deerflow.persistence.models``
+# 预入取之 `init_engine` 懒惰 ``import sinopharm.persistence.models``
 # 是被缓存的"不放",而不是严格门下读取的文件。
-import deerflow.persistence.models  # noqa: E402,F401
-from deerflow.persistence import engine as engine_mod  # noqa: E402
+import sinopharm.persistence.models  # noqa: E402,F401
+from sinopharm.persistence import engine as engine_mod  # noqa: E402
 
 pytestmark = pytest.mark.asyncio
 
@@ -63,7 +63,7 @@ async def test_init_engine_sqlite_dir_setup_does_not_block_event_loop(tmp_path: 
         patch.object(engine_mod, "async_sessionmaker", return_value=MagicMock()),
         patch("sqlalchemy.event.listens_for", _noop_listens_for),
         patch(
-            "deerflow.persistence.bootstrap.bootstrap_schema",
+            "sinopharm.persistence.bootstrap.bootstrap_schema",
             new=_noop_bootstrap,
         ),
     ):

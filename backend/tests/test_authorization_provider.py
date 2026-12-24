@@ -14,23 +14,23 @@ import asyncio
 
 import pytest
 
-from deerflow.authz.adapter import GuardrailAuthorizationAdapter
-from deerflow.authz.provider import (
+from sinopharm.authz.adapter import GuardrailAuthorizationAdapter
+from sinopharm.authz.provider import (
     AuthorizationProvider,
     AuthzDecision,
     AuthzReason,
     AuthzRequest,
     Principal,
 )
-from deerflow.config.app_config import AppConfig
-from deerflow.config.authorization_config import (
+from sinopharm.config.app_config import AppConfig
+from sinopharm.config.authorization_config import (
     AuthorizationConfig,
     get_authorization_config,
     load_authorization_config_from_dict,
     reset_authorization_config,
 )
-from deerflow.config.sandbox_config import SandboxConfig
-from deerflow.guardrails.provider import GuardrailDecision, GuardrailProvider, GuardrailRequest
+from sinopharm.config.sandbox_config import SandboxConfig
+from sinopharm.guardrails.provider import GuardrailDecision, GuardrailProvider, GuardrailRequest
 
 # -- -- 测试提供方 -- --
 

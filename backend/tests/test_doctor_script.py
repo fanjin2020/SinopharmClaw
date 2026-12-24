@@ -25,7 +25,7 @@ def doctor_checkout(tmp_path: Path) -> Path:
 
 
 def _run_doctor(checkout: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    env = {name: value for name, value in os.environ.items() if not name.startswith("DEER_FLOW_") and name not in {"PYTHONPATH", "PYTHONHOME"}}
+    env = {name: value for name, value in os.environ.items() if not name.startswith(("SINOPHARM_", "DEER_FLOW_")) and name not in {"PYTHONPATH", "PYTHONHOME"}}
     return subprocess.run(
         [sys.executable, str(checkout / "scripts" / "doctor.py"), *args],
         cwd=checkout,

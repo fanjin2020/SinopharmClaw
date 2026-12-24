@@ -12,9 +12,9 @@ personality could otherwise close its tag and forge a framework-trusted
 
 from __future__ import annotations
 
-from deerflow.agents.lead_agent import prompt as prompt_module
-from deerflow.config.app_config import AppConfig
-from deerflow.config.sandbox_config import SandboxConfig
+from sinopharm.agents.lead_agent import prompt as prompt_module
+from sinopharm.config.app_config import AppConfig
+from sinopharm.config.sandbox_config import SandboxConfig
 
 # 从 " 灵魂 " 块中取出并构建一个框
 # 架保留块的值，该模型将读作可信任上下文。

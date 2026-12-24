@@ -39,7 +39,7 @@ from starlette.types import ASGIApp
 
 from app.gateway.auth.models import User
 from app.gateway.authz import AuthContext, Permissions
-from deerflow.runtime.user_context import reset_current_user, set_current_user
+from sinopharm.runtime.user_context import reset_current_user, set_current_user
 
 # 路由单元测试只模拟已登录账号，授权边界由独立的鉴权套件验证。
 _STUB_PERMISSIONS: list[str] = [

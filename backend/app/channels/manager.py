@@ -63,20 +63,20 @@ from app.gateway.csrf_middleware import CSRF_COOKIE_NAME, CSRF_HEADER_NAME, gene
 from app.gateway.github import run_policy as _github_run_policy  # noqa: F401
 from app.gateway.internal_auth import create_internal_auth_headers
 from app.gateway.path_utils import resolve_outputs_confined_path
-from deerflow.config.agents_config import list_custom_agents, load_agent_config
-from deerflow.config.paths import make_safe_user_id
-from deerflow.runtime import END_SENTINEL, StreamBridge
-from deerflow.runtime.goal import parse_goal_command
-from deerflow.runtime.keyed_lock import AsyncKeyedLockTable
-from deerflow.runtime.run_origin import DEERFLOW_ORIGIN_KEY, make_origin
-from deerflow.runtime.user_context import get_effective_user_id
-from deerflow.skills.slash import parse_slash_skill_reference
-from deerflow.skills.storage import get_or_new_skill_storage
-from deerflow.skills.storage.skill_storage import SkillStorage
-from deerflow.trace_context import ensure_trace_context
-from deerflow.uploads.manager import apply_upload_sandbox_permits
-from deerflow.utils.file_io import await_drained
-from deerflow.utils.messages import ORIGINAL_USER_CONTENT_KEY
+from sinopharm.config.agents_config import list_custom_agents, load_agent_config
+from sinopharm.config.paths import make_safe_user_id
+from sinopharm.runtime import END_SENTINEL, StreamBridge
+from sinopharm.runtime.goal import parse_goal_command
+from sinopharm.runtime.keyed_lock import AsyncKeyedLockTable
+from sinopharm.runtime.run_origin import SINOPHARM_ORIGIN_KEY, make_origin
+from sinopharm.runtime.user_context import get_effective_user_id
+from sinopharm.skills.slash import parse_slash_skill_reference
+from sinopharm.skills.storage import get_or_new_skill_storage
+from sinopharm.skills.storage.skill_storage import SkillStorage
+from sinopharm.trace_context import ensure_trace_context
+from sinopharm.uploads.manager import apply_upload_sandbox_permits
+from sinopharm.utils.file_io import await_drained
+from sinopharm.utils.messages import ORIGINAL_USER_CONTENT_KEY
 
 logger = logging.getLogger(__name__)
 
@@ -1047,7 +1047,7 @@ def _run_origin(msg: InboundMessage) -> dict[str, str] | None:
 
 def _apply_run_origin(run_kwargs: dict[str, Any], msg: InboundMessage) -> None:
     if (origin := _run_origin(msg)) is not None:
-        run_kwargs["metadata"] = {DEERFLOW_ORIGIN_KEY: origin}
+        run_kwargs["metadata"] = {SINOPHARM_ORIGIN_KEY: origin}
 
 
 def _owner_headers(msg: InboundMessage) -> dict[str, str] | None:
@@ -1065,7 +1065,7 @@ def _run_request_headers(msg: InboundMessage, idempotency_key: str | None) -> di
 
 
 def _safe_user_id_for_run(raw_user_id: str) -> str:
-    from deerflow.config.paths import get_paths
+    from sinopharm.config.paths import get_paths
 
     try:
         return get_paths().prepare_user_dir_for_raw_id(raw_user_id)
@@ -1228,7 +1228,7 @@ async def _ingest_inbound_files_impl(thread_id: str, msg: InboundMessage, *, use
     if not msg.files:
         return []
 
-    from deerflow.uploads.manager import (
+    from sinopharm.uploads.manager import (
         UnsafeUploadPathError,
         claim_unique_filename,
         ensure_uploads_dir,
@@ -2083,7 +2083,7 @@ class ChannelManager:
         self._worker_tasks = {
             asyncio.create_task(
                 self._worker_loop(worker_index),
-                name=f"deerflow-channel-worker-{worker_index}",
+                name=f"sinopharm-channel-worker-{worker_index}",
             )
             for worker_index in range(self._max_concurrency)
         }
@@ -2124,7 +2124,7 @@ class ChannelManager:
         for task in watcher_tasks:
             task.cancel()
 
-        join_task = asyncio.create_task(self.bus.join_inbound(), name="deerflow-channel-inbound-drain")
+        join_task = asyncio.create_task(self.bus.join_inbound(), name="sinopharm-channel-inbound-drain")
         drained = False
         try:
             done, _ = await asyncio.wait({join_task}, timeout=max(0.0, grace_deadline - loop.time()))

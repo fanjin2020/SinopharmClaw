@@ -24,9 +24,9 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app.gateway.routers import console
-from deerflow.persistence.base import Base
-from deerflow.persistence.run.model import RunRow
-from deerflow.persistence.thread_meta.model import ThreadMetaRow
+from sinopharm.persistence.base import Base
+from sinopharm.persistence.run.model import RunRow
+from sinopharm.persistence.thread_meta.model import ThreadMetaRow
 
 # 被固定到正午 UTC,所以小时级种子相抵 NOW - 1h,
 # NOW - 2h),从未越过午夜边界进入上个日历日，否则当

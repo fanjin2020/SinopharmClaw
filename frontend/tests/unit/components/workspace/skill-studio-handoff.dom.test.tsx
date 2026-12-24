@@ -10,6 +10,10 @@ import {
 import { Studio } from "@/components/workspace/skill-studio/studio";
 import { TrialPanel } from "@/components/workspace/skill-studio/trial";
 
+rs.mock("@/core/auth/AuthProvider", () => ({
+  useAuth: () => ({ user: { id: "test-user", email: "user@example.test" } }),
+}));
+
 rs.mock("@/components/workspace/skill-studio/api", () => ({
   api: rs.fn(),
   download: rs.fn(),

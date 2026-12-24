@@ -16,7 +16,7 @@ description: 本教程介绍如何以编程方式使用 SinopharmClaw Harness Py
 ## 安装
 
 ```bash
-cd deer-flow/backend
+cd sinopharm/backend
 uv sync
 ```
 
@@ -34,12 +34,12 @@ models:
     api_key: $OPENAI_API_KEY
 
 sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: sinopharm.sandbox.local:LocalSandboxProvider
 
 tools:
-  - use: deerflow.community.ddg_search.tools:web_search_tool
-  - use: deerflow.sandbox.tools:read_file_tool
-  - use: deerflow.sandbox.tools:write_file_tool
+  - use: sinopharm.community.ddg_search.tools:web_search_tool
+  - use: sinopharm.sandbox.tools:read_file_tool
+  - use: sinopharm.sandbox.tools:write_file_tool
 ```
 
 ## 编写代码
@@ -48,14 +48,14 @@ tools:
 
 ```python
 import os
-from deerflow.client import DeerFlowClient
+from sinopharm.client import SinopharmClient
 
 # 设置 API Key
 os.environ["OPENAI_API_KEY"] = "sk-..."
 
 # 客户端自行加载 config.yaml；如需指定文件，
 # 请在创建客户端前设置 DEER_FLOW_CONFIG_PATH。
-client = DeerFlowClient()
+client = SinopharmClient()
 
 for event in client.stream(
     message="用 Python 写一个斐波那契数列函数，包含文档字符串",

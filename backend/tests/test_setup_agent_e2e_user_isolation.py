@@ -9,7 +9,7 @@ We intentionally exercise the full pipeline:
 
     HTTP body shape (mimics LangGraph SDK wire format)
       -> app.gateway.services.start_run config-assembly chain
-      -> deerflow.runtime.runs.worker._build_runtime_context
+      -> sinopharm.runtime.runs.worker._build_runtime_context
       -> langchain.agents.create_agent graph
       -> ToolNode dispatch
       -> setup_agent tool
@@ -39,7 +39,7 @@ from app.gateway.services import (
     inject_authenticated_user_context,
     merge_run_context_overrides,
 )
-from deerflow.runtime.runs.worker import _build_runtime_context, _install_runtime_context
+from sinopharm.runtime.runs.worker import _build_runtime_context, _install_runtime_context
 
 # ---------------------------------------------------------------------------
 # 帮助者——真实生产代码路径
@@ -252,7 +252,7 @@ def _build_real_bootstrap_graph(authenticated_user_id: str):
     """
     from langchain.agents import create_agent
 
-    from deerflow.tools.builtins.setup_agent_tool import setup_agent
+    from sinopharm.tools.builtins.setup_agent_tool import setup_agent
 
     # 第一型号转会:发出 a tool_call 为 setup_agent
     # 第二型号转会工具结果后): 最终答案 (终止回转)
@@ -316,7 +316,7 @@ async def test_real_graph_real_setup_agent_writes_to_authenticated_user_dir(tmp_
 
     # 补丁 get_paths 只使用( 文件系统根入); 其他一切都是真实的
     with patch(
-        "deerflow.config.agents_config.get_paths",
+        "sinopharm.config.agents_config.get_paths",
         return_value=_make_paths_mock(tmp_path),
     ):
         # 驱动真实的图表。 这要经过真实的 ToolNode + 真实的运行时合并。
@@ -365,7 +365,7 @@ async def test_inject_failure_falls_back_to_default_proving_test_is_load_bearing
     graph = _build_real_bootstrap_graph("does-not-matter")
 
     with patch(
-        "deerflow.config.agents_config.get_paths",
+        "sinopharm.config.agents_config.get_paths",
         return_value=_make_paths_mock(tmp_path),
     ):
         await graph.ainvoke(
@@ -395,7 +395,7 @@ async def test_subgraph_invocation_preserves_user_id_in_runtime(tmp_path: Path):
     from langchain.agents import create_agent
     from langgraph.runtime import Runtime
 
-    from deerflow.tools.builtins.setup_agent_tool import setup_agent
+    from sinopharm.tools.builtins.setup_agent_tool import setup_agent
 
     auth_uid = "deadbeef-0000-1111-2222-333344445555"
 
@@ -434,7 +434,7 @@ async def test_subgraph_invocation_preserves_user_id_in_runtime(tmp_path: Path):
     config.setdefault("configurable", {})["__pregel_runtime"] = runtime
 
     with patch(
-        "deerflow.config.agents_config.get_paths",
+        "sinopharm.config.agents_config.get_paths",
         return_value=_make_paths_mock(tmp_path),
     ):
         # 直接子图引用(模仿一个子智能体引用的外形——明显的
@@ -463,7 +463,7 @@ def test_sync_tool_dispatch_through_thread_pool_uses_runtime_context(tmp_path: P
     from langchain.agents import create_agent
     from langgraph.runtime import Runtime
 
-    from deerflow.tools.builtins.setup_agent_tool import setup_agent
+    from sinopharm.tools.builtins.setup_agent_tool import setup_agent
 
     auth_uid = "11112222-3333-4444-5555-666677778888"
 
@@ -497,7 +497,7 @@ def test_sync_tool_dispatch_through_thread_pool_uses_runtime_context(tmp_path: P
     config.setdefault("configurable", {})["__pregel_runtime"] = runtime
 
     with patch(
-        "deerflow.config.agents_config.get_paths",
+        "sinopharm.config.agents_config.get_paths",
         return_value=_make_paths_mock(tmp_path),
     ):
         # 使用 SYNC 触发以击中 ContextThreadPoolExecutor 路径

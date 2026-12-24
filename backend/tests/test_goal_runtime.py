@@ -6,8 +6,8 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
-from deerflow.runtime import goal
-from deerflow.runtime.checkpoint_state import CheckpointStateAccessor, build_state_mutation_graph
+from sinopharm.runtime import goal
+from sinopharm.runtime.checkpoint_state import CheckpointStateAccessor, build_state_mutation_graph
 
 
 def test_build_goal_state_defaults_to_claude_stop_hook_cap():
@@ -531,7 +531,7 @@ def test_evaluate_goal_completion_uses_non_thinking_model(monkeypatch):
     assert captured["thinking_enabled"] is False
     # 目标评价员从主图跑完成后的运行时间/运行时间/ worker.py
     # 开始，因此没有图根可以继承从(与 make_lead_agent
-    # / DeerFlowClient.stream
+    # / SinopharmClient.stream
     # build_tracing_callbacks ()相接的)追踪回调，它必须附
     # 在图根上，正确通过 attach_tracing = False.
     # 拥有模式级寻回回调用，与其他独立，非图书类的寻回调用 oneshot_llm.
@@ -567,7 +567,7 @@ def test_evaluate_goal_completion_injects_langfuse_metadata(monkeypatch):
     a standalone, non-graph model call must inject Langfuse trace-attribute
     metadata itself since there is no graph root to lift it from.
     """
-    from deerflow.config.tracing_config import reset_tracing_config
+    from sinopharm.config.tracing_config import reset_tracing_config
 
     for name in ("LANGFUSE_TRACING", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_BASE_URL"):
         monkeypatch.delenv(name, raising=False)

@@ -142,7 +142,7 @@ def validate_skill(skill_path):
         else:
             return False, "allowed-tools must be a space-separated string or list of strings"
 
-    # 验证 DeerFlow -形状相同的特定声明运
+    # 验证 Sinopharm -形状相同的特定声明运
     # 行时验证器执行，因此在包装前出现畸形技能故障。
     required_secrets = frontmatter.get('required-secrets')
     if required_secrets is not None and not isinstance(required_secrets, list):

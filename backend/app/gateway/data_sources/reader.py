@@ -8,7 +8,7 @@ import httpx
 from fastapi import HTTPException
 from sqlalchemy.exc import SQLAlchemyError
 
-from deerflow.tools.hr_database import HRDatabaseQuery
+from sinopharm.tools.hr_database import HRDatabaseQuery
 
 logger = logging.getLogger(__name__)
 

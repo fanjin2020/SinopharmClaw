@@ -44,10 +44,10 @@ REPO_ROOT={shlex.quote(str(repo_root))}
 DEERFLOW_ROOTS={shlex.quote(str(repo_root))}
 FAKE_COMMAND={shlex.quote(command)}
 FAKE_ARGS={shlex.quote(args)}
-FAKE_DEERFLOW_PID={1 if deerflow_pid else 0}
+FAKE_SINOPHARM_PID={1 if deerflow_pid else 0}
 
-_is_deerflow_pid() {{
-    [ "$FAKE_DEERFLOW_PID" = "1" ]
+_is_sinopharm_pid() {{
+    [ "$FAKE_SINOPHARM_PID" = "1" ]
 }}
 
 ps() {{
@@ -71,7 +71,7 @@ def test_repo_nginx_pid_accepts_macos_rewritten_master_command(tmp_path):
     # 进行这项测试，都形成路径，因此用前向斜线明确构建测试夹具;
     # 在 Windows 上，路径将使用回击来渲染，而永远无法匹配 " $root
     # " /docker/nginx/... 外壳函数greps的图案。
-    repo_root = (tmp_path / "deer-flow").as_posix()
+    repo_root = (tmp_path / "sinopharm").as_posix()
     nginx_conf = f"{repo_root}/docker/nginx/nginx.local.conf"
 
     assert _is_repo_nginx_pid(
@@ -83,7 +83,7 @@ def test_repo_nginx_pid_accepts_macos_rewritten_master_command(tmp_path):
 
 def test_repo_nginx_pid_accepts_bind_host_rendered_config(tmp_path):
     # 使用 BIND_HOST 设定， nginx-local-conf.sh 在临时/ nginx.local.conf 上开始nginx.
-    repo_root = (tmp_path / "deer-flow").as_posix()
+    repo_root = (tmp_path / "sinopharm").as_posix()
     nginx_conf = f"{repo_root}/temp/nginx.local.conf"
 
     assert _is_repo_nginx_pid(
@@ -94,7 +94,7 @@ def test_repo_nginx_pid_accepts_bind_host_rendered_config(tmp_path):
 
 
 def test_repo_nginx_pid_accepts_macos_rewritten_worker_after_repo_check(tmp_path):
-    repo_root = tmp_path / "deer-flow"
+    repo_root = tmp_path / "sinopharm"
 
     assert _is_repo_nginx_pid(
         command="nginx: worker process",
@@ -108,7 +108,7 @@ def test_repo_nginx_pid_accepts_macos_rewritten_worker_after_repo_check(tmp_path
     ("command", "args", "deerflow_pid"),
     [
         ("nginx: worker process", "nginx: worker process", False),
-        ("python", "python -m nginx /tmp/deer-flow/docker/nginx/nginx.local.conf", True),
+        ("python", "python -m nginx /tmp/sinopharm/docker/nginx/nginx.local.conf", True),
     ],
 )
 def test_repo_nginx_pid_rejects_unowned_or_non_nginx_processes(
@@ -120,6 +120,6 @@ def test_repo_nginx_pid_rejects_unowned_or_non_nginx_processes(
     assert not _is_repo_nginx_pid(
         command=command,
         args=args,
-        repo_root=tmp_path / "deer-flow",
+        repo_root=tmp_path / "sinopharm",
         deerflow_pid=deerflow_pid,
     )

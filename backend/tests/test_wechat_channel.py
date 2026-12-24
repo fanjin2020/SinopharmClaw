@@ -704,8 +704,8 @@ class TestWechatAllowedUsers:
 
 def test_connect_code_bypasses_allowed_users_filter(tmp_path: Path):
     from app.channels.wechat import WechatChannel
-    from deerflow.persistence.channel_connections import ChannelConnectionRepository, ChannelCredentialCipher
-    from deerflow.persistence.engine import close_engine, get_session_factory, init_engine
+    from sinopharm.persistence.channel_connections import ChannelConnectionRepository, ChannelCredentialCipher
+    from sinopharm.persistence.engine import close_engine, get_session_factory, init_engine
 
     async def go():
         from datetime import UTC, datetime, timedelta
@@ -1335,10 +1335,10 @@ def test_handle_update_downloads_inbound_file(monkeypatch, tmp_path: Path):
 def test_handle_update_preserves_same_name_attachments(tmp_path: Path, monkeypatch, separate_updates, filename):
     from app.channels.manager import _ingest_inbound_files
     from app.channels.wechat import WechatChannel, _encrypt_aes_128_ecb
-    from deerflow.config.paths import Paths
+    from sinopharm.config.paths import Paths
 
     upload_paths = Paths(tmp_path / "owner-data")
-    monkeypatch.setattr("deerflow.uploads.manager.get_paths", lambda: upload_paths)
+    monkeypatch.setattr("sinopharm.uploads.manager.get_paths", lambda: upload_paths)
 
     async def go():
         bus = MessageBus()

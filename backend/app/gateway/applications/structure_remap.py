@@ -13,9 +13,9 @@ from app.gateway.applications.contracts import Knowledge, Strict
 from app.gateway.data_sources import database
 from app.gateway.organization.controls import audit
 from app.gateway.organization.result_scope import digest
-from deerflow.persistence.evolution import profiles
-from deerflow.persistence.governance import fields
-from deerflow.persistence.organization.business import business_roles
+from sinopharm.persistence.evolution import profiles
+from sinopharm.persistence.governance import fields
+from sinopharm.persistence.organization.business import business_roles
 
 DEFINITION = ("label", "aliases", "definition", "unit", "owner", "grain", "calculation")
 Identifier = Annotated[str, StringConstraints(min_length=1, max_length=255, strip_whitespace=False)]
@@ -279,7 +279,7 @@ def compare_live_schema(published, live):
 
 async def _load_studio_references(db, aid: str, sid: str):
     """读取本应用下指向当前数据源的工坊资产与已发布技能，用于漂移影响面血缘分析。"""
-    from deerflow.persistence import studio as studio_tables
+    from sinopharm.persistence import studio as studio_tables
 
     asset_rows = (
         await db.execute(
@@ -483,7 +483,7 @@ async def drift_check(aid, sid):
 async def scan_all_sources_drift() -> dict:
     """全量只读巡检所有已发布外部数据库数据源的结构漂移与影响面。"""
     from app.gateway.applications.contracts import EXTERNAL_DATABASES
-    from deerflow.persistence.applications import sources as sources_table
+    from sinopharm.persistence.applications import sources as sources_table
 
     async with database.require_session_factory()() as db:
         rows = (

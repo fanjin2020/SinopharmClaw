@@ -6,25 +6,25 @@ import uuid
 from collections.abc import Mapping
 from typing import Any
 
-from deerflow_extension_api import PROVENANCE_KEYS
+from sinopharm_extension_api import PROVENANCE_KEYS
 from fastapi import HTTPException
 from langchain_core.messages import BaseMessage, ChatMessage, HumanMessage, SystemMessage
 from langchain_core.messages.utils import convert_to_messages
 
-from deerflow.agents.human_input import read_human_input_response
-from deerflow.agents.middlewares.dynamic_context_middleware import _DYNAMIC_CONTEXT_REMINDER_KEY, _REMINDER_DATE_KEY
-from deerflow.agents.middlewares.message_utils import _SUMMARY_MESSAGE_NAME
-from deerflow.agents.middlewares.skill_usage import SKILL_USAGE_KEY, SKILL_USAGES_KEY
-from deerflow.agents.middlewares.tool_output_budget_middleware import TOOL_OUTPUT_BLOB_KEY
-from deerflow.agents.middlewares.tool_receipt import TOOL_RECEIPT_KEY, TOOL_RECEIPT_LEDGER_KEY
-from deerflow.agents.middlewares.tool_transform_meta import TOOL_TRANSFORMS_KEY
-from deerflow.agents.middlewares.view_image_middleware import _IMAGE_CONTEXT_MESSAGE_MARKER_KEY
-from deerflow.knowledge_scope import KNOWLEDGE_SCOPE_RUNTIME_KEY
-from deerflow.projects.context import PROJECT_CONTEXT_MESSAGE_MARKER
-from deerflow.runtime.events.message_identity import MESSAGE_SEQ_KEY
-from deerflow.subagents.status_contract import SUBAGENT_ACCEPTANCE_VERDICT_KEY, SUBAGENT_RECEIPT_VERDICT_KEY, SUBAGENT_TOOL_RECEIPTS_KEY
-from deerflow.utils.goal_objective import normalize_goal_objective
-from deerflow.utils.messages import ORIGINAL_USER_CONTENT_KEY, UNTRUSTED_INPUT_KEY
+from sinopharm.agents.human_input import read_human_input_response
+from sinopharm.agents.middlewares.dynamic_context_middleware import _DYNAMIC_CONTEXT_REMINDER_KEY, _REMINDER_DATE_KEY
+from sinopharm.agents.middlewares.message_utils import _SUMMARY_MESSAGE_NAME
+from sinopharm.agents.middlewares.skill_usage import SKILL_USAGE_KEY, SKILL_USAGES_KEY
+from sinopharm.agents.middlewares.tool_output_budget_middleware import TOOL_OUTPUT_BLOB_KEY
+from sinopharm.agents.middlewares.tool_receipt import TOOL_RECEIPT_KEY, TOOL_RECEIPT_LEDGER_KEY
+from sinopharm.agents.middlewares.tool_transform_meta import TOOL_TRANSFORMS_KEY
+from sinopharm.agents.middlewares.view_image_middleware import _IMAGE_CONTEXT_MESSAGE_MARKER_KEY
+from sinopharm.knowledge_scope import KNOWLEDGE_SCOPE_RUNTIME_KEY
+from sinopharm.projects.context import PROJECT_CONTEXT_MESSAGE_MARKER
+from sinopharm.runtime.events.message_identity import MESSAGE_SEQ_KEY
+from sinopharm.subagents.status_contract import SUBAGENT_ACCEPTANCE_VERDICT_KEY, SUBAGENT_RECEIPT_VERDICT_KEY, SUBAGENT_TOOL_RECEIPTS_KEY
+from sinopharm.utils.goal_objective import normalize_goal_objective
+from sinopharm.utils.messages import ORIGINAL_USER_CONTENT_KEY, UNTRUSTED_INPUT_KEY
 
 # 定时任务来源的键名需和前端展示协议及 scheduled_goal_notes_contract.json 保持一致。
 SCHEDULED_ORIGIN_KEY = "deerflow_scheduled_origin"
@@ -91,7 +91,7 @@ def _strip_external_message_metadata(message: Any) -> Any:
     additional_kwargs.pop(ORIGINAL_USER_CONTENT_KEY, None)
     for key in _SERVER_OWNED_MESSAGE_METADATA_KEYS:
         additional_kwargs.pop(key, None)
-    from deerflow.knowledge.sources import strip_source_artifact
+    from sinopharm.knowledge.sources import strip_source_artifact
 
     artifact = getattr(message, "artifact", None)
     clean_artifact = strip_source_artifact(artifact)
@@ -111,7 +111,7 @@ def _strip_external_metadata_from_message_like(item: Any) -> Any:
         return _strip_external_message_metadata(item)
     if not isinstance(item, dict):
         return item
-    from deerflow.knowledge.sources import strip_source_artifact
+    from sinopharm.knowledge.sources import strip_source_artifact
 
     artifact = item.get("artifact")
     clean_artifact = strip_source_artifact(artifact)

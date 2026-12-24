@@ -10,10 +10,10 @@ from pydantic import Field
 
 from app.gateway.dispatching import manager
 from app.gateway.organization.result_scope import digest
-from deerflow.config.agents_config import ASSIGNED_AGENT_PREFIX
-from deerflow.persistence.agents.model import AgentRow
-from deerflow.persistence.evolution import confirmations
-from deerflow.persistence.intelligence_router import traces
+from sinopharm.config.agents_config import ASSIGNED_AGENT_PREFIX
+from sinopharm.persistence.agents.model import AgentRow
+from sinopharm.persistence.evolution import confirmations
+from sinopharm.persistence.intelligence_router import traces
 
 from . import release
 from .access import session

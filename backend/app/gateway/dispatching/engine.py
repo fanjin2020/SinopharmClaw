@@ -10,7 +10,7 @@ from unicodedata import normalize
 
 from app.gateway.dispatching import network
 from app.gateway.dispatching.starter import EXAMPLES
-from deerflow.tools import dispatch_intent as turns
+from sinopharm.tools import dispatch_intent as turns
 
 # 这些表达只用于补充已绑定技能的检索词，不用于判断数据权限或替代数据库口径。
 SKILL_HINTS = {

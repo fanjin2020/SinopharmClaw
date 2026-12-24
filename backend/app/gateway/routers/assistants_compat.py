@@ -63,7 +63,7 @@ def _list_assistants() -> list[AssistantResponse]:
 
     # 还包括 config.yaml 智能体目录中的定制智能体
     try:
-        from deerflow.config.agents_config import list_custom_agents
+        from sinopharm.config.agents_config import list_custom_agents
 
         for agent_cfg in list_custom_agents():
             now = datetime.now(UTC).isoformat()

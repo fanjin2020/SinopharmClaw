@@ -2,11 +2,11 @@
 
 import pytest
 
-from deerflow.config.app_config import AppConfig, set_app_config
-from deerflow.runtime.checkpoint_mode import freeze_checkpoint_channel_mode
-from deerflow.runtime.checkpointer.async_provider import make_checkpointer
-from deerflow.runtime.checkpointer.cached_saver import CachedHistorySaver
-from deerflow.runtime.checkpointer.provider import checkpointer_context, reset_checkpointer
+from sinopharm.config.app_config import AppConfig, set_app_config
+from sinopharm.runtime.checkpoint_mode import freeze_checkpoint_channel_mode
+from sinopharm.runtime.checkpointer.async_provider import make_checkpointer
+from sinopharm.runtime.checkpointer.cached_saver import CachedHistorySaver
+from sinopharm.runtime.checkpointer.provider import checkpointer_context, reset_checkpointer
 
 
 # AppConfig 需要沙箱节(没有默认);其余的配置是可选的。 Mirrors
@@ -17,7 +17,7 @@ def _app_config(mode: str, cache: dict | None = None) -> AppConfig:
         database["checkpoint_cache"] = cache
     return AppConfig.model_validate(
         {
-            "sandbox": {"use": "deerflow.sandbox.local.provider:LocalSandboxProvider"},
+            "sandbox": {"use": "sinopharm.sandbox.local.provider:LocalSandboxProvider"},
             "database": database,
         }
     )

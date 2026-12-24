@@ -9,13 +9,13 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from deerflow.community.e2b_sandbox.capacity import (
+from sinopharm.community.e2b_sandbox.capacity import (
     CapacityBackendError,
     RedisE2BCapacityStore,
     ReserveStatus,
     make_e2b_capacity_store,
 )
-from deerflow.config.sandbox_config import SandboxOwnershipConfig
+from sinopharm.config.sandbox_config import SandboxOwnershipConfig
 
 REDIS_URL = os.environ.get("DEER_FLOW_TEST_REDIS_URL", "redis://localhost:6379/15")
 pytestmark = pytest.mark.integration

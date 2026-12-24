@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-import deerflow.config.extensions_config as extensions
-from deerflow.config.file_signature import read_config_with_signature
+import sinopharm.config.extensions_config as extensions
+from sinopharm.config.file_signature import read_config_with_signature
 
 
 def payload(argument):

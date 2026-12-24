@@ -13,9 +13,9 @@ from app.enterprise.router_v3 import experimental, schemas
 from app.gateway.applications.contracts import Strict
 from app.gateway.data_sources import database
 from app.gateway.organization.result_scope import digest
-from deerflow.persistence.governance import now
-from deerflow.persistence.intelligence_router import choice_cards, choice_limits
-from deerflow.tools.dispatch_intent import classify
+from sinopharm.persistence.governance import now
+from sinopharm.persistence.intelligence_router import choice_cards, choice_limits
+from sinopharm.tools.dispatch_intent import classify
 
 from . import engine, manager, runtime
 

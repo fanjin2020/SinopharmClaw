@@ -62,10 +62,10 @@ def _render_through_docker_start(tmp_path: Path, env_file: str, shell_value: str
     (tmp_path / "frontend").mkdir()
     (tmp_path / "frontend" / ".env").write_text("", encoding="utf-8")
     (tmp_path / ".env").write_text(env_file, encoding="utf-8")
-    (tmp_path / "config.yaml").write_text("sandbox:\n  use: deerflow.sandbox.local:LocalSandboxProvider\n", encoding="utf-8")
+    (tmp_path / "config.yaml").write_text("sandbox:\n  use: sinopharm.sandbox.local:LocalSandboxProvider\n", encoding="utf-8")
     (tmp_path / "extensions_config.json").write_text("{}", encoding="utf-8")
     rendered = tmp_path / "rendered.json"
-    env = {key: value for key, value in os.environ.items() if not key.startswith(("DEER_FLOW_", "COMPOSE_", "AUTH_"))}
+    env = {key: value for key, value in os.environ.items() if not key.startswith(("SINOPHARM_", "DEER_FLOW_", "COMPOSE_", "AUTH_"))}
     if shell_value is not None:
         env["DEER_FLOW_CREDENTIALS_KEY"] = shell_value
     script = f"""

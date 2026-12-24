@@ -16,8 +16,8 @@ from app.gateway.applications.contracts import EXTERNAL_DATABASES, DatabaseTarge
 from app.gateway.applications.targets import check_target
 from app.gateway.data_sources import database
 from app.gateway.organization.controls import audit
-from deerflow.persistence.applications import app_sources, database_checks
-from deerflow.persistence.applications import database_targets as targets
+from sinopharm.persistence.applications import app_sources, database_checks
+from sinopharm.persistence.applications import database_targets as targets
 
 
 def _local_context(grant):

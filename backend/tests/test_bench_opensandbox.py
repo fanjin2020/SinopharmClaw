@@ -10,9 +10,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from deerflow.community.opensandbox import provider as provider_module
-from deerflow.config.app_config import AppConfig, get_app_config, pop_current_app_config, push_current_app_config
-from deerflow.config.sandbox_config import SandboxConfig
+from sinopharm.community.opensandbox import provider as provider_module
+from sinopharm.config.app_config import AppConfig, get_app_config, pop_current_app_config, push_current_app_config
+from sinopharm.config.sandbox_config import SandboxConfig
 from scripts.benchmark.sandbox import bench_provider as bench
 from scripts.benchmark.sandbox import summarize
 
@@ -66,7 +66,7 @@ def transport(monkeypatch, tmp_path):
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "home"))
     config = AppConfig(
         sandbox=SandboxConfig(
-            use="deerflow.community.opensandbox:OpenSandboxProvider",
+            use="sinopharm.community.opensandbox:OpenSandboxProvider",
             image="test-image@sha256:fixture",
             api_key="sentinel-api-key",
             domain="sandbox.invalid:443",
@@ -378,7 +378,7 @@ def test_nonnegative_timing_values_reach_provider_factory(monkeypatch, tmp_path,
 
 @pytest.mark.parametrize("value", [0.0, 7.5, float("inf")])
 def test_aio_factory_forwards_health_check_skip_to_config_and_snapshot(monkeypatch, value):
-    from deerflow.community.aio_sandbox import aio_sandbox_provider as aio_module
+    from sinopharm.community.aio_sandbox import aio_sandbox_provider as aio_module
 
     captured = {}
 

@@ -17,8 +17,8 @@ import pytest
 import yaml
 from langchain.tools import ToolRuntime
 
-from deerflow.config.agents_config import AgentConfig
-from deerflow.tools.builtins.update_agent_tool import update_agent
+from sinopharm.config.agents_config import AgentConfig
+from sinopharm.tools.builtins.update_agent_tool import update_agent
 
 DEFAULT_USER = "test-user-autouse"  # 匹配测试中的自动使用测试夹具/ conftest.py
 
@@ -84,9 +84,9 @@ def _seed_agent(
 @pytest.fixture()
 def patched_paths(tmp_path: Path):
     paths_mock = _make_paths_mock(tmp_path)
-    with patch("deerflow.tools.builtins.update_agent_tool.get_paths", return_value=paths_mock):
+    with patch("sinopharm.tools.builtins.update_agent_tool.get_paths", return_value=paths_mock):
         # load_agent_config 还调用 get_paths ();补丁它所使用的同一个目标。
-        with patch("deerflow.config.agents_config.get_paths", return_value=paths_mock):
+        with patch("sinopharm.config.agents_config.get_paths", return_value=paths_mock):
             yield paths_mock
 
 
@@ -95,7 +95,7 @@ def stub_app_config():
     """Stub get_app_config so model validation accepts only known names."""
     fake = MagicMock()
     fake.get_model_config.side_effect = lambda name: object() if name in {"gpt-known", "m1"} else None
-    with patch("deerflow.tools.builtins.update_agent_tool.get_app_config", return_value=fake):
+    with patch("sinopharm.tools.builtins.update_agent_tool.get_app_config", return_value=fake):
         yield fake
 
 
@@ -463,7 +463,7 @@ def test_update_agent_soul_failure_does_not_replace_config(tmp_path, patched_pat
             raise OSError("disk full while staging SOUL.md")
         return real_named_temp_file(*args, **kwargs)
 
-    with patch("deerflow.persistence.agents.file.tempfile.NamedTemporaryFile", side_effect=_explode_on_soul):
+    with patch("sinopharm.persistence.agents.file.tempfile.NamedTemporaryFile", side_effect=_explode_on_soul):
         result = update_agent.func(runtime=_runtime(), description="new-desc", soul="new soul")
 
     cfg = yaml.safe_load((agent_dir / "config.yaml").read_text())
@@ -478,7 +478,7 @@ def test_update_agent_soul_failure_does_not_replace_config(tmp_path, patched_pat
 
 def test_update_agent_only_writes_under_current_user(tmp_path, patched_paths):
     """An update from user 'alice' must never touch user 'bob's agent files."""
-    from deerflow.runtime.user_context import reset_current_user, set_current_user
+    from sinopharm.runtime.user_context import reset_current_user, set_current_user
 
     # 种子为同名的两个用户所使用智能体。
     alice_dir = _seed_agent(tmp_path, name="shared", description="alice-desc", soul="alice soul", user_id="alice")
@@ -522,8 +522,8 @@ def test_update_agent_round_trips_known_fields(tmp_path, patched_paths):
     )
     fake_app_config = MagicMock()
     fake_app_config.get_model_config.return_value = object()
-    with patch("deerflow.tools.builtins.update_agent_tool.load_agent_config", return_value=fake_cfg):
-        with patch("deerflow.tools.builtins.update_agent_tool.get_app_config", return_value=fake_app_config):
+    with patch("sinopharm.tools.builtins.update_agent_tool.load_agent_config", return_value=fake_cfg):
+        with patch("sinopharm.tools.builtins.update_agent_tool.get_app_config", return_value=fake_app_config):
             update_agent.func(runtime=_runtime(), description="bumped")
 
     cfg = yaml.safe_load((_user_agent_dir(tmp_path) / "config.yaml").read_text())
@@ -539,7 +539,7 @@ def test_update_agent_refuses_on_webhook_channel(tmp_path, patched_paths):
 
     The lead-agent factory already withholds ``update_agent`` from runs
     on webhook channels (see ``_WEBHOOK_CHANNELS`` in
-    ``deerflow.agents.lead_agent.agent``). The same set is mirrored
+    ``sinopharm.agents.lead_agent.agent``). The same set is mirrored
     here so a future code path that re-attaches the tool without going
     through ``_make_lead_agent`` (custom factories, ad-hoc tests, etc.)
     does not silently accept untrusted self-mutation requests routed
@@ -586,7 +586,7 @@ def test_update_agent_proceeds_on_non_webhook_channel(tmp_path, patched_paths, s
         context={"agent_name": "test-agent", "channel_name": "telegram"},
         tool_call_id="call_tg",
     )
-    with patch("deerflow.tools.builtins.update_agent_tool.load_agent_config", return_value=fake_cfg):
+    with patch("sinopharm.tools.builtins.update_agent_tool.load_agent_config", return_value=fake_cfg):
         update_agent.func(runtime=runtime, description="bumped")
 
     cfg = yaml.safe_load((seeded / "config.yaml").read_text())

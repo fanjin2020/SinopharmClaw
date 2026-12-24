@@ -7,7 +7,7 @@ import logging
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from deerflow.trace_context import TRACE_ID_HEADER, request_trace_context
+from sinopharm.trace_context import TRACE_ID_HEADER, request_trace_context
 
 _admin_log = logging.getLogger("app.gateway.admin_audit")
 

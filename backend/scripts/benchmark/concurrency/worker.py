@@ -38,7 +38,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine  # no
 
 from app.gateway.auth.models import User  # noqa: E402
 from app.gateway.auth.repositories.sqlite import SQLiteUserRepository  # noqa: E402
-from deerflow.config.database_config import DatabaseConfig  # noqa: E402
+from sinopharm.config.database_config import DatabaseConfig  # noqa: E402
 
 # 一定是完全相同的绝对路径 run_concurrency_bench.py 's seed_baseline ()计算 SQLITE_BENCH_DIR -- DatabaseConfig
 # 解决了一位亲戚 sqlite_dir 与 CALLER 's CWD 的相对关系，所以只要引用脚本，就默默地将锯子和工作进程指向不同的目录。

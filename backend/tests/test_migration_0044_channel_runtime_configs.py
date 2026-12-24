@@ -15,10 +15,10 @@ from alembic.script import ScriptDirectory
 from sqlalchemy.ext.asyncio import create_async_engine
 from support.postgres import asyncpg_test_url
 
-from deerflow.persistence import bootstrap
-from deerflow.persistence.base import Base
-from deerflow.persistence.channel_runtime_configs import ChannelRuntimeConfigRow
-from deerflow.persistence.postgres_schema import build_asyncpg_connect_args
+from sinopharm.persistence import bootstrap
+from sinopharm.persistence.base import Base
+from sinopharm.persistence.channel_runtime_configs import ChannelRuntimeConfigRow
+from sinopharm.persistence.postgres_schema import build_asyncpg_connect_args
 
 REVISION = "0044_channel_runtime_configs"
 PREVIOUS = "0043_runtime_im_notices"

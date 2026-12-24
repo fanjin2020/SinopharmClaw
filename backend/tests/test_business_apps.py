@@ -10,19 +10,19 @@ from sqlalchemy.orm import sessionmaker
 
 from app.gateway.applications import catalog, service
 from app.gateway.applications.contracts import Application, Source
-from deerflow.persistence.agents.access_model import agent_account_grants
-from deerflow.persistence.agents.grants import AgentGrantStore
-from deerflow.persistence.agents.model import AgentRow
-from deerflow.persistence.applications import TABLES
-from deerflow.persistence.base import Base
-from deerflow.persistence.organization.access import organization_user_grants
+from sinopharm.persistence.agents.access_model import agent_account_grants
+from sinopharm.persistence.agents.grants import AgentGrantStore
+from sinopharm.persistence.agents.model import AgentRow
+from sinopharm.persistence.applications import TABLES
+from sinopharm.persistence.base import Base
+from sinopharm.persistence.organization.access import organization_user_grants
 
 hr_data = hr_fixtures.hr_data
 
 
 async def grant_resources(sf, aid, sid, users, tables=("",), *, role_name="测试业务角色"):
     from app.gateway.organization.role_policy import BusinessRole, Resource, resources, save_role
-    from deerflow.persistence.organization.business import user_business_roles
+    from sinopharm.persistence.organization.business import user_business_roles
 
     async with sf.begin() as db:
         role = str(uuid4())
@@ -163,7 +163,7 @@ async def test_denied_data_never_uses_general_fallback():
     from langchain.agents.middleware.types import ModelRequest
     from langchain_core.messages import AIMessage, HumanMessage
 
-    from deerflow.tools.hr_database import HRDatabaseHistoryMiddleware, query_hr_database
+    from sinopharm.tools.hr_database import HRDatabaseHistoryMiddleware, query_hr_database
 
     async def read(q):
         raise AssertionError("无需取数")
@@ -189,7 +189,7 @@ async def test_200_fields_two_hop_scope_and_drift(hr_data, monkeypatch):
 
     from app.gateway.applications import runtime
     from app.gateway.applications.contracts import Knowledge
-    from deerflow.persistence.applications import app_sources
+    from sinopharm.persistence.applications import app_sources
 
     users, companies, sf = await setup(hr_data)
     uid = users["branch"]
@@ -248,7 +248,7 @@ async def test_admin_assignment_and_role_change(hr_data):
 
     from app.gateway.applications import runtime
     from app.gateway.applications.contracts import Recipients
-    from deerflow.persistence.organization.business import user_business_roles
+    from sinopharm.persistence.organization.business import user_business_roles
 
     users, companies, sf = await setup(hr_data)
     uid = users["branch"]
@@ -278,7 +278,7 @@ async def test_application_api_is_admin_only_and_hides_secrets(hr_data, monkeypa
     from app.gateway.applications import execute, runtime
     from app.gateway.auth_disabled import AUTH_SOURCE_SESSION
     from app.gateway.routers import applications
-    from deerflow.config.credentials_key import CredentialsCipher
+    from sinopharm.config.credentials_key import CredentialsCipher
 
     await setup(hr_data)
     users, companies, sf = hr_data
@@ -320,7 +320,7 @@ async def test_application_api_is_admin_only_and_hides_secrets(hr_data, monkeypa
         assert (await client.post(target, headers=admin, json={**body, "url": "http://localhost/rows"})).status_code == 422
         from app.gateway.applications.contracts import Knowledge
         from app.gateway.applications.metric_read import read
-        from deerflow.tools.hr_database import MetricRequest
+        from sinopharm.tools.hr_database import MetricRequest
 
         sid = result.json()["id"]
         assert "deny" in await runtime.dispatch(uid, aid, "欠款合计", "data")
@@ -362,7 +362,7 @@ async def test_automatic_refresh_creates_draft_without_publishing(hr_data):
 async def test_partial_department_scope_cannot_use_company_only_source(hr_data):
     from app.gateway.applications import runtime
     from app.gateway.applications.api_catalog import translate
-    from deerflow.persistence.organization.model import OrganizationUnitRow as Unit
+    from sinopharm.persistence.organization.model import OrganizationUnitRow as Unit
 
     users, departments, sf = await setup(hr_data)
     await service.save_source("hr", Source(kind="database", connection="system-hr", name="部门验证"))

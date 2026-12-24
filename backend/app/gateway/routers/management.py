@@ -19,13 +19,13 @@ from app.gateway.persistent_writes import run_drained_write
 from app.gateway.routers.agents import _delete_agent_with_memory_cancel, _require_agents_api_enabled, _require_owned_agent_name
 from app.gateway.routers.business_roles import _guard, _role_guard
 from app.gateway.routers.governance import router as governance_router
-from deerflow.config.agents_config import AgentDisplayName
-from deerflow.persistence.agents.grants import AgentGrantStore, InvalidGrantAccounts
-from deerflow.persistence.agents.model import AgentRow
-from deerflow.persistence.applications import app_agents, applications
-from deerflow.persistence.governance import versions
-from deerflow.persistence.organization.administration import usage
-from deerflow.persistence.user.model import UserRow
+from sinopharm.config.agents_config import AgentDisplayName
+from sinopharm.persistence.agents.grants import AgentGrantStore, InvalidGrantAccounts
+from sinopharm.persistence.agents.model import AgentRow
+from sinopharm.persistence.applications import app_agents, applications
+from sinopharm.persistence.governance import versions
+from sinopharm.persistence.organization.administration import usage
+from sinopharm.persistence.user.model import UserRow
 
 router = APIRouter(prefix="/api/v1/admin", tags=["admin-users"], dependencies=[Depends(_guard)])
 router.include_router(governance_router)

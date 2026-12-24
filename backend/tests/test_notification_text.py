@@ -8,7 +8,7 @@ import pytest
 from _readable_helpers import assert_no_raw_identifiers
 
 from app.scheduler.notification_text import _GOAL_REASON_TEXT, _TEXT, NOTIFICATION_LOCALES, redact_egress_text, render_notification_text, wants_result_summary
-from deerflow.persistence.scheduled_task_runs.sql import run_summary
+from sinopharm.persistence.scheduled_task_runs.sql import run_summary
 
 TASK_ID = "task-0f3c9a7d5b2e4c1a"
 OCCURRENCE_ID = "task-run-6a1d0c4e9b7f2a35"
@@ -134,7 +134,7 @@ def test_notification_locales_follow_the_config_type_and_have_templates():
     from typing import get_args
 
     from app.gateway.routers.user_preferences import Preferences
-    from deerflow.config.channel_connections_config import NotificationLocale
+    from sinopharm.config.channel_connections_config import NotificationLocale
 
     assert set(NOTIFICATION_LOCALES) == set(get_args(NotificationLocale)) == set(_TEXT) == set(_GOAL_REASON_TEXT)
     # /preferences accepts exactly the notice languages.

@@ -40,11 +40,11 @@ from app.gateway.routers.channel_connections import (
     disconnect_channel_provider_runtime,
     get_channel_providers,
 )
-from deerflow.config.app_config import AppConfig, reset_app_config, set_app_config
-from deerflow.config.channel_connections_config import ChannelConnectionsConfig
-from deerflow.config.credentials_key import CredentialsCipher
-from deerflow.persistence.base import Base
-from deerflow.persistence.channel_runtime_configs import ChannelRuntimeConfigRow, SqlChannelRuntimeConfigRepository
+from sinopharm.config.app_config import AppConfig, reset_app_config, set_app_config
+from sinopharm.config.channel_connections_config import ChannelConnectionsConfig
+from sinopharm.config.credentials_key import CredentialsCipher
+from sinopharm.persistence.base import Base
+from sinopharm.persistence.channel_runtime_configs import ChannelRuntimeConfigRow, SqlChannelRuntimeConfigRepository
 
 # 预导入:处理器会懒然地导入此模块。导入的文件 IO 必须在收集时间发生，而不是在门下的事件循环上。
 importlib.import_module("app.channels.service")
@@ -54,7 +54,7 @@ pytestmark = pytest.mark.asyncio
 
 @pytest.fixture(autouse=True)
 def _stub_app_config():
-    set_app_config(AppConfig.model_validate({"sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"}}))
+    set_app_config(AppConfig.model_validate({"sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"}}))
     yield
     reset_app_config()
 

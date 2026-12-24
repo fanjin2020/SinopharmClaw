@@ -4,12 +4,12 @@ import subprocess
 
 import pytest
 
-from deerflow.utils.readability import Article, ReadabilityExtractor
+from sinopharm.utils.readability import Article, ReadabilityExtractor
 
 
 @pytest.fixture(autouse=True)
 def _reset_readability_js_state(monkeypatch):
-    from deerflow.utils import readability
+    from sinopharm.utils import readability
 
     monkeypatch.setattr(readability, "_readabilipy_have_node", lambda: True)
     monkeypatch.setattr(readability, "_readability_js_launch_failed", False)
@@ -32,7 +32,7 @@ def test_extract_article_falls_back_when_readability_js_fails(monkeypatch):
         return {"title": "Fallback Title", "content": "<p>Fallback Content</p>"}
 
     monkeypatch.setattr(
-        "deerflow.utils.readability.simple_json_from_html_string",
+        "sinopharm.utils.readability.simple_json_from_html_string",
         _fake_simple_json_from_html_string,
     )
 
@@ -55,7 +55,7 @@ def test_extract_article_re_raises_unexpected_exception(monkeypatch):
         return {"title": "Should Not Reach Fallback", "content": "<p>Fallback</p>"}
 
     monkeypatch.setattr(
-        "deerflow.utils.readability.simple_json_from_html_string",
+        "sinopharm.utils.readability.simple_json_from_html_string",
         _fake_simple_json_from_html_string,
     )
 
@@ -65,7 +65,7 @@ def test_extract_article_re_raises_unexpected_exception(monkeypatch):
 
 
 def test_unavailable_readability_uses_cached_link_preserving_fallback(monkeypatch):
-    from deerflow.utils import readability
+    from sinopharm.utils import readability
 
     probe_calls = 0
     extraction_modes: list[bool] = []
@@ -94,7 +94,7 @@ def test_unavailable_readability_uses_cached_link_preserving_fallback(monkeypatc
 
 
 def test_readability_probe_failure_is_cached(monkeypatch):
-    from deerflow.utils import readability
+    from sinopharm.utils import readability
 
     probe_calls = 0
     extraction_modes: list[bool] = []
@@ -119,7 +119,7 @@ def test_readability_probe_failure_is_cached(monkeypatch):
 
 
 def test_document_runtime_failure_retries_node_for_later_documents(monkeypatch):
-    from deerflow.utils import readability
+    from sinopharm.utils import readability
 
     probe_calls = 0
     node_attempts = 0
@@ -153,7 +153,7 @@ def test_document_runtime_failure_retries_node_for_later_documents(monkeypatch):
 
 
 def test_missing_node_during_extraction_disables_repeated_node_attempts(monkeypatch):
-    from deerflow.utils import readability
+    from sinopharm.utils import readability
 
     extraction_modes: list[bool] = []
 
@@ -172,7 +172,7 @@ def test_missing_node_during_extraction_disables_repeated_node_attempts(monkeypa
 
 
 def test_missing_probe_api_still_attempts_node_extraction(monkeypatch):
-    from deerflow.utils import readability
+    from sinopharm.utils import readability
 
     extraction_modes: list[bool] = []
 

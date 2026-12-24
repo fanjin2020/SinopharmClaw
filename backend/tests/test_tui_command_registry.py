@@ -2,8 +2,8 @@
 
 import pytest
 
-from deerflow.skills.slash import RESERVED_SLASH_SKILL_NAMES
-from deerflow.tui.command_registry import (
+from sinopharm.skills.slash import RESERVED_SLASH_SKILL_NAMES
+from sinopharm.tui.command_registry import (
     BUILTIN_COMMANDS,
     build_registry,
     filter_commands,

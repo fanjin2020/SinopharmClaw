@@ -30,24 +30,24 @@ from app.gateway.auth.models import User
 from app.gateway.auth_disabled import AUTH_SOURCE_SESSION
 from app.gateway.routers import scheduled_tasks, threads
 from app.scheduler.service import ScheduledTaskService
-from deerflow.config.paths import Paths
-from deerflow.persistence.base import Base
-from deerflow.persistence.channel_connections.model import ChannelConnectionRow
-from deerflow.persistence.notification_deliveries import NotificationDeliveryRepository, NotificationDeliveryRow
-from deerflow.persistence.postgres_schema import build_asyncpg_connect_args
-from deerflow.persistence.run.model import RunRow
-from deerflow.persistence.scheduled_task_events import ScheduledTaskEventRepository, ScheduledTaskEventRow
-from deerflow.persistence.scheduled_task_runs import ScheduledTaskRunRepository
-from deerflow.persistence.scheduled_task_runs.finalization import LIFECYCLE_REASONS, lifecycle_anchor, lifecycle_reason
-from deerflow.persistence.scheduled_task_runs.model import ScheduledTaskRunRow
-from deerflow.persistence.scheduled_tasks import ScheduledTaskRepository
-from deerflow.persistence.scheduled_tasks.model import ScheduledTaskRow
-from deerflow.persistence.thread_meta.model import ThreadMetaRow
-from deerflow.persistence.user.im_notifications import ImNotificationPreferenceRow
-from deerflow.persistence.user.model import UserPreferenceRow, UserRow
-from deerflow.runtime import RunStatus
-from deerflow.runtime.runs.manager import RunRecord
-from deerflow.runtime.runs.schemas import DisconnectMode
+from sinopharm.config.paths import Paths
+from sinopharm.persistence.base import Base
+from sinopharm.persistence.channel_connections.model import ChannelConnectionRow
+from sinopharm.persistence.notification_deliveries import NotificationDeliveryRepository, NotificationDeliveryRow
+from sinopharm.persistence.postgres_schema import build_asyncpg_connect_args
+from sinopharm.persistence.run.model import RunRow
+from sinopharm.persistence.scheduled_task_events import ScheduledTaskEventRepository, ScheduledTaskEventRow
+from sinopharm.persistence.scheduled_task_runs import ScheduledTaskRunRepository
+from sinopharm.persistence.scheduled_task_runs.finalization import LIFECYCLE_REASONS, lifecycle_anchor, lifecycle_reason
+from sinopharm.persistence.scheduled_task_runs.model import ScheduledTaskRunRow
+from sinopharm.persistence.scheduled_tasks import ScheduledTaskRepository
+from sinopharm.persistence.scheduled_tasks.model import ScheduledTaskRow
+from sinopharm.persistence.thread_meta.model import ThreadMetaRow
+from sinopharm.persistence.user.im_notifications import ImNotificationPreferenceRow
+from sinopharm.persistence.user.model import UserPreferenceRow, UserRow
+from sinopharm.runtime import RunStatus
+from sinopharm.runtime.runs.manager import RunRecord
+from sinopharm.runtime.runs.schemas import DisconnectMode
 
 NOW = datetime(2026, 10, 6, 8, tzinfo=UTC)
 _OWNER = User(id=UUID("6c1f3d0e-8a8f-4a35-9a51-0d2f5d1b7c11"), email="events@example.com", password_hash="unused", system_role="user")

@@ -32,7 +32,7 @@ Both values are frozen on first use: the process stores them in two module globa
 
 The cadence is frozen alongside the mode because it is not stored in the checkpoint: it is baked into each compiled graph's channel table when the graph is built. A process started with a different cadence would apply that cadence to the same threads, and since the cadence is deliberately not stamped into checkpoint metadata there is nothing at read time to detect the mismatch against. The same reasoning makes the mode a cross-process invariant: every process sharing one checkpoint database must use the same value.
 
-The freeze happens before graph compilation, on every path that builds a graph: the Gateway lifespan, the lead agent assembly, and `DeerFlowClient.__init__`. There is no hot reload for either value.
+The freeze happens before graph compilation, on every path that builds a graph: the Gateway lifespan, the lead agent assembly, and `SinopharmClient.__init__`. There is no hot reload for either value.
 
 ## What a fresh install gets
 
@@ -48,7 +48,7 @@ A missing `database:` section resolves to `sqlite` plus `full`, not to the in-me
 
 ## Confirming the switch took effect
 
-1. **In-process.** `frozen_checkpoint_channel_mode()` returns the frozen mode, or `None` before the process has frozen one; `frozen_checkpoint_snapshot_frequency()` is its cadence twin. Both live in `deerflow.runtime.checkpoint_mode`.
+1. **In-process.** `frozen_checkpoint_channel_mode()` returns the frozen mode, or `None` before the process has frozen one; `frozen_checkpoint_snapshot_frequency()` is its cadence twin. Both live in `sinopharm.runtime.checkpoint_mode`.
 2. **On the thread.** A checkpoint written by a delta-mode process carries the metadata marker `deerflow_checkpoint_channel_mode: "delta"`. Full mode removes that key, so absence means full — existing checkpoints need no migration.
 3. **On a mismatch.** If the process is still in `full` mode, opening a delta thread returns HTTP 409 with `Thread <thread_id>: Thread requires delta mode; materialize and convert its checkpoints before using full mode.` That is the fail-closed gate working, not an error to silence; see [Channel Modes](/docs/harness/checkpoints/modes).
 

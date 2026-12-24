@@ -39,7 +39,7 @@ uniformly across providers. Three things could not be expressed:
 ```yaml
 models:
   - name: glm-5.3-flash
-    use: deerflow.models.patched_deepseek:PatchedChatDeepSeek
+    use: sinopharm.models.patched_deepseek:PatchedChatDeepSeek
     model: glm-5.3-flash
     api_base: https://api.z.ai/api/paas/v4
     api_key: $ZAI_API_KEY
@@ -62,7 +62,7 @@ means the model exposes no effort control.
 
 ### Normalized contract
 
-`deerflow.models.reasoning.resolve_reasoning_contract(model_config)` returns a
+`sinopharm.models.reasoning.resolve_reasoning_contract(model_config)` returns a
 frozen `ReasoningContract`:
 
 | Field | Legacy derivation | Contract |
@@ -159,7 +159,7 @@ for every reader that has not migrated yet.
 
 ### API projection
 
-`GET /api/models` and `DeerFlowClient.list_models()` / `get_model()` keep the
+`GET /api/models` and `SinopharmClient.list_models()` / `get_model()` keep the
 legacy booleans and add a `reasoning` object for every model:
 
 ```json

@@ -97,9 +97,9 @@ def test_cluster_bounds_and_input_stability():
 def test_tables_in_migration_and_metadata(name):
     from importlib import import_module
 
-    from deerflow.persistence.evolution import TABLES
+    from sinopharm.persistence.evolution import TABLES
 
-    mod = import_module("deerflow.persistence.migrations.versions.0072_review")
+    mod = import_module("sinopharm.persistence.migrations.versions.0072_review")
     assert mod.down_revision == "0071_evolution"
     live = next(t for t in TABLES if t.name == name)
     db = sa.create_engine("sqlite://")
@@ -154,7 +154,7 @@ async def test_profile_snapshots_require_same_source_and_explicit_changes():
     from sqlalchemy.ext.asyncio import create_async_engine
 
     from app.gateway.applications.profile_policy import snapshots
-    from deerflow.persistence.evolution import profiles
+    from sinopharm.persistence.evolution import profiles
 
     engine = create_async_engine("sqlite+aiosqlite://")
     body = SimpleNamespace(table="staff")
@@ -190,7 +190,7 @@ async def test_model_profile_hints_require_current_large_full_non_sensitive_prof
     from sqlalchemy.ext.asyncio import create_async_engine
 
     from app.gateway.applications.profile_policy import model_hints, snapshots
-    from deerflow.persistence.evolution import profiles
+    from sinopharm.persistence.evolution import profiles
 
     field = {"type": "INTEGER", "numeric": True, "unit": ""}
     fields = {key: dict(field) for key in ("period", "segment", "reserved", "private", "old")}
@@ -220,7 +220,7 @@ async def test_published_terms_only_reuse_same_app_valid_compatible_dictionary()
     from sqlalchemy.ext.asyncio import create_async_engine
 
     from app.gateway.applications.learning_jobs import published_terms
-    from deerflow.persistence.applications import app_sources
+    from sinopharm.persistence.applications import app_sources
 
     table = {"fields": {"amount": {"type": "INTEGER"}, "time": {"type": "DATE"}}}
     cfg = {"connection": "postgresql"}

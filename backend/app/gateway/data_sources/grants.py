@@ -9,10 +9,10 @@ from sqlalchemy import delete, insert, select
 
 from app.gateway.data_sources.database import ORGANIZATION_UNITS, require_session_factory
 from app.gateway.organization.controls import advance, audit, revision
-from deerflow.persistence.organization.access import active_department, organization_user_grants
-from deerflow.persistence.organization.details import department_details
-from deerflow.persistence.organization.sql import lock_organization_writes
-from deerflow.persistence.user.model import UserRow
+from sinopharm.persistence.organization.access import active_department, organization_user_grants
+from sinopharm.persistence.organization.details import department_details
+from sinopharm.persistence.organization.sql import lock_organization_writes
+from sinopharm.persistence.user.model import UserRow
 
 
 class CompanyGrant(BaseModel):

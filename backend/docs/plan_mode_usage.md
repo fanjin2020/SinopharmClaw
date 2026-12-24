@@ -19,7 +19,7 @@ Plan mode is controlled via **runtime configuration** through the `is_plan_mode`
 
 ```python
 from langchain_core.runnables import RunnableConfig
-from deerflow.agents.lead_agent.agent import make_lead_agent
+from sinopharm.agents.lead_agent.agent import make_lead_agent
 
 # 通过运行时配置启用计划模式
 config = RunnableConfig(
@@ -72,7 +72,7 @@ The agent will skip using the todo list for:
 
 ```python
 from langchain_core.runnables import RunnableConfig
-from deerflow.agents.lead_agent.agent import make_lead_agent
+from sinopharm.agents.lead_agent.agent import make_lead_agent
 
 # 以计划模式 ENABLED 创建智能体
 config_with_plan_mode = RunnableConfig(
@@ -101,7 +101,7 @@ You can enable/disable plan mode dynamically for different conversations or task
 
 ```python
 from langchain_core.runnables import RunnableConfig
-from deerflow.agents.lead_agent.agent import make_lead_agent
+from sinopharm.agents.lead_agent.agent import make_lead_agent
 
 def create_agent_for_task(task_complexity: str):
     """Create agent with plan mode based on task complexity."""
@@ -154,7 +154,7 @@ make_lead_agent(config)
 ## Implementation Details
 
 ### Agent Module
-- **Location**: `packages/harness/deerflow/agents/lead_agent/agent.py`
+- **Location**: `packages/harness/sinopharm/agents/lead_agent/agent.py`
 - **Function**: `_create_todo_list_middleware(is_plan_mode: bool)` - Creates TodoListMiddleware if plan mode is enabled
 - **Function**: `build_middlewares(config: RunnableConfig)` - Builds middleware chain based on runtime config
 - **Function**: `make_lead_agent(config: RunnableConfig)` - Creates agent with appropriate middlewares
@@ -194,11 +194,11 @@ SinopharmClaw uses custom `system_prompt` and `tool_description` for the TodoLis
 - Comprehensive best practices section
 - Task completion requirements to prevent premature marking
 
-The custom prompts are defined in `_create_todo_list_middleware()` in `../packages/harness/deerflow/agents/lead_agent/agent.py:57`.
+The custom prompts are defined in `_create_todo_list_middleware()` in `../packages/harness/sinopharm/agents/lead_agent/agent.py:57`.
 
 ## Notes
 
-- TodoList middleware uses LangChain's built-in `TodoListMiddleware` with **custom DeerFlow-style prompts**
+- TodoList middleware uses LangChain's built-in `TodoListMiddleware` with **custom Sinopharm-style prompts**
 - Plan mode is **disabled by default** (`is_plan_mode=False`) to maintain backward compatibility
 - The middleware is positioned before `ClarificationMiddleware` to allow todo management during clarification flows
 - Custom prompts emphasize the same principles as SinopharmClaw's main system prompt (clarity, action-oriented, critical rules)

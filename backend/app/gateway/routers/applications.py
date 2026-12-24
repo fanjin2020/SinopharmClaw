@@ -12,7 +12,7 @@ from app.gateway.applications.contracts import Advice, Application, BrowseDataba
 from app.gateway.data_sources import database
 from app.gateway.routers.database_sources import require_database_source_admin
 from app.gateway.sensitive_input import SensitiveInputRoute
-from deerflow.persistence.applications import app_sources
+from sinopharm.persistence.applications import app_sources
 
 
 async def _private(response: Response):

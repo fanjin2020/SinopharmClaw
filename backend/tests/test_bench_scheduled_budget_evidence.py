@@ -9,8 +9,8 @@ from fastapi import BackgroundTasks
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
 from app.gateway.routers import threads
-from deerflow.runtime.checkpoint_state import CheckpointStateAccessor, build_state_mutation_graph
-from deerflow.runtime.goal import build_goal_state, write_thread_goal
+from sinopharm.runtime.checkpoint_state import CheckpointStateAccessor, build_state_mutation_graph
+from sinopharm.runtime.goal import build_goal_state, write_thread_goal
 from scripts.benchmark.scheduled_tasks.protocol import goal_history_evidence
 
 

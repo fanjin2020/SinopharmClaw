@@ -10,9 +10,9 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from support.postgres import asyncpg_test_url
 from support.run_schema import SNAPSHOT_TABLES
 
-from deerflow.persistence.run import RunRepository
-from deerflow.persistence.run.model import RunChangeClockRow, RunRow
-from deerflow.runtime.runs.store.memory import MemoryRunStore
+from sinopharm.persistence.run import RunRepository
+from sinopharm.persistence.run.model import RunChangeClockRow, RunRow
+from sinopharm.runtime.runs.store.memory import MemoryRunStore
 
 
 @pytest.fixture(params=["memory", "sqlite", "postgresql"])

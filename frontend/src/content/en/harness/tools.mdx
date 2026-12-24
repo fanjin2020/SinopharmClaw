@@ -98,13 +98,13 @@ These are configured in `config.yaml` under `tools:`:
 
 ```yaml
 tools:
-  - use: deerflow.sandbox.tools:ls_tool
-  - use: deerflow.sandbox.tools:read_file_tool
-  - use: deerflow.sandbox.tools:glob_tool
-  - use: deerflow.sandbox.tools:grep_tool
-  - use: deerflow.sandbox.tools:write_file_tool
-  - use: deerflow.sandbox.tools:str_replace_tool
-  - use: deerflow.sandbox.tools:bash_tool # 需要主机击打或容器沙箱
+  - use: sinopharm.sandbox.tools:ls_tool
+  - use: sinopharm.sandbox.tools:read_file_tool
+  - use: sinopharm.sandbox.tools:glob_tool
+  - use: sinopharm.sandbox.tools:grep_tool
+  - use: sinopharm.sandbox.tools:write_file_tool
+  - use: sinopharm.sandbox.tools:str_replace_tool
+  - use: sinopharm.sandbox.tools:bash_tool # 需要主机击打或容器沙箱
 ```
 
 ## Community tools
@@ -117,14 +117,14 @@ Community tools connect the agent to external services. They are configured in `
   <Tabs.Tab>
 ```yaml
 tools:
-  - use: deerflow.community.ddg_search.tools:web_search_tool
+  - use: sinopharm.community.ddg_search.tools:web_search_tool
 ```
 No API key required. Default configuration. Suitable for development and general use.
   </Tabs.Tab>
   <Tabs.Tab>
 ```yaml
 tools:
-  - use: deerflow.community.tavily.tools:web_search_tool
+  - use: sinopharm.community.tavily.tools:web_search_tool
     api_key: $TAVILY_API_KEY
 ```
 High-quality search with structured results. Requires a [Tavily](https://tavily.com) API key.
@@ -135,7 +135,7 @@ No extra dependency required.
   <Tabs.Tab>
 ```yaml
 tools:
-  - use: deerflow.community.brave.tools:web_search_tool
+  - use: sinopharm.community.brave.tools:web_search_tool
     api_key: $BRAVE_SEARCH_API_KEY
 ```
 Results from Brave's independent index via the official [Brave Search API](https://brave.com/search/api/). Requires an API key. `max_results` is capped at 20.
@@ -146,7 +146,7 @@ No extra dependency required.
   <Tabs.Tab>
 ```yaml
 tools:
-  - use: deerflow.community.serply.tools:web_search_tool
+  - use: sinopharm.community.serply.tools:web_search_tool
     api_key: $SERPLY_API_KEY
     # 垂直: 新闻 # 或学者。 默认为常规的 Google 搜索
 ```
@@ -158,7 +158,7 @@ No extra dependency required.
   <Tabs.Tab>
 ```yaml
 tools:
-  - use: deerflow.community.exa.tools:web_search_tool
+  - use: sinopharm.community.exa.tools:web_search_tool
     api_key: $EXA_API_KEY
 ```
 Semantic search with neural retrieval. Requires an [Exa](https://exa.ai) API key. Set `base_url` (or `EXA_BASE_URL`) to use an Exa-compatible endpoint.
@@ -169,7 +169,7 @@ No extra dependency required.
   <Tabs.Tab>
 ```yaml
 tools:
-  - use: deerflow.community.infoquest.tools:web_search_tool
+  - use: sinopharm.community.infoquest.tools:web_search_tool
     api_key: $INFOQUEST_API_KEY
 ```
 InfoQuest search integration.
@@ -177,7 +177,7 @@ InfoQuest search integration.
   <Tabs.Tab>
 ```yaml
 tools:
-  - use: deerflow.community.firecrawl.tools:web_search_tool
+  - use: sinopharm.community.firecrawl.tools:web_search_tool
     api_key: $FIRECRAWL_API_KEY
 ```
 Firecrawl-powered search and crawl. Requires a [Firecrawl](https://firecrawl.dev) API key.
@@ -188,20 +188,20 @@ No extra dependency required.
   <Tabs.Tab>
 ```yaml
 tools:
-  - use: deerflow.community.groundroute.tools:web_search_tool
+  - use: sinopharm.community.groundroute.tools:web_search_tool
     api_key: $GROUNDROUTE_API_KEY
 ```
 GroundRoute is a meta search layer: one API in front of six engines (Serper, Brave, Exa, Tavily, Firecrawl, Perplexity). Routes each query to the cheapest engine that clears a quality bar and fails over if one is down. Pricing is gain-share, you keep about half of any cache savings.
 
 Requires a [GroundRoute](https://groundroute.ai) API key. Also supports `web_fetch`.
 
-Install: `cd backend && uv add 'deerflow-harness[groundroute]'`
+Install: `cd backend && uv add 'sinopharm-harness[groundroute]'`
 
   </Tabs.Tab>
   <Tabs.Tab>
 ```yaml
 tools:
-  - use: deerflow.community.sofya.tools:web_search_tool
+  - use: sinopharm.community.sofya.tools:web_search_tool
     api_key: $SOFYA_API_KEY
 ```
 Results include the content of each page, not only a snippet. Requires a [Sofya](https://sofya.co) API key. `max_results` is capped at 20, and each result's content is capped at `contents_max_characters` (default 2000, set 0 for no cap). Also supports `web_fetch`.
@@ -209,7 +209,7 @@ Results include the content of each page, not only a snippet. Requires a [Sofya]
   <Tabs.Tab>
 ```yaml
 tools:
-  - use: deerflow.community.youcom.tools:web_search_tool
+  - use: sinopharm.community.youcom.tools:web_search_tool
     # api_key: $YDC_API_KEY #可选。省略使用无键自由级
 ```
 Results from You.com's own index, each carrying extracted page snippets rather than a
@@ -230,7 +230,7 @@ No extra dependency required.
   <Tabs.Tab>
 ```yaml
 tools:
-  - use: deerflow.community.jina_ai.tools:web_fetch_tool
+  - use: sinopharm.community.jina_ai.tools:web_fetch_tool
     api_key: $JINA_API_KEY # 可选。 匿名使用有费率限制
 ```
 Converts web pages to clean Markdown. Works without an API key at reduced rate
@@ -241,7 +241,7 @@ limits.
 tools:
   - name: web_fetch
     group: web
-    use: deerflow.community.browserless.tools:web_fetch_tool
+    use: sinopharm.community.browserless.tools:web_fetch_tool
     base_url: http://localhost:3032
     # 符号: $BROWSERLESS_TOKEN # 需要浏览器的云。 省略自主机( a $VAR, 未设置失败启动)
 ```
@@ -250,35 +250,35 @@ Renders JavaScript-heavy pages with headless Chrome, then extracts readable Mark
   <Tabs.Tab>
 ```yaml
 tools:
-  - use: deerflow.community.exa.tools:web_fetch_tool
+  - use: sinopharm.community.exa.tools:web_fetch_tool
     api_key: $EXA_API_KEY
 ```
   </Tabs.Tab>
   <Tabs.Tab>
 ```yaml
 tools:
-  - use: deerflow.community.infoquest.tools:web_fetch_tool
+  - use: sinopharm.community.infoquest.tools:web_fetch_tool
     api_key: $INFOQUEST_API_KEY
 ```
   </Tabs.Tab>
   <Tabs.Tab>
 ```yaml
 tools:
-  - use: deerflow.community.firecrawl.tools:web_fetch_tool
+  - use: sinopharm.community.firecrawl.tools:web_fetch_tool
     api_key: $FIRECRAWL_API_KEY
 ```
   </Tabs.Tab>
   <Tabs.Tab>
 ```yaml
 tools:
-  - use: deerflow.community.groundroute.tools:web_fetch_tool
+  - use: sinopharm.community.groundroute.tools:web_fetch_tool
     api_key: $GROUNDROUTE_API_KEY
 ```
   </Tabs.Tab>
   <Tabs.Tab>
 ```yaml
 tools:
-  - use: deerflow.community.sofya.tools:web_fetch_tool
+  - use: sinopharm.community.sofya.tools:web_fetch_tool
     api_key: $SOFYA_API_KEY
 ```
 Returns the page as markdown. Requires a [Sofya](https://sofya.co) API key.
@@ -286,7 +286,7 @@ Returns the page as markdown. Requires a [Sofya](https://sofya.co) API key.
   <Tabs.Tab>
 ```yaml
 tools:
-  - use: deerflow.community.unbrowse.tools:web_fetch_tool
+  - use: sinopharm.community.unbrowse.tools:web_fetch_tool
     api_key: $UNBROWSE_API_KEY
     # 渲染: 自动 # 自动 QQ 永远( 仅是平面 HTTP ) QQ 永远( 云浏览器)
 ```
@@ -300,7 +300,7 @@ Returns the page as markdown, fetching over plain HTTP when that is enough and r
 tools:
   - name: web_capture
     group: web
-    use: deerflow.community.browserless.tools:web_capture_tool
+    use: sinopharm.community.browserless.tools:web_capture_tool
     base_url: http://localhost:3032
     # 符号: $BROWSERLESS_TOKEN # 需要浏览器的云。 省略自主机( a $VAR, 未设置失败启动)
     output_format: png
@@ -323,14 +323,14 @@ set `allow_private_addresses: true` only when you intentionally target an intern
   <Tabs.Tab>
 ```yaml
 tools:
-  - use: deerflow.community.image_search.tools:image_search_tool
+  - use: sinopharm.community.image_search.tools:image_search_tool
 ```
 No API key required. Default configuration, good for development and general use.
   </Tabs.Tab>
   <Tabs.Tab>
 ```yaml
 tools:
-  - use: deerflow.community.infoquest.tools:image_search_tool
+  - use: sinopharm.community.infoquest.tools:image_search_tool
     api_key: $INFOQUEST_API_KEY
 ```
 Requires an InfoQuest API key.
@@ -338,7 +338,7 @@ Requires an InfoQuest API key.
   <Tabs.Tab>
 ```yaml
 tools:
-  - use: deerflow.community.serper.tools:image_search_tool
+  - use: sinopharm.community.serper.tools:image_search_tool
     api_key: $SERPER_API_KEY
 ```
 Google Images results via Serper. Requires a [Serper](https://serper.dev) API key. Reuses `SERPER_API_KEY` with the Serper `web_search` tool.
@@ -346,7 +346,7 @@ Google Images results via Serper. Requires a [Serper](https://serper.dev) API ke
   <Tabs.Tab>
 ```yaml
 tools:
-  - use: deerflow.community.brave.tools:image_search_tool
+  - use: sinopharm.community.brave.tools:image_search_tool
     api_key: $BRAVE_SEARCH_API_KEY
 ```
 Independent image results via Brave Image Search. Requires a [Brave Search API](https://brave.com/search/api/) key. Reuses `BRAVE_SEARCH_API_KEY` with the Brave `web_search` tool.

@@ -16,7 +16,7 @@ test("aboutMarkdown heading interpolates the app version", async () => {
   const { aboutMarkdown } =
     await import("@/components/workspace/settings/about-content");
   expect(aboutMarkdown).toContain("国药云智 9.9.9-test");
-  expect(aboutMarkdown).not.toMatch(/github\.com|DeerFlow/i);
+  expect(aboutMarkdown).not.toMatch(/github\.com|Sinopharm/i);
 });
 
 test("aboutMarkdown heading reflects the package version when env is unset", async () => {
@@ -25,5 +25,5 @@ test("aboutMarkdown heading reflects the package version when env is unset", asy
   const { aboutMarkdown } =
     await import("@/components/workspace/settings/about-content");
   expect(aboutMarkdown).toContain("国药云智 " + APP_VERSION);
-  expect(aboutMarkdown).not.toMatch(/github\.com|DeerFlow/i);
+  expect(aboutMarkdown).not.toMatch(/github\.com|Sinopharm/i);
 });

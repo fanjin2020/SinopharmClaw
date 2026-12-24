@@ -20,8 +20,8 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 
-import deerflow.persistence.models  # noqa: F401
-from deerflow.persistence.base import Base
+import sinopharm.persistence.models  # noqa: F401
+from sinopharm.persistence.base import Base
 
 
 @pytest.fixture(scope="module")
@@ -49,7 +49,7 @@ def test_autogen_builds_temp_db_at_head_without_data_dir(autogen_module, monkeyp
     import os  # noqa: PLC0415
     import tempfile  # noqa: PLC0415
 
-    workdir = tempfile.mkdtemp(prefix="deerflow-autogen-test-")
+    workdir = tempfile.mkdtemp(prefix="sinopharm-autogen-test-")
     monkeypatch.chdir(workdir)
     # Sanity:此目录没有 ``./data/`` ——所以
     # alembic.ini 默认 URL 如果使用，将失败。

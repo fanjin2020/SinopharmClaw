@@ -8,9 +8,9 @@ from sqlalchemy.exc import IntegrityError
 from app.gateway.organization.controls import audit
 from app.gateway.organization.importing import OrganizationImportError, company_record, department_record, validate_company_code
 from app.gateway.organization.schema import SOURCE_MODELS
-from deerflow.persistence.organization.catalog import OrganizationCatalogRepository, SourceValue
-from deerflow.persistence.organization.fields import SOURCE_FIELDS
-from deerflow.persistence.organization.model import OrganizationKind
+from sinopharm.persistence.organization.catalog import OrganizationCatalogRepository, SourceValue
+from sinopharm.persistence.organization.fields import SOURCE_FIELDS
+from sinopharm.persistence.organization.model import OrganizationKind
 
 
 class OrganizationChangeError(ValueError):

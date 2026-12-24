@@ -100,7 +100,7 @@ The production trailing-duration-leaf deletion has regressions against both **fu
 
 ## The one remaining patch
 
-One compatibility patch remains, and it is applied at import time of the module itself. The module lives at the package root so it can be imported from `deerflow.agents.thread_state` without pulling in the heavier `deerflow.runtime` package, and it is anchored there so every process that builds a SinopharmClaw graph — Gateway, workers, in-process LangGraph runtime, tests — runs with it in place.
+One compatibility patch remains, and it is applied at import time of the module itself. The module lives at the package root so it can be imported from `sinopharm.agents.thread_state` without pulling in the heavier `sinopharm.runtime` package, and it is anchored there so every process that builds a SinopharmClaw graph — Gateway, workers, in-process LangGraph runtime, tests — runs with it in place.
 
 | Aspect | Detail |
 | --- | --- |
@@ -192,7 +192,7 @@ One related route constraint is often mistaken for a benchmark limit: the histor
 
 ## TUI and embedded differences
 
-The `deerflow` console script is `deerflow.tui.cli:main`; `--print` and `--json` are headless variations of it, and the rest is a Textual TUI. Both use the embedded client, which differs from the Gateway in ways that matter for delta mode.
+The `sinopharm` console script is `sinopharm.tui.cli:main`; `--print` and `--json` are headless variations of it, and the rest is a Textual TUI. Both use the embedded client, which differs from the Gateway in ways that matter for delta mode.
 
 | Aspect | Gateway (async) | TUI / embedded (sync) |
 | --- | --- | --- |
@@ -200,7 +200,7 @@ The `deerflow` console script is `deerflow.tui.cli:main`; `--print` and `--json`
 | History cache backend | `memory` and `redis` | `memory` only |
 | Failed agent build | `full` mode degrades to raw checkpointer reads; `delta` re-raises | No degraded path at all |
 | Cross-mode mismatch | HTTP 409 on state and history routes; a run fails with an SSE `error` frame or an error run record | Raised in-process before the agent is built or the graph streams |
-| Freeze | Frozen at Gateway startup from the startup config snapshot | `DeerFlowClient.__init__` freezes mode and cadence from its own `AppConfig`, with the same restart-required semantics |
+| Freeze | Frozen at Gateway startup from the startup config snapshot | `SinopharmClient.__init__` freezes mode and cadence from its own `AppConfig`, with the same restart-required semantics |
 
 Three consequences are worth stating plainly:
 
@@ -208,7 +208,7 @@ Three consequences are worth stating plainly:
 - **There is no degraded read path.** Delta materialization needs the graph's channel table, and the TUI has no equivalent to the Gateway's raw-checkpoint fallback.
 - **A mismatch is a reported error on every surface.** The embedded client raises `CheckpointModeMismatchError` in-process — no HTTP status, no run record, no SSE frame. The CLI's headless runners catch it: `--print` prints a concise `Error: ...` line on stderr and exits non-zero, and `--json` appends a terminal `{"type": "error"}` record to the NDJSON stream (diagnostics stay on stderr) and exits non-zero. The Textual TUI's `stream_actions()` helper catches the same exception and emits `AssistantError` plus `RunEnded`, so an interactive user sees the failure in the UI.
 
-Third-party embedders hit a related guard: `create_deerflow_agent` with `checkpoint_channel_mode="delta"` **and** a checkpointer is rejected with `ValueError`, because graphs built there bypass checkpoint-mode marker injection and the fail-closed compatibility gate, so a mixed-mode store would silently corrupt thread state. Delta without a checkpointer is ephemeral and allowed; persisted delta graphs must go through the guarded application paths (`make_lead_agent` or `DeerFlowClient`).
+Third-party embedders hit a related guard: `create_sinopharm_agent` with `checkpoint_channel_mode="delta"` **and** a checkpointer is rejected with `ValueError`, because graphs built there bypass checkpoint-mode marker injection and the fail-closed compatibility gate, so a mixed-mode store would silently corrupt thread state. Delta without a checkpointer is ephemeral and allowed; persisted delta graphs must go through the guarded application paths (`make_lead_agent` or `SinopharmClient`).
 
 ## See also
 

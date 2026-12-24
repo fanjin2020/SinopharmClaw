@@ -10,8 +10,8 @@ import test_semantic_analysis as business
 
 from app.gateway.applications import learning, runtime, service
 from app.gateway.applications.contracts import Advice, Inspection, Knowledge, Source, Trial
-from deerflow.persistence.organization.business import user_business_roles
-from deerflow.persistence.organization.payroll import payroll_records, simulate_salary
+from sinopharm.persistence.organization.business import user_business_roles
+from sinopharm.persistence.organization.payroll import payroll_records, simulate_salary
 
 hr_data = fixtures.hr_data
 
@@ -62,7 +62,7 @@ async def test_hr_employee_snapshots_bonus_and_salary_permissions(hr_data):
     sid = (await service.save_source(aid, Source(name="薪资统计", kind="database", connection="system-hr")))["id"]
     async with sf.begin() as db:
         await db.execute(user_business_roles.insert().values(user_id=admin, role_id="payroll"))
-        from deerflow.persistence.organization.personnel import personnel_records
+        from sinopharm.persistence.organization.personnel import personnel_records
 
         history = dict((await db.execute(sa.select(personnel_records).where(personnel_records.c.psncode == "A"))).mappings().one())
         rid = history.pop("record_id")
@@ -116,7 +116,7 @@ async def test_hr_employee_snapshots_bonus_and_salary_permissions(hr_data):
     from sqlalchemy.dialects import postgresql
 
     from app.gateway.applications import analysis, metric_read, metrics, periods
-    from deerflow.tools.hr_database import HRDatabaseQuery, MetricRequest
+    from sinopharm.tools.hr_database import HRDatabaseQuery, MetricRequest
 
     async def ask(month, name, who=admin, **options):
         return await metric_read.read(who, aid, MetricRequest(metrics=[name], period_start=month, period_end=month, **options))

@@ -10,7 +10,7 @@ import { Callout } from "nextra/components";
 
 <Callout type="info" emoji="🧩">
   扩展包是 SinopharmClaw 在 Gateway 启动时导入的普通 Python 包。它只依赖公开的
-  `deerflow-extension-api` 契约，因此构建、测试和发布都不需要导入 SinopharmClaw 本身。
+  `sinopharm-extension-api` 契约，因此构建、测试和发布都不需要导入 SinopharmClaw 本身。
 </Callout>
 
 工具、MCP 服务器和技能给模型增加可调用的能力；扩展包给**宿主**增加行为：观察每一次模型调用和工具调用，在运行开始和结束时做出响应，在 Gateway 旁运行后台服务，并提供自己的 HTTP 路由。审计日志、成本核算、治理看板这类集成，扩展包是不 fork SinopharmClaw 就能交付的受支持方式。
@@ -22,7 +22,7 @@ import { Callout } from "nextra/components";
 | 扩展作者           | 本页、[快速上手](/docs/harness/extensions/quick-start)、[运行时模型](/docs/harness/extensions/runtime)，然后按下文每种贡献类型阅读对应章节 |
 | 运维人员           | [运维扩展](/docs/harness/extensions/operations)、[故障排查](/docs/harness/extensions/troubleshooting)、[信任模型](#信任模型)                |
 | 查某个名称         | [参考](/docs/harness/extensions/reference)                                                                              |
-| SinopharmClaw 贡献者    | `backend/packages/harness/deerflow/extensions/AGENTS.md`，其中记录了宿主侧的设计决策                  |
+| SinopharmClaw 贡献者    | `backend/packages/harness/sinopharm/extensions/AGENTS.md`，其中记录了宿主侧的设计决策                  |
 
 ## 该不该做成扩展包？
 
@@ -61,7 +61,7 @@ import { Callout } from "nextra/components";
 ```yaml
 plugins:
   - name: hello
-    package: deerflow-extension-hello
+    package: sinopharm-extension-hello
     use: deerflow_extension_hello:install
     enabled: true
     required: false
@@ -100,13 +100,13 @@ plugins:
 
 ## 版本
 
-契约包独立于 SinopharmClaw 进行版本管理，宿主通过 `deerflow_extension_api.API_VERSION` 暴露其版本。本手册覆盖 `deerflow-extension-api` **0.2.4**。
+契约包独立于 SinopharmClaw 进行版本管理，宿主通过 `sinopharm_extension_api.API_VERSION` 暴露其版本。本手册覆盖 `sinopharm-extension-api` **0.2.4**。
 
 - 1.0 之前，minor 版本可以有不兼容变更，patch 版本只做增量。1.0 之后，不兼容变更会升 major。
 - 每个 Protocol 方法都有默认实现，每个可选的 dataclass 字段都有默认值，所以增量发布不会破坏已经发布的扩展。
 - 用 `@extension(api="0.2.0")` 装饰 `install`，声明你编写时所用的版本。除非宿主是相同的 `0.minor` 且不低于声明的 patch，否则 Gateway 会拒绝该扩展，并给出可操作的提示。请声明你用到的功能所需的最低版本。
 
-同时在包元数据里声明对应的范围，例如 `deerflow-extension-api>=0.2,<0.3`。
+同时在包元数据里声明对应的范围，例如 `sinopharm-extension-api>=0.2,<0.3`。
 
 ## 术语
 

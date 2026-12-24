@@ -5,7 +5,7 @@ from copy import deepcopy
 import sqlalchemy as sa
 
 from app.gateway.organization.result_scope import digest
-from deerflow.persistence.evolution import concepts, edges
+from sinopharm.persistence.evolution import concepts, edges
 
 from .metrics import Graph, terms
 

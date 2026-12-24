@@ -9,8 +9,8 @@ import sqlalchemy as sa
 from app.enterprise.router_v3.validation import behavioral_signal
 from app.gateway.data_sources import database
 from app.gateway.organization.result_scope import digest
-from deerflow.persistence.governance import as_utc, now
-from deerflow.persistence.intelligence_router import behaviors, choice_cards, traces
+from sinopharm.persistence.governance import as_utc, now
+from sinopharm.persistence.intelligence_router import behaviors, choice_cards, traces
 
 from . import manager
 

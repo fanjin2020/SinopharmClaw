@@ -3,8 +3,8 @@
 import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from deerflow.config.extensions_config import ExtensionsConfig
-from deerflow.mcp.tools import get_mcp_tools
+from sinopharm.config.extensions_config import ExtensionsConfig
+from sinopharm.mcp.tools import get_mcp_tools
 
 
 def _make_patches(*, interceptor_paths=None):
@@ -33,20 +33,20 @@ def _make_patches(*, interceptor_paths=None):
             return_value=mock_client,
         ),
         "from_file": patch(
-            "deerflow.config.extensions_config.ExtensionsConfig.from_file",
+            "sinopharm.config.extensions_config.ExtensionsConfig.from_file",
             return_value=extensions_config,
         ),
         "build_servers": patch(
-            "deerflow.mcp.tools.build_servers_config",
+            "sinopharm.mcp.tools.build_servers_config",
             return_value={"test-server": {}},
         ),
         "oauth_headers": patch(
-            "deerflow.mcp.tools.get_initial_oauth_headers",
+            "sinopharm.mcp.tools.get_initial_oauth_headers",
             new_callable=AsyncMock,
             return_value={},
         ),
         "oauth_interceptor": patch(
-            "deerflow.mcp.tools.build_oauth_tool_interceptor",
+            "sinopharm.mcp.tools.build_oauth_tool_interceptor",
             return_value=None,
         ),
     }
@@ -75,7 +75,7 @@ def test_custom_interceptor_loaded_and_appended():
         p["build_servers"],
         p["oauth_headers"],
         p["oauth_interceptor"],
-        patch("deerflow.mcp.tools.resolve_variable", return_value=fake_builder),
+        patch("sinopharm.mcp.tools.resolve_variable", return_value=fake_builder),
     ):
         asyncio.run(get_mcp_tools())
 
@@ -106,7 +106,7 @@ def test_multiple_custom_interceptors():
         p["build_servers"],
         p["oauth_headers"],
         p["oauth_interceptor"],
-        patch("deerflow.mcp.tools.resolve_variable", side_effect=lambda path: builders[path]),
+        patch("sinopharm.mcp.tools.resolve_variable", side_effect=lambda path: builders[path]),
     ):
         asyncio.run(get_mcp_tools())
 
@@ -126,7 +126,7 @@ def test_custom_interceptor_builder_returning_none_is_skipped():
         p["build_servers"],
         p["oauth_headers"],
         p["oauth_interceptor"],
-        patch("deerflow.mcp.tools.resolve_variable", return_value=lambda: None),
+        patch("sinopharm.mcp.tools.resolve_variable", return_value=lambda: None),
     ):
         asyncio.run(get_mcp_tools())
 
@@ -143,8 +143,8 @@ def test_custom_interceptor_resolve_error_logs_warning_and_continues():
         p["build_servers"],
         p["oauth_headers"],
         p["oauth_interceptor"],
-        patch("deerflow.mcp.tools.resolve_variable", side_effect=ImportError("no such module")),
-        patch("deerflow.mcp.tools.logger.warning") as mock_warn,
+        patch("sinopharm.mcp.tools.resolve_variable", side_effect=ImportError("no such module")),
+        patch("sinopharm.mcp.tools.logger.warning") as mock_warn,
     ):
         tools = asyncio.run(get_mcp_tools())
 
@@ -167,8 +167,8 @@ def test_custom_interceptor_builder_exception_logs_warning_and_continues():
         p["build_servers"],
         p["oauth_headers"],
         p["oauth_interceptor"],
-        patch("deerflow.mcp.tools.resolve_variable", return_value=exploding_builder),
-        patch("deerflow.mcp.tools.logger.warning") as mock_warn,
+        patch("sinopharm.mcp.tools.resolve_variable", return_value=exploding_builder),
+        patch("sinopharm.mcp.tools.logger.warning") as mock_warn,
     ):
         tools = asyncio.run(get_mcp_tools())
 
@@ -209,8 +209,8 @@ def test_custom_interceptor_coexists_with_oauth_interceptor():
         p["from_file"],
         p["build_servers"],
         p["oauth_headers"],
-        patch("deerflow.mcp.tools.build_oauth_tool_interceptor", return_value=oauth_fn),
-        patch("deerflow.mcp.tools.resolve_variable", return_value=lambda: custom_fn),
+        patch("sinopharm.mcp.tools.build_oauth_tool_interceptor", return_value=oauth_fn),
+        patch("sinopharm.mcp.tools.resolve_variable", return_value=lambda: custom_fn),
     ):
         asyncio.run(get_mcp_tools())
 
@@ -234,7 +234,7 @@ def test_mcp_interceptors_single_string_is_normalized():
         p["build_servers"],
         p["oauth_headers"],
         p["oauth_interceptor"],
-        patch("deerflow.mcp.tools.resolve_variable", return_value=lambda: fake_interceptor),
+        patch("sinopharm.mcp.tools.resolve_variable", return_value=lambda: fake_interceptor),
     ):
         asyncio.run(get_mcp_tools())
 
@@ -251,7 +251,7 @@ def test_mcp_interceptors_invalid_type_logs_warning():
         p["build_servers"],
         p["oauth_headers"],
         p["oauth_interceptor"],
-        patch("deerflow.mcp.tools.logger.warning") as mock_warn,
+        patch("sinopharm.mcp.tools.logger.warning") as mock_warn,
     ):
         asyncio.run(get_mcp_tools())
 
@@ -270,8 +270,8 @@ def test_custom_interceptor_non_callable_return_logs_warning():
         p["build_servers"],
         p["oauth_headers"],
         p["oauth_interceptor"],
-        patch("deerflow.mcp.tools.resolve_variable", return_value=lambda: "not_a_callable"),
-        patch("deerflow.mcp.tools.logger.warning") as mock_warn,
+        patch("sinopharm.mcp.tools.resolve_variable", return_value=lambda: "not_a_callable"),
+        patch("sinopharm.mcp.tools.logger.warning") as mock_warn,
     ):
         asyncio.run(get_mcp_tools())
 
@@ -315,11 +315,11 @@ def test_custom_interceptor_builder_runs_once_per_enabled_server():
         return client
 
     with (
-        patch("deerflow.config.extensions_config.ExtensionsConfig.from_file", return_value=config),
+        patch("sinopharm.config.extensions_config.ExtensionsConfig.from_file", return_value=config),
         patch("langchain_mcp_adapters.client.MultiServerMCPClient", side_effect=make_client),
-        patch("deerflow.mcp.tools.get_initial_oauth_headers", new_callable=AsyncMock, return_value={}),
-        patch("deerflow.mcp.tools.build_oauth_tool_interceptor", return_value=None),
-        patch("deerflow.mcp.tools.resolve_variable", return_value=fake_builder),
+        patch("sinopharm.mcp.tools.get_initial_oauth_headers", new_callable=AsyncMock, return_value={}),
+        patch("sinopharm.mcp.tools.build_oauth_tool_interceptor", return_value=None),
+        patch("sinopharm.mcp.tools.resolve_variable", return_value=fake_builder),
     ):
         asyncio.run(get_mcp_tools())
 

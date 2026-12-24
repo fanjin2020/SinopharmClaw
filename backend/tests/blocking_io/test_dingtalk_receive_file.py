@@ -62,7 +62,7 @@ class _BlockingRemoteProvider:
 async def test_receive_file_persist_does_not_block_event_loop(tmp_path, monkeypatch) -> None:
     from app.channels.dingtalk import DingTalkChannel
     from app.channels.message_bus import MessageBus
-    from deerflow.config.paths import Paths
+    from sinopharm.config.paths import Paths
 
     paths = await asyncio.to_thread(Paths, str(tmp_path))
     monkeypatch.setattr("app.channels.dingtalk.get_paths", lambda: paths)
@@ -94,8 +94,8 @@ async def test_receive_file_persist_does_not_block_event_loop(tmp_path, monkeypa
 async def test_cancelled_receive_file_holds_sandbox_lease_until_remote_sync_finishes(tmp_path, monkeypatch) -> None:
     from app.channels.dingtalk import DingTalkChannel
     from app.channels.message_bus import MessageBus
-    from deerflow.config.paths import Paths
-    from deerflow.sandbox.lease import discard_sandbox_lease_manager, get_sandbox_lease_manager
+    from sinopharm.config.paths import Paths
+    from sinopharm.sandbox.lease import discard_sandbox_lease_manager, get_sandbox_lease_manager
 
     paths = await asyncio.to_thread(Paths, str(tmp_path))
     provider = _BlockingRemoteProvider()

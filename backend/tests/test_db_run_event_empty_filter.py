@@ -2,10 +2,10 @@
 
 import pytest
 
-from deerflow.persistence.engine import close_engine, get_session_factory, init_engine
-from deerflow.runtime.events.store.db import DbRunEventStore
-from deerflow.runtime.events.store.jsonl import JsonlRunEventStore
-from deerflow.runtime.events.store.memory import MemoryRunEventStore
+from sinopharm.persistence.engine import close_engine, get_session_factory, init_engine
+from sinopharm.runtime.events.store.db import DbRunEventStore
+from sinopharm.runtime.events.store.jsonl import JsonlRunEventStore
+from sinopharm.runtime.events.store.memory import MemoryRunEventStore
 
 
 @pytest.mark.anyio

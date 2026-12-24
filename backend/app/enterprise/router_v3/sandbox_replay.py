@@ -2,7 +2,7 @@
 
 import sqlalchemy as sa
 
-from deerflow.persistence.intelligence_router import dpo_pairs, samples, traces
+from sinopharm.persistence.intelligence_router import dpo_pairs, samples, traces
 
 from .anchor_memory import approved, safe
 from .schemas import Plan, Step, validate
@@ -68,8 +68,8 @@ async def evolve(agents, *, allow_cases=True, refresh=None):
     from app.gateway.applications.runtime import check_skill_access
     from app.gateway.data_sources import database
     from app.gateway.organization.controls import audit, operator
-    from deerflow.persistence.intelligence import cases
-    from deerflow.persistence.intelligence_router import anchors
+    from sinopharm.persistence.intelligence import cases
+    from sinopharm.persistence.intelligence_router import anchors
 
     from .schemas import targets
 

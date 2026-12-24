@@ -81,7 +81,7 @@ export const builtinSkillPresentation: Readonly<
       "根据汇总数据选择柱状图、折线图或饼图，核对标签、数值和单位后呈现结果。",
     icon: ChartNoAxesCombinedIcon,
   },
-  "claude-to-deerflow": {
+  "claude-to-sinopharm": {
     title: "平台接口协作",
     description:
       "通过 SinopharmClaw 的 HTTP 接口处理会话、提交任务并查看执行结果。",

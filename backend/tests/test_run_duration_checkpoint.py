@@ -8,14 +8,14 @@ from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.checkpoint.base import empty_checkpoint, uuid6
 from langgraph.checkpoint.memory import InMemorySaver
 
-import deerflow.runtime.runs.worker as worker
-from deerflow.runtime import ConflictError, ThreadOperationKind
-from deerflow.runtime.events.store.memory import MemoryRunEventStore
-from deerflow.runtime.goal import goal_thread_lock
-from deerflow.runtime.runs.manager import RunManager, RunStartOutcome
-from deerflow.runtime.runs.schemas import RunStatus
-from deerflow.runtime.runs.store.memory import MemoryRunStore
-from deerflow.runtime.runs.worker import RunContext, _persist_run_duration, run_agent
+import sinopharm.runtime.runs.worker as worker
+from sinopharm.runtime import ConflictError, ThreadOperationKind
+from sinopharm.runtime.events.store.memory import MemoryRunEventStore
+from sinopharm.runtime.goal import goal_thread_lock
+from sinopharm.runtime.runs.manager import RunManager, RunStartOutcome
+from sinopharm.runtime.runs.schemas import RunStatus
+from sinopharm.runtime.runs.store.memory import MemoryRunStore
+from sinopharm.runtime.runs.worker import RunContext, _persist_run_duration, run_agent
 
 
 class _YieldingSaver(InMemorySaver):

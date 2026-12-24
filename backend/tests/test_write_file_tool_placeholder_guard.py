@@ -19,9 +19,9 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from deerflow.sandbox import tools as tools_module
-from deerflow.sandbox.tools import write_file_tool
-from deerflow.tools.types import Runtime
+from sinopharm.sandbox import tools as tools_module
+from sinopharm.sandbox.tools import write_file_tool
+from sinopharm.tools.types import Runtime
 
 # 拼出而不是导入， 拒绝测试基于正确的理由( 没有守
 # 护) 失败， 而不是错误地输入缺失的导入。 最后一个
@@ -197,8 +197,8 @@ def test_literal_matches_the_constant_the_middleware_renders():
     the right reason; this pins it to the shared constant the middleware uses to
     render the placeholder, so the two cannot drift.
     """
-    from deerflow.agents.middlewares.tool_output_budget_middleware import _ELIDED_WRITE_CONTENT_TEMPLATE
-    from deerflow.constants import WRITE_ELISION_PLACEHOLDER_TEMPLATE
+    from sinopharm.agents.middlewares.tool_output_budget_middleware import _ELIDED_WRITE_CONTENT_TEMPLATE
+    from sinopharm.constants import WRITE_ELISION_PLACEHOLDER_TEMPLATE
 
     assert PLACEHOLDER == WRITE_ELISION_PLACEHOLDER_TEMPLATE
     assert _ELIDED_WRITE_CONTENT_TEMPLATE == WRITE_ELISION_PLACEHOLDER_TEMPLATE

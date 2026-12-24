@@ -9,10 +9,10 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import MessagesState, StateGraph
 from test_terminal_store_contract import store as store
 
-from deerflow.config.run_ownership_config import RunOwnershipConfig
-from deerflow.runtime import RunManager, RunStatus
-from deerflow.runtime.events.store.memory import MemoryRunEventStore
-from deerflow.runtime.runs.worker import RunContext, run_agent
+from sinopharm.config.run_ownership_config import RunOwnershipConfig
+from sinopharm.runtime import RunManager, RunStatus
+from sinopharm.runtime.events.store.memory import MemoryRunEventStore
+from sinopharm.runtime.runs.worker import RunContext, run_agent
 
 
 @pytest.fixture
@@ -142,9 +142,11 @@ async def test_real_worker_atomic_replacement_retains_finalization_authority(sto
                 assert not record.ownership_lost
                 assert record.rollback_finalization_pending
             await manager._renew_leases()
-            elapsed = asyncio.Event()
-            asyncio.get_running_loop().call_later(max(0, (deadline - datetime.now(UTC)).total_seconds()) + 0.03, elapsed.set)
-            await elapsed.wait()
+            # Event-loop timers use monotonic time; the persisted lease uses UTC.
+            # Recheck UTC after a clock adjustment, with a bounded wait.
+            async with asyncio.timeout(9):
+                while (remaining := (deadline - datetime.now(UTC)).total_seconds()) >= 0:
+                    await asyncio.sleep(remaining + 0.03)
             row = await store.get(record.run_id, user_id="review")
             assert datetime.now(UTC) > deadline
             assert datetime.fromisoformat(row["lease_expires_at"]) > datetime.now(UTC)

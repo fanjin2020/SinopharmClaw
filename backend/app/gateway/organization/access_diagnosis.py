@@ -11,17 +11,17 @@ from app.gateway.organization.controls import audit
 from app.gateway.organization.result_scope import digest
 from app.gateway.skill_studio import assets, release
 from app.gateway.skill_studio.contracts import Blueprint, Trial
-from deerflow.persistence.agents.grants import AgentGrantStore
-from deerflow.persistence.agents.model import AgentRow
-from deerflow.persistence.applications import app_agents, app_sources, applications, member_apps
-from deerflow.persistence.intelligence import joint_rules
-from deerflow.persistence.organization.access import department_ids
-from deerflow.persistence.organization.business import business_roles, employee_accounts
-from deerflow.persistence.organization.employment import employment_ok
-from deerflow.persistence.organization.model import OrganizationUnitRow as Unit
-from deerflow.persistence.studio import bindings, reviews, versions
-from deerflow.persistence.user.model import UserRow
-from deerflow.tools.hr_database import MetricRequest
+from sinopharm.persistence.agents.grants import AgentGrantStore
+from sinopharm.persistence.agents.model import AgentRow
+from sinopharm.persistence.applications import app_agents, app_sources, applications, member_apps
+from sinopharm.persistence.intelligence import joint_rules
+from sinopharm.persistence.organization.access import department_ids
+from sinopharm.persistence.organization.business import business_roles, employee_accounts
+from sinopharm.persistence.organization.employment import employment_ok
+from sinopharm.persistence.organization.model import OrganizationUnitRow as Unit
+from sinopharm.persistence.studio import bindings, reviews, versions
+from sinopharm.persistence.user.model import UserRow
+from sinopharm.tools.hr_database import MetricRequest
 
 
 class CheckTarget(BaseModel):
@@ -142,7 +142,7 @@ async def check(db, uid, body, output):
         return "agent_wrong_application"
     if agent.user_id != uid and not await db.scalar(AgentGrantStore._for_recipient(sa.select(AgentRow.id), uid).where(AgentRow.id == body.agent)):
         return "agent_denied"
-    from deerflow.persistence.agents.base import parse_agent_config
+    from sinopharm.persistence.agents.base import parse_agent_config
 
     try:
         capabilities = parse_agent_config(agent.config or {}, agent.name).database_capabilities

@@ -8,12 +8,12 @@ import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 from langgraph.types import Command
 
-from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
-from deerflow.agents.middlewares.tool_output_budget_middleware import ToolOutputBudgetMiddleware
-from deerflow.config.app_config import AppConfig
-from deerflow.config.sandbox_config import SandboxConfig
-from deerflow.config.tool_output_config import ToolOutputConfig
-from deerflow.sandbox.read_file_contract import READ_FILE_NO_CONTENT_RESULTS
+from sinopharm.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
+from sinopharm.agents.middlewares.tool_output_budget_middleware import ToolOutputBudgetMiddleware
+from sinopharm.config.app_config import AppConfig
+from sinopharm.config.sandbox_config import SandboxConfig
+from sinopharm.config.tool_output_config import ToolOutputConfig
+from sinopharm.sandbox.read_file_contract import READ_FILE_NO_CONTENT_RESULTS
 
 
 def read_result(content, *, path="/mnt/skills/custom/report/SKILL.md", status="success", args=None, asynchronous=False):

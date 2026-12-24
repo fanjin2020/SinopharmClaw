@@ -14,15 +14,15 @@ import { Callout } from "nextra/components";
 
 SinopharmClaw Harness 不仅仅是一个独立应用程序——它是一个可以导入并在你自己的后端、API 服务器、自动化系统或多 Agent 协调器中使用的 Python 库。
 
-## 嵌入 DeerFlowClient
+## 嵌入 SinopharmClient
 
-主要集成点是 `DeerFlowClient`。它封装了 LangGraph 运行时，并提供一个简洁的 API，用于在任何 Python 应用中发送消息和流式传输响应。
+主要集成点是 `SinopharmClient`。它封装了 LangGraph 运行时，并提供一个简洁的 API，用于在任何 Python 应用中发送消息和流式传输响应。
 
 ```python
-from deerflow.client import DeerFlowClient
+from sinopharm.client import SinopharmClient
 
 # 客户端在构造时加载配置（读取 config.yaml 或 DEER_FLOW_CONFIG_PATH）
-client = DeerFlowClient()
+client = SinopharmClient()
 ```
 
 客户端是线程安全的，设计为实例化一次并在请求之间复用。
@@ -88,7 +88,7 @@ client.chat(message="后续问题", thread_id=existing_thread_id)
 ```python
 # agents/research-assistant/config.yaml 必须存在并包含技能和工具配置
 
-research_client = DeerFlowClient(agent_name="research-assistant")
+research_client = SinopharmClient(agent_name="research-assistant")
 
 result = research_client.chat(
     message=user_message,
@@ -108,20 +108,20 @@ app = FastAPI()
 
 # 挂载 SinopharmClaw Gateway
 from app.gateway.app import app as gateway_app
-app.mount("/deerflow", gateway_app)
+app.mount("/sinopharm", gateway_app)
 ```
 
-或者在你自己的 FastAPI 路由中直接使用 `DeerFlowClient` 进行流式传输：
+或者在你自己的 FastAPI 路由中直接使用 `SinopharmClient` 进行流式传输：
 
 ```python
 import json
 
 from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
-from deerflow.client import DeerFlowClient
+from sinopharm.client import SinopharmClient
 
 app = FastAPI()
-client = DeerFlowClient()
+client = SinopharmClient()
 
 @app.post("/chat/{thread_id}")
 async def chat(thread_id: str, body: dict):
@@ -139,10 +139,10 @@ async def chat(thread_id: str, body: dict):
 
 ```python
 import os
-os.environ["DEER_FLOW_CONFIG_PATH"] = "/path/to/my-deerflow-config.yaml"
+os.environ["DEER_FLOW_CONFIG_PATH"] = "/path/to/my-sinopharm-config.yaml"
 
-from deerflow.client import DeerFlowClient
-client = DeerFlowClient()
+from sinopharm.client import SinopharmClient
+client = SinopharmClient()
 ```
 
 在创建客户端前设置 `DEER_FLOW_CONFIG_PATH`，并在后续调用期间保留该设置，因为客户端运行时会再次解析配置路径。

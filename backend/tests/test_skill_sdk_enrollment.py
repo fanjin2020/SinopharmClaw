@@ -9,11 +9,11 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from deerflow.config.paths import Paths
-from deerflow.persistence.base import Base
-from deerflow.persistence.user.model import UserRow
-from deerflow.skills.mutations.assets import capture_package
-from deerflow.skills.mutations.repository import SkillMutationRepository
+from sinopharm.config.paths import Paths
+from sinopharm.persistence.base import Base
+from sinopharm.persistence.user.model import UserRow
+from sinopharm.skills.mutations.assets import capture_package
+from sinopharm.skills.mutations.repository import SkillMutationRepository
 
 CONTENT = "---\nname: example\ndescription: SDK enrollment regression\n---\nOriginal body.\n"
 
@@ -32,7 +32,7 @@ def sdk_home(tmp_path):
         json.dumps(
             {
                 "models": [{"name": "test", "use": "langchain_openai:ChatOpenAI", "model": "test", "api_key": "test"}],
-                "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+                "sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"},
                 "skills": {"path": str(tmp_path / "skills")},
                 "database": {"backend": "sqlite", "sqlite_dir": str(tmp_path)},
                 "plugins": [],
@@ -60,14 +60,14 @@ def run_sdk(fixture, action, *, owner="owner"):
     source = """
 import json, sys
 from types import SimpleNamespace
-from deerflow.client import DeerFlowClient
-from deerflow.runtime.user_context import set_current_user
-from deerflow.skills.mutations import guard
-from deerflow.skills.storage import get_or_new_user_skill_storage
-from deerflow_extension_api import HostCapabilityError
+from sinopharm.client import SinopharmClient
+from sinopharm.runtime.user_context import set_current_user
+from sinopharm.skills.mutations import guard
+from sinopharm.skills.storage import get_or_new_user_skill_storage
+from sinopharm_extension_api import HostCapabilityError
 assert guard._runtime is None
 set_current_user(SimpleNamespace(id=sys.argv[2]))
-client = DeerFlowClient(config_path=sys.argv[1])
+client = SinopharmClient(config_path=sys.argv[1])
 storage = get_or_new_user_skill_storage(sys.argv[2], app_config=client._app_config)
 try:
     exec(sys.argv[3])

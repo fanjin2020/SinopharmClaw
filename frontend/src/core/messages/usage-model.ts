@@ -75,7 +75,7 @@ interface TokenUsageAttribution {
 }
 
 // 精准 write_todos 标签出自后端归属请求数据。
-// 前端回退故意保持通式，这样我们就不会重复后端/包/harness/deerflow/
+// 前端回退故意保持通式，这样我们就不会重复后端/包/harness/sinopharm/
 // 代理/中相器/ token_usage_middleware.py
 //* _build_todo_actions并冒着两个分流算法相去不远的风险。
 

@@ -98,7 +98,7 @@ async def test_cold_start_filters_by_domain_type_and_restrictions_and_sends_only
     from langchain_core.messages import AIMessage
 
     from app.gateway.applications import profile_policy, service
-    from deerflow.models import factory
+    from sinopharm.models import factory
 
     def term(name, domain, dtype, allowed=False):
         return glossary.Edit(name=name, domain=domain, definition="审核公开的应付金额释义", aliases="本币应付", field_type=dtype, allow_model_description=allowed)
@@ -152,7 +152,7 @@ async def test_cold_start_filters_by_domain_type_and_restrictions_and_sends_only
 @pytest.mark.asyncio
 async def test_alignment_uses_current_app_table_and_column_visibility(hr_data, monkeypatch):
     from app.gateway.applications import catalog, runtime
-    from deerflow.persistence import applications
+    from sinopharm.persistence import applications
 
     def source(id, ref, calendar, *, grant=True):
         field = {"type": "TEXT", "label": "核算年月", "enabled": True, "glossary_ref": ref, "glossary_rules": {"calendar": calendar}}

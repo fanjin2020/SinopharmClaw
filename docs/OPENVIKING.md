@@ -129,7 +129,7 @@ docker compose \
   -f docker/docker-compose.openviking.yaml \
   up -d openviking
 
-docker exec -it deer-flow-openviking openviking-server init
+docker exec -it sinopharm-openviking openviking-server init
 
 docker compose \
   -f docker/docker-compose.yaml \
@@ -147,7 +147,7 @@ One SinopharmClaw thread maps deterministically to one OpenViking Session. A com
 creates an archive inside that Session; it does not create a new Session, so a
 thread keeps the same identity when the user returns later.
 
-The default SinopharmClaw agent uses `default_peer_id` (`deerflow` by default).
+The default SinopharmClaw agent uses `default_peer_id` (`sinopharm` by default).
 Named agents use lowercase OpenViking peer IDs. Names that are not valid peer
 IDs, conflict with the default, or enter the reserved `df-agent-` namespace are
 mapped to collision-resistant IDs. USER-key identity remains the security

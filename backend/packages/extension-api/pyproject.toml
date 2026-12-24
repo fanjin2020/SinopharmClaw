@@ -1,10 +1,10 @@
 [project]
-name = "deerflow-extension-api"
+name = "sinopharm-extension-api"
 version = "0.2.9"
-description = "Public contracts for DeerFlow extensions"
+description = "Public contracts for Sinopharm extensions"
 requires-python = ">=3.12"
 # 保持合同包的导入光线并独立于主机。 公共值基于
-# stdlib; 混凝土中件类型由 DeerFlow 验证。
+# stdlib; 混凝土中件类型由 Sinopharm 验证。
 dependencies = []
 
 [build-system]
@@ -12,4 +12,4 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["deerflow_extension_api"]
+packages = ["sinopharm_extension_api", "deerflow_extension_api"]

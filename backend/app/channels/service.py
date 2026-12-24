@@ -19,15 +19,15 @@ from app.channels.message_bus import DEFAULT_INBOUND_QUEUE_MAXSIZE, MessageBus
 from app.channels.reply_locale import ReplyLocaleResolver, supported_locale
 from app.channels.runtime_config_store import RuntimeConfigStore, SqlChannelRuntimeConfigStore, merge_runtime_channel_configs, overlay_runtime_channel_configs, resolve_runtime_config_store, runtime_channel_disconnected
 from app.channels.store import ChannelStore, SqlChannelStore, resolve_channel_store
-from deerflow.config.channel_leader_lease_config import CHANNEL_LEADER_LEASE_FIELD, CHANNEL_LEADER_LEASE_KEY, ChannelLeaderLeaseConfig, channel_leader_lease_config
-from deerflow.utils.file_io import await_drained
+from sinopharm.config.channel_leader_lease_config import CHANNEL_LEADER_LEASE_FIELD, CHANNEL_LEADER_LEASE_KEY, ChannelLeaderLeaseConfig, channel_leader_lease_config
+from sinopharm.utils.file_io import await_drained
 
 logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
-    from deerflow.config.app_config import AppConfig
-    from deerflow.config.channel_connections_config import ChannelConnectionsConfig
-    from deerflow.runtime import StreamBridge
+    from sinopharm.config.app_config import AppConfig
+    from sinopharm.config.channel_connections_config import ChannelConnectionsConfig
+    from sinopharm.runtime import StreamBridge
 
 # 通道名 ~ 为懒惰的加载导入路径
 _CHANNEL_REGISTRY: dict[str, str] = {
@@ -161,8 +161,8 @@ def _make_connection_repo(connection_config: ChannelConnectionsConfig | None, *,
         return None
 
     try:
-        from deerflow.persistence.channel_connections import ChannelConnectionRepository
-        from deerflow.persistence.engine import get_session_factory
+        from sinopharm.persistence.channel_connections import ChannelConnectionRepository
+        from sinopharm.persistence.engine import get_session_factory
     except Exception:
         logger.exception("Failed to import channel connection repository")
         return None
@@ -186,8 +186,8 @@ def _make_leadership(lease_config: ChannelLeaderLeaseConfig, *, owner_id: str | 
     is a configuration the startup gate refuses, so reaching it here is an
     error rather than a silent fallback to every instance connecting.
     """
-    from deerflow.persistence.channel_leases import SqlChannelLeaseRepository
-    from deerflow.persistence.engine import get_session_factory
+    from sinopharm.persistence.channel_leases import SqlChannelLeaseRepository
+    from sinopharm.persistence.engine import get_session_factory
 
     session_factory = get_session_factory()
     if session_factory is None:
@@ -236,7 +236,7 @@ class ChannelService:
         # 所以 ``from_app_config`` 运行此构造器脱离了循环。
         self.store: ChannelStore = store if store is not None else resolve_channel_store(app_config)
         self._connection_repo = connection_repo
-        # 语言 DeerFlow 自己的答复 /connect, /goal:所有者网络 UI 语言，
+        # 语言 Sinopharm 自己的答复 /connect, /goal:所有者网络 UI 语言，
         # 从连接寄存器的数据库读取，其他 channel_connections.
         # notification_locale (captured here; recret-scoped).
         self._reply_locale = ReplyLocaleResolver(
@@ -313,7 +313,7 @@ class ChannelService:
         table (the Gateway passes its RunManager worker id).
         """
         if app_config is None:
-            from deerflow.config.app_config import get_app_config
+            from sinopharm.config.app_config import get_app_config
 
             app_config = get_app_config()
         channels_config = {}
@@ -549,7 +549,7 @@ class ChannelService:
         caller that falls back to its cached config for an absent provider
         must not revive credentials a peer disconnected.
         """
-        from deerflow.config.app_config import get_app_config
+        from sinopharm.config.app_config import get_app_config
 
         app_config = get_app_config()
         extra = app_config.model_extra or {}
@@ -754,7 +754,7 @@ class ChannelService:
             return False
 
         try:
-            from deerflow.reflection import resolve_class
+            from sinopharm.reflection import resolve_class
 
             channel_cls = resolve_class(import_path, base_class=None)
         except Exception:
@@ -770,7 +770,7 @@ class ChannelService:
                 # 这里( 如 channel_store )
                 # 而不是默认在连接器内， 这样直接构造的通道
                 # ( 测试， 工具) 就不会有文件系统副作用。
-                from deerflow.config.paths import get_paths
+                from sinopharm.config.paths import get_paths
 
                 def _default_seen_store_path() -> str:
                     # 工作线程: ``base_dir`` 通过realpath解决， 一个通道的启动在网关事件循环上——包括按要求回跑 ``POST

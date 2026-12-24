@@ -5,9 +5,9 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
-from deerflow.config.browser_run_preferences import BrowserRunPreferences
-from deerflow.persistence.organization.administration import system_policy
-from deerflow.persistence.user.preferences import UserPreferencesRepository
+from sinopharm.config.browser_run_preferences import BrowserRunPreferences
+from sinopharm.persistence.organization.administration import system_policy
+from sinopharm.persistence.user.preferences import UserPreferencesRepository
 
 LIMITS = ("run_max_steps", "run_timeout_seconds")
 GLOBAL = (*LIMITS, "chat_history_turns")

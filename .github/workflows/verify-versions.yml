@@ -5,7 +5,7 @@ name: Verify Versions
 # container.yaml 在 v* 标签上调用， 所以被遗忘的版
 # 本会撞出整个发布( 容器图像 + 图表), 而不仅仅是图表。
 #
-# 来源:部署/helm/deer-flow/ Chart.yaml (版本+ appVersion ),
+# 来源:部署/helm/sinopharm/ Chart.yaml (版本+ appVersion ),
 # 后端/ pyproject.toml,前端/ package.json,后端/ uv.lock,(通
 # 过 `uv lock --check`,后端图像' `uv sync --locked` 所依赖).
 # 逻辑活用脚本/ verify_versions.sh,因此也可以在当地运行。

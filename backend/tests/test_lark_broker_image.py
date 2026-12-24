@@ -60,7 +60,7 @@ def test_image_installs_shim_without_harness(image_broker: Path, tmp_path: Path)
     assert launcher.read_text(encoding="utf-8").startswith("#!/bin/sh\n")
     assert str(shim) in launcher.read_text(encoding="utf-8")
     assert shim.read_text(encoding="utf-8").startswith("#!/usr/bin/env python3\n")
-    assert json.loads((runtime / ".deerflow-lark-cli-runtime.json").read_text(encoding="utf-8"))["kind"] == "shim"
+    assert json.loads((runtime / ".sinopharm-lark-cli-runtime.json").read_text(encoding="utf-8"))["kind"] == "shim"
 
 
 def test_image_serves_health_without_harness(image_broker: Path) -> None:

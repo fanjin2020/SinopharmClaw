@@ -6,8 +6,8 @@ import pytest
 from langchain.agents.middleware.types import ModelRequest, ModelResponse
 from langchain_core.messages import AIMessage, HumanMessage
 
-from deerflow.config.database_capabilities import DatabaseCapabilities
-from deerflow.tools.hr_database import HRDatabaseHistoryMiddleware, HRDatabaseQuery, query_hr_database
+from sinopharm.config.database_capabilities import DatabaseCapabilities
+from sinopharm.tools.hr_database import HRDatabaseHistoryMiddleware, HRDatabaseQuery, query_hr_database
 
 
 def test_legacy_personal_read_is_unavailable():

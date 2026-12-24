@@ -12,14 +12,14 @@ class TestCheckpointerNoneFix:
     @pytest.mark.anyio
     async def test_async_make_checkpointer_returns_in_memory_saver_when_not_configured(self):
         """make_checkpointer should return InMemorySaver when config.checkpointer is None."""
-        from deerflow.runtime.checkpointer.async_provider import make_checkpointer
+        from sinopharm.runtime.checkpointer.async_provider import make_checkpointer
 
         # 模拟 get_app_config 返回一个配置与检查点存储器 = None 和数据库= None
         mock_config = MagicMock()
         mock_config.checkpointer = None
         mock_config.database = None
 
-        with patch("deerflow.runtime.checkpointer.async_provider.get_app_config", return_value=mock_config):
+        with patch("sinopharm.runtime.checkpointer.async_provider.get_app_config", return_value=mock_config):
             async with make_checkpointer() as checkpointer:
                 # 应返回 InMemorySaver,而不是 None
                 assert checkpointer is not None
@@ -36,14 +36,14 @@ class TestCheckpointerNoneFix:
 
     def test_sync_checkpointer_context_returns_in_memory_saver_when_not_configured(self):
         """checkpointer_context should return InMemorySaver when config.checkpointer is None."""
-        from deerflow.runtime.checkpointer.provider import checkpointer_context
+        from sinopharm.runtime.checkpointer.provider import checkpointer_context
 
         # 模拟 get_app_config 返回一个配置与检查点存储器 = None 和数据库= None
         mock_config = MagicMock()
         mock_config.checkpointer = None
         mock_config.database = None
 
-        with patch("deerflow.runtime.checkpointer.provider.get_app_config", return_value=mock_config):
+        with patch("sinopharm.runtime.checkpointer.provider.get_app_config", return_value=mock_config):
             with checkpointer_context() as checkpointer:
                 # 应返回 InMemorySaver,而不是 None
                 assert checkpointer is not None

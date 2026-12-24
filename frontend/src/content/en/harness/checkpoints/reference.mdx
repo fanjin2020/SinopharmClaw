@@ -13,21 +13,21 @@ Evidence column values are repo-relative `path:line` references using the aliase
 
 | Alias | Path |
 | --- | --- |
-| `dbcfg` | `backend/packages/harness/deerflow/config/database_config.py` |
-| `appcfg` | `backend/packages/harness/deerflow/config/app_config.py` |
-| `reload` | `backend/packages/harness/deerflow/config/reload_boundary.py` |
-| `cmode` | `backend/packages/harness/deerflow/runtime/checkpoint_mode.py` |
-| `cstate` | `backend/packages/harness/deerflow/runtime/checkpoint_state.py` |
-| `tstate` | `backend/packages/harness/deerflow/agents/thread_state.py` |
-| `factory` | `backend/packages/harness/deerflow/agents/factory.py` |
-| `client` | `backend/packages/harness/deerflow/client.py` |
-| `worker` | `backend/packages/harness/deerflow/runtime/runs/worker.py` |
-| `agent` | `backend/packages/harness/deerflow/agents/lead_agent/agent.py` |
-| `goalsrc` | `backend/packages/harness/deerflow/runtime/goal.py` |
-| `checkpoint_patches` | `backend/packages/harness/deerflow/checkpoint_patches.py` |
-| `syncprov` | `backend/packages/harness/deerflow/runtime/checkpointer/provider.py` |
-| `asyncprov` | `backend/packages/harness/deerflow/runtime/checkpointer/async_provider.py` |
-| `cacheprov` | `backend/packages/harness/deerflow/runtime/checkpoint_cache/provider.py` |
+| `dbcfg` | `backend/packages/harness/sinopharm/config/database_config.py` |
+| `appcfg` | `backend/packages/harness/sinopharm/config/app_config.py` |
+| `reload` | `backend/packages/harness/sinopharm/config/reload_boundary.py` |
+| `cmode` | `backend/packages/harness/sinopharm/runtime/checkpoint_mode.py` |
+| `cstate` | `backend/packages/harness/sinopharm/runtime/checkpoint_state.py` |
+| `tstate` | `backend/packages/harness/sinopharm/agents/thread_state.py` |
+| `factory` | `backend/packages/harness/sinopharm/agents/factory.py` |
+| `client` | `backend/packages/harness/sinopharm/client.py` |
+| `worker` | `backend/packages/harness/sinopharm/runtime/runs/worker.py` |
+| `agent` | `backend/packages/harness/sinopharm/agents/lead_agent/agent.py` |
+| `goalsrc` | `backend/packages/harness/sinopharm/runtime/goal.py` |
+| `checkpoint_patches` | `backend/packages/harness/sinopharm/checkpoint_patches.py` |
+| `syncprov` | `backend/packages/harness/sinopharm/runtime/checkpointer/provider.py` |
+| `asyncprov` | `backend/packages/harness/sinopharm/runtime/checkpointer/async_provider.py` |
+| `cacheprov` | `backend/packages/harness/sinopharm/runtime/checkpoint_cache/provider.py` |
 | `threads` | `backend/app/gateway/routers/threads.py` |
 | `thread_runs` | `backend/app/gateway/routers/thread_runs.py` |
 | `runs` | `backend/app/gateway/routers/runs.py` |
@@ -115,11 +115,11 @@ Your config.yaml (version %d) is outdated — the latest version is %d. Run `mak
 
 | Symbol | Value | Where it lives | Evidence |
 | --- | --- | --- | --- |
-| `CheckpointChannelMode` | `Literal["full", "delta"]` | `deerflow.config.database_config` | `dbcfg:59` |
-| `DEFAULT_CHECKPOINT_SNAPSHOT_FREQUENCY` | `10` | `deerflow.config.database_config` | `dbcfg:61` |
-| `INTERNAL_CHECKPOINT_MODE_KEY` | `"__deerflow_checkpoint_channel_mode"` (a `RunnableConfig` `configurable` key) | `deerflow.runtime.checkpoint_mode` | `cmode:18` |
-| `CHECKPOINT_MODE_METADATA_KEY` | `"deerflow_checkpoint_channel_mode"` (a checkpoint metadata key; the value written is `"delta"`) | `deerflow.runtime.checkpoint_mode` | `cmode:19`, `cmode:86` |
-| `counters_since_delta_snapshot` | LangGraph's own metadata key; a dict containing `"messages"` is treated as delta even without the SinopharmClaw marker | upstream `langgraph-checkpoint`; detected in `deerflow.runtime.checkpoint_mode` | `cmode:97-98` |
+| `CheckpointChannelMode` | `Literal["full", "delta"]` | `sinopharm.config.database_config` | `dbcfg:59` |
+| `DEFAULT_CHECKPOINT_SNAPSHOT_FREQUENCY` | `10` | `sinopharm.config.database_config` | `dbcfg:61` |
+| `INTERNAL_CHECKPOINT_MODE_KEY` | `"__deerflow_checkpoint_channel_mode"` (a `RunnableConfig` `configurable` key) | `sinopharm.runtime.checkpoint_mode` | `cmode:18` |
+| `CHECKPOINT_MODE_METADATA_KEY` | `"deerflow_checkpoint_channel_mode"` (a checkpoint metadata key; the value written is `"delta"`) | `sinopharm.runtime.checkpoint_mode` | `cmode:19`, `cmode:86` |
+| `counters_since_delta_snapshot` | LangGraph's own metadata key; a dict containing `"messages"` is treated as delta even without the SinopharmClaw marker | upstream `langgraph-checkpoint`; detected in `sinopharm.runtime.checkpoint_mode` | `cmode:97-98` |
 
 Marker semantics, in one place: `inject_checkpoint_mode(config, mode)` always sets `config["configurable"]["__deerflow_checkpoint_channel_mode"]`. In delta mode it additionally sets `config["metadata"]["deerflow_checkpoint_channel_mode"] = "delta"`; in full mode it **removes** that metadata key, so absence means full and pre-feature checkpoints need no migration (`cmode:81-88`). The snapshot cadence is deliberately **not** stamped into checkpoint metadata, because the mode marker contract and the full-to-delta migration semantics are unchanged by the frequency value (`cmode:53-60`).
 
@@ -140,7 +140,7 @@ Verbatim messages raised by the mode machinery and its guards:
 | `Thread requires delta mode; materialize and convert its checkpoints before using full mode.` | `CheckpointModeMismatchError`, from `raise_if_snapshot_incompatible` and `raise_if_checkpoint_tuple_incompatible`, and duplicated in the degraded gateway accessor | `cmode:123`, `cmode:129`, `services:1229` |
 | `database.checkpoint_cache.type 'redis' is not supported on the sync checkpointer path (TUI/embedded); use 'memory'.` | `ValueError` in `_wrap_sync_if_delta` | `syncprov:181-182` |
 | `f"Unknown checkpoint cache type: {config.type!r}"` | `ValueError` in `make_checkpoint_cache` | `cacheprov:102` |
-| `create_deerflow_agent does not support checkpoint_channel_mode='delta' with a checkpointer: persisted graphs built here bypass checkpoint mode marker injection and the fail-closed compatibility gate (see deerflow.runtime.checkpoint_mode), so a mixed-mode store would silently corrupt thread state.  Use the guarded application paths (make_lead_agent or DeerFlowClient) for delta persistence; delta without a checkpointer is ephemeral and allowed.` | `ValueError` in `create_deerflow_agent` | `factory:135-141` |
+| `create_sinopharm_agent does not support checkpoint_channel_mode='delta' with a checkpointer: persisted graphs built here bypass checkpoint mode marker injection and the fail-closed compatibility gate (see sinopharm.runtime.checkpoint_mode), so a mixed-mode store would silently corrupt thread state.  Use the guarded application paths (make_lead_agent or SinopharmClient) for delta persistence; delta without a checkpointer is ephemeral and allowed.` | `ValueError` in `create_sinopharm_agent` | `factory:135-141` |
 
 ### HTTP status mapping
 
@@ -197,44 +197,44 @@ Import paths a consumer may rely on. Everything listed here is a Python import; 
 
 | Symbol | Import path | Role | Evidence |
 | --- | --- | --- | --- |
-| `CheckpointChannelMode` | `deerflow.config.database_config` | mode literal | `dbcfg:59` |
-| `DEFAULT_CHECKPOINT_SNAPSHOT_FREQUENCY` | `deerflow.config.database_config` | default cadence, `10` | `dbcfg:61` |
-| `CheckpointDeltaConfig` | `deerflow.config.database_config` | delta tuning model (`snapshot_frequency`) | `dbcfg:64` |
-| `CheckpointGraphCacheConfig` | `deerflow.config.database_config` | graph-cache cap model (`accessor_graph_max`) | `dbcfg:86` |
-| `CheckpointCacheConfig` | `deerflow.config.database_config` | history-cache policy model | `dbcfg:103` |
-| `DatabaseConfig` | `deerflow.config.database_config` | the whole `database:` section | `dbcfg:142` |
-| `resolve_checkpoint_graph_cache_max(database_config, field_name, default)` | `deerflow.config.database_config` | tolerant hot-reloadable cap reader | `dbcfg:45-57` |
-| `INTERNAL_CHECKPOINT_MODE_KEY` | `deerflow.runtime.checkpoint_mode` | configurable key | `cmode:18` |
-| `CHECKPOINT_MODE_METADATA_KEY` | `deerflow.runtime.checkpoint_mode` | checkpoint metadata key | `cmode:19` |
-| `CheckpointModeMismatchError` | `deerflow.runtime.checkpoint_mode` | fail-closed cross-mode error | `cmode:22` |
-| `CheckpointModeReconfigurationError` | `deerflow.runtime.checkpoint_mode` | restart-required violation error | `cmode:26` |
-| `frozen_checkpoint_channel_mode()` | `deerflow.runtime.checkpoint_mode` | read the frozen mode or `None` | `cmode:34-36` |
-| `freeze_checkpoint_channel_mode(mode)` | `deerflow.runtime.checkpoint_mode` | freeze on first call, reject changes | `cmode:39-45` |
-| `frozen_checkpoint_snapshot_frequency()` | `deerflow.runtime.checkpoint_mode` | read the frozen cadence or `None` | `cmode:48-50` |
-| `freeze_checkpoint_snapshot_frequency(n)` | `deerflow.runtime.checkpoint_mode` | freeze cadence; `ValueError` if non-positive | `cmode:53-69` |
-| `resolve_checkpoint_snapshot_frequency(n=None)` | `deerflow.runtime.checkpoint_mode` | explicit → frozen → default | `cmode:72-78` |
-| `inject_checkpoint_mode(config, mode)` | `deerflow.runtime.checkpoint_mode` | stamp the configurable key and metadata marker | `cmode:81-88` |
-| `checkpoint_metadata_uses_delta(metadata)` | `deerflow.runtime.checkpoint_mode` | marker/counters detection | `cmode:91-98` |
-| `checkpoint_tuple_uses_delta(tuple)` | `deerflow.runtime.checkpoint_mode` | tuple-level detection | `cmode:101-104` |
-| `state_snapshot_uses_delta(snapshot)` | `deerflow.runtime.checkpoint_mode` | snapshot-level detection | `cmode:107-111` |
-| `raise_if_snapshot_incompatible(snapshot, mode)` | `deerflow.runtime.checkpoint_mode` | read gate | `cmode:114-123` |
-| `raise_if_checkpoint_tuple_incompatible(tuple, mode)` | `deerflow.runtime.checkpoint_mode` | raw-tuple gate | `cmode:126-129` |
-| `ensure_checkpoint_mode_compatible(checkpointer, config, mode)` | `deerflow.runtime.checkpoint_mode` | sync pre-write gate | `cmode:132-140` |
-| `aensure_checkpoint_mode_compatible(checkpointer, config, mode)` | `deerflow.runtime.checkpoint_mode` | async pre-write gate | `cmode:143-146` |
-| `ThreadState` | `deerflow.agents.thread_state` | full-mode state schema | `tstate:280` |
-| `DeltaThreadState` | `deerflow.agents.thread_state` | delta schema at the default cadence | `tstate:396-397,423-426` |
-| `delta_messages_field(snapshot_frequency=DEFAULT_CHECKPOINT_SNAPSHOT_FREQUENCY)` | `deerflow.agents.thread_state` | `Annotated[list[AnyMessage], DeltaChannel(merge_message_writes, snapshot_frequency=…)]` | `tstate:385-390` |
-| `DELTA_MESSAGES_FIELD` | `deerflow.agents.thread_state` | module-level default-cadence delta field | `tstate:393` |
-| `merge_message_writes(state, writes)` | `deerflow.agents.thread_state` | linear-time `add_messages`-equivalent reducer | `tstate:328-382` |
-| `get_thread_state_schema(mode, snapshot_frequency=None)` | `deerflow.agents.thread_state` | `ThreadState` for non-delta, cached delta schema otherwise | `tstate:416-419` |
-| `adapt_state_schema_for_mode(schema, mode, snapshot_frequency=None)` | `deerflow.agents.thread_state` | middleware/state schema adaptation | `tstate:437-440` |
-| `normalize_middleware_state_schemas(middleware, mode, snapshot_frequency=None)` | `deerflow.agents.thread_state` | middleware list with adapted `state_schema` copies | `tstate:454-467` |
-| `THREAD_STATE_REDUCER_FIELDS` | `deerflow.agents.thread_state` | frozenset of reducer channels (including `"messages"`), used to decide `Overwrite` wrapping | `tstate:400-413`, `threads:1065-1066` |
-| `create_deerflow_agent(..., checkpoint_channel_mode="full", checkpoint_snapshot_frequency=None, ...)` | `deerflow.agents.factory` | public agent factory; delta plus a checkpointer is rejected | `factory:66-77`, `factory:135-141` |
-| `CheckpointStateAccessor`, `build_state_mutation_graph` | `deerflow.runtime` (package re-export) | accessor choke point and mutation graph | `deerflow/runtime/__init__.py:8,21-22` |
-| `ThreadState`, `DeltaThreadState`, `SandboxState` | `deerflow.agents` (package re-export) | lazily exported state schemas | `agents/__init__.py:14-16,40-47` |
-| `CheckpointStateAccessor.bind(graph, checkpointer, *, store=None, mode="full")` | `deerflow.runtime.checkpoint_state` | bind graph, saver, and mode | `cstate:112-134` |
-| `build_state_mutation_graph(as_node, mode, state_schema=None, *, snapshot_frequency=None)` | `deerflow.runtime.checkpoint_state` | state-only writer graph for `Overwrite`-style writes | `cstate:39-65` |
+| `CheckpointChannelMode` | `sinopharm.config.database_config` | mode literal | `dbcfg:59` |
+| `DEFAULT_CHECKPOINT_SNAPSHOT_FREQUENCY` | `sinopharm.config.database_config` | default cadence, `10` | `dbcfg:61` |
+| `CheckpointDeltaConfig` | `sinopharm.config.database_config` | delta tuning model (`snapshot_frequency`) | `dbcfg:64` |
+| `CheckpointGraphCacheConfig` | `sinopharm.config.database_config` | graph-cache cap model (`accessor_graph_max`) | `dbcfg:86` |
+| `CheckpointCacheConfig` | `sinopharm.config.database_config` | history-cache policy model | `dbcfg:103` |
+| `DatabaseConfig` | `sinopharm.config.database_config` | the whole `database:` section | `dbcfg:142` |
+| `resolve_checkpoint_graph_cache_max(database_config, field_name, default)` | `sinopharm.config.database_config` | tolerant hot-reloadable cap reader | `dbcfg:45-57` |
+| `INTERNAL_CHECKPOINT_MODE_KEY` | `sinopharm.runtime.checkpoint_mode` | configurable key | `cmode:18` |
+| `CHECKPOINT_MODE_METADATA_KEY` | `sinopharm.runtime.checkpoint_mode` | checkpoint metadata key | `cmode:19` |
+| `CheckpointModeMismatchError` | `sinopharm.runtime.checkpoint_mode` | fail-closed cross-mode error | `cmode:22` |
+| `CheckpointModeReconfigurationError` | `sinopharm.runtime.checkpoint_mode` | restart-required violation error | `cmode:26` |
+| `frozen_checkpoint_channel_mode()` | `sinopharm.runtime.checkpoint_mode` | read the frozen mode or `None` | `cmode:34-36` |
+| `freeze_checkpoint_channel_mode(mode)` | `sinopharm.runtime.checkpoint_mode` | freeze on first call, reject changes | `cmode:39-45` |
+| `frozen_checkpoint_snapshot_frequency()` | `sinopharm.runtime.checkpoint_mode` | read the frozen cadence or `None` | `cmode:48-50` |
+| `freeze_checkpoint_snapshot_frequency(n)` | `sinopharm.runtime.checkpoint_mode` | freeze cadence; `ValueError` if non-positive | `cmode:53-69` |
+| `resolve_checkpoint_snapshot_frequency(n=None)` | `sinopharm.runtime.checkpoint_mode` | explicit → frozen → default | `cmode:72-78` |
+| `inject_checkpoint_mode(config, mode)` | `sinopharm.runtime.checkpoint_mode` | stamp the configurable key and metadata marker | `cmode:81-88` |
+| `checkpoint_metadata_uses_delta(metadata)` | `sinopharm.runtime.checkpoint_mode` | marker/counters detection | `cmode:91-98` |
+| `checkpoint_tuple_uses_delta(tuple)` | `sinopharm.runtime.checkpoint_mode` | tuple-level detection | `cmode:101-104` |
+| `state_snapshot_uses_delta(snapshot)` | `sinopharm.runtime.checkpoint_mode` | snapshot-level detection | `cmode:107-111` |
+| `raise_if_snapshot_incompatible(snapshot, mode)` | `sinopharm.runtime.checkpoint_mode` | read gate | `cmode:114-123` |
+| `raise_if_checkpoint_tuple_incompatible(tuple, mode)` | `sinopharm.runtime.checkpoint_mode` | raw-tuple gate | `cmode:126-129` |
+| `ensure_checkpoint_mode_compatible(checkpointer, config, mode)` | `sinopharm.runtime.checkpoint_mode` | sync pre-write gate | `cmode:132-140` |
+| `aensure_checkpoint_mode_compatible(checkpointer, config, mode)` | `sinopharm.runtime.checkpoint_mode` | async pre-write gate | `cmode:143-146` |
+| `ThreadState` | `sinopharm.agents.thread_state` | full-mode state schema | `tstate:280` |
+| `DeltaThreadState` | `sinopharm.agents.thread_state` | delta schema at the default cadence | `tstate:396-397,423-426` |
+| `delta_messages_field(snapshot_frequency=DEFAULT_CHECKPOINT_SNAPSHOT_FREQUENCY)` | `sinopharm.agents.thread_state` | `Annotated[list[AnyMessage], DeltaChannel(merge_message_writes, snapshot_frequency=…)]` | `tstate:385-390` |
+| `DELTA_MESSAGES_FIELD` | `sinopharm.agents.thread_state` | module-level default-cadence delta field | `tstate:393` |
+| `merge_message_writes(state, writes)` | `sinopharm.agents.thread_state` | linear-time `add_messages`-equivalent reducer | `tstate:328-382` |
+| `get_thread_state_schema(mode, snapshot_frequency=None)` | `sinopharm.agents.thread_state` | `ThreadState` for non-delta, cached delta schema otherwise | `tstate:416-419` |
+| `adapt_state_schema_for_mode(schema, mode, snapshot_frequency=None)` | `sinopharm.agents.thread_state` | middleware/state schema adaptation | `tstate:437-440` |
+| `normalize_middleware_state_schemas(middleware, mode, snapshot_frequency=None)` | `sinopharm.agents.thread_state` | middleware list with adapted `state_schema` copies | `tstate:454-467` |
+| `THREAD_STATE_REDUCER_FIELDS` | `sinopharm.agents.thread_state` | frozenset of reducer channels (including `"messages"`), used to decide `Overwrite` wrapping | `tstate:400-413`, `threads:1065-1066` |
+| `create_sinopharm_agent(..., checkpoint_channel_mode="full", checkpoint_snapshot_frequency=None, ...)` | `sinopharm.agents.factory` | public agent factory; delta plus a checkpointer is rejected | `factory:66-77`, `factory:135-141` |
+| `CheckpointStateAccessor`, `build_state_mutation_graph` | `sinopharm.runtime` (package re-export) | accessor choke point and mutation graph | `sinopharm/runtime/__init__.py:8,21-22` |
+| `ThreadState`, `DeltaThreadState`, `SandboxState` | `sinopharm.agents` (package re-export) | lazily exported state schemas | `agents/__init__.py:14-16,40-47` |
+| `CheckpointStateAccessor.bind(graph, checkpointer, *, store=None, mode="full")` | `sinopharm.runtime.checkpoint_state` | bind graph, saver, and mode | `cstate:112-134` |
+| `build_state_mutation_graph(as_node, mode, state_schema=None, *, snapshot_frequency=None)` | `sinopharm.runtime.checkpoint_state` | state-only writer graph for `Overwrite`-style writes | `cstate:39-65` |
 
 <Callout type="warning">
   In delta mode a raw saver read sees sentinels, not messages. Consumers must read
@@ -265,7 +265,7 @@ Tests a reader can run or cite as the executable contract. All paths are under `
 
 ### Mode gate, freezing, and configuration
 
-- `test_checkpoint_mode.py` (freeze, detection, gate) — the module named as the mode gate in `backend/packages/harness/deerflow/runtime/AGENTS.md:133`
+- `test_checkpoint_mode.py` (freeze, detection, gate) — the module named as the mode gate in `backend/packages/harness/sinopharm/runtime/AGENTS.md:133`
 - `test_checkpoint_mode.py::test_yaml_mode_change_is_rejected_when_graph_is_reconstructed`
 - `test_checkpoint_mode.py::test_delta_mode_accepts_plain_full_checkpoint`
 - `test_checkpoint_mode.py::test_gateway_runtime_rejects_mode_different_from_frozen_process`

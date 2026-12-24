@@ -63,7 +63,7 @@ The router records the rationale for the split:
 
 > A mismatch means the thread's persisted checkpoints conflict with the process's frozen mode (operator-actionable, 409); a reconfiguration means the process itself is mid mode-flip (transient, 503).
 
-Only the threads router maps these two errors; run-creation routes surface the same mismatch text asynchronously in the run record or the SSE `error` frame — except when the thread's run-event feed is empty and its checkpoint head has to be materialized before admission, where the seeding read turns the mismatch into a plain `500`. The `503` half of the mapping is defensive: reconfiguration errors are raised when a graph is built (Gateway startup, `make_lead_agent`, `DeerFlowClient.__init__`) and no state, history, or thread route builds an agent, so an operator who edited `config.yaml` without restarting sees a failed run rather than a `503`. See [Observability](/docs/harness/checkpoints/observability) and [Troubleshooting](/docs/harness/checkpoints/troubleshooting).
+Only the threads router maps these two errors; run-creation routes surface the same mismatch text asynchronously in the run record or the SSE `error` frame — except when the thread's run-event feed is empty and its checkpoint head has to be materialized before admission, where the seeding read turns the mismatch into a plain `500`. The `503` half of the mapping is defensive: reconfiguration errors are raised when a graph is built (Gateway startup, `make_lead_agent`, `SinopharmClient.__init__`) and no state, history, or thread route builds an agent, so an operator who edited `config.yaml` without restarting sees a failed run rather than a `503`. See [Observability](/docs/harness/checkpoints/observability) and [Troubleshooting](/docs/harness/checkpoints/troubleshooting).
 
 ## Cross-process invariant
 
@@ -77,14 +77,14 @@ The mode picks the compiled state schema and adapts middleware-contributed chann
 
 | Symbol | Module | Role |
 | --- | --- | --- |
-| `ThreadState` | `deerflow.agents.thread_state` | The full-mode state schema |
-| `DeltaThreadState` | `deerflow.agents.thread_state` | The delta schema at the default cadence; the name is preserved only when the cadence is the default |
-| `delta_messages_field(snapshot_frequency=…)` | `deerflow.agents.thread_state` | Builds `Annotated[list[AnyMessage], DeltaChannel(merge_message_writes, snapshot_frequency=…)]` |
-| `DELTA_MESSAGES_FIELD` | `deerflow.agents.thread_state` | The module-level delta field at the default cadence |
-| `merge_message_writes(state, writes)` | `deerflow.agents.thread_state` | The linear-time `add_messages`-equivalent delta reducer |
-| `get_thread_state_schema(mode, snapshot_frequency=None)` | `deerflow.agents.thread_state` | Returns `ThreadState` for non-delta modes and a cached delta schema otherwise; non-default cadences get a cached, cadence-specific schema |
-| `adapt_state_schema_for_mode(schema, mode, snapshot_frequency=None)` | `deerflow.agents.thread_state` | Adapts a state schema for the mode, so middleware channels compile against the right channel types |
-| `normalize_middleware_state_schemas(middleware, mode, snapshot_frequency=None)` | `deerflow.agents.thread_state` | Returns the middleware list with adapted `state_schema` copies |
-| `THREAD_STATE_REDUCER_FIELDS` | `deerflow.agents.thread_state` | The reducer channels, including `messages`; used to decide which channels need `Overwrite` wrapping for a replace-style write |
+| `ThreadState` | `sinopharm.agents.thread_state` | The full-mode state schema |
+| `DeltaThreadState` | `sinopharm.agents.thread_state` | The delta schema at the default cadence; the name is preserved only when the cadence is the default |
+| `delta_messages_field(snapshot_frequency=…)` | `sinopharm.agents.thread_state` | Builds `Annotated[list[AnyMessage], DeltaChannel(merge_message_writes, snapshot_frequency=…)]` |
+| `DELTA_MESSAGES_FIELD` | `sinopharm.agents.thread_state` | The module-level delta field at the default cadence |
+| `merge_message_writes(state, writes)` | `sinopharm.agents.thread_state` | The linear-time `add_messages`-equivalent delta reducer |
+| `get_thread_state_schema(mode, snapshot_frequency=None)` | `sinopharm.agents.thread_state` | Returns `ThreadState` for non-delta modes and a cached delta schema otherwise; non-default cadences get a cached, cadence-specific schema |
+| `adapt_state_schema_for_mode(schema, mode, snapshot_frequency=None)` | `sinopharm.agents.thread_state` | Adapts a state schema for the mode, so middleware channels compile against the right channel types |
+| `normalize_middleware_state_schemas(middleware, mode, snapshot_frequency=None)` | `sinopharm.agents.thread_state` | Returns the middleware list with adapted `state_schema` copies |
+| `THREAD_STATE_REDUCER_FIELDS` | `sinopharm.agents.thread_state` | The reducer channels, including `messages`; used to decide which channels need `Overwrite` wrapping for a replace-style write |
 
 The full key table, the remaining constants, and the load-bearing test anchors are in [Reference](/docs/harness/checkpoints/reference).

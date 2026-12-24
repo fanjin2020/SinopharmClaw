@@ -1,8 +1,8 @@
-"""End-to-end demo: SafetyFinishReasonMiddleware on the real DeerFlow lead-agent.
+"""End-to-end demo: SafetyFinishReasonMiddleware on the real Sinopharm lead-agent.
 
 What it proves
 --------------
-- The real ``make_lead_agent`` / ``DeerFlowClient`` pipeline is built (full
+- The real ``make_lead_agent`` / ``SinopharmClient`` pipeline is built (full
   18-middleware chain, sandbox, tools, etc.).
 - A model that returns ``finish_reason='content_filter'`` + ``tool_calls``
   triggers SafetyFinishReasonMiddleware.
@@ -83,11 +83,11 @@ class _ContentFilteredFakeModel(BaseChatModel):
 
 
 def main() -> int:
-    # 输入假模型 BEFORE 构建客户端。客户端模块和主智能体模块在导入时通过 ``from deerflow.models import create_chat_model`` 绑定
+    # 输入假模型 BEFORE 构建客户端。客户端模块和主智能体模块在导入时通过 ``from sinopharm.models import create_chat_model`` 绑定
     # ``create_chat_model``, 所以我们补上两个属性槽—— ``factory.create_chat_model`` 上的真实源补丁不会传播回已经...
     # 输入名称。
-    import deerflow.agents.lead_agent.agent as lead_agent_module
-    import deerflow.client as client_module
+    import sinopharm.agents.lead_agent.agent as lead_agent_module
+    import sinopharm.client as client_module
 
     fake = _ContentFilteredFakeModel()
     originals = {
@@ -101,10 +101,10 @@ def main() -> int:
     lead_agent_module.create_chat_model = fake_create_chat_model
     client_module.create_chat_model = fake_create_chat_model
 
-    from deerflow.client import DeerFlowClient
+    from sinopharm.client import SinopharmClient
 
     try:
-        client = DeerFlowClient()
+        client = SinopharmClient()
 
         print("\n=== Streaming a turn through the real lead-agent ===")
         events: list[dict[str, Any]] = []

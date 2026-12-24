@@ -15,13 +15,13 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from support.postgres import asyncpg_test_url
 from support.run_schema import SNAPSHOT_TABLES
 
-from deerflow.persistence.models.run_event import RunEventRow, RunEventThreadSeqRow
-from deerflow.persistence.run.model import RunChangeClockRow, RunRow
-from deerflow.persistence.run.sql import RunRepository
-from deerflow.runtime.events.store.base import RunEventLifecycleRejected
-from deerflow.runtime.events.store.db import DbRunEventStore
-from deerflow.runtime.events.store.memory import MemoryRunEventStore
-from deerflow.runtime.events.terminal import RecoveryTerminalPublisher, TerminalEventConfirmation
+from sinopharm.persistence.models.run_event import RunEventRow, RunEventThreadSeqRow
+from sinopharm.persistence.run.model import RunChangeClockRow, RunRow
+from sinopharm.persistence.run.sql import RunRepository
+from sinopharm.runtime.events.store.base import RunEventLifecycleRejected
+from sinopharm.runtime.events.store.db import DbRunEventStore
+from sinopharm.runtime.events.store.memory import MemoryRunEventStore
+from sinopharm.runtime.events.terminal import RecoveryTerminalPublisher, TerminalEventConfirmation
 
 
 @pytest_asyncio.fixture(params=["sqlite", "postgresql"])

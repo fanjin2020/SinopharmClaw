@@ -60,7 +60,7 @@ def test_only_full_inventory_may_use_complete_source_archive(tmp_path: Path):
         detector,
         root / "backend/pyproject.toml",
         root / "backend/app/gateway/app.py",
-        root / "backend/packages/harness/deerflow/__init__.py",
+        root / "backend/packages/harness/sinopharm/__init__.py",
         root / "backend/scripts/secure_sqlite_backup.py",
     ]
     for marker in markers:

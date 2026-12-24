@@ -9,9 +9,9 @@ from app.gateway.applications import federation, impact, service
 from app.gateway.applications.contracts import Knowledge
 from app.gateway.skill_studio import assets, execution, release, workflow
 from app.gateway.skill_studio.contracts import Apply, Baseline, Case, Decision, Trial
-from deerflow.persistence.agents.model import AgentRow
-from deerflow.persistence.applications import app_agents
-from deerflow.persistence.studio import assets as registry
+from sinopharm.persistence.agents.model import AgentRow
+from sinopharm.persistence.applications import app_agents
+from sinopharm.persistence.studio import assets as registry
 
 hr_data = fixtures.hr_data
 

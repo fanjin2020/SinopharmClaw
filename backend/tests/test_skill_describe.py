@@ -4,14 +4,14 @@ from pathlib import Path
 
 import pytest
 
-from deerflow.skills.catalog import SkillCatalog
-from deerflow.skills.describe import (
+from sinopharm.skills.catalog import SkillCatalog
+from sinopharm.skills.describe import (
     _render_skill_metadata,
     build_describe_skill_tool,
     build_skill_search_setup,
     get_skill_index_prompt_section,
 )
-from deerflow.skills.types import Skill, SkillCategory
+from sinopharm.skills.types import Skill, SkillCategory
 
 # 帮助者
 
@@ -266,7 +266,7 @@ def test_describe_tool_keyword_search(catalog: SkillCatalog):
 
 def test_describe_tool_select_uncapped():
     """select: must return ALL requested skills, not capped at MAX_RESULTS."""
-    from deerflow.skills.catalog import MAX_QUERY_CHARS, MAX_RESULTS
+    from sinopharm.skills.catalog import MAX_QUERY_CHARS, MAX_RESULTS
 
     # 培养比 MAX_RESULTS 更多的技能，所以帽子可以明显地切开
     many_skills = [_make_skill(f"skill-number-{i:02d}-with-a-longish-name") for i in range(MAX_RESULTS + 10)]

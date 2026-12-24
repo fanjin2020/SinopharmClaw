@@ -6,9 +6,9 @@ import pytest
 from langchain.agents.middleware.types import ModelRequest, ModelResponse
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from deerflow.config.database_capabilities import DatabaseCapabilities
-from deerflow.tools.hr_database import HRDatabaseHistoryMiddleware, query_hr_database
-from deerflow.tools.hr_routing import decide_turn
+from sinopharm.config.database_capabilities import DatabaseCapabilities
+from sinopharm.tools.hr_database import HRDatabaseHistoryMiddleware, query_hr_database
+from sinopharm.tools.hr_routing import decide_turn
 
 
 @pytest.mark.parametrize(

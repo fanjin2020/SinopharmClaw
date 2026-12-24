@@ -9,12 +9,12 @@ from pydantic import BaseModel
 from app.gateway.applications import catalog, federation, lineage, planner, service
 from app.gateway.organization.result_scope import digest
 from app.gateway.skill_studio import assets as studio
-from deerflow.persistence.applications import app_agents, applications
-from deerflow.persistence.governance import fields as column_grants
-from deerflow.persistence.intelligence import enterprise_glossary, joint_rules
-from deerflow.persistence.organization.business import business_roles
-from deerflow.persistence.organization.role_scope import role_apps, role_resources
-from deerflow.persistence.studio import assets, bindings, reviews, versions
+from sinopharm.persistence.applications import app_agents, applications
+from sinopharm.persistence.governance import fields as column_grants
+from sinopharm.persistence.intelligence import enterprise_glossary, joint_rules
+from sinopharm.persistence.organization.business import business_roles
+from sinopharm.persistence.organization.role_scope import role_apps, role_resources
+from sinopharm.persistence.studio import assets, bindings, reviews, versions
 
 LIMIT = 200
 PAGE = 40

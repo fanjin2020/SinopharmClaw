@@ -6,15 +6,15 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from deerflow.config.tool_config import ToolConfig
-from deerflow.tools.conversation import CONVERSATION_READER_CONTEXT_KEY, read_conversation
-from deerflow.tools.tools import get_available_tools
-from deerflow.tools.types import Runtime
+from sinopharm.config.tool_config import ToolConfig
+from sinopharm.tools.conversation import CONVERSATION_READER_CONTEXT_KEY, read_conversation
+from sinopharm.tools.tools import get_available_tools
+from sinopharm.tools.types import Runtime
 
 
 def _config(*, configured=True, name="read_conversation"):
     return SimpleNamespace(
-        tools=[ToolConfig(name=name, group="conversation", use="deerflow.tools.conversation:read_conversation")] if configured else [],
+        tools=[ToolConfig(name=name, group="conversation", use="sinopharm.tools.conversation:read_conversation")] if configured else [],
         sandbox=SimpleNamespace(use="example.remote:Sandbox"),
         skill_evolution=SimpleNamespace(enabled=False),
         models=[],
@@ -118,14 +118,14 @@ def test_limit_description_says_continuations_ignore_it():
 
 def test_tool_name_constant_matches_the_registered_tool():
     # 以此名称的工具输出预算表示的网关页面大小。 重命名必须同时移动。
-    from deerflow.constants import CONVERSATION_TOOL_NAME
+    from sinopharm.constants import CONVERSATION_TOOL_NAME
 
     assert read_conversation.name == CONVERSATION_TOOL_NAME
 
 
 @pytest.mark.parametrize("name", ["read_conversation", "renamed_reader"])
 def test_conversation_reader_is_not_loaded_by_default(monkeypatch, name):
-    monkeypatch.setattr("deerflow.tools.tools.resolve_variable", lambda *_: pytest.fail("disabled reader must not be imported"))
+    monkeypatch.setattr("sinopharm.tools.tools.resolve_variable", lambda *_: pytest.fail("disabled reader must not be imported"))
 
     tools = get_available_tools(include_mcp=False, app_config=_config(name=name))
 

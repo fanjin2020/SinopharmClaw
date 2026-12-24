@@ -100,7 +100,7 @@ import { Callout } from "nextra/components";
 
 **原因**：摘要压缩把已完成的 `task` 结果压出了上下文，Lead Agent 失去"已经做过"的证据。#3877 引入系统维护的委派账本并每次调用前重新注入，#3887 把它放进线程状态使其在压缩后存活。
 
-**处理**：直接用 `create_deerflow_agent` 搭图时，确认使用的版本已包含 #5488，否则工厂链缺少 `DurableContextMiddleware`，账本不会被写入。
+**处理**：直接用 `create_sinopharm_agent` 搭图时，确认使用的版本已包含 #5488，否则工厂链缺少 `DurableContextMiddleware`，账本不会被写入。
 
 ### 停止后，Lead Agent 一直被提示"该任务已委派，请勿重复"
 

@@ -399,7 +399,7 @@ def test_deploy_generates_a_valid_fernet_credentials_key(tmp_path):
     """The Gateway refuses a malformed key, so the generated one must parse as Fernet."""
     from cryptography.fernet import Fernet
 
-    from deerflow.config.credentials_key import parse_credentials_keys
+    from sinopharm.config.credentials_key import parse_credentials_keys
 
     worktree = _worktree(tmp_path)
 

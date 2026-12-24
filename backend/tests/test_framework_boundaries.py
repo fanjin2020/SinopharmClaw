@@ -10,7 +10,7 @@ from pydantic import ValidationError
 
 from app.gateway.applications import api_catalog, execute
 from app.gateway.data_sources import query
-from deerflow.tools.hr_database import HRDatabaseHistoryMiddleware, HRDatabaseQuery, query_hr_database
+from sinopharm.tools.hr_database import HRDatabaseHistoryMiddleware, HRDatabaseQuery, query_hr_database
 
 
 def request(text):
@@ -195,7 +195,7 @@ async def test_skill_metric_tool_keeps_injected_runtime_out_of_public_schema():
     from langgraph.graph import START, MessagesState, StateGraph
     from langgraph.prebuilt import ToolNode
 
-    from deerflow.constants import HR_DATABASE_READER_KEY
+    from sinopharm.constants import HR_DATABASE_READER_KEY
 
     assert "runtime" not in query_hr_database.tool_call_schema.model_json_schema()["properties"]
     reader = AsyncMock(return_value={"metadata_only": True})

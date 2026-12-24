@@ -5,8 +5,8 @@ import threading
 
 import pytest
 
-from deerflow.sandbox.lease import SandboxLeaseManager
-from deerflow.sandbox.sandbox_provider import SandboxProvider
+from sinopharm.sandbox.lease import SandboxLeaseManager
+from sinopharm.sandbox.sandbox_provider import SandboxProvider
 
 
 class _BlockingReleaseProvider(SandboxProvider):

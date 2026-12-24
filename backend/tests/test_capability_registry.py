@@ -4,9 +4,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from deerflow.capabilities.catalog import load_catalog
-from deerflow.capabilities.runtime import filter_mcp_plugins, installation_id
-from deerflow.config.extensions_config import ExtensionsConfig
+from sinopharm.capabilities.catalog import load_catalog
+from sinopharm.capabilities.runtime import filter_mcp_plugins, installation_id
+from sinopharm.config.extensions_config import ExtensionsConfig
 
 
 def test_catalog_has_separate_transport_auth_and_contributions():
@@ -59,11 +59,11 @@ async def test_selected_mcp_executes_real_stdio_tool_without_mutating_shared_cat
     """No network or LLM: discover and invoke an actual MCP subprocess."""
     import sys
 
-    from deerflow.config.app_config import AppConfig
-    from deerflow.config.sandbox_config import SandboxConfig
-    from deerflow.mcp.tools import get_mcp_tools
-    from deerflow.tools import get_available_tools
-    from deerflow.tools.mcp_metadata import is_mcp_tool
+    from sinopharm.config.app_config import AppConfig
+    from sinopharm.config.sandbox_config import SandboxConfig
+    from sinopharm.mcp.tools import get_mcp_tools
+    from sinopharm.tools import get_available_tools
+    from sinopharm.tools.mcp_metadata import is_mcp_tool
 
     server = tmp_path / "server.py"
     server.write_text('from mcp.server.fastmcp import FastMCP\nmcp = FastMCP("fixture")\n@mcp.tool()\ndef add(a: int, b: int) -> int:\n    """Add two numbers."""\n    return a + b\nmcp.run()\n')
@@ -71,8 +71,8 @@ async def test_selected_mcp_executes_real_stdio_tool_without_mutating_shared_cat
     monkeypatch.setattr(ExtensionsConfig, "from_file", lambda *args: config)
     discovered = await get_mcp_tools()
     assert len(discovered) == 1
-    monkeypatch.setattr("deerflow.mcp.cache.get_cached_mcp_tools", lambda: discovered)
-    app_config = AppConfig(models=[], sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"))
+    monkeypatch.setattr("sinopharm.mcp.cache.get_cached_mcp_tools", lambda: discovered)
+    app_config = AppConfig(models=[], sandbox=SandboxConfig(use="sinopharm.sandbox.local:LocalSandboxProvider"))
     selected = get_available_tools(app_config=app_config, mcp_plugins=[installation_id("fixture", {})])
     tool = next(tool for tool in selected if is_mcp_tool(tool))
     # 没有a会话 ID,现有的包装机使用临时接通。

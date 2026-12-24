@@ -199,7 +199,7 @@ class Graph:
 
 def validate(pub, items, system, *, previous=None):
     """只接受已勾选的字段及合法的时间口径。人员历史、工资金额另受系统固定约束。"""
-    from deerflow.persistence.organization.payroll import MONEY
+    from sinopharm.persistence.organization.payroll import MONEY
 
     historical = {m["name"]: Metric.model_validate(m) for m in previous or ()}
     definitions = []

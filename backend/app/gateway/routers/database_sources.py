@@ -19,7 +19,7 @@ from app.gateway.data_sources.grants import AccountGrants, GrantCompany, list_gr
 from app.gateway.deps import require_admin_user
 from app.gateway.routers.auth import require_session_source
 from app.gateway.sensitive_input import SensitiveInputRoute
-from deerflow.utils.file_io import await_drained
+from sinopharm.utils.file_io import await_drained
 
 router = APIRouter(prefix="/api/v1/admin/database-sources", tags=["数据库数据源"], route_class=SensitiveInputRoute)
 

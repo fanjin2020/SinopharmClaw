@@ -48,7 +48,7 @@ PROVISIONER_VALUES = [
 ]
 
 
-def _sandbox_config(value: str | None, provider: str = "deerflow.community.aio_sandbox:AioSandboxProvider") -> str:
+def _sandbox_config(value: str | None, provider: str = "sinopharm.community.aio_sandbox:AioSandboxProvider") -> str:
     config = f"sandbox:\n  use: {provider}\n"
     return config if value is None else config + f"  provisioner_url: {value}\n"
 
@@ -111,8 +111,8 @@ def test_provisioner_helper_scalar_detection(value, expected, tmp_path):
     "config",
     [
         None,
-        _sandbox_config("null", "deerflow.sandbox.local:LocalSandboxProvider"),
-        _sandbox_config("http://provisioner:8002", "deerflow.sandbox.local:LocalSandboxProvider"),
+        _sandbox_config("null", "sinopharm.sandbox.local:LocalSandboxProvider"),
+        _sandbox_config("http://provisioner:8002", "sinopharm.sandbox.local:LocalSandboxProvider"),
         _sandbox_config("http://provisioner:8002", "custom:UnknownProvider"),
     ],
 )
@@ -150,7 +150,7 @@ def test_provisioner_start_selects_services_and_overlay(script_name, value, expe
         (checkout / filename).write_text("# synthetic, no credentials\n", encoding="utf-8")
     extensions = checkout / "extensions_config.json"
     extensions.write_text("{}\n", encoding="utf-8")
-    config = _sandbox_config(value, "deerflow.sandbox.local:LocalSandboxProvider") if expected == "local" else _sandbox_config(value)
+    config = _sandbox_config(value, "sinopharm.sandbox.local:LocalSandboxProvider") if expected == "local" else _sandbox_config(value)
     root_config = checkout / "config.yaml"
     selected_config = checkout / "selected config.yaml"
     # Dev必须继续使用 PROJECT_ROOT / config.yaml;prod必须尊重其选择者。
@@ -248,7 +248,7 @@ def test_detect_mode_local_provider():
     """Local sandbox provider should map to local mode."""
     config = """
 sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: sinopharm.sandbox.local:LocalSandboxProvider
 """.strip()
 
     assert _detect_mode_with_config(config) == "local"
@@ -258,7 +258,7 @@ def test_detect_mode_aio_without_provisioner_url():
     """AIO sandbox without provisioner_url should map to aio mode."""
     config = """
 sandbox:
-  use: deerflow.community.aio_sandbox:AioSandboxProvider
+  use: sinopharm.community.aio_sandbox:AioSandboxProvider
 """.strip()
 
     assert _detect_mode_with_config(config) == "aio"
@@ -268,7 +268,7 @@ def test_detect_mode_provisioner_with_url():
     """AIO sandbox with provisioner_url should map to provisioner mode."""
     config = """
 sandbox:
-  use: deerflow.community.aio_sandbox:AioSandboxProvider
+  use: sinopharm.community.aio_sandbox:AioSandboxProvider
   provisioner_url: http://provisioner:8002
 """.strip()
 
@@ -279,7 +279,7 @@ def test_detect_mode_ignores_commented_provisioner_url():
     """Commented provisioner_url should not activate provisioner mode."""
     config = """
 sandbox:
-  use: deerflow.community.aio_sandbox:AioSandboxProvider
+  use: sinopharm.community.aio_sandbox:AioSandboxProvider
   # provisioner_url: http://provisioner:8002
 """.strip()
 
@@ -334,7 +334,7 @@ require_compose_version() {{ :; }}
 
 
 @pytest.mark.parametrize("docker_command", ["logs --gateway", "stop", "restart"])
-def test_compose_commands_set_deer_flow_root_before_compose(docker_command):
+def test_compose_commands_set_sinopharm_root_before_compose(docker_command):
     """Read-only compose commands should resolve mounts from the repository root."""
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp_root = Path(tmpdir)
@@ -600,7 +600,7 @@ def test_aio_dood_socket_preflight_allows_windows_when_docker_reachable():
         _seed_compose_file(tmp_root)
         _seed_env_examples(tmp_root)
         (tmp_root / "config.yaml").write_text(
-            "sandbox:\n  use: deerflow.community.aio_sandbox:AioSandboxProvider\n",
+            "sandbox:\n  use: sinopharm.community.aio_sandbox:AioSandboxProvider\n",
             encoding="utf-8",
         )
         command = f"""
@@ -637,7 +637,7 @@ def test_aio_dood_socket_preflight_rejects_missing_socket_on_posix():
         _seed_compose_file(tmp_root)
         _seed_env_examples(tmp_root)
         (tmp_root / "config.yaml").write_text(
-            "sandbox:\n  use: deerflow.community.aio_sandbox:AioSandboxProvider\n",
+            "sandbox:\n  use: sinopharm.community.aio_sandbox:AioSandboxProvider\n",
             encoding="utf-8",
         )
         command = f"""
@@ -664,9 +664,9 @@ start
 @pytest.mark.parametrize(
     ("sandbox_provider", "expected_profile"),
     [
-        ("deerflow.sandbox.local:LocalSandboxProvider", False),
+        ("sinopharm.sandbox.local:LocalSandboxProvider", False),
         (
-            "deerflow.community.aio_sandbox:AioSandboxProvider\n  provisioner_url: http://provisioner:8002",
+            "sinopharm.community.aio_sandbox:AioSandboxProvider\n  provisioner_url: http://provisioner:8002",
             True,
         ),
     ],
@@ -722,7 +722,7 @@ def test_aio_dood_socket_preflight_rejects_missing_custom_socket_on_windows():
         _seed_compose_file(tmp_root)
         _seed_env_examples(tmp_root)
         (tmp_root / "config.yaml").write_text(
-            "sandbox:\n  use: deerflow.community.aio_sandbox:AioSandboxProvider\n",
+            "sandbox:\n  use: sinopharm.community.aio_sandbox:AioSandboxProvider\n",
             encoding="utf-8",
         )
         command = f"""
@@ -763,7 +763,7 @@ def test_aio_dood_socket_preflight_rejects_windows_when_docker_unreachable():
         _seed_compose_file(tmp_root)
         _seed_env_examples(tmp_root)
         (tmp_root / "config.yaml").write_text(
-            "sandbox:\n  use: deerflow.community.aio_sandbox:AioSandboxProvider\n",
+            "sandbox:\n  use: sinopharm.community.aio_sandbox:AioSandboxProvider\n",
             encoding="utf-8",
         )
         command = f"""
@@ -799,7 +799,7 @@ def _setup_deploy_worktree(tmp_path: Path) -> Path:
     shutil.copytree(REPO_ROOT / "docker", worktree / "docker")
     (worktree / "backend").mkdir()
     (worktree / "config.yaml").write_text(
-        "sandbox:\n  use: deerflow.community.aio_sandbox:AioSandboxProvider\n",
+        "sandbox:\n  use: sinopharm.community.aio_sandbox:AioSandboxProvider\n",
         encoding="utf-8",
     )
     (worktree / "extensions_config.json").write_text("{}\n", encoding="utf-8")

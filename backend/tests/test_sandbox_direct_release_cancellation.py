@@ -6,9 +6,9 @@ import threading
 import pytest
 from langgraph.runtime import Runtime
 
-from deerflow.sandbox.middleware import SandboxMiddleware
-from deerflow.sandbox.sandbox import Sandbox
-from deerflow.sandbox.sandbox_provider import (
+from sinopharm.sandbox.middleware import SandboxMiddleware
+from sinopharm.sandbox.sandbox import Sandbox
+from sinopharm.sandbox.sandbox_provider import (
     SandboxProvider,
     reset_sandbox_provider,
     set_sandbox_provider,

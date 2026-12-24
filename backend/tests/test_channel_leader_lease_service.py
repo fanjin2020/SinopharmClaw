@@ -8,8 +8,8 @@ from types import SimpleNamespace
 import pytest
 
 from app.channels.service import ChannelService, enabled_transport_providers
-from deerflow.config.channel_connections_config import ChannelConnectionsConfig
-from deerflow.config.channel_leader_lease_config import ChannelLeaderLeaseConfig, ChannelLeaderLeaseConfigError
+from sinopharm.config.channel_connections_config import ChannelConnectionsConfig
+from sinopharm.config.channel_leader_lease_config import ChannelLeaderLeaseConfig, ChannelLeaderLeaseConfigError
 
 
 def test_leader_lease_block_is_stripped_and_exposed():

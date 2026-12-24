@@ -11,18 +11,18 @@ import anyio
 import pytest
 from pydantic import ValidationError
 
-from deerflow.config.stream_bridge_config import (
+from sinopharm.config.stream_bridge_config import (
     MAX_HEARTBEAT_INTERVAL_SECONDS,
     MAX_RECOVERED_STREAM_CLEANUP_DELAY_SECONDS,
     StreamBridgeConfig,
     set_stream_bridge_config,
 )
-from deerflow.runtime import END_SENTINEL, HEARTBEAT_SENTINEL, MemoryStreamBridge, StreamGap, StreamProducerLeaseState, make_stream_bridge
+from sinopharm.runtime import END_SENTINEL, HEARTBEAT_SENTINEL, MemoryStreamBridge, StreamGap, StreamProducerLeaseState, make_stream_bridge
 
-# RedisStreamBridge 不再从 deerflow.runtime
+# RedisStreamBridge 不再从 sinopharm.runtime
 # 再出口(redis是可选的额外。参见运行时间/ stream_bridge
 # /__init__.py中的 NOTE ). 从子模块直接导入。
-from deerflow.runtime.stream_bridge.redis import RedisStreamBridge
+from sinopharm.runtime.stream_bridge.redis import RedisStreamBridge
 
 _INVALID_NUMERIC_REDIS_CURSORS = [
     pytest.param("9" * 5000 + "-0", id="oversized-milliseconds"),
@@ -1207,7 +1207,7 @@ async def test_redis_recovery_cleanup_rejects_active_registration_window():
 
 @pytest.mark.anyio
 async def test_redis_lost_producer_lease_cancels_the_owning_task(monkeypatch):
-    import deerflow.runtime.stream_bridge.redis as redis_bridge_module
+    import sinopharm.runtime.stream_bridge.redis as redis_bridge_module
 
     monkeypatch.setattr(
         redis_bridge_module,
@@ -2295,7 +2295,7 @@ async def test_make_stream_bridge_uses_docker_redis_env(monkeypatch):
 @pytest.mark.anyio
 async def test_make_stream_bridge_passes_redis_options(monkeypatch):
     """Redis options from config should be forwarded to Redis bridge setup."""
-    import deerflow.runtime.stream_bridge.redis as redis_module
+    import sinopharm.runtime.stream_bridge.redis as redis_module
 
     captured: dict = {}
 

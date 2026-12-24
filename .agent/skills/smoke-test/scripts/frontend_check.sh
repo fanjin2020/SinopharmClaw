@@ -15,7 +15,7 @@ DOC_PATH="${DOC_PATH:-/en/docs}"
 # 传递给所有卷曲的调用， 这样真实的页面会被验证， 而不是登录表。
 SMOKE_TEST_EMAIL="${SMOKE_TEST_EMAIL:-smoke-test@deerflow.dev}"
 SMOKE_TEST_PASSWORD="${SMOKE_TEST_PASSWORD:-SmokeTest123!}"
-COOKIE_JAR=$(mktemp /tmp/deerflow-smoke-cookies.XXXXXX)
+COOKIE_JAR=$(mktemp /tmp/sinopharm-smoke-cookies.XXXXXX)
 trap 'rm -f "$COOKIE_JAR"' EXIT
 CURL_AUTH_OPTS=""
 

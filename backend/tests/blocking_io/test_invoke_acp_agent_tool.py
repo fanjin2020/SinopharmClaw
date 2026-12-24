@@ -16,14 +16,14 @@ from typing import Any
 import acp
 import pytest
 
-from deerflow.config.acp_config import ACPAgentConfig
-from deerflow.tools.builtins import invoke_acp_agent_tool as acp_tool
+from sinopharm.config.acp_config import ACPAgentConfig
+from sinopharm.tools.builtins import invoke_acp_agent_tool as acp_tool
 
 pytestmark = pytest.mark.asyncio
 
 
 async def test_invoke_acp_agent_setup_does_not_block_event_loop(monkeypatch, tmp_path) -> None:
-    from deerflow.config import paths as paths_module
+    from sinopharm.config import paths as paths_module
 
     configured_paths = SimpleNamespace(
         base_dir=tmp_path,

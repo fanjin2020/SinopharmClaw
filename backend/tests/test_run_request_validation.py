@@ -57,7 +57,7 @@ def test_run_request_rejects_each_unsupported_option_with_exact_422(
             {
                 "type": "unsupported_run_option",
                 "loc": ["body", field],
-                "msg": f"Run option '{field}' is not supported by DeerFlow",
+                "msg": f"Run option '{field}' is not supported by Sinopharm",
                 "input": value,
                 "ctx": {"option": field},
             }
@@ -156,10 +156,10 @@ def _sdk_default_payload(method: str) -> dict[str, Any]:
         client.runs.http.stream = capture  # type: ignore[method-assign]
         # ``stream()`` 是一款同步工厂: 请求
         # 数据是建造并交付运输，再由返回的同步执行器消耗。
-        client.runs.stream("thread-id", "deerflow", input={"messages": []})
+        client.runs.stream("thread-id", "sinopharm", input={"messages": []})
     else:
         client.runs.http.post = capture_post  # type: ignore[method-assign]
-        asyncio.run(client.runs.create("thread-id", "deerflow", input={"messages": []}))
+        asyncio.run(client.runs.create("thread-id", "sinopharm", input={"messages": []}))
     return captured
 
 

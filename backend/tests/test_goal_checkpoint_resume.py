@@ -11,12 +11,12 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import StateGraph
 from langgraph.types import Command, Overwrite, interrupt
 
-from deerflow.agents.thread_state import get_thread_state_schema
-from deerflow.runtime.checkpoint_state import CheckpointStateAccessor, build_state_mutation_graph
-from deerflow.runtime.goal import build_goal_outcome, build_goal_state, write_thread_goal
-from deerflow.runtime.runs import worker
-from deerflow.runtime.runs.manager import RunManager
-from deerflow.runtime.runs.schemas import RunStatus
+from sinopharm.agents.thread_state import get_thread_state_schema
+from sinopharm.runtime.checkpoint_state import CheckpointStateAccessor, build_state_mutation_graph
+from sinopharm.runtime.goal import build_goal_outcome, build_goal_state, write_thread_goal
+from sinopharm.runtime.runs import worker
+from sinopharm.runtime.runs.manager import RunManager
+from sinopharm.runtime.runs.schemas import RunStatus
 
 pytestmark = pytest.mark.asyncio
 

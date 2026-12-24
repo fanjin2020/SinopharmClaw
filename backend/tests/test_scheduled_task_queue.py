@@ -16,14 +16,14 @@ from app.gateway.auth.models import User
 from app.gateway.auth_disabled import AUTH_SOURCE_SESSION
 from app.gateway.routers import scheduled_tasks
 from app.scheduler.service import ScheduledTaskService
-from deerflow.config.database_config import DatabaseConfig
-from deerflow.persistence.engine import close_engine, get_session_factory, init_engine_from_config
-from deerflow.persistence.run import RunRepository
-from deerflow.persistence.scheduled_task_runs import ScheduledTaskRunRepository
-from deerflow.persistence.scheduled_task_runs.model import ScheduledTaskRunRow
-from deerflow.persistence.scheduled_tasks import ScheduledTaskRepository
-from deerflow.persistence.scheduled_tasks.model import ScheduledTaskRow
-from deerflow.runtime import ConflictError
+from sinopharm.config.database_config import DatabaseConfig
+from sinopharm.persistence.engine import close_engine, get_session_factory, init_engine_from_config
+from sinopharm.persistence.run import RunRepository
+from sinopharm.persistence.scheduled_task_runs import ScheduledTaskRunRepository
+from sinopharm.persistence.scheduled_task_runs.model import ScheduledTaskRunRow
+from sinopharm.persistence.scheduled_tasks import ScheduledTaskRepository
+from sinopharm.persistence.scheduled_tasks.model import ScheduledTaskRow
+from sinopharm.runtime import ConflictError
 
 pytestmark = pytest.mark.asyncio
 

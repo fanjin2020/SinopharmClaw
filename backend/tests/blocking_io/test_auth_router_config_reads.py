@@ -27,24 +27,24 @@ from blockbuster import BlockingError
 from fastapi import FastAPI
 
 from app.gateway.routers import auth as auth_router
-from deerflow.config.app_config import get_app_config, reset_app_config
-from deerflow.config.extensions_config import reset_extensions_config
+from sinopharm.config.app_config import get_app_config, reset_app_config
+from sinopharm.config.extensions_config import reset_extensions_config
 
 pytestmark = pytest.mark.asyncio
 
 _CONFIG_YAML = """sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: sinopharm.sandbox.local:LocalSandboxProvider
 auth:
   local:
     allow_registration: false
   oidc:
     enabled: true
-    frontend_base_url: https://deerflow.example.com
+    frontend_base_url: https://sinopharm.example.com
     providers:
       corp:
         display_name: Corp SSO
         issuer: https://sso.example.com
-        client_id: deerflow
+        client_id: sinopharm
 """
 
 
@@ -124,7 +124,7 @@ async def test_oauth_callback_reads_oidc_config_off_the_loop(client: httpx.Async
     response = await client.get("/api/v1/auth/callback/corp", params={"error": "access_denied"})
 
     assert response.status_code == 302
-    assert response.headers["location"].startswith("https://deerflow.example.com/")
+    assert response.headers["location"].startswith("https://sinopharm.example.com/")
 
 
 @pytest.mark.parametrize("read", [auth_router._local_registration_enabled, get_app_config], ids=["registration", "app-config"])

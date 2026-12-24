@@ -7,13 +7,13 @@ from unittest.mock import MagicMock, patch
 import pytest
 from langchain_core.messages import ToolMessage
 
-from deerflow.agents.middlewares.sandbox_audit_middleware import (
+from sinopharm.agents.middlewares.sandbox_audit_middleware import (
     _HIGH_RISK_PATTERNS,
     SandboxAuditMiddleware,
     _classify_command,
     _split_compound_command,
 )
-from deerflow.sandbox.tools import _BASH_EXIT_MARKER_TAIL_RE
+from sinopharm.sandbox.tools import _BASH_EXIT_MARKER_TAIL_RE
 
 # ---------------------------------------------------------------------------
 # 辅助函数
@@ -869,7 +869,7 @@ class TestMediumRiskWarningPreservesEvidence:
 
     def test_exit_marker_regex_covers_the_truncation_tail_shapes(self):
         """Every tail shape truncation keeps last is one the warning is inserted before."""
-        from deerflow.agents.middlewares.sandbox_audit_middleware import _EXIT_MARKER_TAIL_RE
+        from sinopharm.agents.middlewares.sandbox_audit_middleware import _EXIT_MARKER_TAIL_RE
 
         for content in ("out\nExit Code: 1", "out\nExit Code: -9 \n", "out\nCommand exited with code 3", "Command exited with code 3"):
             ours = _EXIT_MARKER_TAIL_RE.search(content)
@@ -1181,6 +1181,6 @@ class TestBenchmarkSummary:
 
 def test_fork_bomb_pattern_matches_static_scan_gate():
     """The runtime gate and the pre-LLM static scan must agree on the fork-bomb shape."""
-    from deerflow.skills.skillscan.orchestrator import _FORK_BOMB_PATTERN
+    from sinopharm.skills.skillscan.orchestrator import _FORK_BOMB_PATTERN
 
     assert any(pattern.pattern == _FORK_BOMB_PATTERN for pattern in _HIGH_RISK_PATTERNS)

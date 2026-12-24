@@ -15,11 +15,11 @@ from unittest.mock import MagicMock, patch
 import pytest
 from blockbuster import BlockingError
 
-from deerflow.community.browser_automation import tools as browser_tools
-from deerflow.community.browser_automation.egress import BrowserEgressProxy
-from deerflow.community.browserless import tools as browserless_tools
-from deerflow.community.crawl4ai import tools as crawl4ai_tools
-from deerflow.community.url_safety import resolve_host_addresses
+from sinopharm.community.browser_automation import tools as browser_tools
+from sinopharm.community.browser_automation.egress import BrowserEgressProxy
+from sinopharm.community.browserless import tools as browserless_tools
+from sinopharm.community.crawl4ai import tools as crawl4ai_tools
+from sinopharm.community.url_safety import resolve_host_addresses
 
 pytestmark = pytest.mark.asyncio
 
@@ -139,7 +139,7 @@ async def test_browser_navigate_and_capture_resolves_off_loop(tmp_path, loopback
 async def test_browser_request_guard_resolves_off_loop(loopback_dns: list[str]) -> None:
     # 上下文路由守护屏屏蔽共享上的每个重定向跳和子资源
     # Playwright 循环，它也会为每个会话泵出活框。
-    from deerflow.community.browser_automation.session import BrowserSession
+    from sinopharm.community.browser_automation.session import BrowserSession
 
     captured = {}
 

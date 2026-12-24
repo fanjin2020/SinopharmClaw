@@ -5,7 +5,7 @@ Run this file directly in VS Code with breakpoints.
 
 Requirements:
     Run with `uv run` from the backend/ directory so that the uv workspace
-    resolves deerflow-harness and app packages correctly:
+    resolves sinopharm-harness and app packages correctly:
 
         cd backend && PYTHONPATH=. uv run python debug.py
 
@@ -20,7 +20,7 @@ import logging
 
 from dotenv import load_dotenv
 
-from deerflow.env import load_selected_env_file
+from sinopharm.env import load_selected_env_file
 
 try:
     from prompt_toolkit import PromptSession
@@ -68,21 +68,21 @@ async def main():
     # ' s lastResort 处理器渗出到交互式终端上。
     _setup_logging()
 
-    from deerflow.config import get_app_config
-    from deerflow.config.app_config import apply_logging_level
+    from sinopharm.config import get_app_config
+    from sinopharm.config.app_config import apply_logging_level
 
     app_config = get_app_config()
     apply_logging_level(app_config.log_level)
 
-    # 将其余的去向导入延迟到** 伐木安装后，以便任何导入时间副作用 e.g. deerflow.agents )在导入时启动一个背景技能装载器会话将日志发到 debug.log,而不是通过
+    # 将其余的去向导入延迟到** 伐木安装后，以便任何导入时间副作用 e.g. sinopharm.agents )在导入时启动一个背景技能装载器会话将日志发到 debug.log,而不是通过
     # Python 's lastResort 处理器泄露到交互式终端上。
     from langchain_core.messages import HumanMessage
     from langgraph.runtime import Runtime
 
-    from deerflow.agents import make_lead_agent
-    from deerflow.config.paths import get_paths
-    from deerflow.mcp import initialize_mcp_tools
-    from deerflow.runtime.user_context import get_effective_user_id
+    from sinopharm.agents import make_lead_agent
+    from sinopharm.config.paths import get_paths
+    from sinopharm.mcp import initialize_mcp_tools
+    from sinopharm.runtime.user_context import get_effective_user_id
 
     # 启动时初始化 MCP 工具
     try:

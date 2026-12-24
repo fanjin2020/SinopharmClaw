@@ -86,9 +86,9 @@ os.environ["DEER_FLOW_CONFIG_PATH"] = str(case_dir / "config.yaml")
 os.chdir(case_dir)
 
 # 仅在选中上面的退出和孤立配置后导入。
-from deerflow.config.app_config import AppConfig, set_app_config  # noqa: E402
-from deerflow.community.aio_sandbox import aio_sandbox_provider as aio  # noqa: E402
-from deerflow.sandbox import sandbox_provider as registry  # noqa: E402
+from sinopharm.config.app_config import AppConfig, set_app_config  # noqa: E402
+from sinopharm.community.aio_sandbox import aio_sandbox_provider as aio  # noqa: E402
+from sinopharm.sandbox import sandbox_provider as registry  # noqa: E402
 
 assert Path(aio.__file__).resolve().is_relative_to(root)
 prefix = "df-retry-" + args.case + "-" + uuid.uuid4().hex[:8]
@@ -101,7 +101,7 @@ config = {
     "tool_groups": [],
     "memory": {"enabled": False},
     "sandbox": {
-        "use": "deerflow.community.aio_sandbox:AioSandboxProvider",
+        "use": "sinopharm.community.aio_sandbox:AioSandboxProvider",
         "image": image,
         "container_prefix": prefix,
         "port": 18800,
@@ -176,7 +176,7 @@ try:
         assert len(provider._warm_pool) == 1
         registry.set_sandbox_provider(provider)
         if args.case == "shutdown-held":
-            from deerflow.sandbox.lease import get_sandbox_lease_manager
+            from sinopharm.sandbox.lease import get_sandbox_lease_manager
 
             manager = get_sandbox_lease_manager(provider)
             manager.retain("unfinished", bad_id, thread_id="bad", user_id="probe")

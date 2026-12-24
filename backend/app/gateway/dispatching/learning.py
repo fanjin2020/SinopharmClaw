@@ -10,8 +10,8 @@ from app.enterprise.router_v3 import experimental, ranker, rollout, trainer_pipe
 from app.gateway.data_sources import database
 from app.gateway.organization.controls import operator
 from app.gateway.organization.result_scope import digest
-from deerflow.persistence.governance import as_utc, now
-from deerflow.persistence.intelligence_router import behaviors, choice_cards, choice_limits, models, options, traces
+from sinopharm.persistence.governance import as_utc, now
+from sinopharm.persistence.intelligence_router import behaviors, choice_cards, choice_limits, models, options, traces
 
 from . import manager
 
@@ -83,7 +83,7 @@ async def verify(db, row, agents):
 async def release():
     """一次只推进一个阶段。配置人失权、未完成回归或无真实对比时均不能上线。"""
     from app.gateway.dispatching.runtime import catalog
-    from deerflow.persistence.user.model import UserRow
+    from sinopharm.persistence.user.model import UserRow
 
     async with database.require_session_factory()() as db:
         cfg, active, revision = await manager.policy(db)

@@ -20,18 +20,18 @@ from app.gateway.data_sources import database
 from app.gateway.data_sources.access import business_access
 from app.gateway.dispatching import engine, manager
 from app.gateway.organization.result_scope import digest
-from deerflow.authz.skill_filter import filter_available_skills_by_authorization, resolve_skill_authorization, skill_activation_allowed
-from deerflow.config.agents_config import ASSIGNED_AGENT_PREFIX
-from deerflow.config.app_config import get_app_config
-from deerflow.persistence.agents.base import parse_agent_config
-from deerflow.persistence.agents.grants import AgentGrantStore
-from deerflow.persistence.agents.model import AgentRow
-from deerflow.persistence.applications import app_agents, applications, member_apps
-from deerflow.persistence.intelligence import joint_rules, terms
-from deerflow.persistence.intelligence_router import models, traces
-from deerflow.skills.storage import get_or_new_user_skill_storage
-from deerflow.tools.dispatch_intent import classify, needs_previous
-from deerflow.utils.messages import get_original_user_content_text
+from sinopharm.authz.skill_filter import filter_available_skills_by_authorization, resolve_skill_authorization, skill_activation_allowed
+from sinopharm.config.agents_config import ASSIGNED_AGENT_PREFIX
+from sinopharm.config.app_config import get_app_config
+from sinopharm.persistence.agents.base import parse_agent_config
+from sinopharm.persistence.agents.grants import AgentGrantStore
+from sinopharm.persistence.agents.model import AgentRow
+from sinopharm.persistence.applications import app_agents, applications, member_apps
+from sinopharm.persistence.intelligence import joint_rules, terms
+from sinopharm.persistence.intelligence_router import models, traces
+from sinopharm.skills.storage import get_or_new_user_skill_storage
+from sinopharm.tools.dispatch_intent import classify, needs_previous
+from sinopharm.utils.messages import get_original_user_content_text
 
 logger = logging.getLogger(__name__)
 

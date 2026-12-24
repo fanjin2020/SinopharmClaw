@@ -27,7 +27,7 @@ The entry was read but did not load. The error line just above says why; the ent
 
 ### `could not resolve extension entry point: Could not import module <module>. Missing dependency '<module>'...`
 
-The module is not installed in the Gateway's environment. Install the package through the manager instead of `pip install`, so that it lands in `backend/uv.lock` and in images built from it. If you installed it and still see this, check that the `use` value spells the import path, not the distribution name: `deerflow_extension_hello:install`, not `deerflow-extension-hello:install`.
+The module is not installed in the Gateway's environment. Install the package through the manager instead of `pip install`, so that it lands in `backend/uv.lock` and in images built from it. If you installed it and still see this, check that the `use` value spells the import path, not the distribution name: `deerflow_extension_hello:install`, not `sinopharm-extension-hello:install`.
 
 ### `could not resolve extension entry point: Module <module> does not define a <name> attribute/class`
 
@@ -49,11 +49,11 @@ The `@extension(api=...)` marker is outside what this host accepts. Before 1.0 t
 - Declared version with a **newer patch** than the host (for example `0.2.2` on a `0.2.1` host): upgrade SinopharmClaw, or install the extension release that declares `0.2.1` or lower.
 - Declared version on an **older** minor (for example `0.1.0` on a `0.2.1` host): upgrade the extension to a release written against the host's minor.
 
-The message suggests `pip install 'deerflow-extension-api>=<declared>,<...'`. The host's contract version is fixed by its own `uv.lock`, so for an older extension that suggestion does not apply: fix the extension, not the host.
+The message suggests `pip install 'sinopharm-extension-api>=<declared>,<...'`. The host's contract version is fixed by its own `uv.lock`, so for an older extension that suggestion does not apply: fix the extension, not the host.
 
 ### `extension declares invalid extension-api version marker of type <type>; expected a dotted numeric string such as '0.1'`
 
-`__deerflow_api__` was set to something other than a string like `"0.2.0"`. Use the `@extension(api="0.2.0")` decorator.
+`__sinopharm_api__` was set to something other than a string like `"0.2.0"`. Use the `@extension(api="0.2.0")` decorator.
 
 ### `install() failed: <error>`
 

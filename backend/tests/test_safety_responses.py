@@ -14,8 +14,8 @@ from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.tools import tool
 from langchain_openai import ChatOpenAI
 
-from deerflow.agents.middlewares.safety_finish_reason_middleware import SafetyFinishReasonMiddleware
-from deerflow.agents.middlewares.safety_termination_detectors import default_detectors
+from sinopharm.agents.middlewares.safety_finish_reason_middleware import SafetyFinishReasonMiddleware
+from sinopharm.agents.middlewares.safety_termination_detectors import default_detectors
 
 
 def _packet(reason="content_filter", arguments="{}", final=False):

@@ -23,8 +23,8 @@ from pathlib import Path
 
 import pytest
 
-from deerflow.guardrails.provider import GuardrailDecision, GuardrailReason
-from deerflow.guardrails.typesafe import DEFAULT_CRITERIA_FALSE, DEFAULT_CRITERIA_TRUE, DEFAULT_INSTRUCTIONS, TypeSafeGuardrailError
+from sinopharm.guardrails.provider import GuardrailDecision, GuardrailReason
+from sinopharm.guardrails.typesafe import DEFAULT_CRITERIA_FALSE, DEFAULT_CRITERIA_TRUE, DEFAULT_INSTRUCTIONS, TypeSafeGuardrailError
 
 SCRIPT_PATH = Path(__file__).resolve().parents[1] / "scripts" / "eval_typesafe_risk_gate.py"
 
@@ -157,7 +157,7 @@ def test_tool_and_allowed_tools_lists_ignore_surrounding_whitespace(monkeypatch)
 def test_prompt_override_flags_reach_the_provider(monkeypatch):
     """The report's ``policy`` is built from the same flags as the provider; without
     a passthrough check the report could record an override the provider never got."""
-    from deerflow_extension_api import canonical_hash
+    from sinopharm_extension_api import canonical_hash
 
     monkeypatch.setenv("TYPESAFE_TEST_KEY", "key")
     provider = eval_script._provider(_args(api_key_env="TYPESAFE_TEST_KEY", instructions="custom", criteria_true="ct", criteria_false="cf"), cache_enabled=False)

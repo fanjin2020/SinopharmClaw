@@ -12,9 +12,9 @@ import re
 
 from langchain_core.messages import AIMessage, HumanMessage
 
-from deerflow.agents.memory.backends.deermem.deer_mem import DeerMem
-from deerflow.agents.memory.backends.deermem.deermem.config import DeerMemConfig
-from deerflow.agents.memory.backends.deermem.deermem.core.message_processing import (
+from sinopharm.agents.memory.backends.deermem.deer_mem import DeerMem
+from sinopharm.agents.memory.backends.deermem.deermem.config import DeerMemConfig
+from sinopharm.agents.memory.backends.deermem.deermem.core.message_processing import (
     detect_correction,
     detect_reinforcement,
     filter_messages_for_memory,

@@ -3,7 +3,7 @@ import json
 import httpx
 import pytest
 
-from deerflow.community.ragflow.client import (
+from sinopharm.community.ragflow.client import (
     RAGFlowAPIError,
     RAGFlowClient,
     RAGFlowConnectionError,

@@ -2,8 +2,8 @@
 
 import pytest
 
-from deerflow.runtime import StreamGap
-from deerflow.runtime.stream_bridge.redis import RedisStreamBridge
+from sinopharm.runtime import StreamGap
+from sinopharm.runtime.stream_bridge.redis import RedisStreamBridge
 
 
 class _SnapshotPipeline:

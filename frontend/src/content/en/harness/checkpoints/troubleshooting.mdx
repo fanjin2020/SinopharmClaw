@@ -26,7 +26,7 @@ This chapter is organized by **what you see**. Each entry gives the cause, the f
 | Postgres hydrates old checkpoints empty | upstream paged walk (#8448) | [Postgres hydrates old checkpoints empty](#postgres-hydrates-old-checkpoints-empty) |
 | `redis` cache rejected on the TUI | sync path supports `memory` only | [`redis` cache is rejected on the TUI or embedded path](#redis-cache-is-rejected-on-the-tui-or-embedded-path) |
 | Cache counters never hit | cache disabled, wrong mode, or every read is new | [The cache counters never hit](#the-cache-counters-never-hit) |
-| `create_deerflow_agent` rejects delta | delta plus a checkpointer is refused | [`create_deerflow_agent` rejects delta with a checkpointer](#create_deerflow_agent-rejects-delta-with-a-checkpointer) |
+| `create_sinopharm_agent` rejects delta | delta plus a checkpointer is refused | [`create_sinopharm_agent` rejects delta with a checkpointer](#create_sinopharm_agent-rejects-delta-with-a-checkpointer) |
 
 ## Mode gates and configuration
 
@@ -64,7 +64,7 @@ checkpoint_delta.snapshot_frequency is restart-required and cannot change in a r
 
 in its run record, its SSE `error` frame, or the worker log line `Run %s failed: %s`.
 
-**Cause**: `CheckpointModeReconfigurationError`. The process froze its mode and cadence at startup, and something built a graph with a different value — a config hot-reload that diverged from the frozen startup snapshot. Only Gateway startup, `make_lead_agent`, and `DeerFlowClient.__init__` call the freeze helpers, and no state, history, or thread route builds an agent — those routes read the startup-frozen `app.state` values — so this is a run-side failure: none of them answers `503` for a config edit. The router-level `503` mapping exists for that error class but nothing in the threads routes raises it.
+**Cause**: `CheckpointModeReconfigurationError`. The process froze its mode and cadence at startup, and something built a graph with a different value — a config hot-reload that diverged from the frozen startup snapshot. Only Gateway startup, `make_lead_agent`, and `SinopharmClient.__init__` call the freeze helpers, and no state, history, or thread route builds an agent — those routes read the startup-frozen `app.state` values — so this is a run-side failure: none of them answers `503` for a config edit. The router-level `503` mapping exists for that error class but nothing in the threads routes raises it.
 
 Each knob behaves differently:
 
@@ -77,7 +77,7 @@ Each knob behaves differently:
 
 **Symptom**: you edited `database.checkpoint_channel_mode` or `database.checkpoint_delta.snapshot_frequency`, but threads keep behaving as before.
 
-**Cause**: the mode is frozen process-globally the first time an agent is built, from the startup snapshot; the cadence is frozen alongside it. On the first freeze a client-supplied `configurable.__deerflow_checkpoint_channel_mode` is ignored, and once frozen any differing value fails closed. The embedded `DeerFlowClient` freezes mode and cadence the same way. Also note `checkpoint_delta.*` is ignored in full mode.
+**Cause**: the mode is frozen process-globally the first time an agent is built, from the startup snapshot; the cadence is frozen alongside it. On the first freeze a client-supplied `configurable.__deerflow_checkpoint_channel_mode` is ignored, and once frozen any differing value fails closed. The embedded `SinopharmClient` freezes mode and cadence the same way. Also note `checkpoint_delta.*` is ignored in full mode.
 
 **Fix**: restart every process that shares the checkpoint database; all of them must use the same value. Confirm the switch by reading a thread's marker (see [Observability](/docs/harness/checkpoints/observability)). Only one related key is re-read at runtime: `database.checkpoint_graph_cache.accessor_graph_max` (on each eviction check). `database.checkpoint_cache.*` is *not frozen* — it cannot corrupt a thread and may differ across workers — but it is also not hot-reloadable; see [the next entry](#a-history-cache-change-appears-to-have-no-effect).
 
@@ -85,7 +85,7 @@ Each knob behaves differently:
 
 **Symptom**: you changed `database.checkpoint_cache.max_entries`, switched `type` to `redis`, or edited `redis_url`, `ttl_seconds`, or `key_prefix`, and the running Gateway keeps its old behaviour — the old capacity, no redis traffic, the previous keys.
 
-**Cause**: the history cache is not hot-reloadable. `langgraph_runtime()` builds the checkpointer once from the startup `AppConfig` snapshot, and the delta saver is wrapped around whatever `make_checkpoint_cache()` returned at that moment (`backend/app/gateway/deps.py`, `backend/packages/harness/deerflow/runtime/checkpointer/async_provider.py`), so backend, capacity, connection, TTL, and prefix are captured for the process's lifetime. The whole `database` section is registered startup-only for exactly this reason (`backend/packages/harness/deerflow/config/reload_boundary.py`).
+**Cause**: the history cache is not hot-reloadable. `langgraph_runtime()` builds the checkpointer once from the startup `AppConfig` snapshot, and the delta saver is wrapped around whatever `make_checkpoint_cache()` returned at that moment (`backend/app/gateway/deps.py`, `backend/packages/harness/sinopharm/runtime/checkpointer/async_provider.py`), so backend, capacity, connection, TTL, and prefix are captured for the process's lifetime. The whole `database` section is registered startup-only for exactly this reason (`backend/packages/harness/sinopharm/config/reload_boundary.py`).
 
 This is not the frozen-for-correctness case: nothing about the cache can corrupt a thread, results are identical with it disabled, and workers sharing one checkpoint database may safely run different cache settings. It is simply captured once.
 
@@ -183,7 +183,7 @@ Cadence bounds replay depth, so a smaller `snapshot_frequency` keeps the walk sh
 database.checkpoint_cache.type 'redis' is not supported on the sync checkpointer path (TUI/embedded); use 'memory'.
 ```
 
-**Cause**: the TUI and headless modes build `DeerFlowClient(checkpointer=get_checkpointer())` — the **sync** singleton checkpointer — and only the `memory` backend is supported on the sync path (it is process-local anyway). A config that is valid for the Gateway can therefore break the TUI.
+**Cause**: the TUI and headless modes build `SinopharmClient(checkpointer=get_checkpointer())` — the **sync** singleton checkpointer — and only the `memory` backend is supported on the sync path (it is process-local anyway). A config that is valid for the Gateway can therefore break the TUI.
 
 **Fix**: set `database.checkpoint_cache.type: memory`. Gateway-only deployments can keep `redis`, which is the async path's shared cache.
 
@@ -204,17 +204,17 @@ database.checkpoint_cache.type 'redis' is not supported on the sync checkpointer
 
 ## Integration
 
-### `create_deerflow_agent` rejects delta with a checkpointer
+### `create_sinopharm_agent` rejects delta with a checkpointer
 
-**Symptom**: calling `create_deerflow_agent(..., checkpoint_channel_mode="delta", checkpointer=...)` raises a `ValueError`:
+**Symptom**: calling `create_sinopharm_agent(..., checkpoint_channel_mode="delta", checkpointer=...)` raises a `ValueError`:
 
 ```
-create_deerflow_agent does not support checkpoint_channel_mode='delta' with a checkpointer: persisted graphs built here bypass checkpoint mode marker injection and the fail-closed compatibility gate (see deerflow.runtime.checkpoint_mode), so a mixed-mode store would silently corrupt thread state.  Use the guarded application paths (make_lead_agent or DeerFlowClient) for delta persistence; delta without a checkpointer is ephemeral and allowed.
+create_sinopharm_agent does not support checkpoint_channel_mode='delta' with a checkpointer: persisted graphs built here bypass checkpoint mode marker injection and the fail-closed compatibility gate (see sinopharm.runtime.checkpoint_mode), so a mixed-mode store would silently corrupt thread state.  Use the guarded application paths (make_lead_agent or SinopharmClient) for delta persistence; delta without a checkpointer is ephemeral and allowed.
 ```
 
 **Cause**: a graph built directly this way bypasses marker injection and the fail-closed compatibility gate, so a mixed-mode store could silently corrupt thread state. Delta **without** a checkpointer is ephemeral and allowed.
 
-**Fix**: for delta persistence, go through the guarded paths — `make_lead_agent` or `DeerFlowClient`. If you only need an ephemeral delta graph, drop the checkpointer.
+**Fix**: for delta persistence, go through the guarded paths — `make_lead_agent` or `SinopharmClient`. If you only need an ephemeral delta graph, drop the checkpointer.
 
 <Callout type="tip">
   Before chasing a symptom, get two facts: the process's frozen mode (from

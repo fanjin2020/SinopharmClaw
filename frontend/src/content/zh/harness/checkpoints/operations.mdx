@@ -99,7 +99,7 @@ run 获得持久化的同线程 admission 后，Gateway 会在首次 checkpoint 
 
 ## 仅存的一个补丁
 
-只剩一个兼容补丁，它在模块自身导入时应用。该模块位于包根目录，以便从 `deerflow.agents.thread_state` 导入时不必拉进更重的 `deerflow.runtime` 包；补丁锚定在那里，因此所有会构建 SinopharmClaw 图的进程——网关、worker、进程内 LangGraph 运行时、测试——都带着该修复运行。
+只剩一个兼容补丁，它在模块自身导入时应用。该模块位于包根目录，以便从 `sinopharm.agents.thread_state` 导入时不必拉进更重的 `sinopharm.runtime` 包；补丁锚定在那里，因此所有会构建 SinopharmClaw 图的进程——网关、worker、进程内 LangGraph 运行时、测试——都带着该修复运行。
 
 | 方面 | 细节 |
 | --- | --- |
@@ -186,7 +186,7 @@ PYTHONPATH=. uv run python scripts/benchmark/checkpoint/summarize_production.py 
 
 ## TUI 与内嵌路径的差异
 
-`deerflow` 控制台脚本是 `deerflow.tui.cli:main`；`--print` 与 `--json` 是它的无界面变体，其余情况是 Textual TUI。两者都使用内嵌客户端，而内嵌客户端与网关的差异在增量模式下有实际影响。
+`sinopharm` 控制台脚本是 `sinopharm.tui.cli:main`；`--print` 与 `--json` 是它的无界面变体，其余情况是 Textual TUI。两者都使用内嵌客户端，而内嵌客户端与网关的差异在增量模式下有实际影响。
 
 | 方面 | 网关（异步） | TUI / 内嵌（同步） |
 | --- | --- | --- |
@@ -194,7 +194,7 @@ PYTHONPATH=. uv run python scripts/benchmark/checkpoint/summarize_production.py 
 | 历史缓存后端 | `memory` 与 `redis` | 仅 `memory` |
 | Agent 构建失败 | `full` 模式降级为原始 checkpointer 读取；`delta` 原样抛出 | 完全没有降级路径 |
 | 跨模式不一致 | 状态与历史路由返回 HTTP 409；run 以 SSE `error` 帧或 error 运行记录失败 | 在构建 Agent 或开始流的图之前就在进程内抛出 |
-| 冻结 | 在网关启动时按启动配置快照冻结 | `DeerFlowClient.__init__` 按自己的 `AppConfig` 冻结模式与节奏，重启要求语义相同 |
+| 冻结 | 在网关启动时按启动配置快照冻结 | `SinopharmClient.__init__` 按自己的 `AppConfig` 冻结模式与节奏，重启要求语义相同 |
 
 有三点后果值得直说：
 
@@ -202,7 +202,7 @@ PYTHONPATH=. uv run python scripts/benchmark/checkpoint/summarize_production.py 
 - **没有降级读取路径。** 增量物化需要图的通道表，TUI 没有网关那种退回原始 checkpointer 读取的等价物。
 - **模式不一致在所有入口上都会作为错误上报。** 内嵌客户端在进程内抛出 `CheckpointModeMismatchError`——没有 HTTP 状态码、没有运行记录、没有 SSE 帧。CLI 的无头入口会捕获它：`--print` 在 stderr 上打印一行简洁的 `Error: ...` 并以非零码退出，`--json` 向 NDJSON 流追加一条终止性的 `{"type": "error"}` 记录（诊断文字留在 stderr）并以非零码退出。Textual TUI 的 `stream_actions()` 会捕获同一个异常并发出 `AssistantError` 与 `RunEnded`，交互用户在界面里看到这次失败。
 
-第三方嵌入者还会撞上相关守卫：`create_deerflow_agent` 在 `checkpoint_channel_mode="delta"` **且**传入 checkpointer 时抛出 `ValueError`，因为在那里构建的图绕过了检查点模式标记注入与失败关闭的兼容门，混合模式的存储会静默损坏线程状态。不带 checkpointer 的 delta 是临时的，允许使用；需要持久化的增量图必须走受守卫的应用路径（`make_lead_agent` 或 `DeerFlowClient`）。
+第三方嵌入者还会撞上相关守卫：`create_sinopharm_agent` 在 `checkpoint_channel_mode="delta"` **且**传入 checkpointer 时抛出 `ValueError`，因为在那里构建的图绕过了检查点模式标记注入与失败关闭的兼容门，混合模式的存储会静默损坏线程状态。不带 checkpointer 的 delta 是临时的，允许使用；需要持久化的增量图必须走受守卫的应用路径（`make_lead_agent` 或 `SinopharmClient`）。
 
 ## 相关章节
 

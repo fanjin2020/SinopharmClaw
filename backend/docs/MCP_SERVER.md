@@ -96,7 +96,7 @@ name with SinopharmClaw's existing guardrail configuration:
 guardrails:
   enabled: true
   provider:
-    use: deerflow.guardrails.builtin:AllowlistProvider
+    use: sinopharm.guardrails.builtin:AllowlistProvider
     config:
       denied_tools: ["openviking_forget"]
 ```
@@ -130,7 +130,7 @@ conversation, so enable it only if you are comfortable sending that data to
 Parallel.
 
 Access is anonymous by default: no API key or authentication headers are needed.
-Keep `"User-Agent": "deer-flow"` in the entry's `headers`. This stable,
+Keep `"User-Agent": "sinopharm"` in the entry's `headers`. This stable,
 project-wide identity lets Parallel measure aggregate usage from this
 integration to understand adoption and support it; it does not identify an
 individual user or installation. Preserve it on search and fetch HTTP requests
@@ -142,7 +142,7 @@ For higher rate limits, optionally add authorization to the `headers` field of t
 ```json
 {
   "headers": {
-    "User-Agent": "deer-flow",
+    "User-Agent": "sinopharm",
     "Authorization": "$PARALLEL_AUTHORIZATION"
   }
 }
@@ -490,7 +490,7 @@ returns a new one and invalidates the old one. With `database.backend: sqlite`
 or `postgres`, the Gateway keeps each `refresh_token` connection's latest access
 token and refresh token in the `mcp_oauth_tokens` table (migration
 `0047_mcp_oauth_tokens`), encrypted with `DEER_FLOW_CREDENTIALS_KEY` (see
-[CONFIGURATION.md](CONFIGURATION.md#credentials-encryption-key-deer_flow_credentials_key)):
+[CONFIGURATION.md](CONFIGURATION.md#credentials-encryption-key-sinopharm_credentials_key)):
 
 - A restart, a tool-cache reset, or a later run of a personal connection
   continues from the stored chain instead of the configured `refresh_token`.
@@ -529,7 +529,7 @@ token and refresh token in the `mcp_oauth_tokens` table (migration
   same `DEER_FLOW_CREDENTIALS_KEY`.
 - `client_credentials` tokens are not stored; each process requests its own.
 - Tokens stay in process memory, as before, with `database.backend: memory`,
-  in the embedded `DeerFlowClient` (no Gateway), or when the credentials key
+  in the embedded `SinopharmClient` (no Gateway), or when the credentials key
   cannot be loaded. If the database cannot be read or written, the refresh
   fails instead of consuming a refresh token that nothing records; a still-valid
   access token keeps working.
@@ -655,7 +655,7 @@ needs logic (signing, exchanging the secret for another token, routing on the
 tool name):
 
 ```python
-from deerflow.runtime.secret_context import extract_request_secrets
+from sinopharm.runtime.secret_context import extract_request_secrets
 
 
 def build_auth_interceptor():
@@ -680,7 +680,7 @@ node injects the runtime into any tool parameter named `runtime`, which is how
 both the pooled stdio wrapper and `langchain-mcp-adapters`' HTTP/SSE tool
 receive it. When the call originates outside a tool node, fall back to
 `langgraph.runtime.get_runtime()` (see
-`deerflow/mcp/context_headers.py::_current_runtime`).
+`sinopharm/mcp/context_headers.py::_current_runtime`).
 
 Supply the credential on each run request through `config.context.secrets`:
 

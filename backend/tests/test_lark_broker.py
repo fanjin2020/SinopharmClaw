@@ -17,8 +17,8 @@ from pathlib import Path
 
 import pytest
 
-from deerflow.integrations import lark_broker
-from deerflow.integrations.lark_broker import BrokerConfig, run_lark_cli, serve
+from sinopharm.integrations import lark_broker
+from sinopharm.integrations.lark_broker import BrokerConfig, run_lark_cli, serve
 
 # 几个测试执行经纪人的 POSIX 直接的产物: 假的 ``lark-cli``
 # 二进制，闪电和发射装置是 ``#!`` 脚本( 真正的目标) POSIX 沙
@@ -501,7 +501,7 @@ def test_install_shim_writes_runtime_layout(tmp_path: Path) -> None:
     assert os.access(dest / "bin" / "lark-cli", os.X_OK)
     assert shim_body.read_text(encoding="utf-8") == lark_broker.LARK_CLI_BROKER_SHIM_SCRIPT
     assert os.access(shim_body, os.X_OK)
-    marker = json.loads((dest / ".deerflow-lark-cli-runtime.json").read_text())
+    marker = json.loads((dest / ".sinopharm-lark-cli-runtime.json").read_text())
     assert marker == {"version": "v1.0.65", "kind": "shim"}
 
 

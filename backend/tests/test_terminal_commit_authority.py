@@ -7,10 +7,10 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from deerflow.config.run_ownership_config import RunOwnershipConfig
-from deerflow.runtime import RunManager, RunStatus
-from deerflow.runtime.runs.store.base import RunStore, StatusFinalization
-from deerflow.runtime.runs.store.memory import MemoryRunStore
+from sinopharm.config.run_ownership_config import RunOwnershipConfig
+from sinopharm.runtime import RunManager, RunStatus
+from sinopharm.runtime.runs.store.base import RunStore, StatusFinalization
+from sinopharm.runtime.runs.store.memory import MemoryRunStore
 
 
 def manager_for(store):

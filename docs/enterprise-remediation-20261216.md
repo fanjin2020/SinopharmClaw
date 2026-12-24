@@ -15,7 +15,7 @@
 | 数据不足、查数失败、统计数字与快照矛盾 | 停止交付。不会自动改成另一组数字、统计表或常识回答。核验失败和个人受限结果不提供下载或预览。 |
 | 原有普通文本、旧报告 | 无统计证明的原文不能自动升级为带核验图表的报告。带证明的汇总导出须匹配原来源、正文、同次运行的快照和当前权限。 |
 
-**实际接入位置**见 [业务 Skill 入口](../backend/packages/harness/deerflow/tools/hr_database.py) 中的 `_prepare_skill_request`、[工具授权与技能装配](../backend/packages/harness/deerflow/agents/lead_agent/agent.py) 和 [应用预检](../backend/app/gateway/applications/runtime.py) 中的 `check_skill_access`。
+**实际接入位置**见 [业务 Skill 入口](../backend/packages/harness/sinopharm/tools/hr_database.py) 中的 `_prepare_skill_request`、[工具授权与技能装配](../backend/packages/harness/sinopharm/agents/lead_agent/agent.py) 和 [应用预检](../backend/app/gateway/applications/runtime.py) 中的 `check_skill_access`。
 
 1. 继续沿用原有的智能体、应用、角色、Skill 加载和模型中间件。装配阶段只读取实际获准的技能，执行前再验证本轮选择。手动选择优先，自动选择才允许继承调度范围，旧对话不能恢复撤销的技能。
 2. 原 `account_identity.py` 和 `employee_questions.py` 已删除。没有用另一个答案模板或结果占位符替代。路由规则仅用于隔离工具、消解追问、区分改写和导出等操作。
@@ -26,12 +26,12 @@
 
 | 编号 | 处理程度 | 具体变动与限制 |
 | --- | --- | --- |
-| SC-01 | 样本缺陷已修，通用核验部分完成 | [统计核验](../backend/packages/harness/deerflow/tools/hr_verification.py) 按指标、分组、数量和日期核对，拒绝相互冲突的来源。选中正文与工具快照计算一致性摘要。[导出](../backend/app/gateway/routers/thread_runs.py) 重新匹配同一运行的正文和来源，文件交付前再次验权。[渲染器](../backend/app/gateway/report_export.py) 也核对图表和正文。当前只支持可识别的人数和期间事件声明，未实现通用金额、百分比、复杂交叉表及自然语言因果验证。 |
+| SC-01 | 样本缺陷已修，通用核验部分完成 | [统计核验](../backend/packages/harness/sinopharm/tools/hr_verification.py) 按指标、分组、数量和日期核对，拒绝相互冲突的来源。选中正文与工具快照计算一致性摘要。[导出](../backend/app/gateway/routers/thread_runs.py) 重新匹配同一运行的正文和来源，文件交付前再次验权。[渲染器](../backend/app/gateway/report_export.py) 也核对图表和正文。当前只支持可识别的人数和期间事件声明，未实现通用金额、百分比、复杂交叉表及自然语言因果验证。 |
 | SC-02 | 按要求暂缓 | 不扩大同公司旧任职工资可见范围。内部单月读取只使用当前任职和明确月份，返回原始分值，不生成工资单答复。 |
 | SC-03 | 按要求暂缓 | 已删个人工资问句解析和默认月份。未实现本人年度、多月、同期与跨年政策。原有组织薪资汇总接口仍保留。 |
 | SC-04 | 取数层已改，对话待接入 | [本人字段投影](../backend/app/gateway/data_sources/employee_profile.py) 只接收明确的白名单字段，按绑定和有效主职读取。空集、重复、非许可字段和不唯一记录均拒绝。年龄、工龄只返回计算结果。没有把首次工作日期当成本公司入职日期。 |
 | SC-05 | 已改 | [分页读取](../backend/app/gateway/applications/api_catalog.py) 逐行核对唯一键、页大小、总数和结束状态。配置响应页码、快照字段后再检查顺序和版本。接口编辑页可配置复合键。缺乏快照的来源仍需服务方保证稳定排序及一致性。 |
-| SC-06 | 已改 | [查询参数](../backend/packages/harness/deerflow/tools/hr_database.py) 和 [数据层](../backend/app/gateway/data_sources/query.py) 都拒绝快照与期间混用、单边日期及反向期间，含首尾且允许同日起止。 |
+| SC-06 | 已改 | [查询参数](../backend/packages/harness/sinopharm/tools/hr_database.py) 和 [数据层](../backend/app/gateway/data_sources/query.py) 都拒绝快照与期间混用、单边日期及反向期间，含首尾且允许同日起止。 |
 | SC-07 | 部分完成 | 保留 `meteorjson[orjson]` 的替代关系及现有锁文件。JSON 读写和飞书 SDK 本地连接生命周期已测。三条原生 orjson 元数据要求与飞书 SDK 对 websockets 的一条版本要求仍在。未通过安装旧二进制消除提示。未连接真实飞书租户。 |
 | SC-08 | 部分完成 | 修正授权选择集合变更、应用视图切换和技能导出重试状态。前端 ESLint 从 156 条警告减到 153 条，错误为 0。更新 Nextra 依赖说明和 0064 迁移说明。未清理所有历史警告。 |
 | SC-09 | 本地已改 | [Webhook](../backend/app/gateway/routers/github_webhooks.py) 请求时复核环境。生产拒绝开发免验签配置，未配置密钥时不开放未验证交付。 |

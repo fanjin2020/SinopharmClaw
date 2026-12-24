@@ -10,7 +10,7 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def reset_api_key_warned():
-    import deerflow.community.tencent_wsa.tools as wsa
+    import sinopharm.community.tencent_wsa.tools as wsa
 
     wsa._api_key_warned = set()
     yield
@@ -43,28 +43,28 @@ def _mock_http_client(response: MagicMock):
 class TestTencentWsaApiKey:
     def test_config_key_takes_precedence_over_environment(self, monkeypatch):
         monkeypatch.setenv("TENCENTCLOUD_WSA_APIKEY", "environment-key")
-        with patch("deerflow.community.tencent_wsa.tools.get_app_config") as get_config:
+        with patch("sinopharm.community.tencent_wsa.tools.get_app_config") as get_config:
             get_config.return_value.get_tool_config.return_value = _tool_config({"api_key": "config-key"})
 
-            from deerflow.community.tencent_wsa.tools import _get_api_key
+            from sinopharm.community.tencent_wsa.tools import _get_api_key
 
             assert _get_api_key() == "config-key"
 
     def test_environment_key_is_used_as_fallback(self, monkeypatch):
         monkeypatch.setenv("TENCENTCLOUD_WSA_APIKEY", "environment-key")
-        with patch("deerflow.community.tencent_wsa.tools.get_app_config") as get_config:
+        with patch("sinopharm.community.tencent_wsa.tools.get_app_config") as get_config:
             get_config.return_value.get_tool_config.return_value = _tool_config({"api_key": " "})
 
-            from deerflow.community.tencent_wsa.tools import _get_api_key
+            from sinopharm.community.tencent_wsa.tools import _get_api_key
 
             assert _get_api_key() == "environment-key"
 
     def test_missing_key_returns_a_structured_error(self, monkeypatch):
         monkeypatch.delenv("TENCENTCLOUD_WSA_APIKEY", raising=False)
-        with patch("deerflow.community.tencent_wsa.tools.get_app_config") as get_config:
+        with patch("sinopharm.community.tencent_wsa.tools.get_app_config") as get_config:
             get_config.return_value.get_tool_config.return_value = _tool_config({})
 
-            from deerflow.community.tencent_wsa.tools import web_search_tool
+            from sinopharm.community.tencent_wsa.tools import web_search_tool
 
             result = json.loads(web_search_tool.run({"query": "腾讯云"}))
 
@@ -98,12 +98,12 @@ class TestTencentWsaSearch:
         client, context_manager = _mock_http_client(http_response)
 
         with (
-            patch("deerflow.community.tencent_wsa.tools.get_app_config") as get_config,
-            patch("deerflow.community.tencent_wsa.tools.httpx.Client", return_value=context_manager),
+            patch("sinopharm.community.tencent_wsa.tools.get_app_config") as get_config,
+            patch("sinopharm.community.tencent_wsa.tools.httpx.Client", return_value=context_manager),
         ):
             get_config.return_value.get_tool_config.return_value = _tool_config({"api_key": "test-key", "max_results": 1, "mode": 2})
 
-            from deerflow.community.tencent_wsa.tools import web_search_tool
+            from sinopharm.community.tencent_wsa.tools import web_search_tool
 
             result = json.loads(web_search_tool.run({"query": "  腾讯云搜索  ", "max_results": 99}))
 
@@ -138,12 +138,12 @@ class TestTencentWsaSearch:
         client, context_manager = _mock_http_client(http_response)
 
         with (
-            patch("deerflow.community.tencent_wsa.tools.get_app_config") as get_config,
-            patch("deerflow.community.tencent_wsa.tools.httpx.Client", return_value=context_manager),
+            patch("sinopharm.community.tencent_wsa.tools.get_app_config") as get_config,
+            patch("sinopharm.community.tencent_wsa.tools.httpx.Client", return_value=context_manager),
         ):
             get_config.return_value.get_tool_config.return_value = _tool_config({"api_key": "test-key"})
 
-            from deerflow.community.tencent_wsa.tools import web_search_tool
+            from sinopharm.community.tencent_wsa.tools import web_search_tool
 
             web_search_tool.run({"query": "腾讯云"})
 
@@ -156,12 +156,12 @@ class TestTencentWsaSearch:
         client, context_manager = _mock_http_client(http_response)
 
         with (
-            patch("deerflow.community.tencent_wsa.tools.get_app_config") as get_config,
-            patch("deerflow.community.tencent_wsa.tools.httpx.Client", return_value=context_manager),
+            patch("sinopharm.community.tencent_wsa.tools.get_app_config") as get_config,
+            patch("sinopharm.community.tencent_wsa.tools.httpx.Client", return_value=context_manager),
         ):
             get_config.return_value.get_tool_config.return_value = _tool_config({"api_key": "test-key"})
 
-            from deerflow.community.tencent_wsa.tools import web_search_tool
+            from sinopharm.community.tencent_wsa.tools import web_search_tool
 
             result = json.loads(web_search_tool.run({"query": "腾讯云", "max_results": 20}))
 
@@ -170,12 +170,12 @@ class TestTencentWsaSearch:
 
     def test_empty_query_does_not_call_paid_api(self):
         with (
-            patch("deerflow.community.tencent_wsa.tools.get_app_config") as get_config,
-            patch("deerflow.community.tencent_wsa.tools.httpx.Client") as client,
+            patch("sinopharm.community.tencent_wsa.tools.get_app_config") as get_config,
+            patch("sinopharm.community.tencent_wsa.tools.httpx.Client") as client,
         ):
             get_config.return_value.get_tool_config.return_value = _tool_config({"api_key": "test-key"})
 
-            from deerflow.community.tencent_wsa.tools import web_search_tool
+            from sinopharm.community.tencent_wsa.tools import web_search_tool
 
             result = json.loads(web_search_tool.run({"query": "  "}))
 
@@ -188,12 +188,12 @@ class TestTencentWsaSearch:
         _, context_manager = _mock_http_client(http_response)
 
         with (
-            patch("deerflow.community.tencent_wsa.tools.get_app_config") as get_config,
-            patch("deerflow.community.tencent_wsa.tools.httpx.Client", return_value=context_manager),
+            patch("sinopharm.community.tencent_wsa.tools.get_app_config") as get_config,
+            patch("sinopharm.community.tencent_wsa.tools.httpx.Client", return_value=context_manager),
         ):
             get_config.return_value.get_tool_config.return_value = _tool_config({"api_key": "test-key"})
 
-            from deerflow.community.tencent_wsa.tools import web_search_tool
+            from sinopharm.community.tencent_wsa.tools import web_search_tool
 
             result = json.loads(web_search_tool.run({"query": "腾讯云"}))
 
@@ -206,12 +206,12 @@ class TestTencentWsaSearch:
         _, context_manager = _mock_http_client(http_response)
 
         with (
-            patch("deerflow.community.tencent_wsa.tools.get_app_config") as get_config,
-            patch("deerflow.community.tencent_wsa.tools.httpx.Client", return_value=context_manager),
+            patch("sinopharm.community.tencent_wsa.tools.get_app_config") as get_config,
+            patch("sinopharm.community.tencent_wsa.tools.httpx.Client", return_value=context_manager),
         ):
             get_config.return_value.get_tool_config.return_value = _tool_config({"api_key": "test-key"})
 
-            from deerflow.community.tencent_wsa.tools import web_search_tool
+            from sinopharm.community.tencent_wsa.tools import web_search_tool
 
             result = json.loads(web_search_tool.run({"query": "腾讯云"}))
 
@@ -230,12 +230,12 @@ class TestTencentWsaSearch:
         client, context_manager = _mock_http_client(http_response)
 
         with (
-            patch("deerflow.community.tencent_wsa.tools.get_app_config") as get_config,
-            patch("deerflow.community.tencent_wsa.tools.httpx.Client", return_value=context_manager),
+            patch("sinopharm.community.tencent_wsa.tools.get_app_config") as get_config,
+            patch("sinopharm.community.tencent_wsa.tools.httpx.Client", return_value=context_manager),
         ):
             get_config.return_value.get_tool_config.return_value = _tool_config({"api_key": "test-key"})
 
-            from deerflow.community.tencent_wsa.tools import web_search_tool
+            from sinopharm.community.tencent_wsa.tools import web_search_tool
 
             result = json.loads(web_search_tool.run({"query": "腾讯云"}))
 
@@ -249,12 +249,12 @@ class TestTencentWsaSearch:
         _, context_manager = _mock_http_client(http_response)
 
         with (
-            patch("deerflow.community.tencent_wsa.tools.get_app_config") as get_config,
-            patch("deerflow.community.tencent_wsa.tools.httpx.Client", return_value=context_manager),
+            patch("sinopharm.community.tencent_wsa.tools.get_app_config") as get_config,
+            patch("sinopharm.community.tencent_wsa.tools.httpx.Client", return_value=context_manager),
         ):
             get_config.return_value.get_tool_config.return_value = _tool_config({"api_key": "test-key"})
 
-            from deerflow.community.tencent_wsa.tools import web_search_tool
+            from sinopharm.community.tencent_wsa.tools import web_search_tool
 
             result = json.loads(web_search_tool.run({"query": "腾讯云"}))
 
@@ -276,13 +276,13 @@ class TestTencentWsaSearch:
         _, context_manager = _mock_http_client(http_response)
 
         with (
-            patch("deerflow.community.tencent_wsa.tools.get_app_config") as get_config,
-            patch("deerflow.community.tencent_wsa.tools.httpx.Client", return_value=context_manager),
+            patch("sinopharm.community.tencent_wsa.tools.get_app_config") as get_config,
+            patch("sinopharm.community.tencent_wsa.tools.httpx.Client", return_value=context_manager),
             caplog.at_level(logging.ERROR),
         ):
             get_config.return_value.get_tool_config.return_value = _tool_config({"api_key": "test-key"})
 
-            from deerflow.community.tencent_wsa.tools import web_search_tool
+            from sinopharm.community.tencent_wsa.tools import web_search_tool
 
             result = json.loads(web_search_tool.run({"query": "腾讯云"}))
 
@@ -296,12 +296,12 @@ class TestTencentWsaSearch:
         _, context_manager = _mock_http_client(http_response)
 
         with (
-            patch("deerflow.community.tencent_wsa.tools.get_app_config") as get_config,
-            patch("deerflow.community.tencent_wsa.tools.httpx.Client", return_value=context_manager),
+            patch("sinopharm.community.tencent_wsa.tools.get_app_config") as get_config,
+            patch("sinopharm.community.tencent_wsa.tools.httpx.Client", return_value=context_manager),
         ):
             get_config.return_value.get_tool_config.return_value = _tool_config({"api_key": "test-key"})
 
-            from deerflow.community.tencent_wsa.tools import web_search_tool
+            from sinopharm.community.tencent_wsa.tools import web_search_tool
 
             result = json.loads(web_search_tool.run({"query": "腾讯云"}))
 
@@ -316,12 +316,12 @@ class TestTencentWsaSearch:
             _, context_manager = _mock_http_client(http_response)
 
             with (
-                patch("deerflow.community.tencent_wsa.tools.get_app_config") as get_config,
-                patch("deerflow.community.tencent_wsa.tools.httpx.Client", return_value=context_manager),
+                patch("sinopharm.community.tencent_wsa.tools.get_app_config") as get_config,
+                patch("sinopharm.community.tencent_wsa.tools.httpx.Client", return_value=context_manager),
             ):
                 get_config.return_value.get_tool_config.return_value = _tool_config({"api_key": "test-key"})
 
-                from deerflow.community.tencent_wsa.tools import web_search_tool
+                from sinopharm.community.tencent_wsa.tools import web_search_tool
 
                 result = json.loads(web_search_tool.run({"query": "腾讯云"}))
 
@@ -348,7 +348,7 @@ class TestTencentWsaConfiguration:
         ],
     )
     def test_coerce_max_results(self, value, expected):
-        from deerflow.community.tencent_wsa.tools import _coerce_max_results
+        from sinopharm.community.tencent_wsa.tools import _coerce_max_results
 
         assert _coerce_max_results(value) == expected
 
@@ -367,12 +367,12 @@ class TestTencentWsaConfiguration:
         _client, context_manager = _mock_http_client(http_response)
 
         with (
-            patch("deerflow.community.tencent_wsa.tools.get_app_config") as get_config,
-            patch("deerflow.community.tencent_wsa.tools.httpx.Client", return_value=context_manager),
+            patch("sinopharm.community.tencent_wsa.tools.get_app_config") as get_config,
+            patch("sinopharm.community.tencent_wsa.tools.httpx.Client", return_value=context_manager),
         ):
             get_config.return_value.get_tool_config.return_value = _tool_config({"api_key": "test-key", "max_results": "²"})
 
-            from deerflow.community.tencent_wsa.tools import web_search_tool
+            from sinopharm.community.tencent_wsa.tools import web_search_tool
 
             result = json.loads(web_search_tool.run({"query": "腾讯云"}))
 
@@ -383,10 +383,10 @@ class TestTencentWsaConfiguration:
 
     @pytest.mark.parametrize("value", (None, "2", True, 2.0, "bad", -1, 3))
     def test_invalid_mode_is_omitted(self, value):
-        with patch("deerflow.community.tencent_wsa.tools.get_app_config") as get_config:
+        with patch("sinopharm.community.tencent_wsa.tools.get_app_config") as get_config:
             extras = {} if value is None else {"mode": value}
             get_config.return_value.get_tool_config.return_value = _tool_config(extras)
 
-            from deerflow.community.tencent_wsa.tools import _get_mode
+            from sinopharm.community.tencent_wsa.tools import _get_mode
 
             assert _get_mode() is None

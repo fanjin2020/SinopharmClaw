@@ -16,15 +16,15 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from app.gateway.auth.models import User
 from app.gateway.auth_disabled import AUTH_SOURCE_PAT, AUTH_SOURCE_SESSION
 from app.gateway.routers import organization
-from deerflow.persistence import bootstrap
-from deerflow.persistence.agents.model import AgentRow
-from deerflow.persistence.organization.access import organization_user_grants
-from deerflow.persistence.organization.catalog import OrganizationCatalogRepository
-from deerflow.persistence.organization.model import OrganizationUnitRow
-from deerflow.persistence.organization.personnel import personnel_records
-from deerflow.persistence.organization.sql import OrganizationRepository
-from deerflow.persistence.thread_meta.model import ThreadMetaRow
-from deerflow.persistence.user.model import UserRow
+from sinopharm.persistence import bootstrap
+from sinopharm.persistence.agents.model import AgentRow
+from sinopharm.persistence.organization.access import organization_user_grants
+from sinopharm.persistence.organization.catalog import OrganizationCatalogRepository
+from sinopharm.persistence.organization.model import OrganizationUnitRow
+from sinopharm.persistence.organization.personnel import personnel_records
+from sinopharm.persistence.organization.sql import OrganizationRepository
+from sinopharm.persistence.thread_meta.model import ThreadMetaRow
+from sinopharm.persistence.user.model import UserRow
 
 PREFIX = "/api/v1/admin/organization"
 
@@ -408,7 +408,7 @@ async def test_upgrade_0049_populates_source_tables_from_old_tree(tmp_path):
 
 @pytest.mark.asyncio
 async def test_organization_writes_are_private_and_audited(org_repository):
-    from deerflow.persistence.governance import audit_events
+    from sinopharm.persistence.governance import audit_events
 
     async with AsyncClient(transport=ASGITransport(app=_app(org_repository)), base_url="http://test") as client:
         responses = [await client.post(PREFIX + "/import", json=_batch())]
@@ -448,7 +448,7 @@ async def test_organization_audit_failure_rolls_back(org_repository, monkeypatch
 @pytest.mark.asyncio
 async def test_department_only_tree_and_cross_company_scope(org_repository):
     """法人从属与组织挂接相反时，管理目录、普通查询和授权均以部门边为准。"""
-    from deerflow.persistence.organization.access import department_ids
+    from sinopharm.persistence.organization.access import department_ids
 
     batch = _batch()
     batch["departments"] = [
@@ -511,8 +511,8 @@ EMPLOYEES = PREFIX + "/employees"
 
 @pytest.mark.asyncio
 async def test_employee_directory_crud_is_independent_of_onboarding(org_repository):
-    from deerflow.persistence.governance import audit_events
-    from deerflow.persistence.organization.business import employee_accounts
+    from sinopharm.persistence.governance import audit_events
+    from sinopharm.persistence.organization.business import employee_accounts
 
     async with AsyncClient(transport=ASGITransport(app=_app(org_repository)), base_url="http://test") as client:
         form, departments = await _employee_form(client)
@@ -618,7 +618,7 @@ async def test_employee_management_requires_system_admin_session(org_repository,
 async def test_matching_employee_numbers_never_change_onboarding_or_bindings(org_repository):
     """独立名册与人力任职表即使有同名工号，也分别维护。"""
     from app.gateway.organization.accounts import active_employees
-    from deerflow.persistence.organization.business import employee_accounts
+    from sinopharm.persistence.organization.business import employee_accounts
 
     async with AsyncClient(transport=ASGITransport(app=_app(org_repository)), base_url="http://test") as client:
         form, _ = await _employee_form(client)

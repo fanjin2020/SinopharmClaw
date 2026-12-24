@@ -38,7 +38,7 @@ async def inject_github_credentials(msg: InboundMessage, run_context: dict[str, 
         same process. A Python callable does not survive that
         encoding (``TypeError: Type is not JSON serializable: function``).
         The harness side (``_github_env_from_runtime`` in
-        ``packages/harness/deerflow/sandbox/tools.py``) already accepts
+        ``packages/harness/sinopharm/sandbox/tools.py``) already accepts
         either a ``str`` or a zero-arg sync callable from
         ``runtime.context["github_token"]``; only the ``str`` shape
         round-trips through the SDK transport, so that is what we
@@ -106,7 +106,7 @@ def register_policy() -> None:
         # ChannelManager._resolve_run_params 从 msg.metadata 读取它。
         default_recursion_limit=250,
         credentials_provider=inject_github_credentials,
-        # GitHub 交货在 Webhook 路线上进行认证 HMAC ——从"sender"到 DeerFlow 的绑定用户编码在智能体所有权 config.yaml (不是通道连接表).
+        # GitHub 交货在 Webhook 路线上进行认证 HMAC ——从"sender"到 Sinopharm 的绑定用户编码在智能体所有权 config.yaml (不是通道连接表).
         # )没有 /connect 每个发车人握手— —选择退出限定身份的大门是让事件达到的 Webhook.
         # 编号智能体即便当 channel_connections 启用=True 用于交互式 IM 通道在同一部署。
         requires_bound_identity=False,

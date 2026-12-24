@@ -9,8 +9,8 @@ from langchain_core.messages import AIMessage, HumanMessage, RemoveMessage, Tool
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langchain_core.tools import tool
 
-from deerflow.agents.middlewares.terminal_response_middleware import TerminalResponseMiddleware
-from deerflow.runtime.runs.worker import _extract_llm_error_fallback_message
+from sinopharm.agents.middlewares.terminal_response_middleware import TerminalResponseMiddleware
+from sinopharm.runtime.runs.worker import _extract_llm_error_fallback_message
 
 
 @tool

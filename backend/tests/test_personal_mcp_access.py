@@ -14,14 +14,14 @@ from app.gateway import personal_mcp_access as gateway_access
 from app.gateway.auth.local_provider import LocalAuthProvider
 from app.gateway.auth.models import User
 from app.gateway.auth.repositories.sqlite import SQLiteUserRepository
-from deerflow.config.extensions_config import ExtensionsConfig, McpServerConfig, atomic_write_extensions_config
-from deerflow.config.paths import Paths
-from deerflow.mcp import personal_access
-from deerflow.mcp.task_tool_caller import McpTaskToolCaller
-from deerflow.mcp.user_config import load_user_mcp_config, user_mcp_config_path
-from deerflow.mcp.user_tools import _guard, _load
-from deerflow.persistence.user.model import UserRow
-from deerflow.runtime.user_context import reset_current_user, set_current_user
+from sinopharm.config.extensions_config import ExtensionsConfig, McpServerConfig, atomic_write_extensions_config
+from sinopharm.config.paths import Paths
+from sinopharm.mcp import personal_access
+from sinopharm.mcp.task_tool_caller import McpTaskToolCaller
+from sinopharm.mcp.user_config import load_user_mcp_config, user_mcp_config_path
+from sinopharm.mcp.user_tools import _guard, _load
+from sinopharm.persistence.user.model import UserRow
+from sinopharm.runtime.user_context import reset_current_user, set_current_user
 
 
 @pytest_asyncio.fixture
@@ -37,7 +37,7 @@ async def accounts(tmp_path, monkeypatch):
     await repository.create_user(User(email="second-admin@example.com", system_role="admin"))
     monkeypatch.setattr(gateway_access, "get_local_provider", lambda: LocalAuthProvider(repository))
     monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
-    monkeypatch.setattr("deerflow.mcp.user_config.get_paths", lambda: Paths(base_dir=tmp_path))
+    monkeypatch.setattr("sinopharm.mcp.user_config.get_paths", lambda: Paths(base_dir=tmp_path))
     monkeypatch.setattr(personal_access, "_admin_checker", None)
     try:
         yield repository, user, sessions
@@ -83,7 +83,7 @@ async def test_revocation_blocks_discovery_existing_tools_and_cached_durable_cal
 
     monkeypatch.setattr("langchain_mcp_adapters.client.MultiServerMCPClient", Client)
     oauth = AsyncMock(return_value={})
-    monkeypatch.setattr("deerflow.mcp.tools.get_initial_oauth_headers", oauth)
+    monkeypatch.setattr("sinopharm.mcp.tools.get_initial_oauth_headers", oauth)
     invoke = AsyncMock(return_value="ok")
     monkeypatch.setattr(McpTaskToolCaller, "_call_configured_tool", invoke)
     caller = McpTaskToolCaller(ExtensionsConfig())

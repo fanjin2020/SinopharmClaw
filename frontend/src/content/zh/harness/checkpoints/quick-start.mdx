@@ -32,7 +32,7 @@ database:
 
 节奏和模式一起被冻结，因为它并不存在检查点里：它在图被编译时就已经编进每张图的 channel table。用不同节奏启动的进程会把那个节奏施加到同一批线程上，而节奏又刻意不写入检查点元数据，读取时没有任何东西可以用来发现这种不一致。同样的推理让模式成为一个跨进程不变量：共享同一个检查点数据库的所有进程都必须使用同一个值。
 
-冻结发生在编译图之前，覆盖每一条会构建图的路径：Gateway 的 lifespan、Lead Agent 装配，以及 `DeerFlowClient.__init__`。两个值都没有热重载。
+冻结发生在编译图之前，覆盖每一条会构建图的路径：Gateway 的 lifespan、Lead Agent 装配，以及 `SinopharmClient.__init__`。两个值都没有热重载。
 
 ## 新装默认拿到什么
 
@@ -48,7 +48,7 @@ database:
 
 ## 确认切换已生效
 
-1. **进程内。** `frozen_checkpoint_channel_mode()` 返回已冻结的模式；进程尚未冻结时返回 `None`。`frozen_checkpoint_snapshot_frequency()` 是它的节奏版本。两者都在 `deerflow.runtime.checkpoint_mode` 里。
+1. **进程内。** `frozen_checkpoint_channel_mode()` 返回已冻结的模式；进程尚未冻结时返回 `None`。`frozen_checkpoint_snapshot_frequency()` 是它的节奏版本。两者都在 `sinopharm.runtime.checkpoint_mode` 里。
 2. **线程上。** 增量模式进程写出的检查点带有元数据标记 `deerflow_checkpoint_channel_mode: "delta"`。`full` 模式会移除该键，因此缺失即 `full`，已有检查点不需要迁移。
 3. **不一致时。** 如果进程仍处于 `full` 模式，打开一个增量线程会返回 HTTP 409，`detail` 为 `Thread <thread_id>: Thread requires delta mode; materialize and convert its checkpoints before using full mode.`。这是失败关闭的闸门在正常工作，不是需要消除的错误；见[通道模式](/docs/harness/checkpoints/modes)。
 

@@ -27,7 +27,7 @@ Gateway 日志中的每条扩展诊断都以 `Extension <use>:` 开头，其中 
 
 ### `could not resolve extension entry point: Could not import module <module>. Missing dependency '<module>'...`
 
-Gateway 的环境里没有安装这个模块。请通过管理器安装，而不是 `pip install`，这样它才会进入 `backend/uv.lock` 以及基于它构建的镜像。如果已经安装了还看到这条，检查 `use` 写的是导入路径而不是发行包名：`deerflow_extension_hello:install`，而不是 `deerflow-extension-hello:install`。
+Gateway 的环境里没有安装这个模块。请通过管理器安装，而不是 `pip install`，这样它才会进入 `backend/uv.lock` 以及基于它构建的镜像。如果已经安装了还看到这条，检查 `use` 写的是导入路径而不是发行包名：`deerflow_extension_hello:install`，而不是 `sinopharm-extension-hello:install`。
 
 ### `could not resolve extension entry point: Module <module> does not define a <name> attribute/class`
 
@@ -49,11 +49,11 @@ Gateway 的环境里没有安装这个模块。请通过管理器安装，而不
 - 声明的 patch 版本**高于**宿主（例如在 `0.2.1` 宿主上声明 `0.2.2`）：升级 SinopharmClaw，或安装声明 `0.2.1` 及以下版本的扩展。
 - 声明的版本属于**更旧**的 minor（例如在 `0.2.1` 宿主上声明 `0.1.0`）：把扩展升级到针对宿主 minor 编写的版本。
 
-这条消息会建议 `pip install 'deerflow-extension-api>=<declared>,<...'`。宿主的契约版本由它自己的 `uv.lock` 固定，所以对于旧扩展这个建议并不适用：要修的是扩展，不是宿主。
+这条消息会建议 `pip install 'sinopharm-extension-api>=<declared>,<...'`。宿主的契约版本由它自己的 `uv.lock` 固定，所以对于旧扩展这个建议并不适用：要修的是扩展，不是宿主。
 
 ### `extension declares invalid extension-api version marker of type <type>; expected a dotted numeric string such as '0.1'`
 
-`__deerflow_api__` 被设成了 `"0.2.0"` 这类字符串以外的值。请使用 `@extension(api="0.2.0")` 装饰器。
+`__sinopharm_api__` 被设成了 `"0.2.0"` 这类字符串以外的值。请使用 `@extension(api="0.2.0")` 装饰器。
 
 ### `install() failed: <error>`
 

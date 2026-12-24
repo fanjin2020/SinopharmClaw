@@ -2,11 +2,15 @@
 # 国药云智 PostgreSQL 自动定时备份与完整性校验脚本
 # 用法:
 #   SC_PG_CONTAINER=sinopharm-postgres SC_PG_USER=sinopharm SC_PG_DB=sinopharm \
-#     SC_BACKUP_DIR=/home/research/apps/deerflow-hr/backups bash backup_postgres.sh
+#     SC_BACKUP_DIR=/home/research/apps/sinopharm-hr/backups bash backup_postgres.sh
 # 或通过 PGHOST/PGPORT/PGUSER/PGDATABASE/PGPASSWORD 直连 pg_dump。
 set -euo pipefail
 
-BACKUP_DIR="${SC_BACKUP_DIR:-/home/research/apps/deerflow-hr/backups}"
+DEFAULT_BACKUP_DIR=/home/research/apps/sinopharm-hr/backups
+if [[ ! -d "$DEFAULT_BACKUP_DIR" && -d /home/research/apps/deerflow-hr/backups ]]; then
+    DEFAULT_BACKUP_DIR=/home/research/apps/deerflow-hr/backups
+fi
+BACKUP_DIR="${SC_BACKUP_DIR:-$DEFAULT_BACKUP_DIR}"
 RETENTION_DAYS="${SC_BACKUP_RETENTION_DAYS:-7}"
 CONTAINER="${SC_PG_CONTAINER:-}"
 PG_USER="${SC_PG_USER:-${PGUSER:-sinopharm}}"

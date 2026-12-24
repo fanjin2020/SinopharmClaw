@@ -2,9 +2,9 @@
 
 import pytest
 
-from deerflow.config.run_ownership_config import RunOwnershipConfig
-from deerflow.runtime import RunManager, RunStatus
-from deerflow.runtime.runs.store.memory import MemoryRunStore
+from sinopharm.config.run_ownership_config import RunOwnershipConfig
+from sinopharm.runtime import RunManager, RunStatus
+from sinopharm.runtime.runs.store.memory import MemoryRunStore
 
 
 class AbsorbingStore(MemoryRunStore):

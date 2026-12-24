@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from deerflow.config.paths import Paths
+from sinopharm.config.paths import Paths
 
 
 @pytest.fixture
@@ -38,13 +38,13 @@ class TestValidateUserId:
 
 class TestMakeSafeUserId:
     def test_already_safe_id_is_unchanged(self):
-        from deerflow.config.paths import make_safe_user_id
+        from sinopharm.config.paths import make_safe_user_id
 
         assert make_safe_user_id("ou_abc-123") == "ou_abc-123"
         assert make_safe_user_id("123456") == "123456"
 
     def test_unsafe_chars_are_sanitized_with_stable_suffix(self):
-        from deerflow.config.paths import make_safe_user_id
+        from sinopharm.config.paths import make_safe_user_id
 
         result = make_safe_user_id("user@example.com")
         # 被卫生化的前缀外加原作的稳定消化。
@@ -54,19 +54,19 @@ class TestMakeSafeUserId:
         assert make_safe_user_id("user@example.com") == result
 
     def test_sanitized_id_passes_validation(self, paths: Paths):
-        from deerflow.config.paths import make_safe_user_id
+        from sinopharm.config.paths import make_safe_user_id
 
         safe = make_safe_user_id("用户/../etc")
         # 必须是可以用作文件系统扫描桶而不升起的。
         assert paths.user_dir(safe) == paths.base_dir / "users" / safe
 
     def test_distinct_unsafe_ids_do_not_collide(self):
-        from deerflow.config.paths import make_safe_user_id
+        from sinopharm.config.paths import make_safe_user_id
 
         assert make_safe_user_id("a.b") != make_safe_user_id("a/b")
 
     def test_empty_id_rejected(self):
-        from deerflow.config.paths import make_safe_user_id
+        from sinopharm.config.paths import make_safe_user_id
 
         with pytest.raises(ValueError, match="non-empty"):
             make_safe_user_id("")
@@ -74,20 +74,20 @@ class TestMakeSafeUserId:
 
 class TestValidateIntegrationId:
     def test_accepts_dotted_integration_id(self):
-        from deerflow.config.paths import _validate_integration_id
+        from sinopharm.config.paths import _validate_integration_id
 
         assert _validate_integration_id("lark-cli") == "lark-cli"
         assert _validate_integration_id("some.integration") == "some.integration"
 
     @pytest.mark.parametrize("integration_id", [".", ".."])
     def test_rejects_dot_and_dotdot(self, integration_id):
-        from deerflow.config.paths import _validate_integration_id
+        from sinopharm.config.paths import _validate_integration_id
 
         with pytest.raises(ValueError, match="Invalid integration_id"):
             _validate_integration_id(integration_id)
 
     def test_rejects_trailing_newline(self):
-        from deerflow.config.paths import _validate_integration_id
+        from sinopharm.config.paths import _validate_integration_id
 
         with pytest.raises(ValueError, match="Invalid integration_id"):
             _validate_integration_id("lark-cli\n")
@@ -114,7 +114,7 @@ class TestUserDir:
         assert paths.user_dir("alice") == paths.base_dir / "users" / "alice"
 
     def test_prepare_user_dir_migrates_unique_legacy_unsafe_bucket(self, paths: Paths):
-        from deerflow.config.paths import make_safe_user_id
+        from sinopharm.config.paths import make_safe_user_id
 
         raw = "user@example.com"
         safe = make_safe_user_id(raw)
@@ -133,7 +133,7 @@ class TestUserDir:
         """A different raw ID with the same sanitized prefix has a different legacy digest."""
         import hashlib
 
-        from deerflow.config.paths import make_safe_user_id
+        from sinopharm.config.paths import make_safe_user_id
 
         users_dir = paths.base_dir / "users"
         other_legacy = users_dir / f"a-b-{hashlib.sha1(b'a/b').hexdigest()[:16]}"

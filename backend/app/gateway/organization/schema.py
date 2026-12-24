@@ -6,7 +6,7 @@ from typing import Annotated
 
 from pydantic import Field, StringConstraints, create_model
 
-from deerflow.persistence.organization.fields import COMPANY_FIELDS, DEPARTMENT_FIELDS, SourceField
+from sinopharm.persistence.organization.fields import COMPANY_FIELDS, DEPARTMENT_FIELDS, SourceField
 
 _TRIMMED_KEYS = {"company", "spg_org_num", "spg_org_parent", "deptid", "setid", "parent_node_name", "descr", "eff_status"}
 

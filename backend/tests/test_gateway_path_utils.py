@@ -15,7 +15,7 @@ from fastapi import HTTPException
 from support.symlinks import symlink_or_skip
 
 from app.gateway.path_utils import OUTPUTS_VIRTUAL_ROOT, normalize_outputs_virtual_path, resolve_outputs_confined_path
-from deerflow.config.paths import Paths
+from sinopharm.config.paths import Paths
 
 THREAD_ID = "thread-1"
 USER_ID = "user-1"

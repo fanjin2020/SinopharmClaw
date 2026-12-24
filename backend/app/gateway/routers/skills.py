@@ -21,15 +21,15 @@ from app.gateway.authz import (
 from app.gateway.deps import get_config, get_optional_user_from_request, require_admin_user
 from app.gateway.path_utils import resolve_thread_virtual_path
 from app.gateway.skill_export import ExportClientDisconnected, SkillExportManifestResponse, SkillExportResponse, export_http_error, run_export_work
-from deerflow.agents.lead_agent.prompt import (
+from sinopharm.agents.lead_agent.prompt import (
     SkillCacheResetPublishError,
     clear_skills_system_prompt_cache,
     publish_skills_cache_reset,
     refresh_skills_system_prompt_cache_async,
     refresh_user_skills_system_prompt_cache_async,
 )
-from deerflow.config.app_config import AppConfig
-from deerflow.config.extensions_config import (
+from sinopharm.config.app_config import AppConfig
+from sinopharm.config.extensions_config import (
     ExtensionsConfig,
     atomic_write_extensions_config,
     extensions_config_file_lock,
@@ -40,23 +40,23 @@ from deerflow.config.extensions_config import (
     set_raw_skill_enabled,
     validate_raw_extensions_config,
 )
-from deerflow.runtime.user_context import get_effective_user_id
-from deerflow.skills import Skill
-from deerflow.skills.diagnostics import SkillLoadDiagnostic
-from deerflow.skills.export import SkillExportError, build_skill_export, export_manifest
-from deerflow.skills.installer import SkillAlreadyExistsError, SkillSecurityScanError
-from deerflow.skills.security_scanner import scan_skill_content
-from deerflow.skills.security_static_scanner import (
+from sinopharm.runtime.user_context import get_effective_user_id
+from sinopharm.skills import Skill
+from sinopharm.skills.diagnostics import SkillLoadDiagnostic
+from sinopharm.skills.export import SkillExportError, build_skill_export, export_manifest
+from sinopharm.skills.installer import SkillAlreadyExistsError, SkillSecurityScanError
+from sinopharm.skills.security_scanner import scan_skill_content
+from sinopharm.skills.security_static_scanner import (
     StaticFinding,
     StaticScanBlockedError,
     StaticScannerError,
     enforce_static_scan,
 )
-from deerflow.skills.storage import SkillStorage, get_or_new_user_skill_storage
-from deerflow.skills.types import SKILL_MD_FILE, SkillCategory
-from deerflow.utils.atomic_write import cleanup_failed_atomic_write
-from deerflow.utils.file_io import await_drained
-from deerflow.utils.thread_id import ThreadId
+from sinopharm.skills.storage import SkillStorage, get_or_new_user_skill_storage
+from sinopharm.skills.types import SKILL_MD_FILE, SkillCategory
+from sinopharm.utils.atomic_write import cleanup_failed_atomic_write
+from sinopharm.utils.file_io import await_drained
+from sinopharm.utils.thread_id import ThreadId
 
 logger = logging.getLogger(__name__)
 
@@ -341,7 +341,7 @@ def _copy_uploaded_skill_archive(source: BinaryIO) -> Path:
     """
     destination: Path | None = None
     try:
-        with tempfile.NamedTemporaryFile(prefix="deerflow-skill-", suffix=".skill", delete=False) as target:
+        with tempfile.NamedTemporaryFile(prefix="sinopharm-skill-", suffix=".skill", delete=False) as target:
             destination = Path(target.name)
             total = 0
             while chunk := source.read(_UPLOAD_COPY_CHUNK_BYTES):
@@ -884,7 +884,7 @@ async def rollback_custom_skill(skill_name: str, body: SkillRollbackRequest, req
         await asyncio.to_thread(storage.validate_skill_markdown_content, skill_name, target_content)
         static_findings = await _scan_static_skill_markdown_or_raise(skill_name, target_content, app_config=config)
         scan = await scan_skill_content(target_content, executable=False, location=f"{skill_name}/{SKILL_MD_FILE}", app_config=config, static_findings=static_findings)
-        from deerflow.skills.mutations.guard import read_optional_text
+        from sinopharm.skills.mutations.guard import read_optional_text
 
         def _read_current_content() -> str | None:
             # 写操作在同一临界区内调用此函数，避免读取到尚未写完的版本。
@@ -953,7 +953,7 @@ async def rollback_custom_skill(skill_name: str, body: SkillRollbackRequest, req
 
 async def _session_storage(request: Request, config: AppConfig):
     from app.gateway.routers.auth import require_session_source
-    from deerflow.config.paths import make_safe_user_id
+    from sinopharm.config.paths import make_safe_user_id
 
     require_session_source(request)
     user = await get_optional_user_from_request(request)
@@ -965,8 +965,8 @@ async def _session_storage(request: Request, config: AppConfig):
 
 @router.get("/skills/library", summary="查看内置技能库与个人加密清单")
 async def skill_library(request: Request, response: Response, config: AppConfig = Depends(get_config)):
-    from deerflow.skills.projection import _load_public_skills
-    from deerflow.skills.storage.vault import locked_names
+    from sinopharm.skills.projection import _load_public_skills
+    from sinopharm.skills.storage.vault import locked_names
 
     response.headers["Cache-Control"] = "private, no-store"
     storage = await _session_storage(request, config)
@@ -986,7 +986,7 @@ async def skill_library(request: Request, response: Response, config: AppConfig 
 
 @router.get("/skills/document/{skill_name}", summary="查看当前用户可见的技能说明文件")
 async def skill_document(skill_name: str, category: Literal["public", "custom"], request: Request, response: Response, config: AppConfig = Depends(get_config)):
-    from deerflow.skills.storage.vault import read_document
+    from sinopharm.skills.storage.vault import read_document
 
     response.headers["Cache-Control"] = "private, no-store"
     storage = await _session_storage(request, config)
@@ -1002,7 +1002,7 @@ async def skill_document(skill_name: str, category: Literal["public", "custom"],
 @router.delete("/skills/library/{skill_name}", summary="从工作区移除内置技能")
 @router.post("/skills/library/{skill_name}", summary="恢复内置技能")
 async def change_builtin(skill_name: str, request: Request, config: AppConfig = Depends(get_config)):
-    from deerflow.skills.projection import _load_public_skills
+    from sinopharm.skills.projection import _load_public_skills
 
     await require_admin_user(request, detail=_ADMIN_REQUIRED_DETAIL)
     storage = await _session_storage(request, config)
@@ -1022,7 +1022,7 @@ async def change_builtin(skill_name: str, request: Request, config: AppConfig = 
 
 @router.post("/skills/vault/{skill_name}/{action}", summary="加密、私密查看或恢复本人创建的技能")
 async def private_skill(skill_name: str, action: Literal["lock", "view", "restore"], request: Request, response: Response, config: AppConfig = Depends(get_config)):
-    from deerflow.skills.storage.vault import lock_skill, unlock_skill
+    from sinopharm.skills.storage.vault import lock_skill, unlock_skill
 
     response.headers["Cache-Control"] = "private, no-store"
     storage = await _session_storage(request, config)
@@ -1109,8 +1109,8 @@ def _write_extensions_skill_state(
     """
     from contextlib import nullcontext
 
-    from deerflow.skills.projection import skill_projection_mutation
-    from deerflow.skills.storage.local_skill_storage import LocalSkillStorage
+    from sinopharm.skills.projection import skill_projection_mutation
+    from sinopharm.skills.storage.local_skill_storage import LocalSkillStorage
 
     removal_names = (skill_name,) if not enabled else ()
     projection_update = skill_projection_mutation(storage, "public", remove_names=removal_names) if rebuild_public_projection and isinstance(storage, LocalSkillStorage) else nullcontext()
@@ -1119,7 +1119,7 @@ def _write_extensions_skill_state(
         config_path = ExtensionsConfig.default_config_path()
         logger.info(f"No existing extensions config found. Creating new config at: {config_path}")
 
-    from deerflow.skills.mutations.guard import managed_global_state_write
+    from sinopharm.skills.mutations.guard import managed_global_state_write
 
     with managed_global_state_write(storage, skill_name), projection_update:
         with extensions_config_write_lock, extensions_config_file_lock(config_path):
@@ -1177,7 +1177,7 @@ async def update_skill(skill_name: str, body: SkillUpdateRequest, request: Reque
                 )
             else:
                 # 只更新当前用户的个人技能状态。
-                from deerflow.skills.storage.user_scoped_skill_storage import UserScopedSkillStorage
+                from sinopharm.skills.storage.user_scoped_skill_storage import UserScopedSkillStorage
 
                 if isinstance(storage, UserScopedSkillStorage):
                     await asyncio.to_thread(storage.set_skill_enabled_state, skill_name, body.enabled)

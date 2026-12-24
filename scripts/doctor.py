@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DeerFlow Health Check (make doctor).
+"""Sinopharm Health Check (make doctor).
 
 Checks system requirements, configuration, LLM provider, and optional
 components, then prints an actionable report.
@@ -89,8 +89,14 @@ def _load_yaml_file(path: Path) -> dict:
     return data
 
 
+def _canonical_use(value: str) -> str:
+    if isinstance(value, str) and value.startswith("deerflow."):
+        return "sinopharm." + value.removeprefix("deerflow.")
+    return value
+
+
 def _load_app_config(config_path: Path) -> object:
-    from deerflow.config.app_config import AppConfig
+    from sinopharm.config.app_config import AppConfig
 
     return AppConfig.from_file(str(config_path))
 
@@ -300,7 +306,7 @@ def resolve_config_path() -> tuple[Path, CheckResult | None]:
     config_env = os.environ.get("DEER_FLOW_CONFIG_PATH")
     default_path = Path(os.environ.get("DEER_FLOW_PROJECT_ROOT") or ".") / "config.yaml"
     try:
-        from deerflow.config.app_config import AppConfig
+        from sinopharm.config.app_config import AppConfig
     except Exception as exc:
         # 继续诊断一个破碎的后端环境，而不是崩溃(任何导入时间
         # 失败，如 check_config_loadable )
@@ -308,7 +314,7 @@ def resolve_config_path() -> tuple[Path, CheckResult | None]:
         return Path(config_env) if config_env else default_path, CheckResult(
             "config.yaml found",
             "fail",
-            f"cannot import the DeerFlow harness to resolve it ({type(exc).__name__}: {exc})",
+            f"cannot import the Sinopharm harness to resolve it ({type(exc).__name__}: {exc})",
             fix="Run 'make install'",
         )
 
@@ -329,7 +335,7 @@ def resolve_config_path() -> tuple[Path, CheckResult | None]:
             "config.yaml found",
             "fail",
             str(exc),
-            fix="Point DEER_FLOW_PROJECT_ROOT at the DeerFlow checkout, or unset it",
+            fix="Point DEER_FLOW_PROJECT_ROOT at the Sinopharm checkout, or unset it",
         )
 
 
@@ -478,7 +484,7 @@ def check_llm_package(config_path: Path) -> list[CheckResult]:
 
         seen_packages: set[str] = set()
         for model in data.get("models") or []:
-            use = model.get("use", "")
+            use = _canonical_use(model.get("use", ""))
             if ":" in use:
                 package_path = use.split(":")[0]
                 # e.g. langchain_openai —— 朗链-开通。
@@ -513,10 +519,10 @@ def check_llm_auth(config_path: Path) -> list[CheckResult]:
     try:
         data = _load_yaml_file(config_path)
         for model in data.get("models") or []:
-            use = model.get("use", "")
+            use = _canonical_use(model.get("use", ""))
             model_name = model.get("name", "default")
 
-            if use == "deerflow.models.openai_codex_provider:CodexChatModel":
+            if use == "sinopharm.models.openai_codex_provider:CodexChatModel":
                 auth_path = Path(os.environ.get("CODEX_AUTH_PATH", "~/.codex/auth.json")).expanduser()
                 if _codex_auth_file_has_access_token(auth_path):
                     results.append(CheckResult(f"Codex CLI auth available (model: {model_name})", "ok", str(auth_path)))
@@ -530,7 +536,7 @@ def check_llm_auth(config_path: Path) -> list[CheckResult]:
                         )
                     )
 
-            if use == "deerflow.models.claude_provider:ClaudeChatModel":
+            if use == "sinopharm.models.claude_provider:ClaudeChatModel":
                 credential_paths = [Path(os.environ["CLAUDE_CODE_CREDENTIALS_PATH"]).expanduser() for env_name in ("CLAUDE_CODE_CREDENTIALS_PATH",) if os.environ.get(env_name)]
                 credential_paths.append(Path("~/.claude/.credentials.json").expanduser())
                 has_oauth_env = any(
@@ -594,7 +600,7 @@ def check_web_tool(config_path: Path, *, tool_name: str, label: str) -> CheckRes
                 "youcom": "You.com (works with no key; YDC_API_KEY enables the full Search API)",
             },
             "web_fetch": {"jina_ai": "Jina AI Reader (no key needed)", "crawl4ai": "Crawl4AI (self-hosted, no key needed)"},
-            "image_search": {"deerflow.community.image_search.tools": "DuckDuckGo Images (no key needed)"},
+            "image_search": {"sinopharm.community.image_search.tools": "DuckDuckGo Images (no key needed)"},
         }
         key_providers = {
             "web_search": {
@@ -663,15 +669,15 @@ def check_web_tool(config_path: Path, *, tool_name: str, label: str) -> CheckRes
                 "firecrawl": ("Firecrawl", None),
                 "fastcrw": ("fastCRW", "https://fastcrw.com/api"),
             }
-            use = str(tool.get("use") or "")
+            use = _canonical_use(str(tool.get("use") or ""))
             for provider, (provider_label, default_url) in providers.items():
-                if not use.startswith(f"deerflow.community.{provider}."):
+                if not use.startswith(f"sinopharm.community.{provider}."):
                     continue
                 if tool_name == "web_capture" and provider != "browserless":
                     return None
 
-                from deerflow.community.url_safety import validate_delegated_backend_url
-                from deerflow.config.app_config import AppConfig
+                from sinopharm.community.url_safety import validate_delegated_backend_url
+                from sinopharm.config.app_config import AppConfig
 
                 # 解析仅后端设置:下面的证书诊
                 # 断仍然需要字面值和环境参考。
@@ -702,13 +708,13 @@ def check_web_tool(config_path: Path, *, tool_name: str, label: str) -> CheckRes
                 )
 
         for tool in tool_entries:
-            use = tool.get("use", "")
+            use = _canonical_use(tool.get("use", ""))
             for provider, detail in free_providers.get(tool_name, {}).items():
                 if provider in use:
                     return CheckResult(label, "ok", detail)
 
         for tool in tool_entries:
-            use = tool.get("use", "")
+            use = _canonical_use(tool.get("use", ""))
             for provider, var in key_providers.get(tool_name, {}).items():
                 if provider in use:
                     key_field = key_fields.get(tool_name, {}).get(provider, "api_key")
@@ -733,7 +739,7 @@ def check_web_tool(config_path: Path, *, tool_name: str, label: str) -> CheckRes
                     )
 
         for tool in tool_entries:
-            use = tool.get("use", "")
+            use = _canonical_use(tool.get("use", ""))
             split = _split_use_path(use)
             if split is None:
                 return CheckResult(
@@ -799,7 +805,7 @@ def check_sandbox(config_path: Path) -> list[CheckResult]:
                 )
             ]
 
-        sandbox_use = sandbox.get("use", "")
+        sandbox_use = _canonical_use(sandbox.get("use", ""))
         tools = data.get("tools") or []
         tool_names = {tool.get("name") for tool in tools if isinstance(tool, dict)}
         results: list[CheckResult] = []
@@ -901,7 +907,7 @@ def main() -> int:
     config_path, config_failure = resolve_config_path()
 
     print()
-    print(bold("DeerFlow Health Check"))
+    print(bold("Sinopharm Health Check"))
     print("═" * 40)
 
     sections: list[tuple[str, list[CheckResult]]] = []
@@ -967,10 +973,10 @@ def main() -> int:
     print("═" * 40)
     if total_fails == 0 and total_warns == 0:
         print(f"Status: {green('Ready')}")
-        print(f"Run {cyan('make dev')} to start DeerFlow")
+        print(f"Run {cyan('make dev')} to start Sinopharm")
     elif total_fails == 0:
         print(f"Status: {yellow(f'Ready ({total_warns} warning(s))')}")
-        print(f"Run {cyan('make dev')} to start DeerFlow")
+        print(f"Run {cyan('make dev')} to start Sinopharm")
     else:
         print(f"Status: {red(f'{total_fails} error(s), {total_warns} warning(s)')}")
         print("Fix the errors above, then run 'make doctor' again.")
@@ -984,7 +990,7 @@ if __name__ == "__main__":
     # 下的进程， 其 argv 绝不能到达 argparse。
     parser = argparse.ArgumentParser(
         prog="python scripts/doctor.py",
-        description=("DeerFlow Health Check (make doctor): checks system requirements, configuration, LLM provider, and optional components, then prints an actionable report."),
+        description=("Sinopharm Health Check (make doctor): checks system requirements, configuration, LLM provider, and optional components, then prints an actionable report."),
     )
     parser.parse_args()
     sys.exit(main())

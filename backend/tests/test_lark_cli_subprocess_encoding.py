@@ -31,9 +31,9 @@ from pathlib import Path
 
 import pytest
 
-from deerflow.config import paths as paths_module
-from deerflow.config.paths import Paths
-from deerflow.integrations import lark_cli
+from sinopharm.config import paths as paths_module
+from sinopharm.config.paths import Paths
+from sinopharm.integrations import lark_cli
 
 # 无法代表下面请求数据而不是 UTF -8的代码页。
 MANGLING_CODEPAGE = "cp1252"

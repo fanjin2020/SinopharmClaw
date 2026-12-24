@@ -7,7 +7,7 @@ def validate_runtime(config) -> None:
     from app.gateway.data_sources.access import dataset_name
     from app.gateway.deps import _multi_process_signal
     from app.production_policy import production, violations
-    from deerflow.config.deployment_config import multi_instance_declaration
+    from sinopharm.config.deployment_config import multi_instance_declaration
 
     dataset_name()
     multi = multi_instance_declaration(config) is not None

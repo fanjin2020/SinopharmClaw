@@ -160,7 +160,7 @@ async def test_resume_and_aggregate_review(hr_data, monkeypatch):
     from app.gateway.applications import learning_jobs as j
     from app.gateway.dispatching import diagnostics as d
     from app.gateway.dispatching.engine import Agent
-    from deerflow.persistence.intelligence_router import traces
+    from sinopharm.persistence.intelligence_router import traces
 
     uid, _, app, sid, sf, _, _ = await studio.fixtures.prepare(hr_data, monkeypatch)
     async with sf() as db:
@@ -215,10 +215,10 @@ async def test_authorized_pair_and_revocation(hr_data, monkeypatch):
     from app.gateway.applications import federation
     from app.gateway.skill_studio import access, assets, parallel, release, workflow
     from app.gateway.skill_studio.contracts import Apply, Asset, Case, Decision, Trial
-    from deerflow.persistence.agents.model import AgentRow
-    from deerflow.persistence.applications import app_agents, app_sources, app_users
-    from deerflow.persistence.organization.role_scope import assigned_roles
-    from deerflow.persistence.studio import events
+    from sinopharm.persistence.agents.model import AgentRow
+    from sinopharm.persistence.applications import app_agents, app_sources, app_users
+    from sinopharm.persistence.organization.role_scope import assigned_roles
+    from sinopharm.persistence.studio import events
 
     uid, app, other, sf, template = await studio.setup(hr_data, monkeypatch)
     async with sf.begin() as db:

@@ -56,7 +56,7 @@ require_compose_file() {
         return 0
     fi
     echo -e "${YELLOW}✗ ${COMPOSE_FILE} not found at ${DOCKER_DIR}/${COMPOSE_FILE}${NC}"
-    echo "Run this from the DeerFlow repository root, e.g. 'make docker-start'."
+    echo "Run this from the Sinopharm repository root, e.g. 'make docker-start'."
     echo "Do not run 'docker compose -f docker/${COMPOSE_FILE}' from inside docker/ — that resolves to docker/docker/${COMPOSE_FILE}."
     exit 1
 }
@@ -126,7 +126,7 @@ require_compose_version() {
 # DEER_FLOW_HOST_BASE_DIR, THREADS_HOST_PATH),
 # 该 AIO/ 备注沙箱模式绑定挂载。未设置，那些渲染为 /backend/.deer-flow
 # —— 一条看似是非的绝对路径，在错误的根上，所以默默地挂起，错过了结账。
-ensure_deer_flow_root() {
+ensure_sinopharm_root() {
     if [ -z "$DEER_FLOW_ROOT" ]; then
         export DEER_FLOW_ROOT="$PROJECT_ROOT"
     fi
@@ -136,7 +136,7 @@ ensure_deer_flow_root() {
 compose_preflight() {
     require_compose_file
     require_compose_version
-    ensure_deer_flow_root
+    ensure_sinopharm_root
 }
 
 # 只有 start 可以创建文件。Windows
@@ -211,7 +211,7 @@ docker_available() {
 # 初始化: 预装沙箱图像， 所以第一个 Pod 启动速度快
 init() {
     echo "=========================================="
-    echo "  DeerFlow Init — Pull Sandbox Image"
+    echo "  Sinopharm Init — Pull Sandbox Image"
     echo "=========================================="
     echo ""
 
@@ -283,7 +283,7 @@ start() {
     fi
 
     echo "=========================================="
-    echo "  Starting DeerFlow Docker Development"
+    echo "  Starting Sinopharm Docker Development"
     echo "=========================================="
     echo ""
 
@@ -342,7 +342,7 @@ start() {
             echo -e "${YELLOW}============================================================${NC}"
             echo -e "${YELLOW}  config.yaml has been created from config.example.yaml.${NC}"
             echo -e "${YELLOW}  Please edit config.yaml to set your API keys and model   ${NC}"
-            echo -e "${YELLOW}  configuration before starting DeerFlow.                  ${NC}"
+            echo -e "${YELLOW}  configuration before starting Sinopharm.                  ${NC}"
             echo -e "${YELLOW}============================================================${NC}"
             echo ""
             echo -e "${YELLOW}  Recommended: run 'make setup' before starting Docker.    ${NC}"
@@ -375,7 +375,7 @@ start() {
     cd "$DOCKER_DIR" && $COMPOSE_CMD up --build -d --remove-orphans $services
     echo ""
     echo "=========================================="
-    echo "  DeerFlow Docker is starting!"
+    echo "  Sinopharm Docker is starting!"
     echo "=========================================="
     echo ""
     echo "  🌐 Application: http://localhost:2026"
@@ -486,7 +486,7 @@ restart() {
         COMPOSE_CMD="$COMPOSE_CMD --profile provisioner"
     fi
     echo "========================================"
-    echo "  Restarting DeerFlow Docker Services"
+    echo "  Restarting Sinopharm Docker Services"
     echo "========================================"
     echo ""
     echo -e "${BLUE}Restarting containers...${NC}"
@@ -501,7 +501,7 @@ restart() {
 
 # 显示帮助
 help() {
-    echo "DeerFlow Docker Management Script"
+    echo "Sinopharm Docker Management Script"
     echo ""
     echo "Usage: $0 <command> [options]"
     echo ""

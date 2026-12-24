@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from deerflow.subagents.step_events import (
+from sinopharm.subagents.step_events import (
     SUBAGENT_EVENT_CATEGORY,
     SUBAGENT_STEP_MAX_CHARS,
     build_subagent_step,
@@ -28,7 +28,7 @@ def test_ai_message_becomes_ai_step_with_tool_calls():
         "id": "ai-1",
         "content": "Let me search the web.",
         "tool_calls": [
-            {"name": "web_search", "args": {"query": "deerflow"}, "id": "call_1", "type": "tool_call"},
+            {"name": "web_search", "args": {"query": "sinopharm"}, "id": "call_1", "type": "tool_call"},
         ],
     }
 
@@ -39,7 +39,7 @@ def test_ai_message_becomes_ai_step_with_tool_calls():
     assert step["kind"] == "ai"
     assert step["text"] == "Let me search the web."
     assert step["truncated"] is False
-    assert step["tool_calls"] == [{"name": "web_search", "args": {"query": "deerflow"}}]
+    assert step["tool_calls"] == [{"name": "web_search", "args": {"query": "sinopharm"}}]
     assert "tool_name" not in step
 
 
@@ -49,14 +49,14 @@ def test_tool_message_becomes_tool_step_with_output():
         "id": "tool-1",
         "name": "web_search",
         "tool_call_id": "call_1",
-        "content": "Result: DeerFlow is a LangGraph super-agent.",
+        "content": "Result: Sinopharm is a LangGraph super-agent.",
     }
 
     step = build_subagent_step(message, task_id="call_task", message_index=2)
 
     assert step["kind"] == "tool"
     assert step["tool_name"] == "web_search"
-    assert step["text"] == "Result: DeerFlow is a LangGraph super-agent."
+    assert step["text"] == "Result: Sinopharm is a LangGraph super-agent."
     assert step["truncated"] is False
     assert "tool_calls" not in step
 
@@ -187,13 +187,13 @@ def test_ai_step_keeps_small_tool_call_args_structured():
     message = {
         "type": "ai",
         "content": "searching",
-        "tool_calls": [{"name": "web_search", "args": {"query": "deerflow"}}],
+        "tool_calls": [{"name": "web_search", "args": {"query": "sinopharm"}}],
     }
 
     step = build_subagent_step(message, task_id="t", message_index=1)
 
     call = step["tool_calls"][0]
-    assert call["args"] == {"query": "deerflow"}
+    assert call["args"] == {"query": "sinopharm"}
     assert "args_truncated" not in call
 
 
@@ -243,7 +243,7 @@ def test_capture_new_step_messages_is_noop_on_values_reyield():
 
 
 def test_capture_new_step_messages_handles_history_contraction():
-    # 重回#3875阶段3: DeerFlowSummarizationMiddleware
+    # 重回#3875阶段3: SinopharmSummarizationMiddleware
     # 重写通过 RemoveMessage
     # (id= REMOVE_ALL_MESSAGES )的信
     # 息通道，它缩小了我们所跟踪光标下方的len(消息),没有收缩重

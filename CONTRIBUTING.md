@@ -251,7 +251,7 @@ The nginx configuration provides:
 ## Project Structure
 
 ```
-deer-flow/
+sinopharm/
 ├── config.example.yaml      # Configuration template
 ├── extensions_config.example.json  # MCP and Skills configuration template
 ├── Makefile                 # Build and development commands
@@ -263,8 +263,8 @@ deer-flow/
 │       ├── nginx.conf      # Nginx config for Docker
 │       └── nginx.local.conf # Nginx config for local dev
 ├── backend/                 # Backend application
-│   ├── packages/harness/   # deerflow-harness package (import: deerflow.*)
-│   │   └── deerflow/       # Agents, tools, sandbox, MCP, skills, config
+│   ├── packages/harness/   # sinopharm-harness package (import: sinopharm.*)
+│   │   └── sinopharm/       # Agents, tools, sandbox, MCP, skills, config
 │   ├── app/                # FastAPI Gateway + IM channels (import: app.*)
 │   │   ├── gateway/        # Gateway API and LangGraph-compatible runtime (port 8001)
 │   │   └── channels/       # IM channel integrations
@@ -352,7 +352,7 @@ make test TEST_JOBS=1
 # 严格的阻塞- I/ O 测试
 make test-blocking-io
 
-# 活 DeerFlowClient 融合测试(明示选择入内)
+# 活 SinopharmClient 融合测试(明示选择入内)
 # 需要有效根 config.yaml 和 API 凭据。
 make test-live
 

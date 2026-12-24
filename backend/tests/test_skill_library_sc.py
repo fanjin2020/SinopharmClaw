@@ -4,15 +4,15 @@ import pytest
 
 
 def storage_for(tmp_path, monkeypatch, owner):
-    from deerflow.skills.storage.user_scoped_skill_storage import UserScopedSkillStorage
+    from sinopharm.skills.storage.user_scoped_skill_storage import UserScopedSkillStorage
 
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "state"))
-    monkeypatch.setattr("deerflow.config.paths._paths", None)
+    monkeypatch.setattr("sinopharm.config.paths._paths", None)
     return UserScopedSkillStorage(owner, host_path=str(tmp_path / "public-skills"))
 
 
 def test_private_document_and_lock(tmp_path, monkeypatch):
-    from deerflow.skills.storage.vault import lock_skill, locked_names, read_document, unlock_skill
+    from sinopharm.skills.storage.vault import lock_skill, locked_names, read_document, unlock_skill
 
     a = storage_for(tmp_path, monkeypatch, "owner")
     b = storage_for(tmp_path, monkeypatch, "reader")
@@ -45,9 +45,9 @@ def test_private_document_and_lock(tmp_path, monkeypatch):
 
 
 def test_library_removed_state_respected(tmp_path, monkeypatch):
-    from deerflow.config.extensions_config import ExtensionsConfig
-    from deerflow.skills.storage.local_skill_storage import LocalSkillStorage
-    from deerflow.skills.storage.vault import read_document
+    from sinopharm.config.extensions_config import ExtensionsConfig
+    from sinopharm.skills.storage.local_skill_storage import LocalSkillStorage
+    from sinopharm.skills.storage.vault import read_document
 
     storage = LocalSkillStorage(host_path=str(tmp_path), container_path="/mnt/skills")
     folder = tmp_path / "public" / "test-salary"
@@ -74,7 +74,7 @@ def test_library_api_owner_only_and_recovery(tmp_path, monkeypatch):
     from app.gateway.auth_disabled import AUTH_SOURCE_SESSION
     from app.gateway.deps import get_config
     from app.gateway.routers import skills
-    from deerflow.config.authorization_config import AuthorizationConfig
+    from sinopharm.config.authorization_config import AuthorizationConfig
 
     user = User(id=uuid4(), email="owner@example.com", system_role="admin", password_hash="x")
     storage = storage_for(tmp_path, monkeypatch, str(user.id))

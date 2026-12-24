@@ -41,7 +41,7 @@ import { Callout } from "nextra/components";
 
 ## Memory Manager：可插拔的记忆管理器
 
-记忆功能的核心是一个**后端中立的 `MemoryManager`**（定义在 `backend/packages/harness/deerflow/agents/memory/manager.py`）。它把“记忆能做什么”抽象成一份稳定的契约，而“记忆存在哪、怎么提取、怎么检索”则交由可替换的后端实现。
+记忆功能的核心是一个**后端中立的 `MemoryManager`**（定义在 `backend/packages/harness/sinopharm/agents/memory/manager.py`）。它把“记忆能做什么”抽象成一份稳定的契约，而“记忆存在哪、怎么提取、怎么检索”则交由可替换的后端实现。
 
 ### 设计思路
 
@@ -84,7 +84,7 @@ memory:
 两点使用须知：
 
 - **工具模式要求后端支持搜索**。`mode: tool` 需要 `memory_search` 工具，因此后端必须实现 `search()`；不支持的后端会在启动时直接报错，而不是运行时静默返回空结果。
-- **自定义后端即插即用**。在 `deerflow/agents/memory/backends/<name>/` 下创建包并暴露 `MANAGER_CLASS = <你的 MemoryManager 子类>`，把 `manager_class` 设为 `<name>` 即可；也支持填点号导入路径（`pkg.mod:Cls`）。
+- **自定义后端即插即用**。在 `sinopharm/agents/memory/backends/<name>/` 下创建包并暴露 `MANAGER_CLASS = <你的 MemoryManager 子类>`，把 `manager_class` 设为 `<name>` 即可；也支持填点号导入路径（`pkg.mod:Cls`）。
 
 ### deermem 是怎么接入的
 
@@ -130,14 +130,14 @@ memory:
 
 ### 第 1 步：创建后端包
 
-在 `backend/packages/harness/deerflow/agents/memory/backends/` 下新建一个以你的后端命名的目录，只要这个包在 `__init__.py` 里暴露 `MANAGER_CLASS` 属性（一个 `MemoryManager` 子类），它就会被工厂自动发现并注册——目录名就是配置里 `manager_class` 的值。
+在 `backend/packages/harness/sinopharm/agents/memory/backends/` 下新建一个以你的后端命名的目录，只要这个包在 `__init__.py` 里暴露 `MANAGER_CLASS` 属性（一个 `MemoryManager` 子类），它就会被工厂自动发现并注册——目录名就是配置里 `manager_class` 的值。
 
 ### 第 2 步：实现契约
 
 新建 `mybackend/manager.py`：
 
 ```python
-from deerflow.agents.memory.manager import MemoryManager
+from sinopharm.agents.memory.manager import MemoryManager
 
 
 class MyMemoryManager(MemoryManager):
@@ -173,7 +173,7 @@ class MyMemoryManager(MemoryManager):
 | 释放连接等外部资源 | `close()` | 优雅停机时调用 |
 | 缓存重载 | `reload_memory()` | 供带缓存的后端在带外修改后刷新 |
 
-DeerMem 的返回结构和常见坑见 `backend/packages/harness/deerflow/agents/memory/backends/README.md`，`backends/noop/` 是可以直接复制的模板。
+DeerMem 的返回结构和常见坑见 `backend/packages/harness/sinopharm/agents/memory/backends/README.md`，`backends/noop/` 是可以直接复制的模板。
 
 ### 第 3 步：声明失败与冲突语义
 
@@ -225,9 +225,9 @@ memory:
   # DeerMem 私有参数必须放在 backend_config 下（而不是顶层），因为它们只属于 DeerMem
   # ——换一个后端时，由该后端自行解释自己的 backend_config。写在顶层的旧字段会在加载时
   # 被自动迁移进 backend_config，并合并打一条 WARNING；而以 .json 结尾的旧式文件路径
-  # storage_path 会被直接丢弃（详见 deerflow/config/memory_config.py）。
+  # storage_path 会被直接丢弃（详见 sinopharm/config/memory_config.py）。
   backend_config:
-    # 数据根目录，必须是目录。留空 = deer-flow 的 base_dir；按用户的记忆文件在
+    # 数据根目录，必须是目录。留空 = sinopharm 的 base_dir；按用户的记忆文件在
     # {根目录}/users/{user_id}/memory.json。绝对路径即该根目录。
     storage_path: ""
 
@@ -278,13 +278,13 @@ SinopharmClaw 按用户划分记忆文件，按 Agent 划分事实目录：
 - 按用户记忆：`backend/.deer-flow/users/{user_id}/memory.json`
 - 按 Agent 事实：`backend/.deer-flow/users/{user_id}/agents/{agent_name}/facts/`
 
-你可以用 `memory.backend_config.storage_path` 更改这个根目录，且它的值必须是**目录**：绝对路径即该根目录，相对路径相对于宿主状态目录解析，留空则保持默认。以文件形态给出的旧写法（`storage_path: memory.json`）会被 `deerflow/config/memory_config.py` 打一条 WARNING 后丢弃；指向已存在文件的值会让 `DeerMemConfig` 在构造时直接抛错。
+你可以用 `memory.backend_config.storage_path` 更改这个根目录，且它的值必须是**目录**：绝对路径即该根目录，相对路径相对于宿主状态目录解析，留空则保持默认。以文件形态给出的旧写法（`storage_path: memory.json`）会被 `sinopharm/config/memory_config.py` 打一条 WARNING 后丢弃；指向已存在文件的值会让 `DeerMemConfig` 在构造时直接抛错。
 
 ## 自定义存储后端
 
 > 这一节说的是**替换 DeerMem 内部的存储层**（更轻量，只换“存哪”）。如果想接入一个完全独立的记忆系统，请看上面的[「实现自己的记忆后端」](#实现自己的记忆后端)。
 
-`storage_class` 字段允许你用自定义实现替换默认的基于文件的存储。任何继承 `MemoryStorage`（位于 `deerflow.agents.memory.backends.deermem.deermem.core.storage`）并实现 `load()`、`reload()` 和 `save()` 方法的类都可以使用：
+`storage_class` 字段允许你用自定义实现替换默认的基于文件的存储。任何继承 `MemoryStorage`（位于 `sinopharm.agents.memory.backends.deermem.deermem.core.storage`）并实现 `load()`、`reload()` 和 `save()` 方法的类都可以使用：
 
 ```yaml
 memory:

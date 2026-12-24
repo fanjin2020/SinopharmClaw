@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from deerflow.skills.skillscan import scan_skill_dir
+from sinopharm.skills.skillscan import scan_skill_dir
 
 # 罐装渲染外加报告重命名/重排的有效载荷。
 FORK_BOMB_VARIANTS = {

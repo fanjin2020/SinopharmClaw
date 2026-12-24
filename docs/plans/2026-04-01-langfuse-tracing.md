@@ -98,7 +98,7 @@ Run: `cd backend && uv run pytest tests/test_tracing_config.py tests/test_model_
 
 **Step 2: Run lint if needed**
 
-Run: `cd backend && uv run ruff check packages/harness/deerflow/config/tracing_config.py packages/harness/deerflow/models/factory.py packages/harness/deerflow/tracing`
+Run: `cd backend && uv run ruff check packages/harness/sinopharm/config/tracing_config.py packages/harness/sinopharm/models/factory.py packages/harness/sinopharm/tracing`
 
 **Step 3: Review diff**
 

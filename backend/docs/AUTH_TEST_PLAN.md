@@ -1198,12 +1198,12 @@ curl -s -w "%{http_code}" -X DELETE "$BASE/api/threads/$TID" \
 ```bash
 cd backend
 python -m app.gateway.auth.reset_admin
-cp .deer-flow/admin_initial_credentials.txt /tmp/deerflow-reset-p1.txt
-P1=$(awk -F': ' '/^password:/ {print $2}' /tmp/deerflow-reset-p1.txt)
+cp .deer-flow/admin_initial_credentials.txt /tmp/sinopharm-reset-p1.txt
+P1=$(awk -F': ' '/^password:/ {print $2}' /tmp/sinopharm-reset-p1.txt)
 
 python -m app.gateway.auth.reset_admin
-cp .deer-flow/admin_initial_credentials.txt /tmp/deerflow-reset-p2.txt
-P2=$(awk -F': ' '/^password:/ {print $2}' /tmp/deerflow-reset-p2.txt)
+cp .deer-flow/admin_initial_credentials.txt /tmp/sinopharm-reset-p2.txt
+P2=$(awk -F': ' '/^password:/ {print $2}' /tmp/sinopharm-reset-p2.txt)
 ```
 
 **预期：**

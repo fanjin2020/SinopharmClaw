@@ -21,12 +21,12 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from deerflow.config.run_ownership_config import RunOwnershipConfig
-from deerflow.runtime import ORPHAN_RECOVERY_STOP_REASON, RunManager, RunStatus, ThreadOperationKind
-from deerflow.runtime.events.store.memory import MemoryRunEventStore
-from deerflow.runtime.runs.manager import CancelOutcome, ConflictError, _generate_worker_id
-from deerflow.runtime.runs.store.memory import MemoryRunStore
-from deerflow.runtime.runs.worker import RunContext, run_agent
+from sinopharm.config.run_ownership_config import RunOwnershipConfig
+from sinopharm.runtime import ORPHAN_RECOVERY_STOP_REASON, RunManager, RunStatus, ThreadOperationKind
+from sinopharm.runtime.events.store.memory import MemoryRunEventStore
+from sinopharm.runtime.runs.manager import CancelOutcome, ConflictError, _generate_worker_id
+from sinopharm.runtime.runs.store.memory import MemoryRunStore
+from sinopharm.runtime.runs.worker import RunContext, run_agent
 
 # ---------------------------------------------------------------------------
 # 辅助函数
@@ -680,7 +680,7 @@ async def test_periodic_reconciliation_logs_recovered_run_ids_when_callback_fail
             created_at=created_at,
         )
 
-    with caplog.at_level("WARNING", logger="deerflow.runtime.runs.manager"):
+    with caplog.at_level("WARNING", logger="sinopharm.runtime.runs.manager"):
         await manager._reconcile_orphans_periodic()
         await asyncio.sleep(0)
 
@@ -2283,7 +2283,7 @@ class _EndingCrossProcessBridge:
         return None
 
     def subscribe(self, run_id, *, last_event_id=None, heartbeat_interval=15.0):
-        from deerflow.runtime import END_SENTINEL
+        from sinopharm.runtime import END_SENTINEL
 
         async def events():
             yield END_SENTINEL
@@ -2300,7 +2300,7 @@ def _make_cancel_test_app(mgr: RunManager, *, bridge=None):
     from fastapi.testclient import TestClient
 
     from app.gateway.routers import thread_runs
-    from deerflow.runtime import MemoryStreamBridge
+    from sinopharm.runtime import MemoryStreamBridge
 
     app = make_authed_test_app()
     app.include_router(thread_runs.router)

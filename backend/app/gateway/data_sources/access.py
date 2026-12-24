@@ -4,10 +4,10 @@ import os
 
 from sqlalchemy import select
 
-from deerflow.persistence.organization.business import business_roles, employee_accounts, user_business_roles
-from deerflow.persistence.organization.employment import employment_ok
-from deerflow.persistence.organization.role_scope import assigned_roles
-from deerflow.persistence.user.model import UserRow
+from sinopharm.persistence.organization.business import business_roles, employee_accounts, user_business_roles
+from sinopharm.persistence.organization.employment import employment_ok
+from sinopharm.persistence.organization.role_scope import assigned_roles
+from sinopharm.persistence.user.model import UserRow
 
 
 async def business_access(session, user_id: str, *, payroll: bool = False) -> bool:

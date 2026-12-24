@@ -14,8 +14,8 @@ from app.gateway.applications.contracts import Name, Strict
 from app.gateway.data_sources import database
 from app.gateway.operations import window
 from app.gateway.organization.controls import audit
-from deerflow.persistence.intelligence import joint_rules
-from deerflow.persistence.user.model import UserRow
+from sinopharm.persistence.intelligence import joint_rules
+from sinopharm.persistence.user.model import UserRow
 
 QUERY_TIMEOUT_SECONDS = 15
 

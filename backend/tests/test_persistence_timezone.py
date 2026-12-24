@@ -3,7 +3,7 @@
 SQLAlchemy's ``DateTime(timezone=True)`` is a no-op on SQLite because the
 backend has no native timezone type, so values read back are naive
 ``datetime`` instances. The four SQL ``_row_to_dict`` helpers therefore
-have to normalize through :func:`deerflow.utils.time.coerce_iso` instead
+have to normalize through :func:`sinopharm.utils.time.coerce_iso` instead
 of calling ``.isoformat()`` directly; otherwise the API ships
 timezone-less strings (e.g. ``"2026-05-20T06:10:22.970977"``) and the
 frontend's ``new Date(...)`` parses them as local time, shifting recent
@@ -24,7 +24,7 @@ def _assert_tz_aware(value: str | None, *, context: str) -> None:
 
 
 async def _init_sqlite(tmp_path):
-    from deerflow.persistence.engine import get_session_factory, init_engine
+    from sinopharm.persistence.engine import get_session_factory, init_engine
 
     url = f"sqlite+aiosqlite:///{tmp_path / 'tz.db'}"
     await init_engine("sqlite", url=url, sqlite_dir=str(tmp_path))
@@ -32,7 +32,7 @@ async def _init_sqlite(tmp_path):
 
 
 async def _cleanup():
-    from deerflow.persistence.engine import close_engine
+    from sinopharm.persistence.engine import close_engine
 
     await close_engine()
 
@@ -49,7 +49,7 @@ async def _cleanup():
     ],
 )
 async def test_run_event_timestamp_preserves_instant_after_sqlite_round_trip(tmp_path, write_method, timestamp, expected):
-    from deerflow.runtime.events.store.db import DbRunEventStore
+    from sinopharm.runtime.events.store.db import DbRunEventStore
 
     store = DbRunEventStore(await _init_sqlite(tmp_path))
     event = dict(thread_id="t-tz", run_id="r-tz", event_type="llm.ai.response", category="message", content="answer", created_at=timestamp)
@@ -79,7 +79,7 @@ async def test_run_event_timestamp_preserves_instant_after_sqlite_round_trip(tmp
 
 @pytest.mark.anyio
 async def test_thread_meta_emits_tz_aware_timestamps(tmp_path):
-    from deerflow.persistence.thread_meta import ThreadMetaRepository
+    from sinopharm.persistence.thread_meta import ThreadMetaRepository
 
     repo = ThreadMetaRepository(await _init_sqlite(tmp_path))
     try:
@@ -103,7 +103,7 @@ async def test_thread_meta_emits_tz_aware_timestamps(tmp_path):
 
 @pytest.mark.anyio
 async def test_run_repository_emits_tz_aware_timestamps(tmp_path):
-    from deerflow.persistence.run import RunRepository
+    from sinopharm.persistence.run import RunRepository
 
     repo = RunRepository(await _init_sqlite(tmp_path))
     try:
@@ -117,7 +117,7 @@ async def test_run_repository_emits_tz_aware_timestamps(tmp_path):
 
 @pytest.mark.anyio
 async def test_feedback_repository_emits_tz_aware_timestamps(tmp_path):
-    from deerflow.persistence.feedback import FeedbackRepository
+    from sinopharm.persistence.feedback import FeedbackRepository
 
     repo = FeedbackRepository(await _init_sqlite(tmp_path))
     try:
@@ -129,7 +129,7 @@ async def test_feedback_repository_emits_tz_aware_timestamps(tmp_path):
 
 @pytest.mark.anyio
 async def test_run_event_store_emits_tz_aware_timestamps(tmp_path):
-    from deerflow.runtime.events.store.db import DbRunEventStore
+    from sinopharm.runtime.events.store.db import DbRunEventStore
 
     store = DbRunEventStore(await _init_sqlite(tmp_path))
     try:

@@ -15,10 +15,10 @@ from app.gateway.authz import _is_internal_caller, _route_authz_context, require
 from app.gateway.deps import get_config, is_admin_user, require_admin_user
 from app.gateway.persistent_writes import run_drained_write
 from app.gateway.routers.auth import require_session_source
-from deerflow.agents.memory.manager import get_memory_manager
-from deerflow.authz.skill_filter import filter_available_skills_by_authorization, resolve_skill_authorization, skill_activation_allowed
-from deerflow.config.agents_api_config import get_agents_api_config
-from deerflow.config.agents_config import (
+from sinopharm.agents.memory.manager import get_memory_manager
+from sinopharm.authz.skill_filter import filter_available_skills_by_authorization, resolve_skill_authorization, skill_activation_allowed
+from sinopharm.config.agents_api_config import get_agents_api_config
+from sinopharm.config.agents_config import (
     AgentConfig,
     AgentDisplayName,
     AgentModelSettings,
@@ -29,16 +29,16 @@ from deerflow.config.agents_config import (
     load_runnable_agent_config,
     preserve_non_managed_fields,
 )
-from deerflow.config.app_config import AppConfig, get_app_config
-from deerflow.config.database_capabilities import DatabaseCapabilities
-from deerflow.config.paths import get_paths
-from deerflow.knowledge_scope import KnowledgeScope, canonicalize_knowledge_scope
-from deerflow.persistence.agents import AgentDeleteOutcome, AgentExistsError, get_agent_grant_store, get_agent_store
-from deerflow.persistence.agents.file import FileAgentStore
-from deerflow.persistence.agents.grants import AgentGrantStore, InvalidGrantAccounts
-from deerflow.runtime.user_context import get_effective_user_id
-from deerflow.skills.storage import get_or_new_user_skill_storage
-from deerflow.skills.types import Skill
+from sinopharm.config.app_config import AppConfig, get_app_config
+from sinopharm.config.database_capabilities import DatabaseCapabilities
+from sinopharm.config.paths import get_paths
+from sinopharm.knowledge_scope import KnowledgeScope, canonicalize_knowledge_scope
+from sinopharm.persistence.agents import AgentDeleteOutcome, AgentExistsError, get_agent_grant_store, get_agent_store
+from sinopharm.persistence.agents.file import FileAgentStore
+from sinopharm.persistence.agents.grants import AgentGrantStore, InvalidGrantAccounts
+from sinopharm.runtime.user_context import get_effective_user_id
+from sinopharm.skills.storage import get_or_new_user_skill_storage
+from sinopharm.skills.types import Skill
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["agents"])
@@ -594,7 +594,7 @@ async def export_agent_package(name: str, request: Request, response: Response) 
         logger.error("Failed to export agent '%s' (%s)", normalized_name, type(e).__name__, exc_info=True)
         raise HTTPException(status_code=500, detail="Failed to export agent")
 
-    response.headers["Content-Disposition"] = f'attachment; filename="{normalized_name}.deerflow-agent.json"'
+    response.headers["Content-Disposition"] = f'attachment; filename="{normalized_name}.sinopharm-agent.json"'
     return package
 
 
@@ -956,7 +956,7 @@ def _delete_agent_with_memory_cancel(name: str, user_id: str | None, expected_id
     store = get_agent_store()
     _cancel_pending_memory_for_agent(name, user_id)
     if expected_id:
-        from deerflow.persistence.agents.sql import SqlAgentStore
+        from sinopharm.persistence.agents.sql import SqlAgentStore
 
         if not isinstance(store, SqlAgentStore):
             return "missing"

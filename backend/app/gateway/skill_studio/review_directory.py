@@ -7,9 +7,9 @@ import sqlalchemy as sa
 
 from app.gateway.applications import federation
 from app.gateway.organization.result_scope import digest
-from deerflow.persistence.applications import app_sources
-from deerflow.persistence.intelligence import joint_rules
-from deerflow.persistence.studio import assets as registry
+from sinopharm.persistence.applications import app_sources
+from sinopharm.persistence.intelligence import joint_rules
+from sinopharm.persistence.studio import assets as registry
 
 from . import assets, delivery
 from .access import deny

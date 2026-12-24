@@ -24,8 +24,8 @@ Usage::
 Providers
 ---------
 ``boxlite``       BoxLite micro-VM sandbox (requires ``pip install boxlite``).
-``aio-docker``    AIO Docker sandbox (requires Docker daemon + ``deerflow-harness`` extras).
-``opensandbox``   OpenSandbox service (requires ``deerflow-harness[opensandbox]`` and sandbox config).
+``aio-docker``    AIO Docker sandbox (requires Docker daemon + ``sinopharm-harness`` extras).
+``opensandbox``   OpenSandbox service (requires ``sinopharm-harness[opensandbox]`` and sandbox config).
 
 Scenarios
 ---------
@@ -195,7 +195,7 @@ def _make_boxlite_provider(config: dict[str, Any]) -> tuple[Any, dict[str, Any]]
     On BoxLite 0.9.7 only, retries a failed create after fixing missing execute
     bits on extracted ``boxlite-shim`` binaries under ``~/.boxlite/boxes``.
     """
-    from deerflow.community.boxlite.provider import BoxliteProvider
+    from sinopharm.community.boxlite.provider import BoxliteProvider
 
     sandbox_attrs = {
         "image": config.get("image") or "python:3.12-slim",
@@ -211,7 +211,7 @@ def _make_boxlite_provider(config: dict[str, Any]) -> tuple[Any, dict[str, Any]]
         sandbox_attrs["environment"] = config["environment"]
 
     with _patched_module_attr(
-        "deerflow.community.boxlite.provider",
+        "sinopharm.community.boxlite.provider",
         "get_app_config",
         lambda: _stub_config(sandbox_attrs),
     ):
@@ -233,8 +233,8 @@ def _make_boxlite_provider(config: dict[str, Any]) -> tuple[Any, dict[str, Any]]
 
 def _make_aio_provider(config: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
     """Create an AioSandboxProvider with stub config."""
-    from deerflow.community.aio_sandbox.aio_sandbox_provider import AioSandboxProvider
-    from deerflow.config.sandbox_config import SandboxNetworkConfig
+    from sinopharm.community.aio_sandbox.aio_sandbox_provider import AioSandboxProvider
+    from sinopharm.config.sandbox_config import SandboxNetworkConfig
 
     sandbox_attrs = {
         "image": config.get("image"),
@@ -251,7 +251,7 @@ def _make_aio_provider(config: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
     stub.sandbox.network = SandboxNetworkConfig()
 
     with _patched_module_attr(
-        "deerflow.community.aio_sandbox.aio_sandbox_provider",
+        "sinopharm.community.aio_sandbox.aio_sandbox_provider",
         "get_app_config",
         lambda: stub,
     ):
@@ -261,8 +261,8 @@ def _make_aio_provider(config: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
 
 def _make_opensandbox_provider(config: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
     """Use the configured connection and the production lifecycle, with strict cleanup accounting."""
-    from deerflow.community.opensandbox.provider import OpenSandboxProvider
-    from deerflow.config.app_config import get_app_config, pop_current_app_config, push_current_app_config
+    from sinopharm.community.opensandbox.provider import OpenSandboxProvider
+    from sinopharm.config.app_config import get_app_config, pop_current_app_config, push_current_app_config
 
     class BenchmarkOpenSandboxProvider(OpenSandboxProvider):
         # 生产清理记录失败并持续。 基准必须尝
@@ -779,7 +779,7 @@ def main(argv: list[str] | None = None) -> int:
         "health_check_skip_seconds": args.health_check_skip_seconds,
         "image": args.image,
         # 永远不要发现/清理属于用户普通堆栈的容器。
-        "container_prefix": f"deerflow-bench-{args.run_id}",
+        "container_prefix": f"sinopharm-bench-{args.run_id}",
     }
 
     factory = PROVIDER_FACTORIES[args.provider]

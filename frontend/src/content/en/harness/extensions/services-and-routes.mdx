@@ -16,7 +16,7 @@ Both are app-scoped. They exist once per Gateway process, not once per run. For 
 ### The contract
 
 ```python
-from deerflow_extension_api import ExtensionRuntimeDeps
+from sinopharm_extension_api import ExtensionRuntimeDeps
 
 
 class MyService:
@@ -124,7 +124,7 @@ When the Gateway runs with `DEER_FLOW_AUTH_DISABLED=1`, a local-development swit
 
 ### Identifying the caller
 
-Handlers never see the host's auth objects. Instead, `deerflow_extension_api` gives them a projection:
+Handlers never see the host's auth objects. Instead, `sinopharm_extension_api` gives them a projection:
 
 ```python
 @dataclass(frozen=True)
@@ -160,7 +160,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from deerflow_extension_api import (
+from sinopharm_extension_api import (
     ExtensionPrincipal,
     ExtensionRegistry,
     ExtensionRuntimeDeps,

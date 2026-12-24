@@ -2,7 +2,7 @@
 # 验证每个项目版本源都同意。
 #
 # 已检查来源 :
-#   部署/helm/deer-flow/ Chart.yaml -版本+
+#   部署/helm/sinopharm/ Chart.yaml -版本+
 #   appVersion 后端/ pyproject.toml -版本后端
 #   /包装/harness/ pyproject.toml -已脱出
 #   -harness前端/ package.json -已脱出-后端/ uv.lock
@@ -21,7 +21,7 @@ set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-CHART="$ROOT/deploy/helm/deer-flow/Chart.yaml"
+CHART="$ROOT/deploy/helm/sinopharm/Chart.yaml"
 PYPROJECT="$ROOT/backend/pyproject.toml"
 HARNESS_PYPROJECT="$ROOT/backend/packages/harness/pyproject.toml"
 PACKAGE="$ROOT/frontend/package.json"

@@ -7,11 +7,11 @@ from unittest.mock import patch
 import pytest
 from support.symlinks import symlink_or_skip
 
-from deerflow.community.aio_sandbox.aio_sandbox import AioSandbox
-from deerflow.config.paths import Paths
-from deerflow.sandbox.local.local_sandbox import LocalSandbox, PathMapping
-from deerflow.sandbox.search import GrepMatch, find_glob_matches, find_grep_matches
-from deerflow.sandbox.tools import glob_tool, grep_tool, ls_tool
+from sinopharm.community.aio_sandbox.aio_sandbox import AioSandbox
+from sinopharm.config.paths import Paths
+from sinopharm.sandbox.local.local_sandbox import LocalSandbox, PathMapping
+from sinopharm.sandbox.search import GrepMatch, find_glob_matches, find_grep_matches
+from sinopharm.sandbox.tools import glob_tool, grep_tool, ls_tool
 
 
 def _make_runtime(tmp_path):
@@ -43,7 +43,7 @@ def test_glob_tool_returns_virtual_paths_and_ignores_common_dirs(tmp_path, monke
     (workspace / "node_modules").mkdir()
     (workspace / "node_modules" / "skip.py").write_text("ignored\n", encoding="utf-8")
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
 
     result = glob_tool.func(
         runtime=runtime,
@@ -70,7 +70,7 @@ def test_glob_tool_supports_skills_virtual_paths(tmp_path, monkeypatch) -> None:
             PathMapping(container_path="/mnt/skills", local_path=str(skills_dir), read_only=True),
         ],
     )
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
 
     result = glob_tool.func(
         runtime=runtime,
@@ -90,7 +90,7 @@ def test_grep_tool_filters_by_glob_and_skips_binary_files(tmp_path, monkeypatch)
     (workspace / "notes.txt").write_text("TODO in txt should be filtered\n", encoding="utf-8")
     (workspace / "image.bin").write_bytes(b"\0binary TODO")
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
 
     result = grep_tool.func(
         runtime=runtime,
@@ -112,7 +112,7 @@ def test_grep_tool_accepts_single_file_path(tmp_path, monkeypatch) -> None:
     report = uploads / "report.md"
     report.write_text("Revenue grew 20%\n", encoding="utf-8")
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
 
     result = grep_tool.func(
         runtime=runtime,
@@ -141,7 +141,7 @@ def test_search_tools_do_not_report_a_truncated_empty_result_as_no_matches(monke
     """A remote search whose output hit its cap before any line survived the glob
     filter has no results to show, but it has not proven there are none."""
     sandbox = SimpleNamespace(glob=lambda *args, **kwargs: ([], True), grep=lambda *args, **kwargs: ([], True))
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
 
     result = tool.func(runtime=_remote_search_runtime(), description="scoped search", path="/mnt/user-data/workspace", **arguments)
 
@@ -153,7 +153,7 @@ def test_search_tools_do_not_report_a_truncated_empty_result_as_no_matches(monke
 @pytest.mark.parametrize(("tool", "arguments", "expected"), [(glob_tool, {"pattern": "*.py"}, "No files matched under"), (grep_tool, {"pattern": "needle"}, "No matches found under")])
 def test_search_tools_keep_the_no_match_message_for_a_complete_empty_result(monkeypatch, tool, arguments, expected) -> None:
     sandbox = SimpleNamespace(glob=lambda *args, **kwargs: ([], False), grep=lambda *args, **kwargs: ([], False))
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
 
     result = tool.func(runtime=_remote_search_runtime(), description="search", path="/mnt/user-data/workspace", **arguments)
 
@@ -165,9 +165,9 @@ def test_grep_tool_truncates_results(tmp_path, monkeypatch) -> None:
     workspace = tmp_path / "workspace"
     (workspace / "main.py").write_text("TODO one\nTODO two\nTODO three\n", encoding="utf-8")
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
     # 防止 config.yaml 工具配置凌驾于呼叫器提供 max_results =2.
-    monkeypatch.setattr("deerflow.sandbox.tools.get_app_config", lambda: SimpleNamespace(get_tool_config=lambda name: None))
+    monkeypatch.setattr("sinopharm.sandbox.tools.get_app_config", lambda: SimpleNamespace(get_tool_config=lambda name: None))
 
     result = grep_tool.func(
         runtime=runtime,
@@ -192,7 +192,7 @@ def test_glob_tool_include_dirs_filters_nested_ignored_paths(tmp_path, monkeypat
     (workspace / "node_modules").mkdir()
     (workspace / "node_modules" / "lib").mkdir()
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
 
     result = glob_tool.func(
         runtime=runtime,
@@ -211,7 +211,7 @@ def test_grep_tool_literal_mode(tmp_path, monkeypatch) -> None:
     workspace = tmp_path / "workspace"
     (workspace / "file.py").write_text("price = (a+b)\nresult = a+b\n", encoding="utf-8")
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
 
     # 升= True 应将(a+b) 当作平整的字符串，而不是正则克克星组
     result = grep_tool.func(
@@ -231,7 +231,7 @@ def test_grep_tool_case_sensitive(tmp_path, monkeypatch) -> None:
     workspace = tmp_path / "workspace"
     (workspace / "file.py").write_text("TODO: fix\ntodo: also fix\n", encoding="utf-8")
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
 
     result = grep_tool.func(
         runtime=runtime,
@@ -248,7 +248,7 @@ def test_grep_tool_case_sensitive(tmp_path, monkeypatch) -> None:
 def test_grep_tool_invalid_regex_returns_error(tmp_path, monkeypatch) -> None:
     runtime = _make_runtime(tmp_path)
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
 
     result = grep_tool.func(
         runtime=runtime,
@@ -261,7 +261,7 @@ def test_grep_tool_invalid_regex_returns_error(tmp_path, monkeypatch) -> None:
 
 
 def test_aio_sandbox_glob_include_dirs_filters_nested_ignored(monkeypatch) -> None:
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("sinopharm.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         sandbox = AioSandbox(id="test-sandbox", base_url="http://localhost:8080")
     monkeypatch.setattr(
         sandbox._client.file,
@@ -295,7 +295,7 @@ def test_aio_sandbox_glob_include_dirs_exactly_full_is_not_truncated(monkeypatch
     seen. It now scans one eligible match past the cap, the same rule the
     sibling ``include_dirs=False`` branch has always applied to the full list.
     """
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("sinopharm.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         sandbox = AioSandbox(id="test-sandbox", base_url="http://localhost:8080")
     monkeypatch.setattr(
         sandbox._client.file,
@@ -318,7 +318,7 @@ def test_aio_sandbox_glob_include_dirs_exactly_full_is_not_truncated(monkeypatch
 
 def test_aio_sandbox_glob_include_dirs_reports_a_dropped_match_as_truncated(monkeypatch) -> None:
     """The counterpart: a match past the cap still reports truncated."""
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("sinopharm.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         sandbox = AioSandbox(id="test-sandbox", base_url="http://localhost:8080")
     monkeypatch.setattr(
         sandbox._client.file,
@@ -359,7 +359,7 @@ def _filtered_tail_entries(*, second_eligible: bool):
 
 
 def _patched_sandbox(monkeypatch, entries):
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("sinopharm.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         sandbox = AioSandbox(id="test-sandbox", base_url="http://localhost:8080")
     monkeypatch.setattr(
         sandbox._client.file,
@@ -396,7 +396,7 @@ def test_aio_sandbox_glob_include_dirs_reports_a_match_after_a_filtered_tail(mon
 
 
 def test_aio_sandbox_grep_invalid_regex_raises() -> None:
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("sinopharm.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         sandbox = AioSandbox(id="test-sandbox", base_url="http://localhost:8080")
 
     import re
@@ -409,7 +409,7 @@ def test_aio_sandbox_grep_invalid_regex_raises() -> None:
 
 
 def test_aio_sandbox_glob_parses_json(monkeypatch) -> None:
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("sinopharm.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         sandbox = AioSandbox(id="test-sandbox", base_url="http://localhost:8080")
     monkeypatch.setattr(
         sandbox._client.file,
@@ -424,7 +424,7 @@ def test_aio_sandbox_glob_parses_json(monkeypatch) -> None:
 
 
 def test_aio_sandbox_grep_parses_json(monkeypatch) -> None:
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("sinopharm.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         sandbox = AioSandbox(id="test-sandbox", base_url="http://localhost:8080")
     monkeypatch.setattr(
         sandbox._client.file,
@@ -450,7 +450,7 @@ def test_aio_sandbox_grep_parses_json(monkeypatch) -> None:
 
 
 def test_aio_sandbox_grep_accepts_single_file_path(monkeypatch) -> None:
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("sinopharm.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         sandbox = AioSandbox(id="test-sandbox", base_url="http://localhost:8080")
     monkeypatch.setattr(
         sandbox._client.file,
@@ -500,7 +500,7 @@ _NON_ROOT_POSIX = pytest.mark.skipif(
 @_NON_ROOT_POSIX
 def test_local_list_dir_propagates_permission_error(tmp_path) -> None:
     """Permission-denied roots must not look like an empty successful listing."""
-    from deerflow.sandbox.local.list_dir import list_dir
+    from sinopharm.sandbox.local.list_dir import list_dir
 
     locked = tmp_path / "locked"
     locked.mkdir()
@@ -541,7 +541,7 @@ def test_ls_tool_permission_error_names_denied_entry(tmp_path, monkeypatch) -> N
     locked = workspace / "locked"
     locked.mkdir()
     (locked / "secret.txt").write_text("hidden\n", encoding="utf-8")
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda _: LocalSandbox(id="local"))
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized", lambda _: LocalSandbox(id="local"))
     locked.chmod(0o000)
     try:
         result = ls_tool.func(runtime=runtime, description="list locked", path="/mnt/user-data/workspace/locked")
@@ -561,7 +561,7 @@ def test_glob_tool_permission_error_names_denied_subdirectory(tmp_path, monkeypa
     locked = workspace / "locked"
     locked.mkdir()
     (locked / "secret.py").write_text("x = 1\n", encoding="utf-8")
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda _: LocalSandbox(id="local"))
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized", lambda _: LocalSandbox(id="local"))
     locked.chmod(0o000)
     try:
         result = glob_tool.func(
@@ -608,9 +608,9 @@ def test_glob_tool_honors_smaller_requested_max_results(tmp_path, monkeypatch) -
     (workspace / "b.py").write_text("print('b')\n", encoding="utf-8")
     (workspace / "c.py").write_text("print('c')\n", encoding="utf-8")
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
     monkeypatch.setattr(
-        "deerflow.sandbox.tools.get_app_config",
+        "sinopharm.sandbox.tools.get_app_config",
         lambda: SimpleNamespace(get_tool_config=lambda name: SimpleNamespace(model_extra={"max_results": 50})),
     )
 
@@ -627,7 +627,7 @@ def test_glob_tool_honors_smaller_requested_max_results(tmp_path, monkeypatch) -
 
 
 def test_aio_sandbox_glob_include_dirs_enforces_root_boundary(monkeypatch) -> None:
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("sinopharm.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         sandbox = AioSandbox(id="test-sandbox", base_url="http://localhost:8080")
     monkeypatch.setattr(
         sandbox._client.file,
@@ -649,7 +649,7 @@ def test_aio_sandbox_glob_include_dirs_enforces_root_boundary(monkeypatch) -> No
 
 
 def test_aio_sandbox_grep_drops_matches_outside_requested_root(monkeypatch) -> None:
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("sinopharm.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         sandbox = AioSandbox(id="test-sandbox", base_url="http://localhost:8080")
     monkeypatch.setattr(
         sandbox._client.file,
@@ -697,7 +697,7 @@ def test_aio_sandbox_grep_exactly_full_is_not_truncated(monkeypatch) -> None:
     exactly that many was reported as cut off even though every line was seen.
     It now scans one eligible match past the cap, as the ``glob`` branches do.
     """
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("sinopharm.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         sandbox = AioSandbox(id="test-sandbox", base_url="http://localhost:8080")
     monkeypatch.setattr(sandbox._client.file, "grep_files", _grep_files_returning(2))
 
@@ -709,7 +709,7 @@ def test_aio_sandbox_grep_exactly_full_is_not_truncated(monkeypatch) -> None:
 
 def test_aio_sandbox_grep_reports_a_dropped_match_as_truncated(monkeypatch) -> None:
     """The counterpart: a match past the cap still reports truncated."""
-    with patch("deerflow.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
+    with patch("sinopharm.community.aio_sandbox.aio_sandbox.AioSandboxClient"):
         sandbox = AioSandbox(id="test-sandbox", base_url="http://localhost:8080")
     monkeypatch.setattr(sandbox._client.file, "grep_files", _grep_files_returning(3))
 
@@ -731,7 +731,7 @@ def test_ls_tool_masks_user_data_host_paths(tmp_path, monkeypatch) -> None:
     (workspace / "report.txt").write_text("hello\n", encoding="utf-8")
     (workspace / "subdir").mkdir()
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
 
     result = ls_tool.func(
         runtime=runtime,
@@ -759,7 +759,7 @@ def test_ls_tool_masks_skills_host_paths(tmp_path, monkeypatch) -> None:
             PathMapping(container_path="/mnt/skills", local_path=str(skills_dir), read_only=True),
         ],
     )
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
 
     result = ls_tool.func(
         runtime=runtime,
@@ -778,7 +778,7 @@ def test_ls_tool_returns_empty_for_empty_directory(tmp_path, monkeypatch) -> Non
     """ls_tool should return '(empty)' for an empty directory."""
     runtime = _make_runtime(tmp_path)
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
 
     result = ls_tool.func(
         runtime=runtime,
@@ -800,7 +800,7 @@ def test_ls_tool_skills_path_uses_sandbox_mapping_user_id_not_contextvar(tmp_pat
     making /mnt/skills/custom appear empty. The fix delegates resolution to the
     sandbox's PathMapping which always uses the acquire-time user_id.
     """
-    from deerflow.runtime.user_context import reset_current_user, set_current_user
+    from sinopharm.runtime.user_context import reset_current_user, set_current_user
 
     # 创建两个用户自定义技能目录 :
     # - 用户-abc:具有“我的技能”技能
@@ -822,7 +822,7 @@ def test_ls_tool_skills_path_uses_sandbox_mapping_user_id_not_contextvar(tmp_pat
             PathMapping(container_path="/mnt/skills/custom", local_path=str(user_abc_custom), read_only=True),
         ],
     )
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
 
     # 列出一个分类根会降入下面的技能， 因此现在禁用
     # 技能门解决了每个人的启用状态。 搜索需要应用配
@@ -834,7 +834,7 @@ def test_ls_tool_skills_path_uses_sandbox_mapping_user_id_not_contextvar(tmp_pat
         skills=SimpleNamespace(
             get_skills_path=lambda: skills_root,
             container_path="/mnt/skills",
-            use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage",
+            use="sinopharm.skills.storage.local_skill_storage:LocalSkillStorage",
         ),
         skill_evolution=SimpleNamespace(enabled=False),
     )
@@ -844,8 +844,8 @@ def test_ls_tool_skills_path_uses_sandbox_mapping_user_id_not_contextvar(tmp_pat
     # 修补后， 沙箱 PathMapping 决定使用 -abc_custom (有我的技能)
     token = set_current_user(SimpleNamespace(id="default"))  # 上下文var 说"默认"
     try:
-        with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
-            with patch("deerflow.config.get_app_config", return_value=app_config):
+        with patch("sinopharm.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
+            with patch("sinopharm.config.get_app_config", return_value=app_config):
                 result = ls_tool.func(
                     runtime=_make_runtime(tmp_path),
                     description="list custom skills",
@@ -866,7 +866,7 @@ def test_ls_tool_filters_upload_staging_files(tmp_path, monkeypatch) -> None:
     (uploads / ".upload-active.part").write_text("partial\n", encoding="utf-8")
     (uploads / ".upload-note.txt").write_text("intentional\n", encoding="utf-8")
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
 
     result = ls_tool.func(
         runtime=runtime,
@@ -888,7 +888,7 @@ def test_ls_tool_lists_user_data_root(tmp_path, monkeypatch, path) -> None:
     (tmp_path / "workspace" / "src").mkdir()
     (tmp_path / "workspace" / "src" / "deep.py").write_text("x = 1\n", encoding="utf-8")
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
 
     result = ls_tool.func(runtime=runtime, description="list user data", path=path)
 
@@ -915,7 +915,7 @@ def test_ls_tool_on_user_data_root_lists_only_allowed_dirs(tmp_path, monkeypatch
     _plant_outside_allowed_dirs(tmp_path)
     symlink_or_skip(tmp_path / "workspace" / "alias.txt", tmp_path / "private.txt")
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
 
     result = ls_tool.func(runtime=runtime, description="list user data", path=path)
 
@@ -937,7 +937,7 @@ def test_search_tools_reject_user_data_root(tmp_path, monkeypatch, tool, argumen
     runtime = _make_runtime(tmp_path)
     _plant_outside_allowed_dirs(tmp_path)
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
 
     result = tool.func(runtime=runtime, description="search user data", path=path, **arguments)
 
@@ -966,7 +966,7 @@ def _make_skills_sandbox(tmp_path, monkeypatch, *, disabled: str):
         id="local",
         path_mappings=[PathMapping(container_path="/mnt/skills", local_path=str(skills_dir), read_only=True)],
     )
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
     return sandbox
 
 
@@ -1080,7 +1080,7 @@ def test_extract_skill_name_treats_category_dir_with_trailing_slash_as_root() ->
     """LocalSandbox.list_dir appends "/" to directories, so the gate sees
     "/mnt/skills/public/" — which must resolve to None (category root), not "".
     """
-    from deerflow.sandbox.tools import _extract_skill_name_from_skills_path as extract
+    from sinopharm.sandbox.tools import _extract_skill_name_from_skills_path as extract
 
     # 改变方向:后行-斜线类根用于出".
     assert extract("/mnt/skills/public/") is None
@@ -1103,7 +1103,7 @@ def _make_custom_skills_sandbox(tmp_path, monkeypatch, *, user_id: str, disabled
     ``extensions_config.json`` — so the public fixture above does not exercise
     this branch of ``_is_disabled_skill_path``.
     """
-    from deerflow.skills.storage import reset_skill_storage
+    from sinopharm.skills.storage import reset_skill_storage
 
     base_dir = tmp_path / ".deer-flow"
     user_skills = base_dir / "users" / user_id / "skills"
@@ -1124,7 +1124,7 @@ def _make_custom_skills_sandbox(tmp_path, monkeypatch, *, user_id: str, disabled
         skills=SimpleNamespace(
             get_skills_path=lambda: skills_root,
             container_path="/mnt/skills",
-            use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage",
+            use="sinopharm.skills.storage.local_skill_storage:LocalSkillStorage",
         ),
         skill_evolution=SimpleNamespace(enabled=False),
     )
@@ -1133,25 +1133,25 @@ def _make_custom_skills_sandbox(tmp_path, monkeypatch, *, user_id: str, disabled
         id=f"local:{user_id}:thread-1",
         path_mappings=[PathMapping(container_path="/mnt/skills/custom", local_path=str(user_custom), read_only=True)],
     )
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
     # 存储缓存由用户 id 键入， 而不是 base_dir: 从另一
     # 个测试中缓存的实例会读出错误_skill_states.json。
     reset_skill_storage()
-    monkeypatch.setattr("deerflow.sandbox.tools.resolve_runtime_user_id", lambda runtime: user_id)
+    monkeypatch.setattr("sinopharm.sandbox.tools.resolve_runtime_user_id", lambda runtime: user_id)
     return base_dir, app_config
 
 
 def test_grep_tool_does_not_surface_disabled_custom_skill(tmp_path, monkeypatch) -> None:
     """CUSTOM skills resolve enabled state through the per-user _skill_states.json,
     not extensions_config.json — the store the public-skill tests never touch."""
-    from deerflow.skills.storage import reset_skill_storage
+    from sinopharm.skills.storage import reset_skill_storage
 
     runtime = _make_runtime(tmp_path)
     base_dir, app_config = _make_custom_skills_sandbox(tmp_path, monkeypatch, user_id="user-abc", disabled="secret-custom")
 
     try:
-        with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
-            with patch("deerflow.config.get_app_config", return_value=app_config):
+        with patch("sinopharm.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
+            with patch("sinopharm.config.get_app_config", return_value=app_config):
                 result = grep_tool.func(
                     runtime=runtime,
                     description="search custom skills",
@@ -1169,14 +1169,14 @@ def test_grep_tool_does_not_surface_disabled_custom_skill(tmp_path, monkeypatch)
 
 def test_ls_tool_does_not_surface_disabled_custom_skill(tmp_path, monkeypatch) -> None:
     """Same per-user store, via the descending ls listing."""
-    from deerflow.skills.storage import reset_skill_storage
+    from sinopharm.skills.storage import reset_skill_storage
 
     runtime = _make_runtime(tmp_path)
     base_dir, app_config = _make_custom_skills_sandbox(tmp_path, monkeypatch, user_id="user-abc", disabled="secret-custom")
 
     try:
-        with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
-            with patch("deerflow.config.get_app_config", return_value=app_config):
+        with patch("sinopharm.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
+            with patch("sinopharm.config.get_app_config", return_value=app_config):
                 result = ls_tool.func(
                     runtime=runtime,
                     description="list custom skills",

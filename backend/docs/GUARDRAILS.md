@@ -89,7 +89,7 @@ The simplest option. Ships with SinopharmClaw. Block or allow tools by name. No 
 guardrails:
   enabled: true
   provider:
-    use: deerflow.guardrails.builtin:AllowlistProvider
+    use: sinopharm.guardrails.builtin:AllowlistProvider
     config:
       denied_tools: ["bash", "write_file"]
 ```
@@ -101,7 +101,7 @@ You can also use an allowlist (only these tools are permitted):
 guardrails:
   enabled: true
   provider:
-    use: deerflow.guardrails.builtin:AllowlistProvider
+    use: sinopharm.guardrails.builtin:AllowlistProvider
     config:
       allowed_tools: ["web_search", "read_file", "ls"]
 ```
@@ -156,12 +156,12 @@ An OAP passport is just a JSON file. You can create one by hand following the [O
 
 ```bash
 pip install aport-agent-guardrails
-aport setup --framework deerflow
+aport setup --framework sinopharm
 ```
 
 This creates:
-- `~/.aport/deerflow/config.yaml` -- evaluator config (local or API mode)
-- `~/.aport/deerflow/aport/passport.json` -- OAP passport with capabilities and limits
+- `~/.aport/sinopharm/config.yaml` -- evaluator config (local or API mode)
+- `~/.aport/sinopharm/aport/passport.json` -- OAP passport with capabilities and limits
 
 **config.yaml (using APort as the provider):**
 ```yaml
@@ -220,7 +220,7 @@ class MyGuardrailProvider:
     name = "my-company"
 
     def evaluate(self, request):
-        from deerflow.guardrails.provider import GuardrailDecision, GuardrailReason
+        from sinopharm.guardrails.provider import GuardrailDecision, GuardrailReason
 
         # 示例: 屏蔽包含“ 删除” 的任意击打命令
         if request.tool_name == "bash" and "delete" in str(request.tool_input):
@@ -278,7 +278,7 @@ import asyncio
 import json
 from pathlib import Path
 
-from deerflow.guardrails.provider import GuardrailDecision, GuardrailReason
+from sinopharm.guardrails.provider import GuardrailDecision, GuardrailReason
 
 
 class ContextAwareGuardrailProvider:
@@ -442,7 +442,7 @@ guardrails:
   enabled: true
   fail_closed: true
   provider:
-    use: deerflow.guardrails.typesafe:TypeSafeGuardrailProvider
+    use: sinopharm.guardrails.typesafe:TypeSafeGuardrailProvider
     config:
       # api_key: " 解释性密钥 "; 省略后，从 api_key_env 读取
       api_key_env: TYPESAFE_API_KEY
@@ -470,7 +470,7 @@ guardrails:
 
 The eight connection settings (`api_key` / `api_key_env` / `base_url` / `model` / `timeout` / `deadline_seconds` / `max_attempts` / `retry_backoff`) may instead live once in a top-level `typesafe:` block and be shared by every TypeSafe consumer; a value written here still wins (see "Shared client" below). The two credential settings are resolved per *layer*: the first layer that sets either one decides, and inside a layer a literal `api_key` beats that layer's own `api_key_env` — so a consumer configured with `api_key_env` keeps reading its own variable even when the block also carries a literal key. A connection value that no request could use is refused where it is configured: a `base_url` that is not `http(s)`, or that carries a query, fragment or embedded credentials, and a credential that cannot travel as a header value (surrounding whitespace from a mounted secret, a non-printable character) all fail at construction instead of on every call — the last one used to put the whole `Bearer <key>` value into h11's error message, which reaches the guardrail's exception log. The block itself is validated in pydantic's strict mode, so `max_attempts: true` is an error rather than a silent `1`.
 
-**Shared client.** The transport half of this provider — authentication, client lifecycle, retry and backoff, the deadline budget, response parsing and the error taxonomy, UTF-8 wire-size counting — lives in `packages/harness/deerflow/typesafe/` and is shared with the other host-side TypeSafe consumers (memory pre-screening and signal classification, planned). Everything that makes this a *gate* stays in the provider: the state it builds, its question and rubric, its threshold and direction, its local preflight, its cache, and the rule that an error denies. The same rule holds in the other direction: nothing in the shared client knows what a "risky tool call" is, and a change that would move a failure policy, a threshold or a cache into it is a design change, not a refactor.
+**Shared client.** The transport half of this provider — authentication, client lifecycle, retry and backoff, the deadline budget, response parsing and the error taxonomy, UTF-8 wire-size counting — lives in `packages/harness/sinopharm/typesafe/` and is shared with the other host-side TypeSafe consumers (memory pre-screening and signal classification, planned). Everything that makes this a *gate* stays in the provider: the state it builds, its question and rubric, its threshold and direction, its local preflight, its cache, and the rule that an error denies. The same rule holds in the other direction: nothing in the shared client knows what a "risky tool call" is, and a change that would move a failure policy, a threshold or a cache into it is a design change, not a refactor.
 
 **Effective configuration.** Connection settings resolve with the precedence consumer `config` > top-level `typesafe:` > built-in defaults, so an existing `guardrails.provider.config` keeps working unchanged while a deployment with several TypeSafe consumers shares one block:
 
@@ -484,7 +484,7 @@ guardrails:
   enabled: true
   fail_closed: true
   provider:
-    use: deerflow.guardrails.typesafe:TypeSafeGuardrailProvider
+    use: sinopharm.guardrails.typesafe:TypeSafeGuardrailProvider
     config:
       threshold: 0.5     # 消费者政策留在这
       tools: ["bash"]
@@ -522,7 +522,7 @@ authorization:
   fail_closed: true
   default_role: user
   provider:
-    use: deerflow.authz.rbac:RbacAuthorizationProvider
+    use: sinopharm.authz.rbac:RbacAuthorizationProvider
     config:
       roles:
         user:
@@ -544,7 +544,7 @@ make dev   # 然后请智能体用 shash 删除可支配文件
 
 Check the denial message the agent receives and the `middleware:guardrail` journal event. Do not run this against real project data or a production key.
 
-**The same gate over another endpoint: OpenAI Decisions.** `deerflow.guardrails.openai_decisions:OpenAIDecisionsGuardrailProvider` asks one `predicate` question about the call at `POST {base_url}/v1/decisions` and denies at the same `threshold`. It is the same *gate*, not a re-implementation: the strict-JSON local preflight, `max_state_chars` as a character count, the cache, the fail-closed rule and the whole transport (auth, retry, deadline, bounded body) are inherited from the Option 4 provider and `deerflow.typesafe`, so a change to the security boundary lands once. What differs is the envelope:
+**The same gate over another endpoint: OpenAI Decisions.** `sinopharm.guardrails.openai_decisions:OpenAIDecisionsGuardrailProvider` asks one `predicate` question about the call at `POST {base_url}/v1/decisions` and denies at the same `threshold`. It is the same *gate*, not a re-implementation: the strict-JSON local preflight, `max_state_chars` as a character count, the cache, the fail-closed rule and the whole transport (auth, retry, deadline, bounded body) are inherited from the Option 4 provider and `sinopharm.typesafe`, so a change to the security boundary lands once. What differs is the envelope:
 
 | | TypeSafe (Jev) | OpenAI Decisions |
 |---|---|---|
@@ -554,7 +554,7 @@ Check the denial message the agent receives and the `middleware:guardrail` journ
 | Refusal | not a response shape | `{"type": "refusal"}` — a per-question outcome, so the gate still denies for want of a verdict |
 | `model` | defaults to `jev-latest` | **required**: no default model is shipped, so a deployment cannot send tool text to a model nobody named |
 
-`use:` is the only wiring — `guardrails.provider.config` keeps accepting the same fields, and there is no new config schema. The memory pre-screen and signal classification have siblings in the same shape (`deerflow.agents.memory.prescreen.openai_decisions:OpenAIDecisionsMemoryPrescreen`, `deerflow.agents.memory.signals.openai_decisions:OpenAIDecisionsSignalClassifier`); their thresholds, modes, cache buckets and `request_failed` reporting are the coordinator's and unchanged, and a `sharing_key` difference keeps a Decisions side from ever being combined into a Jev request. Offline suite: `tests/test_openai_decisions.py`.
+`use:` is the only wiring — `guardrails.provider.config` keeps accepting the same fields, and there is no new config schema. The memory pre-screen and signal classification have siblings in the same shape (`sinopharm.agents.memory.prescreen.openai_decisions:OpenAIDecisionsMemoryPrescreen`, `sinopharm.agents.memory.signals.openai_decisions:OpenAIDecisionsSignalClassifier`); their thresholds, modes, cache buckets and `request_failed` reporting are the coordinator's and unchanged, and a `sharing_key` difference keeps a Decisions side from ever being combined into a Jev request. Offline suite: `tests/test_openai_decisions.py`.
 
 The endpoint path participates in the sharing key and public policy identity, so
 `combine: auto` keeps Jev and Decisions requests separate even when their gateway
@@ -636,7 +636,7 @@ Standard codes used by the [OAP specification](https://github.com/aporthq/aport-
 
 SinopharmClaw loads providers via `resolve_variable()` -- the same mechanism used for models, tools, and sandbox providers. The `use:` field is a Python class path: `package.module:ClassName`.
 
-The provider is instantiated with `**config` kwargs if `config:` is set, plus `framework="deerflow"` is always injected. Accept `**kwargs` to stay forward-compatible:
+The provider is instantiated with `**config` kwargs if `config:` is set, plus `framework="sinopharm"` is always injected. Accept `**kwargs` to stay forward-compatible:
 
 ```python
 class YourProvider:
@@ -661,7 +661,7 @@ guardrails:
 
   # 提供方:按类路径通过 resolve_variable 加载
   provider:
-    use: deerflow.guardrails.builtin:AllowlistProvider
+    use: sinopharm.guardrails.builtin:AllowlistProvider
     config:  # 已传递到 provider.__init__ 的可选 kwargs
       denied_tools: ["bash"]
 ```
@@ -717,25 +717,25 @@ server, with a meta-check proving the sync path on the loop trips the Blockbuste
 ## Files
 
 ```
-packages/harness/deerflow/guardrails/
+packages/harness/sinopharm/guardrails/
     __init__.py              # Public exports
     provider.py              # GuardrailProvider protocol, GuardrailRequest, GuardrailDecision
     middleware.py             # GuardrailMiddleware (AgentMiddleware subclass)
     builtin.py               # AllowlistProvider (zero deps)
     typesafe.py              # TypeSafeGuardrailProvider (state, question, threshold, cache, failure policy)
 
-packages/harness/deerflow/typesafe/
+packages/harness/sinopharm/typesafe/
     __init__.py              # Public exports + the shared/not-shared boundary
     client.py                # TypeSafeClient: request, retry, deadline, response parsing, wire_size
     connection.py            # Effective connection: precedence, credential fingerprint, sharing_key inputs
     errors.py                # One error taxonomy (transport / http_status / invalid_response / deadline)
     validation.py            # Eager config-value validation shared with consumers
 
-packages/harness/deerflow/config/
+packages/harness/sinopharm/config/
     guardrails_config.py     # GuardrailsConfig Pydantic model + singleton
     typesafe_config.py       # Top-level `typesafe:` defaults + singleton
 
-packages/harness/deerflow/agents/middlewares/
+packages/harness/sinopharm/agents/middlewares/
     tool_error_handling_middleware.py  # Registers GuardrailMiddleware in chain
 
 config.example.yaml          # Four provider options + the top-level `typesafe:` defaults

@@ -8,8 +8,8 @@ from test_skill_studio import hr_data as hr_data
 
 from app.gateway.skill_studio import delivery, release, workflow
 from app.gateway.skill_studio.contracts import Apply, Case, Decision, Reference, Trial
-from deerflow.persistence.agents.model import AgentRow
-from deerflow.persistence.applications import app_agents
+from sinopharm.persistence.agents.model import AgentRow
+from sinopharm.persistence.applications import app_agents
 
 
 @pytest.mark.asyncio
@@ -19,7 +19,7 @@ async def test_revocation_migration_preserves_existing_denials(tmp_path):
     from alembic import command
     from sqlalchemy.ext.asyncio import create_async_engine
 
-    from deerflow.persistence import bootstrap
+    from sinopharm.persistence import bootstrap
 
     engine = create_async_engine(f"sqlite+aiosqlite:///{(tmp_path / 'retirement.db').as_posix()}")
     try:
@@ -141,13 +141,13 @@ async def test_retired_studio_exports_only_original_authorized_answer(hr_data, m
     from app.gateway.skill_studio import access, assets, execution
     from app.gateway.skill_studio import charts as studio_charts
     from app.gateway.skill_studio.contracts import Asset, Blueprint
-    from deerflow.persistence.agents.base import parse_agent_config
-    from deerflow.persistence.governance import fields
-    from deerflow.runtime import RunStatus
-    from deerflow.runtime.events.store.memory import MemoryRunEventStore
-    from deerflow.runtime.runs.manager import EditReplayVisibility
-    from deerflow.tools.hr_routing import visible_text
-    from deerflow.tools.skill_plan import PlanQuery, render_studio_report
+    from sinopharm.persistence.agents.base import parse_agent_config
+    from sinopharm.persistence.governance import fields
+    from sinopharm.runtime import RunStatus
+    from sinopharm.runtime.events.store.memory import MemoryRunEventStore
+    from sinopharm.runtime.runs.manager import EditReplayVisibility
+    from sinopharm.tools.hr_routing import visible_text
+    from sinopharm.tools.skill_plan import PlanQuery, render_studio_report
 
     rasterize = studio_charts.image
     fixture_font = Path(reportlab.__file__).with_name("fonts") / "Vera.ttf"

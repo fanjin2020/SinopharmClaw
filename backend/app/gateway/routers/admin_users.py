@@ -19,7 +19,7 @@ from app.gateway.organization.accounts import EmployeeAssignment, remove_account
 from app.gateway.organization.management import check_account, regional, require_manager
 from app.gateway.routers.auth import NewLocalAccount, require_session_source
 from app.gateway.sensitive_input import SensitiveInputRoute
-from deerflow.persistence.user.model import UserRow
+from sinopharm.persistence.user.model import UserRow
 
 if TYPE_CHECKING:
     from app.gateway.auth.repositories.sqlite import SQLiteUserRepository

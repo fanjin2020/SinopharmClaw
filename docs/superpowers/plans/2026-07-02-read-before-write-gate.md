@@ -23,11 +23,11 @@
 ### Task 1: Extract `read_current_file_content` helper in sandbox tools
 
 **Files:**
-- Modify: `backend/packages/harness/deerflow/sandbox/tools.py` (read_file_tool at ~1666; place helper right above `@tool("read_file", ...)`)
+- Modify: `backend/packages/harness/sinopharm/sandbox/tools.py` (read_file_tool at ~1666; place helper right above `@tool("read_file", ...)`)
 - Test: `backend/tests/test_read_before_write_middleware.py` (new file, helper test only in this task)
 
 **Interfaces:**
-- Produces: `deerflow.sandbox.tools.read_current_file_content(runtime, path: str) -> str` — full current content using `read_file`'s path-resolution rules; raises `FileNotFoundError` when missing, propagates other errors.
+- Produces: `sinopharm.sandbox.tools.read_current_file_content(runtime, path: str) -> str` — full current content using `read_file`'s path-resolution rules; raises `FileNotFoundError` when missing, propagates other errors.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -39,7 +39,7 @@ from unittest.mock import MagicMock, patch
 
 class TestReadCurrentFileContent:
     def test_reads_via_sandbox_with_resolution(self):
-        from deerflow.sandbox import tools as sandbox_tools
+        from sinopharm.sandbox import tools as sandbox_tools
 
         sandbox = MagicMock()
         sandbox.read_file.return_value = "hello"
@@ -55,7 +55,7 @@ class TestReadCurrentFileContent:
     def test_propagates_file_not_found(self):
         import pytest
 
-        from deerflow.sandbox import tools as sandbox_tools
+        from sinopharm.sandbox import tools as sandbox_tools
 
         sandbox = MagicMock()
         sandbox.read_file.side_effect = FileNotFoundError()
@@ -121,7 +121,7 @@ Expected: PASS
 - [ ] **Step 5: Commit**
 
 ```bash
-git add backend/packages/harness/deerflow/sandbox/tools.py backend/tests/test_read_before_write_middleware.py
+git add backend/packages/harness/sinopharm/sandbox/tools.py backend/tests/test_read_before_write_middleware.py
 git commit -m "refactor(sandbox): extract read_current_file_content helper (#3857)"
 ```
 
@@ -130,7 +130,7 @@ git commit -m "refactor(sandbox): extract read_current_file_content helper (#385
 ### Task 2: `ReadBeforeWriteMiddleware` — mark stamping + sync write gate
 
 **Files:**
-- Create: `backend/packages/harness/deerflow/agents/middlewares/read_before_write_middleware.py`
+- Create: `backend/packages/harness/sinopharm/agents/middlewares/read_before_write_middleware.py`
 - Test: `backend/tests/test_read_before_write_middleware.py`
 
 **Interfaces:**
@@ -168,7 +168,7 @@ def _read_marked_message(path, content, tool_call_id="r1"):
 
 
 def _middleware(files: dict[str, str]):
-    from deerflow.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
+    from sinopharm.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
 
     def reader(_runtime, path):
         import posixpath
@@ -331,7 +331,7 @@ Expected: FAIL — `ModuleNotFoundError: ... read_before_write_middleware`
 
 - [ ] **Step 3: Implement the middleware (sync paths)**
 
-Create `backend/packages/harness/deerflow/agents/middlewares/read_before_write_middleware.py`:
+Create `backend/packages/harness/sinopharm/agents/middlewares/read_before_write_middleware.py`:
 
 ```python
 """Deterministic read-before-write gate for file-modifying tools (issue #3857).
@@ -366,7 +366,7 @@ from langchain_core.messages import ToolMessage
 from langgraph.prebuilt.tool_node import ToolCallRequest
 from langgraph.types import Command
 
-from deerflow.sandbox.tools import read_current_file_content
+from sinopharm.sandbox.tools import read_current_file_content
 
 logger = logging.getLogger(__name__)
 
@@ -520,7 +520,7 @@ Expected: PASS (all TestReadMarkStamping + TestWriteGate)
 - [ ] **Step 5: Commit**
 
 ```bash
-git add backend/packages/harness/deerflow/agents/middlewares/read_before_write_middleware.py backend/tests/test_read_before_write_middleware.py
+git add backend/packages/harness/sinopharm/agents/middlewares/read_before_write_middleware.py backend/tests/test_read_before_write_middleware.py
 git commit -m "feat(middlewares): read-before-write version gate for file tools (#3857)"
 ```
 
@@ -595,9 +595,9 @@ git commit -m "test(middlewares): pin async read-before-write gate paths (#3857)
 ### Task 4: Config + chain wiring
 
 **Files:**
-- Create: `backend/packages/harness/deerflow/config/read_before_write_config.py`
-- Modify: `backend/packages/harness/deerflow/config/app_config.py` (imports at top; field after `loop_detection` at ~line 133)
-- Modify: `backend/packages/harness/deerflow/agents/middlewares/tool_error_handling_middleware.py:192-197` (tail layer)
+- Create: `backend/packages/harness/sinopharm/config/read_before_write_config.py`
+- Modify: `backend/packages/harness/sinopharm/config/app_config.py` (imports at top; field after `loop_detection` at ~line 133)
+- Modify: `backend/packages/harness/sinopharm/agents/middlewares/tool_error_handling_middleware.py:192-197` (tail layer)
 - Modify: `config.example.yaml` (bump `config_version` — 16 → 17 as landed; new section near `loop_detection:` at ~line 836)
 - Modify: `backend/tests/test_tool_error_handling_middleware.py:178-218` (chain-order pin test)
 - Test: `backend/tests/test_read_before_write_middleware.py`
@@ -612,39 +612,39 @@ Append to `backend/tests/test_read_before_write_middleware.py`:
 ```python
 class TestChainWiring:
     def test_enabled_by_default_in_runtime_chain(self):
-        from deerflow.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
-        from deerflow.agents.middlewares.sandbox_audit_middleware import SandboxAuditMiddleware
-        from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware, build_lead_runtime_middlewares
-        from deerflow.config.app_config import AppConfig
-        from deerflow.config.sandbox_config import SandboxConfig
+        from sinopharm.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
+        from sinopharm.agents.middlewares.sandbox_audit_middleware import SandboxAuditMiddleware
+        from sinopharm.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware, build_lead_runtime_middlewares
+        from sinopharm.config.app_config import AppConfig
+        from sinopharm.config.sandbox_config import SandboxConfig
 
-        app_config = AppConfig(sandbox=SandboxConfig(use="deerflow.sandbox.local.local_sandbox_provider:LocalSandboxProvider"))
+        app_config = AppConfig(sandbox=SandboxConfig(use="sinopharm.sandbox.local.local_sandbox_provider:LocalSandboxProvider"))
         middlewares = build_lead_runtime_middlewares(app_config=app_config)
         types = [type(m) for m in middlewares]
         assert ReadBeforeWriteMiddleware in types
         assert types.index(SandboxAuditMiddleware) < types.index(ReadBeforeWriteMiddleware) < types.index(ToolErrorHandlingMiddleware)
 
     def test_disabled_removes_middleware(self):
-        from deerflow.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
-        from deerflow.agents.middlewares.tool_error_handling_middleware import build_lead_runtime_middlewares
-        from deerflow.config.app_config import AppConfig
-        from deerflow.config.read_before_write_config import ReadBeforeWriteConfig
-        from deerflow.config.sandbox_config import SandboxConfig
+        from sinopharm.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
+        from sinopharm.agents.middlewares.tool_error_handling_middleware import build_lead_runtime_middlewares
+        from sinopharm.config.app_config import AppConfig
+        from sinopharm.config.read_before_write_config import ReadBeforeWriteConfig
+        from sinopharm.config.sandbox_config import SandboxConfig
 
         app_config = AppConfig(
-            sandbox=SandboxConfig(use="deerflow.sandbox.local.local_sandbox_provider:LocalSandboxProvider"),
+            sandbox=SandboxConfig(use="sinopharm.sandbox.local.local_sandbox_provider:LocalSandboxProvider"),
             read_before_write=ReadBeforeWriteConfig(enabled=False),
         )
         middlewares = build_lead_runtime_middlewares(app_config=app_config)
         assert ReadBeforeWriteMiddleware not in [type(m) for m in middlewares]
 
     def test_subagents_get_the_gate_too(self):
-        from deerflow.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
-        from deerflow.agents.middlewares.tool_error_handling_middleware import build_subagent_runtime_middlewares
-        from deerflow.config.app_config import AppConfig
-        from deerflow.config.sandbox_config import SandboxConfig
+        from sinopharm.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
+        from sinopharm.agents.middlewares.tool_error_handling_middleware import build_subagent_runtime_middlewares
+        from sinopharm.config.app_config import AppConfig
+        from sinopharm.config.sandbox_config import SandboxConfig
 
-        app_config = AppConfig(sandbox=SandboxConfig(use="deerflow.sandbox.local.local_sandbox_provider:LocalSandboxProvider"))
+        app_config = AppConfig(sandbox=SandboxConfig(use="sinopharm.sandbox.local.local_sandbox_provider:LocalSandboxProvider"))
         middlewares = build_subagent_runtime_middlewares(app_config=app_config)
         assert ReadBeforeWriteMiddleware in [type(m) for m in middlewares]
 ```
@@ -658,7 +658,7 @@ Expected: FAIL — no `read_before_write_config` module / middleware missing fro
 
 - [ ] **Step 3: Implement config + wiring**
 
-`backend/packages/harness/deerflow/config/read_before_write_config.py`:
+`backend/packages/harness/sinopharm/config/read_before_write_config.py`:
 
 ```python
 """Configuration for the read-before-write file gate middleware (issue #3857)."""
@@ -684,7 +684,7 @@ class ReadBeforeWriteConfig(BaseModel):
 `app_config.py` — add import + field (place after `loop_detection`):
 
 ```python
-from deerflow.config.read_before_write_config import ReadBeforeWriteConfig
+from sinopharm.config.read_before_write_config import ReadBeforeWriteConfig
 ...
     read_before_write: ReadBeforeWriteConfig = Field(default_factory=ReadBeforeWriteConfig, description="Read-before-write file gate middleware configuration")
 ```
@@ -695,7 +695,7 @@ from deerflow.config.read_before_write_config import ReadBeforeWriteConfig
     tail.append(SandboxAuditMiddleware())
 
     if app_config.read_before_write.enabled:
-        from deerflow.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
+        from sinopharm.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
 
         tail.append(ReadBeforeWriteMiddleware())
 
@@ -716,7 +716,7 @@ read_before_write:
 `tests/test_tool_error_handling_middleware.py::test_build_lead_runtime_middlewares_chain_order_matches_agents_md` — add to imports and `expected_order` between `SandboxAuditMiddleware` and `ToolErrorHandlingMiddleware`:
 
 ```python
-    from deerflow.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
+    from sinopharm.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
     ...
         ("SandboxAuditMiddleware", SandboxAuditMiddleware),
         ("ReadBeforeWriteMiddleware", ReadBeforeWriteMiddleware),
@@ -731,7 +731,7 @@ Expected: PASS
 - [ ] **Step 5: Commit**
 
 ```bash
-git add backend/packages/harness/deerflow/config/read_before_write_config.py backend/packages/harness/deerflow/config/app_config.py backend/packages/harness/deerflow/agents/middlewares/tool_error_handling_middleware.py config.example.yaml backend/tests/test_tool_error_handling_middleware.py backend/tests/test_read_before_write_middleware.py
+git add backend/packages/harness/sinopharm/config/read_before_write_config.py backend/packages/harness/sinopharm/config/app_config.py backend/packages/harness/sinopharm/agents/middlewares/tool_error_handling_middleware.py config.example.yaml backend/tests/test_tool_error_handling_middleware.py backend/tests/test_read_before_write_middleware.py
 git commit -m "feat(config): wire ReadBeforeWriteMiddleware into runtime chain, default on (#3857)"
 ```
 
@@ -740,7 +740,7 @@ git commit -m "feat(config): wire ReadBeforeWriteMiddleware into runtime chain, 
 ### Task 5: Tool docstrings, docs, full verification
 
 **Files:**
-- Modify: `backend/packages/harness/deerflow/sandbox/tools.py` (`write_file_tool` docstring ~1765; `str_replace_tool` docstring ~1859)
+- Modify: `backend/packages/harness/sinopharm/sandbox/tools.py` (`write_file_tool` docstring ~1765; `str_replace_tool` docstring ~1859)
 - Modify: `backend/AGENTS.md` ("Middleware Chain" → Shared runtime base list at ~line 202; "Sandbox Tools" bullet list)
 - Modify: `docs/superpowers/specs/2026-07-02-read-before-write-gate-design.md` only if implementation deviated
 
@@ -781,6 +781,6 @@ Expected: format clean, lint clean, full suite PASS
 - [ ] **Step 4: Commit**
 
 ```bash
-git add backend/packages/harness/deerflow/sandbox/tools.py backend/AGENTS.md
+git add backend/packages/harness/sinopharm/sandbox/tools.py backend/AGENTS.md
 git commit -m "docs(sandbox): document read-before-write gate in tool docstrings and AGENTS.md (#3857)"
 ```

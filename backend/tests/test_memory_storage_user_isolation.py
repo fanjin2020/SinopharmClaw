@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from deerflow.agents.memory.backends.deermem.deermem.config import DeerMemConfig
-from deerflow.agents.memory.backends.deermem.deermem.core.paths import fact_file_path
-from deerflow.agents.memory.backends.deermem.deermem.core.storage import FileMemoryStorage, create_empty_memory
+from sinopharm.agents.memory.backends.deermem.deermem.config import DeerMemConfig
+from sinopharm.agents.memory.backends.deermem.deermem.core.paths import fact_file_path
+from sinopharm.agents.memory.backends.deermem.deermem.core.storage import FileMemoryStorage, create_empty_memory
 
 
 @pytest.fixture

@@ -9,7 +9,7 @@ from app.gateway.github.triggers import (
     _resolved_trigger,
     event_should_fire,
 )
-from deerflow.config.agents_config import GitHubTriggerConfig
+from sinopharm.config.agents_config import GitHubTriggerConfig
 
 BOT = "coding-llm-gateway"
 
@@ -375,7 +375,7 @@ def test_pull_request_review_require_mention_skips_without_mention() -> None:
 
 
 # ---------------------------------------------------------------------------
-# @ -mention 边界: ``@deerflow`` 必须 NOT 匹配 ``@deerflow-bot``
+# @ -mention 边界: ``@sinopharm`` 必须 NOT 匹配 ``@sinopharm-bot``
 # ---------------------------------------------------------------------------
 
 
@@ -383,17 +383,17 @@ def test_mention_prefix_does_not_match_longer_login() -> None:
     # 智能体与 mention_login = “ 鹿流” 相接必须 NOT
     # 向一个针对不同账户的评论起火， “ @ 鹿流- 机器人 ”。 返回用于
     # 天真的子字符串 ``f'@{login}' in body`` 检查。
-    trigger = _resolve("issue_comment", GitHubTriggerConfig(require_mention=True, mention_login="deerflow"))
+    trigger = _resolve("issue_comment", GitHubTriggerConfig(require_mention=True, mention_login="sinopharm"))
     fire, reason = event_should_fire(
         "issue_comment",
         {
             "action": "created",
             "issue": {"number": 1, "user": {"login": "alice"}},
-            "comment": {"body": "Hey @deerflow-bot please review", "user": {"login": "alice"}},
+            "comment": {"body": "Hey @sinopharm-bot please review", "user": {"login": "alice"}},
             "repository": {"full_name": "a/b"},
         },
         trigger,
-        "deerflow",
+        "sinopharm",
     )
     assert fire is False
     assert "mention required" in reason

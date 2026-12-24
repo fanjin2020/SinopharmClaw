@@ -13,8 +13,8 @@ from alembic import command
 from alembic.script import ScriptDirectory
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from deerflow.persistence import bootstrap
-from deerflow.persistence.postgres_schema import build_asyncpg_connect_args
+from sinopharm.persistence import bootstrap
+from sinopharm.persistence.postgres_schema import build_asyncpg_connect_args
 
 REVISION = "0032_activity_and_task_events"
 NEXT = "0033_batch_result_artifact"

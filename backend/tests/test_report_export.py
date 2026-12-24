@@ -53,9 +53,9 @@ def test_export_only_visible_answer_from_selected_thread(monkeypatch):
     from test_thread_messages_page import _make_app, _put_message
 
     from app.gateway import services
-    from deerflow.config.database_capabilities import DatabaseCapabilities
-    from deerflow.runtime import RunStatus
-    from deerflow.runtime.events.store.memory import MemoryRunEventStore
+    from sinopharm.config.database_capabilities import DatabaseCapabilities
+    from sinopharm.runtime import RunStatus
+    from sinopharm.runtime.events.store.memory import MemoryRunEventStore
 
     store = MemoryRunEventStore()
 
@@ -66,7 +66,7 @@ def test_export_only_visible_answer_from_selected_thread(monkeypatch):
         await _put_message(store, "r4", "ai", "other")
         import json
 
-        from deerflow.tools.hr_verification import evidence_bundle, statistics_ref
+        from sinopharm.tools.hr_verification import evidence_bundle, statistics_ref
 
         tool = chart_evidence()
         answer = evidence_body(tool)
@@ -132,7 +132,7 @@ def test_office_charts_include_only_cited_evidence():
     from openpyxl import load_workbook
 
     from app.gateway.report_export import render_skill_report
-    from deerflow.tools.hr_verification import evidence_bundle
+    from sinopharm.tools.hr_verification import evidence_bundle
 
     tool = chart_evidence()
     proof = evidence_bundle([tool])
@@ -152,7 +152,7 @@ def test_office_charts_include_only_cited_evidence():
 @pytest.mark.parametrize("body", ["本次统计共有99名员工。", "总人数为25人。另有99人。"])
 def test_conflicting_report_never_becomes_a_file(kind, body):
     from app.gateway.report_export import render_skill_report
-    from deerflow.tools.hr_verification import evidence_bundle
+    from sinopharm.tools.hr_verification import evidence_bundle
 
     with pytest.raises(ValueError, match="证据不一致"):
         render_skill_report(body, kind, evidence_bundle([chart_evidence()]))

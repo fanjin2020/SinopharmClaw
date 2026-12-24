@@ -6,7 +6,7 @@ from collections import defaultdict
 
 import sqlalchemy as sa
 
-from deerflow.persistence.intelligence_router import anchors, samples
+from sinopharm.persistence.intelligence_router import anchors, samples
 
 from . import sandbox_replay
 from .anchor_memory import safe

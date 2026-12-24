@@ -15,9 +15,9 @@ from fastapi import HTTPException
 from langchain_core.messages import HumanMessage, ToolMessage
 
 from app.gateway.routers import managed_models as router
-from deerflow.config.app_config import AppConfig
-from deerflow.config.managed_models import ManagedModel, ManagedModelStore, merge_managed_models
-from deerflow.models.factory import create_chat_model
+from sinopharm.config.app_config import AppConfig
+from sinopharm.config.managed_models import ManagedModel, ManagedModelStore, merge_managed_models
+from sinopharm.models.factory import create_chat_model
 
 _KEY = "diagnostic-only-not-a-real-key"
 _ADMIN = SimpleNamespace(state=SimpleNamespace(user=SimpleNamespace(system_role="admin")))

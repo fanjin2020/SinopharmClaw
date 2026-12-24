@@ -10,9 +10,9 @@ from fastapi.testclient import TestClient
 from app.gateway.auth_middleware import AuthMiddleware
 from app.gateway.internal_auth import create_internal_auth_headers
 from app.gateway.routers.plugins import router
-from deerflow.config.authorization_config import AuthorizationConfig
-from deerflow.extensions import initialize_runtime_diagnostics, record_runtime_diagnostics
-from deerflow.extensions.loader import Diagnostic, ExtensionSpec, load_extensions
+from sinopharm.config.authorization_config import AuthorizationConfig
+from sinopharm.extensions import initialize_runtime_diagnostics, record_runtime_diagnostics
+from sinopharm.extensions.loader import Diagnostic, ExtensionSpec, load_extensions
 
 URL = "/api/plugins/diagnostics"
 SECRET = "fixture-private-key"
@@ -22,7 +22,7 @@ SECRET = "fixture-private-key"
 def diagnostics_client(monkeypatch):
     monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "")
     monkeypatch.setattr("app.gateway.authz._get_route_authorization_config", lambda: AuthorizationConfig())
-    monkeypatch.setattr("deerflow.extensions._runtime_diagnostics", [])
+    monkeypatch.setattr("sinopharm.extensions._runtime_diagnostics", [])
     users = {role: SimpleNamespace(id=role, system_role=role, needs_setup=False, token_version=0) for role in ("admin", "user")}
 
     async def resolve_session(request):

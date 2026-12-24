@@ -14,12 +14,12 @@ from unittest import mock
 import pytest
 from sqlalchemy import create_engine
 
-import deerflow.persistence.agents.model as agent_model
-from deerflow.config.agents_config import AgentConfig
-from deerflow.persistence.agents.base import AgentExistsError
-from deerflow.persistence.agents.model import AgentRow
-from deerflow.persistence.agents.sql import SqlAgentStore
-from deerflow.persistence.base import Base
+import sinopharm.persistence.agents.model as agent_model
+from sinopharm.config.agents_config import AgentConfig
+from sinopharm.persistence.agents.base import AgentExistsError
+from sinopharm.persistence.agents.model import AgentRow
+from sinopharm.persistence.agents.sql import SqlAgentStore
+from sinopharm.persistence.base import Base
 
 
 @pytest.fixture()
@@ -209,7 +209,7 @@ def test_sync_engine_mirrors_async_pragmas(tmp_path):
     # 同步 / busy_timeout 的每条连接，必须在此重新应用。
     from sqlalchemy import text
 
-    from deerflow.persistence.agents.sql import _get_sessionmaker
+    from sinopharm.persistence.agents.sql import _get_sessionmaker
 
     url = f"sqlite:///{tmp_path}/pragma.db"
     Session = _get_sessionmaker(url)
@@ -226,7 +226,7 @@ def test_sync_engine_mirrors_async_pragmas(tmp_path):
 def test_engine_cache_is_reused_per_url(tmp_path):
     # 同为 URL 的两家商店共用一款缓存引擎(锁护
     # 双检查缓存),因此我们从未建造过重复的引擎/池。
-    from deerflow.persistence.agents.sql import _get_sessionmaker
+    from sinopharm.persistence.agents.sql import _get_sessionmaker
 
     url = f"sqlite:///{tmp_path}/reuse.db"
     first = _get_sessionmaker(url)
@@ -240,11 +240,11 @@ def test_delete_preserves_memory_only_dir_when_no_row(store, tmp_path, monkeypat
     # 在行中配置活活口),所以删除必须保存并报告"非客
     # 户代理",而不是Rmtree-ing用户的记忆。
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    from deerflow.config import paths as paths_module
+    from sinopharm.config import paths as paths_module
 
     monkeypatch.setattr(paths_module, "_paths", None)
 
-    from deerflow.config.paths import get_paths
+    from sinopharm.config.paths import get_paths
 
     facts_dir = get_paths().user_agent_dir("u1", "ghost") / "facts"
     facts_dir.mkdir(parents=True)
@@ -259,11 +259,11 @@ def test_delete_removes_memory_dir_when_row_exists(store, tmp_path, monkeypatch)
     # 补:当智能体行存在时，其同
     # 地盘上记忆与行一起被清理。
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    from deerflow.config import paths as paths_module
+    from sinopharm.config import paths as paths_module
 
     monkeypatch.setattr(paths_module, "_paths", None)
 
-    from deerflow.config.paths import get_paths
+    from sinopharm.config.paths import get_paths
 
     store.create("real", {"name": "real"}, "s", user_id="u1")
     mem_dir = get_paths().user_agent_dir("u1", "real")
@@ -275,7 +275,7 @@ def test_delete_removes_memory_dir_when_row_exists(store, tmp_path, monkeypatch)
 
 
 def test_knowledge_defaults_round_trip_and_stay_owner_scoped(store):
-    from deerflow.knowledge_scope import canonicalize_knowledge_scope
+    from sinopharm.knowledge_scope import canonicalize_knowledge_scope
 
     scope = {"version": 1, "mode": "selected", "dataset_ids": ["policies"]}
     store.create("researcher", {"knowledge_scope": scope}, "Soul", user_id="u1")

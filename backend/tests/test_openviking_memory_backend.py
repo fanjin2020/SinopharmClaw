@@ -19,19 +19,19 @@ import pytest
 from langchain_core.documents import Document
 from langchain_core.messages import AIMessage, HumanMessage
 
-from deerflow.agents.memory.backends.openviking.config import OpenVikingConfig
-from deerflow.agents.memory.backends.openviking.openviking_manager import (
+from sinopharm.agents.memory.backends.openviking.config import OpenVikingConfig
+from sinopharm.agents.memory.backends.openviking.openviking_manager import (
     OpenVikingMemoryManager,
     _canonical_peer_id,
     _session_id,
 )
-from deerflow.agents.memory.manager import (
+from sinopharm.agents.memory.manager import (
     MemoryManagerError,
     MemoryReadError,
     _scan_backends,
     reset_memory_manager,
 )
-from deerflow.agents.middlewares.dynamic_context_middleware import DynamicContextMiddleware
+from sinopharm.agents.middlewares.dynamic_context_middleware import DynamicContextMiddleware
 
 
 @pytest.fixture(autouse=True)
@@ -232,12 +232,12 @@ def test_memory_admission_redacts_call_views_before_openviking_recorder(tmp_path
     from langchain_openai.chat_models.base import _convert_dict_to_message
     from langgraph.runtime import Runtime
 
-    from deerflow.agents.memory import summarization_hook
-    from deerflow.agents.middlewares import memory_middleware
-    from deerflow.agents.middlewares.memory_middleware import MemoryMiddleware
-    from deerflow.agents.middlewares.summarization_middleware import SummarizationEvent
-    from deerflow.config.memory_config import MemoryConfig
-    from deerflow.config.pii_redaction_config import PiiRedactionConfig
+    from sinopharm.agents.memory import summarization_hook
+    from sinopharm.agents.middlewares import memory_middleware
+    from sinopharm.agents.middlewares.memory_middleware import MemoryMiddleware
+    from sinopharm.agents.middlewares.summarization_middleware import SummarizationEvent
+    from sinopharm.config.memory_config import MemoryConfig
+    from sinopharm.config.pii_redaction_config import PiiRedactionConfig
 
     config = PiiRedactionConfig(enabled=True, token_secret="openviking-regression-secret")
     raw = {"role": "assistant", "content": "Preparing lookup"}
@@ -283,7 +283,7 @@ def _use_actor_peer(peer_id: str | None):
 
 @pytest.fixture
 def official_integration(monkeypatch: pytest.MonkeyPatch) -> None:
-    import deerflow.agents.memory.backends.openviking.openviking_manager as module
+    import sinopharm.agents.memory.backends.openviking.openviking_manager as module
 
     monkeypatch.setattr(
         module,
@@ -444,7 +444,7 @@ def test_read_failure_capability_matches_policy(
 
 
 def test_official_loader_uses_standalone_package() -> None:
-    from deerflow.agents.memory.backends.openviking.openviking_manager import (
+    from sinopharm.agents.memory.backends.openviking.openviking_manager import (
         _load_official_integration,
     )
 
@@ -587,12 +587,12 @@ def test_context_without_thread_uses_existing_find_path(
 
 
 def _injection_middleware(manager: OpenVikingMemoryManager) -> DynamicContextMiddleware:
-    from deerflow.config.app_config import AppConfig
-    from deerflow.config.memory_config import MemoryConfig
-    from deerflow.config.sandbox_config import SandboxConfig
+    from sinopharm.config.app_config import AppConfig
+    from sinopharm.config.memory_config import MemoryConfig
+    from sinopharm.config.sandbox_config import SandboxConfig
 
     config = AppConfig(
-        sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+        sandbox=SandboxConfig(use="sinopharm.sandbox.local:LocalSandboxProvider"),
         memory=MemoryConfig(enabled=True, injection_enabled=True, manager_class="openviking", backend_config=manager.backend_config),
     )
     return DynamicContextMiddleware(app_config=config)
@@ -611,11 +611,11 @@ def test_unreachable_context_read_raise_aborts_dynamic_context_injection(
         failure_policy={"read": "raise"},
     )
     monkeypatch.setattr(
-        "deerflow.agents.memory.get_memory_manager",
+        "sinopharm.agents.memory.get_memory_manager",
         lambda: manager,
     )
     monkeypatch.setattr(
-        "deerflow.agents.middlewares.dynamic_context_middleware.resolve_runtime_user_id",
+        "sinopharm.agents.middlewares.dynamic_context_middleware.resolve_runtime_user_id",
         lambda runtime: "alice",
     )
     middleware = _injection_middleware(manager)
@@ -638,11 +638,11 @@ def test_strict_scope_mismatch_uses_required_read_error(
         failure_policy={"read": "raise"},
     )
     monkeypatch.setattr(
-        "deerflow.agents.memory.get_memory_manager",
+        "sinopharm.agents.memory.get_memory_manager",
         lambda: manager,
     )
     monkeypatch.setattr(
-        "deerflow.agents.middlewares.dynamic_context_middleware.resolve_runtime_user_id",
+        "sinopharm.agents.middlewares.dynamic_context_middleware.resolve_runtime_user_id",
         lambda runtime: "bob",
     )
     middleware = _injection_middleware(manager)
@@ -672,11 +672,11 @@ def test_unreachable_context_read_fail_open_returns_no_injected_context(
         failure_policy={"read": "fail_open"},
     )
     monkeypatch.setattr(
-        "deerflow.agents.memory.get_memory_manager",
+        "sinopharm.agents.memory.get_memory_manager",
         lambda: manager,
     )
     monkeypatch.setattr(
-        "deerflow.agents.middlewares.dynamic_context_middleware.resolve_runtime_user_id",
+        "sinopharm.agents.middlewares.dynamic_context_middleware.resolve_runtime_user_id",
         lambda runtime: "alice",
     )
     middleware = _injection_middleware(manager)
@@ -726,11 +726,11 @@ async def test_unreachable_context_read_raise_aborts_async_dynamic_context_injec
         failure_policy={"read": "raise"},
     )
     monkeypatch.setattr(
-        "deerflow.agents.memory.get_memory_manager",
+        "sinopharm.agents.memory.get_memory_manager",
         lambda: manager,
     )
     monkeypatch.setattr(
-        "deerflow.agents.middlewares.dynamic_context_middleware.resolve_runtime_user_id",
+        "sinopharm.agents.middlewares.dynamic_context_middleware.resolve_runtime_user_id",
         lambda runtime: "alice",
     )
     middleware = _injection_middleware(manager)
@@ -742,7 +742,7 @@ async def test_unreachable_context_read_raise_aborts_async_dynamic_context_injec
     assert exc_info.value.__cause__ is not None
 
 
-def test_manager_refuses_to_share_single_user_key_across_deerflow_users(
+def test_manager_refuses_to_share_single_user_key_across_sinopharm_users(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     official_integration: None,
@@ -1015,18 +1015,18 @@ def test_corrupt_cursor_fails_closed_instead_of_replaying_history(
 
 
 def test_peer_mapping_is_stable_and_namespaces_are_disjoint() -> None:
-    assert _canonical_peer_id(None, "deerflow") == "deerflow"
-    assert _canonical_peer_id("Research", "deerflow") == "research"
-    assert _canonical_peer_id("deerflow", "deerflow").startswith("df-agent-")
-    assert _canonical_peer_id("-research", "deerflow").startswith("df-agent-")
-    assert _canonical_peer_id("df-agent-custom", "deerflow").startswith("df-agent-")
+    assert _canonical_peer_id(None, "sinopharm") == "sinopharm"
+    assert _canonical_peer_id("Research", "sinopharm") == "research"
+    assert _canonical_peer_id("sinopharm", "sinopharm").startswith("df-agent-")
+    assert _canonical_peer_id("-research", "sinopharm").startswith("df-agent-")
+    assert _canonical_peer_id("df-agent-custom", "sinopharm").startswith("df-agent-")
     assert (
         len(
             {
-                _canonical_peer_id(None, "deerflow"),
-                _canonical_peer_id("deerflow", "deerflow"),
-                _canonical_peer_id("-research", "deerflow"),
-                _canonical_peer_id("df-agent-custom", "deerflow"),
+                _canonical_peer_id(None, "sinopharm"),
+                _canonical_peer_id("sinopharm", "sinopharm"),
+                _canonical_peer_id("-research", "sinopharm"),
+                _canonical_peer_id("df-agent-custom", "sinopharm"),
             }
         )
         == 4

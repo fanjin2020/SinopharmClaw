@@ -1,6 +1,6 @@
 name: Publish Helm Chart
 
-# 出版 DeerFlow Helm 图表为 OCI 产物到 GHCR 与容器图像
+# 出版 Sinopharm Helm 图表为 OCI 产物到 GHCR 与容器图像
 # 相并列(参见 container.yaml。 触发器在同一条上 `v*` 标签。
 #
 # 在触摸到图或 config.example.yaml 时， `validate-chart`
@@ -9,7 +9,7 @@ name: Publish Helm Chart
 # config.example.yaml ) 所以一个已断裂或已停滞的图不能 PR, 而不是释放。
 #
 # 然后用户安装 :
-#   舵手安装鹿流相干 ://ghcr.io/额，所有者/charts/deer-flow --version <ver> (中文(简体) ).
+#   舵手安装鹿流相干 ://ghcr.io/额，所有者/charts/sinopharm --version <ver> (中文(简体) ).
 
 on:
   push:
@@ -17,7 +17,7 @@ on:
       - "v*"
   pull_request:
     paths:
-      - "deploy/helm/deer-flow/**"
+      - "deploy/helm/sinopharm/**"
       - "config.example.yaml"
       - ".github/workflows/chart.yaml"
       - "scripts/check_config_version.sh"
@@ -41,9 +41,9 @@ jobs:
 
       # 3艘舰只已安装完毕不需要安装防护装置
       - name: Lint chart
-        run: helm lint deploy/helm/deer-flow
+        run: helm lint deploy/helm/sinopharm
       - name: Validate templates render
-        run: helm template deer-flow deploy/helm/deer-flow --include-crds >/dev/null
+        run: helm template sinopharm deploy/helm/sinopharm --include-crds >/dev/null
 
       # 显示沙箱服务类型的显示器: 默认发送
       # SANDBOX_SERVICE_TYPE=ClusterIP and no NODE_HOST; the NodePort opt-in
@@ -99,7 +99,7 @@ jobs:
             helm registry login ghcr.io -u ${{ github.actor }} --password-stdin
 
       - name: Package chart
-        run: helm package deploy/helm/deer-flow --destination ./packages
+        run: helm package deploy/helm/sinopharm --destination ./packages
 
       - name: Push chart to GHCR
         run: |

@@ -6,7 +6,7 @@ NOT a unit test. Run manually with DEEPSEEK_API_KEY in the environment:
 
 It:
   1. serves a tiny local HTML form,
-  2. builds an isolated DeerFlow config (DeepSeek model + browser tool group),
+  2. builds an isolated Sinopharm config (DeepSeek model + browser tool group),
   3. runs a real agent turn that must navigate, type, submit, and read the result,
   4. asserts the agent-visible tool trace shows the browser loop actually ran.
 """
@@ -19,7 +19,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-FORM_PAGE = """<!doctype html><html><head><title>DeerFlow Browser Test</title></head>
+FORM_PAGE = """<!doctype html><html><head><title>Sinopharm Browser Test</title></head>
 <body>
 <h1>Sign-in demo</h1>
 <form method="GET" action="/welcome">
@@ -72,7 +72,7 @@ data_dir: {tmp / "data"}
 models:
   - name: deepseek-chat
     display_name: DeepSeek Chat
-    use: deerflow.models.patched_deepseek:PatchedChatDeepSeek
+    use: sinopharm.models.patched_deepseek:PatchedChatDeepSeek
     model: deepseek-chat
     api_key: $DEEPSEEK_API_KEY
     timeout: 120.0
@@ -80,7 +80,7 @@ models:
     max_tokens: 4096
 
 sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: sinopharm.sandbox.local:LocalSandboxProvider
 
 tool_groups:
   - name: browser
@@ -88,24 +88,24 @@ tool_groups:
 tools:
   - name: browser_navigate
     group: browser
-    use: deerflow.community.browser_automation.tools:browser_navigate_tool
+    use: sinopharm.community.browser_automation.tools:browser_navigate_tool
     headless: true
     allow_private_addresses: true
   - name: browser_snapshot
     group: browser
-    use: deerflow.community.browser_automation.tools:browser_snapshot_tool
+    use: sinopharm.community.browser_automation.tools:browser_snapshot_tool
   - name: browser_click
     group: browser
-    use: deerflow.community.browser_automation.tools:browser_click_tool
+    use: sinopharm.community.browser_automation.tools:browser_click_tool
   - name: browser_type
     group: browser
-    use: deerflow.community.browser_automation.tools:browser_type_tool
+    use: sinopharm.community.browser_automation.tools:browser_type_tool
   - name: browser_get_text
     group: browser
-    use: deerflow.community.browser_automation.tools:browser_get_text_tool
+    use: sinopharm.community.browser_automation.tools:browser_get_text_tool
   - name: browser_close
     group: browser
-    use: deerflow.community.browser_automation.tools:browser_close_tool
+    use: sinopharm.community.browser_automation.tools:browser_close_tool
 
 memory:
   enabled: false
@@ -125,15 +125,15 @@ def main() -> int:
 
     server, port = _start_server()
     base = f"http://127.0.0.1:{port}/"
-    tmpdir = Path(tempfile.mkdtemp(prefix="deerflow-browser-live-"))
+    tmpdir = Path(tempfile.mkdtemp(prefix="sinopharm-browser-live-"))
     try:
-        from deerflow.client import DeerFlowClient
+        from sinopharm.client import SinopharmClient
 
         config_path = _write_config(tmpdir)
         # 使配置解析确定性: get_available_tools ()通过 get_app_config ()重新解决，否则将取出项目根子 config.yaml.
         # DEER_FLOW_CONFIG_PATH 是决议优先级2.
         os.environ["DEER_FLOW_CONFIG_PATH"] = str(config_path)
-        client = DeerFlowClient(config_path=str(config_path))
+        client = SinopharmClient(config_path=str(config_path))
 
         prompt = (
             f"Use the browser tools to complete this task. "

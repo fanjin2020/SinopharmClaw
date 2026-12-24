@@ -17,12 +17,12 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from deerflow.config.app_config import AppConfig
-from deerflow.config.typesafe_config import TypeSafeConfig, get_typesafe_config, load_typesafe_config_from_dict, reset_typesafe_config
-from deerflow.guardrails.provider import GuardrailRequest
-from deerflow.guardrails.typesafe import TypeSafeGuardrailProvider
-from deerflow.typesafe.client import TypeSafeClient
-from deerflow.typesafe.connection import resolve_connection, resolve_connection_for_mode
+from sinopharm.config.app_config import AppConfig
+from sinopharm.config.typesafe_config import TypeSafeConfig, get_typesafe_config, load_typesafe_config_from_dict, reset_typesafe_config
+from sinopharm.guardrails.provider import GuardrailRequest
+from sinopharm.guardrails.typesafe import TypeSafeGuardrailProvider
+from sinopharm.typesafe.client import TypeSafeClient
+from sinopharm.typesafe.connection import resolve_connection, resolve_connection_for_mode
 
 
 @pytest.fixture(autouse=True)
@@ -112,7 +112,7 @@ class TestPrecedence:
         config_path.write_text(
             yaml.safe_dump(
                 {
-                    "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+                    "sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"},
                     "typesafe": {"api_key_env": "SHARED_TYPESAFE_KEY", "model": "block-model", "timeout": 30.0},
                 }
             ),
@@ -315,7 +315,7 @@ class TestStrictBlockValues:
         config_path.write_text(
             yaml.safe_dump(
                 {
-                    "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+                    "sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"},
                     "typesafe": {"api_key_env": "SHARED_TYPESAFE_KEY", "max_attempts": True},
                 }
             ),

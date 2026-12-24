@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 #
-# DeerFlow 网关dev入站-运行在多克-组成-dev 网关容器内。
+# Sinopharm 网关dev入站-运行在多克-组成-dev 网关容器内。
 # 从多克/ docker-compose-dev.yaml 的内线
 # 取出 `command:` PR #2767,涉及问题审查#2754.
 #

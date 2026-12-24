@@ -14,7 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.gateway.auth.config import AuthConfig, set_auth_config
-from deerflow.config.auth_config import AuthAppConfig, LocalAuthConfig
+from sinopharm.config.auth_config import AuthAppConfig, LocalAuthConfig
 
 _TEST_SECRET = "test-secret-key-for-registration-gate-tests-only"
 
@@ -30,7 +30,7 @@ def _persistence_engine(tmp_path):
     import asyncio
 
     from app.gateway import deps
-    from deerflow.persistence.engine import close_engine, init_engine
+    from sinopharm.persistence.engine import close_engine, init_engine
 
     asyncio.run(init_engine("sqlite", url=f"sqlite+aiosqlite:///{tmp_path}/registration_gate.db", sqlite_dir=str(tmp_path)))
     deps._cached_local_provider = None
@@ -54,7 +54,7 @@ def client(monkeypatch):
     """
     from pathlib import Path
 
-    from deerflow.config.app_config import AppConfig
+    from sinopharm.config.app_config import AppConfig
 
     # config.yaml 是被给定的，所以测试不能依
     # 赖它的存在。 承诺的例子是一个有效的配置，并且让其他
@@ -65,7 +65,7 @@ def client(monkeypatch):
         set_auth_config(AuthConfig(jwt_secret=_TEST_SECRET))
         patched = baseline.model_copy(deep=True)
         patched.auth = AuthAppConfig(local=LocalAuthConfig(allow_registration=allow_registration), oidc=baseline.auth.oidc)
-        monkeypatch.setattr("deerflow.config.app_config.get_app_config", lambda: patched)
+        monkeypatch.setattr("sinopharm.config.app_config.get_app_config", lambda: patched)
         # 设置状态: 每个客户端的记忆 IP; 放下它， 以读取每个方向的新。
         from app.gateway.routers import auth as auth_router
 
@@ -131,7 +131,7 @@ def test_gate_closed_when_config_is_absent(monkeypatch):
     def _raise() -> None:
         raise FileNotFoundError("`config.yaml` file not found in the project root")
 
-    monkeypatch.setattr("deerflow.config.app_config.get_app_config", _raise)
+    monkeypatch.setattr("sinopharm.config.app_config.get_app_config", _raise)
     assert auth_router._local_registration_enabled() is False
 
 

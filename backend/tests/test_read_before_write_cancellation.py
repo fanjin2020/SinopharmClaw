@@ -9,9 +9,9 @@ import pytest
 from langchain_core.messages import ToolMessage
 from langgraph.prebuilt.tool_node import ToolCallRequest
 
-from deerflow.agents.middlewares import read_before_write_middleware as gate
-from deerflow.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware, _await_off_thread
-from deerflow.sandbox.exceptions import SandboxAuthorizationError
+from sinopharm.agents.middlewares import read_before_write_middleware as gate
+from sinopharm.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware, _await_off_thread
+from sinopharm.sandbox.exceptions import SandboxAuthorizationError
 
 _PATH = "/mnt/user-data/outputs/report.md"
 

@@ -14,16 +14,16 @@ from app.gateway.applications import api_catalog, catalog, database_access, data
 from app.gateway.applications.contracts import EXTERNAL_DATABASES, Application, Knowledge, Metric, Source, SourceGovernance
 from app.gateway.data_sources import database
 from app.gateway.organization.controls import advance_many, audit
-from deerflow.config.credentials_key import get_credentials_cipher
-from deerflow.persistence.agents.access_model import agent_account_grants
-from deerflow.persistence.agents.grants import AgentGrantStore
-from deerflow.persistence.agents.model import AgentRow
-from deerflow.persistence.applications import agent_departments, app_agents, app_departments, app_sources, app_users, applications, database_checks, fiscal_calendars, member_apps
-from deerflow.persistence.governance import fields as column_grants
-from deerflow.persistence.organization.access import active_department
-from deerflow.persistence.organization.model import OrganizationUnitRow
-from deerflow.persistence.organization.role_scope import role_resources
-from deerflow.persistence.user.model import UserRow
+from sinopharm.config.credentials_key import get_credentials_cipher
+from sinopharm.persistence.agents.access_model import agent_account_grants
+from sinopharm.persistence.agents.grants import AgentGrantStore
+from sinopharm.persistence.agents.model import AgentRow
+from sinopharm.persistence.applications import agent_departments, app_agents, app_departments, app_sources, app_users, applications, database_checks, fiscal_calendars, member_apps
+from sinopharm.persistence.governance import fields as column_grants
+from sinopharm.persistence.organization.access import active_department
+from sinopharm.persistence.organization.model import OrganizationUnitRow
+from sinopharm.persistence.organization.role_scope import role_resources
+from sinopharm.persistence.user.model import UserRow
 
 
 async def _check(db, col, ids, condition=sa.true()):

@@ -38,7 +38,7 @@ dimensions. Keep live providers stubbed and OpenSandbox's unsupported-option
 checks distinct from shared timing validation.
 
 `test_doctor_script.py` runs a copied doctor from a temporary checkout with an
-empty-model config. Drop inherited `DEER_FLOW_*`, `PYTHONPATH` and `PYTHONHOME`
+empty-model config. Drop inherited `SINOPHARM_*`, `PYTHONPATH` and `PYTHONHOME`
 from child processes; cover help, invalid flags, normal reporting and an
 unrelated parent config that stays untouched. Keep argument parsing at the CLI
 entry point so in-process `doctor.main()` callers do not consume pytest's argv.
@@ -187,7 +187,7 @@ Async community tools read their config off the loop, once per call.
 `blocking_io/test_community_tool_config_reads.py` swaps each module's
 `get_app_config` for a loader that records its thread before a real file read,
 so a read the gate stops on the loop still counts; add new async tools there.
-The gate only flags IO under `deerflow.*`/`app.*` frames, so its meta-check
+The gate only flags IO under `sinopharm.*`/`app.*` frames, so its meta-check
 calls a tool's sync config helper.
 
 The local sandbox's UTF-8 subprocess guard inspects each text-mode call with
@@ -388,7 +388,7 @@ operations atomic, and verify that a full scan does not hold the cache lock.
 
 - default-executor saturation and queueing;
 - cancellation of an awaiter while an already-started synchronous worker continues;
-- isolation between the asyncio default executor and DeerFlow's dedicated file-I/O executor.
+- isolation between the asyncio default executor and Sinopharm's dedicated file-I/O executor.
 
 Use explicit synchronization such as `threading.Event` rather than sleep-based timing thresholds for worker lifecycle assertions. Every test must release blocked workers and restore any process-global monkeypatches so teardown cannot leak threads or state into later tests.
 
@@ -485,7 +485,7 @@ through to the chart-managed Secret, not name the Secret after the value.
 
 `test_helm_database_secret_precedence.py` pins that the gateway's `DATABASE_URL`
 and the postgres StatefulSet's `POSTGRES_PASSWORD` resolve the same Secret in
-every branch of `deer-flow.databaseUserSecret`, and that only the chart-managed
+every branch of `sinopharm.databaseUserSecret`, and that only the chart-managed
 branch renders a Secret. Teaching one consumer a new Secret source without the
 other has to fail here. The falsy cases exist because `or` returns its last
 operand even when falsy, which would name the Secret `false`.

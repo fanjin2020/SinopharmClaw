@@ -47,7 +47,7 @@ A service exposing an HTTP route must authorize callers and their input itself.
 ## Call from a service
 
 ```python
-from deerflow_extension_api import (
+from sinopharm_extension_api import (
     ModelInvocationRequest,
     ModelMessage,
     extension,

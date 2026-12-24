@@ -20,7 +20,7 @@ from app.channels.capabilities import (
     supports_proactive_notifications,
 )
 from app.channels.service import _CHANNEL_REGISTRY
-from deerflow.reflection import resolve_class
+from sinopharm.reflection import resolve_class
 
 _BACKEND_DIR = Path(__file__).resolve().parents[1]
 # 第三方模块，通道执行在模块一级导入。

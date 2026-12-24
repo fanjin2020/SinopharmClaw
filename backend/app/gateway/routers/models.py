@@ -13,10 +13,10 @@ from app.gateway.authz import (
 )
 from app.gateway.deps import get_config, get_optional_user_from_request
 from app.gateway.internal_auth import get_trusted_internal_owner_user_id
-from deerflow.config.app_config import AppConfig
-from deerflow.config.model_config import ModelConfig
-from deerflow.models.reasoning import reasoning_capabilities_payload, resolve_reasoning_contract
-from deerflow.models.selection import ModelScope, resolve_model_control
+from sinopharm.config.app_config import AppConfig
+from sinopharm.config.model_config import ModelConfig
+from sinopharm.models.reasoning import reasoning_capabilities_payload, resolve_reasoning_contract
+from sinopharm.models.selection import ModelScope, resolve_model_control
 
 logger = logging.getLogger(__name__)
 

@@ -57,7 +57,7 @@ async def test_dimension_join_company_consistency_and_comparison(hr_data, monkey
     threshold = await ask("2026年按大区统计有效销售额大于100元")
     assert "北区" in threshold and "南区" not in threshold
     assert "未使用全量" in await ask("2026年只看已付款有效交易额")
-    from deerflow.persistence.organization.role_scope import role_resources
+    from sinopharm.persistence.organization.role_scope import role_resources
 
     async with sessions.begin() as db:
         await db.execute(role_resources.delete().where(role_resources.c.source_id == sid, role_resources.c.table_key == "shops"))

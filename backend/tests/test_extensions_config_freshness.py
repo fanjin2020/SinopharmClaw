@@ -18,8 +18,8 @@ from pathlib import Path
 
 import pytest
 
-import deerflow.config.extensions_config as extensions_config_module
-from deerflow.config.extensions_config import (
+import sinopharm.config.extensions_config as extensions_config_module
+from sinopharm.config.extensions_config import (
     ExtensionsConfig,
     McpServerConfig,
     atomic_write_extensions_config,
@@ -28,9 +28,9 @@ from deerflow.config.extensions_config import (
     reset_extensions_config,
     set_extensions_config,
 )
-from deerflow.sandbox.tools import _get_mcp_allowed_paths
+from sinopharm.sandbox.tools import _get_mcp_allowed_paths
 
-_LOGGER_NAME = "deerflow.config.extensions_config"
+_LOGGER_NAME = "sinopharm.config.extensions_config"
 _KEEPING_PREVIOUS = "keeping the previously loaded configuration"
 
 
@@ -185,7 +185,7 @@ def test_search_mode_deletion_during_reload_keeps_last_known_good(config_path: P
     monkeypatch.delenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH")
     monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(tmp_path))
     # 保持搜索-模式回退位置与出票配置相隔离。
-    monkeypatch.setattr(extensions_config_module, "__file__", str(tmp_path / "isolated/backend/packages/harness/deerflow/config/extensions_config.py"))
+    monkeypatch.setattr(extensions_config_module, "__file__", str(tmp_path / "isolated/backend/packages/harness/sinopharm/config/extensions_config.py"))
     assert ExtensionsConfig.resolve_config_path() == config_path
     first = get_extensions_config()
     _write_from_peer_process(config_path, _filesystem_server_payload("/data/beta"))

@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# DeerFlow "拉尔克-克利入内"形象(Patern A).
+# Sinopharm "拉尔克-克利入内"形象(Patern A).
 #
 # 目的:提供沙箱 `lark-cli` 运行时二进制为 a Kubernetes
 # 沙箱通过一个内装容器出货+共享 `emptyDir`,而不是从 Linux
@@ -12,7 +12,7 @@
 #   /opt/lark-cli/bin/lark-cli            # arch-dispatch launcher (uname -m)
 #   /opt/lark-cli/linux-amd64/lark-cli
 #   /opt/lark-cli/linux-arm64/lark-cli
-#   /opt/lark-cli/.deerflow-lark-cli-runtime.json   # {"version": "vX.Y.Z"}
+#   /opt/lark-cli/.sinopharm-lark-cli-runtime.json   # {"version": "vX.Y.Z"}
 #
 # 这个布局与什么是字节相同网关写作员( 4)`_write_lark_cli_sandbox_launcher`
 # 生产及生产 `_validate_lark_cli_sandbox_runtime`
@@ -27,7 +27,7 @@
 #
 # 构建( 默认为下面所标注的版本 ):
 #   构建命令为
-#     `docker build -t deer-flow/lark-cli-init:v1.0.65 --build-arg LARK_CLI_VERSION=v1.0.65 docker/lark-cli-init`。
+#     `docker build -t sinopharm/lark-cli-init:v1.0.65 --build-arg LARK_CLI_VERSION=v1.0.65 docker/lark-cli-init`。
 
 FROM debian:bookworm-slim AS builder
 

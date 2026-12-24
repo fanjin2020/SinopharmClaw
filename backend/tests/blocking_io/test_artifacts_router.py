@@ -43,7 +43,7 @@ from app.gateway import services
 from app.gateway.authz import AuthContext
 from app.gateway.path_utils import resolve_thread_virtual_path
 from app.gateway.routers.artifacts import ArtifactUpdateRequest, get_artifact, update_artifact
-from deerflow.storage import BlobRef
+from sinopharm.storage import BlobRef
 
 pytestmark = pytest.mark.asyncio
 
@@ -55,7 +55,7 @@ _update_artifact = update_artifact.__wrapped__
 async def _seed(tmp_path: Path, monkeypatch, thread_id: str, virtual_path: str) -> Path:
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
     # 重建缓存路径与tmp家相对， 使产物解决在它下面。
-    import deerflow.config.paths as paths_mod
+    import sinopharm.config.paths as paths_mod
 
     monkeypatch.setattr(paths_mod, "_paths", None)
     # 测试侧路径解析也触及文件系统 `.resolve()`; 卸下后，这个种子帮助器不会自己出动出闸。
@@ -183,7 +183,7 @@ async def test_shared_image_blob_cold_mime_lookup_does_not_block(tmp_path, monke
             return payload
 
     monkeypatch.setattr(services, "build_thread_checkpoint_state_accessor", build_accessor)
-    monkeypatch.setattr("deerflow.storage.get_blob_store_if_enabled", lambda: Store())
+    monkeypatch.setattr("sinopharm.storage.get_blob_store_if_enabled", lambda: Store())
     monkeypatch.setattr(artifacts_router, "resolve_thread_virtual_path", lambda *_args, **_kwargs: tmp_path / "missing.png")
     request = Request({"type": "http", "method": "GET", "path": "/", "headers": [], "query_string": b"", "app": SimpleNamespace(state=SimpleNamespace(thread_store=SimpleNamespace(check_access=AsyncMock(return_value=True))))})
     user = SimpleNamespace(id="owner", system_role="user")

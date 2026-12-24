@@ -10,9 +10,9 @@ from fastapi import HTTPException
 from app.gateway.applications import federation
 from app.gateway.organization.result_scope import digest
 from app.gateway.organization.writes import insert_unique
-from deerflow.persistence.applications import applications, member_apps
-from deerflow.persistence.governance import now
-from deerflow.persistence.studio import events
+from sinopharm.persistence.applications import applications, member_apps
+from sinopharm.persistence.governance import now
+from sinopharm.persistence.studio import events
 
 from . import assets, delivery, execution, release
 from .access import deny, log, session

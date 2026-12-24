@@ -613,7 +613,7 @@ for (const locale of ["en-US", "zh-CN"]) {
       .getByPlaceholder(
         zh ? "按名称或用途搜索扩展" : "Search extensions by name or purpose",
       )
-      .fill("deerflow-extension-retrieval");
+      .fill("sinopharm-extension-retrieval");
     await expect(page.getByRole("article")).toHaveCount(1);
     await page
       .getByRole("button", {

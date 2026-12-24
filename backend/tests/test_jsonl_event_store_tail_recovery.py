@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from deerflow.runtime.events.store.jsonl import JsonlRunEventStore
+from sinopharm.runtime.events.store.jsonl import JsonlRunEventStore
 
 TAILS = {
     "lf": b"\n",

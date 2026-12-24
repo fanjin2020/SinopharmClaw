@@ -6,8 +6,8 @@ import importlib.util
 from dataclasses import dataclass
 from typing import Any
 
-from deerflow.community.browser_automation.session import browser_multi_worker_error
-from deerflow.config.app_config import AppConfig
+from sinopharm.community.browser_automation.session import browser_multi_worker_error
+from sinopharm.config.app_config import AppConfig
 
 
 @dataclass(frozen=True)

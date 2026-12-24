@@ -8,8 +8,8 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, ValidationInfo, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
-from deerflow.runtime.stream_modes import RunStreamMode, UnsupportedStreamModeError, normalize_stream_modes
-from deerflow.utils.thread_id import validate_thread_id
+from sinopharm.runtime.stream_modes import RunStreamMode, UnsupportedStreamModeError, normalize_stream_modes
+from sinopharm.utils.thread_id import validate_thread_id
 
 # 每跑一次在明确对话引用上绑定的。 ``/api/features``
 # 报告它这样 UI 可以将其选择限制在同名数字。
@@ -159,7 +159,7 @@ class RunCreateRequest(BaseModel):
         if not is_supported:
             raise PydanticCustomError(
                 "unsupported_run_option",
-                "Run option '{option}' is not supported by DeerFlow",
+                "Run option '{option}' is not supported by Sinopharm",
                 {"option": info.field_name},
             )
         return value
@@ -169,12 +169,12 @@ class RunCreateRequest(BaseModel):
     def reject_resumable_streams(cls, value: Any) -> Any:
         # LangGraph SDK 客户端总是发送此字段(默认为 ``False``,是请
         # 求数据's ``None`` 过滤器保存). ``False`` 要求非可还原的流
-        # DeerFlow 已经服务，所以只有一个明文 ``True`` 请求不支持的特性。
+        # Sinopharm 已经服务，所以只有一个明文 ``True`` 请求不支持的特性。
         if value is None or value is False:
             return value
         raise PydanticCustomError(
             "unsupported_run_option",
-            "Run option '{option}' is not supported by DeerFlow",
+            "Run option '{option}' is not supported by Sinopharm",
             {"option": "stream_resumable"},
         )
 

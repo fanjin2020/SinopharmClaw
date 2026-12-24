@@ -9,10 +9,10 @@ from pydantic import BaseModel, Field
 
 from app.gateway.authz import Permissions, require_permission, resolve_route_permissions
 from app.gateway.browser_capability import browser_capability
-from deerflow.config.paths import get_paths
-from deerflow.runtime.user_context import get_effective_user_id, reset_current_user, set_current_user
-from deerflow.utils.file_io import await_drained
-from deerflow.utils.thread_id import ThreadId
+from sinopharm.config.paths import get_paths
+from sinopharm.runtime.user_context import get_effective_user_id, reset_current_user, set_current_user
+from sinopharm.utils.file_io import await_drained
+from sinopharm.utils.thread_id import ThreadId
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +50,7 @@ def _browser_tools_enabled() -> bool:
     in a base image) is not sufficient — otherwise the endpoints would expose
     server-side browser control the operator never turned on.
     """
-    from deerflow.config import get_app_config
+    from sinopharm.config import get_app_config
 
     with contextlib.suppress(Exception):
         capability = browser_capability(get_app_config())
@@ -89,7 +89,7 @@ async def navigate_browser(thread_id: ThreadId, body: BrowserNavigateRequest, re
         raise HTTPException(status_code=404, detail="Browser automation is not enabled")
 
     try:
-        from deerflow.community.browser_automation import navigate_and_capture, redact_browser_url
+        from sinopharm.community.browser_automation import navigate_and_capture, redact_browser_url
     except ImportError as exc:  # Playwright 是可选的依赖。
         raise HTTPException(status_code=501, detail="Browser automation is not available") from exc
 
@@ -260,7 +260,7 @@ async def browser_stream(websocket: WebSocket, thread_id: ThreadId) -> None:
         return
 
     try:
-        from deerflow.community.browser_automation import (
+        from sinopharm.community.browser_automation import (
             BrowserLiveViewerError,
             BrowserSessionCapacityError,
             get_browser_session_manager,
@@ -303,7 +303,7 @@ async def browser_stream(websocket: WebSocket, thread_id: ThreadId) -> None:
     # 匹配工具的会话配置( 无头/ viewport/ cdp_url
     # ), 因此活流在配置时会重复使用相同的会话智能体驱动器—
     # —包括 CDP - attach 到用户的真 Chrome.
-    from deerflow.config import get_app_config
+    from sinopharm.config import get_app_config
 
     tool_cfg = get_app_config().get_tool_config("browser_navigate")
     extra = (tool_cfg.model_extra or {}) if tool_cfg is not None else {}

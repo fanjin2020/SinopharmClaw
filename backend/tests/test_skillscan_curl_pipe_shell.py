@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-import deerflow
-from deerflow.skills.skillscan import orchestrator as _orchestrator
-from deerflow.skills.skillscan import scan_skill_dir
+import sinopharm
+from sinopharm.skills.skillscan import orchestrator as _orchestrator
+from sinopharm.skills.skillscan import scan_skill_dir
 
 # 除非独立的分支拒绝取值选项，否则两个sudo-option分支
 # 重叠: `-u` 然后匹配两者，因此懒惰重复中的一个链条
@@ -95,12 +95,12 @@ def test_repeated_sudo_option_chain_stays_linear() -> None:
     hanging the suite.
     """
     assert len(_REPEATED_OPTION_CHAIN) == 211
-    harness = Path(deerflow.__file__).resolve().parents[1]
+    harness = Path(sinopharm.__file__).resolve().parents[1]
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join(filter(None, (str(harness), env.get("PYTHONPATH", ""))))
     script = textwrap.dedent(
         f"""
-        from deerflow.skills.skillscan.orchestrator import _scan_shell
+        from sinopharm.skills.skillscan.orchestrator import _scan_shell
 
         payload = {_REPEATED_OPTION_CHAIN!r}
         assert _scan_shell("install.sh", payload) == []

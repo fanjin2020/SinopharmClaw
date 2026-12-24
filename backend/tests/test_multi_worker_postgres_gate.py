@@ -28,12 +28,12 @@ from app.gateway.deps import (
     langgraph_runtime,
 )
 from app.gateway.routers.browser import _browser_tools_enabled
-from deerflow.config.credentials_key import CREDENTIALS_KEY_ENV_VAR, GENERATE_KEY_COMMAND
-from deerflow.config.database_config import DatabaseConfig
-from deerflow.config.deployment_config import MULTI_INSTANCE_ENV_VAR, DeploymentConfig, multi_instance_declaration
-from deerflow.config.extensions_config import ExtensionsConfig
-from deerflow.config.run_ownership_config import RunOwnershipConfig
-from deerflow.config.stream_bridge_config import StreamBridgeConfig
+from sinopharm.config.credentials_key import CREDENTIALS_KEY_ENV_VAR, GENERATE_KEY_COMMAND
+from sinopharm.config.database_config import DatabaseConfig
+from sinopharm.config.deployment_config import MULTI_INSTANCE_ENV_VAR, DeploymentConfig, multi_instance_declaration
+from sinopharm.config.extensions_config import ExtensionsConfig
+from sinopharm.config.run_ownership_config import RunOwnershipConfig
+from sinopharm.config.stream_bridge_config import StreamBridgeConfig
 
 
 def _config_with_backend(
@@ -358,7 +358,7 @@ def test_runtime_browser_surface_stays_disabled_after_incompatible_hot_reload(mo
     monkeypatch.setenv("GATEWAY_WORKERS", "2")
     live_config = SimpleNamespace(tools=[SimpleNamespace(name="browser_navigate", model_extra={})])
 
-    with patch("deerflow.config.get_app_config", return_value=live_config):
+    with patch("sinopharm.config.get_app_config", return_value=live_config):
         assert _browser_tools_enabled() is False
 
 
@@ -474,11 +474,11 @@ async def test_langgraph_runtime_invokes_gate_before_persistence_setup(monkeypat
 
     with (
         patch(
-            "deerflow.persistence.engine.init_engine_from_config",
+            "sinopharm.persistence.engine.init_engine_from_config",
             init_engine_from_config,
         ),
-        patch("deerflow.runtime.make_stream_bridge", side_effect=_noop_stream_bridge) as make_stream_bridge,
-        patch("deerflow.runtime.make_store", side_effect=_noop_stream_bridge) as make_store,
+        patch("sinopharm.runtime.make_stream_bridge", side_effect=_noop_stream_bridge) as make_stream_bridge,
+        patch("sinopharm.runtime.make_store", side_effect=_noop_stream_bridge) as make_store,
     ):
         app = FastAPI()
         startup_config = _config_with_backend("sqlite")
@@ -735,7 +735,7 @@ def _throttle_warnings(caplog):
 
 def test_login_throttle_warning_fires_for_a_declared_multi_instance_deployment_on_memory(caplog):
     """Explicit memory counters under N replicas hand an attacker N x max_login_attempts guesses."""
-    from deerflow.config.auth_config import LoginThrottleStorage
+    from sinopharm.config.auth_config import LoginThrottleStorage
 
     with caplog.at_level("WARNING"):
         _validate_login_throttle_storage(_with_throttle_storage(_cluster_ready(deployment_multi_instance=True), LoginThrottleStorage.MEMORY))
@@ -969,8 +969,8 @@ async def test_langgraph_runtime_enforces_the_credentials_key_before_persistence
         yield MagicMock()
 
     with (
-        patch("deerflow.persistence.engine.init_engine_from_config", init_engine_from_config),
-        patch("deerflow.runtime.make_stream_bridge", side_effect=_noop_stream_bridge) as make_stream_bridge,
+        patch("sinopharm.persistence.engine.init_engine_from_config", init_engine_from_config),
+        patch("sinopharm.runtime.make_stream_bridge", side_effect=_noop_stream_bridge) as make_stream_bridge,
     ):
         startup_config = _with_channel_connections(_cluster_ready(deployment_multi_instance=True))
         with pytest.raises(SystemExit, match=CREDENTIALS_KEY_ENV_VAR):
@@ -992,7 +992,7 @@ def _channels_cluster(*, leader_lease=None, channels=None, connections=None, **o
     ``channels`` is the raw ``channels`` mapping that lives in ``AppConfig.model_extra``;
     ``connections`` is the ``channel_connections`` section.
     """
-    from deerflow.config.channel_connections_config import ChannelConnectionsConfig
+    from sinopharm.config.channel_connections_config import ChannelConnectionsConfig
 
     config = _cluster_ready(**overrides)
     section = dict(channels or {})

@@ -1,6 +1,6 @@
 """LangGraph compatibility auth handler — shares JWT logic with Gateway.
 
-The default DeerFlow runtime is embedded in the FastAPI Gateway; scripts and
+The default Sinopharm runtime is embedded in the FastAPI Gateway; scripts and
 Docker deployments do not load this module.  It is retained for LangGraph
 tooling, Studio, or direct LangGraph Server compatibility through
 ``langgraph.json``'s ``auth.path``.
@@ -25,7 +25,7 @@ from app.gateway.auth.jwt import decode_token
 from app.gateway.auth_disabled import AUTH_DISABLED_USER_ID, is_auth_disabled
 from app.gateway.deps import get_local_provider
 from app.gateway.utils import constant_time_equals
-from deerflow.mcp_scope import (
+from sinopharm.mcp_scope import (
     THREAD_INCARNATION_CONTEXT_KEY,
     THREAD_INCARNATION_METADATA_GUARD_KEY,
     is_valid_thread_incarnation,
@@ -33,7 +33,7 @@ from deerflow.mcp_scope import (
 
 auth = Auth()
 
-# 在 DeerFlow 历史长语-sdk 楼层之后添加了 StudioUser。
+# 在 Sinopharm 历史长语-sdk 楼层之后添加了 StudioUser。
 # 解决它曾经如此旧的兼容性 SDK 安装时， 将普通所有
 # 者范围界定， 而不是以 AttributeError 失败每个请求。
 _STUDIO_USER_TYPE = getattr(Auth.types, "StudioUser", None)

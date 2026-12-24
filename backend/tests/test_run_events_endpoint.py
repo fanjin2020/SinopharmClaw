@@ -13,9 +13,9 @@ import pytest
 from _router_auth_helpers import make_authed_request
 from langchain_core.messages import HumanMessage
 
-from deerflow.agents.middlewares.dynamic_context_middleware import DynamicContextMiddleware
-from deerflow.runtime.events.store.memory import MemoryRunEventStore
-from deerflow.runtime.journal import RunJournal
+from sinopharm.agents.middlewares.dynamic_context_middleware import DynamicContextMiddleware
+from sinopharm.runtime.events.store.memory import MemoryRunEventStore
+from sinopharm.runtime.journal import RunJournal
 
 
 class _ModelRequestFake:
@@ -113,7 +113,7 @@ def test_run_scoped_reads_of_a_noncanonical_run_id_on_jsonl_match_the_memory_sto
     from fastapi.testclient import TestClient
 
     from app.gateway.routers import thread_runs
-    from deerflow.runtime.events.store.jsonl import JsonlRunEventStore
+    from sinopharm.runtime.events.store.jsonl import JsonlRunEventStore
 
     def get(store):
         app = make_authed_test_app()
@@ -144,8 +144,8 @@ async def test_effective_memory_flows_from_injection_to_the_existing_debug_api()
     mw = DynamicContextMiddleware()
 
     with (
-        mock.patch("deerflow.agents.lead_agent.prompt._get_memory_context", return_value=memory),
-        mock.patch("deerflow.agents.middlewares.dynamic_context_middleware.datetime") as mock_dt,
+        mock.patch("sinopharm.agents.lead_agent.prompt._get_memory_context", return_value=memory),
+        mock.patch("sinopharm.agents.middlewares.dynamic_context_middleware.datetime") as mock_dt,
     ):
         mock_dt.now.return_value.strftime.return_value = "2026-05-08, Friday"
         update = mw.before_agent(

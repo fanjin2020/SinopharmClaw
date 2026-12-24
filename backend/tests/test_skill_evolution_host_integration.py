@@ -6,27 +6,27 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from deerflow_extension_api import ExtensionData, ExtensionRuntimeDeps, HostPolicySnapshot
-from deerflow_extension_api.host_capabilities import HostCapabilityError
+from sinopharm_extension_api import ExtensionData, ExtensionRuntimeDeps, HostPolicySnapshot
+from sinopharm_extension_api.host_capabilities import HostCapabilityError
 from sqlalchemy import create_engine
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from deerflow.config.database_config import DatabaseConfig
-from deerflow.config.paths import Paths
-from deerflow.extensions.host_capabilities import HostCapabilities
-from deerflow.extensions.loader import ExtensionSpec
-from deerflow.persistence.base import Base
-from deerflow.persistence.run import RunRepository
-from deerflow.persistence.run.model import RunRow
-from deerflow.persistence.user.model import UserRow
-from deerflow.runtime.events.store.db import DbRunEventStore
-from deerflow.skills.mutations.scanner import CandidateScanner, ScanVerdict
-from deerflow.skills.storage.user_scoped_skill_storage import UserScopedSkillStorage
+from sinopharm.config.database_config import DatabaseConfig
+from sinopharm.config.paths import Paths
+from sinopharm.extensions.host_capabilities import HostCapabilities
+from sinopharm.extensions.loader import ExtensionSpec
+from sinopharm.persistence.base import Base
+from sinopharm.persistence.run import RunRepository
+from sinopharm.persistence.run.model import RunRow
+from sinopharm.persistence.user.model import UserRow
+from sinopharm.runtime.events.store.db import DbRunEventStore
+from sinopharm.skills.mutations.scanner import CandidateScanner, ScanVerdict
+from sinopharm.skills.storage.user_scoped_skill_storage import UserScopedSkillStorage
 
 
 @pytest.mark.asyncio
 async def test_public_consumer_end_to_end_and_plugin_removed_restart(tmp_path, monkeypatch):
-    monkeypatch.setattr("deerflow.config.paths._paths", Paths(base_dir=tmp_path / "home"))
+    monkeypatch.setattr("sinopharm.config.paths._paths", Paths(base_dir=tmp_path / "home"))
     storage = UserScopedSkillStorage("owner", host_path=str(tmp_path / "skills"))
     root = storage.get_custom_skill_dir("example")
     root.mkdir(parents=True)

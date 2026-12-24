@@ -14,8 +14,8 @@ from app.gateway.organization.controls import actor, advance, audit
 from app.gateway.organization.management import check_account, check_assignment, grantable_roles, managed_companies, managed_users, regional, require_manager, set_account_role
 from app.gateway.organization.role_policy import BusinessRole, resources, role_detail, role_summary, save_role
 from app.gateway.routers.auth import require_session_source
-from deerflow.persistence.applications import member_apps
-from deerflow.persistence.user.model import UserRow
+from sinopharm.persistence.applications import member_apps
+from sinopharm.persistence.user.model import UserRow
 
 
 async def _guard(request: Request, response: Response):
@@ -151,7 +151,7 @@ async def remove_role(key: str, revision: int = Query(0, ge=0), repo: SQLiteUser
         if await session.scalar(select(links.c.user_id).where(links.c.role_id == key).limit(1)):
             raise HTTPException(409, "仍有账号使用此角色，请先调整账号角色")
         await advance(session, "role/" + key, revision)
-        from deerflow.persistence.governance import fields
+        from sinopharm.persistence.governance import fields
 
         await session.execute(delete(fields).where(fields.c.role_id == key))
         await audit(session, "删除业务角色", key)

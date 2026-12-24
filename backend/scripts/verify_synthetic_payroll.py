@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from deerflow.persistence.organization.payroll import payroll_records, simulate_salary
+from sinopharm.persistence.organization.payroll import payroll_records, simulate_salary
 
 
 def verify(condition, reason):

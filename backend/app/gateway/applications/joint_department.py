@@ -6,7 +6,7 @@ from pydantic import Field, model_validator
 from app.gateway.applications import api_catalog, catalog, disclosure, metrics
 from app.gateway.applications.contracts import Name, Strict
 from app.gateway.organization.result_scope import digest
-from deerflow.persistence.organization.model import OrganizationUnitRow as Unit
+from sinopharm.persistence.organization.model import OrganizationUnitRow as Unit
 
 
 def valid_month(value):

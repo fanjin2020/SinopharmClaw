@@ -11,8 +11,8 @@ import { Callout, Steps } from "nextra/components";
 
 ## 从现有示例开始
 
-如果要修改已有代码，后端扩展从 `examples/deerflow-extension-example` 开始；
-带页面、后端 action 和模型工具的插件从 `examples/deerflow-extension-bookmarks` 开始。
+如果要修改已有代码，后端扩展从 `examples/sinopharm-extension-example` 开始；
+带页面、后端 action 和模型工具的插件从 `examples/sinopharm-extension-bookmarks` 开始。
 示例上手路径
 列出了对应的测试和安装步骤。准备好后端环境后，在 checkout 根目录运行打包检查：
 
@@ -33,10 +33,10 @@ uv run --project backend --no-sync python scripts/check_extension.py /absolute/p
 
 ### 创建包
 
-扩展就是一个普通的 Python 包。把它建在 SinopharmClaw checkout **之外**，例如 `~/src/deerflow-extension-hello`：
+扩展就是一个普通的 Python 包。把它建在 SinopharmClaw checkout **之外**，例如 `~/src/sinopharm-extension-hello`：
 
 ```text
-deerflow-extension-hello/
+sinopharm-extension-hello/
 ├── pyproject.toml
 ├── deerflow_extension_hello/
 │   └── __init__.py
@@ -48,11 +48,11 @@ deerflow-extension-hello/
 
 ```toml filename="pyproject.toml"
 [project]
-name = "deerflow-extension-hello"
+name = "sinopharm-extension-hello"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
-    "deerflow-extension-api>=0.2,<0.3",
+    "sinopharm-extension-api>=0.2,<0.3",
     "langchain>=1.3,<2",
 ]
 
@@ -70,8 +70,8 @@ packages = ["deerflow_extension_hello"]
 入口点名称 `hello` 就是运维人员在 `enable`、`disable`、`remove` 中使用的名字。
 
 <Callout type="warning">
-  `deerflow-extension-api` 刻意不带任何依赖。如果你的代码导入了 LangChain、LangGraph
-  或 FastAPI，需要自己声明，就像这里声明了 `langchain`。不要导入 `deerflow.*` 或
+  `sinopharm-extension-api` 刻意不带任何依赖。如果你的代码导入了 LangChain、LangGraph
+  或 FastAPI，需要自己声明，就像这里声明了 `langchain`。不要导入 `sinopharm.*` 或
   `app.*`：那是宿主内部实现，没有兼容性承诺。
 </Callout>
 
@@ -87,7 +87,7 @@ import time
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from deerflow_extension_api import (
+from sinopharm_extension_api import (
     AgentBuildContext,
     AgentScope,
     ExtensionData,
@@ -158,9 +158,9 @@ import asyncio
 import logging
 from types import SimpleNamespace
 
-from deerflow_extension_api import AgentBuildContext, AgentScope, ExtensionData, Placement
+from sinopharm_extension_api import AgentBuildContext, AgentScope, ExtensionData, Placement
 
-from deerflow_extension_hello import ToolTimer, install
+from sinopharm_extension_hello import ToolTimer, install
 
 
 class RecordingRegistry:
@@ -198,9 +198,9 @@ def test_slow_tool_calls_log_a_warning(caplog):
 契约包目前从 SinopharmClaw checkout 获取，所以从那里以 editable 模式安装：
 
 ```bash
-cd ~/src/deerflow-extension-hello
+cd ~/src/sinopharm-extension-hello
 uv venv --python 3.12
-uv pip install -e /path/to/deer-flow/backend/packages/extension-api -e . pytest
+uv pip install -e /path/to/sinopharm/backend/packages/extension-api -e . pytest
 uv run --no-project pytest -q
 ```
 
@@ -209,17 +209,17 @@ uv run --no-project pytest -q
 在 SinopharmClaw checkout 根目录下，以**绝对**路径传入包目录。Make 包装命令是在 `backend/` 下运行管理器的，相对路径会解析到错误的目录：
 
 ```bash
-make extension-install SOURCE="$HOME/src/deerflow-extension-hello"
+make extension-install SOURCE="$HOME/src/sinopharm-extension-hello"
 ```
 
 管理器会警告扩展将以 Gateway 权限执行，并询问 `Install this trusted source? [y/N]`。确认后，它会：
 
-1. 把目录快照复制到 `backend/extensions/sources/deerflow-extension-hello/`。之后对工作副本的修改不会生效，直到你运行 `make extension-upgrade`；
+1. 把目录快照复制到 `backend/extensions/sources/sinopharm-extension-hello/`。之后对工作副本的修改不会生效，直到你运行 `make extension-upgrade`；
 2. 把快照加入 `backend/pyproject.toml` 的 `extensions` 依赖组，并更新 `backend/uv.lock`；
 3. 同步锁定的环境；
 4. 在 `config.yaml` 中追加一条已启用的 `plugins:` 记录。
 
-然后打印 `Installed and enabled hello (deerflow-extension-hello). Restart SinopharmClaw to load it.`。检查记录：
+然后打印 `Installed and enabled hello (sinopharm-extension-hello). Restart SinopharmClaw to load it.`。检查记录：
 
 ```bash
 make extension-list
@@ -227,7 +227,7 @@ make extension-list
 
 ```text
 NAME	STATE	PACKAGE	ENTRY POINT
-hello	enabled	deerflow-extension-hello	deerflow_extension_hello:install
+hello	enabled	sinopharm-extension-hello	deerflow_extension_hello:install
 ```
 
 ### 配置并重启
@@ -237,7 +237,7 @@ hello	enabled	deerflow-extension-hello	deerflow_extension_hello:install
 ```yaml filename="config.yaml"
 plugins:
   - name: hello
-    package: deerflow-extension-hello
+    package: sinopharm-extension-hello
     use: deerflow_extension_hello:install
     enabled: true
     required: false

@@ -11,10 +11,10 @@ from app.gateway.applications.contracts import Name, Strict
 from app.gateway.data_sources import database
 from app.gateway.organization.controls import audit
 from app.gateway.organization.result_scope import digest
-from deerflow.persistence.applications import app_sources, applications
-from deerflow.persistence.intelligence import joint_rules as rules
-from deerflow.persistence.organization.business import business_roles
-from deerflow.persistence.organization.role_scope import role_apps
+from sinopharm.persistence.applications import app_sources, applications
+from sinopharm.persistence.intelligence import joint_rules as rules
+from sinopharm.persistence.organization.business import business_roles
+from sinopharm.persistence.organization.role_scope import role_apps
 
 
 class Part(Strict):

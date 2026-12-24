@@ -4,14 +4,14 @@ import sqlalchemy as sa
 from fastapi import HTTPException
 
 from app.gateway.organization.controls import audit, operator
-from deerflow.persistence.agents.access_model import agent_account_grants
-from deerflow.persistence.applications import agent_departments, app_agents
-from deerflow.persistence.governance import versions
+from sinopharm.persistence.agents.access_model import agent_account_grants
+from sinopharm.persistence.applications import agent_departments, app_agents
+from sinopharm.persistence.governance import versions
 
 
 async def audience(db, key):
     link = (await db.execute(sa.select(app_agents.c.app_id, app_agents.c.all_members).where(app_agents.c.agent_id == key))).first()
-    from deerflow.persistence.applications import applications
+    from sinopharm.persistence.applications import applications
 
     app_revision = await db.scalar(sa.select(applications.c.revision).where(applications.c.id == link.app_id)) if link else None
     return dict(

@@ -8,9 +8,9 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from deerflow.runtime import MemoryStreamBridge, RunManager, RunStatus, StreamGap
-from deerflow.runtime.runs.store.memory import MemoryRunStore
-from deerflow.runtime.stream_bridge.base import END_SENTINEL, HEARTBEAT_SENTINEL
+from sinopharm.runtime import MemoryStreamBridge, RunManager, RunStatus, StreamGap
+from sinopharm.runtime.runs.store.memory import MemoryRunStore
+from sinopharm.runtime.stream_bridge.base import END_SENTINEL, HEARTBEAT_SENTINEL
 
 
 async def _finish(bridge, streams, pending=()):

@@ -62,7 +62,7 @@ models:
 ```yaml
 models:
   - name: deepseek-v4
-    use: deerflow.models.patched_deepseek:PatchedChatDeepSeek
+    use: sinopharm.models.patched_deepseek:PatchedChatDeepSeek
     model: deepseek-v4-pro
     api_key: $DEEPSEEK_API_KEY
     timeout: 600.0
@@ -92,7 +92,7 @@ models:
     supports_vision: false
 ```
 
-Install Ollama provider: `cd backend && uv add 'deerflow-harness[ollama]'`
+Install Ollama provider: `cd backend && uv add 'sinopharm-harness[ollama]'`
 
 <Callout type="warning">
   Use <code>langchain_ollama:ChatOllama</code> (not the OpenAI-compatible
@@ -149,7 +149,7 @@ models:
 ```yaml
 models:
   - name: glm-5.3-flash
-    use: deerflow.models.patched_deepseek:PatchedChatDeepSeek
+    use: sinopharm.models.patched_deepseek:PatchedChatDeepSeek
     model: glm-5.3-flash
     api_base: https://api.z.ai/api/paas/v4
     api_key: $ZAI_API_KEY
@@ -184,26 +184,26 @@ Choose the execution environment for agent file and command operations:
   <Tabs.Tab>
 ```yaml
 sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: sinopharm.sandbox.local:LocalSandboxProvider
   allow_host_bash: false  # 仅用于信任的单一用户工作流程的集 true
 ```
   </Tabs.Tab>
   <Tabs.Tab>
 ```yaml
 sandbox:
-  use: deerflow.community.aio_sandbox:AioSandboxProvider
+  use: sinopharm.community.aio_sandbox:AioSandboxProvider
   image: enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest
   replicas: 3
   idle_timeout: 600
 ```
 
-Install: `agent-sandbox` is already a core dependency of `deerflow-harness`, so no extra install step is needed.
+Install: `agent-sandbox` is already a core dependency of `sinopharm-harness`, so no extra install step is needed.
 
   </Tabs.Tab>
   <Tabs.Tab>
 ```yaml
 sandbox:
-  use: deerflow.community.aio_sandbox:AioSandboxProvider
+  use: sinopharm.community.aio_sandbox:AioSandboxProvider
   provisioner_url: http://provisioner:8002
 ```
   </Tabs.Tab>
@@ -216,24 +216,24 @@ Configure which tools the agent has access to. The defaults use DuckDuckGo (no A
 ```yaml
 tools:
   # 网络搜索(选择一个)
-  - use: deerflow.community.ddg_search.tools:web_search_tool # 默认，不需要密钥
-  # - 使用: deerflow.community.tavily.tools: web_search_tool
+  - use: sinopharm.community.ddg_search.tools:web_search_tool # 默认，不需要密钥
+  # - 使用: sinopharm.community.tavily.tools: web_search_tool
   #   api_key: $TAVILY_API_KEY
 
   # 网络取取( 选择一个)
-  - use: deerflow.community.jina_ai.tools:web_fetch_tool
+  - use: sinopharm.community.jina_ai.tools:web_fetch_tool
 
   # 图像搜索
-  - use: deerflow.community.image_search.tools:image_search_tool
+  - use: sinopharm.community.image_search.tools:image_search_tool
 
   # 文件操作
-  - use: deerflow.sandbox.tools:ls_tool
-  - use: deerflow.sandbox.tools:read_file_tool
-  - use: deerflow.sandbox.tools:glob_tool
-  - use: deerflow.sandbox.tools:grep_tool
-  - use: deerflow.sandbox.tools:write_file_tool
-  - use: deerflow.sandbox.tools:str_replace_tool
-  - use: deerflow.sandbox.tools:bash_tool
+  - use: sinopharm.sandbox.tools:ls_tool
+  - use: sinopharm.sandbox.tools:read_file_tool
+  - use: sinopharm.sandbox.tools:glob_tool
+  - use: sinopharm.sandbox.tools:grep_tool
+  - use: sinopharm.sandbox.tools:write_file_tool
+  - use: sinopharm.sandbox.tools:str_replace_tool
+  - use: sinopharm.sandbox.tools:bash_tool
 ```
 
 ### Database backend
@@ -261,7 +261,7 @@ run_events:
   backend: db
 ```
 
-Set `DATABASE_URL` in your environment, for example `postgresql://user:password@localhost:5432/deerflow`.
+Set `DATABASE_URL` in your environment, for example `postgresql://user:password@localhost:5432/sinopharm`.
 
 Install PostgreSQL support for local runs:
 

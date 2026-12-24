@@ -11,8 +11,8 @@ from app.gateway.applications import catalog
 from app.gateway.applications.api_transport import client_for
 from app.gateway.applications.sql_bounds import in_batches
 from app.gateway.data_sources.query import ORGANIZATION_UNITS, _directories, scoped_assignments
-from deerflow.persistence.organization.personnel import personnel_records
-from deerflow.tools.hr_database import HRDatabaseQuery
+from sinopharm.persistence.organization.personnel import personnel_records
+from sinopharm.tools.hr_database import HRDatabaseQuery
 
 
 def _safe(value):

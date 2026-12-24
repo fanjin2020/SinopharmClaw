@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# cleanup-containers.sh - 清理 DeerFlow 沙箱容器
+# cleanup-containers.sh - 清理 Sinopharm 沙箱容器
 #
 # 这个脚本对 Docker 和"苹果集装箱"运行时两
 # 个容器进行清理，以确保不同集装箱运行时间的相容性。

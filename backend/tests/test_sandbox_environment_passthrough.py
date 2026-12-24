@@ -14,14 +14,14 @@ from pathlib import Path
 
 import pytest
 
-from deerflow.config.app_config import AppConfig
-from deerflow.config.extensions_config import ExtensionsConfig
+from sinopharm.config.app_config import AppConfig
+from sinopharm.config.extensions_config import ExtensionsConfig
 
 _PROVIDERS = [
-    pytest.param("deerflow.community.aio_sandbox.aio_sandbox_provider", "AioSandboxProvider", id="aio"),
-    pytest.param("deerflow.community.e2b_sandbox.e2b_sandbox_provider", "E2BSandboxProvider", id="e2b"),
-    pytest.param("deerflow.community.opensandbox.provider", "OpenSandboxProvider", id="opensandbox"),
-    pytest.param("deerflow.community.boxlite.provider", "BoxliteProvider", id="boxlite"),
+    pytest.param("sinopharm.community.aio_sandbox.aio_sandbox_provider", "AioSandboxProvider", id="aio"),
+    pytest.param("sinopharm.community.e2b_sandbox.e2b_sandbox_provider", "E2BSandboxProvider", id="e2b"),
+    pytest.param("sinopharm.community.opensandbox.provider", "OpenSandboxProvider", id="opensandbox"),
+    pytest.param("sinopharm.community.boxlite.provider", "BoxliteProvider", id="boxlite"),
 ]
 
 _RESOLVED = {
@@ -82,7 +82,7 @@ def test_acp_agent_env_is_resolved_once_at_load(monkeypatch, tmp_path):
         tmp_path,
         """
 sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: sinopharm.sandbox.local:LocalSandboxProvider
 acp_agents:
   codex:
     command: codex-acp

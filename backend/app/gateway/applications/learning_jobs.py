@@ -10,9 +10,9 @@ from fastapi import HTTPException
 from pydantic import Field
 
 from app.gateway.organization.result_scope import digest
-from deerflow.persistence.applications import app_sources
-from deerflow.persistence.evolution import batches, jobs
-from deerflow.persistence.governance import as_utc
+from sinopharm.persistence.applications import app_sources
+from sinopharm.persistence.evolution import batches, jobs
+from sinopharm.persistence.governance import as_utc
 
 from . import catalog, learning, profile_policy
 from .advice import normalize_advice
@@ -102,7 +102,7 @@ def model_revision(semantic):
     from pathlib import Path
 
     from app.enterprise.router_v3.experimental import experiment_dir
-    from deerflow.config import get_app_config
+    from sinopharm.config import get_app_config
 
     try:
         selected = get_app_config().models[0]

@@ -18,7 +18,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from app.gateway.auth_disabled import AUTH_SOURCE_INTERNAL
-from deerflow.runtime.run_origin import DEERFLOW_ORIGIN_KEY, admit_origin
+from sinopharm.runtime.run_origin import SINOPHARM_ORIGIN_KEY, admit_origin
 
 
 def resolve_request_origin(request: Any, body_metadata: Mapping | None) -> dict[str, str] | None:
@@ -28,7 +28,7 @@ def resolve_request_origin(request: Any, body_metadata: Mapping | None) -> dict[
     if host is not None:
         return admit_origin(host)
     if getattr(state, "auth_source", None) == AUTH_SOURCE_INTERNAL and isinstance(body_metadata, Mapping):
-        return admit_origin(body_metadata.get(DEERFLOW_ORIGIN_KEY))
+        return admit_origin(body_metadata.get(SINOPHARM_ORIGIN_KEY))
     return None
 
 

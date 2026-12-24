@@ -13,16 +13,16 @@ from app.gateway.organization import access_diagnosis, billing
 from app.gateway.organization.controls import audit, operator
 from app.gateway.organization.management import check_account, managed_companies, regional
 from app.gateway.routers.business_roles import _role_guard
-from deerflow.persistence.agents.access_model import agent_account_grants
-from deerflow.persistence.agents.model import AgentRow
-from deerflow.persistence.applications import agent_departments, app_agents, app_departments, app_users, applications, member_apps
-from deerflow.persistence.governance import audit_events, calls, prices, statements
-from deerflow.persistence.organization.access import department_ids
-from deerflow.persistence.organization.business import business_roles
-from deerflow.persistence.organization.employment import employment_ok
-from deerflow.persistence.organization.model import OrganizationUnitRow as Unit
-from deerflow.persistence.organization.role_scope import assigned_roles
-from deerflow.persistence.user.model import UserRow
+from sinopharm.persistence.agents.access_model import agent_account_grants
+from sinopharm.persistence.agents.model import AgentRow
+from sinopharm.persistence.applications import agent_departments, app_agents, app_departments, app_users, applications, member_apps
+from sinopharm.persistence.governance import audit_events, calls, prices, statements
+from sinopharm.persistence.organization.access import department_ids
+from sinopharm.persistence.organization.business import business_roles
+from sinopharm.persistence.organization.employment import employment_ok
+from sinopharm.persistence.organization.model import OrganizationUnitRow as Unit
+from sinopharm.persistence.organization.role_scope import assigned_roles
+from sinopharm.persistence.user.model import UserRow
 
 router = APIRouter()
 system = [Depends(_role_guard)]

@@ -17,7 +17,7 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[2]
 COMPOSE_PATH = REPO_ROOT / "docker" / "docker-compose.yaml"
 DOCKERFILE_PATH = REPO_ROOT / "backend" / "Dockerfile"
-HELM_GATEWAY_PATH = REPO_ROOT / "deploy" / "helm" / "deer-flow" / "templates" / "gateway-deployment.yaml"
+HELM_GATEWAY_PATH = REPO_ROOT / "deploy" / "helm" / "sinopharm" / "templates" / "gateway-deployment.yaml"
 DEV_ENTRYPOINT_PATH = REPO_ROOT / "docker" / "dev-entrypoint.sh"
 
 # ``exec`` 使uv取代外壳为 PID )1,
@@ -59,7 +59,7 @@ def test_helm_gateway_args_exec_the_server() -> None:
     lines = HELM_GATEWAY_PATH.read_text(encoding="utf-8").splitlines()
     launches = [line for line in lines if "uv run --no-sync uvicorn app.gateway.app:app" in line]
     assert len(launches) == 1, f"expected exactly one Gateway launch in the Helm chart (#6835); got {len(launches)}: {launches}"
-    assert EXEC_SERVER in launches[0], f"deploy/helm/deer-flow/templates/gateway-deployment.yaml must exec the Gateway so the kubelet's SIGTERM reaches uvicorn (#6835); got: {launches[0]}"
+    assert EXEC_SERVER in launches[0], f"deploy/helm/sinopharm/templates/gateway-deployment.yaml must exec the Gateway so the kubelet's SIGTERM reaches uvicorn (#6835); got: {launches[0]}"
 
 
 def test_dev_entrypoint_execs_the_server() -> None:

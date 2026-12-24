@@ -10,13 +10,13 @@ from unittest.mock import patch
 
 import pytest
 
-from deerflow.config.paths import Paths
-from deerflow.skills.installer import SkillSecurityScanError
-from deerflow.skills.security_scanner import ScanResult
-from deerflow.skills.storage import get_or_new_user_skill_storage, reset_skill_storage, reset_user_skill_storage, user_should_see_legacy_skills
-from deerflow.skills.storage.local_skill_storage import LocalSkillStorage
-from deerflow.skills.storage.user_scoped_skill_storage import UserScopedSkillStorage
-from deerflow.skills.types import SkillCategory
+from sinopharm.config.paths import Paths
+from sinopharm.skills.installer import SkillSecurityScanError
+from sinopharm.skills.security_scanner import ScanResult
+from sinopharm.skills.storage import get_or_new_user_skill_storage, reset_skill_storage, reset_user_skill_storage, user_should_see_legacy_skills
+from sinopharm.skills.storage.local_skill_storage import LocalSkillStorage
+from sinopharm.skills.storage.user_scoped_skill_storage import UserScopedSkillStorage
+from sinopharm.skills.types import SkillCategory
 
 
 def _skill_content(name: str, description: str = "Demo skill") -> str:
@@ -33,7 +33,7 @@ def _reset_storages():
 
 @pytest.fixture
 def base_dir(tmp_path: Path) -> Path:
-    """Provide a temp directory as the DeerFlow base_dir."""
+    """Provide a temp directory as the Sinopharm base_dir."""
     return tmp_path
 
 
@@ -61,7 +61,7 @@ def config(skills_root):
         skills=SimpleNamespace(
             get_skills_path=lambda: skills_root,
             container_path="/mnt/skills",
-            use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage",
+            use="sinopharm.skills.storage.local_skill_storage:LocalSkillStorage",
         ),
     )
 
@@ -69,8 +69,8 @@ def config(skills_root):
 @pytest.fixture
 def user_storage(base_dir: Path, skills_root, config) -> UserScopedSkillStorage:
     """Create a UserScopedSkillStorage for user 'test-user'."""
-    with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
-        with patch("deerflow.config.paths._paths", None):
+    with patch("sinopharm.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
+        with patch("sinopharm.config.paths._paths", None):
             storage = UserScopedSkillStorage("test-user", host_path=str(skills_root), app_config=config)
     return storage
 
@@ -109,14 +109,14 @@ class TestFactoryContainerPath:
 
     def test_factory_honors_configured_container_path(self, base_dir: Path, skills_root: Path, config):
         config.skills.container_path = "/custom/skills/root"
-        with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
-            with patch("deerflow.config.paths._paths", None):
+        with patch("sinopharm.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
+            with patch("sinopharm.config.paths._paths", None):
                 storage = get_or_new_user_skill_storage("test-user", app_config=config)
         assert storage.get_container_root() == "/custom/skills/root"
 
     def test_factory_explicit_container_path_wins(self, base_dir: Path, skills_root: Path, config):
-        with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
-            with patch("deerflow.config.paths._paths", None):
+        with patch("sinopharm.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
+            with patch("sinopharm.config.paths._paths", None):
                 storage = get_or_new_user_skill_storage("test-user", app_config=config, container_path="/explicit/root")
         assert storage.get_container_root() == "/explicit/root"
 
@@ -124,7 +124,7 @@ class TestFactoryContainerPath:
         """user_should_see_legacy_skills must not fall back to the default root
         when a caller passes kwargs while a custom root is configured."""
         config.skills.container_path = "/custom/skills/root"
-        with patch("deerflow.skills.storage.UserScopedSkillStorage") as mock_storage_cls:
+        with patch("sinopharm.skills.storage.UserScopedSkillStorage") as mock_storage_cls:
             mock_storage_cls.return_value.load_skills.return_value = []
             assert user_should_see_legacy_skills("test-user", app_config=config) is False
         assert mock_storage_cls.call_args.kwargs["container_path"] == "/custom/skills/root"
@@ -179,7 +179,7 @@ class TestSkillLoading:
         integration_dir.mkdir(parents=True)
         (integration_dir / "SKILL.md").write_text(_skill_content("lark-doc"), encoding="utf-8")
 
-        with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
+        with patch("sinopharm.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
             alice = UserScopedSkillStorage("alice", host_path=str(skills_root), app_config=config)
             bob = UserScopedSkillStorage("bob", host_path=str(skills_root), app_config=config)
 
@@ -283,8 +283,8 @@ class TestIsolation:
     """Different users must see different custom skills."""
 
     def test_two_users_isolated(self, base_dir: Path, skills_root, config):
-        with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
-            with patch("deerflow.config.paths._paths", None):
+        with patch("sinopharm.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
+            with patch("sinopharm.config.paths._paths", None):
                 storage_a = UserScopedSkillStorage("alice", host_path=str(skills_root), app_config=config)
                 storage_b = UserScopedSkillStorage("bob", host_path=str(skills_root), app_config=config)
 
@@ -300,8 +300,8 @@ class TestIsolation:
                 assert skills_b[0].name == "skill-b"
 
     def test_delete_is_isolated(self, base_dir: Path, skills_root, config):
-        with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
-            with patch("deerflow.config.paths._paths", None):
+        with patch("sinopharm.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
+            with patch("sinopharm.config.paths._paths", None):
                 storage_a = UserScopedSkillStorage("alice", host_path=str(skills_root), app_config=config)
                 storage_b = UserScopedSkillStorage("bob", host_path=str(skills_root), app_config=config)
 
@@ -322,8 +322,8 @@ class TestHistoryIsolation:
     """History files are per-user."""
 
     def test_history_per_user(self, base_dir: Path, skills_root, config):
-        with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
-            with patch("deerflow.config.paths._paths", None):
+        with patch("sinopharm.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
+            with patch("sinopharm.config.paths._paths", None):
                 storage_a = UserScopedSkillStorage("alice", host_path=str(skills_root), app_config=config)
                 storage_a.write_custom_skill("shared-name", "SKILL.md", _skill_content("shared-name"))
 
@@ -333,8 +333,8 @@ class TestHistoryIsolation:
                 assert history_file_a.exists()
 
     def test_history_does_not_leak_to_global(self, base_dir: Path, skills_root, config):
-        with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
-            with patch("deerflow.config.paths._paths", None):
+        with patch("sinopharm.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
+            with patch("sinopharm.config.paths._paths", None):
                 storage = UserScopedSkillStorage("alice", host_path=str(skills_root), app_config=config)
                 storage.write_custom_skill("my-skill", "SKILL.md", _skill_content("my-skill"))
                 storage.append_history("my-skill", {"action": "create"})
@@ -457,27 +457,27 @@ class TestFactory:
     """get_or_new_user_skill_storage factory behavior."""
 
     def test_returns_same_instance_for_same_user(self, base_dir: Path, skills_root, config):
-        with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
-            with patch("deerflow.config.paths._paths", None):
-                from deerflow.skills.storage import get_or_new_user_skill_storage
+        with patch("sinopharm.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
+            with patch("sinopharm.config.paths._paths", None):
+                from sinopharm.skills.storage import get_or_new_user_skill_storage
 
                 s1 = get_or_new_user_skill_storage("alice", app_config=config)
                 s2 = get_or_new_user_skill_storage("alice", app_config=config)
                 assert s1 is s2
 
     def test_returns_different_instance_for_different_user(self, base_dir: Path, skills_root, config):
-        with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
-            with patch("deerflow.config.paths._paths", None):
-                from deerflow.skills.storage import get_or_new_user_skill_storage
+        with patch("sinopharm.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
+            with patch("sinopharm.config.paths._paths", None):
+                from sinopharm.skills.storage import get_or_new_user_skill_storage
 
                 s1 = get_or_new_user_skill_storage("alice", app_config=config)
                 s2 = get_or_new_user_skill_storage("bob", app_config=config)
                 assert s1 is not s2
 
     def test_reset_clears_specific_user(self, base_dir: Path, skills_root, config):
-        with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
-            with patch("deerflow.config.paths._paths", None):
-                from deerflow.skills.storage import get_or_new_user_skill_storage
+        with patch("sinopharm.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
+            with patch("sinopharm.config.paths._paths", None):
+                from sinopharm.skills.storage import get_or_new_user_skill_storage
 
                 s_alice = get_or_new_user_skill_storage("alice", app_config=config)
                 s_bob = get_or_new_user_skill_storage("bob", app_config=config)
@@ -505,9 +505,9 @@ class TestSkillToggleIsolation:
     def test_alice_disable_does_not_affect_bob(self, base_dir: Path, skills_root, config):
         from types import SimpleNamespace
 
-        from deerflow.agents.lead_agent.prompt import clear_skills_system_prompt_cache, get_skills_prompt_section
-        from deerflow.sandbox.tools import _is_disabled_skill_path
-        from deerflow.skills.storage import get_or_new_user_skill_storage
+        from sinopharm.agents.lead_agent.prompt import clear_skills_system_prompt_cache, get_skills_prompt_section
+        from sinopharm.sandbox.tools import _is_disabled_skill_path
+        from sinopharm.skills.storage import get_or_new_user_skill_storage
 
         # 富人配置包括 skill_evolution (由
         # get_skills_prompt_section 要求),同时保留测试技能根。
@@ -516,9 +516,9 @@ class TestSkillToggleIsolation:
             skill_evolution=SimpleNamespace(enabled=False),
         )
 
-        with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
-            with patch("deerflow.config.paths._paths", None):
-                with patch("deerflow.config.get_app_config", return_value=rich_config):
+        with patch("sinopharm.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
+            with patch("sinopharm.config.paths._paths", None):
+                with patch("sinopharm.config.get_app_config", return_value=rich_config):
                     # 使用工厂从而存储进入缓存——既 _is_disabled_skill_path又 get_skills_prompt_section 都给工厂内部调用。
                     storage_alice = get_or_new_user_skill_storage("alice", app_config=rich_config)
                     storage_bob = get_or_new_user_skill_storage("bob", app_config=rich_config)
@@ -609,21 +609,21 @@ class TestSkillStateFailClosed:
     """
 
     def test_returns_true_when_state_lookup_raises(self) -> None:
-        from deerflow.sandbox.tools import _is_disabled_skill_path
+        from sinopharm.sandbox.tools import _is_disabled_skill_path
 
         def _boom(_skill_name: str) -> bool:
             raise OSError("storage unavailable")
 
-        with patch("deerflow.skills.storage.user_scoped_skill_storage.UserScopedSkillStorage.get_skill_enabled_state", side_effect=_boom):
+        with patch("sinopharm.skills.storage.user_scoped_skill_storage.UserScopedSkillStorage.get_skill_enabled_state", side_effect=_boom):
             assert _is_disabled_skill_path("/mnt/skills/custom/report-gen/SKILL.md", user_id="default") is True
 
     def test_returns_true_when_public_extensions_config_raises(self) -> None:
-        from deerflow.sandbox.tools import _is_disabled_skill_path
+        from sinopharm.sandbox.tools import _is_disabled_skill_path
 
         def _boom() -> bool:
             raise OSError("extensions_config.json unreadable")
 
-        with patch("deerflow.config.extensions_config.ExtensionsConfig.from_file", side_effect=_boom):
+        with patch("sinopharm.config.extensions_config.ExtensionsConfig.from_file", side_effect=_boom):
             assert _is_disabled_skill_path("/mnt/skills/public/bootstrap/SKILL.md", user_id="default") is True
 
 
@@ -639,9 +639,9 @@ class TestSkillLoadingRespectsGlobalDisable:
     def test_global_disable_wins_when_per_user_state_missing(self, tmp_path: Path) -> None:
         from types import SimpleNamespace
 
-        from deerflow.config.paths import Paths
-        from deerflow.skills.storage import get_or_new_user_skill_storage
-        from deerflow.skills.types import SkillCategory
+        from sinopharm.config.paths import Paths
+        from sinopharm.skills.storage import get_or_new_user_skill_storage
+        from sinopharm.skills.types import SkillCategory
 
         base = tmp_path
         skills_root = base / "skills"
@@ -654,23 +654,23 @@ class TestSkillLoadingRespectsGlobalDisable:
         )
 
         # 用户状态为空(对于"共享技能",没有用户的覆盖).
-        with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=base)):
-            with patch("deerflow.config.paths._paths", None):
+        with patch("sinopharm.config.paths.get_paths", return_value=Paths(base_dir=base)):
+            with patch("sinopharm.config.paths._paths", None):
                 cfg = SimpleNamespace(
                     skills=SimpleNamespace(
                         get_skills_path=lambda: skills_root,
                         container_path="/mnt/skills",
-                        use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage",
+                        use="sinopharm.skills.storage.local_skill_storage:LocalSkillStorage",
                     ),
                 )
-                with patch("deerflow.config.get_app_config", return_value=cfg):
+                with patch("sinopharm.config.get_app_config", return_value=cfg):
                     # 全球 extensions_config 报告共有技能为禁用。
                     ext_cfg = SimpleNamespace(
                         skills={"shared-skill": SimpleNamespace(enabled=False)},
                         is_skill_enabled=lambda name, _cat: not (name == "shared-skill"),
                     )
                     # 用户扫描后加载磁盘状态会重新读取，所以另一个后台任务的全球禁用功能不会被 stale 缓存所隐藏。
-                    with patch("deerflow.config.extensions_config.ExtensionsConfig.from_file", return_value=ext_cfg):
+                    with patch("sinopharm.config.extensions_config.ExtensionsConfig.from_file", return_value=ext_cfg):
                         storage = get_or_new_user_skill_storage("alice", app_config=cfg)
                         loaded = storage.load_skills(enabled_only=False)
                         shared = [s for s in loaded if s.name == "shared-skill" and s.category == SkillCategory.LEGACY]
@@ -688,7 +688,7 @@ class TestEnabledSkillsByConfigCacheBounded:
     def test_evicts_least_recently_used_above_maxsize(self, monkeypatch) -> None:
         from collections import OrderedDict
 
-        from deerflow.agents.lead_agent import prompt as prompt_module
+        from sinopharm.agents.lead_agent import prompt as prompt_module
 
         # 缩出盖子，测试就快了
         monkeypatch.setattr(prompt_module, "_ENABLED_SKILLS_BY_CONFIG_CACHE_MAXSIZE", 4)
@@ -769,7 +769,7 @@ def _storage_config(skills_root: Path, *, scan_enabled: bool) -> SimpleNamespace
         skills=SimpleNamespace(
             get_skills_path=lambda: skills_root,
             container_path="/mnt/skills",
-            use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage",
+            use="sinopharm.skills.storage.local_skill_storage:LocalSkillStorage",
         ),
         skill_scan=SimpleNamespace(enabled=scan_enabled),
     )
@@ -805,7 +805,7 @@ class TestInstallScanConfigParity:
     inherits already reads — not from the process-global ``get_app_config()``.
 
     The divergence is reachable whenever the storage outlives a config edit:
-    ``DeerFlowClient`` snapshots ``get_app_config()`` at construction, and the
+    ``SinopharmClient`` snapshots ``get_app_config()`` at construction, and the
     Gateway hands its per-request ``get_config()`` to
     ``get_or_new_user_skill_storage``, while ``get_app_config`` hot-reloads a
     later edit of ``config.yaml``. Resolving the content scan from the process
@@ -820,19 +820,19 @@ class TestInstallScanConfigParity:
         async def _allow(*args, **kwargs):
             return ScanResult(decision="allow", reason="ok")
 
-        monkeypatch.setattr("deerflow.skills.installer.scan_skill_content", _allow)
+        monkeypatch.setattr("sinopharm.skills.installer.scan_skill_content", _allow)
 
     def _local_storage(self, skills_root: Path, config: SimpleNamespace) -> LocalSkillStorage:
         return LocalSkillStorage(host_path=str(skills_root), app_config=config)
 
     def _user_storage(self, base: Path, skills_root: Path, config: SimpleNamespace) -> UserScopedSkillStorage:
-        with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=base)):
-            with patch("deerflow.config.paths._paths", None):
+        with patch("sinopharm.config.paths.get_paths", return_value=Paths(base_dir=base)):
+            with patch("sinopharm.config.paths._paths", None):
                 return UserScopedSkillStorage("test-user", host_path=str(skills_root), app_config=config)
 
     def test_content_scan_honours_the_storages_own_config(self, tmp_path: Path, monkeypatch) -> None:
         """Storage config ON, process global OFF: the archive must still be blocked."""
-        monkeypatch.setattr("deerflow.config.get_app_config", lambda: SimpleNamespace(skill_scan=SimpleNamespace(enabled=False)))
+        monkeypatch.setattr("sinopharm.config.get_app_config", lambda: SimpleNamespace(skill_scan=SimpleNamespace(enabled=False)))
 
         skills_root = _skills_root(tmp_path)
         archive = _malicious_archive(tmp_path)
@@ -848,7 +848,7 @@ class TestInstallScanConfigParity:
         operator who disables ``skill_scan`` in the config the storage was
         handed gets no scan, regardless of what the hot-reloaded global says.
         """
-        monkeypatch.setattr("deerflow.config.get_app_config", lambda: SimpleNamespace(skill_scan=SimpleNamespace(enabled=True)))
+        monkeypatch.setattr("sinopharm.config.get_app_config", lambda: SimpleNamespace(skill_scan=SimpleNamespace(enabled=True)))
 
         skills_root = _skills_root(tmp_path)
         archive = _malicious_archive(tmp_path)
@@ -871,7 +871,7 @@ class TestInstallScanConfigParity:
             seen.append(kwargs.get("app_config"))
             return ScanResult(decision="allow", reason="ok")
 
-        monkeypatch.setattr("deerflow.skills.installer.scan_skill_content", _record)
+        monkeypatch.setattr("sinopharm.skills.installer.scan_skill_content", _record)
 
         skills_root = _skills_root(tmp_path)
         archive = _archive(tmp_path)
@@ -888,12 +888,12 @@ class TestInstallScanConfigParity:
 def test_prompt_skill_catalog_preserves_user_scope_with_optional_config(base_dir, skills_root, config, monkeypatch, explicit_config):
     from collections import OrderedDict
 
-    from deerflow.agents.lead_agent import prompt
-    from deerflow.skills.mutations.guard import owner_is_managed
+    from sinopharm.agents.lead_agent import prompt
+    from sinopharm.skills.mutations.guard import owner_is_managed
 
     paths = Paths(base_dir=base_dir)
-    monkeypatch.setattr("deerflow.config.paths._paths", paths)
-    monkeypatch.setattr("deerflow.config.get_app_config", lambda: config)
+    monkeypatch.setattr("sinopharm.config.paths._paths", paths)
+    monkeypatch.setattr("sinopharm.config.get_app_config", lambda: config)
     monkeypatch.setattr(prompt, "_enabled_skills_by_config_cache", OrderedDict())
     for root, name in [(skills_root / "public", "shared"), (paths.user_custom_skills_dir("alice"), "alice-only"), (paths.user_custom_skills_dir("bob"), "bob-only")]:
         folder = root / name
@@ -909,7 +909,7 @@ def test_prompt_skill_catalog_preserves_user_scope_with_optional_config(base_dir
 
 
 def test_prompt_without_config_or_user_keeps_nonblocking_global_cache(monkeypatch):
-    from deerflow.agents.lead_agent import prompt
+    from sinopharm.agents.lead_agent import prompt
 
     cached = [SimpleNamespace(name="cached")]
     monkeypatch.setattr(prompt, "_enabled_skills_cache", cached)

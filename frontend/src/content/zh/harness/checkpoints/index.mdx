@@ -75,7 +75,7 @@ SinopharmClaw 的每次运行都会在每一步之后把线程状态写成检查
 | 保留 / 裁剪（retention / prune） | 删除检查点行。增量模式下，重建所依赖的 writes 行必须保留。                                                                                  |
 | 缓存（cache）                 | 增量模式专用的历史缓存，缓存已物化的通道历史。                                                                                                 |
 | 冻结（frozen）                | 在第一次构建图之前每个进程解析一次；之后出现不同取值就是错误，改动需要重启。                                                                   |
-| 网关 / 内嵌（Gateway / embedded） | 异步的 Gateway 路径，对比同步的 TUI 或进程内 `DeerFlowClient` 路径。                                                                       |
+| 网关 / 内嵌（Gateway / embedded） | 异步的 Gateway 路径，对比同步的 TUI 或进程内 `SinopharmClient` 路径。                                                                       |
 
 <Cards num={3}>
   <Cards.Card title="快速上手" href="/docs/harness/checkpoints/quick-start" />

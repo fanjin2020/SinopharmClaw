@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from deerflow.agents.human_input import read_human_input_response
+from sinopharm.agents.human_input import read_human_input_response
 
 
 def _extract_text_content(content: Any) -> str:

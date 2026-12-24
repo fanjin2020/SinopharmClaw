@@ -11,15 +11,15 @@ from app.gateway.applications import disclosure
 from app.gateway.auth_disabled import is_explicit_production_environment
 from app.gateway.data_sources import database
 from app.gateway.organization.controls import audit
-from deerflow.config.app_config import peek_loaded_app_config
-from deerflow.persistence.applications import app_sources, applications, member_apps
-from deerflow.persistence.engine import get_engine
-from deerflow.persistence.governance import fields, policies, results
-from deerflow.persistence.organization.access import department_ids
-from deerflow.persistence.organization.business import business_roles, employee_accounts
-from deerflow.persistence.organization.employment import employment_ok
-from deerflow.persistence.organization.role_scope import assigned_roles, role_resources
-from deerflow.persistence.user.model import UserRow
+from sinopharm.config.app_config import peek_loaded_app_config
+from sinopharm.persistence.applications import app_sources, applications, member_apps
+from sinopharm.persistence.engine import get_engine
+from sinopharm.persistence.governance import fields, policies, results
+from sinopharm.persistence.organization.access import department_ids
+from sinopharm.persistence.organization.business import business_roles, employee_accounts
+from sinopharm.persistence.organization.employment import employment_ok
+from sinopharm.persistence.organization.role_scope import assigned_roles, role_resources
+from sinopharm.persistence.user.model import UserRow
 
 
 def digest(value):
@@ -41,7 +41,7 @@ async def current(db, uid, aid, *, linked=True):
     published = {key: digest([enabled, {k: v for k, v in (pub or {}).items() if k != "scanned_at"}]) for key, enabled, pub in await db.execute(sa.select(sources.id, sources.enabled, sources.published).where(sources.app_id == aid))}
     # 只展开一层已发布联合指标。输入限定为来源基础或复合指标，禁止应用之间循环借权。
     if linked:
-        from deerflow.persistence.intelligence import joint_rules
+        from sinopharm.persistence.intelligence import joint_rules
 
         ids = {r[0] for r in roles}
         targets = set()
@@ -103,7 +103,7 @@ async def uses_protected_source(db, aid, recorded, configured, releases=()):
         return True
     if not releases:
         return False
-    from deerflow.persistence.intelligence import joint_rules
+    from sinopharm.persistence.intelligence import joint_rules
 
     joints = joint_rules.c
     published = list(await db.scalars(sa.select(joints.published).where(joints.app_id == aid, joints.id.in_(releases))))

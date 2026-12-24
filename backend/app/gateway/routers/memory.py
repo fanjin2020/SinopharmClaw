@@ -9,11 +9,11 @@ from pydantic import BaseModel, Field, field_validator
 from app.gateway.authz import require_permission
 from app.gateway.internal_auth import get_trusted_internal_owner_user_id
 from app.gateway.persistent_writes import run_drained_write
-from deerflow.agents.memory import MemoryConflictError, MemoryCorruptionError, MemoryManager, get_memory_manager
-from deerflow.config.agents_config import AGENT_NAME_PATTERN
-from deerflow.config.memory_config import get_memory_config
-from deerflow.config.paths import make_safe_user_id
-from deerflow.runtime.user_context import get_effective_user_id
+from sinopharm.agents.memory import MemoryConflictError, MemoryCorruptionError, MemoryManager, get_memory_manager
+from sinopharm.config.agents_config import AGENT_NAME_PATTERN
+from sinopharm.config.memory_config import get_memory_config
+from sinopharm.config.paths import make_safe_user_id
+from sinopharm.runtime.user_context import get_effective_user_id
 
 router = APIRouter(prefix="/api", tags=["memory"])
 

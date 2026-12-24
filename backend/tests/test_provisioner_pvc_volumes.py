@@ -38,8 +38,8 @@ def test_pod_reuses_one_userdata_claim_for_all_subpaths(provisioner_module, brok
     provisioner_module.USERDATA_VOLUME_NAME = volume_name
     provisioner_module.USERDATA_PVC_NAME = "userdata-pvc"
     provisioner_module.SKILLS_PVC_NAME = "skills-pvc"
-    provisioner_module.DEER_FLOW_HOST_BASE_DIR = "/state"
-    provisioner_module.LARK_CLI_BROKER_IMAGE = "deer-flow/lark-cli-broker:test"
+    provisioner_module.SINOPHARM_HOST_BASE_DIR = "/state"
+    provisioner_module.LARK_CLI_BROKER_IMAGE = "sinopharm/lark-cli-broker:test"
     extra_mounts = [
         *_thread_skill_mounts(provisioner_module),
         *TestLarkCliBrokerSidecar._credential_mounts(provisioner_module),
@@ -100,8 +100,8 @@ def test_hostpath_pod_keeps_broker_credential_volumes(provisioner_module):
     """HostPath broker credentials remain declared and isolated from sandbox."""
     provisioner_module.USERDATA_PVC_NAME = ""
     provisioner_module.SKILLS_PVC_NAME = ""
-    provisioner_module.DEER_FLOW_HOST_BASE_DIR = "/state"
-    provisioner_module.LARK_CLI_BROKER_IMAGE = "deer-flow/lark-cli-broker:test"
+    provisioner_module.SINOPHARM_HOST_BASE_DIR = "/state"
+    provisioner_module.LARK_CLI_BROKER_IMAGE = "sinopharm/lark-cli-broker:test"
     credentials = TestLarkCliBrokerSidecar._credential_mounts(provisioner_module)
     pod = provisioner_module._build_pod(
         "sandbox-1",
@@ -247,7 +247,7 @@ class TestBuildVolumes:
         """Controlled extra mounts should become extra hostPath volumes by default."""
         provisioner_module.SKILLS_PVC_NAME = ""
         provisioner_module.USERDATA_PVC_NAME = ""
-        provisioner_module.DEER_FLOW_HOST_BASE_DIR = "/state"
+        provisioner_module.SINOPHARM_HOST_BASE_DIR = "/state"
         extra_mounts = [
             provisioner_module.ExtraMount(
                 host_path="/state/users/alice/integrations/lark-cli/config",
@@ -266,10 +266,10 @@ class TestBuildVolumes:
         assert extra_vol.host_path.type == "DirectoryOrCreate"
 
     def test_extra_mount_uses_userdata_pvc_when_configured(self, provisioner_module):
-        """PVC mode should use the same DeerFlow data PVC for runtime config mounts."""
+        """PVC mode should use the same Sinopharm data PVC for runtime config mounts."""
         provisioner_module.SKILLS_PVC_NAME = ""
         provisioner_module.USERDATA_PVC_NAME = "userdata-pvc"
-        provisioner_module.DEER_FLOW_HOST_BASE_DIR = "/state"
+        provisioner_module.SINOPHARM_HOST_BASE_DIR = "/state"
         extra_mounts = [
             provisioner_module.ExtraMount(
                 host_path="/state/users/alice/integrations/lark-cli/config",
@@ -287,9 +287,9 @@ class TestBuildVolumes:
         assert userdata_vol.host_path is None
         assert not any(volume.name.startswith("extra-") for volume in volumes)
 
-    def test_extra_mount_rejects_paths_outside_deerflow_state(self, provisioner_module):
+    def test_extra_mount_rejects_paths_outside_sinopharm_state(self, provisioner_module):
         """Provisioner must not accept arbitrary hostPath mounts from clients."""
-        provisioner_module.DEER_FLOW_HOST_BASE_DIR = "/state"
+        provisioner_module.SINOPHARM_HOST_BASE_DIR = "/state"
         extra_mounts = [
             provisioner_module.ExtraMount(
                 host_path="/etc",
@@ -309,7 +309,7 @@ class TestBuildVolumes:
     ):
         provisioner_module.SKILLS_PVC_NAME = ""
         provisioner_module.USERDATA_PVC_NAME = ""
-        provisioner_module.DEER_FLOW_HOST_BASE_DIR = "/state"
+        provisioner_module.SINOPHARM_HOST_BASE_DIR = "/state"
 
         volumes = provisioner_module._build_volumes(
             "thread-1",
@@ -327,7 +327,7 @@ class TestBuildVolumes:
     ):
         provisioner_module.SKILLS_PVC_NAME = ""
         provisioner_module.USERDATA_PVC_NAME = ""
-        provisioner_module.DEER_FLOW_HOST_BASE_DIR = "/state"
+        provisioner_module.SINOPHARM_HOST_BASE_DIR = "/state"
         skills_root = "/custom-skills"
 
         volumes = provisioner_module._build_volumes(
@@ -356,7 +356,7 @@ class TestBuildVolumes:
     ):
         provisioner_module.SKILLS_PVC_NAME = "skills-pvc"
         provisioner_module.USERDATA_PVC_NAME = "userdata-pvc"
-        provisioner_module.DEER_FLOW_HOST_BASE_DIR = "/state"
+        provisioner_module.SINOPHARM_HOST_BASE_DIR = "/state"
 
         volumes = provisioner_module._build_volumes(
             "thread-1",
@@ -486,7 +486,7 @@ class TestBuildVolumeMounts:
         """Controlled extra mounts should be mounted at their requested container path."""
         provisioner_module.SKILLS_PVC_NAME = ""
         provisioner_module.USERDATA_PVC_NAME = ""
-        provisioner_module.DEER_FLOW_HOST_BASE_DIR = "/state"
+        provisioner_module.SINOPHARM_HOST_BASE_DIR = "/state"
         extra_mounts = [
             provisioner_module.ExtraMount(
                 host_path="/state/users/alice/integrations/lark-cli/config",
@@ -504,10 +504,10 @@ class TestBuildVolumeMounts:
         assert extra_mount.sub_path is None
 
     def test_extra_mount_uses_pvc_subpath(self, provisioner_module):
-        """PVC extra mounts should point at the same user-scoped DeerFlow path."""
+        """PVC extra mounts should point at the same user-scoped Sinopharm path."""
         provisioner_module.SKILLS_PVC_NAME = ""
         provisioner_module.USERDATA_PVC_NAME = "userdata-pvc"
-        provisioner_module.DEER_FLOW_HOST_BASE_DIR = "/state"
+        provisioner_module.SINOPHARM_HOST_BASE_DIR = "/state"
         extra_mounts = [
             provisioner_module.ExtraMount(
                 host_path="/state/users/alice/integrations/lark-cli/config",
@@ -524,7 +524,7 @@ class TestBuildVolumeMounts:
 
     def test_extra_mount_rejects_unknown_container_path(self, provisioner_module):
         """Only first-party managed mount paths are accepted."""
-        provisioner_module.DEER_FLOW_HOST_BASE_DIR = "/state"
+        provisioner_module.SINOPHARM_HOST_BASE_DIR = "/state"
         extra_mounts = [
             provisioner_module.ExtraMount(
                 host_path="/state/users/alice/integrations/lark-cli/config",
@@ -544,7 +544,7 @@ class TestBuildVolumeMounts:
     ):
         provisioner_module.SKILLS_PVC_NAME = ""
         provisioner_module.USERDATA_PVC_NAME = ""
-        provisioner_module.DEER_FLOW_HOST_BASE_DIR = "/state"
+        provisioner_module.SINOPHARM_HOST_BASE_DIR = "/state"
 
         mounts = provisioner_module._build_volume_mounts(
             "thread-1",
@@ -568,7 +568,7 @@ class TestBuildVolumeMounts:
     ):
         provisioner_module.SKILLS_PVC_NAME = "skills-pvc"
         provisioner_module.USERDATA_PVC_NAME = "userdata-pvc"
-        provisioner_module.DEER_FLOW_HOST_BASE_DIR = "/state"
+        provisioner_module.SINOPHARM_HOST_BASE_DIR = "/state"
 
         mounts = provisioner_module._build_volume_mounts(
             "thread-1",
@@ -589,7 +589,7 @@ class TestBuildVolumeMounts:
     ):
         provisioner_module.SKILLS_PVC_NAME = "skills-pvc" if use_userdata_pvc else ""
         provisioner_module.USERDATA_PVC_NAME = "userdata-pvc" if use_userdata_pvc else ""
-        provisioner_module.DEER_FLOW_HOST_BASE_DIR = "/state"
+        provisioner_module.SINOPHARM_HOST_BASE_DIR = "/state"
         skills_root = "/custom-skills"
 
         mounts = provisioner_module._build_volume_mounts(
@@ -700,7 +700,7 @@ class TestBuildPodVolumes:
         """Provisioner-created pods should include managed integration runtime mounts."""
         provisioner_module.SKILLS_PVC_NAME = ""
         provisioner_module.USERDATA_PVC_NAME = ""
-        provisioner_module.DEER_FLOW_HOST_BASE_DIR = "/state"
+        provisioner_module.SINOPHARM_HOST_BASE_DIR = "/state"
         extra_mounts = [
             provisioner_module.ExtraMount(
                 host_path="/state/users/alice/integrations/lark-cli/config",
@@ -766,7 +766,7 @@ class TestLarkCliInitContainer:
     def test_no_init_container_when_flag_disabled(self, provisioner_module):
         provisioner_module.SKILLS_PVC_NAME = ""
         provisioner_module.USERDATA_PVC_NAME = ""
-        provisioner_module.LARK_CLI_INIT_IMAGE = "deer-flow/lark-cli-init:v1.0.65"
+        provisioner_module.LARK_CLI_INIT_IMAGE = "sinopharm/lark-cli-init:v1.0.65"
         pod = provisioner_module._build_pod(
             "sandbox-1",
             "thread-1",
@@ -777,7 +777,7 @@ class TestLarkCliInitContainer:
     def test_init_container_and_emptydir_when_enabled(self, provisioner_module):
         provisioner_module.SKILLS_PVC_NAME = ""
         provisioner_module.USERDATA_PVC_NAME = ""
-        provisioner_module.LARK_CLI_INIT_IMAGE = "deer-flow/lark-cli-init:v1.0.65"
+        provisioner_module.LARK_CLI_INIT_IMAGE = "sinopharm/lark-cli-init:v1.0.65"
         pod = provisioner_module._build_pod(
             "sandbox-1",
             "thread-1",
@@ -794,7 +794,7 @@ class TestLarkCliInitContainer:
         assert pod.spec.init_containers is not None
         assert len(pod.spec.init_containers) == 1
         init = pod.spec.init_containers[0]
-        assert init.image == "deer-flow/lark-cli-init:v1.0.65"
+        assert init.image == "sinopharm/lark-cli-init:v1.0.65"
         init_mount = init.volume_mounts[0]
         assert init_mount.name == provisioner_module.LARK_CLI_RUNTIME_VOLUME_NAME
         assert init_mount.mount_path == provisioner_module.LARK_CLI_RUNTIME_CONTAINER_PATH
@@ -809,8 +809,8 @@ class TestLarkCliInitContainer:
     def test_runtime_extra_mount_dropped_when_init_container_enabled(self, provisioner_module):
         provisioner_module.SKILLS_PVC_NAME = ""
         provisioner_module.USERDATA_PVC_NAME = ""
-        provisioner_module.DEER_FLOW_HOST_BASE_DIR = "/state"
-        provisioner_module.LARK_CLI_INIT_IMAGE = "deer-flow/lark-cli-init:v1.0.65"
+        provisioner_module.SINOPHARM_HOST_BASE_DIR = "/state"
+        provisioner_module.LARK_CLI_INIT_IMAGE = "sinopharm/lark-cli-init:v1.0.65"
         extra_mounts = [
             provisioner_module.ExtraMount(
                 host_path="/state/users/alice/integrations/lark-cli/config",
@@ -885,7 +885,7 @@ class TestLarkCliBrokerSidecar:
     def test_no_sidecar_when_flag_disabled(self, provisioner_module):
         provisioner_module.SKILLS_PVC_NAME = ""
         provisioner_module.USERDATA_PVC_NAME = ""
-        provisioner_module.LARK_CLI_BROKER_IMAGE = "deer-flow/lark-cli-broker:v1.0.65"
+        provisioner_module.LARK_CLI_BROKER_IMAGE = "sinopharm/lark-cli-broker:v1.0.65"
         pod = provisioner_module._build_pod(
             "sandbox-1",
             "thread-1",
@@ -897,8 +897,8 @@ class TestLarkCliBrokerSidecar:
     def test_broker_sidecar_and_shim_when_enabled(self, provisioner_module):
         provisioner_module.SKILLS_PVC_NAME = ""
         provisioner_module.USERDATA_PVC_NAME = ""
-        provisioner_module.DEER_FLOW_HOST_BASE_DIR = "/state"
-        provisioner_module.LARK_CLI_BROKER_IMAGE = "deer-flow/lark-cli-broker:v1.0.65"
+        provisioner_module.SINOPHARM_HOST_BASE_DIR = "/state"
+        provisioner_module.LARK_CLI_BROKER_IMAGE = "sinopharm/lark-cli-broker:v1.0.65"
         pod = provisioner_module._build_pod(
             "sandbox-1",
             "thread-1",
@@ -912,14 +912,14 @@ class TestLarkCliBrokerSidecar:
         assert len(pod.spec.init_containers) == 1
         init = pod.spec.init_containers[0]
         assert init.name == "lark-cli-shim-init"
-        assert init.image == "deer-flow/lark-cli-broker:v1.0.65"
+        assert init.image == "sinopharm/lark-cli-broker:v1.0.65"
         assert init.args == ["install-shim", provisioner_module.LARK_CLI_RUNTIME_CONTAINER_PATH]
 
         # 经纪侧车服务与沙箱集装箱并列。
         sidecars = [c for c in pod.spec.containers if c.name == "lark-cli-broker"]
         assert len(sidecars) == 1
         sidecar = sidecars[0]
-        assert sidecar.image == "deer-flow/lark-cli-broker:v1.0.65"
+        assert sidecar.image == "sinopharm/lark-cli-broker:v1.0.65"
         assert sidecar.args == ["serve"]
         # 凭据型机车仅装入侧车服务型机车。
         sidecar_mount_order = [m.mount_path for m in sidecar.volume_mounts]
@@ -948,8 +948,8 @@ class TestLarkCliBrokerSidecar:
     ):
         provisioner_module.SKILLS_PVC_NAME = ""
         provisioner_module.USERDATA_PVC_NAME = ""
-        provisioner_module.DEER_FLOW_HOST_BASE_DIR = "/state"
-        provisioner_module.LARK_CLI_BROKER_IMAGE = "deer-flow/lark-cli-broker:v1.0.65"
+        provisioner_module.SINOPHARM_HOST_BASE_DIR = "/state"
+        provisioner_module.LARK_CLI_BROKER_IMAGE = "sinopharm/lark-cli-broker:v1.0.65"
         skills_root = "/custom-skills"
 
         pod = provisioner_module._build_pod(
@@ -981,9 +981,9 @@ class TestLarkCliBrokerSidecar:
         """Both images set + both flags on → broker wins (shim init, sidecar)."""
         provisioner_module.SKILLS_PVC_NAME = ""
         provisioner_module.USERDATA_PVC_NAME = ""
-        provisioner_module.DEER_FLOW_HOST_BASE_DIR = "/state"
-        provisioner_module.LARK_CLI_INIT_IMAGE = "deer-flow/lark-cli-init:v1.0.65"
-        provisioner_module.LARK_CLI_BROKER_IMAGE = "deer-flow/lark-cli-broker:v1.0.65"
+        provisioner_module.SINOPHARM_HOST_BASE_DIR = "/state"
+        provisioner_module.LARK_CLI_INIT_IMAGE = "sinopharm/lark-cli-init:v1.0.65"
+        provisioner_module.LARK_CLI_BROKER_IMAGE = "sinopharm/lark-cli-broker:v1.0.65"
         pod = provisioner_module._build_pod(
             "sandbox-1",
             "thread-1",
@@ -1001,8 +1001,8 @@ class TestLarkCliBrokerSidecar:
         subcommands (issue #4338 hardening)."""
         provisioner_module.SKILLS_PVC_NAME = ""
         provisioner_module.USERDATA_PVC_NAME = ""
-        provisioner_module.DEER_FLOW_HOST_BASE_DIR = "/state"
-        provisioner_module.LARK_CLI_BROKER_IMAGE = "deer-flow/lark-cli-broker:v1.0.65"
+        provisioner_module.SINOPHARM_HOST_BASE_DIR = "/state"
+        provisioner_module.LARK_CLI_BROKER_IMAGE = "sinopharm/lark-cli-broker:v1.0.65"
         provisioner_module.LARK_CLI_BROKER_DENY_SUBCOMMANDS = "config show, auth token"
         try:
             pod = provisioner_module._build_pod(
@@ -1022,8 +1022,8 @@ class TestLarkCliBrokerSidecar:
         """Empty denylist ⇒ no env var (nothing blocked, no behavior change)."""
         provisioner_module.SKILLS_PVC_NAME = ""
         provisioner_module.USERDATA_PVC_NAME = ""
-        provisioner_module.DEER_FLOW_HOST_BASE_DIR = "/state"
-        provisioner_module.LARK_CLI_BROKER_IMAGE = "deer-flow/lark-cli-broker:v1.0.65"
+        provisioner_module.SINOPHARM_HOST_BASE_DIR = "/state"
+        provisioner_module.LARK_CLI_BROKER_IMAGE = "sinopharm/lark-cli-broker:v1.0.65"
         provisioner_module.LARK_CLI_BROKER_DENY_SUBCOMMANDS = ""
         pod = provisioner_module._build_pod(
             "sandbox-1",

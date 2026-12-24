@@ -55,11 +55,11 @@ extensions:
         max_tool_calls: 5
 ```
 
-Configured middleware is loaded after the built-in middleware and optional loop/token guards. On the lead-agent pipeline, it runs before the terminal-response, model-length, safety, and clarification tail; subagents have no terminal-response or clarification stage, so configured middleware is followed by the model-length guard, the optional safety guard, `DurableContextMiddleware`, optional `SummarizationMiddleware`, then `SubagentDateContextMiddleware` and `SystemMessageCoalescingMiddleware`. Treat these class paths as trusted configuration because loading one executes Python code. Embedded callers can instead use `DeerFlowClient(middlewares=[AuditMiddleware()])`, which builds the full lead-agent chain and places middleware before its terminal-response, model-length, safety, and clarification tail. `create_deerflow_agent(extra_middleware=[AuditMiddleware()])` instead builds a smaller feature-based lead-agent chain; unanchored extras are placed immediately before `ClarificationMiddleware` (anchored extras follow their `@Next`/`@Prev` placement). Neither API forwards middleware to subagents.
+Configured middleware is loaded after the built-in middleware and optional loop/token guards. On the lead-agent pipeline, it runs before the terminal-response, model-length, safety, and clarification tail; subagents have no terminal-response or clarification stage, so configured middleware is followed by the model-length guard, the optional safety guard, `DurableContextMiddleware`, optional `SummarizationMiddleware`, then `SubagentDateContextMiddleware` and `SystemMessageCoalescingMiddleware`. Treat these class paths as trusted configuration because loading one executes Python code. Embedded callers can instead use `SinopharmClient(middlewares=[AuditMiddleware()])`, which builds the full lead-agent chain and places middleware before its terminal-response, model-length, safety, and clarification tail. `create_sinopharm_agent(extra_middleware=[AuditMiddleware()])` instead builds a smaller feature-based lead-agent chain; unanchored extras are placed immediately before `ClarificationMiddleware` (anchored extras follow their `@Next`/`@Prev` placement). Neither API forwards middleware to subagents.
 
 Choose the registration path by ownership and placement. The fixed-slot (not deprecated) `extensions.middlewares` list is accepted in `config.yaml` and `extensions_config.json` (`config.yaml` wins) and applies to both lead and subagent pipelines. Packaged extensions registered through the top-level `plugins:` list contribute middleware at semantic extension points. Contributor code that needs committed, programmatic lead-only wiring can use `build_middlewares(..., custom_middlewares=[AuditMiddleware()])`.
 
-For `create_deerflow_agent`, an `@Next` or `@Prev` anchor must name a middleware that this smaller chain actually contains; anchors from the full middleware list otherwise fail to resolve.
+For `create_sinopharm_agent`, an `@Next` or `@Prev` anchor must name a middleware that this smaller chain actually contains; anchors from the full middleware list otherwise fail to resolve.
 
 ## Custom tools
 
@@ -90,8 +90,8 @@ def my_custom_tool(query: str) -> str:
 The sandbox can be replaced by implementing the `SandboxProvider` interface:
 
 ```python
-from deerflow.sandbox.sandbox_provider import SandboxProvider
-from deerflow.sandbox.sandbox import Sandbox
+from sinopharm.sandbox.sandbox_provider import SandboxProvider
+from sinopharm.sandbox.sandbox import Sandbox
 
 class MyCustomSandboxProvider(SandboxProvider):
     def acquire(self, thread_id: str | None = None) -> str:
@@ -121,7 +121,7 @@ Replace the file-based memory with any persistent store by implementing `MemoryS
 ```python
 from typing import Any
 
-from deerflow.agents.memory.backends.deermem.deermem.core.storage import MemoryStorage
+from sinopharm.agents.memory.backends.deermem.deermem.core.storage import MemoryStorage
 
 
 class RedisMemoryStorage(MemoryStorage):
@@ -182,7 +182,7 @@ checkpointer:
   connection_string: ./my-checkpoints.db
 ```
 
-For custom backends, implement the LangGraph `BaseCheckpointSaver` interface and configure it programmatically when initializing the `DeerFlowClient`.
+For custom backends, implement the LangGraph `BaseCheckpointSaver` interface and configure it programmatically when initializing the `SinopharmClient`.
 
 ## Guardrails
 
@@ -192,7 +192,7 @@ Add pre-execution authorization for tool calls through the `guardrails:` config:
 guardrails:
   enabled: true
   provider:
-    use: deerflow.guardrails.builtin:AllowlistProvider
+    use: sinopharm.guardrails.builtin:AllowlistProvider
     config:
       denied_tools: ["bash", "write_file"]
 ```

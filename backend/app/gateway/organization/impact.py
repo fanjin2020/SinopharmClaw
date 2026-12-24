@@ -3,11 +3,11 @@
 import sqlalchemy as sa
 from fastapi import HTTPException
 
-from deerflow.persistence.organization.access import grant_active
-from deerflow.persistence.organization.access import organization_user_grants as grants
-from deerflow.persistence.organization.business import employee_accounts as bindings
-from deerflow.persistence.organization.model import OrganizationUnitRow as Unit
-from deerflow.persistence.organization.personnel import personnel_records as people
+from sinopharm.persistence.organization.access import grant_active
+from sinopharm.persistence.organization.access import organization_user_grants as grants
+from sinopharm.persistence.organization.business import employee_accounts as bindings
+from sinopharm.persistence.organization.model import OrganizationUnitRow as Unit
+from sinopharm.persistence.organization.personnel import personnel_records as people
 
 
 async def preview(db, uid, parent, active):

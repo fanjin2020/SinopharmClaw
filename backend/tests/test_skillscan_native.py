@@ -10,10 +10,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from deerflow.skills.package_files import EXEC_SNIFF_BYTES, is_executable_binary_prefix
-from deerflow.skills.security_scanner import scan_skill_content
-from deerflow.skills.skillscan import StaticScanBlockedError, enforce_static_scan, scan_archive_preflight, scan_skill_dir
-from deerflow.skills.skillscan.orchestrator import _PYTHON_CLIENT_SPECS, MAX_FILE_BYTES
+from sinopharm.skills.package_files import EXEC_SNIFF_BYTES, is_executable_binary_prefix
+from sinopharm.skills.security_scanner import scan_skill_content
+from sinopharm.skills.skillscan import StaticScanBlockedError, enforce_static_scan, scan_archive_preflight, scan_skill_dir
+from sinopharm.skills.skillscan.orchestrator import _PYTHON_CLIENT_SPECS, MAX_FILE_BYTES
 
 _FINDING_FIELDS = {"rule_id", "severity", "file", "line", "message", "remediation", "evidence"}
 _CLIENT_SINK_METHODS = frozenset().union(*(spec.methods for spec in _PYTHON_CLIENT_SPECS.values()))
@@ -207,7 +207,7 @@ def test_client_analysis_recursion_recovery_keeps_findings_collected(tmp_path: P
         raise RecursionError("simulated adversarially deep AST")
 
     monkeypatch.setattr(
-        "deerflow.skills.skillscan.orchestrator._find_client_handle_sink",
+        "sinopharm.skills.skillscan.orchestrator._find_client_handle_sink",
         _raise_recursion_error,
     )
 
@@ -231,7 +231,7 @@ def test_python_client_analysis_stops_after_the_first_sink(tmp_path: Path, monke
     """
     import ast as ast_module
 
-    from deerflow.skills.skillscan import orchestrator as scan_orchestrator
+    from sinopharm.skills.skillscan import orchestrator as scan_orchestrator
 
     skill_dir = tmp_path / "demo-skill"
     _write_skill(skill_dir)
@@ -260,7 +260,7 @@ def test_python_client_analysis_stops_after_the_first_sink(tmp_path: Path, monke
 
 def test_python_client_analysis_budget_preserves_prior_findings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
     """Exhausting the deterministic client budget under-reports only that best-effort signal."""
-    monkeypatch.setattr("deerflow.skills.skillscan.orchestrator._PYTHON_CLIENT_ANALYSIS_BUDGET", 20)
+    monkeypatch.setattr("sinopharm.skills.skillscan.orchestrator._PYTHON_CLIENT_ANALYSIS_BUDGET", 20)
     skill_dir = tmp_path / "demo-skill"
     _write_skill(skill_dir)
     scripts_dir = skill_dir / "scripts"
@@ -841,7 +841,7 @@ def test_python_reverse_shell_real_call_sites_block(tmp_path: Path) -> None:
 
 
 def test_archive_member_count_cap_blocks(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from deerflow.skills.skillscan import orchestrator
+    from sinopharm.skills.skillscan import orchestrator
 
     monkeypatch.setattr(orchestrator, "_MAX_ARCHIVE_MEMBERS", 4)
     archive = tmp_path / "demo-skill.skill"
@@ -890,7 +890,7 @@ async def test_llm_scanner_receives_static_findings_context(monkeypatch: pytest.
             return SimpleNamespace(content='{"decision":"allow","reason":"ok"}')
 
     config = SimpleNamespace(skill_evolution=SimpleNamespace(moderation_model_name=None))
-    monkeypatch.setattr("deerflow.skills.security_scanner.create_chat_model", lambda **kwargs: FakeModel())
+    monkeypatch.setattr("sinopharm.skills.security_scanner.create_chat_model", lambda **kwargs: FakeModel())
 
     result = await scan_skill_content(
         "# Demo\n",
@@ -2189,7 +2189,7 @@ def test_shell_curl_without_pipe_finishes_on_repeated_backslash_text(tmp_path: P
         [
             sys.executable,
             "-c",
-            "import sys; from pathlib import Path; from deerflow.skills.skillscan import scan_skill_dir; findings = scan_skill_dir(Path(sys.argv[1]))['findings']; assert not any(f['rule_id'] == 'shell-curl-pipe-shell' for f in findings)",
+            "import sys; from pathlib import Path; from sinopharm.skills.skillscan import scan_skill_dir; findings = scan_skill_dir(Path(sys.argv[1]))['findings']; assert not any(f['rule_id'] == 'shell-curl-pipe-shell' for f in findings)",
             str(skill_dir),
         ],
         capture_output=True,
@@ -2220,7 +2220,7 @@ def test_shell_curl_without_pipe_finishes_on_repeated_backslash_text(tmp_path: P
     ],
 )
 def test_http_host_normalizes_case_and_ipv6(url: str, host: str | None) -> None:
-    from deerflow.skills.skillscan.orchestrator import _http_host
+    from sinopharm.skills.skillscan.orchestrator import _http_host
 
     assert _http_host(url) == host
 

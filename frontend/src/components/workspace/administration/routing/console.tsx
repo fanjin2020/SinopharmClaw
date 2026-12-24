@@ -450,7 +450,7 @@ function BatchPreview({
                           r.base.skill !== r.candidate.skill ||
                           r.base.state !== r.candidate.state);
                       return (
-                        changed ||
+                        Boolean(changed) ||
                         r.base.state === "clarify" ||
                         r.base.state === "ambiguous"
                       );

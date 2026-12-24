@@ -11,8 +11,8 @@ from alembic.script import ScriptDirectory
 from sqlalchemy.ext.asyncio import create_async_engine
 from support.postgres import asyncpg_test_url
 
-from deerflow.persistence import bootstrap
-from deerflow.persistence.postgres_schema import build_asyncpg_connect_args
+from sinopharm.persistence import bootstrap
+from sinopharm.persistence.postgres_schema import build_asyncpg_connect_args
 
 REVISION = "0040_scheduled_group_notice"
 PREVIOUS = "0039_user_disabled"

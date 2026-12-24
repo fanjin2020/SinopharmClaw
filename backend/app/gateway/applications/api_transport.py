@@ -8,7 +8,7 @@ import httpx
 
 from app.data_targets import normalize_host
 from app.gateway.applications.targets import check_target, deployment_allows, resolve_data_addresses
-from deerflow.mcp.personal_network import personal_httpx_client_factory
+from sinopharm.mcp.personal_network import personal_httpx_client_factory
 
 
 class _ApplicationTransport(httpx.AsyncBaseTransport):

@@ -23,11 +23,11 @@ from pydantic import BaseModel
 
 from app.gateway.authz import require_permission
 from app.gateway.deps import get_project_repo, get_thread_store
-from deerflow.config.paths import Paths, get_paths
-from deerflow.runtime.user_context import get_effective_user_id
-from deerflow.uploads.manager import list_files_in_dir, output_artifact_url, upload_artifact_url
-from deerflow.utils.file_io import run_file_io
-from deerflow.utils.time import coerce_iso
+from sinopharm.config.paths import Paths, get_paths
+from sinopharm.runtime.user_context import get_effective_user_id
+from sinopharm.uploads.manager import list_files_in_dir, output_artifact_url, upload_artifact_url
+from sinopharm.utils.file_io import run_file_io
+from sinopharm.utils.time import coerce_iso
 
 logger = logging.getLogger(__name__)
 

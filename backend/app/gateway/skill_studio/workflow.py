@@ -7,7 +7,7 @@ import sqlalchemy as sa
 from fastapi import HTTPException
 
 from app.gateway.organization.result_scope import digest
-from deerflow.persistence.studio import drafts, trials, versions
+from sinopharm.persistence.studio import drafts, trials, versions
 
 from . import assets
 from .access import deny, log, require, session

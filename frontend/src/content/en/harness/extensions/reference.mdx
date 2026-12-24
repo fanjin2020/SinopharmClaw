@@ -1,16 +1,16 @@
 ---
 title: Reference
-description: Every public name in deerflow-extension-api 0.2.4, grouped by topic, with signatures, fields, and defaults. Also covers the compatibility rules and the contract's version history.
+description: Every public name in sinopharm-extension-api 0.2.4, grouped by topic, with signatures, fields, and defaults. Also covers the compatibility rules and the contract's version history.
 ---
 
 import { Callout } from "nextra/components";
 
 # Reference
 
-This page lists every name in `deerflow_extension_api.__all__` for contract version **0.2.4**. Import them from the package root:
+This page lists every name in `sinopharm_extension_api.__all__` for contract version **0.2.4**. Import them from the package root:
 
 ```python
-from deerflow_extension_api import ExtensionRegistry, MiddlewarePlacement, Placement
+from sinopharm_extension_api import ExtensionRegistry, MiddlewarePlacement, Placement
 ```
 
 The package has no dependencies and never imports SinopharmClaw. Types written as `Any` below, such as a middleware or a router, are validated by the host at runtime rather than by the contract.
@@ -27,7 +27,7 @@ The signature of the function named by a `plugins:` record's `use`. The second a
 
 ### `extension(*, api, name=None)`
 
-Decorator that stamps an install function with the contract version it was written against (`__deerflow_api__`) and an optional name (`__deerflow_name__`). Optional; see [Compatibility rules](#compatibility-rules).
+Decorator that stamps an install function with the contract version it was written against (`__sinopharm_api__`) and an optional name (`__sinopharm_name__`). Optional; see [Compatibility rules](#compatibility-rules).
 
 ```python
 @extension(api="0.2.0", name="hello")
@@ -127,7 +127,7 @@ Return the task-scoped store from a LangGraph runtime (`request.runtime` in a wr
 
 ### `EXTENSION_TASK_STORE_KEY`
 
-`"__deerflow_extension_task_store"`. The host-owned runtime-context key behind `task_store_from_runtime()`. Read it only through that helper and never write it.
+`"__sinopharm_extension_task_store"`. The host-owned runtime-context key behind `task_store_from_runtime()`. Read it only through that helper and never write it.
 
 ## Task lifecycle
 
@@ -513,7 +513,7 @@ The host's contract version as a dotted string, `"0.2.4"` for the contract this 
   - from 1.0: the same major, and the host's version is at least the declared one.
 
   A marker that is not a dotted numeric string is refused. An install function without a marker is not checked.
-- **Package metadata** is the primary mechanism: declare `deerflow-extension-api>=0.2,<0.3` so the resolver rejects a mismatched host before anything loads. The marker covers installs that bypass resolution.
+- **Package metadata** is the primary mechanism: declare `sinopharm-extension-api>=0.2,<0.3` so the resolver rejects a mismatched host before anything loads. The marker covers installs that bypass resolution.
 - **Declare frameworks yourself.** The contract depends on nothing. An extension that imports LangChain, LangGraph, or FastAPI declares them.
 
 ## Version history

@@ -25,9 +25,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from deerflow.community.boxlite.box import BoxliteBox
-from deerflow.community.opensandbox.sandbox import OpenSandboxSandbox
-from deerflow.community.tenki.sandbox import TenkiSandbox
+from sinopharm.community.boxlite.box import BoxliteBox
+from sinopharm.community.opensandbox.sandbox import OpenSandboxSandbox
+from sinopharm.community.tenki.sandbox import TenkiSandbox
 
 _ROOT = "/mnt/user-data/workspace"
 
@@ -127,7 +127,7 @@ class _TenkiSandbox:
         self.id = "tenki-remote"
 
 
-# Tenki将 DeerFlow 虚拟前缀重写到其可写出的主目录中，
+# Tenki将 Sinopharm 虚拟前缀重写到其可写出的主目录中，
 # 因此其搜索输出(以及它通过 ``_virtual_path`` 报告
 # 回路)带有主目录形式而不是 ``/mnt/user-data``.
 _TENKI_HOME = "/home/tenki"
@@ -153,7 +153,7 @@ _PROVIDER_FACTORIES = [
 def _search_root(factory) -> str:
     """The sandbox-side root each provider actually searches.
 
-    Tenki rewrites the DeerFlow virtual prefix into its writable home dir, so a
+    Tenki rewrites the Sinopharm virtual prefix into its writable home dir, so a
     search for ``/mnt/user-data/workspace`` reaches ``/home/tenki/workspace``.
     """
     return f"{_TENKI_HOME}/workspace" if factory is _tenki else _ROOT
@@ -163,7 +163,7 @@ def _reported_path(name: str) -> str:
     """The path every provider reports back for ``name``.
 
     Tenki reverses its home-dir rewrite through ``_virtual_path``, and the other
-    two report the DeerFlow path verbatim, so all three answer under the prefix.
+    two report the Sinopharm path verbatim, so all three answer under the prefix.
     """
     return f"{_ROOT}/{name}"
 

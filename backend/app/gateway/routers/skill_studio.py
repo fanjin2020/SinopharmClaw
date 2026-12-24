@@ -10,8 +10,8 @@ from app.gateway.routers.database_sources import require_database_source_admin
 from app.gateway.sensitive_input import SensitiveInputRoute
 from app.gateway.skill_studio import access, assets, authoring, delivery, execution, followup, parallel, release, workflow
 from app.gateway.skill_studio.contracts import Apply, Asset, Blueprint, Decision, Download, Grant, Interview, Preview, Reference, Save, Trial
-from deerflow.persistence.applications import applications, member_apps
-from deerflow.persistence.studio import events
+from sinopharm.persistence.applications import applications, member_apps
+from sinopharm.persistence.studio import events
 
 
 async def private(request: Request, response: Response):

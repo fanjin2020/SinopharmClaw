@@ -19,7 +19,7 @@ from app.gateway.data_sources import database
 from app.gateway.dispatching import engine, network
 from app.gateway.organization.controls import audit, operator
 from app.gateway.organization.result_scope import digest
-from deerflow.persistence.intelligence_router import models, options, samples, traces
+from sinopharm.persistence.intelligence_router import models, options, samples, traces
 
 
 class Policy(Strict):
@@ -109,7 +109,7 @@ def validate_question(q):
 
 def values_for(body, agents):
     validate_question(body.question)
-    from deerflow.tools.dispatch_intent import classify
+    from sinopharm.tools.dispatch_intent import classify
 
     if body.intent in CONTROL_STATES:
         if body.agent_id or body.skill:
@@ -374,7 +374,7 @@ async def train(agents, *, automatic=False):
     key = str(uuid4())
     async with database.require_session_factory().begin() as db:
         if gated:
-            from deerflow.persistence.intelligence_router import dpo_pairs
+            from sinopharm.persistence.intelligence_router import dpo_pairs
 
             if (await policy(db))[2] != revision or weights["gated"]["encoder"] != encoder or await learning.current_snapshot(db, agents) != stamp:
                 raise HTTPException(409, "训练期间策略、样本或编码器发生变化，未保存候选。")
@@ -477,7 +477,7 @@ async def scheduled_training():
     from types import SimpleNamespace
 
     from app.gateway.dispatching.runtime import catalog
-    from deerflow.persistence.user.model import UserRow
+    from sinopharm.persistence.user.model import UserRow
 
     async with database.require_session_factory()() as db:
         cfg, _, _ = await policy(db)
@@ -534,7 +534,7 @@ async def scheduled_guard():
 
     from app.enterprise.router_v3 import rollout
     from app.gateway.dispatching.runtime import catalog
-    from deerflow.persistence.user.model import UserRow
+    from sinopharm.persistence.user.model import UserRow
 
     async with database.require_session_factory()() as db:
         cfg, active, revision = await policy(db)

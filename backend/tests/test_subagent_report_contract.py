@@ -10,19 +10,19 @@ from types import SimpleNamespace
 
 import pytest
 
-from deerflow.agents.lead_agent import prompt as prompt_module
-from deerflow.agents.middlewares.tool_receipt import format_citation, receipt_id
-from deerflow.subagents.report_contract import (
+from sinopharm.agents.lead_agent import prompt as prompt_module
+from sinopharm.agents.middlewares.tool_receipt import format_citation, receipt_id
+from sinopharm.subagents.report_contract import (
     MAX_ACCEPTANCE_CRITERIA,
     MAX_CRITERION_CHARS,
     build_acceptance_criteria_system_note,
     build_report_contract_section,
     render_acceptance_criteria_block,
 )
-from deerflow.tools.builtins.task_tool import task_tool
+from sinopharm.tools.builtins.task_tool import task_tool
 
 # 模块导入， 这样测试可以补齐内部引用的确切符号 task_tool ().
-task_tool_module = importlib.import_module("deerflow.tools.builtins.task_tool")
+task_tool_module = importlib.import_module("sinopharm.tools.builtins.task_tool")
 
 
 class TestReportContractSection:

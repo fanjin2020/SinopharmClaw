@@ -6,7 +6,7 @@ from hashlib import sha256
 
 import sqlalchemy as sa
 
-from deerflow.persistence.intelligence_router import anchors, samples
+from sinopharm.persistence.intelligence_router import anchors, samples
 
 from . import embedder
 from .schemas import Plan, targets, validate
@@ -66,7 +66,7 @@ async def learn(db, trace, reward):
 
 async def lookup(db, agents, text, *, count=True):
     allowed = targets(agents)
-    from deerflow.tools.dispatch_intent import classify
+    from sinopharm.tools.dispatch_intent import classify
 
     if not allowed or classify(text).kind != "normal" or not safe(text):
         return None

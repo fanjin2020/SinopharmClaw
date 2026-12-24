@@ -78,7 +78,7 @@ test("reports a failed tool result instead of treating it as a successful save",
   expect(getToolResultStatus(messages, "setup_agent")).toBe("error");
 });
 
-test("honors structured DeerFlow error metadata", () => {
+test("honors structured Sinopharm error metadata", () => {
   const messages = [
     {
       type: "ai",

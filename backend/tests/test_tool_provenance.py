@@ -13,10 +13,10 @@ import logging
 import pytest
 from langchain_core.tools import Tool
 
-from deerflow.agents.assembly_descriptor import describe_tool
-from deerflow.extensions.plugin_tools import plugin_tool_name
-from deerflow.tools.mcp_metadata import MCP_TOOL_METADATA_KEY, MCP_TOOL_SOURCE_METADATA_KEY
-from deerflow.tools.tool_provenance import (
+from sinopharm.agents.assembly_descriptor import describe_tool
+from sinopharm.extensions.plugin_tools import plugin_tool_name
+from sinopharm.tools.mcp_metadata import MCP_TOOL_METADATA_KEY, MCP_TOOL_SOURCE_METADATA_KEY
+from sinopharm.tools.tool_provenance import (
     PLUGIN_TOOL_METADATA_KEY,
     PLUGIN_TOOL_SOURCE_METADATA_KEY,
     get_plugin_source,
@@ -175,9 +175,9 @@ def test_plugin_tag_is_checked_before_a_declared_source():
 @pytest.mark.parametrize(
     "module,expected",
     [
-        ("deerflow.tools.builtins.web_search", "builtin"),
-        ("deerflow.agents.memory.manager", "builtin"),
-        ("deerflow.skills.loader", "skill"),
+        ("sinopharm.tools.builtins.web_search", "builtin"),
+        ("sinopharm.agents.memory.manager", "builtin"),
+        ("sinopharm.skills.loader", "skill"),
         ("some.vendor.tools", "community"),
         ("", "builtin"),  # 调用器上没有可用的 __ 模块 {}
     ],
@@ -200,5 +200,5 @@ def test_missing_tool_resolves_to_nothing():
 
 
 def test_context_form_omits_absent_optional_fields():
-    context = tool_provenance_context(_tool(module="deerflow.tools.builtins.web_search"))
+    context = tool_provenance_context(_tool(module="sinopharm.tools.builtins.web_search"))
     assert context == {"source": "builtin"}

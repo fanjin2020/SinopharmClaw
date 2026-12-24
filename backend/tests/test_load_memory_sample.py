@@ -152,7 +152,7 @@ def test_target_backup_removes_reserved_file_if_copy_fails(monkeypatch, tmp_path
 def test_load_sample_for_all_users_uses_runtime_config_resolution(monkeypatch, tmp_path):
     import asyncio
 
-    import deerflow.config.app_config as app_config
+    import sinopharm.config.app_config as app_config
 
     config_arguments = []
 
@@ -175,10 +175,10 @@ def test_load_sample_for_all_users_uses_configured_memory_manager(monkeypatch, t
     import asyncio
 
     import app.gateway.auth.repositories.sqlite as sqlite_repository
-    import deerflow.agents.memory.manager as memory_manager
-    import deerflow.config.app_config as app_config
-    import deerflow.config.paths as config_paths
-    import deerflow.persistence.engine as persistence_engine
+    import sinopharm.agents.memory.manager as memory_manager
+    import sinopharm.config.app_config as app_config
+    import sinopharm.config.paths as config_paths
+    import sinopharm.persistence.engine as persistence_engine
 
     manager_factory_calls = 0
     loaded = []

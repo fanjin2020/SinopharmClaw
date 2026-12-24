@@ -10,7 +10,7 @@ The LangGraph backend provides sandbox execution, persistent memory, subagent de
 
 Service roles and ports: [root service topology](../AGENTS.md#service-topology).
 
-**人力调度与报告**  `deerflow/tools/hr_routing.py` 按本轮原始问题分类，追问可参考同一会话的用户问题，权限由网关控制。`data_sources/profile.py` 只接收已限定范围的有效主职快照。`report_export.py` 仅渲染可见答复，`report_charts.py` 核验所有图表的合计。三种导出复用同一条已授权的统计快照。`report_office.py` 生成 Word 内嵌工作簿及 Excel 原生图表，修改后需检查数据引用与缓存一致。接口改动需复测 `test_hr_routing.py`、`test_hr_database_sources.py` 和 `test_report_export.py`。
+**人力调度与报告**  `sinopharm/tools/hr_routing.py` 按本轮原始问题分类，追问可参考同一会话的用户问题，权限由网关控制。`data_sources/profile.py` 只接收已限定范围的有效主职快照。`report_export.py` 仅渲染可见答复，`report_charts.py` 核验所有图表的合计。三种导出复用同一条已授权的统计快照。`report_office.py` 生成 Word 内嵌工作簿及 Excel 原生图表，修改后需检查数据引用与缓存一致。接口改动需复测 `test_hr_routing.py`、`test_hr_database_sources.py` 和 `test_report_export.py`。
 
 **Runtime**:
 修改网关启动、流式消息、子任务身份、运行记录、定时调度、MCP 或技能配置前，必须阅读[运行时完整约定](docs/backend-runtime-contracts.md)。保留进程数和存储检查、流式消息合并、发起人归属、领取与重试语义、取消后回收和配置版本隔离。
@@ -18,7 +18,7 @@ Service roles and ports: [root service topology](../AGENTS.md#service-topology).
 
 **Project structure:** The [root repository map](../AGENTS.md#repository-map)
 indexes the stack. Backend code lives in `app/` (Gateway and channels),
-`packages/harness/deerflow/` (agent runtime), and `packages/extension-api/`
+`packages/harness/sinopharm/` (agent runtime), and `packages/extension-api/`
 (public extension contracts). Tests, detailed docs, and standalone benchmarks
 live in `tests/`, `docs/`, and `scripts/benchmark/` respectively. Module-local
 `AGENTS.md` files describe their implementation boundaries.
@@ -52,7 +52,7 @@ user-facing behavior and the relevant `AGENTS.md` for development changes.
 
 - 派生维度由 `app/gateway/applications/derived_dimensions.py` 定义。已发布规则只引用单个物理字段，规划查询时继续核验该字段的用途授权与披露限制。数值区间统一为包含下限、到达上限时进入下一段或默认类别。为新驱动开放前，须复核 SQL 参数类型、文本相等比较和接口分类结果。回归见 `tests/test_derived_dimensions.py`。
 
-Image result URL policy: [image search guide](packages/harness/deerflow/community/image_search/AGENTS.md).
+Image result URL policy: [image search guide](packages/harness/sinopharm/community/image_search/AGENTS.md).
 
 ### Backend Benchmarks
 
@@ -82,16 +82,16 @@ tools, scope intersection and extension-owned providers.
 
 The backend is split into two layers with a strict dependency direction:
 
-- **Harness** (`packages/harness/deerflow/`): Publishable agent framework package (`deerflow-harness`). Import prefix: `deerflow.*`. Contains agent orchestration, tools, sandbox, models, MCP, skills, config — everything needed to build and run agents.
+- **Harness** (`packages/harness/sinopharm/`): Publishable agent framework package (`sinopharm-harness`). Import prefix: `sinopharm.*`. Contains agent orchestration, tools, sandbox, models, MCP, skills, config — everything needed to build and run agents.
 - **App** (`app/`): Unpublished application code. Import prefix: `app.*`. Contains the FastAPI Gateway API and IM channel integrations (Feishu, Slack, Telegram, DingTalk). Feishu option clarifications can render as interactive button cards behind `channels.feishu.card_interaction_enabled` (default off); see `app/channels/AGENTS.md`.
 
 Channel credential staging (`app/channels/credential_staging.py`) is swept on worker-thread state loads, including SQL legacy import. Only owned regular files older than 24h are removed; leave anonymous temporary files alone and keep WeChat constructors IO-free.
 
-应用层可从 `deerflow.*` 导入配置、模型和智能体。框架层禁止导入 `app.*`，由 `tests/test_harness_boundary.py` 在 CI 检查。
+应用层可从 `sinopharm.*` 导入配置、模型和智能体。框架层禁止导入 `app.*`，由 `tests/test_harness_boundary.py` 在 CI 检查。
 
-Package import hygiene: the `deerflow.agents` and `deerflow.subagents` package
+Package import hygiene: the `sinopharm.agents` and `sinopharm.subagents` package
 roots expose heavyweight graph/executor entrypoints lazily. The
-`deerflow.agents:make_lead_agent` LangGraph Server entrypoint is a concrete thin
+`sinopharm.agents:make_lead_agent` LangGraph Server entrypoint is a concrete thin
 module-level function because the server resolves graph factories directly from
 the module dictionary; the wrapper keeps the lead-agent and skill-cache imports
 inside the function so importing the package remains lightweight. Internal
@@ -134,7 +134,7 @@ frontend reconnect can deduplicate the user's message.
 - Run both offline targets before and after your change: `make test` and `make test-blocking-io`
 - Tests must pass before a feature is considered complete
 - For lightweight config/utility modules, prefer pure unit tests with no external dependencies
-- If a module causes circular import issues in tests, add a `sys.modules` mock in `tests/conftest.py` (see existing example for `deerflow.subagents.executor`)
+- If a module causes circular import issues in tests, add a `sys.modules` mock in `tests/conftest.py` (see existing example for `sinopharm.subagents.executor`)
 
 Keep live tests opt-in via `DEER_FLOW_RUN_LIVE_TESTS=1`; guard POSIX-only
 markers with `os.name` for Windows collection.
@@ -166,7 +166,7 @@ Jina logging tests use dummy keys; the Jina redirect regression runs offline via
 
 ## 应用调度
 
-`dispatching/composition.py` 按当前调用人逐步验证来源和成员关系，`deerflow/tools/skill_plan.py` 仅承接已绑定的只读步骤。组合历史由 `result_scope.py` 逐一检查。调度日志不记录问题原文，控制样本不绑定业务目标。调整路由、授权、样本或自动回滚时，补跑 `tests/test_dispatch_improvements.py` 和 `tests/test_router_v3.py`，同时检查 `0066_dispatch_review` 的迁移及回退。
+`dispatching/composition.py` 按当前调用人逐步验证来源和成员关系，`sinopharm/tools/skill_plan.py` 仅承接已绑定的只读步骤。组合历史由 `result_scope.py` 逐一检查。调度日志不记录问题原文，控制样本不绑定业务目标。调整路由、授权、样本或自动回滚时，补跑 `tests/test_dispatch_improvements.py` 和 `tests/test_router_v3.py`，同时检查 `0066_dispatch_review` 的迁移及回退。
 
 调度算法、训练管理和会话选择位于 `app/gateway/dispatching/`。调度必须先核对当前应用与角色，再使用智能体所有者的启用技能目录。运行结果通过受信读取器传递，禁止将客户端上下文字段用作授权。修改后运行 `tests/test_light_router.py`、`tests/test_gateway_services.py` 和 `tests/test_hr_routing.py`。
 

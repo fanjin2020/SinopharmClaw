@@ -2,7 +2,7 @@
 
 维护 SinopharmClaw 时，先阅读对应目录的 [后端指引](backend/AGENTS.md) 或 [前端指引](frontend/AGENTS.md)。本文件由 CLAUDE.md 引用。
 
-## What is DeerFlow
+## What is Sinopharm
 
 项目使用 LangGraph、Next.js 和网关，按会话隔离沙箱、记忆、工具与子智能体。
 
@@ -43,15 +43,15 @@ flags. Keep credential mounts broker-only and keep distinct volumes in hostPath 
 ## Repository Map
 
 ```
-deer-flow/
+sinopharm/
 ├── Makefile  # Root orchestration: drives the full stack (dev/start/stop, docker, setup)
 ├── config.example.yaml  # Template → copy to config.yaml (gitignored) at repo root
 ├── extensions_config.example.json  # Template → copy to extensions_config.json (gitignored): MCP servers + skills
 ├── backend/  # Python backend — see backend/AGENTS.md
 │   ├── Makefile  # Per-module backend commands (dev, gateway, test, lint, migrate-rev)
 │   ├── extensions/sources/  # Deployable snapshots of locally installed Python extensions
-│   ├── packages/extension-api/  # deerflow-extension-api package (import: deerflow_extension_api.*) — public extension contract
-│   ├── packages/harness/  # deerflow-harness package (import: deerflow.*) — agent framework
+│   ├── packages/extension-api/  # sinopharm-extension-api package (import: sinopharm_extension_api.*) — public extension contract
+│   ├── packages/harness/  # sinopharm-harness package (import: sinopharm.*) — agent framework
 │   └── app/  # FastAPI Gateway + IM channels (import: app.*)
 ├── frontend/  # Next.js frontend (pnpm) — see frontend/AGENTS.md
 ├── docker/  # docker-compose files, nginx config, provisioner
@@ -59,7 +59,7 @@ deer-flow/
 │  # Managed integration skill packs are global at .deer-flow/integrations/skills/{provider}/
 │  # Integration credentials and enabled state remain per-user
 ├── contracts/  # Cross-component JSON contracts (e.g. subagent status, skill review)
-├── examples/  # Extension examples: deerflow-extension-{example,bookmarks,agent-teams}
+├── examples/  # Extension examples: sinopharm-extension-{example,bookmarks,agent-teams}
 ├── scripts/  # Root orchestration scripts invoked by the Makefile (check, configure, doctor, support_bundle, serve, nginx, docker, deploy, setup_wizard)
 ├── tests/  # Root-level tests (currently tests/skills/ — public skill tests)
 └── docs/  # Cross-cutting docs, plans, and design notes
@@ -69,11 +69,11 @@ Third-party extensions load from operator-controlled `config.yaml -> plugins:`.
 This imports code, so the list stays outside API-writable `extensions_config.json`.
 Extensions contribute middleware, lifecycle observers, Gateway services, FastAPI
 routers, and experimental full-stack plugins. Use
-`deerflow extensions install/upgrade/list/enable/disable/remove` or root
+`sinopharm extensions install/upgrade/list/enable/disable/remove` or root
 `make extension-*` wrappers. Restart Gateway after every mutation. Build hooks
 and extension code run with Gateway privileges; use only trusted operator sources.
 Transactions, accepted source forms, locking, and contribution contracts:
-[extensions guide](backend/packages/harness/deerflow/extensions/AGENTS.md).
+[extensions guide](backend/packages/harness/sinopharm/extensions/AGENTS.md).
 User manual: `frontend/src/content/{en,zh}/harness/extensions/`.
 
 **Extension-first evaluation** — before implementing a feature by editing core code,
@@ -82,12 +82,12 @@ above. Stay in core for bug fixes and for changes to the agent loop, memory, con
 compaction, or authentication. If existing hooks cannot express the feature, add a
 generic hook to the extension contract plus an extension that uses it — do not
 hard-code business logic into core. Working examples:
-`examples/deerflow-extension-{example,bookmarks,agent-teams}`.
-[Workflow guide](examples/deerflow-extension-workflows/AGENTS.md): public
+`examples/sinopharm-extension-{example,bookmarks,agent-teams}`.
+[Workflow guide](examples/sinopharm-extension-workflows/AGENTS.md): public
 AgentRuns; POSIX, one process/store; approval and session-authorized recovery; uncertain admissions need reconciliation;
 no multi-Gateway failover or hard currency budget.
 
-Knowledge management/space policy: `examples/deerflow-extension-knowledge-{management,platform}/`
+Knowledge management/space policy: `examples/sinopharm-extension-knowledge-{management,platform}/`
 (scoped `AGENTS.md`, `CONTRACT.md`). Use existing plugin/router/principal contracts;
 retrieval stays independent. Space policy intersects administrator/resource/operation
 and upstream grants, never grants chat access. SQLite holds plugin-owned space policy.
@@ -214,8 +214,8 @@ Repo-wide conventions:
   `encoding="utf-8"`. Never rely on the platform locale.
 - **Version lockstep** — keep `backend/pyproject.toml`,
   `backend/packages/harness/pyproject.toml`, `frontend/package.json`, and
-  `deploy/helm/deer-flow/Chart.yaml` (`version`/`appVersion`) identical.
-  `backend/uv.lock` must match both `deer-flow` and `deerflow-harness` in PEP 440 form.
+  `deploy/helm/sinopharm/Chart.yaml` (`version`/`appVersion`) identical.
+  `backend/uv.lock` must match both `sinopharm` and `sinopharm-harness` in PEP 440 form.
   Run `scripts/bump_version.sh <ver>` (requires `uv` on `PATH`) to update all five
   fields and the lock, then `scripts/verify_versions.sh <ver>`. `v*` tag CI blocks
   all publishing on drift. See [RELEASING.md](RELEASING.md).

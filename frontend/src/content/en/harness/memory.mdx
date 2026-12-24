@@ -42,7 +42,7 @@ In tool mode, the five `memory_*` tool names are reserved. If an MCP server or c
 
 ## Memory Manager: the pluggable memory manager
 
-At the core of the memory feature is a **backend-neutral `MemoryManager`** (defined in `backend/packages/harness/deerflow/agents/memory/manager.py`). It abstracts *what memory can do* into a stable contract, while *where memory lives and how it is extracted and retrieved* is left to swappable backends.
+At the core of the memory feature is a **backend-neutral `MemoryManager`** (defined in `backend/packages/harness/sinopharm/agents/memory/manager.py`). It abstracts *what memory can do* into a stable contract, while *where memory lives and how it is extracted and retrieved* is left to swappable backends.
 
 ### Design philosophy
 
@@ -85,7 +85,7 @@ Built-in backends compared:
 Two things to know:
 
 - **Tool mode requires search support.** `mode: tool` needs the `memory_search` tool, so the backend must implement `search()`; a backend without it fails at startup rather than silently returning empty results at runtime.
-- **Custom backends are drop-in.** Create a package under `deerflow/agents/memory/backends/<name>/` exposing `MANAGER_CLASS = <your MemoryManager subclass>`, set `manager_class: <name>`, done. Dotted import paths (`pkg.mod:Cls`) also work.
+- **Custom backends are drop-in.** Create a package under `sinopharm/agents/memory/backends/<name>/` exposing `MANAGER_CLASS = <your MemoryManager subclass>`, set `manager_class: <name>`, done. Dotted import paths (`pkg.mod:Cls`) also work.
 
 ### How deermem is integrated
 
@@ -131,14 +131,14 @@ Hooking up your own memory system (a database, an internal service, or a new pro
 
 ### Step 1: Create the backend package
 
-Create a new directory named after your backend under `backend/packages/harness/deerflow/agents/memory/backends/`. As long as its `__init__.py` exposes a `MANAGER_CLASS` attribute (a `MemoryManager` subclass), the factory discovers and registers it automatically — the folder name is the `manager_class` value in config.
+Create a new directory named after your backend under `backend/packages/harness/sinopharm/agents/memory/backends/`. As long as its `__init__.py` exposes a `MANAGER_CLASS` attribute (a `MemoryManager` subclass), the factory discovers and registers it automatically — the folder name is the `manager_class` value in config.
 
 ### Step 2: Implement the contract
 
 Create `mybackend/manager.py`:
 
 ```python
-from deerflow.agents.memory.manager import MemoryManager
+from sinopharm.agents.memory.manager import MemoryManager
 
 
 class MyMemoryManager(MemoryManager):
@@ -175,7 +175,7 @@ Only `from_config` + `add` + `get_context` are mandatory. Everything else is opt
 | Releasing connections and other resources | `close()` | Called on graceful shutdown |
 | Cache reload | `reload_memory()` | For caching backends after out-of-band edits |
 
-`backend/packages/harness/deerflow/agents/memory/backends/README.md` explains the DeerMem return shape and common pitfalls, and `backends/noop/` is a working template to copy.
+`backend/packages/harness/sinopharm/agents/memory/backends/README.md` explains the DeerMem return shape and common pitfalls, and `backends/noop/` is a working template to copy.
 
 ### Step 3: Declare failure and conflict semantics
 
@@ -314,13 +314,13 @@ By default, memory files are stored under the backend base directory:
 - Per-user memory: `backend/.deer-flow/users/{user_id}/memory.json`
 - Per-agent facts: `backend/.deer-flow/users/{user_id}/agents/{agent_name}/facts/`
 
-You can change that root with `memory.backend_config.storage_path`, and the value must be a **directory**: an absolute path is used as the root, a relative path resolves against the state directory, and an empty value keeps the default. A file-style value (the pre-abstraction `storage_path: memory.json`) is dropped with a warning by `deerflow/config/memory_config.py`, and a value pointing at an existing file makes `DeerMemConfig` raise at construction.
+You can change that root with `memory.backend_config.storage_path`, and the value must be a **directory**: an absolute path is used as the root, a relative path resolves against the state directory, and an empty value keeps the default. A file-style value (the pre-abstraction `storage_path: memory.json`) is dropped with a warning by `sinopharm/config/memory_config.py`, and a value pointing at an existing file makes `DeerMemConfig` raise at construction.
 
 ## Custom storage backend
 
 > This section is about **replacing DeerMem's internal storage layer** (lighter-weight — only changes *where* data lives). To hook up a fully independent memory system, see [Implementing your own memory backend](#implementing-your-own-memory-backend) above.
 
-The `storage_class` field allows you to replace the default file-based storage with a custom implementation. Any class that extends `MemoryStorage` (`deerflow.agents.memory.backends.deermem.deermem.core.storage`) and implements `load()`, `reload()`, and `save()` methods can be used:
+The `storage_class` field allows you to replace the default file-based storage with a custom implementation. Any class that extends `MemoryStorage` (`sinopharm.agents.memory.backends.deermem.deermem.core.storage`) and implements `load()`, `reload()`, and `save()` methods can be used:
 
 ```yaml
 memory:

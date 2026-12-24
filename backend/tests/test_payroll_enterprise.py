@@ -4,9 +4,9 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from deerflow.persistence import bootstrap
-from deerflow.tools.hr_database import HRDatabaseQuery
-from deerflow.tools.hr_routing import decide_turn
+from sinopharm.persistence import bootstrap
+from sinopharm.tools.hr_database import HRDatabaseQuery
+from sinopharm.tools.hr_routing import decide_turn
 
 
 @pytest.mark.parametrize("question,kind", [("请生成全年薪酬报告", "report"), ("12月年终奖发了多少钱", "data"), ("薪酬报告怎么写", "chat"), ("工资怎么算", "chat")])
@@ -15,7 +15,7 @@ def test_payroll_routing(question, kind):
 
 
 def test_simulation():
-    from deerflow.persistence.organization.payroll import simulate_salary
+    from sinopharm.persistence.organization.payroll import simulate_salary
 
     rows = list(simulate_salary(77, "主管"))
     assert len(rows) == 13 and rows == list(simulate_salary(77, "主管"))
@@ -29,7 +29,7 @@ def test_simulation():
 async def test_migration_and_payroll(tmp_path):
     import asyncio
 
-    from deerflow.persistence.organization.payroll import payroll_records, simulate_salary
+    from sinopharm.persistence.organization.payroll import payroll_records, simulate_salary
 
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'pay.db'}")
     try:

@@ -16,9 +16,9 @@ import pytest
 from langchain_core.messages import HumanMessage, ToolMessage
 
 from app.gateway.routers import managed_models as router
-from deerflow.config.app_config import AppConfig
-from deerflow.config.managed_models import ManagedModel
-from deerflow.models.factory import create_chat_model
+from sinopharm.config.app_config import AppConfig
+from sinopharm.config.managed_models import ManagedModel
+from sinopharm.models.factory import create_chat_model
 
 pytestmark = [
     pytest.mark.live,

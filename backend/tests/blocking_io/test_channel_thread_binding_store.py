@@ -27,13 +27,13 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 
 # 商店内部的导入品被藏起来门下没有其他的
-import deerflow.persistence.models  # noqa: F401
+import sinopharm.persistence.models  # noqa: F401
 from app.channels.connection_identity import lookup_thread_id
 from app.channels.manager import ChannelManager
 from app.channels.message_bus import InboundMessage, MessageBus
 from app.channels.store import ChannelStore, JsonChannelStore, SqlChannelStore
-from deerflow.persistence.base import Base
-from deerflow.persistence.channel_thread_bindings import ChannelThreadBindingRow
+from sinopharm.persistence.base import Base
+from sinopharm.persistence.channel_thread_bindings import ChannelThreadBindingRow
 
 pytestmark = pytest.mark.asyncio
 

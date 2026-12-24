@@ -1,9 +1,9 @@
 from langchain_core.messages import ToolMessage
 from langgraph.prebuilt.tool_node import ToolCallRequest
 
-from deerflow.agents.middlewares.artifact_resolution_middleware import ArtifactResolutionMiddleware
-from deerflow.config.tool_artifact_config import ToolArtifactConfig
-from deerflow.tools.artifact_registry import generate_handle
+from sinopharm.agents.middlewares.artifact_resolution_middleware import ArtifactResolutionMiddleware
+from sinopharm.config.tool_artifact_config import ToolArtifactConfig
+from sinopharm.tools.artifact_registry import generate_handle
 
 
 class _FakeToolCallRequest:

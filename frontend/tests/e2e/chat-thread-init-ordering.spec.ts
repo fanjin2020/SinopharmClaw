@@ -72,7 +72,7 @@ test.describe("Chat: thread API request ordering on first send", () => {
     await textarea.press("Enter");
 
     // 等待流回的响应，所以所有请求都有机会开火。
-    await expect(page.getByText("Hello from DeerFlow!")).toBeVisible({
+    await expect(page.getByText("Hello from Sinopharm!")).toBeVisible({
       timeout: 15_000,
     });
 

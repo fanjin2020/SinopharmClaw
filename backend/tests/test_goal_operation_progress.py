@@ -4,8 +4,8 @@ import json
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from deerflow.runtime.goal import GoalEvaluation, attach_goal_evaluation, build_goal_state, compute_no_progress_count, latest_visible_assistant_signature
-from deerflow.runtime.goal_progress import observe_goal_operations
+from sinopharm.runtime.goal import GoalEvaluation, attach_goal_evaluation, build_goal_state, compute_no_progress_count, latest_visible_assistant_signature
+from sinopharm.runtime.goal_progress import observe_goal_operations
 
 EVALUATION = GoalEvaluation(satisfied=False, blocker="goal_not_met_yet", reason="Work remains.", evidence_summary="")
 
@@ -15,7 +15,7 @@ def operation(index=1, *, call_id=None, status="success", content="OK", receipt=
     call = {"name": name, "args": args if args is not None else {"path": f"/tmp/part-{index}.txt", "content": f"Part {index}"}, "id": call_id}
     result = ToolMessage(content=content, tool_call_id=call_id, status=status)
     if receipt:
-        from deerflow.agents.middlewares.tool_receipt import make_tool_receipt
+        from sinopharm.agents.middlewares.tool_receipt import make_tool_receipt
 
         result.additional_kwargs["deerflow_tool_receipt"] = make_tool_receipt(call, result)
     return [AIMessage(content="", tool_calls=[call]), result]
@@ -189,7 +189,7 @@ def test_legacy_fetched_error_page_reuses_existing_tool_classification():
 def test_native_todo_reminder_cannot_hide_successful_operations(serialized):
     from langgraph.runtime import Runtime
 
-    from deerflow.agents.middlewares.todo_middleware import TodoMiddleware
+    from sinopharm.agents.middlewares.todo_middleware import TodoMiddleware
 
     goal = evaluate(build_goal_state("Write the parts"), turn(operation()))
     goal = evaluate(goal, turn(operation()))
@@ -222,10 +222,10 @@ def test_valid_hidden_card_reply_starts_a_new_interval(serialized):
 
 
 def _externalized_bash_operation(tmp_path, *, call_id, receipts=True, content=None, description="Inspect the file"):
-    from deerflow.agents.middlewares.tool_output_budget_middleware import _patch_tool_message
-    from deerflow.agents.middlewares.tool_receipt import make_tool_receipt
-    from deerflow.agents.middlewares.tool_result_meta import normalize_tool_message
-    from deerflow.config.tool_output_config import ToolOutputConfig
+    from sinopharm.agents.middlewares.tool_output_budget_middleware import _patch_tool_message
+    from sinopharm.agents.middlewares.tool_receipt import make_tool_receipt
+    from sinopharm.agents.middlewares.tool_result_meta import normalize_tool_message
+    from sinopharm.config.tool_output_config import ToolOutputConfig
 
     call = {"name": "bash", "args": {"command": "cat /tmp/large-input.txt", "description": description}, "id": call_id}
     raw = normalize_tool_message(ToolMessage(content=content or ("same data\n" * 1400 + "\nExit Code: 0"), tool_call_id=call_id, name="bash"))
@@ -238,7 +238,7 @@ def _externalized_bash_operation(tmp_path, *, call_id, receipts=True, content=No
 
 @pytest.mark.parametrize("receipts", [False, True])
 def test_externalized_output_path_and_call_id_cannot_manufacture_progress(tmp_path, monkeypatch, receipts):
-    from deerflow.agents.middlewares import tool_output_budget_middleware
+    from sinopharm.agents.middlewares import tool_output_budget_middleware
 
     monkeypatch.setattr(tool_output_budget_middleware, "get_blob_store_if_enabled", lambda: None)
     first = _externalized_bash_operation(tmp_path, call_id="first", receipts=receipts)
@@ -253,7 +253,7 @@ def test_externalized_output_path_and_call_id_cannot_manufacture_progress(tmp_pa
 def test_changed_raw_externalized_result_is_new_progress_without_reading_saved_file(tmp_path, monkeypatch):
     from pathlib import Path
 
-    from deerflow.agents.middlewares import tool_output_budget_middleware
+    from sinopharm.agents.middlewares import tool_output_budget_middleware
 
     monkeypatch.setattr(tool_output_budget_middleware, "get_blob_store_if_enabled", lambda: None)
     first = _externalized_bash_operation(tmp_path, call_id="first")
@@ -271,7 +271,7 @@ def test_changed_raw_externalized_result_is_new_progress_without_reading_saved_f
 
 
 def test_transformed_receipt_must_still_match_raw_arguments(tmp_path, monkeypatch):
-    from deerflow.agents.middlewares import tool_output_budget_middleware
+    from sinopharm.agents.middlewares import tool_output_budget_middleware
 
     monkeypatch.setattr(tool_output_budget_middleware, "get_blob_store_if_enabled", lambda: None)
     first = _externalized_bash_operation(tmp_path, call_id="first")

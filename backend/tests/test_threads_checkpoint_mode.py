@@ -19,9 +19,9 @@ from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from langgraph.graph import StateGraph
 from langgraph.types import Overwrite
 
-from deerflow.agents.thread_state import get_thread_state_schema
-from deerflow.runtime.checkpoint_mode import inject_checkpoint_mode
-from deerflow.runtime.checkpoint_state import (
+from sinopharm.agents.thread_state import get_thread_state_schema
+from sinopharm.runtime.checkpoint_mode import inject_checkpoint_mode
+from sinopharm.runtime.checkpoint_state import (
     CheckpointStateAccessor,
     build_state_mutation_graph,
 )

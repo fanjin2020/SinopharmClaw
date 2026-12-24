@@ -28,8 +28,8 @@ from __future__ import annotations
 import re
 from typing import Any, get_args
 
-from deerflow.config.channel_connections_config import NotificationLocale
-from deerflow.persistence.scheduled_task_runs.sql import run_summary
+from sinopharm.config.channel_connections_config import NotificationLocale
+from sinopharm.persistence.scheduled_task_runs.sql import run_summary
 
 # 真相的一个来源: ``/preferences`` 也接受的相貌类型。
 NOTIFICATION_LOCALES: tuple[str, ...] = get_args(NotificationLocale)

@@ -34,9 +34,9 @@ from app.gateway.routers.agents import (
     update_agent,
     update_user_profile,
 )
-from deerflow.config.agents_api_config import load_agents_api_config_from_dict
-from deerflow.config.paths import get_paths
-from deerflow.runtime.user_context import get_effective_user_id
+from sinopharm.config.agents_api_config import load_agents_api_config_from_dict
+from sinopharm.config.paths import get_paths
+from sinopharm.runtime.user_context import get_effective_user_id
 
 pytestmark = pytest.mark.asyncio
 
@@ -45,12 +45,12 @@ pytestmark = pytest.mark.asyncio
 def _isolate_agent_store_config(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.delenv("DEER_FLOW_CONFIG_PATH", raising=False)
     monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(tmp_path))
-    monkeypatch.setattr("deerflow.config.app_config._legacy_config_candidates", lambda: ())
+    monkeypatch.setattr("sinopharm.config.app_config._legacy_config_candidates", lambda: ())
 
 
 async def test_create_agent_does_not_block_event_loop(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    monkeypatch.setattr("deerflow.config.paths._paths", None)
+    monkeypatch.setattr("sinopharm.config.paths._paths", None)
     load_agents_api_config_from_dict({"enabled": True})
     try:
         response = await create_agent_endpoint(AgentCreateRequest(name="loop-make-agent", soul="You are a test agent."), request=make_authed_request())
@@ -66,7 +66,7 @@ async def test_create_agent_does_not_block_event_loop(tmp_path: Path, monkeypatc
 
 async def test_delete_agent_does_not_block_event_loop(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    monkeypatch.setattr("deerflow.config.paths._paths", None)
+    monkeypatch.setattr("sinopharm.config.paths._paths", None)
     load_agents_api_config_from_dict({"enabled": True})
     try:
         user_id = get_effective_user_id()
@@ -87,7 +87,7 @@ async def test_read_endpoints_do_not_block_event_loop(tmp_path: Path, monkeypatc
     # 它们必须经由 asyncio.to_thread 卸载，或在这里严格的
     # Blockbuster门升起 BlockingError (调查:在回程上读取)。
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    monkeypatch.setattr("deerflow.config.paths._paths", None)
+    monkeypatch.setattr("sinopharm.config.paths._paths", None)
     load_agents_api_config_from_dict({"enabled": True})
     try:
         await create_agent_endpoint(AgentCreateRequest(name="loop-read-agent", soul="You are a test agent."), request=make_authed_request())
@@ -107,7 +107,7 @@ async def test_read_endpoints_do_not_block_event_loop(tmp_path: Path, monkeypatc
 
 async def test_update_agent_does_not_block_event_loop(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    monkeypatch.setattr("deerflow.config.paths._paths", None)
+    monkeypatch.setattr("sinopharm.config.paths._paths", None)
     load_agents_api_config_from_dict({"enabled": True})
     try:
         await create_agent_endpoint(AgentCreateRequest(name="loop-update-agent", soul="Original soul"), request=make_authed_request())
@@ -124,7 +124,7 @@ async def test_user_profile_endpoints_do_not_block_event_loop(tmp_path: Path, mo
     # 这个路由器中的其他处理器都会卸下它的文件系统的工作。这两个人运行
     # 在回路上，所以严格的门在这里提升了 BlockingError.
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    monkeypatch.setattr("deerflow.config.paths._paths", None)
+    monkeypatch.setattr("sinopharm.config.paths._paths", None)
     load_agents_api_config_from_dict({"enabled": True})
     try:
         # 缺少配置文件: 存在检查也不得被屏蔽。

@@ -6,7 +6,7 @@ and product UI belong to the extension and are not included in this feature.
 
 ## Enable deliberately
 
-Use `deerflow-extension-api==0.2.7`. Existing extensions need no changes: both
+Use `sinopharm-extension-api==0.2.7`. Existing extensions need no changes: both
 `ExtensionRuntimeDeps.completed_run_evidence` and `.skill_mutations` default to
 `None`. The older cross-user `run_evidence_reader` is unchanged.
 
@@ -55,7 +55,7 @@ may retain its prompts; apply your provider and tracing data-retention policies.
 ## Integrate a plugin
 
 Acquire the two optional dependencies in the extension service's `start(deps)`.
-All methods are asynchronous; DTOs come from `deerflow_extension_api`.
+All methods are asynchronous; DTOs come from `sinopharm_extension_api`.
 
 1. Discover changed runs and obtain a completed-run snapshot. Terminal status
    alone does not mean complete evidence: inspect `seal_state`, coverage limits,

@@ -10,18 +10,18 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, messages_to_dict
 from langgraph.runtime import Runtime
 
-from deerflow.agents.language import UI_LANGUAGES
-from deerflow.agents.memory import summarization_hook
-from deerflow.agents.memory.backends.deermem.deermem.config import DeerMemConfig
-from deerflow.agents.memory.backends.deermem.deermem.core import updater as memory_updater
-from deerflow.agents.memory.backends.deermem.deermem.core.message_processing import filter_messages_for_memory
-from deerflow.agents.memory.backends.deermem.deermem.core.storage import create_empty_memory
-from deerflow.agents.memory.backends.deermem.deermem.core.updater import MemoryUpdater
-from deerflow.agents.middlewares import memory_middleware
-from deerflow.agents.middlewares.dynamic_context_middleware import DynamicContextMiddleware
-from deerflow.agents.middlewares.memory_middleware import MemoryMiddleware
-from deerflow.agents.middlewares.summarization_middleware import SummarizationEvent
-from deerflow.config.memory_config import MemoryConfig
+from sinopharm.agents.language import UI_LANGUAGES
+from sinopharm.agents.memory import summarization_hook
+from sinopharm.agents.memory.backends.deermem.deermem.config import DeerMemConfig
+from sinopharm.agents.memory.backends.deermem.deermem.core import updater as memory_updater
+from sinopharm.agents.memory.backends.deermem.deermem.core.message_processing import filter_messages_for_memory
+from sinopharm.agents.memory.backends.deermem.deermem.core.storage import create_empty_memory
+from sinopharm.agents.memory.backends.deermem.deermem.core.updater import MemoryUpdater
+from sinopharm.agents.middlewares import memory_middleware
+from sinopharm.agents.middlewares.dynamic_context_middleware import DynamicContextMiddleware
+from sinopharm.agents.middlewares.memory_middleware import MemoryMiddleware
+from sinopharm.agents.middlewares.summarization_middleware import SummarizationEvent
+from sinopharm.config.memory_config import MemoryConfig
 
 
 class _Request:
@@ -46,7 +46,7 @@ def test_ui_languages_match_shared_contract():
 @pytest.mark.parametrize("locale", ["zh-CN", "en-US", None, "fr-FR", [], {}])
 def test_gateway_forwards_only_supported_locale_to_worker_runtime(locale):
     from app.gateway.services import merge_run_context_overrides
-    from deerflow.runtime.runs.worker import _build_runtime_context
+    from sinopharm.runtime.runs.worker import _build_runtime_context
 
     config = {"configurable": {"locale": "en-US"}, "context": {"locale": "en-US"}}
     merge_run_context_overrides(config, {"locale": locale})

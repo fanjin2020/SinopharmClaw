@@ -87,7 +87,7 @@ def test_only_published_permitted_source_terms():
 
 @pytest.mark.asyncio
 async def test_multi_clarification_short_circuits_tools():
-    from deerflow.agents.middlewares.dispatch_clarification import DispatchClarificationMiddleware
+    from sinopharm.agents.middlewares.dispatch_clarification import DispatchClarificationMiddleware
 
     async def unexpected(_):
         pytest.fail("澄清时不应请求模型或发起取数")

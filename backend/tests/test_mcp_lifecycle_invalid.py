@@ -27,9 +27,9 @@ _INVALID_PROGRAM = textwrap.dedent(
     import os
     from pathlib import Path
 
-    import deerflow.mcp.tools as tools_module
-    from deerflow.mcp import cache as cache_module
-    from deerflow.mcp import session_pool as session_pool_module
+    import sinopharm.mcp.tools as tools_module
+    from sinopharm.mcp import cache as cache_module
+    from sinopharm.mcp import session_pool as session_pool_module
 
     cfg = Path(os.environ["DEER_FLOW_EXTENSIONS_CONFIG_PATH"])
     pool = session_pool_module.get_session_pool()
@@ -37,9 +37,9 @@ _INVALID_PROGRAM = textwrap.dedent(
 
     calls = {"n": 0}
 
-    from deerflow.mcp.client import build_servers_config
-    from deerflow.mcp.session_pool import normalized_connection_fingerprint
-    from deerflow.mcp.tools import ServerDiscoveryResult
+    from sinopharm.mcp.client import build_servers_config
+    from sinopharm.mcp.session_pool import normalized_connection_fingerprint
+    from sinopharm.mcp.tools import ServerDiscoveryResult
 
     async def _fake_by_server(*, extensions_config, server_names=None, session_pool=None, personal_user_id=None):
         calls["n"] += 1
@@ -70,15 +70,15 @@ _RECOVERY_PROGRAM = textwrap.dedent(
     import os
     from pathlib import Path
 
-    import deerflow.mcp.tools as tools_module
-    from deerflow.mcp import cache as cache_module
+    import sinopharm.mcp.tools as tools_module
+    from sinopharm.mcp import cache as cache_module
 
     cfg = Path(os.environ["DEER_FLOW_EXTENSIONS_CONFIG_PATH"])
     calls = {"n": 0}
 
-    from deerflow.mcp.client import build_servers_config
-    from deerflow.mcp.session_pool import normalized_connection_fingerprint
-    from deerflow.mcp.tools import ServerDiscoveryResult
+    from sinopharm.mcp.client import build_servers_config
+    from sinopharm.mcp.session_pool import normalized_connection_fingerprint
+    from sinopharm.mcp.tools import ServerDiscoveryResult
 
     async def _fake_by_server(*, extensions_config, server_names=None, session_pool=None, personal_user_id=None):
         calls["n"] += 1

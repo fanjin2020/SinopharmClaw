@@ -1,0 +1,24 @@
+{{- /*
+  PodDisruptionBudget 财务报告和审定财务报表以及网关。
+  只为多功能而制作网关 (gateway.replicas > 1,
+  或单人 gateway.multiInstance: true 以克
+  贝克特尔/HPA:只要有一份复制品,1的预算就可以阻挡每个节点排出，而
+  且有几个节点在排出节点时至少保留一个Pod服务(并续签其运行的租赁)。
+*/ -}}
+{{- $pdb := .Values.gateway.podDisruptionBudget | default dict -}}
+{{- if and $pdb.enabled (eq (include "sinopharm.gatewayMultiInstance" .) "true") }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "sinopharm.fullname" . }}-gateway
+  namespace: {{ include "sinopharm.namespace" . }}
+  labels:
+    {{- include "sinopharm.labels" . | nindent 4 }}
+    app.kubernetes.io/component: gateway
+spec:
+  minAvailable: {{ include "sinopharm.pdbMinAvailable" (dict "value" $pdb.minAvailable "key" "gateway.podDisruptionBudget.minAvailable") }}
+  selector:
+    matchLabels:
+      {{- include "sinopharm.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: gateway
+{{- end }}

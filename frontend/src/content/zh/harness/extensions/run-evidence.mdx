@@ -75,7 +75,7 @@ Gateway 依据请求的认证信息绑定读取器，绝不依据调用方发送
 
 ### 返回类型
 
-所有返回类型都是 `deerflow_extension_api` 中的冻结 dataclass。
+所有返回类型都是 `sinopharm_extension_api` 中的冻结 dataclass。
 
 **`RunStatusView`**：一个运行的生命周期状态。
 
@@ -176,7 +176,7 @@ from collections import Counter
 from collections.abc import Mapping
 from typing import Any
 
-from deerflow_extension_api import (
+from sinopharm_extension_api import (
     ExtensionRegistry,
     ExtensionRuntimeDeps,
     InvalidRunEvidenceCursor,
@@ -270,7 +270,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from deerflow_extension_api import (
+from sinopharm_extension_api import (
     ExtensionRegistry,
     InvalidRunEvidenceCursor,
     RunEvidenceReader,

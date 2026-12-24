@@ -7,10 +7,10 @@ from pydantic import BaseModel, ConfigDict, StringConstraints, ValidationError
 
 from app.gateway.auth_disabled import AUTH_SOURCE_SESSION
 from app.gateway.deps import get_current_user_from_request
-from deerflow.config.browser_run_preferences import MAX_CHAT_HISTORY_TURNS, MAX_RUN_TIMEOUT_SECONDS, MAX_SKILL_CONTEXT_KIB, BrowserRunPreferences
-from deerflow.config.channel_connections_config import NotificationLocale
-from deerflow.persistence.engine import get_session_factory
-from deerflow.persistence.user.preferences import UserPreferencesRepository
+from sinopharm.config.browser_run_preferences import MAX_CHAT_HISTORY_TURNS, MAX_RUN_TIMEOUT_SECONDS, MAX_SKILL_CONTEXT_KIB, BrowserRunPreferences
+from sinopharm.config.channel_connections_config import NotificationLocale
+from sinopharm.persistence.engine import get_session_factory
+from sinopharm.persistence.user.preferences import UserPreferencesRepository
 
 router = APIRouter(prefix="/api/v1/auth/preferences", tags=["auth"])
 

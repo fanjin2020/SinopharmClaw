@@ -321,7 +321,7 @@ test("mergeMessages lets a visible live message replace overlapping hidden histo
   ]);
 });
 
-test("getSummarizationMiddlewareMessages matches DeerFlow summarization update keys", () => {
+test("getSummarizationMiddlewareMessages matches Sinopharm summarization update keys", () => {
   const removeAll = {
     id: "__remove_all__",
     type: "remove",
@@ -336,7 +336,7 @@ test("getSummarizationMiddlewareMessages matches DeerFlow summarization update k
 
   expect(
     getSummarizationMiddlewareMessages({
-      "DeerFlowSummarizationMiddleware.before_model": {
+      "SinopharmSummarizationMiddleware.before_model": {
         messages: [removeAll, summary],
       },
     }),
@@ -2129,7 +2129,7 @@ test("reconnected turn order moves same-run steps back behind the user message",
   const human = {
     id: "human-r",
     type: "human",
-    content: "Analyze deerflow",
+    content: "Analyze sinopharm",
   } as Message;
   const stepB1 = {
     id: "step-b1",

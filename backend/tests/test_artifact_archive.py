@@ -15,9 +15,9 @@ from fastapi.testclient import TestClient
 from app.gateway import artifact_archive
 from app.gateway.auth.models import User
 from app.gateway.routers import thread_runs
-from deerflow.runtime.events.store.memory import MemoryRunEventStore
-from deerflow.runtime.runs.manager import RunManager
-from deerflow.runtime.runs.store.memory import MemoryRunStore
+from sinopharm.runtime.events.store.memory import MemoryRunEventStore
+from sinopharm.runtime.runs.manager import RunManager
+from sinopharm.runtime.runs.store.memory import MemoryRunStore
 
 THREAD_ID = "thread-archive"
 RUN_ID = "run-archive"

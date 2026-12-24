@@ -35,7 +35,7 @@ from app.gateway.routers.mcp import (
 
 pytestmark = pytest.mark.asyncio
 
-HOST_PATH = "/srv/private/deer-flow/extensions_config.json"
+HOST_PATH = "/srv/private/sinopharm/extensions_config.json"
 
 
 @pytest.fixture

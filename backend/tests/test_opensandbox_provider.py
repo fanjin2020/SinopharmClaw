@@ -1,7 +1,7 @@
 """Unit tests for the optional OpenSandbox community provider.
 
 The real ``opensandbox`` SDK is deliberately not required for this suite.  The
-tests pin DeerFlow's adapter contract with a small synchronous fake: lazy
+tests pin Sinopharm's adapter contract with a small synchronous fake: lazy
 dependency loading, scoped lifecycle reuse, command forwarding, native file
 transport, search parsing, path guards, and terminal-session eviction.
 """
@@ -28,9 +28,9 @@ from typing import Any
 
 import pytest
 
-from deerflow.community.opensandbox.provider import OpenSandboxProvider, _import_sdk
-from deerflow.community.opensandbox.sandbox import OpenSandboxSandbox
-from deerflow.config.paths import Paths
+from sinopharm.community.opensandbox.provider import OpenSandboxProvider, _import_sdk
+from sinopharm.community.opensandbox.sandbox import OpenSandboxSandbox
+from sinopharm.config.paths import Paths
 
 
 @dataclass
@@ -259,9 +259,9 @@ def _stub_config(attrs: dict[str, Any] | None = None) -> types.SimpleNamespace:
 
 def _install(monkeypatch: pytest.MonkeyPatch, *, sdk: _FakeSandboxClass | None = None, config: dict[str, Any] | None = None) -> tuple[OpenSandboxProvider, _FakeSandboxClass]:
     fake_sdk = sdk or _FakeSandboxClass()
-    monkeypatch.setattr("deerflow.community.opensandbox.provider.get_app_config", lambda: _stub_config(config))
+    monkeypatch.setattr("sinopharm.community.opensandbox.provider.get_app_config", lambda: _stub_config(config))
     monkeypatch.setattr(
-        "deerflow.community.opensandbox.provider._import_sdk",
+        "sinopharm.community.opensandbox.provider._import_sdk",
         lambda: (fake_sdk, _FakeConnectionConfig, _FakeRunCommandOpts),
     )
     return OpenSandboxProvider(), fake_sdk
@@ -294,12 +294,12 @@ def test_missing_sdk_has_actionable_error(monkeypatch: pytest.MonkeyPatch) -> No
         "opensandbox.models.execd",
     ):
         monkeypatch.setitem(sys.modules, module_name, None)
-    with pytest.raises(ImportError, match=r"deerflow-harness\[opensandbox\]"):
+    with pytest.raises(ImportError, match=r"sinopharm-harness\[opensandbox\]"):
         _import_sdk()
 
 
 def test_provider_defers_sdk_import_until_acquire(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("deerflow.community.opensandbox.provider.get_app_config", lambda: _stub_config())
+    monkeypatch.setattr("sinopharm.community.opensandbox.provider.get_app_config", lambda: _stub_config())
     calls = 0
 
     def fail_if_called():
@@ -307,7 +307,7 @@ def test_provider_defers_sdk_import_until_acquire(monkeypatch: pytest.MonkeyPatc
         calls += 1
         raise AssertionError("SDK imported")
 
-    monkeypatch.setattr("deerflow.community.opensandbox.provider._import_sdk", fail_if_called)
+    monkeypatch.setattr("sinopharm.community.opensandbox.provider._import_sdk", fail_if_called)
     provider = OpenSandboxProvider()
     assert calls == 0
     with pytest.raises(AssertionError, match="SDK imported"):
@@ -339,9 +339,9 @@ def test_create_passes_connection_lifetime_scope_and_environment(monkeypatch: py
     assert call["ready_timeout"] == timedelta(seconds=18)
     assert call["env"] == {"BASE": "1", "TOKEN": "$2b$12$resolved-secret"}
     assert call["metadata"] == {
-        "deer_flow_provider": "opensandbox",
-        "deer_flow_thread": "thread-1",
-        "deer_flow_user": "user-1",
+        "sinopharm_provider": "opensandbox",
+        "sinopharm_thread": "thread-1",
+        "sinopharm_user": "user-1",
     }
     assert call["connection_config"].kwargs == {
         "api_key": "secret",
@@ -367,7 +367,7 @@ def test_missing_connection_config_warns_about_sdk_default(monkeypatch: pytest.M
 
 
 def test_remote_http_connection_warns_without_logging_api_key(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
-    caplog.set_level(logging.DEBUG, logger="deerflow.community.opensandbox.provider")
+    caplog.set_level(logging.DEBUG, logger="sinopharm.community.opensandbox.provider")
     provider, _ = _install(
         monkeypatch,
         config={"api_key": "not-a-real-secret", "domain": "sandbox.example", "protocol": "http"},
@@ -476,7 +476,7 @@ def test_release_mirrors_outputs_for_gateway_download(monkeypatch: pytest.Monkey
     from app.gateway.routers.artifacts import _read_artifact_payload
 
     paths = Paths(base_dir=tmp_path)
-    monkeypatch.setattr("deerflow.config.paths.get_paths", lambda: paths)
+    monkeypatch.setattr("sinopharm.config.paths.get_paths", lambda: paths)
     provider, sdk = _install(monkeypatch)
     try:
         sandbox_id = provider.acquire("thread", user_id="owner")
@@ -499,7 +499,7 @@ def test_release_mirrors_outputs_for_gateway_download(monkeypatch: pytest.Monkey
 @pytest.fixture
 def output_sync_provider(monkeypatch, tmp_path):
     paths = Paths(base_dir=tmp_path)
-    monkeypatch.setattr("deerflow.config.paths.get_paths", lambda: paths)
+    monkeypatch.setattr("sinopharm.config.paths.get_paths", lambda: paths)
     provider, sdk = _install(monkeypatch)
     sandbox_id = provider.acquire("thread", user_id="owner")
     yield provider, sdk.remotes[0], sandbox_id, paths.sandbox_outputs_dir("thread", user_id="owner")
@@ -762,7 +762,7 @@ def test_output_sync_is_bounded(output_sync_provider, monkeypatch, caplog, limit
     else:
         monkeypatch.setattr(provider, "_SYNC_DEADLINE_SECONDS", 1)
         monkeypatch.setattr(
-            "deerflow.community.opensandbox.provider.time",
+            "sinopharm.community.opensandbox.provider.time",
             types.SimpleNamespace(monotonic=iter([0, 2, 2]).__next__, time=time.time),
         )
     provider.release(sandbox_id)
@@ -778,7 +778,7 @@ def test_output_sync_is_bounded(output_sync_provider, monkeypatch, caplog, limit
 def test_output_sync_closes_stream_when_single_file_exceeds_cap(output_sync_provider, monkeypatch):
     provider, remote, sandbox_id, outputs = output_sync_provider
     remote.file_data["/mnt/user-data/outputs/large.txt"] = b"123456789"
-    monkeypatch.setattr("deerflow.community.opensandbox.provider._MAX_DOWNLOAD_SIZE", 4)
+    monkeypatch.setattr("sinopharm.community.opensandbox.provider._MAX_DOWNLOAD_SIZE", 4)
     provider.release(sandbox_id)
     assert not (outputs / "large.txt").exists()
     assert remote.stream_closed
@@ -790,7 +790,7 @@ def test_bounded_download_deadline_closes_native_stream(monkeypatch, ticks):
     path = "/mnt/user-data/outputs/report.txt"
     remote.file_data[path] = b"123456789"
     box = _box(remote)
-    monkeypatch.setattr("deerflow.community.opensandbox.sandbox.time", types.SimpleNamespace(monotonic=iter(ticks).__next__))
+    monkeypatch.setattr("sinopharm.community.opensandbox.sandbox.time", types.SimpleNamespace(monotonic=iter(ticks).__next__))
     with pytest.raises(TimeoutError, match="synchronization timed out"):
         box._download_file_bounded(path, max_bytes=100, deadline=1)
     assert remote.stream_closed
@@ -1017,7 +1017,7 @@ def test_release_is_noop_when_lifecycle_closes_before_serializer_hold(output_syn
 
 @pytest.mark.parametrize("untrack", [True, False])
 def test_release_tolerates_typed_closure_independent_of_message(output_sync_provider, monkeypatch, untrack):
-    from deerflow.sandbox import acquire_serialization
+    from sinopharm.sandbox import acquire_serialization
 
     provider, remote, sandbox_id, outputs = output_sync_provider
 
@@ -1294,7 +1294,7 @@ def test_text_binary_append_and_line_ranges() -> None:
 
 
 def test_download_rejects_oversize_stream(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("deerflow.community.opensandbox.sandbox._MAX_DOWNLOAD_SIZE", 4)
+    monkeypatch.setattr("sinopharm.community.opensandbox.sandbox._MAX_DOWNLOAD_SIZE", 4)
     remote = _FakeRemote("remote")
     path = "/mnt/user-data/outputs/oversize.bin"
     remote.file_data[path] = b"12345"
@@ -1469,7 +1469,7 @@ async def test_cancelled_acquire_async_serializes_retry_behind_abandoned_body(mo
 
 
 def test_sandbox_id_matches_shared_identity():
-    from deerflow.sandbox.identity import derive_sandbox_scope_token
+    from sinopharm.sandbox.identity import derive_sandbox_scope_token
 
     assert OpenSandboxProvider._sandbox_id("t-1", "u-1") == derive_sandbox_scope_token(user_id="u-1", thread_id="t-1")
     assert OpenSandboxProvider._sandbox_id("t-1", "") == derive_sandbox_scope_token(user_id="", thread_id="t-1")

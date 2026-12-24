@@ -1,6 +1,6 @@
 """Tests for compact tool-activity formatting helpers (pure)."""
 
-from deerflow.tui.message_format import (
+from sinopharm.tui.message_format import (
     format_tool_detail,
     format_tool_result,
     summarize_tool_title,
@@ -21,7 +21,7 @@ def test_summarize_unknown_tool_falls_back_to_humanized_name():
 def test_format_tool_detail_extracts_salient_arg():
     assert format_tool_detail("read_file", {"path": "src/app.py"}) == "src/app.py"
     assert format_tool_detail("bash", {"command": "ls -la"}) == "ls -la"
-    assert format_tool_detail("web_search", {"query": "deerflow tui"}) == "deerflow tui"
+    assert format_tool_detail("web_search", {"query": "sinopharm tui"}) == "sinopharm tui"
 
 
 def test_format_tool_detail_unknown_args_compact_json():

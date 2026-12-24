@@ -17,7 +17,7 @@ from typing import Any, Protocol
 
 from sqlalchemy import text
 
-from deerflow.config.deployment_config import multi_instance_declaration
+from sinopharm.config.deployment_config import multi_instance_declaration
 
 logger = logging.getLogger(__name__)
 
@@ -112,7 +112,7 @@ class PostgresInboundDedupeStore:
     def _resolve_session_factory(self) -> Any:
         if self._session_factory is not None:
             return self._session_factory
-        from deerflow.persistence.engine import get_session_factory
+        from sinopharm.persistence.engine import get_session_factory
 
         sf = get_session_factory()
         if sf is None:

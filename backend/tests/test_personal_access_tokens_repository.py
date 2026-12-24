@@ -16,9 +16,9 @@ from app.gateway.auth.pat import (
     pat_token_digest,
     validate_scopes,
 )
-from deerflow.config.database_config import DatabaseConfig
-from deerflow.persistence.engine import close_engine, get_session_factory, init_engine_from_config
-from deerflow.persistence.personal_access_tokens import PersonalAccessTokenRepository
+from sinopharm.config.database_config import DatabaseConfig
+from sinopharm.persistence.engine import close_engine, get_session_factory, init_engine_from_config
+from sinopharm.persistence.personal_access_tokens import PersonalAccessTokenRepository
 
 
 @pytest_asyncio.fixture(autouse=True)

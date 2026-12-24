@@ -7,12 +7,12 @@ import pytest
 from langchain_core.messages import ToolMessage
 from langgraph.types import Command
 
-from deerflow.agents.middlewares.tool_output_budget_middleware import ToolOutputBudgetMiddleware, _patch_model_messages, _patch_result
-from deerflow.community.ragflow.formatting import format_retrieval_sources
-from deerflow.community.ragflow.sources import budget_source_artifact, cited_source_artifact
-from deerflow.config.tool_output_config import ToolOutputConfig
-from deerflow.knowledge.contract import KnowledgeSource
-from deerflow.knowledge.sources import forward_sources
+from sinopharm.agents.middlewares.tool_output_budget_middleware import ToolOutputBudgetMiddleware, _patch_model_messages, _patch_result
+from sinopharm.community.ragflow.formatting import format_retrieval_sources
+from sinopharm.community.ragflow.sources import budget_source_artifact, cited_source_artifact
+from sinopharm.config.tool_output_config import ToolOutputConfig
+from sinopharm.knowledge.contract import KnowledgeSource
+from sinopharm.knowledge.sources import forward_sources
 
 
 def message(name="knowledge_search"):

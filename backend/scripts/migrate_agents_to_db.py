@@ -32,13 +32,13 @@ import asyncio
 import logging
 import sys
 
-from deerflow.config.app_config import get_app_config
-from deerflow.persistence.agents.base import AgentExistsError
-from deerflow.persistence.agents.file import FileAgentStore
-from deerflow.persistence.agents.sql import SqlAgentStore
-from deerflow.persistence.managed_subagents.base import ManagedSubagentExistsError
-from deerflow.persistence.managed_subagents.file import FileManagedSubagentStore
-from deerflow.persistence.managed_subagents.sql import SqlManagedSubagentStore
+from sinopharm.config.app_config import get_app_config
+from sinopharm.persistence.agents.base import AgentExistsError
+from sinopharm.persistence.agents.file import FileAgentStore
+from sinopharm.persistence.agents.sql import SqlAgentStore
+from sinopharm.persistence.managed_subagents.base import ManagedSubagentExistsError
+from sinopharm.persistence.managed_subagents.file import FileManagedSubagentStore
+from sinopharm.persistence.managed_subagents.sql import SqlManagedSubagentStore
 
 logger = logging.getLogger("migrate_agents_to_db")
 
@@ -80,7 +80,7 @@ def main() -> int:
         return 0
 
     # 确保方案存在( 通过相同方式创建两个定义表格) Alembic 初始化绑住网关运行)在同步商店写行前。
-    from deerflow.persistence.engine import init_engine_from_config
+    from sinopharm.persistence.engine import init_engine_from_config
 
     asyncio.run(init_engine_from_config(config.database))
 

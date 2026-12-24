@@ -4,9 +4,9 @@ import os
 
 import pytest
 
-from deerflow.community.lightrag.client import LightRAGClient
-from deerflow.community.lightrag.formatting import normalize_retrieval_result
-from deerflow.knowledge import format_result, sources_from_messages
+from sinopharm.community.lightrag.client import LightRAGClient
+from sinopharm.community.lightrag.formatting import normalize_retrieval_result
+from sinopharm.knowledge import format_result, sources_from_messages
 
 
 @pytest.mark.live

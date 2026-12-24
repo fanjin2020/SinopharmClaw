@@ -11,11 +11,11 @@ from pydantic import BaseModel, ConfigDict, model_validator
 from app.gateway.deps import require_admin_user
 from app.gateway.persistent_writes import run_drained_write
 from app.gateway.sensitive_input import SensitiveInputRoute
-from deerflow.config.app_config import AppConfig, get_app_config
-from deerflow.config.managed_model_providers import PROVIDERS
-from deerflow.config.managed_models import ManagedModel, ManagedModelInputError, ManagedModelStore, retained_api_key
-from deerflow.models.factory import create_chat_model
-from deerflow.models.reasoning import resolve_reasoning_contract
+from sinopharm.config.app_config import AppConfig, get_app_config
+from sinopharm.config.managed_model_providers import PROVIDERS
+from sinopharm.config.managed_models import ManagedModel, ManagedModelInputError, ManagedModelStore, retained_api_key
+from sinopharm.models.factory import create_chat_model
+from sinopharm.models.reasoning import resolve_reasoning_contract
 
 logger = logging.getLogger(__name__)
 
@@ -128,7 +128,7 @@ def _build_probe(body: SaveModelRequest):
     # 对于第三方预设上未识别的模型 tool_choice,
     # 强制不是经过验证的能力。使用自动而不是发明合同。
     force_tool = not required and (body.config.provider in {"openai-compatible", "openai", "anthropic"} or config.when_thinking_disabled is not None)
-    app_config = AppConfig.model_validate({"models": [config], "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"}})
+    app_config = AppConfig.model_validate({"models": [config], "sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"}})
     model = create_chat_model(
         name=config.name,
         app_config=app_config,

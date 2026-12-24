@@ -9,9 +9,9 @@ import pytest
 from langchain_openai import ChatOpenAI
 
 from app.gateway.routers import managed_models as router
-from deerflow.config.app_config import AppConfig
-from deerflow.config.managed_models import ManagedModel, ManagedModelStore
-from deerflow.models.patched_deepseek import PatchedChatDeepSeek
+from sinopharm.config.app_config import AppConfig
+from sinopharm.config.managed_models import ManagedModel, ManagedModelStore
+from sinopharm.models.patched_deepseek import PatchedChatDeepSeek
 
 
 @pytest.mark.asyncio

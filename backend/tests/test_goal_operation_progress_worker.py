@@ -20,12 +20,12 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import REMOVE_ALL_MESSAGES
 from langgraph.prebuilt import ToolNode
 
-from deerflow.agents.middlewares.summarization_middleware import DeerFlowSummarizationMiddleware
-from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
-from deerflow.agents.middlewares.tool_receipt_middleware import ToolReceiptMiddleware
-from deerflow.agents.thread_state import ThreadState
-from deerflow.runtime.checkpoint_state import CheckpointStateAccessor, build_state_mutation_graph
-from deerflow.runtime.goal import (
+from sinopharm.agents.middlewares.summarization_middleware import SinopharmSummarizationMiddleware
+from sinopharm.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
+from sinopharm.agents.middlewares.tool_receipt_middleware import ToolReceiptMiddleware
+from sinopharm.agents.thread_state import ThreadState
+from sinopharm.runtime.checkpoint_state import CheckpointStateAccessor, build_state_mutation_graph
+from sinopharm.runtime.goal import (
     GoalEvaluation,
     attach_goal_evaluation,
     build_goal_state,
@@ -33,9 +33,9 @@ from deerflow.runtime.goal import (
     read_thread_goal,
     write_thread_goal,
 )
-from deerflow.runtime.runs import worker
-from deerflow.sandbox.local.local_sandbox import LocalSandbox, PathMapping
-from deerflow.sandbox.tools import bash_tool, read_file_tool, write_file_tool
+from sinopharm.runtime.runs import worker
+from sinopharm.sandbox.local.local_sandbox import LocalSandbox, PathMapping
+from sinopharm.sandbox.tools import bash_tool, read_file_tool, write_file_tool
 
 
 class _Bridge:
@@ -78,8 +78,8 @@ async def _no_models_or_network(monkeypatch):
     def denied(*_args, **_kwargs):
         raise AssertionError("Goal worker regression attempted a provider/network call")
 
-    from deerflow import models
-    from deerflow.runtime import goal
+    from sinopharm import models
+    from sinopharm.runtime import goal
 
     async def unresolved(_goal, _messages, **_kwargs):
         return GoalEvaluation(satisfied=False, blocker="goal_not_met_yet", reason="Fixed unresolved control", evidence_summary="")
@@ -186,7 +186,7 @@ async def test_worker_sqlite_reopen_preserves_exact_history(tmp_path, mode):
 
 
 def _summary_middleware(*, keep):
-    return DeerFlowSummarizationMiddleware(
+    return SinopharmSummarizationMiddleware(
         model=FakeListChatModel(responses=["Earlier operations summarized. Work remains."]),
         trigger=("messages", 4),
         keep=("messages", keep),
@@ -299,15 +299,15 @@ def _native_tool_graph(tmp_path, monkeypatch, *, receipts):
     (tmp_path / "workspace").mkdir()
     (tmp_path / "workspace/input.txt").write_text("Stable input contents.\n", encoding="utf-8")
     sandbox = LocalSandbox("local", path_mappings=[PathMapping("/mnt/user-data/workspace", str(tmp_path / "workspace"))])
-    monkeypatch.setattr("deerflow.sandbox.local.local_sandbox.build_sandbox_env", lambda _injected: {"PATH": os.defpath})
+    monkeypatch.setattr("sinopharm.sandbox.local.local_sandbox.build_sandbox_env", lambda _injected: {"PATH": os.defpath})
     # 仅限执行政策和测试沙箱。工具、其实际结果、 正常化、收货印章和后台任务决定都属于本地。
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
 
     async def initialized(_runtime):
         return sandbox
 
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized_async", initialized)
-    monkeypatch.setattr("deerflow.sandbox.tools.is_host_bash_allowed", lambda: True)
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized_async", initialized)
+    monkeypatch.setattr("sinopharm.sandbox.tools.is_host_bash_allowed", lambda: True)
     errors = ToolErrorHandlingMiddleware()
     receipt = ToolReceiptMiddleware() if receipts else None
 

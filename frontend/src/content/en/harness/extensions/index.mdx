@@ -10,7 +10,7 @@ import { Callout } from "nextra/components";
 
 <Callout type="info" emoji="🧩">
   An extension is an ordinary Python package that SinopharmClaw imports at Gateway
-  startup. It depends only on the public `deerflow-extension-api` contract, so
+  startup. It depends only on the public `sinopharm-extension-api` contract, so
   it can be built, tested, and released without importing SinopharmClaw itself.
 </Callout>
 
@@ -23,7 +23,7 @@ Tools, MCP servers, and skills add capabilities the model can call. Extensions a
 | Extension authors       | This page, [Quick Start](/docs/harness/extensions/quick-start), [Runtime Model](/docs/harness/extensions/runtime), then the chapter for each contribution kind below |
 | Operators               | [Operating Extensions](/docs/harness/extensions/operations), [Troubleshooting](/docs/harness/extensions/troubleshooting), [Trust model](#trust-model) |
 | Looking up a name       | [Reference](/docs/harness/extensions/reference)                                                                           |
-| SinopharmClaw contributors   | `backend/packages/harness/deerflow/extensions/AGENTS.md`, which records the host-side design decisions |
+| SinopharmClaw contributors   | `backend/packages/harness/sinopharm/extensions/AGENTS.md`, which records the host-side design decisions |
 
 ## Should this be an extension?
 
@@ -62,7 +62,7 @@ Operators install extensions with the extension manager, which adds the package 
 ```yaml
 plugins:
   - name: hello
-    package: deerflow-extension-hello
+    package: sinopharm-extension-hello
     use: deerflow_extension_hello:install
     enabled: true
     required: false
@@ -103,13 +103,13 @@ The extension manager asks for confirmation before installing, rejects source UR
 
 ## Versioning
 
-The contract package is versioned separately from SinopharmClaw, and a host exposes its version as `deerflow_extension_api.API_VERSION`. This manual covers `deerflow-extension-api` **0.2.4**.
+The contract package is versioned separately from SinopharmClaw, and a host exposes its version as `sinopharm_extension_api.API_VERSION`. This manual covers `sinopharm-extension-api` **0.2.4**.
 
 - Before 1.0, a minor release may break extensions and a patch release only adds. From 1.0 on, breaking changes bump the major.
 - Every Protocol method has a default implementation and every optional dataclass field has a default, so additive releases do not break already-released extensions.
 - Decorating `install` with `@extension(api="0.2.0")` declares the version you wrote against. The Gateway refuses the extension, with an actionable message, unless the host is the same `0.minor` and at least the declared patch. Declare the lowest version whose features you use.
 
-Declare the matching range in your package metadata as well, for example `deerflow-extension-api>=0.2,<0.3`.
+Declare the matching range in your package metadata as well, for example `sinopharm-extension-api>=0.2,<0.3`.
 
 ## Terminology
 

@@ -10,7 +10,7 @@ the checkpoint state-accessor build (``abuild_checkpoint_state_accessor`` ->
 ``build_thread_checkpoint_state_accessor``).
 
 Under the strict Blockbuster context (this directory's conftest), any
-blocking IO reached from ``deerflow.*`` while on the event loop raises
+blocking IO reached from ``sinopharm.*`` while on the event loop raises
 ``BlockingError``. ``get_available_tools`` is injected here as a **blocking
 probe** (real file IO): what must be pinned is that the assembly call never
 executes on the event loop, not that today's assembly happens to be cheap —
@@ -33,17 +33,17 @@ from unittest.mock import AsyncMock
 import pytest
 from langchain_core.messages import ToolMessage
 
-from deerflow.config.extensions_config import ExtensionsConfig
-from deerflow.extensions import get_agent_build_extensions
-from deerflow.runtime.events.store.memory import MemoryRunEventStore
-from deerflow.runtime.runs.manager import RunManager
-from deerflow.runtime.runs.worker import RunContext, run_agent
-from deerflow.subagents.config import SubagentConfig
+from sinopharm.config.extensions_config import ExtensionsConfig
+from sinopharm.extensions import get_agent_build_extensions
+from sinopharm.runtime.events.store.memory import MemoryRunEventStore
+from sinopharm.runtime.runs.manager import RunManager
+from sinopharm.runtime.runs.worker import RunContext, run_agent
+from sinopharm.subagents.config import SubagentConfig
 
 # importlib.import_module 将真实的模块绑定:包属性
-# ``deerflow.tools.builtins.task_tool`` 被 StructuredTool 所阴影。
-task_tool_module = importlib.import_module("deerflow.tools.builtins.task_tool")
-batch_service_module = importlib.import_module("deerflow.subagents.batch_service")
+# ``sinopharm.tools.builtins.task_tool`` 被 StructuredTool 所阴影。
+task_tool_module = importlib.import_module("sinopharm.tools.builtins.task_tool")
+batch_service_module = importlib.import_module("sinopharm.subagents.batch_service")
 # 被从模块范围导入:第一次被导入
 # app.gateway.services 拉入快取(快取/平取),
 # 其一次性元数据读取时不得在有门的测试项目内运行。
@@ -102,7 +102,7 @@ async def test_task_tool_assembles_off_loop(monkeypatch, tmp_path):
     (tmp_path / "probe.txt").write_text("probe body", encoding="utf-8")
     observed_threads: list = []
     monkeypatch.setattr(
-        "deerflow.tools.get_available_tools",
+        "sinopharm.tools.get_available_tools",
         _blocking_probe_tools(tmp_path / "probe.txt", observed_threads),
     )
     monkeypatch.setattr(task_tool_module, "SubagentStatus", _FakeSubagentStatus)
@@ -165,7 +165,7 @@ async def test_batch_item_assembles_off_loop(monkeypatch, tmp_path):
     (tmp_path / "probe.txt").write_text("probe body", encoding="utf-8")
     observed_threads: list = []
     monkeypatch.setattr(
-        "deerflow.tools.get_available_tools",
+        "sinopharm.tools.get_available_tools",
         _blocking_probe_tools(tmp_path / "probe.txt", observed_threads),
     )
     monkeypatch.setattr(batch_service_module, "SubagentStatus", _FakeSubagentStatus)
@@ -269,7 +269,7 @@ async def test_run_agent_assembles_off_loop(monkeypatch, tmp_path):
     def _factory(*, config):
         observed_threads.append(threading.current_thread())
         observed_extensions.append(get_agent_build_extensions())
-        # 真实生产封存读取( 在 deerflow. * 框架内执行) :
+        # 真实生产封存读取( 在 sinopharm. * 框架内执行) :
         # 工厂运行时要走严格的大门
         ExtensionsConfig.from_file()
         return _DummyStreamAgent()
@@ -319,7 +319,7 @@ async def test_state_accessor_build_assembles_off_loop(monkeypatch, tmp_path):
         # 了哪些缓存，这总是漏掉并总是到达探测器。
         def _factory(*, config):
             observed_threads.append(threading.current_thread())
-            # 真实生产封存读取( 在 deerflow. * 框架内执行) :
+            # 真实生产封存读取( 在 sinopharm. * 框架内执行) :
             # 工厂运行时要走严格的大门
             ExtensionsConfig.from_file()
             return SimpleNamespace()
@@ -335,7 +335,7 @@ async def test_state_accessor_build_assembles_off_loop(monkeypatch, tmp_path):
 
 
 async def test_extensions_config_read_trips_the_gate(monkeypatch, tmp_path):
-    """Meta-check: reading the extensions config from ``deerflow.*`` code on
+    """Meta-check: reading the extensions config from ``sinopharm.*`` code on
     the event loop must raise BlockingError — the exact syscall class issue
     #5172 is about — so the anchors above cannot go vacuously green. (The
     probe's own ``read_text`` trips through the same gate, proven here with

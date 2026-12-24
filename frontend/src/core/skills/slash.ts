@@ -3,7 +3,7 @@ import type { Skill } from "./type";
 /**
  * 可能拥有主斜线的编译器控制名。 其命令语法不能显示为技能活化。 这些值加
  * QQlink SLASH_SKILL_RE} 镜像后端的门英寸
- * `deerflow/skills/slash.py`双方被钉在了共享的上测试夹具时间
+ * `sinopharm/skills/slash.py`双方被钉在了共享的上测试夹具时间
  * `contracts/slash_skill_contract.json` 合同测试
  * (`tests/unit/core/skills/slash-contract.test.ts` here,
  * 后端的 `tests/test_slash_skill_contract.py`

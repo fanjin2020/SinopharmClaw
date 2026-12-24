@@ -15,19 +15,19 @@ from app.gateway.auth_disabled import AUTH_SOURCE_SESSION
 from app.gateway.authz import AuthContext, resolve_route_permissions
 from app.gateway.routers import agents
 from app.gateway.services import _load_scope_agent_config
-from deerflow.config.agents_config import ASSIGNED_AGENT_PREFIX, load_runnable_agent_config, load_runnable_agent_soul
-from deerflow.config.authorization_config import AuthorizationConfig, AuthorizationProviderConfig
-from deerflow.persistence import bootstrap
-from deerflow.persistence.agents import AgentRow
-from deerflow.persistence.agents.sql import SqlAgentStore
-from deerflow.persistence.applications import app_agents, app_users, applications
-from deerflow.persistence.user.model import UserRow
-from deerflow.runtime.user_context import reset_current_user, set_current_user
+from sinopharm.config.agents_config import ASSIGNED_AGENT_PREFIX, load_runnable_agent_config, load_runnable_agent_soul
+from sinopharm.config.authorization_config import AuthorizationConfig, AuthorizationProviderConfig
+from sinopharm.persistence import bootstrap
+from sinopharm.persistence.agents import AgentRow
+from sinopharm.persistence.agents.sql import SqlAgentStore
+from sinopharm.persistence.applications import app_agents, app_users, applications
+from sinopharm.persistence.user.model import UserRow
+from sinopharm.runtime.user_context import reset_current_user, set_current_user
 
 
 async def _agent_gateway(tmp_path: Path, monkeypatch):
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "state"))
-    monkeypatch.setattr("deerflow.config.paths._paths", None)
+    monkeypatch.setattr("sinopharm.config.paths._paths", None)
     path = tmp_path / "agent-access.db"
     engine = create_async_engine(f"sqlite+aiosqlite:///{path}")
     try:
@@ -47,7 +47,7 @@ async def _agent_gateway(tmp_path: Path, monkeypatch):
         reference = ASSIGNED_AGENT_PREFIX + session.scalar(sa.select(AgentRow.id).where(AgentRow.user_id == owner_id))
 
     monkeypatch.setattr(agents, "get_agent_store", lambda: store)
-    monkeypatch.setattr("deerflow.persistence.agents.get_agent_store", lambda: store)
+    monkeypatch.setattr("sinopharm.persistence.agents.get_agent_store", lambda: store)
     monkeypatch.setattr(agents, "_require_agents_api_enabled", lambda: None)
     # 模拟未配置分级管理员的旧版策略，经过真实的网关权限解析，避免预先授予测试账号读取权限。
     authorization = AuthorizationConfig(
@@ -55,7 +55,7 @@ async def _agent_gateway(tmp_path: Path, monkeypatch):
         fail_closed=True,
         default_role="user",
         provider=AuthorizationProviderConfig(
-            use="deerflow.authz.rbac:RbacAuthorizationProvider",
+            use="sinopharm.authz.rbac:RbacAuthorizationProvider",
             config={"roles": {"admin": {}, "internal": {}, "user": {"routes": {"allow": ["agents:read", "agents:write"]}}}},
         ),
     )
@@ -167,9 +167,9 @@ async def test_assign_use_and_revoke_agent(tmp_path: Path, monkeypatch):
         assert unavailable.value.status_code == 404
 
         # 已分配后再绑定，接收者无需重装。只有当前智能体能看到创建者的只读摘要。
-        from deerflow.config.app_config import AppConfig
-        from deerflow.config.paths import get_paths
-        from deerflow.skills.storage import get_or_new_user_skill_storage
+        from sinopharm.config.app_config import AppConfig
+        from sinopharm.config.paths import get_paths
+        from sinopharm.skills.storage import get_or_new_user_skill_storage
 
         cfg = AppConfig.model_construct()
         monkeypatch.setattr(agents, "get_app_config", lambda: cfg)

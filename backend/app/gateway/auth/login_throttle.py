@@ -1,10 +1,10 @@
 """Resolve and hold the Gateway's login throttle store.
 
 The auth router counts failed local logins through a
-:class:`~deerflow.persistence.login_throttle.LoginThrottleStore`. Which
+:class:`~sinopharm.persistence.login_throttle.LoginThrottleStore`. Which
 implementation backs it is decided once per process from
 ``auth.local.throttle_storage`` and ``database.backend``
-(:func:`deerflow.config.auth_config.resolve_login_throttle_storage`):
+(:func:`sinopharm.config.auth_config.resolve_login_throttle_storage`):
 
 - ``db`` (the ``auto`` result whenever an application database exists) —
   :class:`SqlLoginThrottleStore` over the shared ``login_throttle`` table, so
@@ -28,8 +28,8 @@ import os
 import threading
 from typing import Any
 
-from deerflow.config.auth_config import LocalAuthConfig, resolve_login_throttle_storage
-from deerflow.persistence.login_throttle import LoginThrottleStore, MemoryLoginThrottleStore, RedisLoginThrottleStore, SqlLoginThrottleStore
+from sinopharm.config.auth_config import LocalAuthConfig, resolve_login_throttle_storage
+from sinopharm.persistence.login_throttle import LoginThrottleStore, MemoryLoginThrottleStore, RedisLoginThrottleStore, SqlLoginThrottleStore
 
 logger = logging.getLogger(__name__)
 
@@ -115,8 +115,8 @@ def resolve_and_install_from_live_config() -> LoginThrottleStore:
     does at Gateway startup (nothing is installed). Racing resolvers keep the
     first installed store.
     """
-    from deerflow.config.app_config import get_app_config
-    from deerflow.persistence.engine import get_session_factory
+    from sinopharm.config.app_config import get_app_config
+    from sinopharm.persistence.engine import get_session_factory
 
     with _install_lock:
         if _store is not None:

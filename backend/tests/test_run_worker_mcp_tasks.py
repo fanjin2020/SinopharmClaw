@@ -7,9 +7,9 @@ from unittest.mock import AsyncMock
 import pytest
 from langgraph.types import Command
 
-from deerflow.runtime.runs.manager import RunManager
-from deerflow.runtime.runs.schemas import RunStatus
-from deerflow.runtime.runs.worker import RunContext, _project_background_tasks, run_agent
+from sinopharm.runtime.runs.manager import RunManager
+from sinopharm.runtime.runs.schemas import RunStatus
+from sinopharm.runtime.runs.worker import RunContext, _project_background_tasks, run_agent
 
 
 async def _run_with_task_repository(graph_input, task_repo):

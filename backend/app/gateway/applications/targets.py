@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 from app.data_targets import normalize_host, target_policy
 from app.gateway.applications.contracts import EXTERNAL_DATABASES
 from app.gateway.auth_disabled import is_explicit_production_environment
-from deerflow.community.url_safety import resolve_host_addresses
+from sinopharm.community.url_safety import resolve_host_addresses
 
 _PRIVATE_ROUTES = tuple(ip_network(net) for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"))
 _SPECIAL_ROUTES = tuple(ip_network(net) for net in ("64:ff9b::/96", "64:ff9b:1::/48", "2001::/32", "2002::/16"))

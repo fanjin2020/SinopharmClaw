@@ -10,7 +10,7 @@ from fastapi import HTTPException, Response
 from app.gateway.organization.result_scope import digest
 from app.gateway.organization.writes import insert_unique
 from app.gateway.report_export import MEDIA_TYPES, render_report
-from deerflow.persistence.studio import documents
+from sinopharm.persistence.studio import documents
 
 from .access import deny, log, session
 
@@ -59,10 +59,10 @@ def check_references(approved, body, month=None):
 
 
 async def lookup(uid, ref):
-    from deerflow.config.app_config import get_app_config
-    from deerflow.knowledge import KnowledgeRequestContext
-    from deerflow.knowledge.providers import resolve_knowledge_provider, search_provider
-    from deerflow.knowledge_scope import execution_scope
+    from sinopharm.config.app_config import get_app_config
+    from sinopharm.knowledge import KnowledgeRequestContext
+    from sinopharm.knowledge.providers import resolve_knowledge_provider, search_provider
+    from sinopharm.knowledge_scope import execution_scope
 
     config = await asyncio.to_thread(get_app_config)
     if not config.knowledge_base.scope_selection_enabled:

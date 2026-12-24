@@ -26,7 +26,7 @@ _CHANNEL_ID = "136852ee-63e1-49c2-8927-413b5ee8e5f7"
 def _event() -> dict:
     tags = [["h", _CHANNEL_ID], ["p", _BOT_PUBLIC]]
     created_at = 1_700_000_100
-    content = "@DeerFlow hello"
+    content = "@Sinopharm hello"
     return {
         "id": buzz_nostr.event_id(_OWNER_PUBLIC, created_at, 9, tags, content),
         "pubkey": _OWNER_PUBLIC,
@@ -208,8 +208,8 @@ async def test_start_channel_resolves_seen_store_path_off_the_loop(tmp_path: Pat
             pass
 
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    monkeypatch.setattr("deerflow.config.paths._paths", None)
-    monkeypatch.setattr("deerflow.reflection.resolve_class", lambda _path, base_class=None: StubChannel)
+    monkeypatch.setattr("sinopharm.config.paths._paths", None)
+    monkeypatch.setattr("sinopharm.reflection.resolve_class", lambda _path, base_class=None: StubChannel)
 
     # 建筑是 IO -通过合同免费的: ``start_channel_service`` 在工作线程中建造服务线程，因为 ``ChannelStore`` 解决了那里的 JSON 文件路径。
     # 测试镜显示，只有边界 ``_start_channel`` 本身的解析是循环的。

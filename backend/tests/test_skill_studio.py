@@ -7,7 +7,7 @@ from fastapi import HTTPException
 from app.gateway.applications import federation
 from app.gateway.skill_studio import access, assets, workflow
 from app.gateway.skill_studio.contracts import Asset, Blueprint, Trial
-from deerflow.persistence.applications import app_users
+from sinopharm.persistence.applications import app_users
 
 hr_data = fixtures.hr_data
 
@@ -54,8 +54,8 @@ async def test_draft_is_private_and_revision_is_immutable(hr_data, monkeypatch):
 async def test_review_scope_and_rollback(hr_data, monkeypatch):
     from app.gateway.skill_studio import release
     from app.gateway.skill_studio.contracts import Apply, Case, Decision
-    from deerflow.persistence.agents.model import AgentRow
-    from deerflow.persistence.applications import app_agents
+    from sinopharm.persistence.agents.model import AgentRow
+    from sinopharm.persistence.applications import app_agents
 
     uid, app, _, sf, body = await setup(hr_data, monkeypatch)
     async with sf.begin() as db:
@@ -95,7 +95,7 @@ async def test_review_scope_and_rollback(hr_data, monkeypatch):
     import sqlalchemy as sa
 
     from app.gateway.skill_studio import execution
-    from deerflow.persistence.intelligence_router import samples
+    from sinopharm.persistence.intelligence_router import samples
 
     async with sf.begin() as db:
         routed = await execution.catalog(db, uid, [app], automatic=True)
@@ -199,9 +199,9 @@ async def test_same_snapshot_two_recipients_and_disclosure_limit(hr_data, monkey
 
     from app.gateway.applications import service
     from app.gateway.applications.contracts import Knowledge
-    from deerflow.persistence.applications import app_users
-    from deerflow.persistence.organization.model import OrganizationUnitRow
-    from deerflow.persistence.organization.personnel import personnel_records
+    from sinopharm.persistence.applications import app_users
+    from sinopharm.persistence.organization.model import OrganizationUnitRow
+    from sinopharm.persistence.organization.personnel import personnel_records
 
     users, units, sf = hr_data
     uid, app, sid, _, _ = await fixtures.base.prepare_app(hr_data)
@@ -268,10 +268,10 @@ async def test_bound_chat_receipt_and_history_clearance(hr_data, monkeypatch):
     from app.gateway.organization import result_scope
     from app.gateway.skill_studio import execution, release
     from app.gateway.skill_studio.contracts import Apply, Case, Decision
-    from deerflow.persistence.agents.base import parse_agent_config
-    from deerflow.persistence.agents.model import AgentRow
-    from deerflow.persistence.applications import app_agents
-    from deerflow.tools.skill_plan import PlanQuery
+    from sinopharm.persistence.agents.base import parse_agent_config
+    from sinopharm.persistence.agents.model import AgentRow
+    from sinopharm.persistence.applications import app_agents
+    from sinopharm.tools.skill_plan import PlanQuery
 
     uid, app, _, sf, body = await setup(hr_data, monkeypatch)
     async with sf.begin() as db:
@@ -348,8 +348,8 @@ async def test_studio_chat_displays_only_verified_receipts():
 
     from langchain_core.messages import HumanMessage, ToolMessage
 
-    from deerflow.tools.hr_verification import FAILURE
-    from deerflow.tools.skill_plan import SkillPlanMiddleware, query_skill_plan
+    from sinopharm.tools.hr_verification import FAILURE
+    from sinopharm.tools.skill_plan import SkillPlanMiddleware, query_skill_plan
 
     async def forbidden(*args, **kwargs):
         pytest.fail("取得工坊回执后不应再调用模型")
@@ -385,7 +385,7 @@ async def test_studio_overflow_receipt_omits_all_cells(monkeypatch):
     from types import SimpleNamespace
 
     from app.gateway.skill_studio import execution
-    from deerflow.tools.skill_plan import STUDIO_CHAT_CELL_LIMIT, PlanQuery
+    from sinopharm.tools.skill_plan import STUDIO_CHAT_CELL_LIMIT, PlanQuery
 
     async def read(*args, **kwargs):
         return {"cells": [{"value": index} for index in range(STUDIO_CHAT_CELL_LIMIT + 1)]}
@@ -463,8 +463,8 @@ async def test_0067_upgrade_downgrade_and_reapply(tmp_path):
     from alembic import command
     from sqlalchemy.ext.asyncio import create_async_engine
 
-    from deerflow.persistence import bootstrap
-    from deerflow.persistence.studio import TABLES
+    from sinopharm.persistence import bootstrap
+    from sinopharm.persistence.studio import TABLES
 
     engine = create_async_engine("sqlite+aiosqlite:///" + (tmp_path / "studio.db").as_posix())
 
@@ -530,7 +530,7 @@ async def test_download_rechecks_scope_and_retains_charts(hr_data, monkeypatch):
 
     from app.gateway.skill_studio import delivery
     from app.gateway.skill_studio.contracts import Download, Step
-    from deerflow.persistence.governance import fields
+    from sinopharm.persistence.governance import fields
 
     uid, app, sid, sf, _ = await fixtures.base.prepare_app(hr_data)
     await fixtures.fixtures.grant_resources(sf, app, sid, [uid], ["personnel_records"])

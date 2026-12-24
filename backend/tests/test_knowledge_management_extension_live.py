@@ -52,10 +52,10 @@ async def test_live_management_ingestion_to_scoped_evidence(monkeypatch):
             pytest.fail("Processing timed out; retain the printed document ID for reconciliation")
         assert state["state"] == "completed" and state["searchable"], "Upstream processing did not complete"
 
-    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "examples/deerflow-extension-weknora"))
-    from deerflow_extension_weknora import WeKnoraProvider
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "examples/sinopharm-extension-weknora"))
+    from sinopharm_extension_weknora import WeKnoraProvider
 
-    from deerflow.knowledge import KnowledgeRequestContext, format_result, sources_from_messages
+    from sinopharm.knowledge import KnowledgeRequestContext, format_result, sources_from_messages
 
     provider = WeKnoraProvider({"spaces": [{"base_url": os.environ["WEKNORA_BASE_URL"], "tenant_id": os.environ["WEKNORA_TENANT_ID"], "api_key_env": "WEKNORA_API_KEY", "user_ids": ["live-probe"], "knowledge_base_ids": [base]}]})
     scope = {"version": 1, "mode": "selected", "dataset_ids": [document["dataset_id"]], "document_filters": [{"dataset_id": document["dataset_id"], "document_ids": [document["document_id"]]}]}

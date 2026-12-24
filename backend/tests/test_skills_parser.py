@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from deerflow.skills.parser import parse_skill_file
+from sinopharm.skills.parser import parse_skill_file
 
 # ---------------------------------------------------------------------------
 # 辅助函数
@@ -295,7 +295,7 @@ def test_parse_unquoted_colon_value_logs_line_and_hint(tmp_path, caplog):
     front_matter = f"name: collect-startrun\ndescription: {long_value}"
     skill_file = _write_skill(tmp_path, front_matter)
 
-    with caplog.at_level(logging.ERROR, logger="deerflow.skills.parser"):
+    with caplog.at_level(logging.ERROR, logger="sinopharm.skills.parser"):
         skill = parse_skill_file(skill_file, category="custom")
 
     assert skill is None
@@ -334,7 +334,7 @@ def test_parse_unquoted_colon_value_preserves_nested_key_indent(tmp_path, caplog
     front_matter = "name: nested-skill\nmetadata:\n  author: Jane: Doe"
     skill_file = _write_skill(tmp_path, front_matter)
 
-    with caplog.at_level(logging.ERROR, logger="deerflow.skills.parser"):
+    with caplog.at_level(logging.ERROR, logger="sinopharm.skills.parser"):
         skill = parse_skill_file(skill_file, category="custom")
 
     assert skill is None
@@ -350,7 +350,7 @@ def test_parse_unrelated_yaml_error_omits_quoting_hint(tmp_path, caplog):
     # 误。引用提示会误导，必须被压制。
     skill_file = _write_skill(tmp_path, "name: [unclosed\ndescription: x")
 
-    with caplog.at_level(logging.ERROR, logger="deerflow.skills.parser"):
+    with caplog.at_level(logging.ERROR, logger="sinopharm.skills.parser"):
         skill = parse_skill_file(skill_file, category="custom")
 
     assert skill is None
@@ -364,7 +364,7 @@ def test_parse_valid_skill_emits_no_error_log(tmp_path, caplog):
 
     skill_file = _write_skill(tmp_path, 'name: ok-skill\ndescription: "Foo: bar"')
 
-    with caplog.at_level(logging.ERROR, logger="deerflow.skills.parser"):
+    with caplog.at_level(logging.ERROR, logger="sinopharm.skills.parser"):
         skill = parse_skill_file(skill_file, category="custom")
 
     assert skill is not None
@@ -390,7 +390,7 @@ def test_parse_unquoted_colon_value_escapes_backslashes_in_hint(tmp_path, caplog
     front_matter = "name: path-skill\ndescription: Windows path: C:\\Temp"
     skill_file = _write_skill(tmp_path, front_matter)
 
-    with caplog.at_level(logging.ERROR, logger="deerflow.skills.parser"):
+    with caplog.at_level(logging.ERROR, logger="sinopharm.skills.parser"):
         skill = parse_skill_file(skill_file, category="custom")
 
     assert skill is None
@@ -411,7 +411,7 @@ def test_parse_unquoted_colon_value_escapes_regex_in_hint(tmp_path, caplog):
     front_matter = "name: regex-skill\ndescription: match: \\d+ digits"
     skill_file = _write_skill(tmp_path, front_matter)
 
-    with caplog.at_level(logging.ERROR, logger="deerflow.skills.parser"):
+    with caplog.at_level(logging.ERROR, logger="sinopharm.skills.parser"):
         skill = parse_skill_file(skill_file, category="custom")
 
     assert skill is None
@@ -430,7 +430,7 @@ def test_parse_skill_file_saved_with_utf8_bom(tmp_path):
     Windows Notepad and PowerShell's ``Set-Content -Encoding UTF8`` prepend U+FEFF to
     every file they save. The front-matter anchor began at ``^---``, so that mark made
     ``parse_skill_file`` return ``None`` and the catalog builder dropped the skill with
-    no log line and no error - the skill simply never existed as far as DeerFlow was
+    no log line and no error - the skill simply never existed as far as Sinopharm was
     concerned, while the exact same file edited on Linux loaded fine.
     """
     skill_file = _write_skill(tmp_path, "name: my-skill\ndescription: A test skill", encoding="utf-8-sig")

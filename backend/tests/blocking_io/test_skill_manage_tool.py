@@ -22,12 +22,12 @@ from types import SimpleNamespace
 
 import pytest
 
-import deerflow.tools.skill_manage_tool as skill_manage_module
-from deerflow.agents.lead_agent import prompt as prompt_module
-from deerflow.config.app_config import AppConfig
-from deerflow.config.extensions_config import reset_extensions_config
-from deerflow.config.paths import get_paths
-from deerflow.config.shared_reset_marker import SharedResetMarkerTracker
+import sinopharm.tools.skill_manage_tool as skill_manage_module
+from sinopharm.agents.lead_agent import prompt as prompt_module
+from sinopharm.config.app_config import AppConfig
+from sinopharm.config.extensions_config import reset_extensions_config
+from sinopharm.config.paths import get_paths
+from sinopharm.config.shared_reset_marker import SharedResetMarkerTracker
 
 pytestmark = pytest.mark.asyncio
 
@@ -42,7 +42,7 @@ _RUNTIME = SimpleNamespace(
 @pytest.fixture(autouse=True)
 def _isolate_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    monkeypatch.setattr("deerflow.config.paths._paths", None)
+    monkeypatch.setattr("sinopharm.config.paths._paths", None)
 
 
 def _install_skill() -> Path:
@@ -56,7 +56,7 @@ def _install_skill() -> Path:
 async def test_skill_manage_edit_does_not_block_event_loop(monkeypatch) -> None:
     skill_file = await asyncio.to_thread(_install_skill)
     config = AppConfig.model_validate({"sandbox": {"use": "test"}})
-    monkeypatch.setattr("deerflow.config.get_app_config", lambda: config)
+    monkeypatch.setattr("sinopharm.config.get_app_config", lambda: config)
 
     async def _allow_scan(*args, **kwargs):
         return SimpleNamespace(decision="allow", reason="anchor stub")
@@ -78,7 +78,7 @@ async def test_skill_manage_edit_publishes_the_shared_marker_off_the_loop(monkey
     reset_extensions_config()
     monkeypatch.setattr(prompt_module, "_skills_cache_reset_tracker", SharedResetMarkerTracker(prompt_module.SKILLS_CACHE_RESET_MARKER))
     config = AppConfig.model_validate({"sandbox": {"use": "test"}})
-    monkeypatch.setattr("deerflow.config.get_app_config", lambda: config)
+    monkeypatch.setattr("sinopharm.config.get_app_config", lambda: config)
 
     async def _allow_scan(*args, **kwargs):
         return SimpleNamespace(decision="allow", reason="anchor stub")

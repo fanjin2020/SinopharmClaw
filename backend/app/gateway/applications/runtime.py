@@ -10,13 +10,13 @@ import sqlalchemy as sa
 from app.gateway.applications import analysis, experiences, federation, periods, planner
 from app.gateway.data_sources import database
 from app.gateway.data_sources.access import business_access
-from deerflow.persistence.applications import app_sources, applications, member_apps
-from deerflow.persistence.governance import fields as field_grants
-from deerflow.persistence.organization.access import department_ids
-from deerflow.persistence.organization.business import business_roles
-from deerflow.persistence.organization.employment import employment_ok
-from deerflow.persistence.organization.model import OrganizationUnitRow as Unit
-from deerflow.persistence.organization.role_scope import assigned_roles, role_apps, role_resources
+from sinopharm.persistence.applications import app_sources, applications, member_apps
+from sinopharm.persistence.governance import fields as field_grants
+from sinopharm.persistence.organization.access import department_ids
+from sinopharm.persistence.organization.business import business_roles
+from sinopharm.persistence.organization.employment import employment_ok
+from sinopharm.persistence.organization.model import OrganizationUnitRow as Unit
+from sinopharm.persistence.organization.role_scope import assigned_roles, role_apps, role_resources
 
 NO_APP = "当前账号或智能体没有该应用的使用权限。"
 NO_ROLE = "当前账号没有该业务的角色权限。"
@@ -87,7 +87,7 @@ def _match(text, names):
 
 async def resolve_companies(db, text, scope):
     """只按组织主数据中的完整名称、正式简称或编码匹配。重名、部分越权都不返回部分合计。"""
-    from deerflow.persistence.organization.details import company_details
+    from sinopharm.persistence.organization.details import company_details
 
     if re.search(r"\d{5,}\s*(?:元|万|人|笔|单)|(?:工号|员工编码|单号)\s*\d+", text):
         return {"answer": "请指定公司和可用的筛选字段，不能将金额或单号作为公司编码。"}
@@ -187,7 +187,7 @@ async def complete_followup(db, uid, aid, text, context):
     roles, scope, sources = policy
     source = next((s for s in sources if s["id"] == context.get("source") and _visible(s, roles)), None)
     if context.get("operation") == "联合指标":
-        from deerflow.persistence.intelligence import joint_rules
+        from sinopharm.persistence.intelligence import joint_rules
 
         live = await db.scalar(sa.select(joint_rules.c.published).where(joint_rules.c.app_id == aid, joint_rules.c.id == context.get("source")))
         if not live or live["rule"]["name"] != context.get("metric"):

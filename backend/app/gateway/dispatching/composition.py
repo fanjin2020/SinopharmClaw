@@ -13,8 +13,8 @@ from app.enterprise.router_v3.schemas import Plan, targets, validate
 from app.gateway.applications import metric_read
 from app.gateway.organization import result_scope
 from app.gateway.organization.controls import audit
-from deerflow.config.browser_run_preferences import MAX_SKILL_CONTEXT_KIB
-from deerflow.tools.hr_routing import decide_turn
+from sinopharm.config.browser_run_preferences import MAX_SKILL_CONTEXT_KIB
+from sinopharm.tools.hr_routing import decide_turn
 
 
 def eligible(choice):
@@ -115,8 +115,8 @@ async def prepare(choice, uid, thread, preferences):
     from app.gateway.deps import get_local_provider
     from app.gateway.dispatching.runtime import catalog
     from app.gateway.services import _load_scope_agent_config
-    from deerflow.agents.lead_agent.prompt import load_bound_skill_guidance
-    from deerflow.config.app_config import get_app_config
+    from sinopharm.agents.lead_agent.prompt import load_bound_skill_guidance
+    from sinopharm.config.app_config import get_app_config
 
     async def refresh():
         user = await get_local_provider().get_user(uid)

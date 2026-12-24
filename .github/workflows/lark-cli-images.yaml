@@ -2,7 +2,7 @@ name: Publish lark-cli Images
 
 # 发布两张拉克沙箱运行时图像(Pattern A init Control and
 # Pattern B interader 侧车服务). 这些跟踪显示的是上游发行量
-# `larksuite/cli`,而不是 DeerFlow 发行量 `v*`,因此他们自己
+# `larksuite/cli`,而不是 Sinopharm 发行量 `v*`,因此他们自己
 # 发布触发量，被"云克-克利"版本所标记，而不是被接入 container.yaml.
 on:
   workflow_dispatch:
@@ -77,7 +77,7 @@ jobs:
         uses: docker/metadata-action@902fa8ec7d6ecbf8d84d538b9b233a880e428804 #v5.7.0
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          # 由"云雀-cli"版本所标注(不是" DeerFlow "发行版). No `latest`.
+          # 由"云雀-cli"版本所标注(不是" Sinopharm "发行版). No `latest`.
           tags: |
             type=raw,value=${{ steps.version.outputs.value }}
       - name: Build and push Docker image

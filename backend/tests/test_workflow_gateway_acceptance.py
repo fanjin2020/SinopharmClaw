@@ -21,7 +21,7 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-EXAMPLE = ROOT / "examples/deerflow-extension-workflows"
+EXAMPLE = ROOT / "examples/sinopharm-extension-workflows"
 pytestmark = pytest.mark.skipif(os.name != "posix" or os.getenv("DEERFLOW_WORKFLOW_ACCEPTANCE") != "1", reason="Opt-in POSIX two-Gateway Docker acceptance")
 
 
@@ -78,8 +78,8 @@ class Cluster:
         config.update(
             config_version=61,
             models=[{"name": "acceptance", "use": "support.workflow_gateway:AcceptanceModel", "model": "synthetic", "supports_tool_calling": True}],
-            sandbox={"use": "deerflow.sandbox.local:LocalSandboxProvider"},
-            tools=[{"name": "write_file", "group": "file:write", "use": "deerflow.sandbox.tools:write_file_tool"}],
+            sandbox={"use": "sinopharm.sandbox.local:LocalSandboxProvider"},
+            tools=[{"name": "write_file", "group": "file:write", "use": "sinopharm.sandbox.tools:write_file_tool"}],
             tool_groups=[{"name": "file:write"}],
             title={"enabled": False},
             memory={"enabled": False},
@@ -87,7 +87,7 @@ class Cluster:
             plugins=[
                 {
                     "name": "workflows",
-                    "use": "deerflow_extension_workflows:install",
+                    "use": "sinopharm_extension_workflows:install",
                     "enabled": True,
                     "config": {
                         "enabled": True,
@@ -370,7 +370,7 @@ def test_distinct_runtime_rollout_drains_old_and_rejects_incompatible_takeover(c
     c = cluster
     alternate = c.root / "alternate"
     shutil.copytree(EXAMPLE, alternate, ignore=shutil.ignore_patterns("__pycache__"))
-    runtime = alternate / "deerflow_extension_workflows/worker.py"
+    runtime = alternate / "sinopharm_extension_workflows/worker.py"
     runtime.write_text(runtime.read_text().replace("MAX_FRAME = 48 * 1024", "MAX_FRAME = 47 * 1024"))
     c.kill("b")
     c.start("b", alternate)

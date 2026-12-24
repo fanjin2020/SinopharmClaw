@@ -9,12 +9,12 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import text
 
-from deerflow.config.database_config import DatabaseConfig
-from deerflow.persistence.engine import close_engine, get_engine, init_engine_from_config
-from deerflow.runtime.checkpointer.async_provider import make_checkpointer
-from deerflow.runtime.checkpointer.provider import _resolve_checkpointer_config, _sync_checkpointer_cm
-from deerflow.runtime.store.async_provider import make_store
-from deerflow.runtime.store.provider import _resolve_store_config, _sync_store_cm
+from sinopharm.config.database_config import DatabaseConfig
+from sinopharm.persistence.engine import close_engine, get_engine, init_engine_from_config
+from sinopharm.runtime.checkpointer.async_provider import make_checkpointer
+from sinopharm.runtime.checkpointer.provider import _resolve_checkpointer_config, _sync_checkpointer_cm
+from sinopharm.runtime.store.async_provider import make_store
+from sinopharm.runtime.store.provider import _resolve_store_config, _sync_store_cm
 
 POSTGRES_URL = os.getenv("DEERFLOW_TEST_POSTGRES_URL")
 
@@ -105,7 +105,7 @@ def test_sync_postgres_schema_places_checkpointer_and_store_tables_together():
         by_schema = {(table_schema, table_name) for table_schema, table_name in rows}
         assert any(table_schema == schema and "checkpoint" in table_name for table_schema, table_name in by_schema)
         assert any(table_schema == schema and ("store" in table_name or "migration" in table_name) for table_schema, table_name in by_schema)
-        # 出 DeerFlow LangGraph 表必须公开 NOT.
+        # 出 Sinopharm LangGraph 表必须公开 NOT.
         assert not any(table_schema == "public" and ("checkpoint" in table_name or table_name == "store") for table_schema, table_name in by_schema)
     finally:
         with psycopg.connect(POSTGRES_URL or "", autocommit=True) as conn:

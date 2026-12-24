@@ -13,11 +13,11 @@ from langchain_core.messages import ToolMessage
 from langchain_mcp_adapters.tools import load_mcp_tools
 from mcp.types import AudioContent, CallToolResult, ListToolsResult, TextContent, Tool
 
-from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
-from deerflow.config.extensions_config import ExtensionsConfig
-from deerflow.config.paths import Paths
-from deerflow.mcp.session_pool import MCPSessionPool
-from deerflow.mcp.tools import _convert_call_tool_result, _RawServerDiscovery, _wrap_discovered_server_tools
+from sinopharm.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
+from sinopharm.config.extensions_config import ExtensionsConfig
+from sinopharm.config.paths import Paths
+from sinopharm.mcp.session_pool import MCPSessionPool
+from sinopharm.mcp.tools import _convert_call_tool_result, _RawServerDiscovery, _wrap_discovered_server_tools
 
 
 @pytest.fixture
@@ -74,7 +74,7 @@ async def test_audio_tool_reports_error_without_payload_in_agent_messages(transp
     # 合、 图表执行、 结果转换、 错误处理都保持真实。
     monkeypatch.setattr("langchain_mcp_adapters.tools.create_session", fake_session)
     monkeypatch.setattr("langchain_mcp_adapters.sessions.create_session", fake_session)
-    monkeypatch.setattr("deerflow.mcp.tools.get_paths", lambda: Paths(tmp_path))
+    monkeypatch.setattr("sinopharm.mcp.tools.get_paths", lambda: Paths(tmp_path))
     connection = {"transport": "stdio", "command": "offline-audio-fixture"} if transport == "stdio" else {"transport": transport, "url": "https://example.com/mcp"}
     discovered = await load_mcp_tools(None, connection=connection, server_name="speech", tool_name_prefix=True)
     pool = MCPSessionPool()

@@ -20,11 +20,11 @@ from langchain_core.tools import tool as as_tool
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Overwrite
 
-from deerflow.agents.middlewares.deferred_tool_filter_middleware import DeferredToolFilterMiddleware
-from deerflow.agents.middlewares.mcp_routing_middleware import McpRoutingMiddleware
-from deerflow.agents.thread_state import ThreadState
-from deerflow.tools.builtins.tool_search import build_deferred_tool_setup
-from deerflow.tools.mcp_metadata import tag_mcp_tool
+from sinopharm.agents.middlewares.deferred_tool_filter_middleware import DeferredToolFilterMiddleware
+from sinopharm.agents.middlewares.mcp_routing_middleware import McpRoutingMiddleware
+from sinopharm.agents.thread_state import ThreadState
+from sinopharm.tools.builtins.tool_search import build_deferred_tool_setup
+from sinopharm.tools.mcp_metadata import tag_mcp_tool
 
 
 @as_tool

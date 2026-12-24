@@ -13,7 +13,7 @@ export type RunErrorKey =
   | "failed";
 
 /**
- * 由主机书面运行出错(后端 `deerflow/scheduler/host_notes.py` ),由合同/
+ * 由主机书面运行出错(后端 `sinopharm/scheduler/host_notes.py` ),由合同/
  * scheduled_goal_notes_contract.json 中 `host_run_errors` 所标注。
  */
 export const HOST_RUN_ERRORS: Readonly<Record<string, RunErrorKey>> = {

@@ -18,8 +18,8 @@ from types import SimpleNamespace
 import pytest
 
 from app.gateway.routers import integrations
-from deerflow.config import paths as paths_module
-from deerflow.integrations import lark_cli
+from sinopharm.config import paths as paths_module
+from sinopharm.integrations import lark_cli
 
 pytestmark = pytest.mark.asyncio
 
@@ -101,7 +101,7 @@ async def _config(tmp_path: Path) -> SimpleNamespace:
         skills=SimpleNamespace(
             get_skills_path=lambda: skills_root,
             container_path="/mnt/skills",
-            use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage",
+            use="sinopharm.skills.storage.local_skill_storage:LocalSkillStorage",
         )
     )
 

@@ -25,8 +25,8 @@ import yaml
 from support.shell import require_script_bash
 
 from app.gateway.deps import _enforce_postgres_for_multi_worker, _validate_memory_retrieval_index
-from deerflow.config.app_config import AppConfig
-from deerflow.config.deployment_config import MULTI_INSTANCE_ENV_VAR, multi_instance_declaration
+from sinopharm.config.app_config import AppConfig
+from sinopharm.config.deployment_config import MULTI_INSTANCE_ENV_VAR, multi_instance_declaration
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 HELPER_PATH = REPO_ROOT / "scripts" / "dev_multi_instance.py"
@@ -78,7 +78,7 @@ def test_overlay_preserves_unrelated_base_sections_without_mutating_the_base():
     base = {
         "config_version": 57,
         "models": [{"name": "m1", "use": "langchain_openai:ChatOpenAI", "model": "gpt-x"}],
-        "tools": [{"name": "web_search", "use": "deerflow.community.ddg_search.tools:web_search_tool"}],
+        "tools": [{"name": "web_search", "use": "sinopharm.community.ddg_search.tools:web_search_tool"}],
         "database": {"backend": "sqlite", "sqlite_dir": ".deer-flow/data", "pool_recycle": 120},
         "run_ownership": {"lease_seconds": 15, "grace_seconds": 5, "heartbeat_enabled": False},
         "run_events": {"backend": "memory", "max_trace_content": 2048},
@@ -105,11 +105,11 @@ def test_overlay_preserves_unrelated_base_sections_without_mutating_the_base():
 def test_overlay_neutralizes_settings_the_gate_refuses():
     base = {
         "tools": [
-            {"name": "web_search", "use": "deerflow.community.ddg_search.tools:web_search_tool"},
-            {"name": "browser_navigate", "use": "deerflow.community.browser_automation.tools:browser_navigate_tool"},
-            {"name": "browser_click", "use": "deerflow.community.browser_automation.tools:browser_click_tool"},
+            {"name": "web_search", "use": "sinopharm.community.ddg_search.tools:web_search_tool"},
+            {"name": "browser_navigate", "use": "sinopharm.community.browser_automation.tools:browser_navigate_tool"},
+            {"name": "browser_click", "use": "sinopharm.community.browser_automation.tools:browser_click_tool"},
         ],
-        "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider", "ownership": {"type": "memory"}},
+        "sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider", "ownership": {"type": "memory"}},
         "scheduler": {"enabled": True},
         "checkpointer": {"type": "sqlite", "connection_string": "checkpoints.db"},
         "channels": {
@@ -124,7 +124,7 @@ def test_overlay_neutralizes_settings_the_gate_refuses():
 
     assert [tool["name"] for tool in config["tools"]] == ["web_search"]
     assert config["sandbox"]["ownership"] == {"type": "redis", "redis_url": REDIS_URL}
-    assert config["sandbox"]["use"] == "deerflow.sandbox.local:LocalSandboxProvider"
+    assert config["sandbox"]["use"] == "sinopharm.sandbox.local:LocalSandboxProvider"
     assert "container_prefix" not in config["sandbox"], "only the local AIO provider names containers"
     assert config["scheduler"] == {"enabled": True, "multi_instance": True}
     assert "checkpointer" not in config
@@ -190,7 +190,7 @@ def test_overlay_drops_a_postgres_checkpointer_pointing_at_the_developers_databa
 def test_overlay_points_explicit_sandbox_ownership_at_the_harness_redis():
     base = {
         "sandbox": {
-            "use": "deerflow.sandbox.local:LocalSandboxProvider",
+            "use": "sinopharm.sandbox.local:LocalSandboxProvider",
             "ownership": {"type": "redis", "redis_url": "redis://prod-redis:6379/3", "renewal_interval_seconds": 7.5, "ttl_multiplier": 3},
         }
     }
@@ -202,19 +202,19 @@ def test_overlay_points_explicit_sandbox_ownership_at_the_harness_redis():
 
 
 def test_overlay_gives_local_aio_sandboxes_a_harness_container_prefix():
-    base = {"sandbox": {"use": "deerflow.community.aio_sandbox:AioSandboxProvider", "container_prefix": "deer-flow-sandbox"}}
+    base = {"sandbox": {"use": "sinopharm.community.aio_sandbox:AioSandboxProvider", "container_prefix": "deer-flow-sandbox"}}
 
     config, notes = _overlay(base)
 
     assert config["sandbox"]["container_prefix"] == SANDBOX_PREFIX
     assert any("container_prefix" in note for note in notes)
     # Oncondition前缀(默认为提供方)也被替换。
-    config, _notes = _overlay({"sandbox": {"use": "deerflow.community.aio_sandbox:AioSandboxProvider"}})
+    config, _notes = _overlay({"sandbox": {"use": "sinopharm.community.aio_sandbox:AioSandboxProvider"}})
     assert config["sandbox"]["container_prefix"] == SANDBOX_PREFIX
 
 
 def test_overlay_leaves_provisioner_backed_aio_prefixes_alone():
-    base = {"sandbox": {"use": "deerflow.community.aio_sandbox:AioSandboxProvider", "provisioner_url": "http://provisioner:8002"}}
+    base = {"sandbox": {"use": "sinopharm.community.aio_sandbox:AioSandboxProvider", "provisioner_url": "http://provisioner:8002"}}
 
     config, _notes = _overlay(base)
 
@@ -247,7 +247,7 @@ def test_overlay_keeps_deermem_data_inside_the_harness_home(memory):
 
 def test_overlay_keeps_other_data_roots_inside_the_harness():
     base = {
-        "blob_storage": {"enabled": True, "backend": "local_fs", "backend_config": {"root": "/mnt/shared/deerflow-blobs"}},
+        "blob_storage": {"enabled": True, "backend": "local_fs", "backend_config": {"root": "/mnt/shared/sinopharm-blobs"}},
         "database": {"checkpoint_cache": {"type": "redis", "redis_url": "redis://prod-redis:6379/1", "max_entries": 64}},
     }
 
@@ -301,8 +301,8 @@ def test_generated_config_from_a_hostile_base_passes_the_real_startup_gate(tmp_p
             {
                 "config_version": 1,
                 "models": [],
-                "tools": [{"name": "browser_navigate", "use": "deerflow.community.browser_automation.tools:browser_navigate_tool", "group": "web"}],
-                "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider", "ownership": {"type": "memory"}},
+                "tools": [{"name": "browser_navigate", "use": "sinopharm.community.browser_automation.tools:browser_navigate_tool", "group": "web"}],
+                "sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider", "ownership": {"type": "memory"}},
                 "scheduler": {"enabled": True},
                 "database": {"backend": "sqlite", "sqlite_dir": ".deer-flow/data"},
                 "run_events": {"backend": "jsonl"},
@@ -328,7 +328,7 @@ def test_generated_config_handles_ui_channels_with_disabled_lease(tmp_path, monk
     base = {
         "config_version": 1,
         "models": [],
-        "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+        "sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"},
         "channels": {"leader_lease": {"enabled": False}, "telegram": {"enabled": yaml_channel_enabled, "bot_token": "test-token"}},
         "channel_connections": {"enabled": True, "telegram": {"enabled": True, "bot_username": "test_bot"}},
     }
@@ -746,7 +746,7 @@ def stubbed_harness(tmp_path):
         path.chmod(0o755)
     state = tmp_path / "mi state"  # 故意设置空白
     ports = {"a": _free_port(), "b": _free_port(), "pg": _free_port(), "redis": _free_port()}
-    env = {key: value for key, value in os.environ.items() if not key.startswith(("DEERFLOW_MI_", "DEER_FLOW_"))}
+    env = {key: value for key, value in os.environ.items() if not key.startswith(("DEERFLOW_MI_", "DEER_FLOW_", "SINOPHARM_"))}
     env.update(
         PATH=f"{stubs}{os.pathsep}{os.environ.get('PATH', '')}",
         REAL_PYTHON=sys.executable,

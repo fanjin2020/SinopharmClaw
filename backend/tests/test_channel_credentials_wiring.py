@@ -20,7 +20,7 @@ import pytest
 from cryptography.fernet import Fernet
 
 from app.channels.message_bus import MessageBus, OutboundMessage
-from deerflow.config.credentials_key import (
+from sinopharm.config.credentials_key import (
     CIPHERTEXT_PREFIX,
     CREDENTIALS_KEY_ENV_VAR,
     CREDENTIALS_KEY_FILENAME,
@@ -28,7 +28,7 @@ from deerflow.config.credentials_key import (
     load_credentials_cipher,
     reset_credentials_cipher,
 )
-from deerflow.config.paths import Paths
+from sinopharm.config.paths import Paths
 
 KEY_OLD = Fernet.generate_key().decode("ascii")
 KEY_NEW = Fernet.generate_key().decode("ascii")
@@ -37,7 +37,7 @@ KEY_NEW = Fernet.generate_key().decode("ascii")
 @pytest.fixture(autouse=True)
 def _isolated_cipher(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     monkeypatch.delenv(CREDENTIALS_KEY_ENV_VAR, raising=False)
-    monkeypatch.setattr("deerflow.config.paths.get_paths", lambda: Paths(base_dir=tmp_path / "home"))
+    monkeypatch.setattr("sinopharm.config.paths.get_paths", lambda: Paths(base_dir=tmp_path / "home"))
     reset_credentials_cipher()
     yield
     reset_credentials_cipher()
@@ -49,7 +49,7 @@ def _startup_config(*, channel_connections: bool) -> SimpleNamespace:
 
 @pytest.fixture
 async def session_factory(tmp_path: Path):
-    from deerflow.persistence.engine import close_engine, get_session_factory, init_engine
+    from sinopharm.persistence.engine import close_engine, get_session_factory, init_engine
 
     await init_engine("sqlite", url=f"sqlite+aiosqlite:///{tmp_path / 'channels.db'}", sqlite_dir=str(tmp_path))
     try:
@@ -108,7 +108,7 @@ async def test_an_unloadable_key_degrades_to_no_stored_credentials(monkeypatch: 
     def broken_loader():
         raise OSError("read-only file system")
 
-    monkeypatch.setattr("deerflow.config.credentials_key.get_credentials_cipher", broken_loader)
+    monkeypatch.setattr("sinopharm.config.credentials_key.get_credentials_cipher", broken_loader)
     with caplog.at_level(logging.ERROR, logger=gateway_app.logger.name):
         assert await gateway_app._load_credentials_cipher(_startup_config(channel_connections=True)) is None
     assert any("credentials" in record.getMessage().lower() for record in caplog.records)
@@ -123,7 +123,7 @@ def test_the_channel_service_repository_gets_the_cipher(monkeypatch: pytest.Monk
     from app.channels.service import _make_connection_repo
 
     sentinel_factory = MagicMock(name="session_factory")
-    monkeypatch.setattr("deerflow.persistence.engine.get_session_factory", lambda: sentinel_factory)
+    monkeypatch.setattr("sinopharm.persistence.engine.get_session_factory", lambda: sentinel_factory)
     cipher = CredentialsCipher.from_keys([KEY_NEW])
 
     repo = _make_connection_repo(SimpleNamespace(enabled=True), credentials_cipher=cipher)
@@ -137,7 +137,7 @@ def test_the_channel_service_repository_gets_the_cipher(monkeypatch: pytest.Monk
 def test_the_notification_outbox_repository_gets_the_cipher(monkeypatch: pytest.MonkeyPatch) -> None:
     from app.gateway.app import _scheduled_task_notification_repos
 
-    monkeypatch.setattr("deerflow.persistence.engine.get_session_factory", lambda: MagicMock(name="session_factory"))
+    monkeypatch.setattr("sinopharm.persistence.engine.get_session_factory", lambda: MagicMock(name="session_factory"))
     cipher = CredentialsCipher.from_keys([KEY_NEW])
 
     connection_repo, notification_repo = _scheduled_task_notification_repos(_startup_config(channel_connections=True), cipher)
@@ -192,7 +192,7 @@ def test_start_channel_service_threads_the_cipher_through(monkeypatch: pytest.Mo
 async def test_credentials_round_trip_under_the_deployment_key(session_factory, tmp_path: Path) -> None:
     from sqlalchemy import select
 
-    from deerflow.persistence.channel_connections import ChannelConnectionRepository, ChannelCredentialRow
+    from sinopharm.persistence.channel_connections import ChannelConnectionRepository, ChannelCredentialRow
 
     repo = ChannelConnectionRepository(session_factory, cipher=load_credentials_cipher(base_dir=tmp_path))
     connection_id = await _connection(repo)
@@ -213,7 +213,7 @@ async def test_credentials_round_trip_under_the_deployment_key(session_factory, 
 
 @pytest.mark.anyio
 async def test_rotation_keeps_rows_written_under_the_previous_key_readable(session_factory) -> None:
-    from deerflow.persistence.channel_connections import ChannelConnectionRepository
+    from sinopharm.persistence.channel_connections import ChannelConnectionRepository
 
     before = ChannelConnectionRepository(session_factory, cipher=CredentialsCipher.from_keys([KEY_OLD]))
     connection_id = await _connection(before)
@@ -226,14 +226,14 @@ async def test_rotation_keeps_rows_written_under_the_previous_key_readable(sessi
 
 @pytest.mark.anyio
 async def test_a_changed_key_treats_stored_credentials_as_missing(session_factory, caplog: pytest.LogCaptureFixture) -> None:
-    from deerflow.persistence.channel_connections import ChannelConnectionRepository
+    from sinopharm.persistence.channel_connections import ChannelConnectionRepository
 
     before = ChannelConnectionRepository(session_factory, cipher=CredentialsCipher.from_keys([KEY_OLD]))
     connection_id = await _connection(before)
     await before.store_credentials(connection_id, access_token="unreadable-after-key-loss")
 
     after = ChannelConnectionRepository(session_factory, cipher=CredentialsCipher.from_keys([KEY_NEW]))
-    with caplog.at_level(logging.WARNING, logger="deerflow.persistence.channel_connections.sql"):
+    with caplog.at_level(logging.WARNING, logger="sinopharm.persistence.channel_connections.sql"):
         assert await after.get_credentials(connection_id) is None
     assert any("Unable to decrypt channel connection credentials" in record.getMessage() for record in caplog.records)
     assert not any("unreadable-after-key-loss" in record.getMessage() for record in caplog.records)
@@ -242,7 +242,7 @@ async def test_a_changed_key_treats_stored_credentials_as_missing(session_factor
 @pytest.mark.anyio
 async def test_slack_falls_back_to_the_deployment_token_without_stored_credentials(session_factory) -> None:
     from app.channels.slack import SlackChannel
-    from deerflow.persistence.channel_connections import ChannelConnectionRepository
+    from sinopharm.persistence.channel_connections import ChannelConnectionRepository
 
     repo = ChannelConnectionRepository(session_factory, cipher=CredentialsCipher.from_keys([KEY_NEW]))
     connection_id = await _connection(repo)

@@ -9,8 +9,8 @@ from app.gateway.applications import analysis, catalog, derived_dimensions, metr
 from app.gateway.data_sources import database
 from app.gateway.data_sources.access import dataset_name
 from app.gateway.operations import window
-from deerflow.persistence.applications import app_sources
-from deerflow.tools.hr_database import MetricRequest
+from sinopharm.persistence.applications import app_sources
+from sinopharm.tools.hr_database import MetricRequest
 
 
 def source_options(policy, source=None):

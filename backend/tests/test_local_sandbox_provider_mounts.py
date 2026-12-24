@@ -5,8 +5,8 @@ from unittest.mock import patch
 
 import pytest
 
-from deerflow.sandbox.local.local_sandbox import LocalSandbox, PathMapping
-from deerflow.sandbox.local.local_sandbox_provider import LocalSandboxProvider
+from sinopharm.sandbox.local.local_sandbox import LocalSandbox, PathMapping
+from sinopharm.sandbox.local.local_sandbox_provider import LocalSandboxProvider
 
 
 def _symlink_to(target, link, *, target_is_directory=False):
@@ -159,7 +159,7 @@ class TestReadOnlyPath:
         source.parent.mkdir(parents=True)
         view.parent.mkdir(parents=True)
         source.write_text("ORIGINAL\n", encoding="utf-8")
-        from deerflow.skills.projection import _copy_into_view
+        from sinopharm.skills.projection import _copy_into_view
 
         _copy_into_view(str(source), str(view))
         assert view.stat().st_ino != source.stat().st_ino
@@ -597,9 +597,9 @@ class TestMultipleMounts:
             captured["command"] = args[0] if args else []
             return ("hello\n", "", 0, False)
 
-        monkeypatch.setattr("deerflow.sandbox.local.local_sandbox.LocalSandbox._get_shell", lambda self: "/bin/sh")
-        monkeypatch.setattr("deerflow.sandbox.local.local_sandbox.LocalSandbox._run_posix_command", staticmethod(capture_posix))
-        monkeypatch.setattr("deerflow.sandbox.local.local_sandbox.LocalSandbox._run_windows_command", staticmethod(capture_windows))
+        monkeypatch.setattr("sinopharm.sandbox.local.local_sandbox.LocalSandbox._get_shell", lambda self: "/bin/sh")
+        monkeypatch.setattr("sinopharm.sandbox.local.local_sandbox.LocalSandbox._run_posix_command", staticmethod(capture_posix))
+        monkeypatch.setattr("sinopharm.sandbox.local.local_sandbox.LocalSandbox._run_windows_command", staticmethod(capture_windows))
 
         sandbox.execute_command("cat /mnt/data/test.txt")
         # 验证命令收到了解析的本地路径。 两名跑者都会
@@ -699,19 +699,19 @@ class TestLocalSandboxProviderMounts:
         provider = LocalSandboxProvider.__new__(LocalSandboxProvider)
 
         with patch(
-            "deerflow.sandbox.local.local_sandbox_provider.is_host_bash_allowed",
+            "sinopharm.sandbox.local.local_sandbox_provider.is_host_bash_allowed",
             return_value=False,
         ):
             assert provider.supports_agent_skill_isolation is True
 
         with patch(
-            "deerflow.sandbox.local.local_sandbox_provider.is_host_bash_allowed",
+            "sinopharm.sandbox.local.local_sandbox_provider.is_host_bash_allowed",
             return_value=True,
         ):
             assert provider.supports_agent_skill_isolation is False
 
     def test_thread_mappings_mount_per_user_integration_projections(self, tmp_path):
-        from deerflow.config.paths import Paths
+        from sinopharm.config.paths import Paths
 
         paths = Paths(base_dir=tmp_path / "home")
         skills_dir = tmp_path / "skills"
@@ -721,13 +721,13 @@ class TestLocalSandboxProviderMounts:
             skills=SimpleNamespace(
                 container_path="/mnt/skills",
                 get_skills_path=lambda: skills_dir,
-                use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage",
+                use="sinopharm.skills.storage.local_skill_storage:LocalSkillStorage",
             )
         )
 
         with (
-            patch("deerflow.config.get_app_config", return_value=config),
-            patch("deerflow.config.paths.get_paths", return_value=paths),
+            patch("sinopharm.config.get_app_config", return_value=config),
+            patch("sinopharm.config.paths.get_paths", return_value=paths),
         ):
             alice = LocalSandboxProvider._build_thread_path_mappings("thread-a", user_id="alice")
             bob = LocalSandboxProvider._build_thread_path_mappings("thread-b", user_id="bob")
@@ -748,20 +748,20 @@ class TestLocalSandboxProviderMounts:
         custom_dir = tmp_path / "custom"
         custom_dir.mkdir()
 
-        from deerflow.config.sandbox_config import SandboxConfig, VolumeMountConfig
+        from sinopharm.config.sandbox_config import SandboxConfig, VolumeMountConfig
 
         sandbox_config = SandboxConfig(
-            use="deerflow.sandbox.local:LocalSandboxProvider",
+            use="sinopharm.sandbox.local:LocalSandboxProvider",
             mounts=[
                 VolumeMountConfig(host_path=str(custom_dir), container_path="/custom-skills/nested", read_only=False),
             ],
         )
         config = SimpleNamespace(
-            skills=SimpleNamespace(container_path="/custom-skills", get_skills_path=lambda: skills_dir, use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage"),
+            skills=SimpleNamespace(container_path="/custom-skills", get_skills_path=lambda: skills_dir, use="sinopharm.skills.storage.local_skill_storage:LocalSkillStorage"),
             sandbox=sandbox_config,
         )
 
-        with patch("deerflow.config.get_app_config", return_value=config):
+        with patch("sinopharm.config.get_app_config", return_value=config):
             provider = LocalSandboxProvider()
 
         # 公共技能是唯一的静态技能。定制技能是每个用户的，在
@@ -776,20 +776,20 @@ class TestLocalSandboxProviderMounts:
         public_dir = skills_dir / "public"
         public_dir.mkdir()
 
-        from deerflow.config.sandbox_config import SandboxConfig, VolumeMountConfig
+        from sinopharm.config.sandbox_config import SandboxConfig, VolumeMountConfig
 
         sandbox_config = SandboxConfig(
-            use="deerflow.sandbox.local:LocalSandboxProvider",
+            use="sinopharm.sandbox.local:LocalSandboxProvider",
             mounts=[
                 VolumeMountConfig(host_path="relative/path", container_path="/mnt/data", read_only=False),
             ],
         )
         config = SimpleNamespace(
-            skills=SimpleNamespace(container_path="/mnt/skills", get_skills_path=lambda: skills_dir, use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage"),
+            skills=SimpleNamespace(container_path="/mnt/skills", get_skills_path=lambda: skills_dir, use="sinopharm.skills.storage.local_skill_storage:LocalSkillStorage"),
             sandbox=sandbox_config,
         )
 
-        with patch("deerflow.config.get_app_config", return_value=config):
+        with patch("sinopharm.config.get_app_config", return_value=config):
             provider = LocalSandboxProvider()
 
         # 公共技能上架是静态的。定制技能是每行。
@@ -803,20 +803,20 @@ class TestLocalSandboxProviderMounts:
         custom_dir = tmp_path / "custom"
         custom_dir.mkdir()
 
-        from deerflow.config.sandbox_config import SandboxConfig, VolumeMountConfig
+        from sinopharm.config.sandbox_config import SandboxConfig, VolumeMountConfig
 
         sandbox_config = SandboxConfig(
-            use="deerflow.sandbox.local:LocalSandboxProvider",
+            use="sinopharm.sandbox.local:LocalSandboxProvider",
             mounts=[
                 VolumeMountConfig(host_path=str(custom_dir), container_path="mnt/data", read_only=False),
             ],
         )
         config = SimpleNamespace(
-            skills=SimpleNamespace(container_path="/mnt/skills", get_skills_path=lambda: skills_dir, use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage"),
+            skills=SimpleNamespace(container_path="/mnt/skills", get_skills_path=lambda: skills_dir, use="sinopharm.skills.storage.local_skill_storage:LocalSkillStorage"),
             sandbox=sandbox_config,
         )
 
-        with patch("deerflow.config.get_app_config", return_value=config):
+        with patch("sinopharm.config.get_app_config", return_value=config):
             provider = LocalSandboxProvider()
 
         assert [m.container_path for m in provider._path_mappings] == ["/mnt/skills/public"]
@@ -837,21 +837,21 @@ class TestLocalSandboxProviderMounts:
         public_dir.mkdir()
         missing_host_path = tmp_path / "does-not-exist"
 
-        from deerflow.config.sandbox_config import SandboxConfig, VolumeMountConfig
+        from sinopharm.config.sandbox_config import SandboxConfig, VolumeMountConfig
 
         sandbox_config = SandboxConfig(
-            use="deerflow.sandbox.local:LocalSandboxProvider",
+            use="sinopharm.sandbox.local:LocalSandboxProvider",
             mounts=[
                 VolumeMountConfig(host_path=str(missing_host_path), container_path="/mnt/knowledge", read_only=True),
             ],
         )
         config = SimpleNamespace(
-            skills=SimpleNamespace(container_path="/mnt/skills", get_skills_path=lambda: skills_dir, use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage"),
+            skills=SimpleNamespace(container_path="/mnt/skills", get_skills_path=lambda: skills_dir, use="sinopharm.skills.storage.local_skill_storage:LocalSkillStorage"),
             sandbox=sandbox_config,
         )
 
-        with caplog.at_level("ERROR", logger="deerflow.sandbox.local.local_sandbox_provider"):
-            with patch("deerflow.config.get_app_config", return_value=config):
+        with caplog.at_level("ERROR", logger="sinopharm.sandbox.local.local_sandbox_provider"):
+            with patch("sinopharm.config.get_app_config", return_value=config):
                 provider = LocalSandboxProvider()
 
         # 静音-滑动行为得到保存(现有部署没有突破变化).
@@ -1043,20 +1043,20 @@ class TestLocalSandboxProviderMounts:
         custom_dir = tmp_path / "custom"
         custom_dir.mkdir()
 
-        from deerflow.config.sandbox_config import SandboxConfig, VolumeMountConfig
+        from sinopharm.config.sandbox_config import SandboxConfig, VolumeMountConfig
 
         sandbox_config = SandboxConfig(
-            use="deerflow.sandbox.local:LocalSandboxProvider",
+            use="sinopharm.sandbox.local:LocalSandboxProvider",
             mounts=[
                 VolumeMountConfig(host_path=str(custom_dir), container_path="/mnt/data/", read_only=False),
             ],
         )
         config = SimpleNamespace(
-            skills=SimpleNamespace(container_path="/mnt/skills", get_skills_path=lambda: skills_dir, use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage"),
+            skills=SimpleNamespace(container_path="/mnt/skills", get_skills_path=lambda: skills_dir, use="sinopharm.skills.storage.local_skill_storage:LocalSkillStorage"),
             sandbox=sandbox_config,
         )
 
-        with patch("deerflow.config.get_app_config", return_value=config):
+        with patch("sinopharm.config.get_app_config", return_value=config):
             provider = LocalSandboxProvider()
 
         assert [m.container_path for m in provider._path_mappings] == ["/mnt/skills/public", "/mnt/data"]
@@ -1071,26 +1071,26 @@ class TestLocalSandboxProviderResetClearsSingleton:
     """
 
     def _build_config(self, skills_dir, mounts):
-        from deerflow.config.sandbox_config import SandboxConfig
+        from sinopharm.config.sandbox_config import SandboxConfig
 
         sandbox_config = SandboxConfig(
-            use="deerflow.sandbox.local:LocalSandboxProvider",
+            use="sinopharm.sandbox.local:LocalSandboxProvider",
             mounts=mounts,
         )
         return SimpleNamespace(
             skills=SimpleNamespace(
                 container_path="/mnt/skills",
                 get_skills_path=lambda: skills_dir,
-                use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage",
+                use="sinopharm.skills.storage.local_skill_storage:LocalSkillStorage",
             ),
             sandbox=sandbox_config,
         )
 
     def test_reset_sandbox_provider_clears_local_singleton(self, tmp_path):
-        from deerflow.config.sandbox_config import VolumeMountConfig
-        from deerflow.sandbox import local as local_module
-        from deerflow.sandbox.local import local_sandbox_provider as lsp_module
-        from deerflow.sandbox.sandbox_provider import (
+        from sinopharm.config.sandbox_config import VolumeMountConfig
+        from sinopharm.sandbox import local as local_module
+        from sinopharm.sandbox.local import local_sandbox_provider as lsp_module
+        from sinopharm.sandbox.sandbox_provider import (
             get_sandbox_provider,
             reset_sandbox_provider,
         )
@@ -1116,7 +1116,7 @@ class TestLocalSandboxProviderResetClearsSingleton:
         reset_sandbox_provider()
 
         try:
-            with patch("deerflow.sandbox.sandbox_provider.get_app_config", return_value=first_cfg), patch("deerflow.config.get_app_config", return_value=first_cfg):
+            with patch("sinopharm.sandbox.sandbox_provider.get_app_config", return_value=first_cfg), patch("sinopharm.config.get_app_config", return_value=first_cfg):
                 provider = get_sandbox_provider()
                 provider.acquire()
 
@@ -1129,7 +1129,7 @@ class TestLocalSandboxProviderResetClearsSingleton:
             # 回归的全部点:重置必须将缓存 LocalSandbox 放下。
             assert lsp_module._singleton is None
 
-            with patch("deerflow.sandbox.sandbox_provider.get_app_config", return_value=second_cfg), patch("deerflow.config.get_app_config", return_value=second_cfg):
+            with patch("sinopharm.sandbox.sandbox_provider.get_app_config", return_value=second_cfg), patch("sinopharm.config.get_app_config", return_value=second_cfg):
                 provider2 = get_sandbox_provider()
                 provider2.acquire()
 
@@ -1146,9 +1146,9 @@ class TestLocalSandboxProviderResetClearsSingleton:
         assert hasattr(local_module.local_sandbox_provider, "_singleton")
 
     def test_shutdown_sandbox_provider_clears_local_singleton(self, tmp_path):
-        from deerflow.config.sandbox_config import VolumeMountConfig
-        from deerflow.sandbox.local import local_sandbox_provider as lsp_module
-        from deerflow.sandbox.sandbox_provider import (
+        from sinopharm.config.sandbox_config import VolumeMountConfig
+        from sinopharm.sandbox.local import local_sandbox_provider as lsp_module
+        from sinopharm.sandbox.sandbox_provider import (
             get_sandbox_provider,
             reset_sandbox_provider,
             shutdown_sandbox_provider,
@@ -1168,7 +1168,7 @@ class TestLocalSandboxProviderResetClearsSingleton:
         reset_sandbox_provider()
 
         try:
-            with patch("deerflow.sandbox.sandbox_provider.get_app_config", return_value=cfg), patch("deerflow.config.get_app_config", return_value=cfg):
+            with patch("sinopharm.sandbox.sandbox_provider.get_app_config", return_value=cfg), patch("sinopharm.config.get_app_config", return_value=cfg):
                 provider = get_sandbox_provider()
                 provider.acquire()
 
@@ -1182,8 +1182,8 @@ class TestLocalSandboxProviderResetClearsSingleton:
             reset_sandbox_provider()
 
     def test_provider_reset_method_is_idempotent(self, tmp_path):
-        from deerflow.sandbox.local import local_sandbox_provider as lsp_module
-        from deerflow.sandbox.local.local_sandbox_provider import LocalSandboxProvider
+        from sinopharm.sandbox.local import local_sandbox_provider as lsp_module
+        from sinopharm.sandbox.local.local_sandbox_provider import LocalSandboxProvider
 
         skills_dir = tmp_path / "skills"
         skills_dir.mkdir()
@@ -1192,7 +1192,7 @@ class TestLocalSandboxProviderResetClearsSingleton:
         lsp_module._singleton = None
 
         try:
-            with patch("deerflow.config.get_app_config", return_value=cfg):
+            with patch("sinopharm.config.get_app_config", return_value=cfg):
                 provider = LocalSandboxProvider()
                 provider.acquire()
             assert lsp_module._singleton is not None

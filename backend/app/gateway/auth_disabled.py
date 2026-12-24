@@ -7,7 +7,7 @@ import os
 from types import SimpleNamespace
 
 from app.production_policy import production
-from deerflow.runtime.user_context import DEFAULT_USER_ID
+from sinopharm.runtime.user_context import DEFAULT_USER_ID
 
 AUTH_DISABLED_ENV_VAR = "DEER_FLOW_AUTH_DISABLED"
 AUTH_DISABLED_USER_ID = DEFAULT_USER_ID

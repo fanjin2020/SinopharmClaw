@@ -199,7 +199,7 @@ def test_deploy_env_file_reaches_containers_through_real_compose(tmp_path, monke
     selected.write_text("BETTER_AUTH_SECRET=test-auth\nDEER_FLOW_INTERNAL_AUTH_TOKEN=test-internal\nDEERFLOW_ENV_SELECTION_TEST=stage\n", encoding="utf-8")
 
     # 显式使用 Kubernetes 模式，核对分步构建也加载调度服务的环境文件。
-    (worktree / "config.yaml").write_text("sandbox:\n  use: deerflow.community.aio_sandbox:AioSandboxProvider\n  provisioner_url: http://provisioner:8002\n", encoding="utf-8")
+    (worktree / "config.yaml").write_text("sandbox:\n  use: sinopharm.community.aio_sandbox:AioSandboxProvider\n  provisioner_url: http://provisioner:8002\n", encoding="utf-8")
     rendered = tmp_path / "rendered-project.json"
     stub = deploy_secret_tests._FAKE_DOCKER.replace("#!/usr/bin/env sh", "#!/usr/bin/env bash", 1)
     prefix, suffix = stub.rsplit("exit 0\n", 1)

@@ -67,7 +67,7 @@ Docker Compose runs all services in containers. Use this for a more production-l
 
 ```bash
 # 设置您的鹿流的绝对路径仓库根
-export DEER_FLOW_ROOT=/path/to/deer-flow
+export DEER_FLOW_ROOT=/path/to/sinopharm
 
 docker compose -f docker/docker-compose-dev.yaml up --build
 ```
@@ -83,7 +83,7 @@ Create a `.env` file in the repo root for secrets and runtime configuration:
 ```bash
 # .env
 OPENAI_API_KEY=sk-...
-DEER_FLOW_ROOT=/absolute/path/to/deer-flow
+DEER_FLOW_ROOT=/absolute/path/to/sinopharm
 BETTER_AUTH_SECRET=your-secret-here-min-32-chars
 ```
 
@@ -129,7 +129,7 @@ For production or any multi-user deployment, use Postgres:
 
 ```bash
 # .env
-DATABASE_URL=postgresql://user:password@postgres:5432/deerflow
+DATABASE_URL=postgresql://user:password@postgres:5432/sinopharm
 UV_EXTRAS=postgres
 ```
 
@@ -169,9 +169,9 @@ The provisioner manages sandbox Pods in a Kubernetes cluster. It is included in 
 Set required environment variables in your `.env` or compose override:
 
 ```bash
-K8S_NAMESPACE=deer-flow
+K8S_NAMESPACE=sinopharm
 SANDBOX_IMAGE=enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest
-DEER_FLOW_ROOT=/absolute/path/to/deer-flow
+DEER_FLOW_ROOT=/absolute/path/to/sinopharm
 ```
 
 #### Configure the sandbox provider
@@ -179,7 +179,7 @@ DEER_FLOW_ROOT=/absolute/path/to/deer-flow
 ```yaml
 # config.yaml
 sandbox:
-  use: deerflow.community.aio_sandbox:AioSandboxProvider
+  use: sinopharm.community.aio_sandbox:AioSandboxProvider
   provisioner_url: http://provisioner:8002
 ```
 
@@ -189,11 +189,11 @@ For production, use PVCs instead of hostPath volumes:
 
 ```bash
 # 在.env或 Compose 环境中
-USERDATA_PVC_NAME=deer-flow-userdata-pvc
-SKILLS_PVC_NAME=deer-flow-skills-pvc
+USERDATA_PVC_NAME=sinopharm-userdata-pvc
+SKILLS_PVC_NAME=sinopharm-skills-pvc
 ```
 
-When `USERDATA_PVC_NAME` is set, the provisioner automatically uses subPath (`deer-flow/users/{user_id}/threads/{thread_id}/user-data`) so each user's threads get their own directories in the PVC.
+When `USERDATA_PVC_NAME` is set, the provisioner automatically uses subPath (`sinopharm/users/{user_id}/threads/{thread_id}/user-data`) so each user's threads get their own directories in the PVC.
 
 </Steps>
 

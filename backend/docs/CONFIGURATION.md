@@ -126,7 +126,7 @@ See [MCP Server Configuration](MCP_SERVER.md#routing-hints) for the schema,
 example, and soft-vs-hard routing boundary.
 
 Runtime edits to `extensions_config.json` (the MCP and skills APIs, the web UI,
-`DeerFlowClient`, or an editor) are picked up by every Gateway process that reads
+`SinopharmClient`, or an editor) are picked up by every Gateway process that reads
 the same file: the process cache revalidates the file's path and content
 signature on each read, so uvicorn workers and multi-instance Pods sharing one
 volume converge without a restart or a per-Pod reload call. A change made through
@@ -154,7 +154,7 @@ These settings also apply to IM channel runs. A `recursion_limit` in an IM
 channel's `session.config` (for all channels, one channel or one user) takes
 precedence. The GitHub channel instead uses `250`, or a higher
 `session.config` value, unless the agent sets `github.recursion_limit`.
-Embedded `DeerFlowClient` runs retain their own defaults and per-call options.
+Embedded `SinopharmClient` runs retain their own defaults and per-call options.
 
 ### Models
 
@@ -175,9 +175,9 @@ models:
 - OpenAI (`langchain_openai:ChatOpenAI`)
 - Anthropic (`langchain_anthropic:ChatAnthropic`)
 - DeepSeek (`langchain_deepseek:ChatDeepSeek`)
-- Xiaomi MiMo (`deerflow.models.patched_mimo:PatchedChatMiMo`)
-- Claude Code OAuth (`deerflow.models.claude_provider:ClaudeChatModel`)
-- Codex CLI (`deerflow.models.openai_codex_provider:CodexChatModel`)
+- Xiaomi MiMo (`sinopharm.models.patched_mimo:PatchedChatMiMo`)
+- Claude Code OAuth (`sinopharm.models.claude_provider:ClaudeChatModel`)
+- Codex CLI (`sinopharm.models.openai_codex_provider:CodexChatModel`)
 - Any LangChain-compatible provider
 
 CLI-backed provider examples:
@@ -186,14 +186,14 @@ CLI-backed provider examples:
 models:
   - name: gpt-5.4
     display_name: GPT-5.4 (Codex CLI)
-    use: deerflow.models.openai_codex_provider:CodexChatModel
+    use: sinopharm.models.openai_codex_provider:CodexChatModel
     model: gpt-5.4
     supports_thinking: true
     supports_reasoning_effort: true
 
   - name: claude-sonnet-4.6
     display_name: Claude Sonnet 4.6 (Claude Code OAuth)
-    use: deerflow.models.claude_provider:ClaudeChatModel
+    use: sinopharm.models.claude_provider:ClaudeChatModel
     model: claude-sonnet-4-6
     max_tokens: 4096
     supports_thinking: true
@@ -316,7 +316,7 @@ are restricted to request effort parameters (`reasoning_effort`,
 SDK credentials, endpoints or adapter fields. Operator YAML contracts are unchanged.
 
 Provider routing has one backend owner,
-`packages/harness/deerflow/config/managed_model_providers.py`. The admin-only
+`packages/harness/sinopharm/config/managed_model_providers.py`. The admin-only
 `GET /api/managed-models/providers` returns IDs, labels and form requirements,
 without maintaining another endpoint map in the frontend. The initial presets
 are:
@@ -472,7 +472,7 @@ matched backup instead of generating a new key or deleting the encrypted file.
 
 #### MindIE XML tool arguments
 
-The MindIE adapter (`deerflow.models.mindie_provider:MindIEChatModel`) parses XML
+The MindIE adapter (`sinopharm.models.mindie_provider:MindIEChatModel`) parses XML
 tool calls before decoding escaped newlines in the remaining reply text. JSON
 objects and arrays keep their original escapes during parsing, so `\n` inside a
 JSON string becomes a newline through JSON decoding and `\\n` retains a literal
@@ -503,13 +503,13 @@ HTTP 400 INVALID_ARGUMENT: function call `<tool>` in the N. content block is
 missing a `thought_signature`.
 ```
 
-Standard `langchain_openai:ChatOpenAI` silently drops `thought_signature` when serialising messages.  Use `deerflow.models.patched_openai:PatchedChatOpenAI` instead — it re-injects the tool-call signatures (sourced from `AIMessage.additional_kwargs["tool_calls"]`) into every outgoing payload:
+Standard `langchain_openai:ChatOpenAI` silently drops `thought_signature` when serialising messages.  Use `sinopharm.models.patched_openai:PatchedChatOpenAI` instead — it re-injects the tool-call signatures (sourced from `AIMessage.additional_kwargs["tool_calls"]`) into every outgoing payload:
 
 ```yaml
 models:
   - name: gemini-3.1-pro-preview
     display_name: Gemini 3.1 Pro (Thinking)
-    use: deerflow.models.patched_openai:PatchedChatOpenAI
+    use: sinopharm.models.patched_openai:PatchedChatOpenAI
     model: gemini-3.1-pro-preview
     api_key: $GEMINI_API_KEY
     base_url: https://generativelanguage.googleapis.com/v1beta/openai/
@@ -528,7 +528,7 @@ If you copied the previous example, replace its `supports_thinking`, `when_think
 
 **MiMo with thinking via OpenAI-compatible API**:
 
-MiMo returns `reasoning_content` on assistant messages in thinking mode. In multi-turn agent conversations with tool calls, subsequent requests must preserve that historical `reasoning_content` on assistant messages or the MiMo API can return HTTP 400. Standard `langchain_openai:ChatOpenAI` drops this provider-specific field, so use `deerflow.models.patched_mimo:PatchedChatMiMo`:
+MiMo returns `reasoning_content` on assistant messages in thinking mode. In multi-turn agent conversations with tool calls, subsequent requests must preserve that historical `reasoning_content` on assistant messages or the MiMo API can return HTTP 400. Standard `langchain_openai:ChatOpenAI` drops this provider-specific field, so use `sinopharm.models.patched_mimo:PatchedChatMiMo`:
 
 For pay-as-you-go API keys (`sk-...`), use `https://api.xiaomimimo.com/v1`. For Token Plan keys (`tp-...`), use the regional Token Plan Base URL shown in the MiMo console, such as `https://token-plan-cn.xiaomimimo.com/v1`. MiMo documents these key types as separate and non-interchangeable.
 
@@ -538,7 +538,7 @@ For pay-as-you-go API keys (`sk-...`), use `https://api.xiaomimimo.com/v1`. For 
 models:
   - name: mimo-v2.5-pro
     display_name: MiMo V2.5 Pro
-    use: deerflow.models.patched_mimo:PatchedChatMiMo
+    use: sinopharm.models.patched_mimo:PatchedChatMiMo
     model: mimo-v2.5-pro
     api_key: $MIMO_API_KEY
     base_url: https://api.xiaomimimo.com/v1
@@ -574,7 +574,7 @@ tool_groups:
 tools:
   - name: knowledge_search
     group: knowledge
-    use: deerflow.community.ragflow.tools:knowledge_search_tool
+    use: sinopharm.community.ragflow.tools:knowledge_search_tool
     base_url: http://localhost:9380
     api_key: $RAGFLOW_API_KEY
     datasets:
@@ -657,7 +657,7 @@ tool_groups:
 tools:
   - name: knowledge_search
     group: knowledge
-    use: deerflow.community.lightrag.tools:knowledge_search_tool
+    use: sinopharm.community.lightrag.tools:knowledge_search_tool
     base_url: http://localhost:9621
     api_key: $LIGHTRAG_API_KEY
     mode: mix
@@ -794,7 +794,7 @@ Notes:
 - Login lockouts are shared through the database: `auth.local.throttle_storage` (startup-only) defaults to `auto`, which keeps the per-IP failed-login counters for `POST /api/v1/auth/login/local` in the `login_throttle` table whenever `database.backend` is `sqlite` or `postgres`, so every instance enforces one `max_login_attempts` limit per client IP and a lockout on one instance holds on all of them. `memory` keeps the historical per-process counter (N instances give an attacker N × `max_login_attempts` guesses; a declared multi-instance deployment logs a warning), and `db` forces the table (it falls back to memory with a warning when the database backend is `memory`, and refuses to start when the configured database's engine is unavailable; `auto` falls back with a warning in that case). `max_login_attempts` and `lockout_seconds` stay live-read.
 - IM chat-to-thread bindings are shared through the database too: with `database.backend: sqlite` or `postgres` the `ChannelManager` keeps the `channel_name:chat_id[:topic_id]` → thread mapping of unbound IM conversations in the `channel_thread_bindings` table (migration `0038_channel_thread_bindings`), so a conversation created on one instance continues on the same thread when its next message lands on another. On the first start after upgrading, an existing `{base_dir}/channels/store.json` is imported once — only into an empty table, with `INSERT … ON CONFLICT DO NOTHING` so concurrently starting instances cannot duplicate a binding — and renamed `store.json.migrated`; a populated table leaves the file untouched. `memory` keeps the per-process JSON file.
 - With the default DeerMem backend, the declaration also warns when the derived SQLite retrieval index sits inside the shared `storage_path` (the default `{storage_path}/.retrieval`). Set `memory.backend_config.retrieval_index_path` to an instance-local directory (relative values resolve against `storage_path`): SQLite WAL is unsupported on network filesystems, and the index is rebuilt from the Markdown facts at startup and re-synced per user scope after a peer writes. DeerMem's extraction watermark lives in the shared `storage_path` too (`users/{user}/agents/{agent}/.metadata/watermarks.json`), so a thread whose next turn lands on another instance, or on a restarted one, does not send already-extracted turns to the memory LLM again.
-- A declared multi-instance deployment that enables a feature storing credentials (`channel_connections.enabled: true`, or an enabled MCP server whose `oauth.grant_type` is `refresh_token`) also needs one shared `DEER_FLOW_CREDENTIALS_KEY`; see [Credentials encryption key](#credentials-encryption-key-deer_flow_credentials_key).
+- A declared multi-instance deployment that enables a feature storing credentials (`channel_connections.enabled: true`, or an enabled MCP server whose `oauth.grant_type` is `refresh_token`) also needs one shared `DEER_FLOW_CREDENTIALS_KEY`; see [Credentials encryption key](#credentials-encryption-key-sinopharm_credentials_key).
 - IM channels: the gate refuses `channels.leader_lease.enabled: false` while a provider other than GitHub is enabled (under `channels.*`, or connectable from the web UI through `channel_connections.<provider>.enabled`), because every instance would otherwise open the platform connection with the same bot credentials. With `auto` (the default) or `true` the instances share each provider's connection through the `channel_leases` table; see [IM channel leader lease](#im-channel-leader-lease-channelsleader_lease).
 - Restart-required: the gate runs once at startup. Restart all Gateway instances together after changing it.
 
@@ -802,7 +802,7 @@ Notes:
 
 `scripts/dev_multi_instance.sh` (also `make dev-multi`, `make dev-multi-check`, `make dev-multi-down`) runs this topology on one machine, so cross-instance behavior can be checked without a cluster:
 
-- Throwaway `postgres:17-alpine` and `redis:7-alpine` containers (`deerflow-mi-postgres`, `deerflow-mi-redis`) on `127.0.0.1:55432` and `127.0.0.1:56379`, Gateway A on `127.0.0.1:8001` and Gateway B on `127.0.0.1:8011` (8002 stays free for the provisioner). When nginx is installed, `http://localhost:2027` round-robins `/api` over both Gateways, names the Gateway that answered in an `X-DeerFlow-Upstream` response header, and forwards `/` to a frontend on port 3000 if you start one. Ports, container names and images are overridable; see `--help`.
+- Throwaway `postgres:17-alpine` and `redis:7-alpine` containers (`sinopharm-mi-postgres`, `sinopharm-mi-redis`) on `127.0.0.1:55432` and `127.0.0.1:56379`, Gateway A on `127.0.0.1:8001` and Gateway B on `127.0.0.1:8011` (8002 stays free for the provisioner). When nginx is installed, `http://localhost:2027` round-robins `/api` over both Gateways, names the Gateway that answered in an `X-DeerFlow-Upstream` response header, and forwards `/` to a frontend on port 3000 if you start one. Ports, container names and images are overridable; see `--help`.
 - The generated `config.yaml` is your own `config.yaml` (otherwise `config.example.yaml`; `DEERFLOW_MI_BASE_CONFIG` picks another file) plus `deployment.multi_instance: true`, `database.backend: postgres`, `run_events.backend: db`, `run_ownership.heartbeat_enabled: true` and `stream_bridge.type: redis`. Settings the startup gate refuses are changed and reported: process-local browser tools are removed and an enabled scheduler gets `scheduler.multi_instance: true`. Enabled IM providers under both `channels.*` and the UI-connectable `channel_connections.*` are disabled so the harness never connects your bots unasked; `DEERFLOW_MI_KEEP_CHANNELS=1` keeps them, and the leader lease then gives each platform connection to one Gateway. The `channels.leader_lease` block and connection metadata stay unchanged.
 - Everything the pair writes stays in the harness, never in your own deployment: any `checkpointer` section is removed (it would win over `database` for checkpoints and the Store), an explicit `sandbox.ownership` and a Redis `database.checkpoint_cache` point at the harness Redis (ownership timing settings are kept), a DeerMem `storage_path` (either spelling) and `blob_storage.backend_config.root` are dropped so their data lands in the harness home, and a local AIO sandbox gets a `container_prefix` derived from the state dir, so the harness never adopts or reaps sandbox containers it did not start. A non-DeerMem memory backend is used as configured, and the harness says so.
 - Both processes share one `DEER_FLOW_HOME`, one copy of `extensions_config.json` (MCP and skill edits never reach your own file), and generated `AUTH_JWT_SECRET`, `DEER_FLOW_INTERNAL_AUTH_TOKEN` and `DEER_FLOW_CREDENTIALS_KEY` values. Each process keeps its own DeerMem `retrieval_index_path`, which the shared config reads from `$DEERFLOW_MI_RETRIEVAL_INDEX_PATH`.
@@ -851,7 +851,7 @@ Every IM channel except GitHub connects outbound to its platform (Telegram long 
 - Ownership is decided against the **database clock** inside each SQL statement (an expired lease changes hands only once it has been expired for `grace_seconds`, and every acquisition bumps a fencing `epoch`), so clock skew between hosts cannot hand a provider to two instances. The holder fails closed on its own monotonic clock: when a renewal is rejected, or cannot be confirmed for long enough that the next renewal would come too late, it stops the transport first — at least `grace_seconds` before a peer is allowed to connect.
 - Every instance tries to take every free lease of a provider it has enabled, so providers spread across instances by whoever starts first. A holder whose transport fails to start keeps the lease and retries with backoff (up to 5 minutes); a transport that cannot be stopped within its bounded teardown keeps its lease until it expires rather than invite a second connection.
 - `GET /api/channels/` reports, per arbitrated provider, `leader` (the holder's instance id, the RunManager worker id `hostname:uuid`) and `leader_here`, and `running` reflects the holder's transport on every instance, so `GET /api/channels/providers` and `POST /api/channels/{provider}/connect` behave the same wherever the load balancer sends them. `POST /api/channels/{name}/restart` on a non-holder answers `success: false` and names the holder. Scheduled-task IM notifications are claimed only by the holder of their provider.
-- Runtime channel configuration crosses instances: `POST` / `DELETE /api/channels/{provider}/runtime-config` writes the provider's row in the shared `channel_runtime_configs` table (migration `0044_channel_runtime_configs`, encrypted with [`DEER_FLOW_CREDENTIALS_KEY`](#credentials-encryption-key-deer_flow_credentials_key)) and bumps its `version`. Every instance compares those versions on each renewal tick, so credentials saved or a disconnect made on any instance reach the holder within one renewal interval: it restarts the transport with the new credentials (or starts it, if a start on the old ones had failed), or stops it and releases the lease. A save served by a non-holder answers before the holder has tried the credentials; a failed restart shows as `running: false` and retries with the usual backoff. An instance taking a lease over reads the provider's current config, a disconnect included, before connecting.
+- Runtime channel configuration crosses instances: `POST` / `DELETE /api/channels/{provider}/runtime-config` writes the provider's row in the shared `channel_runtime_configs` table (migration `0044_channel_runtime_configs`, encrypted with [`DEER_FLOW_CREDENTIALS_KEY`](#credentials-encryption-key-sinopharm_credentials_key)) and bumps its `version`. Every instance compares those versions on each renewal tick, so credentials saved or a disconnect made on any instance reach the holder within one renewal interval: it restarts the transport with the new credentials (or starts it, if a start on the old ones had failed), or stops it and releases the lease. A save served by a non-holder answers before the holder has tried the credentials; a failed restart shows as `running: false` and retries with the usual backoff. An instance taking a lease over reads the provider's current config, a disconnect included, before connecting.
 - The block is validated on every topology: an unknown key, a non-mapping value, `enabled` outside `auto | true | false`, `lease_seconds < 3` or `grace_seconds < 0` stop startup with the dotted path in the message.
 - Restart-required (`channels.leader_lease` in the reload-boundary registry): the gate evaluates it once and `ChannelService` captures it at construction. Change it on every instance and restart them together.
 - Known limits: a leader change loses the IM replies in flight on the old holder. The runs themselves continue on the Gateway executing them (channel runs are created with `on_disconnect: continue`) and their thread state is persisted, so the answer stays readable in the web UI, but the transport-local state that would deliver it (a Telegram placeholder message, a Feishu running card, a DingTalk replier) is gone with the old holder; a run executing on the instance that died is recovered as an error like any run of a dead worker.
@@ -895,7 +895,7 @@ Migrating an existing install from `file` to `db`:
 
 Run from the repository root using the backend's `uv` environment. The importer
 depends on the installed workspace packages; using a system `python` without
-an activated backend environment can fail with `ModuleNotFoundError: deerflow`.
+an activated backend environment can fail with `ModuleNotFoundError: sinopharm`.
 Complete the [backend installation](../../CONTRIBUTING.md#option-2-local-development)
 first, including the `postgres` extra when applicable. Use the same exported
 configuration and runtime selectors as the running Gateway, such as
@@ -922,7 +922,7 @@ Configure specific tools available to the agent:
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.tavily.tools:web_search_tool
+    use: sinopharm.community.tavily.tools:web_search_tool
     max_results: 5
     include_domains:             # 可选: 将搜索源限制在这些域
       - docs.python.org
@@ -951,7 +951,7 @@ Jina's `web_fetch` keeps one attempt by default. Configure retries on its existi
 tools:
   - name: web_fetch
     group: web
-    use: deerflow.community.jina_ai.tools:web_fetch_tool
+    use: sinopharm.community.jina_ai.tools:web_fetch_tool
     timeout: 10
     max_retries: 2              # 附加尝试。 默认 0( 损坏)
     retry_budget_seconds: 30   # 请求总额+预算后退。默认30
@@ -1044,7 +1044,7 @@ still apply.
 #### Jina crawl diagnostics
 
 Set `log_level: debug` in root `config.yaml` and restart the Gateway to enable
-`deerflow.community.jina_ai.jina_client` completion summaries. INFO emits no new
+`sinopharm.community.jina_ai.jina_client` completion summaries. INFO emits no new
 summary. Each logical crawl emits one `Jina crawl completed` message containing:
 
 - `outcome`: `success`, `error`, or `cancelled`.
@@ -1147,12 +1147,12 @@ Each Serper tool can override the environment independently in `config.yaml`:
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.serper.tools:web_search_tool
+    use: sinopharm.community.serper.tools:web_search_tool
     base_url: https://proxy.example/api
     api_key: $SEARCH_PROVIDER_API_KEY
   - name: image_search
     group: web
-    use: deerflow.community.serper.tools:image_search_tool
+    use: sinopharm.community.serper.tools:image_search_tool
     base_url: https://images.example/api
     api_key: $IMAGE_PROVIDER_API_KEY
 ```
@@ -1192,7 +1192,7 @@ When neither is set, the SDK default `https://api.exa.ai` is used.
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.exa.tools:web_search_tool
+    use: sinopharm.community.exa.tools:web_search_tool
     base_url: https://exa-compatible.example
     api_key: $EXA_COMPATIBLE_API_KEY
 ```
@@ -1214,7 +1214,7 @@ the tool entry sets `network_isolation_confirmed: true`.
 tools:
   - name: web_search
     group: web
-    use: deerflow.community.serper.tools:web_search_tool
+    use: sinopharm.community.serper.tools:web_search_tool
     max_results: 5
     include_domains: [example.com, bücher.de]
     exclude_domains: [ads.example.com]
@@ -1312,7 +1312,7 @@ policy is in place:
 tools:
   - name: web_capture
     group: web
-    use: deerflow.community.browserless.tools:web_capture_tool
+    use: sinopharm.community.browserless.tools:web_capture_tool
     base_url: http://localhost:3032
     # token: $BROWSERLESS_TOKEN
     network_isolation_confirmed: true  # 仅在孤立浏览器后进行
@@ -1375,7 +1375,7 @@ Enable the read-only Gateway tool through the existing tools list:
 tools:
   - name: read_conversation
     group: conversation
-    use: deerflow.tools.conversation:read_conversation
+    use: sinopharm.tools.conversation:read_conversation
 ```
 
 It is off by default. A run must explicitly submit `conversation_references`
@@ -1402,14 +1402,14 @@ SinopharmClaw supports multiple sandbox execution modes. Configure your preferre
 **Local Execution** (runs sandbox code directly on the host machine):
 ```yaml
 sandbox:
-   use: deerflow.sandbox.local:LocalSandboxProvider # 当地执行
+   use: sinopharm.sandbox.local:LocalSandboxProvider # 当地执行
    allow_host_bash: false # 默认。 除非明确重新启用， 否则主机崩溃被禁用
 ```
 
 **Docker Execution** (runs sandbox code in isolated Docker containers):
 ```yaml
 sandbox:
-   use: deerflow.community.aio_sandbox:AioSandboxProvider # Docker-based sandbox
+   use: sinopharm.community.aio_sandbox:AioSandboxProvider # Docker-based sandbox
    prewarm: true # 选项: 可能重叠沙箱与第一个模式调用工作
    prewarm_max_concurrent: 1 # 每个进程/提供者的预温待处理或待用但未予使用的
 ```
@@ -1435,7 +1435,7 @@ timed-out create may commit after cleanup has already returned.
 
 `prewarm` is disabled by default and applies only to asynchronous AIO runs with
 an unconditional outer execution-lease cleanup: the Gateway/embedded run worker
-and native subagent executor. Direct `create_deerflow_agent(...).ainvoke()` and
+and native subagent executor. Direct `create_sinopharm_agent(...).ainvoke()` and
 `.astream()` calls retain ordinary lazy acquisition even when this setting is on.
 For likely sandbox turns (for example, code fences or explicit shell commands),
 startup can overlap the first model call. Authorization is checked before
@@ -1462,7 +1462,7 @@ to measure first-tool wait, unused speculation, and resource pressure on your ho
 **BoxLite micro-VM Sandbox** (runs sandbox code in daemonless OCI micro-VMs):
 ```yaml
 sandbox:
-   use: deerflow.community.boxlite:BoxliteProvider
+   use: sinopharm.community.boxlite:BoxliteProvider
    image: python:3.12-slim
    memory_mib: 1024                 # 选项/ 每盒记忆上限
    cpus: 2                          # 选项/ 每盒 vCPUs
@@ -1475,7 +1475,7 @@ sandbox:
 Install the optional runtime before selecting this provider:
 
 ```bash
-pip install "deerflow-harness[boxlite]"
+pip install "sinopharm-harness[boxlite]"
 ```
 
 BoxLite boxes are named from the effective `(user_id, thread_id)` scope and are
@@ -1491,7 +1491,7 @@ This mode runs each sandbox in an isolated Kubernetes Pod on your **host machine
 
 ```yaml
 sandbox:
-   use: deerflow.community.aio_sandbox:AioSandboxProvider
+   use: sinopharm.community.aio_sandbox:AioSandboxProvider
    provisioner_url: http://provisioner:8002
 ```
 
@@ -1504,7 +1504,7 @@ the same thread user-data directories, opt out of that extra transfer:
 
 ```yaml
 sandbox:
-  use: deerflow.community.aio_sandbox:AioSandboxProvider
+  use: sinopharm.community.aio_sandbox:AioSandboxProvider
   provisioner_url: http://provisioner:8002
   thread_data_mounts: true
 ```
@@ -1522,7 +1522,7 @@ See [Provisioner Setup Guide](../../docker/provisioner/README.md) for detailed c
 
 ```yaml
 sandbox:
-   use: deerflow.community.e2b_sandbox:E2BSandboxProvider
+   use: sinopharm.community.e2b_sandbox:E2BSandboxProvider
    api_key: $E2B_API_KEY            # 需要。或设置 E2B_API_KEY 内侧 var
    template: code-interpreter-v1     # e2b沙箱模板id域名: e2b.dev
    # #可选。用于自办的e2b部署
@@ -1547,14 +1547,14 @@ sandbox:
      OPENAI_API_KEY: $OPENAI_API_KEY
 ```
 
-`e2b-code-interpreter` is bundled as a core dependency of `deerflow-harness`,
+`e2b-code-interpreter` is bundled as a core dependency of `sinopharm-harness`,
 so no extra install step is needed; just supply your API key and switch the
 provider in `config.yaml`.
 
 Notes specific to `E2BSandboxProvider`:
 
 - Each SinopharmClaw thread is bound to its E2B sandbox via metadata
-  (`deer_flow_user`, `deer_flow_thread`, `deer_flow_skills_root`). Startup and
+  (`sinopharm_user`, `sinopharm_thread`, `sinopharm_skills_root`). Startup and
   periodic reconciliation probe every bounded candidate, adopt one healthy
   canonical sandbox, and reap duplicates after a grace period. A sandbox whose
   skills root differs from the provider's startup snapshot is never adopted and
@@ -1588,7 +1588,7 @@ Notes specific to `E2BSandboxProvider`:
 
 ```yaml
 sandbox:
-   use: deerflow.community.opensandbox:OpenSandboxProvider
+   use: sinopharm.community.opensandbox:OpenSandboxProvider
    image: python:3.11
    api_key: $OPEN_SANDBOX_API_KEY     # 设置 SDK var 时可选
    domain: localhost:8080             # OPEN_SANDBOX_DOMAIN 回退
@@ -1607,7 +1607,7 @@ sandbox:
 Install the optional SDK before selecting this provider:
 
 ```bash
-pip install "deerflow-harness[opensandbox]"
+pip install "sinopharm-harness[opensandbox]"
 ```
 
 The provider creates a sandbox per effective user/thread scope and parks it in
@@ -1630,7 +1630,7 @@ Choose between local execution or Docker-based isolation:
 **Option 1: Local Sandbox** (default, simpler setup):
 ```yaml
 sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: sinopharm.sandbox.local:LocalSandboxProvider
   allow_host_bash: false
 ```
 
@@ -1648,7 +1648,7 @@ services:
 
 ```yaml
 sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: sinopharm.sandbox.local:LocalSandboxProvider
   mounts:
     - host_path: /app/.deer-flow/knowledge
       container_path: /mnt/knowledge
@@ -1660,7 +1660,7 @@ If the configured `host_path` is not visible to the gateway process, SinopharmCl
 **Option 2: Docker Sandbox** (isolated, more secure):
 ```yaml
 sandbox:
-  use: deerflow.community.aio_sandbox:AioSandboxProvider
+  use: sinopharm.community.aio_sandbox:AioSandboxProvider
   port: 8080
   container_prefix: deer-flow-sandbox
 
@@ -1681,7 +1681,7 @@ Local Docker AIO sandboxes can opt into an outbound policy:
 
 ```yaml
 sandbox:
-  use: deerflow.community.aio_sandbox:AioSandboxProvider
+  use: sinopharm.community.aio_sandbox:AioSandboxProvider
   network:
     mode: allowlist
     allow_domains:
@@ -1845,7 +1845,7 @@ Use the custom image in local Docker or Apple Container mode with `sandbox.image
 
 ```yaml
 sandbox:
-  use: deerflow.community.aio_sandbox:AioSandboxProvider
+  use: sinopharm.community.aio_sandbox:AioSandboxProvider
   image: your-registry/your-aio-sandbox:tag
 ```
 
@@ -1908,10 +1908,10 @@ adapt the two source paths in this example to your platform:
 
 ```yaml
 skills:
-  path: /home/alice/deer-flow/skills
+  path: /home/alice/sinopharm/skills
   container_path: /mnt/skills
 sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
+  use: sinopharm.sandbox.local:LocalSandboxProvider
   mounts:
     - host_path: /home/alice/data
       container_path: /mnt/shared
@@ -1920,10 +1920,10 @@ sandbox:
 
 | Gateway environment | Example `skills.path` | Example `sandbox.mounts[].host_path` |
 | --- | --- | --- |
-| Linux | `/home/alice/deer-flow/skills` | `/home/alice/data` |
-| macOS | `/Users/alice/deer-flow/skills` | `/Users/alice/data` |
-| Native Windows Python (including when launched from Git Bash) | `'D:/deer-flow/skills'` | `'D:/data'` |
-| Linux Python inside WSL, using files on Windows drive D | `/mnt/d/deer-flow/skills` | `/mnt/d/data` |
+| Linux | `/home/alice/sinopharm/skills` | `/home/alice/data` |
+| macOS | `/Users/alice/sinopharm/skills` | `/Users/alice/data` |
+| Native Windows Python (including when launched from Git Bash) | `'D:/sinopharm/skills'` | `'D:/data'` |
+| Linux Python inside WSL, using files on Windows drive D | `/mnt/d/sinopharm/skills` | `/mnt/d/data` |
 
 Keep both `container_path` values unchanged. For example, an agent reads
 `/mnt/shared/report.csv`; native Windows resolves that to `D:/data/report.csv`,
@@ -1938,7 +1938,7 @@ still apply, including the documented WSL limitations of the startup scripts.
 `skills/` at `/app/skills` and set `DEER_FLOW_PROJECT_ROOT=/app`. Leave
 `skills.path` unset, or use `/app/skills`. To use another host skills directory,
 replace that Gateway volume's source and keep its container destination consistent
-with `skills.path`; a host path such as `D:/deer-flow/skills` is not a path inside
+with `skills.path`; a host path such as `D:/sinopharm/skills` is not a path inside
 the Linux Gateway container.
 
 For local-sandbox custom directories, use the two-step [Gateway bind mount
@@ -2042,7 +2042,7 @@ models:
 - `DEER_FLOW_CONFIG_PATH` - Custom config file path
 - `DEER_FLOW_EXTENSIONS_CONFIG_PATH` - Custom extensions config file path
 - `DEER_FLOW_HOME` - Runtime state directory (defaults to `.deer-flow` under the project root)
-- `DEER_FLOW_CREDENTIALS_KEY` - At-rest encryption key(s) for stored credentials; comma-separate to rotate. See [Credentials encryption key](#credentials-encryption-key-deer_flow_credentials_key)
+- `DEER_FLOW_CREDENTIALS_KEY` - At-rest encryption key(s) for stored credentials; comma-separate to rotate. See [Credentials encryption key](#credentials-encryption-key-sinopharm_credentials_key)
 - `DEER_FLOW_SKILLS_PATH` - Skills directory when `skills.path` is omitted
 - `GATEWAY_ENABLE_DOCS` - Set to `false` to disable Swagger UI (`/docs`), ReDoc (`/redoc`), and OpenAPI schema (`/openapi.json`) endpoints (default: `true`)
 
@@ -2068,7 +2068,7 @@ behavior is unchanged. Restart after changing the selector or file contents.
 from `backend/`:
 
 ```bash
-DEER_FLOW_ENV_FILE=/srv/deer-flow/stage.env DEER_FLOW_CONFIG_PATH=/srv/deer-flow/stage.yaml make gateway
+DEER_FLOW_ENV_FILE=/srv/sinopharm/stage.env DEER_FLOW_CONFIG_PATH=/srv/sinopharm/stage.yaml make gateway
 ```
 
 This option covers backend Python startup (including auth and `debug.py`). It
@@ -2086,7 +2086,7 @@ production dotenv file for `make up`, `make down`, and direct
 `./scripts/deploy.sh build|start|down` calls:
 
 ```bash
-DEER_FLOW_COMPOSE_ENV_FILE=/srv/deer-flow/stage.env make up
+DEER_FLOW_COMPOSE_ENV_FILE=/srv/sinopharm/stage.env make up
 ```
 
 Relative paths are resolved from the checkout root. The production launcher
@@ -2102,8 +2102,8 @@ For direct Compose calls, use an absolute path and provide both selectors:
 variables.
 
 ```bash
-DEER_FLOW_COMPOSE_ENV_FILE=/srv/deer-flow/stage.env \
-  docker compose --env-file /srv/deer-flow/stage.env \
+DEER_FLOW_COMPOSE_ENV_FILE=/srv/sinopharm/stage.env \
+  docker compose --env-file /srv/sinopharm/stage.env \
   -f docker/docker-compose.yaml config
 ```
 
@@ -2121,7 +2121,7 @@ Keep credential-bearing profiles outside the checkout or in local Git exclusions
 
 ## Configuration Location
 
-The configuration file should be placed in the **project root directory** (`deer-flow/config.yaml`). Set `DEER_FLOW_PROJECT_ROOT` when the process may start from another working directory, or set `DEER_FLOW_CONFIG_PATH` to point at a specific file.
+The configuration file should be placed in the **project root directory** (`sinopharm/config.yaml`). Set `DEER_FLOW_PROJECT_ROOT` when the process may start from another working directory, or set `DEER_FLOW_CONFIG_PATH` to point at a specific file.
 
 ## Configuration Priority
 
@@ -2142,8 +2142,8 @@ before exposing an instance to untrusted input.
 
 | Mode | `config.yaml` | Host Docker socket | Isolation |
 |------|---------------|--------------------|-----------|
-| `local` (default) | `deerflow.sandbox.local:LocalSandboxProvider` | Not mounted | Commands run **inside the gateway container** on its filesystem. Not a strong boundary — `allow_host_bash` is `false` by default and should stay off for untrusted workloads. |
-| `aio` (pure DooD) | `deerflow.community.aio_sandbox:AioSandboxProvider` (no `provisioner_url`) | **Mounted** (opt-in overlay) | Sandbox containers are started via the host Docker daemon. |
+| `local` (default) | `sinopharm.sandbox.local:LocalSandboxProvider` | Not mounted | Commands run **inside the gateway container** on its filesystem. Not a strong boundary — `allow_host_bash` is `false` by default and should stay off for untrusted workloads. |
+| `aio` (pure DooD) | `sinopharm.community.aio_sandbox:AioSandboxProvider` (no `provisioner_url`) | **Mounted** (opt-in overlay) | Sandbox containers are started via the host Docker daemon. |
 | `provisioner` (Kubernetes) | `AioSandboxProvider` + `provisioner_url` | Not mounted | Sandbox pods are created through the provisioner's K8s API over HTTP. Strongest isolation. |
 
 #### The Docker socket is host root
@@ -2224,7 +2224,7 @@ task.
 ## Troubleshooting
 
 ### "Config file not found"
-- Ensure `config.yaml` exists in the **project root** directory (`deer-flow/config.yaml`)
+- Ensure `config.yaml` exists in the **project root** directory (`sinopharm/config.yaml`)
 - If the runtime starts outside the project root, set `DEER_FLOW_PROJECT_ROOT`
 - Alternatively, set `DEER_FLOW_CONFIG_PATH` environment variable to custom location
 
@@ -2233,7 +2233,7 @@ task.
 - Check that `$` prefix is used for env var references
 
 ### "Skills not loading"
-- Check that `deer-flow/skills/` directory exists
+- Check that `sinopharm/skills/` directory exists
 - Verify skills have valid `SKILL.md` files
 - Check `skills.path` or `DEER_FLOW_SKILLS_PATH` if using a custom path
 

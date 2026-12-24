@@ -8,7 +8,7 @@ import pytest
 
 from app.gateway.applications import analysis, metric_units, metrics, periods, planner
 from app.gateway.applications.contracts import Metric
-from deerflow.tools.hr_database import MetricRequest
+from sinopharm.tools.hr_database import MetricRequest
 
 
 def base(**fields):

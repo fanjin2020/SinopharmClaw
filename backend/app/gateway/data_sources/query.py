@@ -20,8 +20,8 @@ from app.gateway.data_sources.database import (
     require_session_factory,
     source_tables,
 )
-from deerflow.persistence.organization.access import active_department, department_ids
-from deerflow.tools.hr_database import HRDatabaseQuery
+from sinopharm.persistence.organization.access import active_department, department_ids
+from sinopharm.tools.hr_database import HRDatabaseQuery
 
 logger = logging.getLogger(__name__)
 HR_QUERY_TIMEOUT_SECONDS = 20
@@ -178,8 +178,8 @@ async def query_hr_database(user_id: str, source_ids: list[str], request: HRData
 
 
 async def _read(user_id: str, source_ids: list[str], request: HRDatabaseQuery) -> dict:
-    from deerflow.persistence.organization.employment import employment_ok
-    from deerflow.persistence.organization.role_scope import assigned_roles
+    from sinopharm.persistence.organization.employment import employment_ok
+    from sinopharm.persistence.organization.role_scope import assigned_roles
 
     # 内部调用方可能复制后修改参数。进入任何数据源前重新验证，避免忽略额外条件。
     try:

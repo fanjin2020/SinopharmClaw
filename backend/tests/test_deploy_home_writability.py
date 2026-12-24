@@ -23,7 +23,7 @@ def deploy_fixture(tmp_path: Path):
     shutil.copytree(REPO_ROOT / "docker", worktree / "docker")
     (worktree / "backend").mkdir()
     config = worktree / "config.yaml"
-    config.write_text("sandbox:\n  use: deerflow.sandbox:LocalSandboxProvider\n", encoding="utf-8")
+    config.write_text("sandbox:\n  use: sinopharm.sandbox:LocalSandboxProvider\n", encoding="utf-8")
     extensions = worktree / "extensions_config.json"
     extensions.write_text('{"mcpServers":{},"skills":{}}\n', encoding="utf-8")
 

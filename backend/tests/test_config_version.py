@@ -11,9 +11,9 @@ import pytest
 import yaml
 from support.shell import find_script_bash
 
-from deerflow.config.app_config import AppConfig, _legacy_config_candidates
-from deerflow.config.knowledge_base_config import KnowledgeBaseConfig
-from deerflow.tools.tools import get_available_tools
+from sinopharm.config.app_config import AppConfig, _legacy_config_candidates
+from sinopharm.config.knowledge_base_config import KnowledgeBaseConfig
+from sinopharm.tools.tools import get_available_tools
 
 
 def test_knowledge_base_config_is_provider_agnostic() -> None:
@@ -41,7 +41,7 @@ def _make_config_files(tmpdir: Path, user_config: dict, example_config: dict) ->
 
     # 最小有效配置需求沙箱
     defaults = {
-        "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+        "sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"},
     }
     for cfg in (user_config, example_config):
         for k, v in defaults.items():
@@ -63,9 +63,9 @@ def test_missing_version_treated_as_zero(caplog):
             user_config={},  # no config_version
             example_config={"config_version": 1},
         )
-        with caplog.at_level(logging.WARNING, logger="deerflow.config.app_config"):
+        with caplog.at_level(logging.WARNING, logger="sinopharm.config.app_config"):
             AppConfig._check_config_version(
-                {"sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"}},
+                {"sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"}},
                 config_path,
             )
         assert "outdated" in caplog.text
@@ -81,7 +81,7 @@ def test_matching_version_no_warning(caplog):
             user_config={"config_version": 1},
             example_config={"config_version": 1},
         )
-        with caplog.at_level(logging.WARNING, logger="deerflow.config.app_config"):
+        with caplog.at_level(logging.WARNING, logger="sinopharm.config.app_config"):
             AppConfig._check_config_version(
                 {"config_version": 1},
                 config_path,
@@ -97,7 +97,7 @@ def test_outdated_version_emits_warning(caplog):
             user_config={"config_version": 1},
             example_config={"config_version": 2},
         )
-        with caplog.at_level(logging.WARNING, logger="deerflow.config.app_config"):
+        with caplog.at_level(logging.WARNING, logger="sinopharm.config.app_config"):
             AppConfig._check_config_version(
                 {"config_version": 1},
                 config_path,
@@ -115,7 +115,7 @@ def test_no_example_file_no_warning(caplog):
             yaml.dump({"sandbox": {"use": "test"}}, f)
         # 编号 config.example.yaml 已创建
 
-        with caplog.at_level(logging.WARNING, logger="deerflow.config.app_config"):
+        with caplog.at_level(logging.WARNING, logger="sinopharm.config.app_config"):
             AppConfig._check_config_version({}, config_path)
         assert "outdated" not in caplog.text
 
@@ -140,7 +140,7 @@ def test_newer_user_version_no_warning(caplog):
             user_config={"config_version": 3},
             example_config={"config_version": 2},
         )
-        with caplog.at_level(logging.WARNING, logger="deerflow.config.app_config"):
+        with caplog.at_level(logging.WARNING, logger="sinopharm.config.app_config"):
             AppConfig._check_config_version(
                 {"config_version": 3},
                 config_path,
@@ -169,12 +169,12 @@ def test_version_26_config_upgrades_to_checkpoint_channel_mode(tmp_path, caplog)
     (tmp_path / "config.example.yaml").write_text(example_src.read_text(encoding="utf-8"), encoding="utf-8")
     user_config = {
         "config_version": 26,
-        "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+        "sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"},
         "database": {"backend": "sqlite", "sqlite_dir": "custom-data"},
     }
     config_path.write_text(yaml.dump(user_config), encoding="utf-8")
 
-    with caplog.at_level(logging.WARNING, logger="deerflow.config.app_config"):
+    with caplog.at_level(logging.WARNING, logger="sinopharm.config.app_config"):
         AppConfig._check_config_version(dict(user_config), config_path)
     assert "outdated" in caplog.text
     assert "(version 26)" in caplog.text
@@ -213,7 +213,7 @@ def test_version_41_config_moves_legacy_ragflow_settings_to_tool(tmp_path):
     config_path = tmp_path / "config.yaml"
     legacy = {
         "config_version": 41,
-        "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+        "sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"},
         "knowledge_base": {
             "enabled": True,
             "scope_selection_enabled": True,
@@ -225,7 +225,7 @@ def test_version_41_config_moves_legacy_ragflow_settings_to_tool(tmp_path):
             {
                 "name": "knowledge_search",
                 "group": "knowledge",
-                "use": "deerflow.community.ragflow.tools:knowledge_search_tool",
+                "use": "sinopharm.community.ragflow.tools:knowledge_search_tool",
                 # 明确的工具价值战胜了遗留的全球价值。
                 "api_key": "$CURRENT_RAGFLOW_API_KEY",
             }
@@ -268,13 +268,13 @@ def test_version_41_tools_only_ragflow_config_enables_knowledge_capability(tmp_p
     config_path = tmp_path / "config.yaml"
     legacy = {
         "config_version": 41,
-        "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+        "sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"},
         # 这是在 knowledge_base 存在之前有文献记载的赋能路径。
         "tools": [
             {
                 "name": "knowledge_search",
                 "group": "knowledge",
-                "use": "deerflow.community.ragflow.tools:knowledge_search_tool",
+                "use": "sinopharm.community.ragflow.tools:knowledge_search_tool",
                 "base_url": "http://legacy-ragflow:9380",
                 "api_key": "$RAGFLOW_API_KEY",
             }
@@ -317,12 +317,12 @@ def test_version_45_tools_only_ragflow_config_runs_knowledge_migration(tmp_path)
         yaml.dump(
             {
                 "config_version": 45,
-                "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+                "sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"},
                 "tools": [
                     {
                         "name": "knowledge_search",
                         "group": "knowledge",
-                        "use": "deerflow.community.ragflow.tools:knowledge_search_tool",
+                        "use": "sinopharm.community.ragflow.tools:knowledge_search_tool",
                         "base_url": "http://legacy-ragflow:9380",
                         "api_key": "$RAGFLOW_API_KEY",
                     }
@@ -367,12 +367,12 @@ def test_version_45_tools_only_lightrag_config_keeps_knowledge_tool_available(tm
         yaml.dump(
             {
                 "config_version": 45,
-                "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+                "sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"},
                 "tools": [
                     {
                         "name": "knowledge_search",
                         "group": "knowledge",
-                        "use": "deerflow.community.lightrag.tools:knowledge_search_tool",
+                        "use": "sinopharm.community.lightrag.tools:knowledge_search_tool",
                         "base_url": "http://legacy-lightrag:9621",
                         "api_key": "$LIGHTRAG_API_KEY",
                     }
@@ -421,13 +421,13 @@ def test_version_45_lightrag_config_preserves_explicit_disabled_gate(tmp_path):
         yaml.dump(
             {
                 "config_version": 45,
-                "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+                "sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"},
                 "knowledge_base": {"enabled": False},
                 "tools": [
                     {
                         "name": "knowledge_search",
                         "group": "knowledge",
-                        "use": "deerflow.community.lightrag.tools:knowledge_search_tool",
+                        "use": "sinopharm.community.lightrag.tools:knowledge_search_tool",
                         "base_url": "http://legacy-lightrag:9621",
                     }
                 ],
@@ -494,7 +494,7 @@ def test_version_26_config_reported_outdated_against_example(caplog):
             user_config={"config_version": 26},
             example_config=example,
         )
-        with caplog.at_level(logging.WARNING, logger="deerflow.config.app_config"):
+        with caplog.at_level(logging.WARNING, logger="sinopharm.config.app_config"):
             AppConfig._check_config_version({"config_version": 26}, config_path)
         assert "outdated" in caplog.text
         assert "version 26" in caplog.text
@@ -537,7 +537,7 @@ def test_version_46_pii_enabled_config_reported_outdated_against_example(caplog)
             user_config={"config_version": 46, "pii_redaction": {"enabled": True}},
             example_config=example,
         )
-        with caplog.at_level(logging.WARNING, logger="deerflow.config.app_config"):
+        with caplog.at_level(logging.WARNING, logger="sinopharm.config.app_config"):
             AppConfig._check_config_version({"config_version": 46}, config_path)
         assert "outdated" in caplog.text
         assert "(version 46)" in caplog.text
@@ -562,7 +562,7 @@ def test_version_46_pii_enabled_config_upgrade_generates_token_secret(tmp_path):
         yaml.dump(
             {
                 "config_version": 46,
-                "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+                "sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"},
                 "pii_redaction": {"enabled": True},
             }
         ),
@@ -607,7 +607,7 @@ def test_version_46_pii_disabled_config_upgrade_skips_token_secret(tmp_path):
         yaml.dump(
             {
                 "config_version": 46,
-                "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+                "sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"},
                 "pii_redaction": {"enabled": False},
             }
         ),
@@ -673,7 +673,7 @@ def _run_config_upgrade_in_checkout(checkout: Path, **env_overrides: str):
 
 def _write_outdated_config(path: Path) -> str:
     path.parent.mkdir(parents=True, exist_ok=True)
-    text = yaml.dump({"config_version": 1, "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"}})
+    text = yaml.dump({"config_version": 1, "sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"}})
     path.write_text(text, encoding="utf-8")
     return text
 
@@ -696,7 +696,7 @@ def test_config_upgrade_targets_checkout_config_over_legacy_backend_copy(tmp_pat
 
 
 @pytest.mark.skipif(SCRIPT_BASH is None, reason="repo shell-script tests need Git Bash on Windows")
-def test_config_upgrade_honors_deer_flow_project_root(tmp_path):
+def test_config_upgrade_honors_sinopharm_project_root(tmp_path):
     """An exported DEER_FLOW_PROJECT_ROOT decides the file, as it does for the Gateway."""
     checkout = tmp_path / "checkout"
     project_root = tmp_path / "project"
@@ -712,7 +712,7 @@ def test_config_upgrade_honors_deer_flow_project_root(tmp_path):
 
 
 @pytest.mark.skipif(SCRIPT_BASH is None, reason="repo shell-script tests need Git Bash on Windows")
-def test_config_upgrade_fails_on_missing_deer_flow_config_path(tmp_path):
+def test_config_upgrade_fails_on_missing_sinopharm_config_path(tmp_path):
     """A missing explicit config stops the Gateway, so no fallback file is upgraded instead."""
     checkout = tmp_path / "checkout"
     checkout_text = _write_outdated_config(checkout / "config.yaml")
@@ -727,7 +727,7 @@ def test_config_upgrade_fails_on_missing_deer_flow_config_path(tmp_path):
 
 
 @pytest.mark.skipif(SCRIPT_BASH is None, reason="repo shell-script tests need Git Bash on Windows")
-def test_config_upgrade_reports_invalid_deer_flow_project_root(tmp_path):
+def test_config_upgrade_reports_invalid_sinopharm_project_root(tmp_path):
     """A project root the Gateway rejects fails with its message, not a traceback."""
     checkout = tmp_path / "checkout"
     checkout_text = _write_outdated_config(checkout / "config.yaml")
@@ -740,7 +740,7 @@ def test_config_upgrade_reports_invalid_deer_flow_project_root(tmp_path):
 
 
 @pytest.mark.skipif(SCRIPT_BASH is None, reason="repo shell-script tests need Git Bash on Windows")
-def test_config_upgrade_honors_deer_flow_config_path_from_dotenv(tmp_path):
+def test_config_upgrade_honors_sinopharm_config_path_from_dotenv(tmp_path):
     """`make config-upgrade` does not source .env, but the Gateway loads it; follow the Gateway."""
     checkout = tmp_path / "checkout"
     live = tmp_path / "live" / "config.yaml"
@@ -756,7 +756,7 @@ def test_config_upgrade_honors_deer_flow_config_path_from_dotenv(tmp_path):
 
 
 @pytest.mark.skipif(SCRIPT_BASH is None, reason="repo shell-script tests need Git Bash on Windows")
-def test_config_upgrade_resolves_relative_deer_flow_config_path_from_backend(tmp_path):
+def test_config_upgrade_resolves_relative_sinopharm_config_path_from_backend(tmp_path):
     """The Gateway runs from backend/, so a relative DEER_FLOW_CONFIG_PATH is relative to it."""
     checkout = tmp_path / "checkout"
     checkout_text = _write_outdated_config(checkout / "config.yaml")
@@ -800,7 +800,7 @@ def test_config_upgrade_feeds_inline_python_on_stdin():
 
 
 @pytest.mark.skipif(SCRIPT_BASH is None, reason="repo shell-script tests need Git Bash on Windows")
-def test_config_upgrade_honors_deer_flow_env_file_over_checkout_dotenv(tmp_path):
+def test_config_upgrade_honors_sinopharm_env_file_over_checkout_dotenv(tmp_path):
     """An explicit DEER_FLOW_ENV_FILE selection must win over the checkout .env.
 
     The Gateway loads the selected env file and upgrades the config it points

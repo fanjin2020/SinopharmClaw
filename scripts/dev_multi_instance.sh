@@ -52,7 +52,7 @@ usage() {
     cat <<EOF
 Usage: scripts/dev_multi_instance.sh <command> [options]
 
-Run two DeerFlow Gateways (A and B) on shared Postgres, Redis and
+Run two Sinopharm Gateways (A and B) on shared Postgres, Redis and
 DEER_FLOW_HOME: the topology that deployment.multi_instance: true targets.
 
 Commands:

@@ -25,7 +25,7 @@ def _make_skill_dir(tmp_path):
 
 
 def test_replace_main_keeps_the_publish_error_when_cleanup_fails(tmp_path, monkeypatch, caplog):
-    from deerflow.skills.mutations import publication
+    from sinopharm.skills.mutations import publication
 
     root = _make_skill_dir(tmp_path)
     real_unlink = publication.os.unlink
@@ -41,7 +41,7 @@ def test_replace_main_keeps_the_publish_error_when_cleanup_fails(tmp_path, monke
     monkeypatch.setattr(publication.os, "fsync", failing_fsync)
     monkeypatch.setattr(publication.os, "unlink", failing_unlink)
 
-    with caplog.at_level("WARNING", logger="deerflow.skills.mutations.publication"):
+    with caplog.at_level("WARNING", logger="sinopharm.skills.mutations.publication"):
         with pytest.raises(OSError, match="disk error"):
             publication.replace_main(root, b"replacement\n", operation_id="cleanup")
 
@@ -50,7 +50,7 @@ def test_replace_main_keeps_the_publish_error_when_cleanup_fails(tmp_path, monke
 
 
 def test_replace_main_still_publishes_and_removes_the_temporary(tmp_path):
-    from deerflow.skills.mutations import publication
+    from sinopharm.skills.mutations import publication
 
     root = _make_skill_dir(tmp_path)
 

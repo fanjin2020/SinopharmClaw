@@ -14,11 +14,11 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.prebuilt.tool_node import ToolCallRequest, ToolRuntime
 from langgraph.types import Command
 
-from deerflow.agents.middlewares.artifact_resolution_middleware import ArtifactResolutionMiddleware
-from deerflow.agents.task_continuity.state import RESOLVED_TOOL_CALL_ARGS_KEY
-from deerflow.agents.task_continuity.tools import task_note
-from deerflow.agents.thread_state import ThreadState, get_thread_state_schema
-from deerflow.config.tool_artifact_config import ToolArtifactConfig
+from sinopharm.agents.middlewares.artifact_resolution_middleware import ArtifactResolutionMiddleware
+from sinopharm.agents.task_continuity.state import RESOLVED_TOOL_CALL_ARGS_KEY
+from sinopharm.agents.task_continuity.tools import task_note
+from sinopharm.agents.thread_state import ThreadState, get_thread_state_schema
+from sinopharm.config.tool_artifact_config import ToolArtifactConfig
 
 
 class NoteModel(BaseChatModel):

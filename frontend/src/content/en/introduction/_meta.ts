@@ -4,7 +4,7 @@ const meta: MetaRecord = {
   index: {
     title: "Introduction",
   },
-  "why-deerflow": {
+  "why-sinopharm": {
     title: "Why SinopharmClaw",
   },
   "core-concepts": {

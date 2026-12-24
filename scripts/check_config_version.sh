@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 请检查access-date=中的日期值 (帮助) Helm 地表嵌入 config_version 并非后方 config.example.yaml.
 #
-# 图表的 `config:` 块在部署/helm/deer-flow/
+# 图表的 `config:` 块在部署/helm/sinopharm/
 # values.yaml 中嵌入了一定不能落后的 config_version 一个
 # config.example.yaml. 沉积版是静默地在集群中(图像船没有
 # 比对的例子，所以_check_config_version从不警告),但表示
@@ -22,7 +22,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 EXAMPLE_YAML="$ROOT/config.example.yaml"
-VALUES_YAML="$ROOT/deploy/helm/deer-flow/values.yaml"
+VALUES_YAML="$ROOT/deploy/helm/sinopharm/values.yaml"
 
 for f in "$EXAMPLE_YAML" "$VALUES_YAML"; do
   if [ ! -f "$f" ]; then
@@ -43,7 +43,7 @@ if [ -z "$example" ] || [ -z "$chart" ]; then
 fi
 
 if [ "$chart" -lt "$example" ]; then
-  echo "::error::chart config_version ($chart) is behind config.example.yaml ($example). Bump 'config_version' in deploy/helm/deer-flow/values.yaml (and the README example) to $example." >&2
+  echo "::error::chart config_version ($chart) is behind config.example.yaml ($example). Bump 'config_version' in deploy/helm/sinopharm/values.yaml (and the README example) to $example." >&2
   exit 1
 fi
 

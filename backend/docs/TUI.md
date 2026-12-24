@@ -1,7 +1,7 @@
 # SinopharmClaw Terminal Workbench (TUI)
 
-`deerflow` is a terminal-native workbench for the SinopharmClaw harness. It runs
-**embedded** over `DeerFlowClient` — no Gateway, frontend, nginx, or Docker
+`sinopharm` is a terminal-native workbench for the SinopharmClaw harness. It runs
+**embedded** over `SinopharmClient` — no Gateway, frontend, nginx, or Docker
 services required — while honoring the same `config.yaml`, checkpointer, skills,
 memory, MCP, and sandbox settings as the rest of SinopharmClaw.
 
@@ -12,34 +12,34 @@ memory, MCP, and sandbox settings as the rest of SinopharmClaw.
 The TUI ships as an optional extra so the core harness install stays lean:
 
 ```bash
-uv pip install 'deerflow-harness[tui]'    # 或: pip 安装文字
+uv pip install 'sinopharm-harness[tui]'    # 或: pip 安装文字
 ```
 
 Launch modes:
 
 | Command | Behavior |
 |---|---|
-| `deerflow` | Launch the TUI when stdin/stdout are TTYs |
-| `deerflow --tui` | Force the TUI (clear diagnostic if `textual` is missing) |
-| `deerflow --tui-transparent` | Use the terminal's default background when launching the TUI |
-| `deerflow --cli` | Force headless/classic mode for one invocation |
-| `deerflow chat` | Same TUI conversation surface |
-| `deerflow --continue` | Resume the most recent thread |
-| `deerflow --resume THREAD` | Resume a thread by id |
-| `deerflow --print "question"` | Headless one-shot answer to stdout; on failure a concise stderr line and exit 1 |
-| `deerflow --json "question"` | Headless newline-delimited `StreamEvent`s; on failure one terminal `{"type": "error"}` record and exit 1 |
-| `deerflow --recursion-limit 250 --print "question"` | Set the headless agent-loop super-step limit |
-| `echo "q" \| deerflow --print` | Read the message from stdin |
-| `DEER_FLOW_TUI=1 deerflow` | Force the TUI via environment |
-| `DEER_FLOW_TUI_TRANSPARENT=1 deerflow` | Persist terminal-background rendering via environment |
+| `sinopharm` | Launch the TUI when stdin/stdout are TTYs |
+| `sinopharm --tui` | Force the TUI (clear diagnostic if `textual` is missing) |
+| `sinopharm --tui-transparent` | Use the terminal's default background when launching the TUI |
+| `sinopharm --cli` | Force headless/classic mode for one invocation |
+| `sinopharm chat` | Same TUI conversation surface |
+| `sinopharm --continue` | Resume the most recent thread |
+| `sinopharm --resume THREAD` | Resume a thread by id |
+| `sinopharm --print "question"` | Headless one-shot answer to stdout; on failure a concise stderr line and exit 1 |
+| `sinopharm --json "question"` | Headless newline-delimited `StreamEvent`s; on failure one terminal `{"type": "error"}` record and exit 1 |
+| `sinopharm --recursion-limit 250 --print "question"` | Set the headless agent-loop super-step limit |
+| `echo "q" \| sinopharm --print` | Read the message from stdin |
+| `DEER_FLOW_TUI=1 sinopharm` | Force the TUI via environment |
+| `DEER_FLOW_TUI_TRANSPARENT=1 sinopharm` | Persist terminal-background rendering via environment |
 
 `--print` and `--json` keep every word of an unquoted message, and words before
-a bare flag (`deerflow summarize this repo --print`) are the message, as with
+a bare flag (`sinopharm summarize this repo --print`) are the message, as with
 `--cli`. A message given on the command line wins over piped stdin. Words on
 both sides of the flag are rejected with exit 2, since their order cannot be
 recovered. `--print` and `--json` cannot be combined; pick one output mode.
 
-If no TTY is available and no headless flag is given, `deerflow` prints guidance
+If no TTY is available and no headless flag is given, `sinopharm` prints guidance
 instead of hanging.
 
 Provider failures (for example an expired credential) usually do not raise: the
@@ -141,7 +141,7 @@ agent behavior.
 
 ```
 cli.py          launch-mode planning (pure) + headless print/json + entry point
-session.py      builds DeerFlowClient (+ checkpointer) and the persistence writer
+session.py      builds SinopharmClient (+ checkpointer) and the persistence writer
 runtime.py      StreamEvent  ->  reducer actions  (pure translate + threaded driver)
 view_state.py   ViewState + reduce(state, action)  (pure, the testable heart)
 message_format  compact tool summaries / truncation (pure)
@@ -155,7 +155,7 @@ widgets/        Textual widgets (the multiline composer)
 persistence.py  writes threads_meta so sessions appear in the Web UI (below)
 ```
 
-`DeerFlowClient.stream()` is a **synchronous** generator, so the app runs it on a
+`SinopharmClient.stream()` is a **synchronous** generator, so the app runs it on a
 Textual worker *thread* and marshals each yielded action back to the UI thread
 via `call_from_thread`. The pure layers (everything except `app.py` and `widgets/`)
 have no Textual dependency and are unit-tested directly with synthetic `StreamEvent`s.
@@ -170,7 +170,7 @@ checkpointer, so a TUI thread would otherwise be invisible in the sidebar.
 `threads_meta` row — owned by the local default user (`"default"`) — into the
 **same** database the Gateway reads, and syncs the generated title afterward.
 This requires only the shared `threads_meta` store (built via
-`deerflow.persistence.engine.init_engine_from_config`), **not** the Gateway
+`sinopharm.persistence.engine.init_engine_from_config`), **not** the Gateway
 process. When the database backend is `memory` (no SQL store) the writer
 degrades to a silent no-op and the TUI still works.
 

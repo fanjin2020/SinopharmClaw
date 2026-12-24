@@ -12,7 +12,7 @@ import logging
 
 import pytest
 
-from deerflow.persistence import engine as engine_mod
+from sinopharm.persistence import engine as engine_mod
 
 _TARGET_URL = "postgresql+asyncpg://deerflow:secret@127.0.0.1:5432/deerflow_target"
 

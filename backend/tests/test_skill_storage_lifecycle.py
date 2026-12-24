@@ -20,9 +20,9 @@ import threading
 import time
 from pathlib import Path
 
-import deerflow.skills.storage as skill_storage
-from deerflow.config.paths import Paths
-from deerflow.skills.storage import SkillStorage
+import sinopharm.skills.storage as skill_storage
+from sinopharm.config.paths import Paths
+from sinopharm.skills.storage import SkillStorage
 
 
 class SlowSkillStorage(SkillStorage):
@@ -87,8 +87,8 @@ _APP_CONFIG = _AppConfig()
 
 
 def _patch_storage_resolution(monkeypatch, cls=SlowSkillStorage) -> None:
-    monkeypatch.setattr("deerflow.config.get_app_config", lambda: _APP_CONFIG)
-    monkeypatch.setattr("deerflow.reflection.resolve_class", lambda *args, **kwargs: cls)
+    monkeypatch.setattr("sinopharm.config.get_app_config", lambda: _APP_CONFIG)
+    monkeypatch.setattr("sinopharm.reflection.resolve_class", lambda *args, **kwargs: cls)
 
 
 def test_get_or_new_skill_storage_constructs_one_singleton_under_concurrent_access(monkeypatch):
@@ -227,12 +227,12 @@ class SlowUserSkillStorage(SkillStorage):
 
 
 def _patch_user_storage_resolution(monkeypatch, cls=SlowUserSkillStorage) -> None:
-    monkeypatch.setattr("deerflow.config.get_app_config", lambda: _APP_CONFIG)
-    monkeypatch.setattr("deerflow.config.paths.get_paths", lambda: Paths(base_dir=Path("/tmp")))
-    monkeypatch.setattr("deerflow.config.paths._paths", None)
+    monkeypatch.setattr("sinopharm.config.get_app_config", lambda: _APP_CONFIG)
+    monkeypatch.setattr("sinopharm.config.paths.get_paths", lambda: Paths(base_dir=Path("/tmp")))
+    monkeypatch.setattr("sinopharm.config.paths._paths", None)
     # get_or_new_user_skill_storage 直接调用 UserScopedSkillStorage
     # user_id,**kwargs)——而不是通过 resolve_class. 补入模块中的类参考。
-    monkeypatch.setattr("deerflow.skills.storage.UserScopedSkillStorage", cls)
+    monkeypatch.setattr("sinopharm.skills.storage.UserScopedSkillStorage", cls)
 
 
 def test_get_or_new_user_skill_storage_constructs_one_per_user_under_concurrent_access(monkeypatch):
@@ -332,7 +332,7 @@ def test_reset_user_skill_storage_normalises_cache_key(monkeypatch):
     ``make_safe_user_id(user_id)`` but ``reset`` would try to pop by the raw
     ID — a silent cache-invalidation failure.
     """
-    from deerflow.config.paths import make_safe_user_id
+    from sinopharm.config.paths import make_safe_user_id
 
     skill_storage.reset_skill_storage()
     SlowUserSkillStorage.instances_created = 0

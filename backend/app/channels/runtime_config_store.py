@@ -10,7 +10,7 @@ per provider and overlaid on the ``channels.*`` blocks by
   ``channel_runtime_configs`` table of the application database (SQLite or
   PostgreSQL), so every Gateway instance reads the same rows. Each provider's
   config is stored as ``DEER_FLOW_CREDENTIALS_KEY`` ciphertext
-  (``deerflow.config.credentials_key``); a disconnect is a plaintext tombstone
+  (``sinopharm.config.credentials_key``); a disconnect is a plaintext tombstone
   with no secret. Every save bumps the provider's ``version``, which the leader
   lease supervisor in ``ChannelService`` polls to apply a save made on a peer.
 - :class:`ChannelRuntimeConfigStore` is the historical JSON file
@@ -36,11 +36,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 
 from app.channels.credential_staging import cleanup_stale_credential_staging, credential_staging_prefix
-from deerflow.utils.file_lock import retry_until_locked
+from sinopharm.utils.file_lock import retry_until_locked
 
 if TYPE_CHECKING:
-    from deerflow.config.credentials_key import CredentialsCipher
-    from deerflow.persistence.channel_runtime_configs import SqlChannelRuntimeConfigRepository, StoredChannelRuntimeConfig
+    from sinopharm.config.credentials_key import CredentialsCipher
+    from sinopharm.persistence.channel_runtime_configs import SqlChannelRuntimeConfigRepository, StoredChannelRuntimeConfig
 
 try:
     import fcntl
@@ -317,7 +317,7 @@ class SqlChannelRuntimeConfigStore:
         encrypts. No file is a no-op; a corrupt file is kept and reported, and
         so is a file with credentials while there is no key to encrypt them.
         """
-        from deerflow.persistence.channel_runtime_configs import CHANNEL_RUNTIME_CONFIG_PROVIDER_LENGTH, StoredChannelRuntimeConfig
+        from sinopharm.persistence.channel_runtime_configs import CHANNEL_RUNTIME_CONFIG_PROVIDER_LENGTH, StoredChannelRuntimeConfig
 
         path = self._legacy_path
         if path is None:
@@ -364,7 +364,7 @@ class SqlChannelRuntimeConfigStore:
         if self._cipher is None:
             self._report(row, "Channel runtime config for %s is stored encrypted but no DEER_FLOW_CREDENTIALS_KEY credentials key is available; treating the provider as not configured")
             return None
-        from deerflow.config.credentials_key import CredentialsDecryptError
+        from sinopharm.config.credentials_key import CredentialsDecryptError
 
         try:
             value = json.loads(self._cipher.decrypt_text(row.config_ciphertext))
@@ -421,7 +421,7 @@ def _remove_legacy_file(path: Path) -> bool:
 
 def default_runtime_config_path() -> Path:
     """``{base_dir}/channels/runtime-config.json`` (resolves ``base_dir`` through realpath: call off the loop)."""
-    from deerflow.config.paths import get_paths
+    from sinopharm.config.paths import get_paths
 
     return Path(get_paths().base_dir) / "channels" / "runtime-config.json"
 
@@ -440,11 +440,11 @@ def resolve_runtime_config_store(app_config: Any, *, cipher: CredentialsCipher |
     backend = getattr(database, "backend", None)
     store_path = Path(path) if path is not None else default_runtime_config_path()
     if backend in ("sqlite", "postgres"):
-        from deerflow.persistence.engine import get_session_factory
+        from sinopharm.persistence.engine import get_session_factory
 
         if get_session_factory() is not None:
-            from deerflow.persistence.agents.sql import get_sync_sessionmaker
-            from deerflow.persistence.channel_runtime_configs import SqlChannelRuntimeConfigRepository
+            from sinopharm.persistence.agents.sql import get_sync_sessionmaker
+            from sinopharm.persistence.channel_runtime_configs import SqlChannelRuntimeConfigRepository
 
             repo = SqlChannelRuntimeConfigRepository(get_sync_sessionmaker(database.app_sync_sqlalchemy_url))
             return SqlChannelRuntimeConfigStore(repo, cipher=cipher, legacy_path=store_path)

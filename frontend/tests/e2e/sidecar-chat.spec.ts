@@ -705,7 +705,7 @@ test.describe("Side chat", () => {
           {
             type: "ai",
             id: `msg-ai-sidecar-${sidecarThreadMessages.length}`,
-            content: "Hello from DeerFlow!",
+            content: "Hello from Sinopharm!",
           },
         ];
       }
@@ -969,17 +969,17 @@ test.describe("Side chat", () => {
     await expect(
       page
         .getByTestId("sidecar-message-list")
-        .getByText("Hello from DeerFlow!")
+        .getByText("Hello from Sinopharm!")
         .first(),
     ).toBeVisible();
 
     // 选择侧聊天内部的文字本身只提供"附加到对
     // 话"(没有"询问侧聊天"),片段附在侧
     // 聊天自己的作曲上，而不是主作曲家的引文。
-    await expectSidecarSelectionToolbarActions(page, "Hello from DeerFlow!");
+    await expectSidecarSelectionToolbarActions(page, "Hello from Sinopharm!");
     await selectTextAndClickToolbarButton(
       page,
-      "Hello from DeerFlow!",
+      "Hello from Sinopharm!",
       "Add to conversation",
       "sidecar-message-list",
     );
@@ -1002,7 +1002,7 @@ test.describe("Side chat", () => {
       '<referenced_message index="1"',
     );
     expect(textFromContent(sidecarSelectionMessages[0]?.content)).toContain(
-      "Hello from DeerFlow!",
+      "Hello from Sinopharm!",
     );
     expect(sidecarSelectionMessages[1]?.additional_kwargs).toMatchObject({
       sidecar_visible_message: true,
@@ -1013,7 +1013,7 @@ test.describe("Side chat", () => {
         {
           message_id: "msg-ai-sidecar-0",
           role: "assistant",
-          content: "Hello from DeerFlow!",
+          content: "Hello from Sinopharm!",
         },
       ],
     });
@@ -1062,7 +1062,7 @@ test.describe("Side chat", () => {
     await expect(
       page
         .getByTestId("sidecar-message-list")
-        .getByText("Hello from DeerFlow!")
+        .getByText("Hello from Sinopharm!")
         .first(),
     ).toBeVisible();
 

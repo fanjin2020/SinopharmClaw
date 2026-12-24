@@ -16,9 +16,9 @@ from app.gateway.applications.contracts import EXTERNAL_DATABASES, Knowledge, St
 from app.gateway.data_sources import database
 from app.gateway.organization import result_scope
 from app.gateway.organization.controls import audit
-from deerflow.persistence.applications import app_sources, applications, member_apps
-from deerflow.persistence.governance import as_utc, audit_events
-from deerflow.persistence.intelligence import cases
+from sinopharm.persistence.applications import app_sources, applications, member_apps
+from sinopharm.persistence.governance import as_utc, audit_events
+from sinopharm.persistence.intelligence import cases
 
 ACTION = "运行发布前影子回归"
 EXPIRY = timedelta(minutes=15)

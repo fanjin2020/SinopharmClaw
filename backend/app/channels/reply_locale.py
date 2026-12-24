@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.scheduler.notification_text import DEFAULT_NOTIFICATION_LOCALE, NOTIFICATION_LOCALES
-from deerflow.persistence.user.preferences import UserPreferencesRepository
+from sinopharm.persistence.user.preferences import UserPreferencesRepository
 
 logger = logging.getLogger(__name__)
 

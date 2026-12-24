@@ -55,23 +55,23 @@ from app.gateway.run_models import RunCreateRequest
 from app.gateway.run_origin import resolve_request_origin
 from app.gateway.utils import sanitize_log_param
 from app.mcp_tasks.errors import PermanentNotificationError
-from deerflow.agents.interaction_policy import resolve_run_interaction_policy
-from deerflow.agents.language import ui_locale
-from deerflow.agents.middlewares.input_sanitization_middleware import frame_untrusted_text
-from deerflow.agents.middlewares.message_utils import is_genuine_user_message
-from deerflow.config.agents_config import AssignedAgentUnavailable, assigned_agent_id
-from deerflow.config.agents_config import load_runnable_agent_config as load_agent_config
-from deerflow.config.app_config import get_app_config
-from deerflow.config.browser_run_preferences import BrowserRunPreferences
-from deerflow.config.database_config import resolve_checkpoint_graph_cache_max
-from deerflow.constants import HR_DATABASE_READER_KEY
-from deerflow.knowledge_scope import KNOWLEDGE_SCOPE_KEY, KNOWLEDGE_SCOPE_RUNTIME_KEY
-from deerflow.mcp_scope import (
+from sinopharm.agents.interaction_policy import resolve_run_interaction_policy
+from sinopharm.agents.language import ui_locale
+from sinopharm.agents.middlewares.input_sanitization_middleware import frame_untrusted_text
+from sinopharm.agents.middlewares.message_utils import is_genuine_user_message
+from sinopharm.config.agents_config import AssignedAgentUnavailable, assigned_agent_id
+from sinopharm.config.agents_config import load_runnable_agent_config as load_agent_config
+from sinopharm.config.app_config import get_app_config
+from sinopharm.config.browser_run_preferences import BrowserRunPreferences
+from sinopharm.config.database_config import resolve_checkpoint_graph_cache_max
+from sinopharm.constants import HR_DATABASE_READER_KEY
+from sinopharm.knowledge_scope import KNOWLEDGE_SCOPE_KEY, KNOWLEDGE_SCOPE_RUNTIME_KEY
+from sinopharm.mcp_scope import (
     THREAD_INCARNATION_METADATA_GUARD_KEY,
     is_valid_thread_incarnation,
 )
-from deerflow.projects.context import resolve_project_context
-from deerflow.runtime import (
+from sinopharm.projects.context import resolve_project_context
+from sinopharm.runtime import (
     END_SENTINEL,
     HEARTBEAT_SENTINEL,
     ORPHAN_RECOVERY_STOP_REASON,
@@ -92,35 +92,35 @@ from deerflow.runtime import (
     build_state_mutation_graph,
     run_agent,
 )
-from deerflow.runtime.checkpoint_mode import (
+from sinopharm.runtime.checkpoint_mode import (
     INTERNAL_CHECKPOINT_MODE_KEY,
     CheckpointModeMismatchError,
     checkpoint_tuple_uses_delta,
     inject_checkpoint_mode,
 )
-from deerflow.runtime.checkpoint_state import graph_state_schema
-from deerflow.runtime.client_context import sanitize_client_context
-from deerflow.runtime.context_keys import PROJECT_CONTEXT_KEY
-from deerflow.runtime.goal import goal_thread_lock
-from deerflow.runtime.journal import build_checkpoint_history_seed_events
-from deerflow.runtime.keyed_lock import KeyedLockTable
-from deerflow.runtime.run_origin import DEERFLOW_ORIGIN_KEY, make_origin
-from deerflow.runtime.runs.naming import resolve_root_run_name
-from deerflow.runtime.runs.schemas import EVIDENCE_ORIGINS
-from deerflow.runtime.secret_context import (
+from sinopharm.runtime.checkpoint_state import graph_state_schema
+from sinopharm.runtime.client_context import sanitize_client_context
+from sinopharm.runtime.context_keys import PROJECT_CONTEXT_KEY
+from sinopharm.runtime.goal import goal_thread_lock
+from sinopharm.runtime.journal import build_checkpoint_history_seed_events
+from sinopharm.runtime.keyed_lock import KeyedLockTable
+from sinopharm.runtime.run_origin import SINOPHARM_ORIGIN_KEY, make_origin
+from sinopharm.runtime.runs.naming import resolve_root_run_name
+from sinopharm.runtime.runs.schemas import EVIDENCE_ORIGINS
+from sinopharm.runtime.secret_context import (
     LegacyRunMetadataSecretError,
     redact_config_secrets,
     validate_run_metadata_secrets,
 )
-from deerflow.runtime.stream_modes import normalize_stream_modes
-from deerflow.runtime.user_context import reset_current_user, set_current_user
-from deerflow.sandbox.lease import SANDBOX_SERVER_OWNED_CONTEXT_KEYS
-from deerflow.scheduler.runtime import scheduler_tools_enabled
-from deerflow.scheduler.schedules import validate_timezone
-from deerflow.trace_context import DEERFLOW_TRACE_METADATA_KEY, ensure_trace_context, ensure_trace_id
-from deerflow.utils.assembly_io import run_assembly
-from deerflow.utils.file_io import await_drained
-from deerflow.utils.thread_id import validate_thread_id
+from sinopharm.runtime.stream_modes import normalize_stream_modes
+from sinopharm.runtime.user_context import reset_current_user, set_current_user
+from sinopharm.sandbox.lease import SANDBOX_SERVER_OWNED_CONTEXT_KEYS
+from sinopharm.scheduler.runtime import scheduler_tools_enabled
+from sinopharm.scheduler.schedules import validate_timezone
+from sinopharm.trace_context import SINOPHARM_TRACE_METADATA_KEY, ensure_trace_context, ensure_trace_id
+from sinopharm.utils.assembly_io import run_assembly
+from sinopharm.utils.file_io import await_drained
+from sinopharm.utils.thread_id import validate_thread_id
 
 logger = logging.getLogger(__name__)
 
@@ -238,7 +238,7 @@ async def _ensure_thread_metadata(
     if existing is None:
         if require_existing_thread:
             raise LookupError(f"Thread {record.thread_id} was deleted during run admission")
-        from deerflow.persistence.thread_meta import THREAD_PROJECT_METADATA_KEY
+        from sinopharm.persistence.thread_meta import THREAD_PROJECT_METADATA_KEY
 
         run_metadata = record.metadata or {}
         metadata = {
@@ -248,7 +248,7 @@ async def _ensure_thread_metadata(
             # 运行的接纳从未改变项目会员身份——栏目仅由
             # POST /api/threads 撰写;
             # /threads/{id}/move — so the key must not persist either.
-            if key not in (DEERFLOW_TRACE_METADATA_KEY, THREAD_PROJECT_METADATA_KEY)
+            if key not in (SINOPHARM_TRACE_METADATA_KEY, THREAD_PROJECT_METADATA_KEY)
         }
         # 定时任务可能在输入中给出会话标题。创建会话时保留该标题，避免后台生成的标题将其覆盖。
         run_input = (record.kwargs or {}).get("input")
@@ -689,7 +689,7 @@ def merge_run_context_overrides(config: dict[str, Any], context: Mapping[str, An
 
 
 async def resolve_trusted_internal_owner_for_attribution(request: Request, owner_user_id: str | None) -> Any | None:
-    """Resolve the DeerFlow user used only for trusted internal attribution."""
+    """Resolve the Sinopharm user used only for trusted internal attribution."""
 
     if not owner_user_id:
         return None
@@ -789,7 +789,7 @@ def resolve_agent_factory(assistant_id: str | None):
     consumer must unwrap ``.graph``. A third-party factory that still returns a
     bare graph keeps working: the unwrap sites are type-checked, not assumed.
     """
-    from deerflow.agents.lead_agent.agent import assemble_lead_agent
+    from sinopharm.agents.lead_agent.agent import assemble_lead_agent
 
     return assemble_lead_agent
 
@@ -844,7 +844,7 @@ async def _load_browser_run_preferences(request: Request, user) -> BrowserRunPre
         return None
 
     from app.gateway.organization.runtime_policy import effective_preferences
-    from deerflow.persistence.engine import get_session_factory
+    from sinopharm.persistence.engine import get_session_factory
 
     sessions = get_session_factory()
     if sessions is None:
@@ -1112,7 +1112,7 @@ def _cache_state_accessor_graph(key: tuple[str | None, str, int | None], agent_f
 def _build_state_accessor_graph(agent_factory: Any, config: dict[str, Any]) -> Any:
     agent_result = agent_factory(config=config)
     try:
-        from deerflow.agents.lead_agent.agent import unwrap_agent_graph
+        from sinopharm.agents.lead_agent.agent import unwrap_agent_graph
 
         return unwrap_agent_graph(agent_result)
     except Exception:
@@ -1840,10 +1840,10 @@ async def start_run(
         # 运行来源仅接受服务端标记或可信内部通道。构建配置后还要清除客户端在嵌套元数据中填写的来源。
         origin = resolve_request_origin(request, body.metadata)
         run_metadata = _admit_scheduler_metadata(body.metadata, trusted=scheduled_task_runtime is not None)
-        run_metadata.pop(DEERFLOW_ORIGIN_KEY, None)
+        run_metadata.pop(SINOPHARM_ORIGIN_KEY, None)
         if origin is not None:
-            run_metadata[DEERFLOW_ORIGIN_KEY] = origin
-        run_metadata[DEERFLOW_TRACE_METADATA_KEY] = ensure_trace_id()
+            run_metadata[SINOPHARM_ORIGIN_KEY] = origin
+        run_metadata[SINOPHARM_TRACE_METADATA_KEY] = ensure_trace_id()
 
         try:
             config = build_run_config(thread_id, body.config, run_metadata, assistant_id=body.assistant_id)
@@ -1852,9 +1852,9 @@ async def start_run(
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         if isinstance(config.get("metadata"), dict):
             config["metadata"] = _admit_scheduler_metadata(config["metadata"], trusted=scheduled_task_runtime is not None)
-            config["metadata"].pop(DEERFLOW_ORIGIN_KEY, None)
+            config["metadata"].pop(SINOPHARM_ORIGIN_KEY, None)
             if origin is not None:
-                config["metadata"][DEERFLOW_ORIGIN_KEY] = origin
+                config["metadata"][SINOPHARM_ORIGIN_KEY] = origin
         await apply_checkpoint_to_run_config(config, body=body, thread_id=thread_id, request=request)
 
         # 将兼容接口中的智能体选项同步到 configurable 和 context。
@@ -1930,7 +1930,7 @@ async def start_run(
                     # 任何一个步骤不可用，都保留澄清流程，不退化成单一应用的部分查询。
                     dispatch_choice.compose = False
             if skill_plan is None and preferences is not None and dispatch_choice and dispatch_choice.state in {"ambiguous", "multi_task", "skill_ambiguous", "cancelled", "clarify"}:
-                from deerflow.config.browser_run_preferences import DispatchPreferences
+                from sinopharm.config.browser_run_preferences import DispatchPreferences
 
                 preferences = DispatchPreferences(**preferences.model_dump(), clarify=dispatch_choice.state)
             if dispatch_choice and dispatch_choice.reference and not locked and body.assistant_id in (None, _DEFAULT_ASSISTANT_ID):
@@ -2477,7 +2477,7 @@ def _mcp_task_notification_prompt(event: dict[str, Any]) -> str:
         "Explain the update clearly and concisely. Do not expose or ask for a remote task ID. "
         "When status is input_required, show the question but explain that this MCP integration "
         "cannot resume the remote task with user input yet. When tracking_degraded is true, explain "
-        "that DeerFlow will continue retrying at a lower frequency."
+        "that Sinopharm will continue retrying at a lower frequency."
     )
     return f"{instruction}\n\n{payload}"
 

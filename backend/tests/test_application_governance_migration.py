@@ -7,9 +7,9 @@ import sqlalchemy as sa
 from alembic import command
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from deerflow.persistence import bootstrap
-from deerflow.persistence.applications import applications, fiscal_calendars
-from deerflow.persistence.closing import TABLES
+from sinopharm.persistence import bootstrap
+from sinopharm.persistence.applications import applications, fiscal_calendars
+from sinopharm.persistence.closing import TABLES
 
 GOVERNANCE_TABLES = (fiscal_calendars, *TABLES)
 

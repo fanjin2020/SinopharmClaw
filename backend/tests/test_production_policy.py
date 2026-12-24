@@ -72,7 +72,7 @@ def test_production_gate_cannot_use_local_fallback(monkeypatch, clean):
     monkeypatch.setenv("SC_PRODUCTION", "1")
     monkeypatch.setattr(config, "_auth_config", None)
     monkeypatch.setattr(config, "_load_or_create_secret", lambda: "single-instance-test-key")
-    monkeypatch.setattr("deerflow.env.load_selected_env_file", lambda: True)
+    monkeypatch.setattr("sinopharm.env.load_selected_env_file", lambda: True)
     assert config.get_auth_config().jwt_secret == "single-instance-test-key"
     assert not os.environ.get("AUTH_JWT_SECRET")
     clean.deployment = SimpleNamespace(multi_instance=True)

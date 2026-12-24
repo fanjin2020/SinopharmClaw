@@ -60,7 +60,7 @@ echo "AUTH_JWT_SECRET=$(python3 -c 'import secrets; print(secrets.token_urlsafe(
   >> .env
 
 # 可选: 平针 DEER_FLOW_HOME 到稳定主机路径
-echo "DEER_FLOW_HOME=$HOME/deer-flow-data" >> .env
+echo "DEER_FLOW_HOME=$HOME/sinopharm-data" >> .env
 ```
 
 Then run TC-DOCKER-01..06 from the test plan as written.

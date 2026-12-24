@@ -1,4 +1,4 @@
-# DeerFlow 发展环境
+# Sinopharm 发展环境
 #
 # 要求 Docker Compose -- 2.24. 下方 env_file 条目使用长式
 # path/required syntax so a missing ../.env or ../frontend/.env does not abort
@@ -82,7 +82,7 @@ services:
       # K8s HostPath 卷的主机路径(必须是 K8s 节点可以访问的绝对路径) On Docker
       # D桌面/ OrbStack 使用您实际的主机路径， 如 /Users/username/...
       # 在运行插头编组前， 把这些设定在您的外壳中 :
-      #   export DEER_FLOW_ROOT=/absolute/path/to/deer-flow
+      #   export DEER_FLOW_ROOT=/absolute/path/to/sinopharm
       # 故意留下一个 ${DEER_FLOW_ROOT:-} 回退。 显而
       # 易见的候选者 $PWD 由 POSIX shells 输出，但不是
       # PowerShell 或 cmd 输出，所以默认会解决Windows

@@ -22,9 +22,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from deerflow.agents.lead_agent import prompt as prompt_module
-from deerflow.skills.describe import _render_skill_metadata, get_skill_index_prompt_section
-from deerflow.skills.types import Skill, SkillCategory
+from sinopharm.agents.lead_agent import prompt as prompt_module
+from sinopharm.skills.describe import _render_skill_metadata, get_skill_index_prompt_section
+from sinopharm.skills.types import Skill, SkillCategory
 
 # 从其标签中跳出并构建一个框架保留
 # 屏蔽的模型的值将读作可信任上下文。

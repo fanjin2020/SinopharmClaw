@@ -9,11 +9,11 @@ import pytest
 from sqlalchemy import create_engine, select, text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from deerflow.config.database_config import DatabaseConfig
-from deerflow.persistence.base import Base
-from deerflow.persistence.run import RunRepository
-from deerflow.persistence.run.model import CompletedRunSnapshotRow, RunRow
-from deerflow.skills.mutations.topology import mutation_session_factory
+from sinopharm.config.database_config import DatabaseConfig
+from sinopharm.persistence.base import Base
+from sinopharm.persistence.run import RunRepository
+from sinopharm.persistence.run.model import CompletedRunSnapshotRow, RunRow
+from sinopharm.skills.mutations.topology import mutation_session_factory
 
 pytestmark = pytest.mark.skipif(not os.environ.get("DEERFLOW_TEST_POSTGRES_URL"), reason="requires an explicit live DEERFLOW_TEST_POSTGRES_URL")
 

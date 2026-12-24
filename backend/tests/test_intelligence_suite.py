@@ -15,9 +15,9 @@ from app.gateway.applications import api_catalog, catalog, execute, experiences,
 from app.gateway.applications.contracts import Application, Knowledge, Source
 from app.gateway.organization.result_scope import current
 from app.gateway.organization.role_policy import resources
-from deerflow.persistence.applications import app_users
-from deerflow.persistence.intelligence import observations
-from deerflow.persistence.organization.role_scope import assigned_roles
+from sinopharm.persistence.applications import app_users
+from sinopharm.persistence.intelligence import observations
+from sinopharm.persistence.organization.role_scope import assigned_roles
 
 hr_data = fixtures.hr_data
 
@@ -301,8 +301,8 @@ async def test_admin_workflow_and_personal_feedback_routes(hr_data, monkeypatch)
 async def test_upgrade_0061_without_changing_existing_applications(tmp_path):
     import asyncio
 
-    from deerflow.persistence import bootstrap
-    from deerflow.persistence.intelligence import TABLES
+    from sinopharm.persistence import bootstrap
+    from sinopharm.persistence.intelligence import TABLES
 
     engine = create_async_engine("sqlite+aiosqlite:///" + (tmp_path / "upgrade.db").as_posix())
     try:
@@ -374,7 +374,7 @@ async def test_export_audit_tracks_only_sources_actually_used_per_run(hr_data, m
 
     from app.gateway import services
     from app.gateway.organization import result_scope
-    from deerflow.persistence.governance import audit_events
+    from sinopharm.persistence.governance import audit_events
 
     uid, home, other, sid, sf, rule, _ = await prepare(hr_data, monkeypatch)
     pending = await federation.save(home, rule)

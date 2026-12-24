@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# check-data-not-in-use.sh - 拒绝，而一个 DeerFlow 网关容器正在运行
+# check-data-not-in-use.sh - 拒绝，而一个 Sinopharm 网关容器正在运行
 #
 # `make clean` 删除后端/.deer-flow, 即运行时数据目录(数据库、
 # 用户、 会话上传、秘密。 Docker 堆栈将其挂入网关容器 :
@@ -32,7 +32,7 @@ if ! names=$(docker ps --format '{{.Names}}' 2>/dev/null); then
     exit 0
 fi
 if printf '%s\n' "$names" | tr -d '\r' | grep -qx "$GATEWAY_CONTAINER"; then
-    echo "Refusing to delete DeerFlow runtime data: the $GATEWAY_CONTAINER container is running, and both Docker stacks mount backend/.deer-flow into it." >&2
+    echo "Refusing to delete Sinopharm runtime data: the $GATEWAY_CONTAINER container is running, and both Docker stacks mount backend/.deer-flow into it." >&2
     echo "Stop the Docker stack first (make down, or make docker-stop for the dev stack), then run make clean again." >&2
     exit 1
 fi

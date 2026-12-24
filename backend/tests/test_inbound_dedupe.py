@@ -321,7 +321,7 @@ async def test_postgres_release_deletes_key():
 async def test_postgres_try_record_fail_open_when_no_session_factory(monkeypatch):
     # 当Postgres被选中但没有会话工厂可用时，商店必
     # 须失败时允许访问 (允许消息) 而不是崩溃启动/处理。
-    import deerflow.persistence.engine as engine_mod
+    import sinopharm.persistence.engine as engine_mod
 
     monkeypatch.setattr(engine_mod, "get_session_factory", lambda: None)
     store = PostgresInboundDedupeStore()  # 任何注入工厂 - > 溶解的懒惰状态，第 DB 号可用 NOT

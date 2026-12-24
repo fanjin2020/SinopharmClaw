@@ -17,14 +17,14 @@ from app.gateway.applications.targets import check_target
 from app.gateway.organization import accounts, billing, releases, result_scope
 from app.gateway.organization.controls import revision
 from app.gateway.routers import governance, management
-from deerflow.persistence.agents.grants import AgentGrantStore
-from deerflow.persistence.agents.model import AgentRow
-from deerflow.persistence.applications import app_sources
-from deerflow.persistence.governance import audit_events, calls, prices, versions
-from deerflow.persistence.organization.administration import usage
-from deerflow.persistence.organization.business import employee_accounts, user_business_roles
-from deerflow.persistence.organization.employment import employment_ok
-from deerflow.persistence.organization.personnel import personnel_records as people
+from sinopharm.persistence.agents.grants import AgentGrantStore
+from sinopharm.persistence.agents.model import AgentRow
+from sinopharm.persistence.applications import app_sources
+from sinopharm.persistence.governance import audit_events, calls, prices, versions
+from sinopharm.persistence.organization.administration import usage
+from sinopharm.persistence.organization.business import employee_accounts, user_business_roles
+from sinopharm.persistence.organization.employment import employment_ok
+from sinopharm.persistence.organization.personnel import personnel_records as people
 
 hr_data = fixtures.hr_data
 
@@ -60,7 +60,7 @@ async def test_multi_account_migration_preserves_rows_and_refuses_lossy_downgrad
     from alembic.migration import MigrationContext
     from alembic.operations import Operations
 
-    migration = import_module("deerflow.persistence.migrations.versions.0064_employee_multi_account")
+    migration = import_module("sinopharm.persistence.migrations.versions.0064_employee_multi_account")
     users, _, sf = await fixtures.setup(hr_data)
 
     def exercise(connection):
@@ -92,9 +92,9 @@ async def test_multi_account_migration_preserves_rows_and_refuses_lossy_downgrad
 
 @pytest.mark.asyncio
 async def test_same_company_rebind_and_multiple_accounts_are_independent(hr_data):
-    from deerflow.persistence.agents.access_model import agent_account_grants
-    from deerflow.persistence.applications import app_users
-    from deerflow.persistence.user.model import UserRow
+    from sinopharm.persistence.agents.access_model import agent_account_grants
+    from sinopharm.persistence.applications import app_users
+    from sinopharm.persistence.user.model import UserRow
 
     users, org, sf = await fixtures.setup(hr_data)
     first, second = users["branch"], users["ungranted"]
@@ -131,8 +131,8 @@ async def test_same_company_rebind_and_multiple_accounts_are_independent(hr_data
 
 @pytest.mark.asyncio
 async def test_cross_company_rebind_resets_grants_and_requires_review(hr_data):
-    from deerflow.persistence.agents.access_model import agent_account_grants
-    from deerflow.persistence.applications import app_users
+    from sinopharm.persistence.agents.access_model import agent_account_grants
+    from sinopharm.persistence.applications import app_users
 
     users, org, sf = await fixtures.setup(hr_data)
     uid = users["branch"]
@@ -320,7 +320,7 @@ async def test_column_acl_and_company_clarification(hr_data):
     )
     await fixtures.grant_resources(sf, aid, sid, [uid], ["personnel_records"])
     from app.gateway.applications import metric_read
-    from deerflow.tools.hr_database import MetricRequest
+    from sinopharm.tools.hr_database import MetricRequest
 
     with pytest.raises(PermissionError):
         await metric_read.read(uid, aid, MetricRequest(metrics=["专业统计"]))
@@ -336,8 +336,8 @@ async def test_column_acl_and_company_clarification(hr_data):
 
 @pytest.mark.asyncio
 async def test_billing_with_call_dedup_and_unknown(hr_data, monkeypatch):
-    from deerflow.persistence import engine
-    from deerflow.persistence import governance as ledger
+    from sinopharm.persistence import engine
+    from sinopharm.persistence import governance as ledger
 
     users, companies, sf = await fixtures.setup(hr_data)
     monkeypatch.setattr(engine, "get_session_factory", lambda: sf)
@@ -385,9 +385,9 @@ async def test_expired_scope_binding_and_impact(hr_data):
     from datetime import date
 
     from app.gateway.organization.impact import preview
-    from deerflow.persistence.organization.access import department_ids
-    from deerflow.persistence.organization.details import company_details
-    from deerflow.persistence.organization.employment import verified_employee
+    from sinopharm.persistence.organization.access import department_ids
+    from sinopharm.persistence.organization.details import company_details
+    from sinopharm.persistence.organization.employment import verified_employee
 
     users, org, sf = await fixtures.setup(hr_data)
     uid = users["branch"]
@@ -398,7 +398,7 @@ async def test_expired_scope_binding_and_impact(hr_data):
         assert result["accounts"] >= 1 and result["direct"] >= 1
         with pytest.raises(HTTPException):
             await preview(db, org["61003"], "HR", True)
-        from deerflow.persistence.organization.model import OrganizationUnitRow
+        from sinopharm.persistence.organization.model import OrganizationUnitRow
 
         org = {node.code: node.id for node in await db.scalars(sa.select(OrganizationUnitRow).where(OrganizationUnitRow.kind == "company"))}
         await db.execute(company_details.update().where(company_details.c.unit_id == org["61003"]).values(descrshort="北区药业", sp_ifc_field02="801234567890ABCDE"))
@@ -487,9 +487,9 @@ def test_release_gate():
 def test_legacy_business_history_migrates_once():
     from importlib import import_module
 
-    from deerflow.persistence.governance import results
+    from sinopharm.persistence.governance import results
 
-    mark = import_module("deerflow.persistence.migrations.versions.0061_enterprise_controls").mark_legacy
+    mark = import_module("sinopharm.persistence.migrations.versions.0061_enterprise_controls").mark_legacy
     with sa.create_engine("sqlite://").begin() as db:
         results.create(db)
         db.exec_driver_sql("create table runs(run_id text, thread_id text, user_id text, assistant_id text, created_at datetime)")

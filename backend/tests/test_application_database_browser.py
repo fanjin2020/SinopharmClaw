@@ -14,10 +14,10 @@ from app.gateway.applications import catalog, database_access, database_browser,
 from app.gateway.applications.contracts import Application, DatabaseTarget, Knowledge, Source, TableSelection
 from app.gateway.auth_disabled import AUTH_SOURCE_SESSION
 from app.gateway.routers import applications
-from deerflow.config.credentials_key import CredentialsCipher
-from deerflow.persistence.applications import database_checks
-from deerflow.persistence.governance import fields
-from deerflow.persistence.organization.role_scope import role_resources
+from sinopharm.config.credentials_key import CredentialsCipher
+from sinopharm.persistence.applications import database_checks
+from sinopharm.persistence.governance import fields
+from sinopharm.persistence.organization.role_scope import role_resources
 
 hr_data = hr_fixtures.hr_data
 

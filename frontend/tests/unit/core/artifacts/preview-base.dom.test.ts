@@ -79,7 +79,7 @@ test("preserves existing head elements when injecting scroll restoration", () =>
     '<base href="http://localhost/demo/threads/thread-1/user-data/outputs/">',
   );
   expect(
-    result.indexOf("data-deerflow-artifact-scroll-restoration"),
+    result.indexOf("data-sinopharm-artifact-scroll-restoration"),
   ).toBeLessThan(
     result.indexOf(
       '<base href="http://localhost/demo/threads/thread-1/user-data/outputs/">',

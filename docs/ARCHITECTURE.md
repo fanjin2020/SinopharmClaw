@@ -54,24 +54,24 @@ unless `BIND_HOST` is set (`backend/tests/test_local_dev_loopback_bind.py`).
 
 The backend is two layers with a **strict one-way dependency**:
 
-- **Harness** (`backend/packages/harness/deerflow/`, import prefix `deerflow.*`) — the
+- **Harness** (`backend/packages/harness/sinopharm/`, import prefix `sinopharm.*`) — the
   publishable agent framework: orchestration, tools, sandbox, models, MCP, skills, memory,
   config. Everything needed to *build and run* agents.
 - **App** (`backend/app/`, import prefix `app.*`) — unpublished application code: the
   FastAPI Gateway and IM channel integrations.
 
-**Rule**: App imports `deerflow`, but `deerflow` never imports `app`. This boundary is
+**Rule**: App imports `sinopharm`, but `sinopharm` never imports `app`. This boundary is
 enforced in CI by `backend/tests/test_harness_boundary.py`. A thin third package,
-`deerflow-extension-api` (`backend/packages/extension-api/`), defines the host-independent
+`sinopharm-extension-api` (`backend/packages/extension-api/`), defines the host-independent
 extension contract that plugins implement.
 
-There is also an **embedded Python client** (`deerflow.client.DeerFlowClient`) used by
+There is also an **embedded Python client** (`sinopharm.client.SinopharmClient`) used by
 scheduled tasks and tests to drive the same run lifecycle programmatically.
 
 ### Agent runtime path
 
 All run modes (local `make dev`, Docker, prod) execute the agent through the Gateway via
-`RunManager` + `run_agent()` + `StreamBridge` (`packages/harness/deerflow/runtime/`). The
+`RunManager` + `run_agent()` + `StreamBridge` (`packages/harness/sinopharm/runtime/`). The
 agent is assembled by `make_lead_agent()` and wrapped in a **middleware chain** that runs
 before the model call:
 
@@ -160,7 +160,7 @@ These span both layers and require reading multiple files to understand:
 - **Long-running MCP** — a durable `McpTaskService` (leased rows, DB as source of truth)
   keeps remote task IDs/polling out of the agent loop.
 - **Version sources** — a release version must match in `backend/pyproject.toml`,
-  `frontend/package.json`, and `deploy/helm/deer-flow/Chart.yaml` (`version` + `appVersion`),
+  `frontend/package.json`, and `deploy/helm/sinopharm/Chart.yaml` (`version` + `appVersion`),
   and `backend/uv.lock` must not be stale; pushing a `v*` tag triggers CI that runs
   `scripts/verify_versions.sh` (including `uv lock --check`) and blocks all publishing on drift. See [`RELEASING.md`](../RELEASING.md).
 

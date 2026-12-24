@@ -92,11 +92,11 @@ def test_serve_config_presence_reaches_dependency_sync(tmp_path: Path, mode: str
 
     assert result.returncode == 1, result.stdout + result.stderr
     if config_source in {"missing", "project-directory"}:
-        assert "No DeerFlow config file found" in result.stdout
+        assert "No Sinopharm config file found" in result.stdout
         assert not marker.exists()
         assert not uv_args.exists()
     else:
-        assert "No DeerFlow config file found" not in result.stdout, result.stdout + result.stderr
+        assert "No Sinopharm config file found" not in result.stdout, result.stdout + result.stderr
         assert marker.read_text(encoding="utf-8") == "upgraded"
         assert uv_args.read_text(encoding="utf-8").splitlines() == ["sync", "--locked", "--quiet", "--all-packages", *expected_extras]
         assert "Backend dependency install failed" in result.stdout

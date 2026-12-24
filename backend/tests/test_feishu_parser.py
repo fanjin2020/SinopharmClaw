@@ -23,7 +23,7 @@ from app.channels.message_bus import (
     OutboundMessage,
 )
 from app.channels.store import JsonChannelStore
-from deerflow.uploads.manager import PathTraversalError
+from sinopharm.uploads.manager import PathTraversalError
 
 
 def _pending(
@@ -84,7 +84,7 @@ def _feishu_file_channel(*responses):
 @pytest.mark.parametrize("failure", [None, "sync", "release"])
 def test_feishu_receive_single_file_releases_sandbox_after_sync(tmp_path, monkeypatch, failure):
     async def go():
-        from deerflow.config.paths import Paths
+        from sinopharm.config.paths import Paths
 
         channel = _feishu_file_channel(_feishu_file_response("note.txt", b"hello uploads"))
         provider = MagicMock()
@@ -110,7 +110,7 @@ def test_feishu_receive_single_file_releases_sandbox_after_sync(tmp_path, monkey
 
 def test_feishu_receive_single_file_skips_release_for_mounted_sandbox(tmp_path, monkeypatch):
     async def go():
-        from deerflow.config.paths import Paths
+        from sinopharm.config.paths import Paths
 
         channel = _feishu_file_channel(_feishu_file_response("note.txt", b"hello uploads"))
         provider = MagicMock()
@@ -516,7 +516,7 @@ def test_feishu_receive_file_replaces_placeholders_in_order():
 
 def test_feishu_receive_file_syncs_sandbox_with_explicit_user_id(tmp_path, monkeypatch):
     async def go():
-        from deerflow.config.paths import Paths
+        from sinopharm.config.paths import Paths
 
         channel = _feishu_file_channel(_feishu_file_response("report.md", b"file-bytes"))
 
@@ -543,7 +543,7 @@ def test_feishu_receive_file_syncs_sandbox_with_explicit_user_id(tmp_path, monke
 
 def test_feishu_receive_file_preserves_duplicate_filenames(tmp_path, monkeypatch):
     async def go():
-        from deerflow.config.paths import Paths
+        from sinopharm.config.paths import Paths
 
         channel = _feishu_file_channel(
             _feishu_file_response("report.txt", b"FIRST"),
@@ -568,7 +568,7 @@ def test_feishu_receive_file_preserves_duplicate_filenames(tmp_path, monkeypatch
 
 def test_feishu_receive_file_does_not_follow_planted_symlink(tmp_path, monkeypatch):
     async def go():
-        from deerflow.config.paths import Paths
+        from sinopharm.config.paths import Paths
 
         paths = Paths(base_dir=tmp_path)
         paths.ensure_thread_dirs("thread-1", user_id="ou-user")
@@ -594,7 +594,7 @@ def test_feishu_receive_file_does_not_follow_planted_symlink(tmp_path, monkeypat
 
 def test_feishu_receive_file_reserves_dangling_symlink_name(tmp_path, monkeypatch):
     async def go():
-        from deerflow.config.paths import Paths
+        from sinopharm.config.paths import Paths
 
         paths = Paths(base_dir=tmp_path)
         paths.ensure_thread_dirs("thread-1", user_id="ou-user")
@@ -619,7 +619,7 @@ def test_feishu_receive_file_reserves_dangling_symlink_name(tmp_path, monkeypatc
 
 def test_feishu_receive_file_syncs_unique_path_to_remote_sandbox(tmp_path, monkeypatch):
     async def go():
-        from deerflow.config.paths import Paths
+        from sinopharm.config.paths import Paths
 
         paths = Paths(base_dir=tmp_path)
         paths.ensure_thread_dirs("thread-1", user_id="ou-user")
@@ -648,7 +648,7 @@ def test_feishu_receive_file_syncs_unique_path_to_remote_sandbox(tmp_path, monke
 
 def test_feishu_receive_file_path_traversal_failure_is_per_attachment(tmp_path, monkeypatch):
     async def go():
-        from deerflow.config.paths import Paths
+        from sinopharm.config.paths import Paths
 
         paths = Paths(base_dir=tmp_path)
         channel = _feishu_file_channel(
@@ -691,7 +691,7 @@ def test_feishu_receive_file_path_traversal_failure_is_per_attachment(tmp_path, 
 
 def test_feishu_receive_file_runtime_resolve_failure_is_per_attachment(tmp_path, monkeypatch):
     async def go():
-        from deerflow.config.paths import Paths
+        from sinopharm.config.paths import Paths
 
         real_paths = Paths(base_dir=tmp_path)
 
@@ -744,7 +744,7 @@ def test_feishu_receive_file_runtime_resolve_failure_is_per_attachment(tmp_path,
 
 def test_feishu_receive_file_rejects_oversized_resource(tmp_path, monkeypatch):
     async def go():
-        from deerflow.config.paths import Paths
+        from sinopharm.config.paths import Paths
 
         class TrackingStream:
             def __init__(self):
@@ -1134,7 +1134,7 @@ def test_feishu_sdk_loop_callback_still_consults_the_stored_parent_mapping(caplo
     """The production shape (#6558 review): the SDK calls ``_on_message`` from inside its own
     running loop. The bridge must still look the parent card up on the Gateway loop — otherwise
     a reply whose parent is mapped but whose root is not falls back to the unknown root (a
-    different DeerFlow conversation) and may consume an unrelated pending clarification."""
+    different Sinopharm conversation) and may consume an unrelated pending clarification."""
 
     async def go():
         bus = MessageBus()

@@ -48,10 +48,10 @@ from test_mcp_cache_reconciliation import (  # noqa: F401  (``reconciler`` fixtu
     reconciler,
 )
 
-import deerflow.mcp.cache as cache_module
-from deerflow.config.extensions_config import ExtensionsConfig
-from deerflow.mcp import session_pool as session_pool_module
-from deerflow.mcp.session_pool import MCPSessionPool, StaleMCPBindingError
+import sinopharm.mcp.cache as cache_module
+from sinopharm.config.extensions_config import ExtensionsConfig
+from sinopharm.mcp import session_pool as session_pool_module
+from sinopharm.mcp.session_pool import MCPSessionPool, StaleMCPBindingError
 
 # 其中一个网关工作进程在A删除后，用一个单独的翻译器将+相同的重置内容与共享配置进行对比。它打印了自己的时代，这样读者就可以在断言读者不这样做之前，证明作者真的退休。
 _PEER_WORKER_PROGRAM = textwrap.dedent(
@@ -61,7 +61,7 @@ _PEER_WORKER_PROGRAM = textwrap.dedent(
     import os
     from pathlib import Path
 
-    from deerflow.config.extensions_config import (
+    from sinopharm.config.extensions_config import (
         ExtensionsConfig,
         atomic_write_extensions_config,
         extensions_config_file_lock,
@@ -69,11 +69,11 @@ _PEER_WORKER_PROGRAM = textwrap.dedent(
         reload_extensions_config,
         validate_raw_extensions_config,
     )
-    from deerflow.mcp import cache as cache_module
-    from deerflow.mcp import session_pool as session_pool_module
-    from deerflow.mcp.client import build_servers_config
-    from deerflow.mcp.lifecycle import LIFECYCLE_KEY, plan_mcp_lifecycle
-    from deerflow.mcp.session_pool import normalized_connection_fingerprint
+    from sinopharm.mcp import cache as cache_module
+    from sinopharm.mcp import session_pool as session_pool_module
+    from sinopharm.mcp.client import build_servers_config
+    from sinopharm.mcp.lifecycle import LIFECYCLE_KEY, plan_mcp_lifecycle
+    from sinopharm.mcp.session_pool import normalized_connection_fingerprint
 
     cfg = Path(os.environ["DEER_FLOW_EXTENSIONS_CONFIG_PATH"])
     raw = json.loads(cfg.read_text(encoding="utf-8"))
@@ -146,11 +146,11 @@ _GATEWAY_WRITER_PROGRAM = textwrap.dedent(
 
     from app.gateway.routers import mcp as mcp_router
     from app.gateway.routers.mcp import McpConfigUpdateRequest, McpServerConfigResponse
-    from deerflow.config.extensions_config import ExtensionsConfig
-    from deerflow.mcp import cache as cache_module
-    from deerflow.mcp import session_pool as session_pool_module
-    from deerflow.mcp.client import build_servers_config
-    from deerflow.mcp.session_pool import normalized_connection_fingerprint
+    from sinopharm.config.extensions_config import ExtensionsConfig
+    from sinopharm.mcp import cache as cache_module
+    from sinopharm.mcp import session_pool as session_pool_module
+    from sinopharm.mcp.client import build_servers_config
+    from sinopharm.mcp.session_pool import normalized_connection_fingerprint
 
     cfg = Path(os.environ["DEER_FLOW_EXTENSIONS_CONFIG_PATH"])
     pool = session_pool_module.get_session_pool()

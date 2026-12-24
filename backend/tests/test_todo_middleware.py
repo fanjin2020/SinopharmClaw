@@ -12,10 +12,10 @@ from langchain_core.language_models.fake_chat_models import FakeMessagesListChat
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from pydantic import PrivateAttr
 
-from deerflow.agents.middlewares.model_length_finish_reason_middleware import (
+from sinopharm.agents.middlewares.model_length_finish_reason_middleware import (
     ModelLengthFinishReasonMiddleware,
 )
-from deerflow.agents.middlewares.todo_middleware import (
+from sinopharm.agents.middlewares.todo_middleware import (
     TODO_REMINDER_MESSAGE_NAME,
     TodoMiddleware,
     _format_todos,
@@ -23,7 +23,7 @@ from deerflow.agents.middlewares.todo_middleware import (
     _reminder_in_messages,
     _todos_in_messages,
 )
-from deerflow.agents.thread_state import ThreadState
+from sinopharm.agents.thread_state import ThreadState
 
 
 def _ai_with_write_todos():
@@ -704,9 +704,9 @@ class TestTodoMiddlewareAgentGraphIntegration:
 
     def test_completion_reminder_survives_a_retried_model_call_in_real_agent_graph(self):
         """LLMErrorHandlingMiddleware retries a failed call by running the inner wraps again; the retry must still carry the reminder."""
-        from deerflow.agents.middlewares.llm_error_handling_middleware import LLMErrorHandlingMiddleware
-        from deerflow.config.app_config import AppConfig, LlmCallConfig
-        from deerflow.config.sandbox_config import SandboxConfig
+        from sinopharm.agents.middlewares.llm_error_handling_middleware import LLMErrorHandlingMiddleware
+        from sinopharm.config.app_config import AppConfig, LlmCallConfig
+        from sinopharm.config.sandbox_config import SandboxConfig
 
         class ProviderUnavailable(Exception):
             def __init__(self) -> None:

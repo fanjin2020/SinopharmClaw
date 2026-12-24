@@ -21,25 +21,25 @@ from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode
 from sqlalchemy.orm import sessionmaker
 
-from deerflow.config.credentials_key import CredentialsCipher
-from deerflow.config.extensions_config import ExtensionsConfig
-from deerflow.config.paths import Paths
-from deerflow.mcp.cache import reset_mcp_tools_cache
-from deerflow.mcp.oauth import get_initial_oauth_headers
-from deerflow.mcp.oauth_store import McpOAuthTokenStore, set_mcp_oauth_token_store
-from deerflow.mcp.task_tool_caller import McpTaskToolCaller
-from deerflow.mcp.tasks import OrdinaryMcpTaskDriver, TaskReference, TaskStatus
-from deerflow.mcp.tasks import runtime as task_runtime
-from deerflow.mcp.tasks.runtime import (
+from sinopharm.config.credentials_key import CredentialsCipher
+from sinopharm.config.extensions_config import ExtensionsConfig
+from sinopharm.config.paths import Paths
+from sinopharm.mcp.cache import reset_mcp_tools_cache
+from sinopharm.mcp.oauth import get_initial_oauth_headers
+from sinopharm.mcp.oauth_store import McpOAuthTokenStore, set_mcp_oauth_token_store
+from sinopharm.mcp.task_tool_caller import McpTaskToolCaller
+from sinopharm.mcp.tasks import OrdinaryMcpTaskDriver, TaskReference, TaskStatus
+from sinopharm.mcp.tasks import runtime as task_runtime
+from sinopharm.mcp.tasks.runtime import (
     McpTaskConfigurationError,
     set_mcp_task_config_snapshot,
     set_mcp_task_submitter,
     validate_mcp_task_config_snapshot,
 )
-from deerflow.mcp.tools import get_mcp_tools
-from deerflow.mcp.user_config import load_user_mcp_config, personal_server_name, user_mcp_config_path
-from deerflow.persistence.base import Base
-from deerflow.persistence.mcp_oauth_tokens import McpOAuthTokenRow, SqlMcpOAuthTokenRepository
+from sinopharm.mcp.tools import get_mcp_tools
+from sinopharm.mcp.user_config import load_user_mcp_config, personal_server_name, user_mcp_config_path
+from sinopharm.persistence.base import Base
+from sinopharm.persistence.mcp_oauth_tokens import McpOAuthTokenRow, SqlMcpOAuthTokenRepository
 
 
 class _Clock:
@@ -115,7 +115,7 @@ def rotating_server(monkeypatch):
             super().__init__(*args, **kwargs)
 
     monkeypatch.setattr(httpx, "AsyncClient", OfflineClient)
-    monkeypatch.setattr("deerflow.mcp.oauth.datetime", _Clock)
+    monkeypatch.setattr("sinopharm.mcp.oauth.datetime", _Clock)
     monkeypatch.setattr(_Clock, "current", datetime(2026, 1, 1, tzinfo=UTC))
     yield server
 
@@ -471,7 +471,7 @@ async def test_snapshot_and_oauth_sharing_follow_the_same_server_selection(task_
 @pytest.mark.parametrize("operation", ["discovery", "durable_call"])
 async def test_personal_connection_cannot_reuse_same_named_deployment_oauth(task_config, rotating_server, tmp_path, monkeypatch, operation, token_persistence):
     _path, startup = task_config
-    monkeypatch.setattr("deerflow.mcp.user_config.get_paths", lambda: Paths(base_dir=tmp_path))
+    monkeypatch.setattr("sinopharm.mcp.user_config.get_paths", lambda: Paths(base_dir=tmp_path))
     personal = startup.mcp_servers["reports"].model_dump(mode="json")
     personal["oauth"]["refresh_token"] = "personal-seed"
     personal["personal_public_network"] = True
@@ -501,7 +501,7 @@ async def test_personal_connection_cannot_reuse_same_named_deployment_oauth(task
 @pytest.mark.asyncio
 async def test_personal_connection_continues_its_rotated_chain_on_the_next_run(task_config, rotating_server, tmp_path, monkeypatch, shared_token_store):
     _path, startup = task_config
-    monkeypatch.setattr("deerflow.mcp.user_config.get_paths", lambda: Paths(base_dir=tmp_path))
+    monkeypatch.setattr("sinopharm.mcp.user_config.get_paths", lambda: Paths(base_dir=tmp_path))
     personal = startup.mcp_servers["reports"].model_dump(mode="json")
     personal["oauth"]["refresh_token"] = "personal-seed"
     personal["personal_public_network"] = True

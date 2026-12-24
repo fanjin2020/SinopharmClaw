@@ -1,4 +1,4 @@
-"""Tests for deerflow.utils.messages text extraction.
+"""Tests for sinopharm.utils.messages text extraction.
 
 ``message_to_text`` is the shared extractor that ``RunJournal._message_text``
 (BaseMessage, with ``.text`` fallback) and the gateway thread-messages helper
@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import pytest
 from langchain_core.messages import HumanMessage
 
-from deerflow.utils.messages import ORIGINAL_USER_CONTENT_KEY, message_content_to_text, message_to_text, restore_original_human_message
+from sinopharm.utils.messages import ORIGINAL_USER_CONTENT_KEY, message_content_to_text, message_to_text, restore_original_human_message
 
 # ---------- message_to_text:内容形状 -- -- -- -- -- --
 

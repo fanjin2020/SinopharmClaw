@@ -21,7 +21,7 @@ FRONTEND_PNPM = $(PYTHON) ../scripts/pnpm.py
 RUNTIME_DATA_CONTENTS = database, users, threads, uploads, memory, secrets
 
 help:
-	@echo "DeerFlow Development Commands:"
+	@echo "Sinopharm Development Commands:"
 	@echo "  make setup           - Interactive setup wizard (recommended for new users)"
 	@echo "  make doctor          - Check configuration and system requirements"
 	@echo "  make support-bundle  - Create a redacted issue summary, AI draft, and evidence bundle"
@@ -125,30 +125,30 @@ install:
 extension-install: export DEER_FLOW_EXTENSION_SOURCE := $(value SOURCE)
 extension-install:
 	$(if $(and $(filter command line,$(origin SOURCE)),$(strip $(value SOURCE))),,$(error usage: make extension-install SOURCE=<package|git-url|dir>))
-	@cd backend && uv run --frozen --no-group extensions deerflow extensions install --source-env __deerflow_extension_source__
+	@cd backend && uv run --frozen --no-group extensions sinopharm extensions install --source-env __sinopharm_extension_source__
 
 extension-upgrade: export DEER_FLOW_EXTENSION_SOURCE := $(value SOURCE)
 extension-upgrade:
 	$(if $(and $(filter command line,$(origin SOURCE)),$(strip $(value SOURCE))),,$(error usage: make extension-upgrade SOURCE=<package|git-url|dir>))
-	@cd backend && uv run --frozen --no-group extensions deerflow extensions upgrade --source-env __deerflow_extension_source__
+	@cd backend && uv run --frozen --no-group extensions sinopharm extensions upgrade --source-env __sinopharm_extension_source__
 
 extension-list:
-	@cd backend && uv run --frozen --no-group extensions deerflow extensions list
+	@cd backend && uv run --frozen --no-group extensions sinopharm extensions list
 
 extension-enable: export DEER_FLOW_EXTENSION_NAME := $(value NAME)
 extension-enable:
 	$(if $(and $(filter command line,$(origin NAME)),$(strip $(value NAME))),,$(error usage: make extension-enable NAME=<extension>))
-	@cd backend && uv run --frozen --no-group extensions deerflow extensions enable --name-env __deerflow_extension_name__
+	@cd backend && uv run --frozen --no-group extensions sinopharm extensions enable --name-env __sinopharm_extension_name__
 
 extension-disable: export DEER_FLOW_EXTENSION_NAME := $(value NAME)
 extension-disable:
 	$(if $(and $(filter command line,$(origin NAME)),$(strip $(value NAME))),,$(error usage: make extension-disable NAME=<extension>))
-	@cd backend && uv run --frozen --no-group extensions deerflow extensions disable --name-env __deerflow_extension_name__
+	@cd backend && uv run --frozen --no-group extensions sinopharm extensions disable --name-env __sinopharm_extension_name__
 
 extension-remove: export DEER_FLOW_EXTENSION_NAME := $(value NAME)
 extension-remove:
 	$(if $(and $(filter command line,$(origin NAME)),$(strip $(value NAME))),,$(error usage: make extension-remove NAME=<extension>))
-	@cd backend && uv run --frozen --no-group extensions deerflow extensions remove --name-env __deerflow_extension_name__
+	@cd backend && uv run --frozen --no-group extensions sinopharm extensions remove --name-env __sinopharm_extension_name__
 
 # 推前沙箱 Docker 图像(可选但推荐)
 setup-sandbox:

@@ -11,9 +11,9 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_core.outputs import ChatGeneration, LLMResult
 
-from deerflow.agents.middlewares.summarization_middleware import DeerFlowSummarizationMiddleware
-from deerflow.runtime.events.store.memory import MemoryRunEventStore
-from deerflow.runtime.journal import RunJournal
+from sinopharm.agents.middlewares.summarization_middleware import SinopharmSummarizationMiddleware
+from sinopharm.runtime.events.store.memory import MemoryRunEventStore
+from sinopharm.runtime.journal import RunJournal
 
 
 def _response(*, usage=None, response_metadata=None, additional_kwargs=None) -> LLMResult:
@@ -115,8 +115,8 @@ async def test_telemetry_failure_does_not_affect_call_or_event(monkeypatch):
     def explode(*_a, **_k):
         raise RuntimeError("telemetry broken")
 
-    monkeypatch.setattr("deerflow.runtime.journal._rendered_request_size", explode)
-    monkeypatch.setattr("deerflow.runtime.journal._llm_caller_category", explode)
+    monkeypatch.setattr("sinopharm.runtime.journal._rendered_request_size", explode)
+    monkeypatch.setattr("sinopharm.runtime.journal._llm_caller_category", explode)
     rid = uuid4()
     journal.on_chat_model_start({}, [[HumanMessage(content="hi")]], run_id=rid, tags=["lead_agent"])  # 不得举起
     usage = {"input_tokens": 3, "output_tokens": 2, "total_tokens": 5}
@@ -219,8 +219,8 @@ async def test_usage_replay_after_flush_keeps_committed_telemetry(initial_usage)
 
 @pytest.mark.anyio
 async def test_telemetry_metadata_round_trips_through_db_store(tmp_path):
-    from deerflow.persistence.engine import close_engine, get_session_factory, init_engine
-    from deerflow.runtime.events.store.db import DbRunEventStore
+    from sinopharm.persistence.engine import close_engine, get_session_factory, init_engine
+    from sinopharm.runtime.events.store.db import DbRunEventStore
 
     await init_engine("sqlite", url=f"sqlite+aiosqlite:///{tmp_path / 'test.db'}", sqlite_dir=str(tmp_path))
     try:
@@ -231,7 +231,7 @@ async def test_telemetry_metadata_round_trips_through_db_store(tmp_path):
         journal.on_llm_end(_response(usage={"input_tokens": 2, "output_tokens": 1, "total_tokens": 3}, response_metadata={"stop_reason": "end_turn"}), run_id=ok_id, tags=["lead_agent"])
         journal.on_chat_model_start({}, [[HumanMessage(content="abc")]], run_id=err_id, tags=["middleware:title"])
         journal.on_llm_error(RuntimeError("boom"), run_id=err_id, tags=["middleware:title"])
-        journal.record_middleware("summarize", name="DeerFlowSummarizationMiddleware", hook="before_model", action="summary_result", changes={"noop": False})
+        journal.record_middleware("summarize", name="SinopharmSummarizationMiddleware", hook="before_model", action="summary_result", changes={"noop": False})
         await journal.flush()
 
         events = await store.list_events("t1", "r1")
@@ -246,12 +246,12 @@ async def test_telemetry_metadata_round_trips_through_db_store(tmp_path):
         await close_engine()
 
 
-def _summarizer(text: str) -> DeerFlowSummarizationMiddleware:
+def _summarizer(text: str) -> SinopharmSummarizationMiddleware:
     model = MagicMock()
     model.invoke.return_value = SimpleNamespace(text=text)
     model.ainvoke = AsyncMock(return_value=SimpleNamespace(text=text))
     model.with_config.return_value = model
-    return DeerFlowSummarizationMiddleware(model=model, trigger=("messages", 4), keep=("messages", 2), token_counter=len)
+    return SinopharmSummarizationMiddleware(model=model, trigger=("messages", 4), keep=("messages", 2), token_counter=len)
 
 
 def _state(summary: str | None) -> dict:

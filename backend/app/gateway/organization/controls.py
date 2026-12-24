@@ -6,7 +6,7 @@ import sqlalchemy as sa
 from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 
-from deerflow.persistence.governance import audit_events, policies
+from sinopharm.persistence.governance import audit_events, policies
 
 operator: ContextVar[str] = ContextVar("sc_operator", default="system")
 

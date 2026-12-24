@@ -40,8 +40,8 @@ from app.gateway.routers import mcp as mcp_router
 from app.gateway.routers import skills as skills_router
 from app.gateway.routers.mcp import McpConfigUpdateRequest
 from app.gateway.routers.skills import SkillUpdateRequest, update_skill
-from deerflow.config.extensions_config import ExtensionsConfig, SkillStateConfig
-from deerflow.skills import Skill
+from sinopharm.config.extensions_config import ExtensionsConfig, SkillStateConfig
+from sinopharm.skills import Skill
 
 pytestmark = pytest.mark.asyncio
 

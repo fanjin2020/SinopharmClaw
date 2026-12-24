@@ -3,7 +3,7 @@
 Rejects unauthenticated requests to non-public paths with 401. When a
 request passes the cookie check, resolves the JWT payload to a real
 ``User`` object and stamps it into both ``request.state.user`` and the
-``deerflow.runtime.user_context`` contextvar so that repository-layer
+``sinopharm.runtime.user_context`` contextvar so that repository-layer
 owner filtering works automatically via the sentinel pattern.
 
 Fine-grained permission checks remain in authz.py decorators.
@@ -29,7 +29,7 @@ from app.gateway.auth_disabled import (
 from app.gateway.authz import AuthContext, resolve_route_permissions
 from app.gateway.internal_auth import INTERNAL_AUTH_HEADER_NAME, get_internal_user, is_valid_internal_auth_token
 from app.gateway.request_path import get_request_route_path
-from deerflow.runtime.user_context import reset_current_user, set_current_user
+from sinopharm.runtime.user_context import reset_current_user, set_current_user
 
 logger = logging.getLogger(__name__)
 
@@ -79,7 +79,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
        signed user does not exist / is stale
 
     On success, stamps ``request.state.user`` and the
-    ``deerflow.runtime.user_context`` contextvar so that repository-layer
+    ``sinopharm.runtime.user_context`` contextvar so that repository-layer
     owner filters work downstream without every route needing a
     ``@require_auth`` decorator. Routes that need per-resource
     authorization (e.g. "user A cannot read user B's thread by guessing
@@ -203,7 +203,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
             # 它们是从上面的自有用户处被解析出新鲜的。
             permissions = [permission for permission in permissions if permission in pat_scopes]
         request.state.auth = AuthContext(user=user, permissions=permissions)
-        from deerflow.persistence.organization.administration import login_origin
+        from sinopharm.persistence.organization.administration import login_origin
 
         origin_token = login_origin.set(getattr(request.state, "login_origin", None) if auth_source == AUTH_SOURCE_SESSION else None)
         token = set_current_user(user)

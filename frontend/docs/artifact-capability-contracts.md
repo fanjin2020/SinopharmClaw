@@ -44,7 +44,7 @@ mutation permissions, and cache ownership remain in the existing hooks. Skill di
 metadata; runtime names and full descriptions remain unchanged. Public, custom,
 integration, and legacy sources must stay distinct. Community currently offers
 archive import, not a remote marketplace. Screenshot E2E fixtures are demo data.
-`backend/packages/harness/deerflow/capabilities/builtin.json` owns localized
+`backend/packages/harness/sinopharm/capabilities/builtin.json` owns localized
 catalog manifests. Refresh the generated demo snapshot with `pnpm catalog:sync`
 after changing the catalog; unit tests enforce equality with the source. Demo
 business projections derive provider IDs from the catalog adapter metadata. The

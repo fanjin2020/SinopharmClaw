@@ -63,7 +63,7 @@ Fixes #
 
 ## AI assistance
 
-<!-- DeerFlow 是一个 AI 项目——这里的大多数PR
+<!-- Sinopharm 是一个 AI 项目——这里的大多数PR
      使用 AI 编码工具，这是受欢迎的。 解开它只会帮助审查人
      员校正读取diff的多近。请填入全部三个。不要删除该节。 -->
 

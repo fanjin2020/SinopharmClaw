@@ -8,10 +8,10 @@ import sqlalchemy as sa
 from fastapi import HTTPException
 
 from app.gateway.organization import result_scope
-from deerflow.config.agents_config import ASSIGNED_AGENT_PREFIX
-from deerflow.persistence.agents.model import AgentRow
-from deerflow.persistence.studio import bindings
-from deerflow.tools.skill_plan import STUDIO_CHAT_CELL_LIMIT, render_studio_report
+from sinopharm.config.agents_config import ASSIGNED_AGENT_PREFIX
+from sinopharm.persistence.agents.model import AgentRow
+from sinopharm.persistence.studio import bindings
+from sinopharm.tools.skill_plan import STUDIO_CHAT_CELL_LIMIT, render_studio_report
 
 from . import assets, delivery, release
 from .access import deny, log, session
@@ -25,7 +25,7 @@ async def catalog(db, uid, apps, *, automatic=False):
         return []
     stmt = sa.select(bindings).where(bindings.c.app_id.in_(apps), bindings.c.enabled.is_(True))
     if automatic:
-        from deerflow.persistence.studio import reviews
+        from sinopharm.persistence.studio import reviews
 
         stmt = stmt.join(reviews, reviews.c.id == bindings.c.review_id).where(reviews.c.automatic.is_(True))
     items = []
@@ -44,7 +44,7 @@ async def catalog(db, uid, apps, *, automatic=False):
 
 async def manual(request, text, lock):
     from app.gateway.dispatching.engine import Choice
-    from deerflow.persistence.applications import member_apps
+    from sinopharm.persistence.applications import member_apps
 
     uid = str(request.state.user.id)
     skill = text.split()[0][1:]
@@ -146,13 +146,13 @@ class StudioRun:
 
                 try:
                     if data.get("export_allowed") is True and (report := render_studio_report(answer, [s.step_id for s in self.plan.steps])):
-                        from deerflow.tools.hr_routing import visible_text
+                        from sinopharm.tools.hr_routing import visible_text
 
                         await result_scope.record_studio_export(run_id, self.uid, self.stamp, visible_text(report), answer["charts"])
                         answer["export_allowed"] = True
                         self.receipt = json.dumps(answer, ensure_ascii=False)
                     await remember(self)
-                    from deerflow.persistence.intelligence_router import traces
+                    from sinopharm.persistence.intelligence_router import traces
 
                     async with session().begin() as db:
                         where = sa.and_(traces.c.id == run_id, traces.c.user_id == self.uid)
@@ -173,7 +173,7 @@ class StudioRun:
 
 
 async def prepare(choice, uid, thread, message):
-    from deerflow.utils.messages import get_original_user_content_text
+    from sinopharm.utils.messages import get_original_user_content_text
 
     key = choice.skill.removeprefix("studio-")
     auto = choice.operation != "manual"

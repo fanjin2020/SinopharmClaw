@@ -15,11 +15,11 @@ from app.gateway.organization.importing import OrganizationImport, OrganizationI
 from app.gateway.organization.maintenance import OrganizationChangeError, delete_record, save_record
 from app.gateway.routers.auth import require_session_source
 from app.gateway.sensitive_input import SensitiveInputRoute
-from deerflow.persistence.engine import get_session_factory
-from deerflow.persistence.organization.catalog import OrganizationCatalogRepository, SourceValue
-from deerflow.persistence.organization.fields import SOURCE_FIELDS, SourceField
-from deerflow.persistence.organization.model import OrganizationKind
-from deerflow.persistence.organization.sql import OrganizationRepository
+from sinopharm.persistence.engine import get_session_factory
+from sinopharm.persistence.organization.catalog import OrganizationCatalogRepository, SourceValue
+from sinopharm.persistence.organization.fields import SOURCE_FIELDS, SourceField
+from sinopharm.persistence.organization.model import OrganizationKind
+from sinopharm.persistence.organization.sql import OrganizationRepository
 
 
 class OrganizationRoute(SensitiveInputRoute):

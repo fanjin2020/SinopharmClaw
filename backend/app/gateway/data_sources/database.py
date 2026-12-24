@@ -18,11 +18,11 @@ from sqlalchemy.pool import NullPool
 from starlette.concurrency import run_in_threadpool
 
 from app.data_targets import normalize_host
-from deerflow.config.credentials_key import CredentialsDecryptError, CredentialsKeyError, get_credentials_cipher
-from deerflow.persistence.engine import get_session_factory
-from deerflow.persistence.organization.database_sources import hr_database_sources, hr_system_database_sources
-from deerflow.persistence.organization.model import OrganizationUnitRow
-from deerflow.persistence.organization.personnel import personnel_records
+from sinopharm.config.credentials_key import CredentialsDecryptError, CredentialsKeyError, get_credentials_cipher
+from sinopharm.persistence.engine import get_session_factory
+from sinopharm.persistence.organization.database_sources import hr_database_sources, hr_system_database_sources
+from sinopharm.persistence.organization.model import OrganizationUnitRow
+from sinopharm.persistence.organization.personnel import personnel_records
 
 SYSTEM_HR_SOURCE_ID = "system-hr"
 ORGANIZATION_UNITS = OrganizationUnitRow.__table__

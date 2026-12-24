@@ -19,13 +19,13 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from app.gateway.routers.scheduled_tasks import ScheduledTaskCreateRequest, resolve_scheduled_task_assistant_id
 from app.gateway.run_models import RunCreateRequest
 from app.gateway.scheduled_task_validation import validate_scheduled_task_create
-from deerflow.config.scheduler_config import SchedulerConfig
-from deerflow.persistence.run.model import RunRow
-from deerflow.persistence.scheduled_task_runs.model import ScheduledTaskRunRow
-from deerflow.persistence.scheduled_tasks import ScheduledTaskRepository
-from deerflow.persistence.scheduled_tasks.model import TERMINAL_RUN_STATUSES, ScheduledTaskRow
-from deerflow.persistence.thread_meta.sql import ThreadMetaRepository
-from deerflow.runtime.user_context import DEFAULT_USER_ID
+from sinopharm.config.scheduler_config import SchedulerConfig
+from sinopharm.persistence.run.model import RunRow
+from sinopharm.persistence.scheduled_task_runs.model import ScheduledTaskRunRow
+from sinopharm.persistence.scheduled_tasks import ScheduledTaskRepository
+from sinopharm.persistence.scheduled_tasks.model import TERMINAL_RUN_STATUSES, ScheduledTaskRow
+from sinopharm.persistence.thread_meta.sql import ThreadMetaRepository
+from sinopharm.runtime.user_context import DEFAULT_USER_ID
 
 from .protocol import (
     ROOT,

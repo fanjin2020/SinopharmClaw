@@ -100,7 +100,7 @@ def test_clean_refuses_while_the_gateway_container_runs(tmp_path: Path, names: s
 
 @pytest.mark.parametrize(
     "docker",
-    [None, "exit 1", "printf 'deer-flow-gateway-old\\nmy-deer-flow-gateway\\ndeer-flow-sandbox-1\\n'"],
+    [None, "exit 1", "printf 'deer-flow-gateway-old\\nmy-deer-flow-gateway\\nsinopharm-sandbox-1\\n'"],
     ids=["no-docker", "daemon-down", "other-containers"],
 )
 def test_clean_deletes_runtime_data_when_no_gateway_container_runs(tmp_path: Path, docker: str | None) -> None:

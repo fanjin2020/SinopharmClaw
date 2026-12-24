@@ -30,12 +30,12 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from app.gateway.authz import AuthContext, Permissions, SandboxRequestLease
 from app.gateway.deps import get_config
 from app.gateway.routers import project_documents, project_thread_files, projects, uploads
-from deerflow.config.paths import get_paths
-from deerflow.persistence.engine import close_engine, get_session_factory, init_engine
-from deerflow.persistence.projects import ProjectDocumentRepository, ProjectRepository
-from deerflow.persistence.thread_meta import ThreadMetaRepository
-from deerflow.projects.documents import original_file_path
-from deerflow.runtime.user_context import reset_current_user, set_current_user
+from sinopharm.config.paths import get_paths
+from sinopharm.persistence.engine import close_engine, get_session_factory, init_engine
+from sinopharm.persistence.projects import ProjectDocumentRepository, ProjectRepository
+from sinopharm.persistence.thread_meta import ThreadMetaRepository
+from sinopharm.projects.documents import original_file_path
+from sinopharm.runtime.user_context import reset_current_user, set_current_user
 
 _STUB_PERMISSIONS: list[str] = [
     Permissions.PROJECTS_READ,
@@ -91,7 +91,7 @@ def _as_user(user_id: str) -> dict[str, str]:
 
 @pytest.fixture(autouse=True)
 def _isolate(tmp_path, monkeypatch):
-    import deerflow.config.paths as paths_mod
+    import sinopharm.config.paths as paths_mod
 
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "home"))
     monkeypatch.setattr(paths_mod, "_paths", None)
@@ -135,7 +135,7 @@ def _delete_thread(app: FastAPI, thread_id: str, *, user_id: str = _USER) -> Non
 
 def _thread_file(thread_id: str, kind: str, name: str, data: bytes, *, user_id: str = _USER) -> Path:
     """Write a file into a thread's uploads/outputs dir; return its path."""
-    from deerflow.config.paths import get_paths
+    from sinopharm.config.paths import get_paths
 
     paths = get_paths()
     directory = paths.sandbox_uploads_dir(thread_id, user_id=user_id) if kind == "upload" else paths.sandbox_outputs_dir(thread_id, user_id=user_id)
@@ -819,7 +819,7 @@ class _SimulatedPurge:
             self.error = exc
 
     async def _purge(self) -> bool:
-        from deerflow.persistence.projects.model import ProjectDocumentRow
+        from sinopharm.persistence.projects.model import ProjectDocumentRow
 
         token = set_current_user(SimpleNamespace(id=self.user_id))
         try:
@@ -1048,7 +1048,7 @@ class TestAttachVsPurgeSerialization:
 
             # 在清理尝试开始时，将附件的下锁副本放
             # 在屏障上。清洗之后，则等待附件的执业。
-            import deerflow.projects.documents as documents_mod
+            import sinopharm.projects.documents as documents_mod
 
             real_copy = documents_mod._copy_original_under_lock
             copy_entered = threading.Event()

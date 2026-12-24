@@ -106,7 +106,7 @@ def test_build_report_merges_top_and_pod_metadata():
     }
 
     report = mod.build_report(
-        namespace="deer-flow",
+        namespace="sinopharm",
         selector="app=deer-flow-sandbox",
         sample="empty",
         top_pods=top_pods,
@@ -129,7 +129,7 @@ def test_build_report_merges_top_and_pod_metadata():
 def test_render_markdown_escapes_process_command_pipes():
     mod = _load_module()
     report = mod.build_report(
-        namespace="deer-flow",
+        namespace="sinopharm",
         selector="app=deer-flow-sandbox",
         sample="pipe-command",
         top_pods=mod.parse_top_pods("sandbox-abc 29m 792Mi\n"),
@@ -149,7 +149,7 @@ def test_render_markdown_escapes_process_command_pipes():
 def test_build_report_counts_unparsed_memory_values():
     mod = _load_module()
     report = mod.build_report(
-        namespace="deer-flow",
+        namespace="sinopharm",
         selector="app=deer-flow-sandbox",
         sample="partial",
         top_pods=mod.parse_top_pods("sandbox-abc 29m 792Mi\nsandbox-def bad unknown\n"),
@@ -166,7 +166,7 @@ def test_build_report_counts_unparsed_memory_values():
 def test_build_report_includes_process_sample_errors():
     mod = _load_module()
     report = mod.build_report(
-        namespace="deer-flow",
+        namespace="sinopharm",
         selector="app=deer-flow-sandbox",
         sample="partial",
         top_pods=mod.parse_top_pods("sandbox-abc 29m 792Mi\n"),
@@ -194,7 +194,7 @@ def test_collect_process_samples_records_errors_and_continues(monkeypatch):
 
     result = mod.collect_process_samples(
         pods,
-        namespace="deer-flow",
+        namespace="sinopharm",
         kubectl="kubectl",
         limit=5,
     )
@@ -219,7 +219,7 @@ def test_collect_process_samples_records_timeout_and_continues(monkeypatch):
 
     result = mod.collect_process_samples(
         pods,
-        namespace="deer-flow",
+        namespace="sinopharm",
         kubectl="kubectl",
         limit=5,
         kubectl_timeout=7,
@@ -232,7 +232,7 @@ def test_collect_process_samples_records_timeout_and_continues(monkeypatch):
 def test_render_markdown_includes_sample_and_notes():
     mod = _load_module()
     report = mod.build_report(
-        namespace="deer-flow",
+        namespace="sinopharm",
         selector="app=deer-flow-sandbox",
         sample="after-python",
         top_pods=mod.parse_top_pods("sandbox-abc 29m 792Mi\n"),
@@ -253,7 +253,7 @@ def test_collect_rejects_invalid_kubectl_timeout():
 
     try:
         mod.collect(
-            namespace="deer-flow",
+            namespace="sinopharm",
             selector="app=deer-flow-sandbox",
             sample="empty",
             kubectl="kubectl",

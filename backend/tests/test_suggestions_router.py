@@ -5,13 +5,13 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from app.gateway.routers import suggestions
-from deerflow.trace_context import request_trace_context
-from deerflow.utils import oneshot_llm
+from sinopharm.trace_context import request_trace_context
+from sinopharm.utils import oneshot_llm
 
 
 @pytest.fixture(autouse=True)
 def _clear_langfuse_env(monkeypatch):
-    from deerflow.config.tracing_config import reset_tracing_config
+    from sinopharm.config.tracing_config import reset_tracing_config
 
     for name in ("LANGFUSE_TRACING", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_BASE_URL", "DEER_FLOW_ENV", "ENVIRONMENT"):
         monkeypatch.delenv(name, raising=False)
@@ -154,11 +154,11 @@ def test_generate_suggestions_respects_configured_max(monkeypatch):
     assert result.suggestions == ["Q1", "Q2"]
 
 
-def test_generate_suggestions_injects_deerflow_trace_metadata_when_langfuse_enabled(monkeypatch):
+def test_generate_suggestions_injects_sinopharm_trace_metadata_when_langfuse_enabled(monkeypatch):
     monkeypatch.setenv("LANGFUSE_TRACING", "true")
     monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-test")
     monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-test")
-    from deerflow.config.tracing_config import reset_tracing_config
+    from sinopharm.config.tracing_config import reset_tracing_config
 
     reset_tracing_config()
     req = suggestions.SuggestionsRequest(

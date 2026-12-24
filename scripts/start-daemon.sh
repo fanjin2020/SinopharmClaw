@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# start-daemon.sh — 启动 DeerFlow 守护进程( 背面) 模式
+# start-daemon.sh — 启动 Sinopharm 守护进程( 背面) 模式
 #
 # Thin wrapper around serve.sh --prod --daemon.
 # 用于后向相容性。

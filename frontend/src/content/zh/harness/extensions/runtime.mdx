@@ -62,10 +62,10 @@ ExtensionLoadError: required extension acme_audit:install failed to install
 拒绝信息会给出应安装的范围：
 
 ```text
-Extension acme_audit:install: extension requires extension-api 0.2.2, host provides 0.2.1. Install a matching version: pip install 'deerflow-extension-api>=0.2.2,<0.3'
+Extension acme_audit:install: extension requires extension-api 0.2.2, host provides 0.2.1. Install a matching version: pip install 'sinopharm-extension-api>=0.2.2,<0.3'
 ```
 
-这个标记是为 `--no-deps` 安装和 editable checkout 准备的安全网。包里对 `deerflow-extension-api` 声明的依赖范围才是主要的兼容性机制。
+这个标记是为 `--no-deps` 安装和 editable checkout 准备的安全网。包里对 `sinopharm-extension-api` 声明的依赖范围才是主要的兼容性机制。
 
 ### 表前缀
 
@@ -84,7 +84,7 @@ plugins:
 
 `LoadedExtensions` 是不可变的。每次 Lead 运行在开始时解析它一次，并把同一个对象用于任务存储、生命周期通知和 Agent 构建。运行还会把快照发布到运行时上下文，`task` 工具再读回来，所以它委派的每个子 Agent 都用与 Lead Agent 相同的扩展版本构建。调用方在这个宿主内部键下提供的值永远不会被信任。
 
-不发布快照的调用方，例如嵌入式 `DeerFlowClient` 或独立的 LangGraph Server，会回退到进程级集合。
+不发布快照的调用方，例如嵌入式 `SinopharmClient` 或独立的 LangGraph Server，会回退到进程级集合。
 
 因为只在启动时加载，Gateway 运行期间进程级集合不会变化。按运行绑定对替换该集合的宿主和测试才有意义，它保证一次运行永远不会混用两个版本。
 

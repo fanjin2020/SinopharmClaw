@@ -176,7 +176,7 @@ class WeComChannel(Channel):
         ws_manager = getattr(self._ws_client, "_ws_manager", None)
         send_reply = getattr(ws_manager, "send_reply", None)
         if not callable(send_reply):
-            raise RuntimeError("Installed wecom-aibot-python-sdk does not expose the WebSocket media upload API expected by DeerFlow. Use wecom-aibot-python-sdk==0.1.6 or update the adapter.")
+            raise RuntimeError("Installed wecom-aibot-python-sdk does not expose the WebSocket media upload API expected by Sinopharm. Use wecom-aibot-python-sdk==0.1.6 or update the adapter.")
 
         send_reply_async = cast(Callable[[str, dict[str, Any], str], Awaitable[dict[str, Any]]], send_reply)
         return await send_reply_async(req_id, body, cmd)
@@ -247,7 +247,7 @@ class WeComChannel(Channel):
         if inspect.iscoroutinefunction(async_disconnect) and callable(stop_heartbeat) and callable(clear_pending_messages):
             # wecom-aibot-python-sdk 1.0.2 使
             # 断开()同步并丢弃为_async_disconnect()所
-            # 创建的任务。在这里进行同步记账，这样 DeerFlow 就可
+            # 创建的任务。在这里进行同步记账，这样 Sinopharm 就可
             # 以拥有并等待实际 SDK 的关闭操作，而无需排出重复的运行。
             try:
                 if hasattr(ws_client, "_started"):

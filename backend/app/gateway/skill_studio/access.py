@@ -5,9 +5,9 @@ from fastapi import HTTPException
 
 from app.gateway.applications import runtime
 from app.gateway.data_sources import database
-from deerflow.persistence.organization.business import business_roles
-from deerflow.persistence.organization.role_scope import role_apps
-from deerflow.persistence.studio import events, permissions
+from sinopharm.persistence.organization.business import business_roles
+from sinopharm.persistence.organization.role_scope import role_apps
+from sinopharm.persistence.studio import events, permissions
 
 session = database.require_session_factory
 

@@ -30,7 +30,7 @@ CONFIG="$(cd "$REPO_ROOT/backend" && REPO_ROOT_WIN_PATH="$REPO_ROOT_WIN" uv run 
 import os
 import sys
 
-from deerflow.env import load_selected_env_file
+from sinopharm.env import load_selected_env_file
 
 # Honor an explicit DEER_FLOW_ENV_FILE selection first: values loaded here
 # keep precedence over anything app_config's import-time load discovers,
@@ -44,7 +44,7 @@ if not load_selected_env_file():
 
     load_dotenv(os.path.join(os.environ['REPO_ROOT_WIN_PATH'], '.env'))
 
-from deerflow.config.app_config import AppConfig
+from sinopharm.config.app_config import AppConfig
 
 os.environ.setdefault('DEER_FLOW_PROJECT_ROOT', os.environ['REPO_ROOT_WIN_PATH'])
 try:
@@ -143,7 +143,7 @@ def migrate_knowledge_provider_settings(data):
                 for tool in tools
                 if isinstance(tool, dict)
                 and tool.get('name') == 'knowledge_search'
-                and tool.get('use') == 'deerflow.community.ragflow.tools:knowledge_search_tool'
+                and tool.get('use') == 'sinopharm.community.ragflow.tools:knowledge_search_tool'
             ),
             None,
         )
@@ -179,12 +179,12 @@ def migrate_knowledge_provider_settings(data):
 
 MIGRATIONS = {
     1: {
-        'description': 'Rename src.* module paths to deerflow.*',
+        'description': 'Rename src.* module paths to sinopharm.*',
         'replacements': [
-            ('src.community.', 'deerflow.community.'),
-            ('src.sandbox.', 'deerflow.sandbox.'),
-            ('src.models.', 'deerflow.models.'),
-            ('src.tools.', 'deerflow.tools.'),
+            ('src.community.', 'sinopharm.community.'),
+            ('src.sandbox.', 'sinopharm.sandbox.'),
+            ('src.models.', 'sinopharm.models.'),
+            ('src.tools.', 'sinopharm.tools.'),
         ],
     },
     46: {

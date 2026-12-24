@@ -11,11 +11,11 @@ import asyncio
 
 import pytest
 
-from deerflow.runtime.runs.manager import RunRecord, RunStartOutcome
-from deerflow.runtime.runs.schemas import DisconnectMode, RunStatus
-from deerflow.runtime.runs.worker import RunContext, run_agent
-from deerflow.trace_context import (
-    DEERFLOW_TRACE_METADATA_KEY,
+from sinopharm.runtime.runs.manager import RunRecord, RunStartOutcome
+from sinopharm.runtime.runs.schemas import DisconnectMode, RunStatus
+from sinopharm.runtime.runs.worker import RunContext, run_agent
+from sinopharm.trace_context import (
+    SINOPHARM_TRACE_METADATA_KEY,
     request_trace_context,
 )
 
@@ -89,7 +89,7 @@ class _FakeBridge:
 
 @pytest.fixture(autouse=True)
 def _clear_tracing_env(monkeypatch):
-    from deerflow.config.tracing_config import reset_tracing_config
+    from sinopharm.config.tracing_config import reset_tracing_config
 
     for name in ("LANGFUSE_TRACING", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_BASE_URL"):
         monkeypatch.delenv(name, raising=False)
@@ -103,7 +103,7 @@ async def test_run_agent_injects_langfuse_metadata(monkeypatch):
     monkeypatch.setenv("LANGFUSE_TRACING", "true")
     monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-test")
     monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-test")
-    from deerflow.config.tracing_config import reset_tracing_config
+    from sinopharm.config.tracing_config import reset_tracing_config
 
     reset_tracing_config()
 
@@ -141,8 +141,8 @@ async def test_run_agent_injects_langfuse_metadata(monkeypatch):
     user_id = metadata.get("langfuse_user_id")
     assert user_id == "test-user-autouse", f"expected test-user-autouse, got {user_id}"
     assert metadata.get("langfuse_trace_name") == "lead-agent"
-    assert metadata.get(DEERFLOW_TRACE_METADATA_KEY) == "gateway-trace-1"
-    assert fake_agent.captured_config.get("context", {}).get(DEERFLOW_TRACE_METADATA_KEY) == "gateway-trace-1"
+    assert metadata.get(SINOPHARM_TRACE_METADATA_KEY) == "gateway-trace-1"
+    assert fake_agent.captured_config.get("context", {}).get(SINOPHARM_TRACE_METADATA_KEY) == "gateway-trace-1"
     tags = metadata.get("langfuse_tags") or []
     assert "model:gpt-4o" in tags
 
@@ -152,21 +152,21 @@ async def test_run_agent_injects_langfuse_metadata(monkeypatch):
 async def test_run_agent_tags_the_effective_model(monkeypatch, requested_model):
     from langchain_core.callbacks import BaseCallbackHandler
 
-    from deerflow.agents.lead_agent import agent as lead_agent_module
-    from deerflow.config.app_config import AppConfig
-    from deerflow.config.model_config import ModelConfig
-    from deerflow.config.sandbox_config import SandboxConfig
+    from sinopharm.agents.lead_agent import agent as lead_agent_module
+    from sinopharm.config.app_config import AppConfig
+    from sinopharm.config.model_config import ModelConfig
+    from sinopharm.config.sandbox_config import SandboxConfig
 
     monkeypatch.setenv("LANGFUSE_TRACING", "true")
     monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-test")
     monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-test")
-    from deerflow.config.tracing_config import reset_tracing_config
+    from sinopharm.config.tracing_config import reset_tracing_config
 
     reset_tracing_config()
     fake_agent = _FakeAgent()
     app_config = AppConfig(
         models=[ModelConfig(name="actual-model", model="actual-model", use="langchain_openai:ChatOpenAI")],
-        sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+        sandbox=SandboxConfig(use="sinopharm.sandbox.local:LocalSandboxProvider"),
     )
     selected_models = []
     callback = BaseCallbackHandler()
@@ -228,15 +228,15 @@ class _ModelNameRecordingRunManager(_FakeRunManager):
 )
 async def test_run_agent_persists_the_effective_model(monkeypatch, requested_model, expected_updates):
     """The run record stores the model that ran, including when none was requested (#3109)."""
-    from deerflow.agents.lead_agent import agent as lead_agent_module
-    from deerflow.config.app_config import AppConfig
-    from deerflow.config.model_config import ModelConfig
-    from deerflow.config.sandbox_config import SandboxConfig
+    from sinopharm.agents.lead_agent import agent as lead_agent_module
+    from sinopharm.config.app_config import AppConfig
+    from sinopharm.config.model_config import ModelConfig
+    from sinopharm.config.sandbox_config import SandboxConfig
 
     fake_agent = _FakeAgent()
     app_config = AppConfig(
         models=[ModelConfig(name="actual-model", model="actual-model", use="langchain_openai:ChatOpenAI")],
-        sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"),
+        sandbox=SandboxConfig(use="sinopharm.sandbox.local:LocalSandboxProvider"),
     )
     monkeypatch.setattr(lead_agent_module, "create_chat_model", lambda **kwargs: object())
     monkeypatch.setattr(lead_agent_module, "create_agent", lambda **kwargs: fake_agent)
@@ -282,7 +282,7 @@ async def test_run_agent_uses_context_user_id_over_contextvar(monkeypatch):
     monkeypatch.setenv("LANGFUSE_TRACING", "true")
     monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-test")
     monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-test")
-    from deerflow.config.tracing_config import reset_tracing_config
+    from sinopharm.config.tracing_config import reset_tracing_config
 
     reset_tracing_config()
 
@@ -337,9 +337,9 @@ async def test_run_agent_falls_back_to_default_user_when_unset(monkeypatch):
     monkeypatch.setenv("LANGFUSE_TRACING", "true")
     monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-test")
     monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-test")
-    from deerflow.config.tracing_config import reset_tracing_config
-    from deerflow.runtime import user_context as user_context_module
-    from deerflow.runtime.user_context import DEFAULT_USER_ID
+    from sinopharm.config.tracing_config import reset_tracing_config
+    from sinopharm.runtime import user_context as user_context_module
+    from sinopharm.runtime.user_context import DEFAULT_USER_ID
 
     reset_tracing_config()
     monkeypatch.setattr(user_context_module, "get_effective_user_id", lambda: DEFAULT_USER_ID)
@@ -379,7 +379,7 @@ async def test_run_agent_preserves_caller_metadata_overrides(monkeypatch):
     monkeypatch.setenv("LANGFUSE_TRACING", "true")
     monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-test")
     monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-test")
-    from deerflow.config.tracing_config import reset_tracing_config
+    from sinopharm.config.tracing_config import reset_tracing_config
 
     reset_tracing_config()
 
@@ -408,7 +408,7 @@ async def test_run_agent_preserves_caller_metadata_overrides(monkeypatch):
         config={
             "configurable": {"thread_id": "thread-default"},
             "metadata": {
-                DEERFLOW_TRACE_METADATA_KEY: "explicit-deerflow-trace",
+                SINOPHARM_TRACE_METADATA_KEY: "explicit-sinopharm-trace",
                 "langfuse_session_id": "custom-session-id",
                 "langfuse_user_id": "explicit-user",
             },
@@ -420,8 +420,8 @@ async def test_run_agent_preserves_caller_metadata_overrides(monkeypatch):
     assert metadata["langfuse_session_id"] == "custom-session-id"
     assert metadata["langfuse_user_id"] == "explicit-user"
     # ... 除了 deerflow_trace_id, 服务器会发出。 向这里的调用方致敬， 会使持续运行点在一个ID 上， ID 既不匹配响应头， 也不匹配同一请求的日志行。
-    assert metadata[DEERFLOW_TRACE_METADATA_KEY] != "explicit-deerflow-trace"
-    assert metadata[DEERFLOW_TRACE_METADATA_KEY] == fake_agent.captured_config["context"][DEERFLOW_TRACE_METADATA_KEY]
+    assert metadata[SINOPHARM_TRACE_METADATA_KEY] != "explicit-sinopharm-trace"
+    assert metadata[SINOPHARM_TRACE_METADATA_KEY] == fake_agent.captured_config["context"][SINOPHARM_TRACE_METADATA_KEY]
     # 后台任务仍然填写着调用者没有设置的密钥。
     assert metadata["langfuse_trace_name"] == "lead-agent"
 
@@ -434,7 +434,7 @@ async def test_run_agent_overwrites_caller_supplied_trace_id(monkeypatch):
     monkeypatch.setenv("LANGFUSE_TRACING", "true")
     monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-test")
     monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-test")
-    from deerflow.config.tracing_config import reset_tracing_config
+    from sinopharm.config.tracing_config import reset_tracing_config
 
     reset_tracing_config()
 
@@ -464,14 +464,14 @@ async def test_run_agent_overwrites_caller_supplied_trace_id(monkeypatch):
             config={
                 "configurable": {"thread_id": "thread-header"},
                 "metadata": {
-                    DEERFLOW_TRACE_METADATA_KEY: "metadata-trace-ignored",
+                    SINOPHARM_TRACE_METADATA_KEY: "metadata-trace-ignored",
                 },
             },
         )
 
     metadata = fake_agent.captured_config.get("metadata") or {}
-    assert metadata[DEERFLOW_TRACE_METADATA_KEY] == "header-trace-1"
-    assert fake_agent.captured_config.get("context", {}).get(DEERFLOW_TRACE_METADATA_KEY) == "header-trace-1"
+    assert metadata[SINOPHARM_TRACE_METADATA_KEY] == "header-trace-1"
+    assert fake_agent.captured_config.get("context", {}).get(SINOPHARM_TRACE_METADATA_KEY) == "header-trace-1"
 
 
 @pytest.mark.asyncio

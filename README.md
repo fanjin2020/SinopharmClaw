@@ -164,8 +164,14 @@ make dev
 | [backend](backend/README.md) | 网关、智能体运行时、数据库、账号与权限 |
 | [frontend](frontend/README.md) | 工作区、登录、设置和对话界面 |
 | [examples](examples/README.md) | 工具、知识库、工作流及其他扩展示例 |
-| [deploy/helm](deploy/helm/deer-flow/README.md) | Kubernetes 部署 |
+| [deploy/helm](deploy/helm/sinopharm/README.md) | Kubernetes 部署 |
 | [backend/docs](backend/docs/README.md) | 认证、配置和后端技术文档 |
+
+## 兼容升级说明
+
+新代码使用 `sinopharm`、`sinopharm_extension_api` 和 `sinopharm` 命令。旧 Python 导入和 `deerflow` 命令保留兼容入口；插件发现组仍为 `deerflow.extensions`。旧分发包依赖与 Python 导入别名不同，升级第三方插件前应在隔离环境中核对依赖。
+
+升级已有实例请保留原有 Compose 项目名、Helm 发布名、卷路径及数据库配置。若新旧数据目录同时存在，请显式设置 `SINOPHARM_HOME` 指向已有数据。备份目录可用 `SC_BACKUP_DIR` 指定；默认优先新目录，新目录不存在时回退到已有旧备份目录。切换前先做备份，回退时使用旧版本和原配置，不要清空卷。
 
 ## 来源和许可
 

@@ -21,17 +21,17 @@ import pytest
 
 # 与测试/ test_subagent_executor.py 相同的是破循环母体模拟对象:
 # 真正的执行器必须在其后方被导入 conftest.py,保存有 sys.modules
-# [" deerflow.subagents.executor ")的一模拟")来收集。
+# [" sinopharm.subagents.executor ")的一模拟")来收集。
 _MOCKED_MODULE_NAMES = [
-    "deerflow.agents",
-    "deerflow.agents.thread_state",
-    "deerflow.agents.middlewares",
-    "deerflow.agents.middlewares.thread_data_middleware",
-    "deerflow.sandbox",
-    "deerflow.sandbox.middleware",
-    "deerflow.sandbox.security",
-    "deerflow.models",
-    "deerflow.skills.storage",
+    "sinopharm.agents",
+    "sinopharm.agents.thread_state",
+    "sinopharm.agents.middlewares",
+    "sinopharm.agents.middlewares.thread_data_middleware",
+    "sinopharm.sandbox",
+    "sinopharm.sandbox.middleware",
+    "sinopharm.sandbox.security",
+    "sinopharm.models",
+    "sinopharm.skills.storage",
 ]
 
 
@@ -39,23 +39,23 @@ def _import_real_executor():
     """Import the real SubagentExecutor at module scope (imports do one-time IO
     that must not run inside a gated test item), then restore sys.modules."""
     original_modules = {name: sys.modules.get(name) for name in _MOCKED_MODULE_NAMES}
-    original_executor = sys.modules.get("deerflow.subagents.executor")
+    original_executor = sys.modules.get("sinopharm.subagents.executor")
     # 预装真叶会使执行器导入到运行时，因此在入门测试中也不会发生 IO 导入。
-    tool_declarations_module = importlib.import_module("deerflow.agents.middlewares.tool_declarations")
-    audit_context_module = importlib.import_module("deerflow.agents.middlewares.audit_context")
+    tool_declarations_module = importlib.import_module("sinopharm.agents.middlewares.tool_declarations")
+    audit_context_module = importlib.import_module("sinopharm.agents.middlewares.audit_context")
 
-    sys.modules.pop("deerflow.subagents.executor", None)
-    subagents_pkg = sys.modules.get("deerflow.subagents")
+    sys.modules.pop("sinopharm.subagents.executor", None)
+    subagents_pkg = sys.modules.get("sinopharm.subagents")
     had_executor_attr = subagents_pkg is not None and hasattr(subagents_pkg, "executor")
     if had_executor_attr:
         delattr(subagents_pkg, "executor")
 
     for name in _MOCKED_MODULE_NAMES:
         sys.modules[name] = MagicMock()
-    sys.modules["deerflow.agents.middlewares.tool_declarations"] = tool_declarations_module
-    sys.modules["deerflow.agents.middlewares.audit_context"] = audit_context_module
+    sys.modules["sinopharm.agents.middlewares.tool_declarations"] = tool_declarations_module
+    sys.modules["sinopharm.agents.middlewares.audit_context"] = audit_context_module
     try:
-        module = importlib.import_module("deerflow.subagents.executor")
+        module = importlib.import_module("sinopharm.subagents.executor")
     finally:
         for name, original in original_modules.items():
             if original is None:
@@ -63,15 +63,15 @@ def _import_real_executor():
             else:
                 sys.modules[name] = original
         if original_executor is not None:
-            sys.modules["deerflow.subagents.executor"] = original_executor
+            sys.modules["sinopharm.subagents.executor"] = original_executor
     return module
 
 
 executor_module = _import_real_executor()
 SubagentExecutor = executor_module.SubagentExecutor
-SubagentConfig = importlib.import_module("deerflow.subagents.config").SubagentConfig
-LayerOneOutcome = importlib.import_module("deerflow.agents.middlewares.tool_declarations").LayerOneOutcome
-tool_declarations = sys.modules["deerflow.agents.middlewares.tool_declarations"]
+SubagentConfig = importlib.import_module("sinopharm.subagents.config").SubagentConfig
+LayerOneOutcome = importlib.import_module("sinopharm.agents.middlewares.tool_declarations").LayerOneOutcome
+tool_declarations = sys.modules["sinopharm.agents.middlewares.tool_declarations"]
 
 pytestmark = pytest.mark.asyncio
 
@@ -92,7 +92,7 @@ def _app_config():
 
 def _blocking_probe_provider(probe_file, observed_threads: list):
     """An AuthorizationProvider whose filter_resources performs real blocking file IO."""
-    from deerflow.authz.provider import AuthzDecision
+    from sinopharm.authz.provider import AuthzDecision
 
     class _Provider:
         name = "blocking-probe"
@@ -126,9 +126,9 @@ def _executor_with_declaration(monkeypatch, declaring):
     monkeypatch.setattr(executor_module, "create_agent", fake_create_agent)
     monkeypatch.setitem(
         sys.modules,
-        "deerflow.agents.middlewares.tool_error_handling_middleware",
+        "sinopharm.agents.middlewares.tool_error_handling_middleware",
         _leaf_module(
-            "deerflow.agents.middlewares.tool_error_handling_middleware",
+            "sinopharm.agents.middlewares.tool_error_handling_middleware",
             build_subagent_runtime_middlewares=fake_build_subagent_runtime_middlewares,
         ),
     )
@@ -197,7 +197,7 @@ async def test_inline_decision_trips_the_gate(tmp_path):
         name = "blocking-probe"
 
         def authorize(self, request):
-            from deerflow.authz.provider import AuthzDecision
+            from sinopharm.authz.provider import AuthzDecision
 
             return AuthzDecision(allow=True)
 

@@ -426,7 +426,7 @@ function isTextPreviewMediaType(contentType: string): boolean {
 
 /**
  * 活性内容媒体类型——后端的镜像
- * ``deerflow.utils.text_detection._is_active_content_mime_type``: any
+ * ``sinopharm.utils.text_detection._is_active_content_mime_type``: any
  * WHATWG XML 型 (+ ``text/html``
  * / ``text/xsl`` )) 能够携带脚本，因此内
  * 容端点总是作为附件使用。 预览决不能将它的沙盒式的iframe

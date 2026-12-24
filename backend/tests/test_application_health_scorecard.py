@@ -9,8 +9,8 @@ import test_intelligence_suite as fixtures
 
 from app.gateway.applications import execute, experiences, health_scorecard, service
 from app.gateway.applications.contracts import Application, Source
-from deerflow.persistence.applications import app_sources, app_users, database_checks
-from deerflow.persistence.intelligence import cases, observations
+from sinopharm.persistence.applications import app_sources, app_users, database_checks
+from sinopharm.persistence.intelligence import cases, observations
 
 hr_data = fixtures.hr_data
 

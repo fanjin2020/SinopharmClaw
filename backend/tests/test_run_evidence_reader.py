@@ -4,11 +4,11 @@ import asyncio
 from types import SimpleNamespace
 
 import pytest
-from deerflow_extension_api import ExtensionPrincipal, InvalidRunEvidenceCursor, require_run_evidence_reader, resolve_run_evidence_reader
+from sinopharm_extension_api import ExtensionPrincipal, InvalidRunEvidenceCursor, require_run_evidence_reader, resolve_run_evidence_reader
 
-from deerflow.extensions.run_evidence import StoreRunEvidenceReader, StoreRunEvidenceReaderFactory
-from deerflow.runtime.events.store.memory import MemoryRunEventStore
-from deerflow.runtime.runs.store.memory import MemoryRunStore
+from sinopharm.extensions.run_evidence import StoreRunEvidenceReader, StoreRunEvidenceReaderFactory
+from sinopharm.runtime.events.store.memory import MemoryRunEventStore
+from sinopharm.runtime.runs.store.memory import MemoryRunStore
 
 
 async def _put_run(store: MemoryRunStore, run_id: str, thread_id: str, *, user_id: str = "user-1") -> None:
@@ -87,14 +87,14 @@ async def test_event_views_detach_nested_payloads_from_store(tmp_path, event_bac
     if event_backend == "memory":
         events = MemoryRunEventStore()
     elif event_backend == "jsonl":
-        from deerflow.runtime.events.store.jsonl import JsonlRunEventStore
+        from sinopharm.runtime.events.store.jsonl import JsonlRunEventStore
 
         events = JsonlRunEventStore(tmp_path / "events")
     else:
         from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-        from deerflow.persistence.base import Base
-        from deerflow.runtime.events.store.db import DbRunEventStore
+        from sinopharm.persistence.base import Base
+        from sinopharm.runtime.events.store.db import DbRunEventStore
 
         engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'events.db'}")
         async with engine.begin() as connection:
@@ -132,10 +132,10 @@ async def test_event_views_detach_nested_payloads_from_store(tmp_path, event_bac
 async def test_db_event_reads_use_reader_scope_not_ambient_user(tmp_path):
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-    from deerflow.persistence.base import Base
-    from deerflow.persistence.run import RunRepository
-    from deerflow.runtime import user_context
-    from deerflow.runtime.events.store.db import DbRunEventStore
+    from sinopharm.persistence.base import Base
+    from sinopharm.persistence.run import RunRepository
+    from sinopharm.runtime import user_context
+    from sinopharm.runtime.events.store.db import DbRunEventStore
 
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'scoped-events.db'}")
     try:
@@ -233,8 +233,8 @@ async def test_memory_progress_updates_do_not_advance_changed_run_cursor():
 
 @pytest.mark.asyncio
 async def test_sql_changed_run_cursor_survives_repository_restart(tmp_path):
-    from deerflow.persistence.engine import close_engine, get_session_factory, init_engine
-    from deerflow.persistence.run import RunRepository
+    from sinopharm.persistence.engine import close_engine, get_session_factory, init_engine
+    from sinopharm.persistence.run import RunRepository
 
     url = f"sqlite+aiosqlite:///{tmp_path / 'evidence.db'}"
     await init_engine("sqlite", url=url, sqlite_dir=str(tmp_path))
@@ -265,8 +265,8 @@ async def test_sql_changed_run_cursor_survives_repository_restart(tmp_path):
 async def test_sql_progress_updates_do_not_advance_changed_run_cursor(tmp_path):
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-    from deerflow.persistence.base import Base
-    from deerflow.persistence.run import RunRepository
+    from sinopharm.persistence.base import Base
+    from sinopharm.persistence.run import RunRepository
 
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'progress.db'}")
     try:
@@ -292,8 +292,8 @@ async def test_sql_atomic_interrupt_allocates_before_run_lock_and_shares_positio
     from sqlalchemy import event
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-    from deerflow.persistence.base import Base
-    from deerflow.persistence.run import RunRepository
+    from sinopharm.persistence.base import Base
+    from sinopharm.persistence.run import RunRepository
 
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'atomic.db'}")
     try:
@@ -335,8 +335,8 @@ async def test_sql_atomic_interrupt_allocates_before_run_lock_and_shares_positio
 async def test_sql_change_positions_are_unique_across_concurrent_threads(tmp_path):
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-    from deerflow.persistence.base import Base
-    from deerflow.persistence.run import RunRepository
+    from sinopharm.persistence.base import Base
+    from sinopharm.persistence.run import RunRepository
 
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'concurrent.db'}")
     try:

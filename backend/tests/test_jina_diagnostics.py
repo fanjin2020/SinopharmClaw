@@ -6,7 +6,7 @@ import logging
 import httpx
 import pytest
 
-from deerflow.community.jina_ai import jina_client as jina
+from sinopharm.community.jina_ai import jina_client as jina
 
 pytestmark = pytest.mark.anyio
 
@@ -181,8 +181,8 @@ async def test_logging_failure(transport, caplog, mode, failure):
 async def test_concurrent_trace_and_formatters(transport, caplog):
     import json
 
-    from deerflow.logging_config import DEFAULT_LOG_FORMAT, TRACE_TEXT_LOG_FORMAT, JsonTraceFormatter, TraceContextFilter, TraceTextFormatter
-    from deerflow.trace_context import request_trace_context
+    from sinopharm.logging_config import DEFAULT_LOG_FORMAT, TRACE_TEXT_LOG_FORMAT, JsonTraceFormatter, TraceContextFilter, TraceTextFormatter
+    from sinopharm.trace_context import request_trace_context
 
     entered = asyncio.Event()
     release = asyncio.Event()
@@ -291,7 +291,7 @@ async def test_cleanup_failure_overrides_pending_summary(monkeypatch, caplog, st
 
 
 async def test_admission_rejection_has_zero_http_attempts(transport, caplog, monkeypatch):
-    from deerflow.community.jina_ai import request_admission
+    from sinopharm.community.jina_ai import request_admission
 
     monkeypatch.setattr(request_admission, "_admission", None)
     entered, release = asyncio.Event(), asyncio.Event()

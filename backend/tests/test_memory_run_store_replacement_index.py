@@ -4,10 +4,10 @@ import pytest
 import pytest_asyncio
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from deerflow.persistence.base import Base
-from deerflow.persistence.run import RunRepository
-from deerflow.runtime.runs.manager import RunManager
-from deerflow.runtime.runs.store.memory import MemoryRunStore
+from sinopharm.persistence.base import Base
+from sinopharm.persistence.run import RunRepository
+from sinopharm.runtime.runs.manager import RunManager
+from sinopharm.runtime.runs.store.memory import MemoryRunStore
 
 USER = "replacement-owner"
 CREATED = "2026-01-01T00:00:00+00:00"

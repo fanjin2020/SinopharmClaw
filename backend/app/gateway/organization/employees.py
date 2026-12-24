@@ -10,8 +10,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.gateway.organization.controls import audit
-from deerflow.persistence.organization.catalog import OrganizationCatalogRepository
-from deerflow.persistence.organization.employees import employee_query, employees
+from sinopharm.persistence.organization.catalog import OrganizationCatalogRepository
+from sinopharm.persistence.organization.employees import employee_query, employees
 
 
 class EmployeeForm(BaseModel):

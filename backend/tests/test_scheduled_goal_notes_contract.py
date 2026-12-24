@@ -15,9 +15,9 @@ from pathlib import Path
 import pytest
 
 from app.scheduler.notification_delivery import render_notification_text
-from deerflow.persistence.scheduled_task_runs import finalization
-from deerflow.runtime.goal import DEFAULT_MAX_GOAL_CONTINUATIONS, DEFAULT_MAX_NO_PROGRESS_CONTINUATIONS, GOAL_BLOCKERS
-from deerflow.runtime.runs import worker
+from sinopharm.persistence.scheduled_task_runs import finalization
+from sinopharm.runtime.goal import DEFAULT_MAX_GOAL_CONTINUATIONS, DEFAULT_MAX_NO_PROGRESS_CONTINUATIONS, GOAL_BLOCKERS
+from sinopharm.runtime.runs import worker
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _CONTRACT = json.loads((_REPO_ROOT / "contracts" / "scheduled_goal_notes_contract.json").read_text(encoding="utf-8"))
@@ -88,7 +88,7 @@ def test_check_failure_codes_match_finalization_and_are_unmet_reasons():
 
 
 def test_host_run_errors_match_the_host_note_constants():
-    from deerflow.scheduler import host_notes
+    from sinopharm.scheduler import host_notes
 
     assert _CONTRACT["host_run_errors"] == {
         "restarted": host_notes.RUN_ERROR_RESTARTED,

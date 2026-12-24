@@ -32,7 +32,7 @@ from app.channels.commands import is_known_channel_command
 from app.channels.connection_identity import attach_connection_identity
 from app.channels.credential_staging import cleanup_stale_credential_staging, credential_staging_prefix
 from app.channels.message_bus import INBOUND_FILE_CLEANUP_KEY, InboundMessage, InboundMessageType, MessageBus, OutboundMessage, ResolvedAttachment, cleanup_inbound_files
-from deerflow.utils.file_io import await_drained
+from sinopharm.utils.file_io import await_drained
 
 logger = logging.getLogger(__name__)
 _monotonic = time.monotonic
@@ -409,7 +409,7 @@ class WechatChannel(Channel):
             chat_id=msg.chat_id,
             context_token=context_token,
             text=text,
-            client_id_prefix="deerflow",
+            client_id_prefix="sinopharm",
             max_retries=_max_retries,
         )
 
@@ -435,7 +435,7 @@ class WechatChannel(Channel):
         if current["id"] != connection["id"]:
             raise RuntimeError("WeChat notification identity is no longer connected")
         self._require_notification_transport()
-        payload = self._text_message_payload(chat_id=target, context_token=token, text=text_markdown, client_id_prefix="deerflow-notification")
+        payload = self._text_message_payload(chat_id=target, context_token=token, text=text_markdown, client_id_prefix="sinopharm-notification")
         try:
             # 发件箱拥有重试。 不要调用聊天回复重试帮助器。
             data = await self._request_json("/ilink/bot/sendmessage", payload, require_object=True)
@@ -896,7 +896,7 @@ class WechatChannel(Channel):
             chat_id=chat_id,
             context_token=context_token,
             text=text,
-            client_id_prefix="deerflow-connect",
+            client_id_prefix="sinopharm-connect",
             max_retries=1,
         )
 

@@ -38,10 +38,10 @@ from app.channels.message_bus import (
 )
 from app.channels.notification_groups import is_feishu_notification_group, notification_group_display_name
 from app.channels.sandbox_files import sync_file_to_thread_sandbox
-from deerflow.config.paths import VIRTUAL_PATH_PREFIX, get_paths
-from deerflow.runtime.user_context import get_effective_user_id
-from deerflow.sandbox.sandbox_provider import get_sandbox_provider
-from deerflow.uploads.manager import (
+from sinopharm.config.paths import VIRTUAL_PATH_PREFIX, get_paths
+from sinopharm.runtime.user_context import get_effective_user_id
+from sinopharm.sandbox.sandbox_provider import get_sandbox_provider
+from sinopharm.uploads.manager import (
     apply_upload_sandbox_permits,
     claim_unique_filename,
     normalize_filename,
@@ -1115,7 +1115,7 @@ class FeishuChannel(Channel):
     # --内 --相 --相 --相 --相 --相。
 
     async def _remember_thread_mapping(self, msg: OutboundMessage, *topic_ids: str | None) -> None:
-        """Map the reply's message, card and topic ids to its DeerFlow thread.
+        """Map the reply's message, card and topic ids to its Sinopharm thread.
 
         Every streamed chunk of a reply carries the same aliases, and each write
         is a full ``store.json`` rewrite or a database upsert, so a non-final

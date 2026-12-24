@@ -11,8 +11,8 @@ pin the actionable error contract and guard the normal text path.
 from pathlib import Path
 from types import SimpleNamespace
 
-from deerflow.sandbox.local.local_sandbox import LocalSandbox, PathMapping
-from deerflow.sandbox.tools import read_file_tool
+from sinopharm.sandbox.local.local_sandbox import LocalSandbox, PathMapping
+from sinopharm.sandbox.tools import read_file_tool
 
 
 def _local_runtime(tmp_path: Path) -> SimpleNamespace:
@@ -34,8 +34,8 @@ def test_read_file_tool_binary_file_returns_actionable_hint(tmp_path, monkeypatc
     # .xlsx是一个拉链容器:头字节 PK \x03\x04加上一个非- UTF
     # -8字节0x82,使得严格 UTF -8解码失败(字段日志中看到的精确字节).
     (tmp_path / "uploads" / "data.xlsx").write_bytes(b"PK\x03\x04\x14\x00\x00\x00\x08\x00\x82\x6a\xb1\x55")
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox("t1"))
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_thread_directories_exist", lambda runtime: None)
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox("t1"))
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_thread_directories_exist", lambda runtime: None)
 
     result = read_file_tool.func(
         runtime=runtime,
@@ -52,8 +52,8 @@ def test_read_file_tool_binary_file_returns_actionable_hint(tmp_path, monkeypatc
 def test_read_file_tool_text_file_unaffected(tmp_path, monkeypatch) -> None:
     runtime = _local_runtime(tmp_path)
     (tmp_path / "uploads" / "notes.txt").write_text("hello 你好\nsecond line", encoding="utf-8", newline="\n")
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox("t1"))
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_thread_directories_exist", lambda runtime: None)
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox("t1"))
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_thread_directories_exist", lambda runtime: None)
 
     result = read_file_tool.func(
         runtime=runtime,
@@ -66,7 +66,7 @@ def test_read_file_tool_text_file_unaffected(tmp_path, monkeypatch) -> None:
 
 
 def test_read_file_tool_keeps_custom_mount_path_provider_owned(tmp_path, monkeypatch) -> None:
-    from deerflow.config.sandbox_config import VolumeMountConfig
+    from sinopharm.config.sandbox_config import VolumeMountConfig
 
     runtime = _local_runtime(tmp_path)
     mounted = tmp_path / "mounted-code"
@@ -77,8 +77,8 @@ def test_read_file_tool_keeps_custom_mount_path_provider_owned(tmp_path, monkeyp
         path_mappings=[PathMapping(container_path="/mnt/code-read", local_path=str(mounted), read_only=True)],
     )
     mount = VolumeMountConfig(host_path=str(mounted), container_path="/mnt/code-read", read_only=True)
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda _runtime: sandbox)
-    monkeypatch.setattr("deerflow.sandbox.tools._get_custom_mounts", lambda: [mount])
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized", lambda _runtime: sandbox)
+    monkeypatch.setattr("sinopharm.sandbox.tools._get_custom_mounts", lambda: [mount])
 
     full = read_file_tool.func(
         runtime=runtime,
@@ -113,8 +113,8 @@ def test_read_file_tool_passes_line_range_into_sandbox(monkeypatch) -> None:
             return "line 1\nline 2"
 
     runtime = SimpleNamespace(state={"sandbox": {"sandbox_id": "aio:test"}}, context={"thread_id": "t1"})
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: RangeAwareSandbox())
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_thread_directories_exist", lambda runtime: None)
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized", lambda runtime: RangeAwareSandbox())
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_thread_directories_exist", lambda runtime: None)
 
     result = read_file_tool.func(
         runtime=runtime,
@@ -141,8 +141,8 @@ def test_read_file_tool_passes_open_ended_ranges_into_sandbox(monkeypatch) -> No
             return "line 1\nline 2"
 
     runtime = SimpleNamespace(state={"sandbox": {"sandbox_id": "aio:test"}}, context={"thread_id": "t1"})
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: RangeAwareSandbox())
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_thread_directories_exist", lambda runtime: None)
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized", lambda runtime: RangeAwareSandbox())
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_thread_directories_exist", lambda runtime: None)
 
     start_only = read_file_tool.func(
         runtime=runtime,
@@ -163,10 +163,10 @@ def test_read_file_tool_passes_open_ended_ranges_into_sandbox(monkeypatch) -> No
 
 
 def test_read_file_tool_validates_range_order(monkeypatch) -> None:
-    from deerflow.sandbox.read_file_contract import READ_FILE_EMPTY_RANGE
+    from sinopharm.sandbox.read_file_contract import READ_FILE_EMPTY_RANGE
 
     runtime = SimpleNamespace(state={"sandbox": {"sandbox_id": "aio:test"}}, context={"thread_id": "t1"})
-    monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: object())
+    monkeypatch.setattr("sinopharm.sandbox.tools.ensure_sandbox_initialized", lambda runtime: object())
 
     result = read_file_tool.func(
         runtime=runtime,

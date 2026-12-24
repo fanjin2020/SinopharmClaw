@@ -1,4 +1,4 @@
-"""DeerFlow Sandbox Provisioner Service.
+"""Sinopharm Sandbox Provisioner Service.
 
 Dynamically creates and manages per-sandbox Pods in Kubernetes.
 Each ``sandbox_id`` gets its own Pod + Service.  The backend accesses sandboxes
@@ -73,7 +73,7 @@ LARK_CLI_RUNTIME_VOLUME_NAME = "lark-cli-runtime"
 # 已经设定。
 LARK_CLI_BROKER_IMAGE = os.environ.get("LARK_CLI_BROKER_IMAGE", "")
 # 网关收到带有此标记的 409 或 503 响应时，应刷新已缓存的代理能力信息。
-# deerflow.integrations.lark_cli.PROVISIONER_CAPABILITY_REFRESH_HEADER.
+# sinopharm.integrations.lark_cli.PROVISIONER_CAPABILITY_REFRESH_HEADER.
 CAPABILITY_REFRESH_HEADER = "X-DeerFlow-Capability-Refresh"
 # 标识飞书代理（lark-broker）能力变更的响应头取值，需与网关侧常量保持同步。
 # 对应网关常量 PROVISIONER_CAPABILITY_REFRESH_LARK_BROKER。
@@ -92,7 +92,7 @@ LARK_BROKER_LOCKS_VOLUME_NAME = "lark-cli-locks"
 LARK_BROKER_DATA_VOLUME_NAME = "lark-cli-data"
 LARK_BROKER_URL = "http://127.0.0.1:8788"
 THREADS_HOST_PATH = os.environ.get("THREADS_HOST_PATH", "/.deer-flow/threads")
-DEER_FLOW_HOST_BASE_DIR = os.environ.get("DEER_FLOW_HOST_BASE_DIR", "/.deer-flow")
+SINOPHARM_HOST_BASE_DIR = os.environ.get("DEER_FLOW_HOST_BASE_DIR", "/.deer-flow")
 SKILLS_PVC_NAME = os.environ.get("SKILLS_PVC_NAME", "")
 USERDATA_PVC_NAME = os.environ.get("USERDATA_PVC_NAME", "")
 USERDATA_VOLUME_NAME = "user-data"
@@ -160,8 +160,8 @@ def join_host_path(base: str, *parts: str) -> str:
 
 def _host_base_dir_for_extra_mounts() -> str:
     """返回用于校验附加挂载路径的状态目录。"""
-    if DEER_FLOW_HOST_BASE_DIR:
-        return _host_paths(DEER_FLOW_HOST_BASE_DIR).normpath(DEER_FLOW_HOST_BASE_DIR)
+    if SINOPHARM_HOST_BASE_DIR:
+        return _host_paths(SINOPHARM_HOST_BASE_DIR).normpath(SINOPHARM_HOST_BASE_DIR)
 
     paths = _host_paths(THREADS_HOST_PATH)
     normalized_threads = paths.normpath(THREADS_HOST_PATH)
@@ -248,7 +248,7 @@ def _validated_extra_mounts(
         if not paths.isabs(host_path):
             raise HTTPException(status_code=400, detail=f"Extra mount host path must be absolute: {mount.host_path}")
         if not _is_path_under_base(host_path, host_base_dir):
-            raise HTTPException(status_code=400, detail=f"Extra mount host path is outside DeerFlow state: {mount.host_path}")
+            raise HTTPException(status_code=400, detail=f"Extra mount host path is outside Sinopharm state: {mount.host_path}")
 
         container_path = _normalize_extra_mount_container_path(
             mount.container_path,
@@ -362,7 +362,7 @@ def _lark_broker_credential_mounts(
 def _extra_mount_pvc_sub_path(host_path: str) -> str:
     host_base_dir = _host_base_dir_for_extra_mounts()
     if not _is_path_under_base(host_path, host_base_dir):
-        raise HTTPException(status_code=400, detail=f"Extra mount host path is outside DeerFlow state: {host_path}")
+        raise HTTPException(status_code=400, detail=f"Extra mount host path is outside Sinopharm state: {host_path}")
 
     paths = _host_paths(host_base_dir)
     rel_path = paths.relpath(paths.normpath(host_path), host_base_dir)
@@ -440,7 +440,7 @@ def _ensure_namespace() -> None:
                 metadata=k8s_client.V1ObjectMeta(
                     name=K8S_NAMESPACE,
                     labels={
-                        "app.kubernetes.io/name": "deer-flow",
+                        "app.kubernetes.io/name": "sinopharm",
                         "app.kubernetes.io/component": "sandbox",
                     },
                 )
@@ -472,7 +472,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="DeerFlow Sandbox Provisioner", lifespan=lifespan)
+app = FastAPI(title="Sinopharm Sandbox Provisioner", lifespan=lifespan)
 
 
 @app.middleware("http")
@@ -656,7 +656,7 @@ def _build_volumes(
         )
     elif not SKILLS_PVC_NAME:
         # hostPath 模式: 三相布局
-        public_path = join_host_path(DEER_FLOW_HOST_BASE_DIR, "skills_view", "public")
+        public_path = join_host_path(SINOPHARM_HOST_BASE_DIR, "skills_view", "public")
         if posixpath.join(skills_root, "public") not in skill_overrides:
             volumes.append(
                 k8s_client.V1Volume(
@@ -669,7 +669,7 @@ def _build_volumes(
             )
 
         user_custom_path = join_host_path(
-            DEER_FLOW_HOST_BASE_DIR,
+            SINOPHARM_HOST_BASE_DIR,
             "users",
             user_id,
             "skills_view",
@@ -687,7 +687,7 @@ def _build_volumes(
             )
 
         legacy_path = join_host_path(
-            DEER_FLOW_HOST_BASE_DIR, "users", user_id, "skills_view", "legacy"
+            SINOPHARM_HOST_BASE_DIR, "users", user_id, "skills_view", "legacy"
         )
         if posixpath.join(skills_root, "legacy") not in skill_overrides:
             volumes.append(
@@ -1012,7 +1012,7 @@ def _build_pod(
             labels={
                 "app": "deer-flow-sandbox",
                 "sandbox-id": sandbox_id,
-                "app.kubernetes.io/name": "deer-flow",
+                "app.kubernetes.io/name": "sinopharm",
                 "app.kubernetes.io/component": "sandbox",
             },
         ),
@@ -1104,7 +1104,7 @@ def _build_service(sandbox_id: str) -> k8s_client.V1Service:
             labels={
                 "app": "deer-flow-sandbox",
                 "sandbox-id": sandbox_id,
-                "app.kubernetes.io/name": "deer-flow",
+                "app.kubernetes.io/name": "sinopharm",
                 "app.kubernetes.io/component": "sandbox",
             },
         ),

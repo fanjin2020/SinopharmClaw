@@ -16,8 +16,8 @@ from fastapi.testclient import TestClient
 from app.channels.runtime_config_store import ChannelRuntimeConfigStore, merge_runtime_channel_configs
 from app.gateway.auth.models import User
 from app.gateway.routers import channel_connections
-from deerflow.config.app_config import AppConfig, reset_app_config, set_app_config
-from deerflow.config.channel_connections_config import ChannelConnectionsConfig
+from sinopharm.config.app_config import AppConfig, reset_app_config, set_app_config
+from sinopharm.config.channel_connections_config import ChannelConnectionsConfig
 
 
 @pytest.fixture(autouse=True)
@@ -27,7 +27,7 @@ def _stub_app_config(monkeypatch):
     monkeypatch.delenv("GATEWAY_WORKERS", raising=False)
     monkeypatch.delenv("WEB_CONCURRENCY", raising=False)
     monkeypatch.delenv("DEER_FLOW_MULTI_INSTANCE", raising=False)
-    set_app_config(AppConfig.model_validate({"sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"}}))
+    set_app_config(AppConfig.model_validate({"sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"}}))
     yield
     reset_app_config()
 
@@ -51,8 +51,8 @@ def _non_admin_user() -> User:
 
 
 async def _make_repo(tmp_path):
-    from deerflow.persistence.channel_connections import ChannelConnectionRepository
-    from deerflow.persistence.engine import get_session_factory, init_engine
+    from sinopharm.persistence.channel_connections import ChannelConnectionRepository
+    from sinopharm.persistence.engine import get_session_factory, init_engine
 
     await init_engine("sqlite", url=f"sqlite+aiosqlite:///{tmp_path / 'router.db'}", sqlite_dir=str(tmp_path))
     return ChannelConnectionRepository(get_session_factory())
@@ -71,7 +71,7 @@ def _make_app(
     app.state.channel_connection_repo = repo
     if set_channels_config_state:
         # ``channels`` 块 config.yaml;路由器在每次请求时都将运行时商店相上覆。
-        set_app_config(AppConfig.model_validate({"sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"}, "channels": channels_config or {}}))
+        set_app_config(AppConfig.model_validate({"sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"}, "channels": channels_config or {}}))
     if runtime_config_store is None:
         runtime_config_dir = TemporaryDirectory()
         app.state.channel_runtime_config_tmpdir = runtime_config_dir
@@ -83,7 +83,7 @@ def _make_app(
 
 def _channels(app) -> dict:
     """The channel configs the router serves now: config.yaml ``channels`` with the runtime store overlaid."""
-    from deerflow.config.app_config import get_app_config
+    from sinopharm.config.app_config import get_app_config
 
     result = dict((get_app_config().model_extra or {}).get("channels") or {})
     merge_runtime_channel_configs(result, app.state.channel_connections_config, store=app.state.channel_runtime_config_store)
@@ -1122,7 +1122,7 @@ def test_disconnect_provider_runtime_config_suppresses_file_config_and_stops_cha
     set_app_config(
         AppConfig.model_validate(
             {
-                "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+                "sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"},
                 "channels": {
                     "feishu": {
                         "enabled": True,

@@ -10,9 +10,9 @@ from fastapi import HTTPException
 
 from app.enterprise.router_v3 import experimental, trainer_pipeline
 from app.gateway.data_sources import database
-from deerflow.persistence.evolution import conformal_states, queue
-from deerflow.persistence.governance import now
-from deerflow.persistence.intelligence_router import samples, traces
+from sinopharm.persistence.evolution import conformal_states, queue
+from sinopharm.persistence.governance import now
+from sinopharm.persistence.intelligence_router import samples, traces
 
 
 def targets(agents):

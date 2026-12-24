@@ -1,5 +1,5 @@
 #!/bin/sh
-# 阶段 DeerFlow 沙箱 lark-cli 运行时从官方
+# 阶段 Sinopharm 沙箱 lark-cli 运行时从官方
 # 发布二进制的布局。 运行在图像 BUILD 时间(网络可用)。
 #
 # 用法: LARK_CLI_VERSION =v1.0.65( build-runtime.sh /opt/lark-cli
@@ -8,7 +8,7 @@
 #   <dest> /bin/lark-cli 拱发射装置(uname-m)
 #   <dest>/linux-amd64/lark-cli
 #   <dest>/linux-arm64/lark-cli
-#   <dest> /.deerflow-lark-cli-runtime.json {"版本":" vX.Y.Z "}
+#   <dest> /.sinopharm-lark-cli-runtime.json {"版本":" vX.Y.Z "}
 #
 # 布局与网关写入器 _write_lark_cli_sandbox_launcher 一致，并符合
 # _validate_lark_cli_sandbox_runtime 要求的沙箱 PATH 契约。
@@ -81,7 +81,7 @@ exec "$script_dir/../linux-$arch/lark-cli" "$@"
 LAUNCHER
 chmod 0755 "${DEST}/bin/lark-cli"
 
-printf '{\n  "version": "%s"\n}\n' "$TAG" > "${DEST}/.deerflow-lark-cli-runtime.json"
+printf '{\n  "version": "%s"\n}\n' "$TAG" > "${DEST}/.sinopharm-lark-cli-runtime.json"
 
 echo "Staged lark-cli ${TAG} runtime at ${DEST}:"
 ls -R "${DEST}"

@@ -36,7 +36,7 @@ from app.gateway.services import (
     inject_authenticated_user_context,
     merge_run_context_overrides,
 )
-from deerflow.runtime.runs.worker import _build_runtime_context, _install_runtime_context
+from sinopharm.runtime.runs.worker import _build_runtime_context, _install_runtime_context
 
 
 def _make_request(user_id_str: str | None) -> SimpleNamespace:
@@ -80,18 +80,18 @@ def _patch_update_agent_dependencies(tmp_path: Path):
 
     return [
         patch(
-            "deerflow.tools.builtins.update_agent_tool.get_paths",
+            "sinopharm.tools.builtins.update_agent_tool.get_paths",
             return_value=_make_paths_mock(tmp_path),
         ),
         patch(
-            "deerflow.tools.builtins.update_agent_tool.get_app_config",
+            "sinopharm.tools.builtins.update_agent_tool.get_app_config",
             return_value=fake_app_cfg,
         ),
         # load_agent_config (被 update_agent 用
         # 来读取已存在的配置) 也通过自己的模块级别 get_paths 引用来
         # 读取路径， 补丁也可以， 工具返回 "智能体不存在" 后再触摸到磁盘。
         patch(
-            "deerflow.config.agents_config.get_paths",
+            "sinopharm.config.agents_config.get_paths",
             return_value=_make_paths_mock(tmp_path),
         ),
     ]
@@ -100,7 +100,7 @@ def _patch_update_agent_dependencies(tmp_path: Path):
 def _build_update_graph(*, soul_payload: str):
     from langchain.agents import create_agent
 
-    from deerflow.tools.builtins.update_agent_tool import update_agent
+    from sinopharm.tools.builtins.update_agent_tool import update_agent
 
     fake_model = build_single_tool_call_model(
         tool_name="update_agent",
@@ -214,7 +214,7 @@ def test_update_agent_uses_contextvar_when_present(tmp_path: Path, monkeypatch):
     keep working regardless of how runtime.context is populated."""
     from types import SimpleNamespace as _SN
 
-    from deerflow.runtime.user_context import reset_current_user, set_current_user
+    from sinopharm.runtime.user_context import reset_current_user, set_current_user
 
     auth_uid = "11112222-3333-4444-5555-666677778888"
     user = _SN(id=auth_uid, email="ctxvar@local")

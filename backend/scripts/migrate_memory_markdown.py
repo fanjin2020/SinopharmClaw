@@ -18,10 +18,10 @@ import json
 from pathlib import Path
 from typing import Any
 
-from deerflow.agents.memory.backends.deermem.deermem.config import DeerMemConfig
-from deerflow.agents.memory.backends.deermem.deermem.core.paths import DEFAULT_AGENT_BUCKET, memory_file_path
-from deerflow.agents.memory.backends.deermem.deermem.core.storage import DOCUMENT_VERSION, FileMemoryStorage
-from deerflow.config.runtime_paths import runtime_home
+from sinopharm.agents.memory.backends.deermem.deermem.config import DeerMemConfig
+from sinopharm.agents.memory.backends.deermem.deermem.core.paths import DEFAULT_AGENT_BUCKET, memory_file_path
+from sinopharm.agents.memory.backends.deermem.deermem.core.storage import DOCUMENT_VERSION, FileMemoryStorage
+from sinopharm.config.runtime_paths import runtime_home
 
 
 def discover_user_ids(storage_path: Path) -> list[str]:
@@ -95,7 +95,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--storage-path",
         type=Path,
         default=None,
-        help="DeerMem root directory; defaults to DeerFlow's runtime home.",
+        help="DeerMem root directory; defaults to Sinopharm's runtime home.",
     )
     parser.add_argument("--dry-run", action="store_true", help="Report pending migrations without changing files.")
     return parser

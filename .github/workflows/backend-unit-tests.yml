@@ -63,8 +63,8 @@ jobs:
       postgres:
         image: postgres:17
         env:
-          POSTGRES_USER: deerflow
-          POSTGRES_PASSWORD: deerflow
+          POSTGRES_USER: sinopharm
+          POSTGRES_PASSWORD: sinopharm
           POSTGRES_DB: deerflow_test
         ports:
           - 5432:5432

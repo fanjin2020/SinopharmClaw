@@ -9,7 +9,7 @@ from math import isfinite
 import sqlalchemy as sa
 
 from app.gateway.organization.result_scope import digest
-from deerflow.persistence.evolution import profiles
+from sinopharm.persistence.evolution import profiles
 
 VERSION = "profile-v3"
 SIZE = 50_000

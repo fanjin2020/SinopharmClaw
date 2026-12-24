@@ -17,8 +17,8 @@ from app.gateway.routers.mcp import (
     McpServerConfigUpdateRequest,
     McpServerStateUpdateRequest,
 )
-from deerflow.config.extensions_config import ExtensionsConfig
-from deerflow.mcp.lifecycle import _stdio_fingerprints, legacy_token, parse_mcp_lifecycle
+from sinopharm.config.extensions_config import ExtensionsConfig
+from sinopharm.mcp.lifecycle import _stdio_fingerprints, legacy_token, parse_mcp_lifecycle
 
 
 def _stdio(command: str) -> dict:
@@ -138,8 +138,8 @@ async def test_targeted_metadata_update_keeps_token_and_session(
     """A metadata-only targeted update must not rotate the token or the session."""
     import test_mcp_cache_reconciliation as harness
 
-    from deerflow.mcp import session_pool as session_pool_module
-    from deerflow.mcp.session_pool import MCPSessionPool
+    from sinopharm.mcp import session_pool as session_pool_module
+    from sinopharm.mcp.session_pool import MCPSessionPool
 
     cfg = tmp_path / "extensions_config.json"
     pool = MCPSessionPool()
@@ -204,7 +204,7 @@ def test_removed_servers_drop_their_stored_oauth_tokens_and_disabled_ones_keep_t
     """A removed server's mcp_oauth_tokens row can never be read again; a disabled one may be re-enabled."""
     from unittest.mock import MagicMock
 
-    from deerflow.mcp.oauth_store import set_mcp_oauth_token_store
+    from sinopharm.mcp.oauth_store import set_mcp_oauth_token_store
 
     cfg = tmp_path / "extensions_config.json"
     _write(cfg, {"A": _stdio("npx"), "B": _stdio("uvx")})

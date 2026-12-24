@@ -11,8 +11,8 @@ This chapter walks through a complete extension named `hello`. It contributes on
 
 ## Start from an existing example
 
-To adapt working code, start with `examples/deerflow-extension-example` for backend
-hooks or `examples/deerflow-extension-bookmarks` for a browser feature with backend
+To adapt working code, start with `examples/sinopharm-extension-example` for backend
+hooks or `examples/sinopharm-extension-bookmarks` for a browser feature with backend
 actions and a model tool. The example guide
 links their tests and installation steps. After preparing the backend environment,
 run the packaging check from the checkout root:
@@ -35,10 +35,10 @@ verification. To build a minimal middleware from scratch, follow the tutorial be
 
 ### Create the package
 
-An extension is a normal Python package. Create it **outside** the SinopharmClaw checkout, for example in `~/src/deerflow-extension-hello`:
+An extension is a normal Python package. Create it **outside** the SinopharmClaw checkout, for example in `~/src/sinopharm-extension-hello`:
 
 ```text
-deerflow-extension-hello/
+sinopharm-extension-hello/
 ├── pyproject.toml
 ├── deerflow_extension_hello/
 │   └── __init__.py
@@ -50,11 +50,11 @@ deerflow-extension-hello/
 
 ```toml filename="pyproject.toml"
 [project]
-name = "deerflow-extension-hello"
+name = "sinopharm-extension-hello"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
-    "deerflow-extension-api>=0.2,<0.3",
+    "sinopharm-extension-api>=0.2,<0.3",
     "langchain>=1.3,<2",
 ]
 
@@ -72,9 +72,9 @@ packages = ["deerflow_extension_hello"]
 The entry-point name, `hello`, becomes the operator-facing name used by `enable`, `disable`, and `remove`.
 
 <Callout type="warning">
-  `deerflow-extension-api` deliberately has no dependencies. If your code imports
+  `sinopharm-extension-api` deliberately has no dependencies. If your code imports
   LangChain, LangGraph, or FastAPI, declare them yourself, as `langchain` is
-  declared here. Never import `deerflow.*` or `app.*`: those are host internals
+  declared here. Never import `sinopharm.*` or `app.*`: those are host internals
   with no compatibility promise.
 </Callout>
 
@@ -90,7 +90,7 @@ import time
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from deerflow_extension_api import (
+from sinopharm_extension_api import (
     AgentBuildContext,
     AgentScope,
     ExtensionData,
@@ -161,9 +161,9 @@ import asyncio
 import logging
 from types import SimpleNamespace
 
-from deerflow_extension_api import AgentBuildContext, AgentScope, ExtensionData, Placement
+from sinopharm_extension_api import AgentBuildContext, AgentScope, ExtensionData, Placement
 
-from deerflow_extension_hello import ToolTimer, install
+from sinopharm_extension_hello import ToolTimer, install
 
 
 class RecordingRegistry:
@@ -201,9 +201,9 @@ def test_slow_tool_calls_log_a_warning(caplog):
 The contract package is currently sourced from the SinopharmClaw checkout, so install it from there in editable mode:
 
 ```bash
-cd ~/src/deerflow-extension-hello
+cd ~/src/sinopharm-extension-hello
 uv venv --python 3.12
-uv pip install -e /path/to/deer-flow/backend/packages/extension-api -e . pytest
+uv pip install -e /path/to/sinopharm/backend/packages/extension-api -e . pytest
 uv run --no-project pytest -q
 ```
 
@@ -212,17 +212,17 @@ uv run --no-project pytest -q
 From the root of the SinopharmClaw checkout, pass the package directory as an **absolute** path. The Make wrapper runs the manager from `backend/`, so a relative path would resolve against the wrong directory:
 
 ```bash
-make extension-install SOURCE="$HOME/src/deerflow-extension-hello"
+make extension-install SOURCE="$HOME/src/sinopharm-extension-hello"
 ```
 
 The manager warns that the extension will execute with Gateway privileges and asks `Install this trusted source? [y/N]`. After you confirm, it:
 
-1. copies a snapshot of the directory to `backend/extensions/sources/deerflow-extension-hello/`. Later edits to your working copy are not picked up until you run `make extension-upgrade`;
+1. copies a snapshot of the directory to `backend/extensions/sources/sinopharm-extension-hello/`. Later edits to your working copy are not picked up until you run `make extension-upgrade`;
 2. adds the snapshot to the `extensions` dependency group in `backend/pyproject.toml` and updates `backend/uv.lock`;
 3. syncs the locked environment;
 4. appends an enabled `plugins:` record to `config.yaml`.
 
-It then prints `Installed and enabled hello (deerflow-extension-hello). Restart SinopharmClaw to load it.` Check the record:
+It then prints `Installed and enabled hello (sinopharm-extension-hello). Restart SinopharmClaw to load it.` Check the record:
 
 ```bash
 make extension-list
@@ -230,7 +230,7 @@ make extension-list
 
 ```text
 NAME	STATE	PACKAGE	ENTRY POINT
-hello	enabled	deerflow-extension-hello	deerflow_extension_hello:install
+hello	enabled	sinopharm-extension-hello	deerflow_extension_hello:install
 ```
 
 ### Configure and restart
@@ -240,7 +240,7 @@ The manager writes an empty private `config: {}`. To lower the slow-call thresho
 ```yaml filename="config.yaml"
 plugins:
   - name: hello
-    package: deerflow-extension-hello
+    package: sinopharm-extension-hello
     use: deerflow_extension_hello:install
     enabled: true
     required: false

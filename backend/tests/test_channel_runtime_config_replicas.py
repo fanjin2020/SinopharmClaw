@@ -32,12 +32,12 @@ from app.channels.service import ChannelService
 from app.channels.store import JsonChannelStore
 from app.gateway.auth.models import User
 from app.gateway.routers import channel_connections
-from deerflow import reflection
-from deerflow.config.app_config import AppConfig, reset_app_config, set_app_config
-from deerflow.config.credentials_key import CredentialsCipher
-from deerflow.persistence.base import Base
-from deerflow.persistence.channel_leases import ChannelLeaseRow, SqlChannelLeaseRepository
-from deerflow.persistence.channel_runtime_configs import ChannelRuntimeConfigRow, SqlChannelRuntimeConfigRepository
+from sinopharm import reflection
+from sinopharm.config.app_config import AppConfig, reset_app_config, set_app_config
+from sinopharm.config.credentials_key import CredentialsCipher
+from sinopharm.persistence.base import Base
+from sinopharm.persistence.channel_leases import ChannelLeaseRow, SqlChannelLeaseRepository
+from sinopharm.persistence.channel_runtime_configs import ChannelRuntimeConfigRow, SqlChannelRuntimeConfigRepository
 
 CIPHER = CredentialsCipher.from_keys([Fernet.generate_key()])
 
@@ -49,7 +49,7 @@ def _app_config(monkeypatch):
     set_app_config(
         AppConfig.model_validate(
             {
-                "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
+                "sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"},
                 "channel_connections": {"enabled": True, "slack": {"enabled": True}, "telegram": {"enabled": True, "bot_username": "deerflow_bot"}, "discord": {"enabled": True}},
             }
         )
@@ -78,8 +78,8 @@ def _admin() -> User:
 
 
 async def _connection_repo(tmp_path):
-    from deerflow.persistence.channel_connections import ChannelConnectionRepository
-    from deerflow.persistence.engine import get_session_factory, init_engine
+    from sinopharm.persistence.channel_connections import ChannelConnectionRepository
+    from sinopharm.persistence.engine import get_session_factory, init_engine
 
     await init_engine("sqlite", url=f"sqlite+aiosqlite:///{tmp_path / 'router.db'}", sqlite_dir=str(tmp_path))
     return ChannelConnectionRepository(get_session_factory())
@@ -371,8 +371,8 @@ def test_startup_imports_the_legacy_file_before_overlaying_runtime_config(runtim
     from types import SimpleNamespace
 
     from app.channels import service as service_module
-    from deerflow.config import paths as paths_module
-    from deerflow.config.channel_connections_config import ChannelConnectionsConfig
+    from sinopharm.config import paths as paths_module
+    from sinopharm.config.channel_connections_config import ChannelConnectionsConfig
 
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
     monkeypatch.setattr(paths_module, "_paths", None)

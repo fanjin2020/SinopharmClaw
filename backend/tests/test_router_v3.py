@@ -12,7 +12,7 @@ from app.enterprise.router_v3 import regression_gate, reward_scorer, sandbox_rep
 from app.enterprise.router_v3.dag_executor import execute
 from app.enterprise.router_v3.schemas import Plan, Step, build_constrained_dag_schema, validate
 from app.gateway.dispatching import engine, manager, runtime
-from deerflow.persistence.intelligence_router import TABLES, dpo_pairs, traces
+from sinopharm.persistence.intelligence_router import TABLES, dpo_pairs, traces
 
 hr_data = fixtures.hr_data
 
@@ -120,7 +120,7 @@ async def test_reward_and_dpo_pipeline(hr_data):
                 id="r1", thread_id="", user_id=uid, agent_id="fin", skill="sales", score=0.8, state="skill", version="", context={"app": "fin", "sample_id": key, "sample_revision": 2}, plan_json=plan(step(2)).model_dump()
             )
         )
-        from deerflow.persistence.intelligence import observations
+        from sinopharm.persistence.intelligence import observations
 
         await db.execute(observations.insert().values(user_id=uid, app_id="hr", run_id="r1", outcome="miss", rating="wrong", duration_ms=10))
         await reward_scorer.refresh(db, "r1", uid)
@@ -150,8 +150,8 @@ async def test_real_plan_and_feedback_integration(hr_data, monkeypatch):
 
     from app.enterprise.router_v3 import slm_planner
     from app.gateway.applications import experiences
-    from deerflow.persistence.applications import app_users
-    from deerflow.persistence.intelligence_router import anchors, options
+    from sinopharm.persistence.applications import app_users
+    from sinopharm.persistence.intelligence_router import anchors, options
 
     users, _, sf = await fixtures.setup(hr_data)
     uid = users["branch"]
@@ -234,7 +234,7 @@ async def test_admin_gate_shadow_activation_and_rollback(hr_data, monkeypatch):
     from app.enterprise.router_v3 import rollout
     from app.gateway.auth_disabled import AUTH_SOURCE_SESSION
     from app.gateway.routers import intelligent_dispatch
-    from deerflow.persistence.intelligence_router import eval_runs, models
+    from sinopharm.persistence.intelligence_router import eval_runs, models
 
     _, _, sf = await fixtures.setup(hr_data)
     app = FastAPI()
@@ -332,8 +332,8 @@ async def test_0065_migration_preserves_history_and_downgrades(tmp_path):
     from alembic import command
     from sqlalchemy.ext.asyncio import create_async_engine
 
-    from deerflow.persistence import bootstrap
-    from deerflow.persistence.intelligence_router import models, samples
+    from sinopharm.persistence import bootstrap
+    from sinopharm.persistence.intelligence_router import models, samples
 
     engine_db = create_async_engine("sqlite+aiosqlite:///" + (tmp_path / "ledger.sqlite").as_posix())
     try:
@@ -361,7 +361,7 @@ async def test_0065_migration_preserves_history_and_downgrades(tmp_path):
 @pytest.mark.asyncio
 async def test_mixed_training_set_and_offline_configuration(hr_data, tmp_path):
     from app.enterprise.router_v3 import trainer_pipeline
-    from deerflow.persistence.intelligence_router import anchors, samples
+    from sinopharm.persistence.intelligence_router import anchors, samples
     from scripts.train_router_lora import prepare
 
     _, _, sf = await fixtures.setup(hr_data)

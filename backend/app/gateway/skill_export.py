@@ -12,8 +12,8 @@ from pydantic import BaseModel
 from starlette.requests import ClientDisconnect
 from starlette.responses import StreamingResponse
 
-from deerflow.skills.export import SkillExportArchive, SkillExportError
-from deerflow.utils.file_io import run_file_io
+from sinopharm.skills.export import SkillExportArchive, SkillExportError
+from sinopharm.utils.file_io import run_file_io
 
 # 进程共享总配额，同一账号最多持有一个，并在归档文件关闭后释放。
 _slots = threading.BoundedSemaphore(2)

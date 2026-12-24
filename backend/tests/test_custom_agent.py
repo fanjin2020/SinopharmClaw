@@ -13,9 +13,9 @@ import yaml
 from fastapi.testclient import TestClient
 
 from app.gateway.routers.agents import AGENT_NAME_PATTERN as GATEWAY_AGENT_NAME_PATTERN
-from deerflow.agents.memory.backends.deermem.deermem.core.paths import AGENT_NAME_PATTERN as DEERMEM_AGENT_NAME_PATTERN
-from deerflow.agents.memory.backends.deermem.deermem.core.paths import DEFAULT_AGENT_BUCKET, agent_facts_directory, validate_agent_name
-from deerflow.config.agents_api_config import AgentsApiConfig, get_agents_api_config, set_agents_api_config
+from sinopharm.agents.memory.backends.deermem.deermem.core.paths import AGENT_NAME_PATTERN as DEERMEM_AGENT_NAME_PATTERN
+from sinopharm.agents.memory.backends.deermem.deermem.core.paths import DEFAULT_AGENT_BUCKET, agent_facts_directory, validate_agent_name
+from sinopharm.config.agents_api_config import AgentsApiConfig, get_agents_api_config, set_agents_api_config
 
 # ---------------------------------------------------------------------------
 # 辅助函数
@@ -48,7 +48,7 @@ def test_agent_name_validation_rejects_trailing_newline(name: str) -> None:
 
 def _make_paths(base_dir: Path):
     """Return a Paths instance pointing to base_dir."""
-    from deerflow.config.paths import Paths
+    from sinopharm.config.paths import Paths
 
     return Paths(base_dir=base_dir)
 
@@ -105,7 +105,7 @@ class TestPaths:
 
 class TestAgentConfig:
     def test_minimal_config(self):
-        from deerflow.config.agents_config import AgentConfig
+        from sinopharm.config.agents_config import AgentConfig
 
         cfg = AgentConfig(name="my-agent")
         assert cfg.name == "my-agent"
@@ -114,7 +114,7 @@ class TestAgentConfig:
         assert cfg.tool_groups is None
 
     def test_full_config(self):
-        from deerflow.config.agents_config import AgentConfig
+        from sinopharm.config.agents_config import AgentConfig
 
         cfg = AgentConfig(
             name="code-reviewer",
@@ -127,7 +127,7 @@ class TestAgentConfig:
         assert cfg.tool_groups == ["file:read", "bash"]
 
     def test_config_from_dict(self):
-        from deerflow.config.agents_config import AgentConfig
+        from sinopharm.config.agents_config import AgentConfig
 
         data = {"name": "test-agent", "description": "A test", "model": "gpt-4"}
         cfg = AgentConfig(**data)
@@ -146,8 +146,8 @@ class TestLoadAgentConfig:
         config_dict = {"name": "code-reviewer", "description": "Code review agent", "model": "deepseek-v3"}
         _write_agent(tmp_path, "code-reviewer", config_dict)
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import load_agent_config
+        with patch("sinopharm.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from sinopharm.config.agents_config import load_agent_config
 
             cfg = load_agent_config("code-reviewer")
 
@@ -156,8 +156,8 @@ class TestLoadAgentConfig:
         assert cfg.model == "deepseek-v3"
 
     def test_load_missing_agent_raises(self, tmp_path):
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import load_agent_config
+        with patch("sinopharm.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from sinopharm.config.agents_config import load_agent_config
 
             with pytest.raises(FileNotFoundError):
                 load_agent_config("nonexistent-agent")
@@ -166,8 +166,8 @@ class TestLoadAgentConfig:
         # 创建目录无需 config.yaml
         (tmp_path / "agents" / "broken-agent").mkdir(parents=True)
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import load_agent_config
+        with patch("sinopharm.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from sinopharm.config.agents_config import load_agent_config
 
             with pytest.raises(FileNotFoundError):
                 load_agent_config("broken-agent")
@@ -179,8 +179,8 @@ class TestLoadAgentConfig:
         (agent_dir / "config.yaml").write_text("description: My agent\n")
         (agent_dir / "SOUL.md").write_text("Hello")
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import load_agent_config
+        with patch("sinopharm.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from sinopharm.config.agents_config import load_agent_config
 
             cfg = load_agent_config("inferred-name")
 
@@ -190,8 +190,8 @@ class TestLoadAgentConfig:
         config_dict = {"name": "restricted", "tool_groups": ["file:read", "file:write"]}
         _write_agent(tmp_path, "restricted", config_dict)
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import load_agent_config
+        with patch("sinopharm.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from sinopharm.config.agents_config import load_agent_config
 
             cfg = load_agent_config("restricted")
 
@@ -201,8 +201,8 @@ class TestLoadAgentConfig:
         config_dict = {"name": "no-skills-agent", "skills": []}
         _write_agent(tmp_path, "no-skills-agent", config_dict)
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import load_agent_config
+        with patch("sinopharm.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from sinopharm.config.agents_config import load_agent_config
 
             cfg = load_agent_config("no-skills-agent")
 
@@ -212,8 +212,8 @@ class TestLoadAgentConfig:
         config_dict = {"name": "default-skills-agent"}
         _write_agent(tmp_path, "default-skills-agent", config_dict)
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import load_agent_config
+        with patch("sinopharm.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from sinopharm.config.agents_config import load_agent_config
 
             cfg = load_agent_config("default-skills-agent")
 
@@ -226,8 +226,8 @@ class TestLoadAgentConfig:
         (agent_dir / "config.yaml").write_text("name: legacy-agent\nprompt_file: system.md\n")
         (agent_dir / "SOUL.md").write_text("Soul content")
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import load_agent_config
+        with patch("sinopharm.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from sinopharm.config.agents_config import load_agent_config
 
             cfg = load_agent_config("legacy-agent")
 
@@ -250,7 +250,7 @@ class TestResolveAgentDirMemoryOnlyFallback:
 
     def test_user_dir_with_only_memory_falls_back_to_legacy(self, tmp_path):
         """User dir has memory.json but no config.yaml → use legacy dir."""
-        from deerflow.config.agents_config import resolve_agent_dir
+        from sinopharm.config.agents_config import resolve_agent_dir
 
         # 带有完整配置的遗产智能体
         legacy_dir = tmp_path / "agents" / "my-agent"
@@ -263,14 +263,14 @@ class TestResolveAgentDirMemoryOnlyFallback:
         user_dir.mkdir(parents=True)
         (user_dir / "memory.json").write_text("{}", encoding="utf-8")
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)), patch("deerflow.config.agents_config.get_effective_user_id", return_value="u1"):
+        with patch("sinopharm.config.agents_config.get_paths", return_value=_make_paths(tmp_path)), patch("sinopharm.config.agents_config.get_effective_user_id", return_value="u1"):
             result = resolve_agent_dir("my-agent", user_id="u1")
 
         assert result == legacy_dir
 
     def test_user_dir_with_config_takes_priority(self, tmp_path):
         """User dir with config.yaml should still win over legacy."""
-        from deerflow.config.agents_config import resolve_agent_dir
+        from sinopharm.config.agents_config import resolve_agent_dir
 
         # Legacy
         legacy_dir = tmp_path / "agents" / "my-agent"
@@ -283,7 +283,7 @@ class TestResolveAgentDirMemoryOnlyFallback:
         (user_dir / "config.yaml").write_text("name: my-agent\nmodel: gpt-4\n", encoding="utf-8")
         (user_dir / "memory.json").write_text("{}", encoding="utf-8")
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)), patch("deerflow.config.agents_config.get_effective_user_id", return_value="u1"):
+        with patch("sinopharm.config.agents_config.get_paths", return_value=_make_paths(tmp_path)), patch("sinopharm.config.agents_config.get_effective_user_id", return_value="u1"):
             result = resolve_agent_dir("my-agent", user_id="u1")
 
         assert result == user_dir
@@ -298,8 +298,8 @@ class TestResolveAgentDirMemoryOnlyFallback:
         user_dir.mkdir(parents=True)
         (user_dir / "memory.json").write_text("{}", encoding="utf-8")
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)), patch("deerflow.config.agents_config.get_effective_user_id", return_value="u1"):
-            from deerflow.config.agents_config import load_agent_config
+        with patch("sinopharm.config.agents_config.get_paths", return_value=_make_paths(tmp_path)), patch("sinopharm.config.agents_config.get_effective_user_id", return_value="u1"):
+            from sinopharm.config.agents_config import load_agent_config
 
             cfg = load_agent_config("my-agent", user_id="u1")
 
@@ -317,8 +317,8 @@ class TestLoadAgentSoul:
         expected_soul = "You are a specialized code review expert."
         _write_agent(tmp_path, "code-reviewer", {"name": "code-reviewer"}, soul=expected_soul)
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import AgentConfig, load_agent_soul
+        with patch("sinopharm.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from sinopharm.config.agents_config import AgentConfig, load_agent_soul
 
             cfg = AgentConfig(name="code-reviewer")
             soul = load_agent_soul(cfg.name)
@@ -330,14 +330,14 @@ class TestLoadAgentSoul:
 
         ``str.strip()`` does not remove U+FEFF, so without normalization the mark
         becomes the first character of the text injected into the lead agent's
-        ``<soul>`` block. SOUL.md is edited outside DeerFlow (Notepad, PowerShell
+        ``<soul>`` block. SOUL.md is edited outside Sinopharm (Notepad, PowerShell
         5.1), which is exactly where a BOM comes from.
         """
         expected_soul = "You are a specialized code review expert."
         _write_agent(tmp_path, "code-reviewer", {"name": "code-reviewer"}, soul="\ufeff" + expected_soul)
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import AgentConfig, load_agent_soul
+        with patch("sinopharm.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from sinopharm.config.agents_config import AgentConfig, load_agent_soul
 
             cfg = AgentConfig(name="code-reviewer")
             soul = load_agent_soul(cfg.name)
@@ -349,8 +349,8 @@ class TestLoadAgentSoul:
         expected_soul = "You are the default agent."
         (tmp_path / "SOUL.md").write_text("\ufeff" + expected_soul, encoding="utf-8")
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import load_agent_soul
+        with patch("sinopharm.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from sinopharm.config.agents_config import load_agent_soul
 
             soul = load_agent_soul(None)
 
@@ -362,8 +362,8 @@ class TestLoadAgentSoul:
         (agent_dir / "config.yaml").write_text("name: no-soul\n")
         # 编号 SOUL.md 已创建
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import AgentConfig, load_agent_soul
+        with patch("sinopharm.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from sinopharm.config.agents_config import AgentConfig, load_agent_soul
 
             cfg = AgentConfig(name="no-soul")
             soul = load_agent_soul(cfg.name)
@@ -376,8 +376,8 @@ class TestLoadAgentSoul:
         (agent_dir / "config.yaml").write_text("name: empty-soul\n")
         (agent_dir / "SOUL.md").write_text("   \n   ")
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import AgentConfig, load_agent_soul
+        with patch("sinopharm.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from sinopharm.config.agents_config import AgentConfig, load_agent_soul
 
             cfg = AgentConfig(name="empty-soul")
             soul = load_agent_soul(cfg.name)
@@ -391,8 +391,8 @@ class TestLoadAgentSoul:
         # 故意编号 config.yaml -智能体是外部配置的
         (agent_dir / "SOUL.md").write_text("You are a brave agent.", encoding="utf-8")
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)), patch("deerflow.config.agents_config.get_effective_user_id", return_value="default"):
-            from deerflow.config.agents_config import load_agent_soul
+        with patch("sinopharm.config.agents_config.get_paths", return_value=_make_paths(tmp_path)), patch("sinopharm.config.agents_config.get_effective_user_id", return_value="default"):
+            from sinopharm.config.agents_config import load_agent_soul
 
             soul = load_agent_soul("soul-only")
 
@@ -417,8 +417,8 @@ class TestLoadAgentSoul:
         legacy_dir.mkdir(parents=True)
         (legacy_dir / "SOUL.md").write_text("You are a legacy agent.", encoding="utf-8")
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)), patch("deerflow.config.agents_config.get_effective_user_id", return_value="test-user"):
-            from deerflow.config.agents_config import load_agent_soul
+        with patch("sinopharm.config.agents_config.get_paths", return_value=_make_paths(tmp_path)), patch("sinopharm.config.agents_config.get_effective_user_id", return_value="test-user"):
+            from sinopharm.config.agents_config import load_agent_soul
 
             soul = load_agent_soul("foo")
 
@@ -444,8 +444,8 @@ class TestLoadAgentSoul:
         (user_dir / "config.yaml").write_text("name: foo\n")
         # 以每用户目录表示的编号 SOUL.md
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)), patch("deerflow.config.agents_config.get_effective_user_id", return_value="test-user"):
-            from deerflow.config.agents_config import load_agent_soul
+        with patch("sinopharm.config.agents_config.get_paths", return_value=_make_paths(tmp_path)), patch("sinopharm.config.agents_config.get_effective_user_id", return_value="test-user"):
+            from sinopharm.config.agents_config import load_agent_soul
 
             soul = load_agent_soul("foo")
 
@@ -459,8 +459,8 @@ class TestLoadAgentSoul:
 
 class TestListCustomAgents:
     def test_empty_when_no_agents_dir(self, tmp_path):
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import list_custom_agents
+        with patch("sinopharm.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from sinopharm.config.agents_config import list_custom_agents
 
             agents = list_custom_agents()
 
@@ -470,8 +470,8 @@ class TestListCustomAgents:
         _write_agent(tmp_path, "agent-a", {"name": "agent-a"})
         _write_agent(tmp_path, "agent-b", {"name": "agent-b", "description": "B"})
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import list_custom_agents
+        with patch("sinopharm.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from sinopharm.config.agents_config import list_custom_agents
 
             agents = list_custom_agents()
 
@@ -485,8 +485,8 @@ class TestListCustomAgents:
         # 无效的目录( 否 config.yaml )
         (tmp_path / "agents" / "invalid-dir").mkdir(parents=True)
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import list_custom_agents
+        with patch("sinopharm.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from sinopharm.config.agents_config import list_custom_agents
 
             agents = list_custom_agents()
 
@@ -500,8 +500,8 @@ class TestListCustomAgents:
         (agents_dir / "not-a-dir.txt").write_text("hello")
         _write_agent(tmp_path, "real-agent", {"name": "real-agent"})
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import list_custom_agents
+        with patch("sinopharm.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from sinopharm.config.agents_config import list_custom_agents
 
             agents = list_custom_agents()
 
@@ -513,8 +513,8 @@ class TestListCustomAgents:
         _write_agent(tmp_path, "a-agent", {"name": "a-agent"})
         _write_agent(tmp_path, "m-agent", {"name": "m-agent"})
 
-        with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
-            from deerflow.config.agents_config import list_custom_agents
+        with patch("sinopharm.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
+            from sinopharm.config.agents_config import list_custom_agents
 
             agents = list_custom_agents()
 
@@ -530,8 +530,8 @@ class TestListCustomAgents:
 class TestMemoryFilePath:
     def test_global_memory_path(self, tmp_path, monkeypatch):
         """None agent_name should return global memory file."""
-        from deerflow.agents.memory.backends.deermem.deermem.config import DeerMemConfig
-        from deerflow.agents.memory.backends.deermem.deermem.core.storage import FileMemoryStorage
+        from sinopharm.agents.memory.backends.deermem.deermem.config import DeerMemConfig
+        from sinopharm.agents.memory.backends.deermem.deermem.core.storage import FileMemoryStorage
 
         monkeypatch.setenv("DEERMEM_DATA_DIR", str(tmp_path))
         storage = FileMemoryStorage(DeerMemConfig())
@@ -540,8 +540,8 @@ class TestMemoryFilePath:
 
     def test_agent_memory_path(self, tmp_path, monkeypatch):
         """All agents share the user-global summary JSON path."""
-        from deerflow.agents.memory.backends.deermem.deermem.config import DeerMemConfig
-        from deerflow.agents.memory.backends.deermem.deermem.core.storage import FileMemoryStorage
+        from sinopharm.agents.memory.backends.deermem.deermem.config import DeerMemConfig
+        from sinopharm.agents.memory.backends.deermem.deermem.core.storage import FileMemoryStorage
 
         monkeypatch.setenv("DEERMEM_DATA_DIR", str(tmp_path))
         storage = FileMemoryStorage(DeerMemConfig())
@@ -549,8 +549,8 @@ class TestMemoryFilePath:
         assert path == tmp_path / "memory.json"
 
     def test_agents_share_summary_path(self, tmp_path, monkeypatch):
-        from deerflow.agents.memory.backends.deermem.deermem.config import DeerMemConfig
-        from deerflow.agents.memory.backends.deermem.deermem.core.storage import FileMemoryStorage
+        from sinopharm.agents.memory.backends.deermem.deermem.config import DeerMemConfig
+        from sinopharm.agents.memory.backends.deermem.deermem.core.storage import FileMemoryStorage
 
         monkeypatch.setenv("DEERMEM_DATA_DIR", str(tmp_path))
         storage = FileMemoryStorage(DeerMemConfig())
@@ -605,7 +605,7 @@ def agent_client(tmp_path):
     previous_config = AgentsApiConfig(**get_agents_api_config().model_dump())
 
     with (
-        patch("deerflow.config.agents_config.get_paths", return_value=paths_instance),
+        patch("sinopharm.config.agents_config.get_paths", return_value=paths_instance),
         patch.object(agents_router, "get_paths", return_value=paths_instance),
         patch.object(agents_router, "get_app_config", _stub_app_config),
     ):
@@ -627,7 +627,7 @@ def disabled_agent_client(tmp_path):
     paths_instance = _make_paths(tmp_path)
     previous_config = AgentsApiConfig(**get_agents_api_config().model_dump())
 
-    with patch("deerflow.config.agents_config.get_paths", return_value=paths_instance), patch.object(agents_router, "get_paths", return_value=paths_instance):
+    with patch("sinopharm.config.agents_config.get_paths", return_value=paths_instance), patch.object(agents_router, "get_paths", return_value=paths_instance):
         set_agents_api_config(AgentsApiConfig(enabled=False))
         try:
             app = _make_test_app(tmp_path)
@@ -639,7 +639,7 @@ def disabled_agent_client(tmp_path):
 
 class TestAgentsAPI:
     def test_database_capabilities_round_trip_and_preservation(self, agent_client):
-        from deerflow.persistence.agents.file import FileAgentStore
+        from sinopharm.persistence.agents.file import FileAgentStore
 
         FileAgentStore().create("hr-reports", {"description": "人力报告", "database_source_ids": ["system-hr"]}, "统计摘要")
         url = "/api/agents/hr-reports"
@@ -673,7 +673,7 @@ class TestAgentsAPI:
         exported = agent_client.get("/api/agents/research-lead/export")
 
         assert exported.status_code == 200
-        assert exported.headers["content-disposition"] == 'attachment; filename="research-lead.deerflow-agent.json"'
+        assert exported.headers["content-disposition"] == 'attachment; filename="research-lead.sinopharm-agent.json"'
         package = exported.json()
         assert package == {
             "format": "deerflow.custom-agent",
@@ -775,9 +775,9 @@ class TestAgentsAPI:
         from sqlalchemy import create_engine
 
         import app.gateway.routers.agents as agents_router
-        from deerflow.persistence.agents.model import AgentRow
-        from deerflow.persistence.agents.sql import SqlAgentStore
-        from deerflow.persistence.base import Base
+        from sinopharm.persistence.agents.model import AgentRow
+        from sinopharm.persistence.agents.sql import SqlAgentStore
+        from sinopharm.persistence.base import Base
 
         url = f"sqlite:///{tmp_path}/agents.db"
         engine = create_engine(url)
@@ -792,7 +792,7 @@ class TestAgentsAPI:
 
         with (
             patch.object(agents_router, "get_agent_store", return_value=store),
-            patch("deerflow.persistence.agents.get_agent_store", return_value=store),
+            patch("sinopharm.persistence.agents.get_agent_store", return_value=store),
         ):
             imported = agent_client.post("/api/agents/import", json=package)
             exported = agent_client.get("/api/agents/database-agent/export")
@@ -808,7 +808,7 @@ class TestAgentsAPI:
 
     @pytest.mark.parametrize("display_name", ["x" * 150, 123, "\u200b" * 3])
     def test_invalid_stored_display_name_falls_back_in_api(self, agent_client, display_name):
-        from deerflow.persistence.agents.file import FileAgentStore
+        from sinopharm.persistence.agents.file import FileAgentStore
 
         FileAgentStore().create("reviewer", {"display_name": display_name, "description": "healthy"}, "Soul")
         response = agent_client.get("/api/agents/reviewer")
@@ -1215,7 +1215,7 @@ class TestAgentsAPIErrorDetail:
         self._assert_logged_os_error(caplog, agents_root)
 
     def test_delete_agent_os_error_returns_fixed_500(self, agent_client, tmp_path, caplog):
-        from deerflow.persistence.agents.file import FileAgentStore
+        from sinopharm.persistence.agents.file import FileAgentStore
 
         assert agent_client.post("/api/agents", json={"name": "locked", "soul": "x"}).status_code == 201
         agent_dir = self._user_dir(tmp_path) / "agents" / "locked"

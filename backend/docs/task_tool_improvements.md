@@ -65,7 +65,7 @@ The `task_status_tool` is no longer exposed to the LLM. It's kept in the codebas
 
 ### Polling Logic
 
-Located in `packages/harness/deerflow/tools/builtins/task_tool.py`:
+Located in `packages/harness/sinopharm/tools/builtins/task_tool.py`:
 
 ```python
 # 开始背景执行
@@ -93,7 +93,7 @@ while True:
 
 In addition to polling timeout, subagent execution now has a built-in timeout mechanism:
 
-**Configuration** (`packages/harness/deerflow/subagents/config.py`):
+**Configuration** (`packages/harness/sinopharm/subagents/config.py`):
 ```python
 @dataclass
 class SubagentConfig:

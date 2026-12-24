@@ -6,10 +6,10 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from deerflow.agents.memory.backends.deermem.deermem.config import DeerMemConfig
-from deerflow.agents.memory.backends.deermem.deermem.core.queue import MemoryUpdateQueue
+from sinopharm.agents.memory.backends.deermem.deermem.config import DeerMemConfig
+from sinopharm.agents.memory.backends.deermem.deermem.core.queue import MemoryUpdateQueue
 
-MODULE = "deerflow.agents.memory.backends.deermem.deermem.core.queue"
+MODULE = "sinopharm.agents.memory.backends.deermem.deermem.core.queue"
 
 
 @pytest.fixture

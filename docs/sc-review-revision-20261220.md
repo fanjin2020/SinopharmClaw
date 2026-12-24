@@ -20,7 +20,7 @@
 ## 如何使用
 
 - 产品与业务管理员先读第三、四章的操作步骤及反例。
-- 开发人员用每项下方的文件名定位代码。后端相对路径主要为 `backend/app/gateway`、`backend/app/enterprise/router_v3` 和 `backend/packages/harness/deerflow/persistence`。前端主要为 `frontend/src/components/workspace`。
+- 开发人员用每项下方的文件名定位代码。后端相对路径主要为 `backend/app/gateway`、`backend/app/enterprise/router_v3` 和 `backend/packages/harness/sinopharm/persistence`。前端主要为 `frontend/src/components/workspace`。
 - 验收人员看第六章及“本轮验证记录”。未验证的模型收益、业务正确率、生产吞吐量和真实旁路均不填入通过项。
 
 ## 一、基线复核与变更边界

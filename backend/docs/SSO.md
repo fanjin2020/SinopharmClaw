@@ -63,8 +63,8 @@ auth:
     providers:
       keycloak:
         display_name: Keycloak
-        issuer: http://localhost:8080/realms/deerflow
-        client_id: deerflow
+        issuer: http://localhost:8080/realms/sinopharm
+        client_id: sinopharm
         client_secret: $KEYCLOAK_CLIENT_SECRET
         redirect_uri: http://localhost:8001/api/v1/auth/callback/keycloak
         scopes:
@@ -148,7 +148,7 @@ Authorization endpoints may include provider query parameters, such as
 values, blank values and repeated parameters when appending the login request
 parameters. This applies to both discovered endpoints and configured overrides.
 
-Do not include DeerFlow-generated parameters (`response_type`, `client_id`,
+Do not include Sinopharm-generated parameters (`response_type`, `client_id`,
 `redirect_uri`, `scope`, `state`, `nonce`, `code_challenge` or
 `code_challenge_method`) in the endpoint query. Appending does not replace
 existing keys, and the identity provider decides how duplicate parameters are
@@ -184,10 +184,10 @@ docker run -d \
 
 1. Open the Keycloak admin console: http://localhost:8080
 2. Log in with `admin` / `admin`
-3. Create a new realm called `deerflow`
-4. In the `deerflow` realm, go to **Clients** → **Create client**
+3. Create a new realm called `sinopharm`
+4. In the `sinopharm` realm, go to **Clients** → **Create client**
 5. Configure:
-   - **Client ID**: `deerflow`
+   - **Client ID**: `sinopharm`
    - **Client authentication**: On (makes it a confidential client)
    - **Standard flow**: Enabled
    - **Valid redirect URIs**: `http://localhost:8001/api/v1/auth/callback/keycloak`
@@ -198,7 +198,7 @@ docker run -d \
 
 ### 3. Create a Test User
 
-1. In the `deerflow` realm, go to **Users** → **Add user**
+1. In the `sinopharm` realm, go to **Users** → **Add user**
 2. Set **Username**: `testuser`
 3. Set **Email**: `testuser@example.com`
 4. Set **Email verified**: On
@@ -218,8 +218,8 @@ auth:
     providers:
       keycloak:
         display_name: Keycloak
-        issuer: http://localhost:8080/realms/deerflow
-        client_id: deerflow
+        issuer: http://localhost:8080/realms/sinopharm
+        client_id: sinopharm
         client_secret: $KEYCLOAK_CLIENT_SECRET
         redirect_uri: http://localhost:8001/api/v1/auth/callback/keycloak
         scopes:

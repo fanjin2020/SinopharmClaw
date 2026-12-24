@@ -10,9 +10,9 @@ import pytest
 
 BACKEND = Path(__file__).resolve().parents[1]
 ENTRYPOINTS = {
-    "config": "import deerflow.config.app_config",
-    "auth": "from app.gateway.auth.config import get_auth_config; get_auth_config(); import deerflow.config.app_config",
-    "debug": f"import runpy; runpy.run_path({str(BACKEND / 'debug.py')!r}); import deerflow.config.app_config",
+    "config": "import sinopharm.config.app_config",
+    "auth": "from app.gateway.auth.config import get_auth_config; get_auth_config(); import sinopharm.config.app_config",
+    "debug": f"import runpy; runpy.run_path({str(BACKEND / 'debug.py')!r}); import sinopharm.config.app_config",
 }
 
 

@@ -9,10 +9,10 @@ import sqlalchemy as sa
 import test_business_apps as fixtures
 
 from app.gateway.dispatching import engine, manager, runtime
-from deerflow.persistence.agents.access_model import agent_account_grants
-from deerflow.persistence.agents.model import AgentRow
-from deerflow.persistence.applications import app_agents, app_users
-from deerflow.persistence.intelligence_router import TABLES, traces
+from sinopharm.persistence.agents.access_model import agent_account_grants
+from sinopharm.persistence.agents.model import AgentRow
+from sinopharm.persistence.applications import app_agents, app_users
+from sinopharm.persistence.intelligence_router import TABLES, traces
 
 hr_data = fixtures.hr_data
 
@@ -103,7 +103,7 @@ async def test_active_skill_only_and_manual_override():
     from langchain.agents.middleware.types import ModelRequest, ModelResponse
     from langchain_core.messages import AIMessage, HumanMessage
 
-    from deerflow.tools.hr_database import HRDatabaseHistoryMiddleware, query_hr_database
+    from sinopharm.tools.hr_database import HRDatabaseHistoryMiddleware, query_hr_database
 
     async def reader(_):
         raise AssertionError("普通路由测试不能自行查询员工明细")
@@ -238,7 +238,7 @@ async def test_application_general_question_uses_selected_skill_without_data_too
     from langchain.agents.middleware.types import ModelRequest, ModelResponse
     from langchain_core.messages import AIMessage, HumanMessage
 
-    from deerflow.tools.hr_database import HRDatabaseHistoryMiddleware, query_hr_database
+    from sinopharm.tools.hr_database import HRDatabaseHistoryMiddleware, query_hr_database
 
     async def reader(_):
         raise AssertionError("无需查询的任务不应调用业务工具")

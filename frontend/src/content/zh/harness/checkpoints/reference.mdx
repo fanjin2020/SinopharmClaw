@@ -13,21 +13,21 @@ import { Callout } from "nextra/components";
 
 | 别名 | 路径 |
 | --- | --- |
-| `dbcfg` | `backend/packages/harness/deerflow/config/database_config.py` |
-| `appcfg` | `backend/packages/harness/deerflow/config/app_config.py` |
-| `reload` | `backend/packages/harness/deerflow/config/reload_boundary.py` |
-| `cmode` | `backend/packages/harness/deerflow/runtime/checkpoint_mode.py` |
-| `cstate` | `backend/packages/harness/deerflow/runtime/checkpoint_state.py` |
-| `tstate` | `backend/packages/harness/deerflow/agents/thread_state.py` |
-| `factory` | `backend/packages/harness/deerflow/agents/factory.py` |
-| `client` | `backend/packages/harness/deerflow/client.py` |
-| `worker` | `backend/packages/harness/deerflow/runtime/runs/worker.py` |
-| `agent` | `backend/packages/harness/deerflow/agents/lead_agent/agent.py` |
-| `goalsrc` | `backend/packages/harness/deerflow/runtime/goal.py` |
-| `checkpoint_patches` | `backend/packages/harness/deerflow/checkpoint_patches.py` |
-| `syncprov` | `backend/packages/harness/deerflow/runtime/checkpointer/provider.py` |
-| `asyncprov` | `backend/packages/harness/deerflow/runtime/checkpointer/async_provider.py` |
-| `cacheprov` | `backend/packages/harness/deerflow/runtime/checkpoint_cache/provider.py` |
+| `dbcfg` | `backend/packages/harness/sinopharm/config/database_config.py` |
+| `appcfg` | `backend/packages/harness/sinopharm/config/app_config.py` |
+| `reload` | `backend/packages/harness/sinopharm/config/reload_boundary.py` |
+| `cmode` | `backend/packages/harness/sinopharm/runtime/checkpoint_mode.py` |
+| `cstate` | `backend/packages/harness/sinopharm/runtime/checkpoint_state.py` |
+| `tstate` | `backend/packages/harness/sinopharm/agents/thread_state.py` |
+| `factory` | `backend/packages/harness/sinopharm/agents/factory.py` |
+| `client` | `backend/packages/harness/sinopharm/client.py` |
+| `worker` | `backend/packages/harness/sinopharm/runtime/runs/worker.py` |
+| `agent` | `backend/packages/harness/sinopharm/agents/lead_agent/agent.py` |
+| `goalsrc` | `backend/packages/harness/sinopharm/runtime/goal.py` |
+| `checkpoint_patches` | `backend/packages/harness/sinopharm/checkpoint_patches.py` |
+| `syncprov` | `backend/packages/harness/sinopharm/runtime/checkpointer/provider.py` |
+| `asyncprov` | `backend/packages/harness/sinopharm/runtime/checkpointer/async_provider.py` |
+| `cacheprov` | `backend/packages/harness/sinopharm/runtime/checkpoint_cache/provider.py` |
 | `threads` | `backend/app/gateway/routers/threads.py` |
 | `thread_runs` | `backend/app/gateway/routers/thread_runs.py` |
 | `runs` | `backend/app/gateway/routers/runs.py` |
@@ -115,11 +115,11 @@ Your config.yaml (version %d) is outdated — the latest version is %d. Run `mak
 
 | 符号 | 取值 | 所在模块 | 证据 |
 | --- | --- | --- | --- |
-| `CheckpointChannelMode` | `Literal["full", "delta"]` | `deerflow.config.database_config` | `dbcfg:59` |
-| `DEFAULT_CHECKPOINT_SNAPSHOT_FREQUENCY` | `10` | `deerflow.config.database_config` | `dbcfg:61` |
-| `INTERNAL_CHECKPOINT_MODE_KEY` | `"__deerflow_checkpoint_channel_mode"`（`RunnableConfig` 的 `configurable` 键） | `deerflow.runtime.checkpoint_mode` | `cmode:18` |
-| `CHECKPOINT_MODE_METADATA_KEY` | `"deerflow_checkpoint_channel_mode"`（检查点 metadata 键；写入的值为 `"delta"`） | `deerflow.runtime.checkpoint_mode` | `cmode:19`、`cmode:86` |
-| `counters_since_delta_snapshot` | LangGraph 自有的 metadata 键；只要其值是含 `"messages"` 的 dict，即使没有 SinopharmClaw 标记也按 delta 处理 | 上游 `langgraph-checkpoint`；检测位于 `deerflow.runtime.checkpoint_mode` | `cmode:97-98` |
+| `CheckpointChannelMode` | `Literal["full", "delta"]` | `sinopharm.config.database_config` | `dbcfg:59` |
+| `DEFAULT_CHECKPOINT_SNAPSHOT_FREQUENCY` | `10` | `sinopharm.config.database_config` | `dbcfg:61` |
+| `INTERNAL_CHECKPOINT_MODE_KEY` | `"__deerflow_checkpoint_channel_mode"`（`RunnableConfig` 的 `configurable` 键） | `sinopharm.runtime.checkpoint_mode` | `cmode:18` |
+| `CHECKPOINT_MODE_METADATA_KEY` | `"deerflow_checkpoint_channel_mode"`（检查点 metadata 键；写入的值为 `"delta"`） | `sinopharm.runtime.checkpoint_mode` | `cmode:19`、`cmode:86` |
+| `counters_since_delta_snapshot` | LangGraph 自有的 metadata 键；只要其值是含 `"messages"` 的 dict，即使没有 SinopharmClaw 标记也按 delta 处理 | 上游 `langgraph-checkpoint`；检测位于 `sinopharm.runtime.checkpoint_mode` | `cmode:97-98` |
 
 标记语义集中在一处：`inject_checkpoint_mode(config, mode)` 总是写入 `config["configurable"]["__deerflow_checkpoint_channel_mode"]`；delta 模式下还会写入 `config["metadata"]["deerflow_checkpoint_channel_mode"] = "delta"`，而 full 模式下会**移除**该 metadata 键，所以缺失即 full，特性上线前的检查点无需迁移（`cmode:81-88`）。快照节奏被刻意**不**写进检查点 metadata，因为模式标记契约与 full→delta 迁移语义都不随频率取值改变（`cmode:53-60`）。
 
@@ -140,7 +140,7 @@ Your config.yaml (version %d) is outdated — the latest version is %d. Run `mak
 | `Thread requires delta mode; materialize and convert its checkpoints before using full mode.` | `CheckpointModeMismatchError`，由 `raise_if_snapshot_incompatible` 与 `raise_if_checkpoint_tuple_incompatible` 抛出，并在降级网关访问器中重复 | `cmode:123`、`cmode:129`、`services:1229` |
 | `database.checkpoint_cache.type 'redis' is not supported on the sync checkpointer path (TUI/embedded); use 'memory'.` | `_wrap_sync_if_delta` 中的 `ValueError` | `syncprov:181-182` |
 | `f"Unknown checkpoint cache type: {config.type!r}"` | `make_checkpoint_cache` 中的 `ValueError` | `cacheprov:102` |
-| `create_deerflow_agent does not support checkpoint_channel_mode='delta' with a checkpointer: persisted graphs built here bypass checkpoint mode marker injection and the fail-closed compatibility gate (see deerflow.runtime.checkpoint_mode), so a mixed-mode store would silently corrupt thread state.  Use the guarded application paths (make_lead_agent or DeerFlowClient) for delta persistence; delta without a checkpointer is ephemeral and allowed.` | `create_deerflow_agent` 中的 `ValueError` | `factory:135-141` |
+| `create_sinopharm_agent does not support checkpoint_channel_mode='delta' with a checkpointer: persisted graphs built here bypass checkpoint mode marker injection and the fail-closed compatibility gate (see sinopharm.runtime.checkpoint_mode), so a mixed-mode store would silently corrupt thread state.  Use the guarded application paths (make_lead_agent or SinopharmClient) for delta persistence; delta without a checkpointer is ephemeral and allowed.` | `create_sinopharm_agent` 中的 `ValueError` | `factory:135-141` |
 
 ### HTTP 状态映射
 
@@ -197,44 +197,44 @@ wait 响应仍为 HTTP `200`。Python SDK 默认使用 `raise_error=True`，识�
 
 | 符号 | 导入路径 | 作用 | 证据 |
 | --- | --- | --- | --- |
-| `CheckpointChannelMode` | `deerflow.config.database_config` | 模式字面量 | `dbcfg:59` |
-| `DEFAULT_CHECKPOINT_SNAPSHOT_FREQUENCY` | `deerflow.config.database_config` | 默认节奏 `10` | `dbcfg:61` |
-| `CheckpointDeltaConfig` | `deerflow.config.database_config` | delta 调优模型（`snapshot_frequency`） | `dbcfg:64` |
-| `CheckpointGraphCacheConfig` | `deerflow.config.database_config` | 图缓存上限模型（`accessor_graph_max`） | `dbcfg:86` |
-| `CheckpointCacheConfig` | `deerflow.config.database_config` | 历史缓存策略模型 | `dbcfg:103` |
-| `DatabaseConfig` | `deerflow.config.database_config` | 整个 `database:` 段 | `dbcfg:142` |
-| `resolve_checkpoint_graph_cache_max(database_config, field_name, default)` | `deerflow.config.database_config` | 容错的热重载上限读取器 | `dbcfg:45-57` |
-| `INTERNAL_CHECKPOINT_MODE_KEY` | `deerflow.runtime.checkpoint_mode` | `configurable` 键 | `cmode:18` |
-| `CHECKPOINT_MODE_METADATA_KEY` | `deerflow.runtime.checkpoint_mode` | 检查点 metadata 键 | `cmode:19` |
-| `CheckpointModeMismatchError` | `deerflow.runtime.checkpoint_mode` | 失败关闭的跨模式异常 | `cmode:22` |
-| `CheckpointModeReconfigurationError` | `deerflow.runtime.checkpoint_mode` | 需要重启却被改动的异常 | `cmode:26` |
-| `frozen_checkpoint_channel_mode()` | `deerflow.runtime.checkpoint_mode` | 读取已冻结的模式或 `None` | `cmode:34-36` |
-| `freeze_checkpoint_channel_mode(mode)` | `deerflow.runtime.checkpoint_mode` | 首次调用时冻结，之后拒绝变更 | `cmode:39-45` |
-| `frozen_checkpoint_snapshot_frequency()` | `deerflow.runtime.checkpoint_mode` | 读取已冻结的节奏或 `None` | `cmode:48-50` |
-| `freeze_checkpoint_snapshot_frequency(n)` | `deerflow.runtime.checkpoint_mode` | 冻结节奏；非正值抛 `ValueError` | `cmode:53-69` |
-| `resolve_checkpoint_snapshot_frequency(n=None)` | `deerflow.runtime.checkpoint_mode` | 显式参数 → 进程冻结值 → 默认值 | `cmode:72-78` |
-| `inject_checkpoint_mode(config, mode)` | `deerflow.runtime.checkpoint_mode` | 写入 `configurable` 键与 metadata 标记 | `cmode:81-88` |
-| `checkpoint_metadata_uses_delta(metadata)` | `deerflow.runtime.checkpoint_mode` | 标记/计数器识别 | `cmode:91-98` |
-| `checkpoint_tuple_uses_delta(tuple)` | `deerflow.runtime.checkpoint_mode` | 元组级识别 | `cmode:101-104` |
-| `state_snapshot_uses_delta(snapshot)` | `deerflow.runtime.checkpoint_mode` | 快照级识别 | `cmode:107-111` |
-| `raise_if_snapshot_incompatible(snapshot, mode)` | `deerflow.runtime.checkpoint_mode` | 读取门禁 | `cmode:114-123` |
-| `raise_if_checkpoint_tuple_incompatible(tuple, mode)` | `deerflow.runtime.checkpoint_mode` | 裸元组门禁 | `cmode:126-129` |
-| `ensure_checkpoint_mode_compatible(checkpointer, config, mode)` | `deerflow.runtime.checkpoint_mode` | 同步写前门禁 | `cmode:132-140` |
-| `aensure_checkpoint_mode_compatible(checkpointer, config, mode)` | `deerflow.runtime.checkpoint_mode` | 异步写前门禁 | `cmode:143-146` |
-| `ThreadState` | `deerflow.agents.thread_state` | full 模式状态 schema | `tstate:280` |
-| `DeltaThreadState` | `deerflow.agents.thread_state` | 默认节奏下的 delta schema | `tstate:396-397,423-426` |
-| `delta_messages_field(snapshot_frequency=DEFAULT_CHECKPOINT_SNAPSHOT_FREQUENCY)` | `deerflow.agents.thread_state` | `Annotated[list[AnyMessage], DeltaChannel(merge_message_writes, snapshot_frequency=…)]` | `tstate:385-390` |
-| `DELTA_MESSAGES_FIELD` | `deerflow.agents.thread_state` | 模块级默认节奏 delta 字段 | `tstate:393` |
-| `merge_message_writes(state, writes)` | `deerflow.agents.thread_state` | 线性时间、等价 `add_messages` 的 delta 归并器 | `tstate:328-382` |
-| `get_thread_state_schema(mode, snapshot_frequency=None)` | `deerflow.agents.thread_state` | 非 delta 返回 `ThreadState`，delta 返回缓存 schema | `tstate:416-419` |
-| `adapt_state_schema_for_mode(schema, mode, snapshot_frequency=None)` | `deerflow.agents.thread_state` | 中间件/状态 schema 适配 | `tstate:437-440` |
-| `normalize_middleware_state_schemas(middleware, mode, snapshot_frequency=None)` | `deerflow.agents.thread_state` | 返回带适配 `state_schema` 副本的中间件列表 | `tstate:454-467` |
-| `THREAD_STATE_REDUCER_FIELDS` | `deerflow.agents.thread_state` | 归并器通道的 frozenset（含 `"messages"`），用于决定是否包 `Overwrite` | `tstate:400-413`、`threads:1065-1066` |
-| `create_deerflow_agent(..., checkpoint_channel_mode="full", checkpoint_snapshot_frequency=None, ...)` | `deerflow.agents.factory` | 对外 agent 工厂；delta 加 checkpointer 会被拒绝 | `factory:66-77`、`factory:135-141` |
-| `CheckpointStateAccessor`、`build_state_mutation_graph` | `deerflow.runtime`（包级再导出） | 访问器收口点与变更图 | `deerflow/runtime/__init__.py:8,21-22` |
-| `ThreadState`、`DeltaThreadState`、`SandboxState` | `deerflow.agents`（包级再导出） | 惰性导出的状态 schema | `agents/__init__.py:14-16,40-47` |
-| `CheckpointStateAccessor.bind(graph, checkpointer, *, store=None, mode="full")` | `deerflow.runtime.checkpoint_state` | 绑定 graph、saver 与模式 | `cstate:112-134` |
-| `build_state_mutation_graph(as_node, mode, state_schema=None, *, snapshot_frequency=None)` | `deerflow.runtime.checkpoint_state` | 面向 `Overwrite` 式写入的纯状态写入图 | `cstate:39-65` |
+| `CheckpointChannelMode` | `sinopharm.config.database_config` | 模式字面量 | `dbcfg:59` |
+| `DEFAULT_CHECKPOINT_SNAPSHOT_FREQUENCY` | `sinopharm.config.database_config` | 默认节奏 `10` | `dbcfg:61` |
+| `CheckpointDeltaConfig` | `sinopharm.config.database_config` | delta 调优模型（`snapshot_frequency`） | `dbcfg:64` |
+| `CheckpointGraphCacheConfig` | `sinopharm.config.database_config` | 图缓存上限模型（`accessor_graph_max`） | `dbcfg:86` |
+| `CheckpointCacheConfig` | `sinopharm.config.database_config` | 历史缓存策略模型 | `dbcfg:103` |
+| `DatabaseConfig` | `sinopharm.config.database_config` | 整个 `database:` 段 | `dbcfg:142` |
+| `resolve_checkpoint_graph_cache_max(database_config, field_name, default)` | `sinopharm.config.database_config` | 容错的热重载上限读取器 | `dbcfg:45-57` |
+| `INTERNAL_CHECKPOINT_MODE_KEY` | `sinopharm.runtime.checkpoint_mode` | `configurable` 键 | `cmode:18` |
+| `CHECKPOINT_MODE_METADATA_KEY` | `sinopharm.runtime.checkpoint_mode` | 检查点 metadata 键 | `cmode:19` |
+| `CheckpointModeMismatchError` | `sinopharm.runtime.checkpoint_mode` | 失败关闭的跨模式异常 | `cmode:22` |
+| `CheckpointModeReconfigurationError` | `sinopharm.runtime.checkpoint_mode` | 需要重启却被改动的异常 | `cmode:26` |
+| `frozen_checkpoint_channel_mode()` | `sinopharm.runtime.checkpoint_mode` | 读取已冻结的模式或 `None` | `cmode:34-36` |
+| `freeze_checkpoint_channel_mode(mode)` | `sinopharm.runtime.checkpoint_mode` | 首次调用时冻结，之后拒绝变更 | `cmode:39-45` |
+| `frozen_checkpoint_snapshot_frequency()` | `sinopharm.runtime.checkpoint_mode` | 读取已冻结的节奏或 `None` | `cmode:48-50` |
+| `freeze_checkpoint_snapshot_frequency(n)` | `sinopharm.runtime.checkpoint_mode` | 冻结节奏；非正值抛 `ValueError` | `cmode:53-69` |
+| `resolve_checkpoint_snapshot_frequency(n=None)` | `sinopharm.runtime.checkpoint_mode` | 显式参数 → 进程冻结值 → 默认值 | `cmode:72-78` |
+| `inject_checkpoint_mode(config, mode)` | `sinopharm.runtime.checkpoint_mode` | 写入 `configurable` 键与 metadata 标记 | `cmode:81-88` |
+| `checkpoint_metadata_uses_delta(metadata)` | `sinopharm.runtime.checkpoint_mode` | 标记/计数器识别 | `cmode:91-98` |
+| `checkpoint_tuple_uses_delta(tuple)` | `sinopharm.runtime.checkpoint_mode` | 元组级识别 | `cmode:101-104` |
+| `state_snapshot_uses_delta(snapshot)` | `sinopharm.runtime.checkpoint_mode` | 快照级识别 | `cmode:107-111` |
+| `raise_if_snapshot_incompatible(snapshot, mode)` | `sinopharm.runtime.checkpoint_mode` | 读取门禁 | `cmode:114-123` |
+| `raise_if_checkpoint_tuple_incompatible(tuple, mode)` | `sinopharm.runtime.checkpoint_mode` | 裸元组门禁 | `cmode:126-129` |
+| `ensure_checkpoint_mode_compatible(checkpointer, config, mode)` | `sinopharm.runtime.checkpoint_mode` | 同步写前门禁 | `cmode:132-140` |
+| `aensure_checkpoint_mode_compatible(checkpointer, config, mode)` | `sinopharm.runtime.checkpoint_mode` | 异步写前门禁 | `cmode:143-146` |
+| `ThreadState` | `sinopharm.agents.thread_state` | full 模式状态 schema | `tstate:280` |
+| `DeltaThreadState` | `sinopharm.agents.thread_state` | 默认节奏下的 delta schema | `tstate:396-397,423-426` |
+| `delta_messages_field(snapshot_frequency=DEFAULT_CHECKPOINT_SNAPSHOT_FREQUENCY)` | `sinopharm.agents.thread_state` | `Annotated[list[AnyMessage], DeltaChannel(merge_message_writes, snapshot_frequency=…)]` | `tstate:385-390` |
+| `DELTA_MESSAGES_FIELD` | `sinopharm.agents.thread_state` | 模块级默认节奏 delta 字段 | `tstate:393` |
+| `merge_message_writes(state, writes)` | `sinopharm.agents.thread_state` | 线性时间、等价 `add_messages` 的 delta 归并器 | `tstate:328-382` |
+| `get_thread_state_schema(mode, snapshot_frequency=None)` | `sinopharm.agents.thread_state` | 非 delta 返回 `ThreadState`，delta 返回缓存 schema | `tstate:416-419` |
+| `adapt_state_schema_for_mode(schema, mode, snapshot_frequency=None)` | `sinopharm.agents.thread_state` | 中间件/状态 schema 适配 | `tstate:437-440` |
+| `normalize_middleware_state_schemas(middleware, mode, snapshot_frequency=None)` | `sinopharm.agents.thread_state` | 返回带适配 `state_schema` 副本的中间件列表 | `tstate:454-467` |
+| `THREAD_STATE_REDUCER_FIELDS` | `sinopharm.agents.thread_state` | 归并器通道的 frozenset（含 `"messages"`），用于决定是否包 `Overwrite` | `tstate:400-413`、`threads:1065-1066` |
+| `create_sinopharm_agent(..., checkpoint_channel_mode="full", checkpoint_snapshot_frequency=None, ...)` | `sinopharm.agents.factory` | 对外 agent 工厂；delta 加 checkpointer 会被拒绝 | `factory:66-77`、`factory:135-141` |
+| `CheckpointStateAccessor`、`build_state_mutation_graph` | `sinopharm.runtime`（包级再导出） | 访问器收口点与变更图 | `sinopharm/runtime/__init__.py:8,21-22` |
+| `ThreadState`、`DeltaThreadState`、`SandboxState` | `sinopharm.agents`（包级再导出） | 惰性导出的状态 schema | `agents/__init__.py:14-16,40-47` |
+| `CheckpointStateAccessor.bind(graph, checkpointer, *, store=None, mode="full")` | `sinopharm.runtime.checkpoint_state` | 绑定 graph、saver 与模式 | `cstate:112-134` |
+| `build_state_mutation_graph(as_node, mode, state_schema=None, *, snapshot_frequency=None)` | `sinopharm.runtime.checkpoint_state` | 面向 `Overwrite` 式写入的纯状态写入图 | `cstate:39-65` |
 
 <Callout type="warning">
   delta 模式下裸读 saver 看到的是哨兵而不是消息。消费者必须通过
@@ -265,7 +265,7 @@ wait 响应仍为 HTTP `200`。Python SDK 默认使用 `raise_error=True`，识�
 
 ### 模式门禁、冻结与配置
 
-- `test_checkpoint_mode.py`（冻结、识别、门禁）——`backend/packages/harness/deerflow/runtime/AGENTS.md:133` 中列为模式门禁的模块
+- `test_checkpoint_mode.py`（冻结、识别、门禁）——`backend/packages/harness/sinopharm/runtime/AGENTS.md:133` 中列为模式门禁的模块
 - `test_checkpoint_mode.py::test_yaml_mode_change_is_rejected_when_graph_is_reconstructed`
 - `test_checkpoint_mode.py::test_delta_mode_accepts_plain_full_checkpoint`
 - `test_checkpoint_mode.py::test_gateway_runtime_rejects_mode_different_from_frozen_process`

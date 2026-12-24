@@ -7,11 +7,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import and_, delete, func, insert, select, update
 
 from app.gateway.organization.controls import advance, audit
-from deerflow.persistence.applications import app_departments, app_sources, app_users, applications
-from deerflow.persistence.governance import fields, policies
-from deerflow.persistence.organization.access import department_ids, department_scope
-from deerflow.persistence.organization.business import business_roles, user_business_roles
-from deerflow.persistence.organization.role_scope import role_apps, role_resources
+from sinopharm.persistence.applications import app_departments, app_sources, app_users, applications
+from sinopharm.persistence.governance import fields, policies
+from sinopharm.persistence.organization.access import department_ids, department_scope
+from sinopharm.persistence.organization.business import business_roles, user_business_roles
+from sinopharm.persistence.organization.role_scope import role_apps, role_resources
 
 
 class Resource(BaseModel):

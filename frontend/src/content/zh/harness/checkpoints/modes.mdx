@@ -62,7 +62,7 @@ superstep 上限的作用，是让停止接收写入的通道重放深度也有�
 
 > A mismatch means the thread's persisted checkpoints conflict with the process's frozen mode (operator-actionable, 409); a reconfiguration means the process itself is mid mode-flip (transient, 503).
 
-只有线程路由映射这两个错误；创建运行的路径会把同一段不一致文本异步地写进 run 记录或 SSE `error` 帧 —— 例外是线程的 run event 流为空、检查点头部必须在准入前被物化时，播种读取会把这个不一致变成普通的 `500`。映射中的 `503` 一半属于防御性代码：重新配置错误在构建图时抛出（Gateway 启动、`make_lead_agent`、`DeerFlowClient.__init__`），而没有任何状态、历史或线程路由会构建 agent，所以改完 `config.yaml` 却没重启的运维人员看到的是失败的 run，而不是 `503`。见[可观测性](/docs/harness/checkpoints/observability)与[故障排查](/docs/harness/checkpoints/troubleshooting)。
+只有线程路由映射这两个错误；创建运行的路径会把同一段不一致文本异步地写进 run 记录或 SSE `error` 帧 —— 例外是线程的 run event 流为空、检查点头部必须在准入前被物化时，播种读取会把这个不一致变成普通的 `500`。映射中的 `503` 一半属于防御性代码：重新配置错误在构建图时抛出（Gateway 启动、`make_lead_agent`、`SinopharmClient.__init__`），而没有任何状态、历史或线程路由会构建 agent，所以改完 `config.yaml` 却没重启的运维人员看到的是失败的 run，而不是 `503`。见[可观测性](/docs/harness/checkpoints/observability)与[故障排查](/docs/harness/checkpoints/troubleshooting)。
 
 ## 跨进程不变量
 
@@ -76,14 +76,14 @@ superstep 上限的作用，是让停止接收写入的通道重放深度也有�
 
 | 符号 | 模块 | 作用 |
 | --- | --- | --- |
-| `ThreadState` | `deerflow.agents.thread_state` | 整份模式的 state schema |
-| `DeltaThreadState` | `deerflow.agents.thread_state` | 默认节奏下的增量 schema；只有节奏等于默认值时该名字才保持 |
-| `delta_messages_field(snapshot_frequency=…)` | `deerflow.agents.thread_state` | 构造 `Annotated[list[AnyMessage], DeltaChannel(merge_message_writes, snapshot_frequency=…)]` |
-| `DELTA_MESSAGES_FIELD` | `deerflow.agents.thread_state` | 默认节奏下的模块级增量字段 |
-| `merge_message_writes(state, writes)` | `deerflow.agents.thread_state` | 线性时间、等价于 `add_messages` 的增量归并器 |
-| `get_thread_state_schema(mode, snapshot_frequency=None)` | `deerflow.agents.thread_state` | 非增量模式返回 `ThreadState`，否则返回带缓存的增量 schema；非默认节奏会得到按节奏缓存的专用 schema |
-| `adapt_state_schema_for_mode(schema, mode, snapshot_frequency=None)` | `deerflow.agents.thread_state` | 按模式适配状态 schema，让中间件通道编译到正确的通道类型 |
-| `normalize_middleware_state_schemas(middleware, mode, snapshot_frequency=None)` | `deerflow.agents.thread_state` | 返回带上已适配 `state_schema` 副本的中间件列表 |
-| `THREAD_STATE_REDUCER_FIELDS` | `deerflow.agents.thread_state` | 归并器通道集合，含 `messages`；用于判断哪些通道的替换式写入需要 `Overwrite` 包装 |
+| `ThreadState` | `sinopharm.agents.thread_state` | 整份模式的 state schema |
+| `DeltaThreadState` | `sinopharm.agents.thread_state` | 默认节奏下的增量 schema；只有节奏等于默认值时该名字才保持 |
+| `delta_messages_field(snapshot_frequency=…)` | `sinopharm.agents.thread_state` | 构造 `Annotated[list[AnyMessage], DeltaChannel(merge_message_writes, snapshot_frequency=…)]` |
+| `DELTA_MESSAGES_FIELD` | `sinopharm.agents.thread_state` | 默认节奏下的模块级增量字段 |
+| `merge_message_writes(state, writes)` | `sinopharm.agents.thread_state` | 线性时间、等价于 `add_messages` 的增量归并器 |
+| `get_thread_state_schema(mode, snapshot_frequency=None)` | `sinopharm.agents.thread_state` | 非增量模式返回 `ThreadState`，否则返回带缓存的增量 schema；非默认节奏会得到按节奏缓存的专用 schema |
+| `adapt_state_schema_for_mode(schema, mode, snapshot_frequency=None)` | `sinopharm.agents.thread_state` | 按模式适配状态 schema，让中间件通道编译到正确的通道类型 |
+| `normalize_middleware_state_schemas(middleware, mode, snapshot_frequency=None)` | `sinopharm.agents.thread_state` | 返回带上已适配 `state_schema` 副本的中间件列表 |
+| `THREAD_STATE_REDUCER_FIELDS` | `sinopharm.agents.thread_state` | 归并器通道集合，含 `messages`；用于判断哪些通道的替换式写入需要 `Overwrite` 包装 |
 
 完整的配置键表、其余常量与承重测试锚点见[参考附录](/docs/harness/checkpoints/reference)。

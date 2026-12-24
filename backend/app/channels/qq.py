@@ -24,7 +24,7 @@ from app.channels.commands import extract_connect_code, is_known_channel_command
 from app.channels.connection_identity import attach_connection_identity
 from app.channels.message_bus import InboundMessageType, MessageBus, OutboundMessage
 from app.channels.notification_groups import notification_group_display_name, qq_notification_group_openid
-from deerflow.utils.file_io import await_drained
+from sinopharm.utils.file_io import await_drained
 
 logger = logging.getLogger(__name__)
 TOKEN_URL = "https://bots.qq.com/app/getAppAccessToken"

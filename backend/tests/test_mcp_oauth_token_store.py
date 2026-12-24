@@ -26,11 +26,11 @@ from cryptography.fernet import Fernet
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
 
-from deerflow.config.credentials_key import CredentialsCipher
-from deerflow.config.extensions_config import ExtensionsConfig
-from deerflow.mcp import oauth_store
-from deerflow.mcp.oauth import McpOAuthReauthorizationRequired, OAuthTokenManager
-from deerflow.mcp.oauth_store import (
+from sinopharm.config.credentials_key import CredentialsCipher
+from sinopharm.config.extensions_config import ExtensionsConfig
+from sinopharm.mcp import oauth_store
+from sinopharm.mcp.oauth import McpOAuthReauthorizationRequired, OAuthTokenManager
+from sinopharm.mcp.oauth_store import (
     McpOAuthTokenStore,
     McpOAuthTokenStoreUnavailable,
     StoredTokenLookup,
@@ -38,9 +38,9 @@ from deerflow.mcp.oauth_store import (
     oauth_token_request_fingerprint,
     set_mcp_oauth_token_store,
 )
-from deerflow.persistence.base import Base
-from deerflow.persistence.mcp_oauth_tokens import McpOAuthTokenRow, SqlMcpOAuthTokenRepository
-from deerflow.persistence.postgres_schema import dsn_with_search_path
+from sinopharm.persistence.base import Base
+from sinopharm.persistence.mcp_oauth_tokens import McpOAuthTokenRow, SqlMcpOAuthTokenRepository
+from sinopharm.persistence.postgres_schema import dsn_with_search_path
 
 SERVER = "reports"
 REQUEST = "r" * 64
@@ -91,7 +91,7 @@ def endpoint(monkeypatch):
             super().__init__(*args, **kwargs)
 
     monkeypatch.setattr(httpx, "AsyncClient", OfflineClient)
-    monkeypatch.setattr("deerflow.mcp.oauth.datetime", _Clock)
+    monkeypatch.setattr("sinopharm.mcp.oauth.datetime", _Clock)
     monkeypatch.setattr(_Clock, "current", datetime(2026, 1, 1, tzinfo=UTC))
     return server
 
@@ -254,7 +254,7 @@ async def test_tokens_are_encrypted_at_rest_and_unreadable_rows_fall_back_to_the
     # 子(这里已经消耗了)而不是在密码上失败，
     # 拒绝告诉连接的用户为什么和谁可以修正。
     other = _replica(session_factory, CredentialsCipher.from_keys([Fernet.generate_key()]))
-    with caplog.at_level("WARNING", logger="deerflow.mcp.oauth_store"):
+    with caplog.at_level("WARNING", logger="sinopharm.mcp.oauth_store"):
         with pytest.raises(McpOAuthReauthorizationRequired) as rejected:
             await other.get_authorization_header(SERVER)
     assert endpoint.refresh_requests == ["refresh-0", "refresh-0"]
@@ -430,7 +430,7 @@ async def test_an_unloadable_credentials_key_keeps_tokens_in_process(session_fac
     monkeypatch.setattr(store, "_cipher", broken_key)
     manager = OAuthTokenManager.from_extensions_config(_config(), token_store=store)
 
-    with caplog.at_level("WARNING", logger="deerflow.mcp.oauth"):
+    with caplog.at_level("WARNING", logger="sinopharm.mcp.oauth"):
         assert await manager.get_authorization_header(SERVER) == "Bearer access-1"
     assert "in this process only" in caplog.text
     assert _rows(session_factory) == []
@@ -439,7 +439,7 @@ async def test_an_unloadable_credentials_key_keeps_tokens_in_process(session_fac
 @pytest.mark.parametrize("backend", ["memory", "sqlite"])
 def test_gateway_shares_tokens_only_through_a_sql_database(backend, tmp_path):
     from app.gateway.mcp_oauth_tokens import build_mcp_oauth_token_store
-    from deerflow.config.database_config import DatabaseConfig
+    from sinopharm.config.database_config import DatabaseConfig
 
     database = DatabaseConfig(backend=backend, sqlite_dir=str(tmp_path))
     store = build_mcp_oauth_token_store(SimpleNamespace(database=database))
@@ -622,7 +622,7 @@ async def test_a_rotation_the_store_missed_is_stored_before_the_next_refresh(ses
 
 @pytest.mark.asyncio
 async def test_a_missed_rotation_reaches_peers_while_the_access_token_is_still_valid(session_factory, cipher, endpoint, monkeypatch):
-    monkeypatch.setattr("deerflow.mcp.oauth._UNSAVED_ROTATION_RETRY_SECONDS", 0.0)
+    monkeypatch.setattr("sinopharm.mcp.oauth._UNSAVED_ROTATION_RETRY_SECONDS", 0.0)
     a = _replica(session_factory, cipher)
     _fail_next_writes(a._token_store, monkeypatch)
     assert await a.get_authorization_header(SERVER) == "Bearer access-1"
