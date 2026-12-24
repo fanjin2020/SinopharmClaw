@@ -907,7 +907,8 @@ class LocalSandbox(Sandbox):
             else:
                 stdout, stderr, returncode, timed_out = self._run_windows_command(args, timeout, sandbox_env)
         else:
-            args = [shell, "-c", resolved_command]
+            # WSL can resolve Windows cmd.exe on PATH; it does not accept POSIX -c.
+            args = [shell, "/d", "/c", resolved_command] if self._shell_name(shell) == "cmd.exe" else [shell, "-c", resolved_command]
             stdout, stderr, returncode, timed_out = self._run_posix_command(args, timeout, sandbox_env)
 
         output = stdout

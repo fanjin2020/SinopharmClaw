@@ -75,25 +75,49 @@ def stats() -> dict:
     }
 
 
-async def invalidate_all() -> int:
-    """清空本地关账缓存，并按前缀安全清理 Redis 中的已关账汇总键。"""
-    cleared = len(_values)
-    _values.clear()
+GENERATION = "sc:closing-generation:v1"
+_local_generation = 0
+
+
+def _shared_required():
+    return bool(os.getenv("SC_CLOSING_CACHE_REDIS_URL") or os.getenv("SC_REDIS_URL") or os.getenv("DEER_FLOW_MULTI_INSTANCE") == "1")
+
+
+async def _generation():
+    from uuid import uuid4
+
     client = _get_redis()
+    if client is None:
+        return None if _shared_required() else _local_generation
+    try:
+        value = await client.get(GENERATION)
+        if value is None:
+            await client.set(GENERATION, uuid4().hex, nx=True)
+            value = await client.get(GENERATION)
+        return value
+    except Exception:
+        return None
+
+
+async def invalidate_all(*, detailed=False):
+    """切换命名空间，旧的在途回填不再可见，旧键由原 TTL 回收。"""
+    from uuid import uuid4
+
+    global _local_generation
+    client = _get_redis()
+    shared = client is not None or _shared_required()
+    ok = not shared
     if client is not None:
         try:
-            cursor = 0
-            while True:
-                cursor, keys = await client.scan(cursor=cursor, match="sc:closing:*", count=200)
-                if keys:
-                    await client.delete(*keys)
-                    cleared += len(keys)
-                if cursor == 0:
-                    break
+            ok = bool(await client.set(GENERATION, uuid4().hex))
         except Exception:
-            logger.debug("清理 Redis 关账缓存键失败，已清理本地缓存")
+            logger.warning("Redis 关账缓存版本切换失败")
+    _local_generation += 1
+    cleared = len(_values)
+    _values.clear()
     _stats["invalidations"] += 1
-    return cleared
+    status = "success" if ok else "partial" if cleared else "failed"
+    return {"cleared": cleared, "status": status, "shared": shared} if detailed else cleared
 
 
 @dataclass
@@ -179,7 +203,11 @@ async def token(db, actor, row, plan, scope):
     status = await closing.read_watermark(db, row, set(scope.values()), plan.period.start, periods.shift(plan.period.end, -1))
     if not status["complete"] or not status["epoch"]:
         return None
+    generation = await _generation()
+    if generation is None:
+        return None
     identity = (
+        generation,
         actor,
         row["app_id"],
         source_id,
@@ -239,10 +267,7 @@ def _decode_data(raw):
     if "v2" in parsed:
         result = {}
         for entry in parsed["v2"]:
-            result[tuple(entry["p"])] = {
-                metric_name: {grp: Decimal(val) for grp, val in val_map.items()}
-                for metric_name, val_map in entry["m"].items()
-            }
+            result[tuple(entry["p"])] = {metric_name: {grp: Decimal(val) for grp, val in val_map.items()} for metric_name, val_map in entry["m"].items()}
         return result
     return {tuple(parsed["p"]): {parsed["m"]: {"": Decimal(parsed["v"])}}}
 
@@ -268,10 +293,13 @@ async def get(key):
     client = _get_redis()
     if client is not None:
         try:
-            raw = await client.get("sc:closing:" + key.hex())
-            if raw is not None:
+            name = "sc:closing:" + key.hex()
+            started = monotonic()
+            raw, remaining = await client.pipeline(transaction=True).get(name).pttl(name).execute()
+            ttl = min(remaining / 1000, _ttl_seconds(), 300) - (monotonic() - started)
+            if raw is not None and ttl > 0:
                 decoded = _decode_data(raw)
-                _store_local(key, decoded, min(_ttl_seconds(), 300))
+                _store_local(key, decoded, ttl)
                 _stats["hits"] += 1
                 _stats["redis_hits"] += 1
                 return decoded

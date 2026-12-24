@@ -131,7 +131,7 @@ class StudioRun:
                     "step_id": s.step_id,
                     "data": {
                         "cells": [
-                            {k: c[k] for k in ("id", "label", "group", "period", "unit", "value", "state", "kind", "evidence", "method", "diagnostic_note", "net", "median", "mad", "threshold", "sample_size") if k in c}
+                            {k: c[k] for k in ("id", "label", "group", "period", "unit", "value", "state", "version", "kind", "evidence", "method", "diagnostic_note", "net", "median", "mad", "threshold", "sample_size") if k in c}
                             for c in data["cells"]
                             if c["id"].startswith(s.step_id + ".")
                         ]
@@ -139,7 +139,7 @@ class StudioRun:
                 }
                 for s in self.plan.steps
             ]
-            answer = {"blocks": blocks, "references": data["citations"], "charts": data.get("charts", [])}
+            answer = {"blocks": blocks, "references": data["citations"], "charts": data.get("charts", []), "verification_id": data["proof"][:16]}
             self.receipt = json.dumps(answer, ensure_ascii=False)
             if await self.verify(self.receipt):
                 from .followup import remember

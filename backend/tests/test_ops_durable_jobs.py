@@ -25,11 +25,11 @@ async def test_ops_jobs_migration_round_trip(tmp_path, monkeypatch):
 
         await asyncio.to_thread(bootstrap._upgrade, cfg, "0078_application_governance")
         await check("0078_application_governance", False)
-        await asyncio.to_thread(bootstrap._upgrade, cfg, "head")
+        await asyncio.to_thread(bootstrap._upgrade, cfg, "0079_ops_jobs")
         await check("0079_ops_jobs", True)
         await asyncio.to_thread(command.downgrade, cfg, "0078_application_governance")
         await check("0078_application_governance", False)
-        await asyncio.to_thread(bootstrap._upgrade, cfg, "head")
+        await asyncio.to_thread(bootstrap._upgrade, cfg, "0079_ops_jobs")
         await check("0079_ops_jobs", True)
         monkeypatch.setattr(ops_jobs.database, "require_session_factory", lambda: async_sessionmaker(engine))
         job, created = await ops_jobs.submit()
@@ -37,6 +37,10 @@ async def test_ops_jobs_migration_round_trip(tmp_path, monkeypatch):
         with pytest.raises(RuntimeError, match="防止降级丢失数据"):
             await asyncio.to_thread(command.downgrade, cfg, "0078_application_governance")
         await check("0079_ops_jobs", True)
+        async with engine.connect() as conn:
+            assert await conn.scalar(sa.select(jobs.c.job_id)) == job["job_id"]
+        await asyncio.to_thread(bootstrap._upgrade, cfg, "head")
+        await check("0080_ops_delivery", True)
         assert await ops_jobs.recent(job["job_id"]) == [job]
     finally:
         await engine.dispose()
@@ -75,7 +79,10 @@ async def test_single_submission_atomic_claim_and_restart_recovery(tmp_path, mon
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'ops.db'}")
     try:
         async with engine.begin() as db:
+            from deerflow.persistence.ops_delivery import outbox
+
             await db.run_sync(jobs.create)
+            await db.run_sync(outbox.create)
         sf = async_sessionmaker(engine)
         monkeypatch.setattr(ops_jobs.database, "require_session_factory", lambda: sf)
         clock = [100.0]
@@ -204,7 +211,9 @@ async def test_paged_scan_executes_keyset_and_filters_on_sqlite(tmp_path, monkey
         monkeypatch.setattr(structure_remap, "DRIFT_SOURCE_TIMEOUT", 0.05)
         result = await structure_remap._scan_sources()
         assert [(i["app_id"], i["source_id"], i["status"]) for i in result["items"]] == [
-            ("a", "2", "clean"), ("b", "1", "error"), ("b", "7", "clean"),
+            ("a", "2", "clean"),
+            ("b", "1", "error"),
+            ("b", "7", "clean"),
         ]
         assert (result["scanned"], result["clean"], result["errors"]) == (3, 2, 1)
     finally:

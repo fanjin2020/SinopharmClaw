@@ -374,6 +374,14 @@ async def test_studio_chat_displays_only_verified_receipts():
     payload = {"blocks": [dict(step_id="s1", data={"cells": [cell, dict(cell, id="s1.2", period="2026-02", value=None, state="pending")]})]}
     assert await answer(payload, True) == "```text\n[s1.1] 2026-01 收入 甲 20元\n[s1.2] 2026-02 收入 甲 待结账\n```"
     assert await answer(payload, False) == FAILURE
+    cell["version"] = 3
+    payload["verification_id"] = "0123456789abcdef"
+    report = await answer(payload, True)
+    assert "核验号 0123456789abcdef" in report and "20元 口径 V3" in report
+    assert await answer(payload, False) == FAILURE
+    assert await answer(dict(payload, verification_id="invalid"), True) == FAILURE
+    cell["version"] = True
+    assert await answer(payload, True) == FAILURE
     overflow = {"overflow": {"app": "ops", "agent": "a", "skill": "v"}}
     assert "/workspace/capabilities/studio?app=ops&agent=a&skill=v" in await answer(overflow, True)
     assert await answer(overflow, False) == FAILURE

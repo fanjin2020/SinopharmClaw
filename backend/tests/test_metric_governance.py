@@ -142,6 +142,11 @@ async def test_hr_employee_snapshots_bonus_and_salary_permissions(hr_data, monke
         await ask(202612, "总应发")
     actual = await ask(202612, "总应发", company_code="61003")
     assert actual["simulated"] and len(actual["values"]) == 1
+    proof = actual["provenance"]
+    assert proof["source_id"] == sid and proof["source_revision"] >= 1
+    assert proof["metrics"][0]["name"] == "总应发"
+    assert proof["request_batch"] in actual["values"][0]["id"]
+    assert "secret" not in proof and "config" not in proof
     assert (await ask(202608, "常规工资", company_code="61003"))["error"]
     # 一笔低于阈值的奖金会隐藏包含它的工资总额，防止两个可见合计相减。
     assert (await ask(202712, "应发金额", company_code="61003"))["error"]

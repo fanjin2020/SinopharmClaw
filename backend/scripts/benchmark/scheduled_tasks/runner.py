@@ -93,9 +93,11 @@ class Rows:
     """Read production rows; fixture setup uses the production repository only."""
 
     def __init__(self, sqlite_dir: Path):
-        if not sqlite_dir.is_absolute() or not (sqlite_dir / ".scheduled-benchmark-disposable").is_file() or not (sqlite_dir / "deerflow.db").is_file():
+        from deerflow.config.database_config import DatabaseConfig
+
+        db = Path(DatabaseConfig(backend="sqlite", sqlite_dir=str(sqlite_dir)).app_sqlite_path)
+        if not sqlite_dir.is_absolute() or not (sqlite_dir / ".scheduled-benchmark-disposable").is_file() or not db.is_file() or db.is_symlink():
             raise ValueError("Mark an existing disposable absolute SQLite directory before live execution")
-        db = sqlite_dir / "deerflow.db"
         self.read_engine = create_async_engine(URL.create("sqlite+aiosqlite", database=f"file:{db}", query={"mode": "ro", "uri": "true"}))
         self.write_engine = create_async_engine(URL.create("sqlite+aiosqlite", database=str(db)))
         self.read_session = async_sessionmaker(self.read_engine, expire_on_commit=False)

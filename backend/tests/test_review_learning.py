@@ -125,7 +125,7 @@ async def test_approved_scope_is_used_in_trial(monkeypatch):
         yield object()
 
     async def source(*args):
-        return dict(published=None)
+        return dict(published=None, draft=raw)
 
     monkeypatch.setattr(service.database, "require_session_factory", lambda: session)
     monkeypatch.setattr(service, "source_row", source)

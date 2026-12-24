@@ -90,6 +90,7 @@ type OpsHealth = {
     disk_free_gb: number | null;
   };
   alert_webhook?: {
+    available?: boolean;
     enabled: boolean;
     channel: "feishu" | "wecom" | "generic";
     configured: boolean;
@@ -100,11 +101,15 @@ type OpsHealth = {
   async_jobs_status?: "available" | "unavailable";
   async_jobs?: {
     job_id: string;
+    submitted_at: string;
+    delivery_status?: "pending" | "sending" | "sent" | "failed" | "skipped" | null;
+    delivery_attempt?: number;
     kind: string;
     status: "queued" | "running" | "completed" | "failed";
     started_at: string | null;
     finished_at: string | null;
     summary: string;
+    result?: { scanned?: number; clean?: number; drifted?: number; errors?: number } | null;
   }[];
   drift_alerts: {
     app_id: string;
@@ -132,11 +137,9 @@ export default function AdminPage() {
   const [clearingCache, setClearingCache] = useState(false);
   const [savingWebhook, setSavingWebhook] = useState(false);
   const [testingWebhook, setTestingWebhook] = useState(false);
-  const [webhookChannel, setWebhookChannel] = useState<
-    "feishu" | "wecom" | "generic"
-  >("feishu");
+  const [channelDraft, setWebhookChannel] = useState<"feishu" | "wecom" | "generic">();
   const [webhookUrl, setWebhookUrl] = useState("");
-  const [webhookEnabled, setWebhookEnabled] = useState(true);
+  const [enabledDraft, setWebhookEnabled] = useState<boolean>();
 
   const appsQuery = useQuery({
     queryKey: ["admin-home-apps", user?.id],
@@ -158,8 +161,26 @@ export default function AdminPage() {
       directoryApi<OpsHealth>("system/ops-health", "GET", undefined, signal),
     enabled: isAdmin,
     retry: false,
-    refetchInterval: (query) =>
-      query.state.data?.async_jobs?.some(({ status }) => status === "queued" || status === "running") ? 5000 : false,
+    refetchInterval: 60000,
+  });
+  type Job = NonNullable<OpsHealth["async_jobs"]>[number];
+  const latest = opsQuery.data?.async_jobs?.[0];
+  const active = latest?.status === "queued" || latest?.status === "running";
+  const jobQuery = useQuery({
+    queryKey: ["admin-drift-job", user?.id, latest?.job_id],
+    enabled: isAdmin && active,
+    queryFn: async ({ signal }) => {
+      const job = await directoryApi<Job>(`system/drift-scan/${latest!.job_id}`, "GET", undefined, signal);
+      if (job.status === "completed" || job.status === "failed") {
+        void queryClient.invalidateQueries({ queryKey: ["admin-home-ops-health", user?.id] });
+      }
+      return job;
+    },
+    retry: 1,
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      return status === "completed" || status === "failed" ? false : 5000;
+    },
   });
 
   if (user?.system_role === "regional_admin") redirect(ADMIN_PAGES.users);
@@ -181,14 +202,18 @@ export default function AdminPage() {
   async function handleClearCache() {
     setClearingCache(true);
     try {
-      const res = await directoryApi<{ cleared: number }>(
+      const res = await directoryApi<{ cleared: number; status: string; shared: boolean }>(
         "system/closing-cache/clear",
         "POST",
       );
       await queryClient.invalidateQueries({
         queryKey: ["admin-home-ops-health"],
       });
-      toast.success(`已清理关账汇总缓存（共 ${res.cleared} 条）`);
+      if (res.status !== "success") {
+        toast.error(`共享缓存失效未确认，本地清理 ${res.cleared} 条，请检查 Redis`);
+      } else {
+        toast.success(`已清理本地 ${res.cleared} 条${res.shared ? "，共享缓存版本已切换" : ""}`);
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "清理缓存失败");
     } finally {
@@ -236,11 +261,38 @@ export default function AdminPage() {
   const totalSources = apps.reduce((n, a) => n + a.sources.length, 0);
   const dispatch = dispatchQuery.data;
   const ops = opsQuery.data;
+  const webhookEnabled = enabledDraft ?? ops?.alert_webhook?.enabled ?? false;
+  const webhookChannel = channelDraft ?? ops?.alert_webhook?.channel ?? "feishu";
+  async function retryAlert(id: string) {
+    try {
+      await directoryApi(`system/drift-scan/${id}/retry-alert`, "POST");
+      toast.success("告警已重新排队");
+      await opsQuery.refetch();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "告警重发失败");
+    }
+  }
   const pendingSamples =
     dispatch?.samples.filter((s) => !s.approved).length ?? 0;
   const totalSkills =
     dispatch?.agents.reduce((n, a) => n + Object.keys(a.skills).length, 0) ?? 0;
   const driftAlerts = ops?.drift_alerts ?? [];
+  const job = active ? jobQuery.data ?? latest : latest;
+  const counts = job?.result;
+  const scanLabel = () => {
+    if (opsQuery.isLoading) return "正在读取巡检状态";
+    if (opsQuery.isError || ops?.async_jobs_status === "unavailable" || (active && jobQuery.isError)) return "巡检状态暂不可用";
+    if (!job) return "暂无全库巡检记录";
+    if (job.status === "queued") return "等待巡检";
+    if (job.status === "running") return "正在巡检";
+    if (job.status === "failed") return "巡检失败";
+    if (!counts?.scanned) return "没有已检来源";
+    if (counts.errors) return `${counts.errors} 个来源检查异常，${counts.drifted ?? 0} 个漂移`;
+    if (counts.drifted) return `${counts.drifted} 个来源存在漂移`;
+    if (driftAlerts.length) return "仍有历史漂移告警待核对";
+    return counts.clean === counts.scanned ? "全部已检外库结构一致" : "结果不完整";
+  };
+  const scanText = scanLabel();
 
   const todos: { label: string; href: string; action: string }[] = [];
   if (appsQuery.isSuccess && apps.length === 0) {
@@ -398,16 +450,12 @@ export default function AdminPage() {
             <p
               className={
                 "text-sm font-semibold " +
-                (driftAlerts.length > 0
-                  ? "text-amber-700 dark:text-amber-300"
-                  : "text-teal-700 dark:text-teal-300")
+                (scanText === "全部已检外库结构一致"
+                  ? "text-teal-700 dark:text-teal-300"
+                  : "text-amber-700 dark:text-amber-300")
               }
             >
-              {opsQuery.isLoading
-                ? "…"
-                : driftAlerts.length > 0
-                  ? `${driftAlerts.length} 个数据源存在漂移`
-                  : "全部已检外库结构一致"}
+              {scanText}
             </p>
             <p className="text-muted-foreground">
               {ops?.async_jobs_status === "unavailable"
@@ -438,6 +486,18 @@ export default function AdminPage() {
         </div>
 
         <details className="rounded-lg border p-3 text-xs">
+          <summary className="cursor-pointer font-medium">巡检任务与告警记录（最近 10 次）</summary>
+          {!ops || ops.async_jobs_status === "unavailable" ? "任务状态暂不可用" : !ops.async_jobs?.length ? "暂无任务" : ops.async_jobs.map((entry) => (
+            <div key={entry.job_id} className="mt-2 flex flex-wrap items-center gap-2 border-t pt-2">
+              <time>{new Date(entry.submitted_at).toLocaleString()}</time>
+              <code className="break-all">{entry.job_id}</code>
+              <span>{entry.summary}</span>
+              {entry.delivery_status && <span>告警：{({pending: "待发送", sending: "发送中", sent: "已受理", failed: "失败", skipped: "未启用"})[entry.delivery_status]} · 尝试 {entry.delivery_attempt} 次</span>}
+              {entry.delivery_status === "failed" && <Button type="button" size="sm" variant="outline" onClick={() => void retryAlert(entry.job_id)}>重发告警</Button>}
+            </div>
+          ))}
+        </details>
+        <details className="rounded-lg border p-3 text-xs">
           <summary className="flex cursor-pointer items-center justify-between gap-2 font-medium">
             <span className="flex items-center gap-1.5">
               <BellRing size={14} className="text-teal-600" />
@@ -446,7 +506,7 @@ export default function AdminPage() {
             <span className="text-muted-foreground">
               {ops?.alert_webhook?.configured
                 ? `${ops.alert_webhook.enabled ? "已启用" : "已暂停"} · ${ops.alert_webhook.masked_url}${ops.alert_webhook.last_status ? ` · 最近：${ops.alert_webhook.last_status}` : ""}`
-                : "未配置"}
+                : ops?.alert_webhook?.available === false ? "告警配置暂不可用" : "未配置"}
             </span>
           </summary>
           <div className="mt-3 grid gap-2 md:grid-cols-[10rem_minmax(0,1fr)_auto]">

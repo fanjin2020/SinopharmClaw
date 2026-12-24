@@ -38,19 +38,19 @@ def test_webhook_payload_formatting_and_masking():
 
 @pytest.mark.asyncio
 async def test_update_alert_webhook_rejects_insecure_http(tmp_path, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    monkeypatch.setattr(admin_ops.ops_delivery, "load", AsyncMock(return_value=None))
+    monkeypatch.setattr(admin_ops.ops_delivery, "save", AsyncMock(side_effect=lambda cfg: cfg))
     monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     monkeypatch.setattr(admin_ops, "_alert_config_memory", None)
     monkeypatch.setattr(admin_ops.closing_cache, "_get_redis", lambda: None)
 
     with pytest.raises(admin_ops.HTTPException) as exc:
-        await admin_ops.update_alert_webhook(
-            admin_ops.AlertWebhookUpdate(enabled=True, channel="feishu", url="http://evil.example.com/hook")
-        )
+        await admin_ops.update_alert_webhook(admin_ops.AlertWebhookUpdate(enabled=True, channel="feishu", url="http://evil.example.com/hook"))
     assert exc.value.status_code == 400
 
-    saved = await admin_ops.update_alert_webhook(
-        admin_ops.AlertWebhookUpdate(enabled=True, channel="wecom", url="https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=test123456")
-    )
+    saved = await admin_ops.update_alert_webhook(admin_ops.AlertWebhookUpdate(enabled=True, channel="wecom", url="https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=test123456"))
     assert saved["enabled"] is True
     assert saved["configured"] is True
     assert saved["channel"] == "wecom"

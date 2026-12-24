@@ -132,7 +132,9 @@ def test_fresh_gateway_boot_recovers_self_stop_once_after_running_snapshot(tmp_p
                     assert occurrence["status"] == "running"
                     assert occurrence["stop_requested_run_id"] == occurrence["run_id"]
                     assert parent["status"] == "enabled"
-                    await asyncio.to_thread(_sqlite_backup, live_dir / "deerflow.db", recovery_dir / "deerflow.db")
+                    source_db = Path(_config(live_dir, tmp_path / "skills").database.app_sqlite_path)
+                    assert source_db.is_file()
+                    await asyncio.to_thread(_sqlite_backup, source_db, recovery_dir / source_db.name)
                     record = await app.state.run_manager.get(occurrence["run_id"], user_id=DEFAULT_USER_ID)
                     return record, occurrence
 

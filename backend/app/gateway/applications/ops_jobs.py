@@ -9,8 +9,10 @@ from uuid import uuid4
 
 import sqlalchemy as sa
 
+from app.gateway.applications import ops_delivery
 from app.gateway.data_sources import database
 from app.gateway.organization.writes import insert_unique
+from deerflow.persistence.ops_delivery import outbox
 from deerflow.persistence.ops_jobs import jobs
 
 logger = logging.getLogger(__name__)
@@ -26,6 +28,9 @@ def public(row):
         return datetime.fromtimestamp(value, UTC).isoformat() if value is not None else None
 
     return {key: row[key] for key in ("job_id", "kind", "status", "attempt", "result")} | {
+        "delivery_status": row.get("delivery_status"),
+        "delivery_attempt": row.get("delivery_attempt"),
+        "delivery_reason": row.get("reason"),
         "submitted_at": stamp(row["submitted_at"]),
         "started_at": stamp(row["started_at"]),
         "finished_at": stamp(row["finished_at"]),
@@ -48,7 +53,7 @@ async def submit():
 
 async def recent(job_id=None):
     async with database.require_session_factory()() as db:
-        stmt = sa.select(jobs).where(c.kind == KIND)
+        stmt = sa.select(jobs, outbox.c.status.label("delivery_status"), outbox.c.attempt.label("delivery_attempt"), outbox.c.reason).outerjoin(outbox, outbox.c.job_id == c.job_id).where(c.kind == KIND)
         stmt = stmt.where(c.job_id == job_id) if job_id else stmt.order_by(c.submitted_at.desc(), c.job_id).limit(10)
         return [public(row) for row in (await db.execute(stmt)).mappings()]
 
@@ -59,18 +64,23 @@ async def claim(owner):
     async with database.require_session_factory().begin() as db:
         await db.execute(jobs.update().where(c.active_slot == KIND, expired, c.attempt >= MAX_ATTEMPTS).values(status="failed", active_slot=None, owner=None, lease_until=None, finished_at=now, result={"summary": "巡检恢复次数已达上限"}))
         claimed = await db.execute(
-            jobs.update().where(c.active_slot == KIND, sa.or_(c.status == "queued", expired), c.attempt < MAX_ATTEMPTS)
+            jobs.update()
+            .where(c.active_slot == KIND, sa.or_(c.status == "queued", expired), c.attempt < MAX_ATTEMPTS)
             .values(status="running", started_at=now, owner=owner, lease_until=now + LEASE, attempt=c.attempt + 1)
             .returning(c.job_id)
         )
         return claimed.scalar_one_or_none()
 
 
-async def update_owned(job_id, expected_owner, **values):
+async def update_owned(job_id, expected_owner, *, event=None, **values):
     now = time()
     async with database.require_session_factory().begin() as db:
         changed = await db.execute(jobs.update().where(c.job_id == job_id, c.owner == expected_owner, c.status == "running", c.lease_until > now).values(**values))
-        return changed.rowcount == 1
+        if changed.rowcount != 1:
+            return False
+        if event is not None:
+            await ops_delivery.enqueue(db, job_id, event)
+        return True
 
 
 async def worker(run, notify=None):
@@ -99,9 +109,10 @@ async def _execute(job_id, owner, run, notify):
             logger.exception("Administrative scan failed")
             result = {"summary": "巡检执行失败，详情见服务日志"}
             status = "failed"
-        saved = await update_owned(job_id, owner, status=status, finished_at=time(), result=result, active_slot=None, owner=None, lease_until=None)
-        if saved and status == "completed" and notify is not None:
-            await notify(output)
+        event = output if status == "completed" and result["drifted"] else None
+        saved = await update_owned(job_id, owner, event=event, status=status, finished_at=time(), result=result, active_slot=None, owner=None, lease_until=None)
+        if saved and event and notify is not None:
+            await ops_delivery.deliver_one(notify)
     finally:
         if not task.done():
             task.cancel()

@@ -441,6 +441,11 @@ export function TrialPanel({
               <p>
                 实际查询 {result.companies.length} 家公司 ·{" "}
                 {result.cells.length} 个单元格
+                {result.proof && (
+                  <span className="text-muted-foreground ml-2">
+                    核验号 <code>{result.proof.slice(0, 16)}</code>
+                  </span>
+                )}
               </p>
               {!published &&
                 onAddCase &&

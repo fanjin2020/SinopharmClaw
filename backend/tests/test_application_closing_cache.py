@@ -233,8 +233,17 @@ async def test_redis_refills_use_the_same_lru(monkeypatch):
     sample = {(1, 2): {"value": {"": Decimal("1")}}}
 
     class Redis:
-        async def get(self, key):
-            return closing_cache._encode_data(sample)
+        def pipeline(self, **kwargs):
+            return self
+
+        def get(self, key):
+            return self
+
+        def pttl(self, key):
+            return self
+
+        async def execute(self):
+            return closing_cache._encode_data(sample), 1500
 
     monkeypatch.setattr(closing_cache, "_get_redis", Redis)
     monkeypatch.setattr(closing_cache, "_values", closing_cache.OrderedDict())

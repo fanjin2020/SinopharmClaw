@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from app.gateway.applications import closing_cache, ops_jobs, structure_remap
+from app.gateway.applications import closing_cache, ops_delivery, ops_jobs, structure_remap
 from app.gateway.data_sources import database
 from app.gateway.routers.applications import _private
 from app.gateway.routers.database_sources import require_database_source_admin
@@ -150,7 +150,7 @@ def _mask_url(url: str) -> str:
     return f"{parsed.scheme}://{host}/***" if host else "***"
 
 
-async def _load_alert_config() -> dict:
+async def _legacy_alert_config() -> dict:
     global _alert_config_memory
     client = closing_cache._get_redis()
     if client is not None:
@@ -174,23 +174,26 @@ async def _load_alert_config() -> dict:
     return {"enabled": False, "channel": "feishu", "url": "", "last_sent_at": None, "last_status": None}
 
 
-async def _save_alert_config(cfg: dict) -> None:
-    global _alert_config_memory
-    _alert_config_memory = dict(cfg)
-    raw = json.dumps(cfg, ensure_ascii=False)
-    client = closing_cache._get_redis()
-    if client is not None:
-        try:
-            await client.set("sc:ops:alert_webhook", raw)
-        except Exception:
-            pass
+async def _load_alert_config() -> dict:
     try:
-        cfg_path = _alert_config_file()
-        cfg_path.parent.mkdir(parents=True, exist_ok=True)
-        cfg_path.write_text(raw, encoding="utf-8")
-        os.chmod(cfg_path, 0o600)
-    except Exception:
-        pass
+        stored = await ops_delivery.load()
+        return stored if stored is not None else await _legacy_alert_config()
+    except Exception as exc:
+        raise HTTPException(503, "告警配置暂不可用") from exc
+
+
+async def _save_alert_config(cfg: dict) -> dict:
+    try:
+        return await ops_delivery.save(cfg)
+    except Exception as exc:
+        raise HTTPException(503, "告警配置未保存，请刷新后重试并核对主库与凭据配置") from exc
+
+
+async def _record_receipt(cfg):
+    try:
+        await ops_delivery.receipt(cfg)
+    except Exception as exc:
+        logger.warning("告警回执未保存: %s", type(exc).__name__)
 
 
 def _public_alert_summary(cfg: dict) -> dict:
@@ -233,6 +236,8 @@ async def send_ops_alert(title: str, content: str, *, force: bool = False) -> di
     url = (cfg.get("url") or "").strip()
     if not url or (not force and not cfg.get("enabled")):
         return {"sent": False, "reason": "webhook_disabled_or_unconfigured"}
+    if not cfg.get("revision"):
+        cfg = await _save_alert_config(cfg)
     channel = cfg.get("channel") or "feishu"
     payload = _build_webhook_payload(channel, title, content)
     now = datetime.now(UTC).isoformat()
@@ -244,12 +249,12 @@ async def send_ops_alert(title: str, content: str, *, force: bool = False) -> di
         if ok:
             cfg["last_sent_at"] = now
         cfg["last_status"] = f"已接收 HTTP {resp.status_code}" if ok else f"平台未确认接收 HTTP {resp.status_code}"
-        await _save_alert_config(cfg)
+        await _record_receipt(cfg)
         return {"sent": ok, "status_code": resp.status_code}
     except Exception as exc:
         cfg["last_attempt_at"] = now
         cfg["last_status"] = f"发送异常: {type(exc).__name__}"
-        await _save_alert_config(cfg)
+        await _record_receipt(cfg)
         return {"sent": False, "error": "告警请求未能完成"}
 
 
@@ -272,13 +277,20 @@ async def ops_health():
             jobs_status = "available"
         except Exception as exc:
             logger.warning("Operations job status unavailable: %s", type(exc).__name__)
+    alert = {**_public_alert_summary({}), "available": False}
+    if db_health["healthy"]:
+        try:
+            async with asyncio.timeout(2):
+                alert = {**_public_alert_summary(await _load_alert_config()), "available": True}
+        except (TimeoutError, HTTPException):
+            logger.warning("Alert settings unavailable")
     return {
         "database": db_health,
         "redis": await _check_redis_health(),
         "sso": _detect_sso_status(),
         "closing_cache": closing_cache.stats(),
         "backup": await asyncio.to_thread(_read_backup_status),
-        "alert_webhook": _public_alert_summary(await _load_alert_config()),
+        "alert_webhook": alert,
         "async_jobs": recent_jobs,
         "async_jobs_status": jobs_status,
         "drift_alerts": await structure_remap.list_drift_alerts(),
@@ -301,8 +313,7 @@ async def update_alert_webhook(body: AlertWebhookUpdate):
         "channel": body.channel,
         "url": new_url,
     }
-    await _save_alert_config(updated)
-    return _public_alert_summary(updated)
+    return _public_alert_summary(await _save_alert_config(updated))
 
 
 @router.post("/alert-webhook/test")
@@ -318,15 +329,11 @@ async def test_alert_webhook():
     return result
 
 
-async def notify_drift(res: dict) -> None:
-    if not res.get("drifted"):
-        return
-    items = [item for item in res["items"] if item["status"] == "drifted"]
-    lines = [
-        f"- {i['source_name']}：缺表 {len(i.get('missing_tables') or [])} / 缺列 {len(i.get('missing_columns') or [])}，影响 {len(i.get('impacted_metrics') or [])} 个指标、{len(i.get('impacted_skills') or [])} 个技能"
-        for i in items[:10]
-    ]
-    await send_ops_alert(f"外库 Schema 漂移告警（{res['drifted']} 个数据源）", "\n".join(lines))
+async def notify_drift(res: dict) -> dict:
+    lines = [f"巡检任务：{res['job_id']}"]
+    for item in res["items"]:
+        lines.append(f"- {item['source_name']}：缺表 {item['missing_tables']} / 缺列 {item['missing_columns']}，影响 {item['impacted_metrics']} 个指标、{item['impacted_skills']} 个技能")
+    return await send_ops_alert(f"外库 Schema 漂移告警（{res['drifted']} 个数据源）", "\n".join(lines))
 
 
 @router.post("/drift-scan", status_code=202)
@@ -344,8 +351,18 @@ async def drift_scan_status(job_id: str):
     return rows[0]
 
 
+@router.post("/drift-scan/{job_id}/retry-alert", status_code=202)
+async def retry_drift_alert(job_id: str):
+    cfg = await _load_alert_config()
+    if not cfg.get("enabled") or not cfg.get("url"):
+        raise HTTPException(409, "请先配置并启用告警通道")
+    if len(job_id) != 32 or not await ops_delivery.retry_failed(job_id):
+        raise HTTPException(409, "仅可重发已失败且尚未重新排队的告警")
+    return {"job_id": job_id, "queued": True}
+
+
 @router.post("/closing-cache/clear")
 async def clear_closing_cache():
     """手动清空已关账汇总缓存（本地进程 + Redis 分布式键）。"""
-    cleared = await closing_cache.invalidate_all()
-    return {"cleared": cleared, "stats": closing_cache.stats()}
+    result = await closing_cache.invalidate_all(detailed=True)
+    return {**result, "stats": closing_cache.stats()}

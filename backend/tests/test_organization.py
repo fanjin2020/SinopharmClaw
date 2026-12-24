@@ -357,7 +357,7 @@ async def test_upgrade_existing_database_preserves_user_and_thread(tmp_path, par
             assert any(index["name"] == "ix_organization_units_kind_code" and index["column_names"] == ["kind", "code"] for index in indexes)
             personnel_indexes = await connection.run_sync(lambda conn: sa.inspect(conn).get_indexes("personnel_records"))
             assert any(index["name"] == "ix_personnel_records_movement_date" and index["column_names"] == ["ismainjob", "trnsevent", "begindate"] for index in personnel_indexes)
-            assert (await connection.execute(sa.text("SELECT version_num FROM alembic_version"))).scalar_one() == "0079_ops_jobs"
+            assert (await connection.execute(sa.text("SELECT version_num FROM alembic_version"))).scalar_one() == "0080_ops_delivery"
             assert await connection.scalar(sa.text("SELECT count(*) FROM employees")) == 0
             assert not await connection.run_sync(lambda conn: sa.inspect(conn).get_unique_constraints("employee_accounts"))
             lookup = await connection.run_sync(lambda conn: sa.inspect(conn).get_indexes("employee_accounts"))

@@ -442,7 +442,7 @@ async def test_create_observes_delete_and_recreate_at_insert_boundary(tmp_path):
             return
         replaced = True
         lock_statement = statement
-        with contextlib.closing(sqlite3.connect(tmp_path / "deerflow.db")) as connection:
+        with contextlib.closing(sqlite3.connect(DatabaseConfig(backend="sqlite", sqlite_dir=str(tmp_path)).app_sqlite_path)) as connection:
             with connection:
                 connection.execute("DELETE FROM threads_meta WHERE thread_id = ?", ("thread-1",))
                 connection.execute(
@@ -524,7 +524,7 @@ async def test_request_cancel_rejects_delete_recreate_before_scope_lock(tmp_path
         if replaced or "UPDATE THREADS_META" not in statement.upper():
             return
         replaced = True
-        with contextlib.closing(sqlite3.connect(tmp_path / "deerflow.db")) as connection:
+        with contextlib.closing(sqlite3.connect(DatabaseConfig(backend="sqlite", sqlite_dir=str(tmp_path)).app_sqlite_path)) as connection:
             with connection:
                 connection.execute("DELETE FROM threads_meta WHERE thread_id = ?", ("thread-1",))
                 connection.execute(

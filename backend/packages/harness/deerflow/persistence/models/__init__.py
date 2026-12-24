@@ -28,7 +28,6 @@ from deerflow.persistence.channel_runtime_configs.model import ChannelRuntimeCon
 from deerflow.persistence.channel_thread_bindings.model import ChannelThreadBindingRow
 from deerflow.persistence.closing import TABLES as closing_tables
 from deerflow.persistence.evolution import TABLES as evolution_tables
-from deerflow.persistence.ops_jobs import jobs as ops_jobs_table
 from deerflow.persistence.extension_leases.model import ExtensionExecutionLeaseRow
 from deerflow.persistence.feedback.model import FeedbackRow
 from deerflow.persistence.governance import TABLES as governance_tables
@@ -40,6 +39,9 @@ from deerflow.persistence.mcp_oauth_tokens.model import McpOAuthTokenRow
 from deerflow.persistence.mcp_tasks.model import McpTaskRow
 from deerflow.persistence.models.run_event import RunEventRow, RunEventThreadSeqRow
 from deerflow.persistence.notification_deliveries.model import NotificationDeliveryRow
+from deerflow.persistence.ops_delivery import outbox as ops_outbox_table
+from deerflow.persistence.ops_delivery import settings as ops_settings_table
+from deerflow.persistence.ops_jobs import jobs as ops_jobs_table
 from deerflow.persistence.organization.access import organization_user_grants
 from deerflow.persistence.organization.administration import system_policy, usage
 from deerflow.persistence.organization.business import business_roles, employee_accounts, user_business_roles
@@ -72,6 +74,8 @@ __all__ = [
     "closing_tables",
     "evolution_tables",
     "ops_jobs_table",
+    "ops_outbox_table",
+    "ops_settings_table",
     "governance_tables",
     "intelligence_tables",
     "dispatch_tables",
