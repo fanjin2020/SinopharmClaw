@@ -1,6 +1,9 @@
-import { useId, useState } from "react";
+import { FileDown, Printer } from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/core/auth/AuthProvider";
 
 import {
   api,
@@ -15,6 +18,13 @@ import {
   type Trial,
 } from "./api";
 import { BalanceInputs, type Baseline } from "./balance";
+import {
+  briefingTitleFor,
+  buildExecutiveBriefingHtml,
+  captureChartSvgs,
+  downloadExecutiveBriefingHtml,
+  printExecutiveBriefing,
+} from "./briefing-export";
 import { EvidenceChart } from "./evidence-chart";
 import { field, month } from "./fields";
 
@@ -140,6 +150,8 @@ export function TrialPanel({
   onAddCase?: (month: string, expected: Case["expected"]) => void;
 }) {
   const { root, data, busy, run } = context;
+  const { user } = useAuth();
+  const chartsContainerRef = useRef<HTMLDivElement>(null);
   const [period, setPeriod] = useState(month);
   const evidencePrefix = useId();
   const [end, setEnd] = useState("");
@@ -470,21 +482,23 @@ export function TrialPanel({
               仅部分结果可用。待结账、受限和不可计算的格子均未补零。
             </p>
           )}
-          {result.charts
-            ? result.charts.map((chart, i) => (
-                <EvidenceChart
-                  chart={chart}
-                  evidencePrefix={evidencePrefix}
-                  key={i}
-                />
-              ))
-            : steps.map((s) => (
-                <Chart
-                  key={s.asset_id}
-                  kind={s.chart}
-                  values={result.cells.filter((c) => c.asset_id === s.asset_id)}
-                />
-              ))}
+          <div ref={chartsContainerRef} className="space-y-4">
+            {result.charts
+              ? result.charts.map((chart, i) => (
+                  <EvidenceChart
+                    chart={chart}
+                    evidencePrefix={evidencePrefix}
+                    key={i}
+                  />
+                ))
+              : steps.map((s) => (
+                  <Chart
+                    key={s.asset_id}
+                    kind={s.chart}
+                    values={result.cells.filter((c) => c.asset_id === s.asset_id)}
+                  />
+                ))}
+          </div>
           <div className="max-h-96 overflow-auto rounded-lg border">
             <table className="w-full text-left text-xs whitespace-nowrap">
               <thead className="bg-muted sticky top-0">
@@ -639,6 +653,52 @@ export function TrialPanel({
                   导出 {kind.toUpperCase()}
                 </Button>
               ))}
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => {
+                  const html = buildExecutiveBriefingHtml({
+                    title: briefingTitleFor(published),
+                    purpose: published?.purpose,
+                    agentName: published?.agent_name,
+                    exporterName: user?.email || user?.id || "授权用户",
+                    request,
+                    result,
+                    chartSvgs: captureChartSvgs(chartsContainerRef.current),
+                  });
+                  if (!printExecutiveBriefing(html)) {
+                    toast.error("浏览器拦截了打印弹窗，请允许弹窗或改用下载归档简报");
+                  }
+                }}
+              >
+                <Printer size={14} />
+                打印 / PDF 经营简报（含图与水印）
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  const title = briefingTitleFor(published);
+                  const html = buildExecutiveBriefingHtml({
+                    title,
+                    purpose: published?.purpose,
+                    agentName: published?.agent_name,
+                    exporterName: user?.email || user?.id || "授权用户",
+                    request,
+                    result,
+                    chartSvgs: captureChartSvgs(chartsContainerRef.current),
+                  });
+                  downloadExecutiveBriefingHtml(html, title, request?.month);
+                  toast.success("已下载带图表与核验水印的经营分析简报");
+                }}
+              >
+                <FileDown size={14} />
+                下载归档简报 (.html)
+              </Button>
             </div>
           ) : result.mode === "live" ? (
             <p className="text-muted-foreground">

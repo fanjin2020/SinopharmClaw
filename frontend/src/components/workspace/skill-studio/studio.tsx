@@ -2,6 +2,7 @@
 
 import {
   ArrowLeft,
+  BellRing,
   BookOpenCheck,
   Layers3,
   Plus,
@@ -29,6 +30,7 @@ import { field, panel } from "./fields";
 import { Parallel } from "./parallel";
 import { Registry } from "./registry";
 import { Reviews } from "./reviews";
+import { SubscribeSkillDialog } from "./subscribe-dialog";
 import { BlueprintTemplates } from "./templates";
 import { TrialPanel } from "./trial";
 
@@ -184,6 +186,7 @@ function Desk({
   const [editor, setEditor] = useState(0);
   const [draft, setDraft] = useState<Draft>();
   const [editing, setEditing] = useState(false);
+  const [subscribeOpen, setSubscribeOpen] = useState(false);
   const [insights, setInsights] = useState<{
     days: number;
     total_runs: number;
@@ -360,6 +363,15 @@ function Desk({
                   <div className="flex flex-wrap gap-2">
                     <Button
                       size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => setSubscribeOpen(true)}
+                    >
+                      <BellRing size={14} />
+                      定时订阅推送
+                    </Button>
+                    <Button
+                      size="sm"
                       variant="ghost"
                       disabled={busy}
                       onClick={() =>
@@ -438,6 +450,12 @@ function Desk({
                   context={context}
                   published={choice}
                   steps={choice.charts ?? []}
+                />
+                <SubscribeSkillDialog
+                  key={choice.agent_id + "/" + choice.id}
+                  skill={choice}
+                  open={subscribeOpen}
+                  onOpenChange={setSubscribeOpen}
                 />
               </section>
             ) : (
