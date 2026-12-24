@@ -192,6 +192,8 @@ type DriftResult = {
   missing_tables: string[];
   missing_columns: { table: string; column: string }[];
   added_columns: { table: string; column: string }[];
+  impacted_metrics?: { name: string; table: string; reasons: string[] }[];
+  impacted_skills?: { id: string; title: string; metrics: string[] }[];
 };
 
 function SchemaDriftPanel({
@@ -274,6 +276,24 @@ function SchemaDriftPanel({
                   {result.missing_columns
                     .slice(0, 10)
                     .map((c) => `${c.table}.${c.column}`)
+                    .join("、")}
+                </p>
+              )}
+              {result.impacted_metrics && result.impacted_metrics.length > 0 && (
+                <p>
+                  受影响指标（{result.impacted_metrics.length} 个）：
+                  {result.impacted_metrics
+                    .slice(0, 8)
+                    .map((m) => `${m.name}（${m.reasons.join("；")}）`)
+                    .join("、")}
+                </p>
+              )}
+              {result.impacted_skills && result.impacted_skills.length > 0 && (
+                <p>
+                  受影响已发布技能（{result.impacted_skills.length} 个）：
+                  {result.impacted_skills
+                    .slice(0, 8)
+                    .map((s) => `${s.title}（涉及：${s.metrics.join("/")}）`)
                     .join("、")}
                 </p>
               )}

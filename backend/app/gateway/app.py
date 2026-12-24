@@ -1320,8 +1320,9 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
     app.include_router(application_reviews.router)
     app.include_router(application_intelligence.router)
     app.include_router(application_intelligence.personal)
-    from app.gateway.routers import intelligent_dispatch
+    from app.gateway.routers import admin_ops, intelligent_dispatch
 
+    app.include_router(admin_ops.router)
     app.include_router(intelligent_dispatch.router)
 
     # MCP API 安装在 /api/mcp

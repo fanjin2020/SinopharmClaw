@@ -277,16 +277,257 @@ def compare_live_schema(published, live):
     }
 
 
+async def _load_studio_references(db, aid: str, sid: str):
+    """读取本应用下指向当前数据源的工坊资产与已发布技能，用于漂移影响面血缘分析。"""
+    from deerflow.persistence import studio as studio_tables
+
+    asset_rows = (
+        await db.execute(
+            sa.select(
+                studio_tables.assets.c.asset_id,
+                studio_tables.assets.c.mapping,
+                studio_tables.assets.c.definition,
+            ).where(
+                studio_tables.assets.c.app_id == aid,
+                studio_tables.assets.c.enabled.is_(True),
+            )
+        )
+    ).mappings().all()
+    matching_assets = []
+    for item in asset_rows:
+        mapping = item["mapping"] or {}
+        src = mapping.get("source_id") or mapping.get("source") or ""
+        metric_name = mapping.get("metric") or (item["definition"] or {}).get("metric") or ""
+        if src == sid and metric_name:
+            matching_assets.append({"asset_id": item["asset_id"], "metric": metric_name})
+    if not matching_assets:
+        return [], []
+    skill_rows = (
+        await db.execute(
+            sa.select(
+                studio_tables.bindings.c.draft_id,
+                studio_tables.versions.c.body,
+            )
+            .select_from(
+                studio_tables.bindings.join(
+                    studio_tables.reviews,
+                    studio_tables.bindings.c.review_id == studio_tables.reviews.c.id,
+                ).join(
+                    studio_tables.versions,
+                    studio_tables.reviews.c.version_id == studio_tables.versions.c.id,
+                )
+            )
+            .where(
+                studio_tables.bindings.c.app_id == aid,
+                studio_tables.bindings.c.enabled.is_(True),
+                studio_tables.bindings.c.revoked.is_(False),
+            )
+        )
+    ).mappings().all()
+    skills = []
+    for item in skill_rows:
+        body = item["body"] or {}
+        step_assets = [s.get("asset_id") for s in body.get("steps", []) if isinstance(s, dict) and s.get("asset_id")]
+        skills.append({"id": item["draft_id"], "title": body.get("title") or item["draft_id"], "asset_ids": step_assets})
+    return matching_assets, skills
+
+
+def analyze_drift_impact(published: dict, diff: dict, *, studio_assets=(), studio_skills=()) -> dict:
+    """结合已发布指标图谱与工坊资产/技能，计算表/列漂移的精确影响面清单。"""
+    missing_tables = set(diff.get("missing_tables") or [])
+    missing_cols = {(c["table"], c["column"]) for c in (diff.get("missing_columns") or []) if isinstance(c, dict)}
+    if not missing_tables and not missing_cols:
+        return {"impacted_metrics": [], "impacted_skills": []}
+
+    pub_tables = (published or {}).get("tables") or {}
+    pub_metrics = (published or {}).get("metrics") or []
+    impacted_map: dict[str, dict] = {}
+
+    for m in pub_metrics:
+        name = m.get("name") or ""
+        tname = m.get("table") or ""
+        if not name:
+            continue
+        reasons = []
+        if tname and tname in missing_tables:
+            reasons.append(f"表缺失: {tname}")
+        if tname:
+            tmeta = pub_tables.get(tname) or {}
+            check_cols = [
+                ("度量列", m.get("field")),
+                ("时间列", m.get("time_key")),
+                ("公司键", tmeta.get("company_key")),
+                ("部门键", tmeta.get("dept_key")),
+            ]
+            for role, col in check_cols:
+                if col and (tname, col) in missing_cols:
+                    reasons.append(f"{role}缺失: {tname}.{col}")
+        if reasons:
+            impacted_map[name] = {"name": name, "table": tname, "reasons": reasons}
+
+    # 向下游复合/比率公式指标级联传播影响面
+    changed = True
+    while changed:
+        changed = False
+        for m in pub_metrics:
+            name = m.get("name") or ""
+            formula = m.get("formula") or ""
+            if not name or name in impacted_map or not formula:
+                continue
+            refs = [dep for dep in impacted_map if dep in formula]
+            if refs:
+                impacted_map[name] = {
+                    "name": name,
+                    "table": m.get("table") or "",
+                    "reasons": [f"依赖受影响指标: {', '.join(refs[:5])}"],
+                }
+                changed = True
+
+    impacted_metric_names = set(impacted_map)
+    impacted_asset_to_metric = {
+        a["asset_id"]: a["metric"] for a in studio_assets if a.get("metric") in impacted_metric_names
+    }
+    impacted_skills = []
+    for sk in studio_skills:
+        hit_metrics = sorted({impacted_asset_to_metric[aid] for aid in sk.get("asset_ids", []) if aid in impacted_asset_to_metric})
+        if hit_metrics:
+            impacted_skills.append({"id": sk["id"], "title": sk["title"], "metrics": hit_metrics})
+
+    return {
+        "impacted_metrics": list(impacted_map.values())[:50],
+        "impacted_skills": impacted_skills[:50],
+    }
+
+
+_drift_cache: dict[str, dict] = {}
+
+
+def _record_drift_result(aid: str, sid: str, source_name: str, result: dict) -> None:
+    import json
+    from app.gateway.applications import closing_cache
+
+    key = f"{aid}:{sid}"
+    entry = {
+        "app_id": aid,
+        "source_id": sid,
+        "source_name": source_name,
+        "status": result.get("status", "clean"),
+        "checked_at": result.get("checked_at", ""),
+        "missing_tables_count": len(result.get("missing_tables") or []),
+        "missing_columns_count": len(result.get("missing_columns") or []),
+        "added_columns_count": len(result.get("added_columns") or []),
+        "impacted_metrics_count": len(result.get("impacted_metrics") or []),
+        "impacted_skills_count": len(result.get("impacted_skills") or []),
+    }
+    _drift_cache[key] = entry
+    client = closing_cache._get_redis()
+    if client is not None:
+        try:
+            client.hset("sc:drift:alerts", key, json.dumps(entry, ensure_ascii=False))
+            client.expire("sc:drift:alerts", 7 * 86400)
+        except Exception:
+            pass
+
+
+def list_drift_alerts() -> list[dict]:
+    import json
+    from app.gateway.applications import closing_cache
+
+    merged = dict(_drift_cache)
+    client = closing_cache._get_redis()
+    if client is not None:
+        try:
+            raw_map = client.hgetall("sc:drift:alerts")
+            for k, v in raw_map.items():
+                key = k.decode() if isinstance(k, bytes) else str(k)
+                val = v.decode() if isinstance(v, bytes) else str(v)
+                parsed = json.loads(val)
+                if key not in merged or parsed.get("checked_at", "") > merged[key].get("checked_at", ""):
+                    merged[key] = parsed
+        except Exception:
+            pass
+    return sorted(
+        [item for item in merged.values() if item.get("status") == "drifted"],
+        key=lambda x: x.get("checked_at", ""),
+        reverse=True,
+    )
+
+
 async def drift_check(aid, sid):
-    """主动连接外部数据库对比已发布字典，只读巡检结构漂移，不修改任何草稿。"""
+    """主动连接外部数据库对比已发布字典，只读巡检结构漂移并计算受影响指标与技能血缘，不修改任何草稿。"""
     from app.gateway.applications import catalog
     from app.gateway.applications.contracts import EXTERNAL_DATABASES
 
     async with database.require_session_factory()() as db:
         row = await service.source_row(db, aid, sid)
+        studio_assets, studio_skills = await _load_studio_references(db, aid, sid)
     cfg = row["config"] or {}
     if row["kind"] != "database" or cfg.get("builtin_hr") or cfg.get("connection") not in EXTERNAL_DATABASES or not row["published"]:
-        return {"status": "unsupported", "checked_at": datetime.now(UTC).isoformat(), "missing_tables": [], "missing_columns": [], "added_columns": []}
+        return {
+            "status": "unsupported",
+            "checked_at": datetime.now(UTC).isoformat(),
+            "missing_tables": [],
+            "missing_columns": [],
+            "added_columns": [],
+            "impacted_metrics": [],
+            "impacted_skills": [],
+        }
     live = await catalog.discover(row)
     diff = compare_live_schema(row["published"], live)
-    return {**diff, "checked_at": datetime.now(UTC).isoformat()}
+    impact_info = analyze_drift_impact(row["published"], diff, studio_assets=studio_assets, studio_skills=studio_skills)
+    result = {**diff, **impact_info, "checked_at": datetime.now(UTC).isoformat()}
+    _record_drift_result(aid, sid, row.get("name") or sid, result)
+    return result
+
+
+async def scan_all_sources_drift() -> dict:
+    """全量只读巡检所有已发布外部数据库数据源的结构漂移与影响面。"""
+    from app.gateway.applications.contracts import EXTERNAL_DATABASES
+    from deerflow.persistence.applications import sources as sources_table
+
+    async with database.require_session_factory()() as db:
+        rows = (
+            await db.execute(
+                sa.select(
+                    sources_table.c.app_id,
+                    sources_table.c.id,
+                    sources_table.c.name,
+                    sources_table.c.kind,
+                    sources_table.c.enabled,
+                    sources_table.c.config,
+                    sources_table.c.published,
+                )
+            )
+        ).mappings().all()
+
+    scanned = drifted = clean = errors = 0
+    items = []
+    for r in rows:
+        cfg = r["config"] or {}
+        if not r["enabled"] or r["kind"] != "database" or cfg.get("builtin_hr") or cfg.get("connection") not in EXTERNAL_DATABASES or not r["published"]:
+            continue
+        scanned += 1
+        try:
+            res = await drift_check(r["app_id"], r["id"])
+            if res["status"] == "drifted":
+                drifted += 1
+            elif res["status"] == "clean":
+                clean += 1
+            items.append({"app_id": r["app_id"], "source_id": r["id"], "source_name": r["name"], **res})
+        except Exception as exc:
+            errors += 1
+            items.append({
+                "app_id": r["app_id"],
+                "source_id": r["id"],
+                "source_name": r["name"],
+                "status": "error",
+                "error": str(exc)[:200],
+            })
+    return {
+        "checked_at": datetime.now(UTC).isoformat(),
+        "scanned": scanned,
+        "drifted": drifted,
+        "clean": clean,
+        "errors": errors,
+        "items": items,
+    }

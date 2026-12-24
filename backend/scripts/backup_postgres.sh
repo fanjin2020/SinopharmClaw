@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# 国药云智 PostgreSQL 自动定时备份与完整性校验脚本
+# 用法:
+#   SC_PG_CONTAINER=sinopharm-postgres SC_PG_USER=sinopharm SC_PG_DB=sinopharm \
+#     SC_BACKUP_DIR=/home/research/apps/deerflow-hr/backups bash backup_postgres.sh
+# 或通过 PGHOST/PGPORT/PGUSER/PGDATABASE/PGPASSWORD 直连 pg_dump。
+set -euo pipefail
+
+BACKUP_DIR="${SC_BACKUP_DIR:-/home/research/apps/deerflow-hr/backups}"
+RETENTION_DAYS="${SC_BACKUP_RETENTION_DAYS:-7}"
+CONTAINER="${SC_PG_CONTAINER:-}"
+PG_USER="${SC_PG_USER:-${PGUSER:-sinopharm}}"
+PG_DB="${SC_PG_DB:-${PGDATABASE:-sinopharm}}"
+
+mkdir -p "$BACKUP_DIR"
+chmod 700 "$BACKUP_DIR"
+
+STAMP=$(date -u +"%Y%m%d_%H%M%S")
+ISO_NOW=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+FILENAME="sinopharm_${STAMP}.dump"
+TARGET="$BACKUP_DIR/$FILENAME"
+TMP_TARGET="${TARGET}.tmp"
+
+cleanup() {
+  rm -f "$TMP_TARGET"
+}
+trap cleanup EXIT
+
+if [ -n "$CONTAINER" ]; then
+  docker exec "$CONTAINER" pg_dump -U "$PG_USER" -d "$PG_DB" -Fc --compress=6 > "$TMP_TARGET"
+  VERIFIED_LINES=$(docker exec -i "$CONTAINER" pg_restore --list < "$TMP_TARGET" | grep -c "TABLE DATA" || true)
+else
+  pg_dump -U "$PG_USER" -d "$PG_DB" -Fc --compress=6 -f "$TMP_TARGET"
+  VERIFIED_LINES=$(pg_restore --list "$TMP_TARGET" | grep -c "TABLE DATA" || true)
+fi
+
+SIZE_BYTES=$(stat -c%s "$TMP_TARGET" 2>/dev/null || wc -c < "$TMP_TARGET")
+if [ "$SIZE_BYTES" -lt 1024 ] || [ "$VERIFIED_LINES" -lt 1 ]; then
+  echo "ERROR: backup verification failed (size=$SIZE_BYTES, tables=$VERIFIED_LINES)" >&2
+  exit 1
+fi
+
+mv "$TMP_TARGET" "$TARGET"
+chmod 600 "$TARGET"
+
+# 滚动清理超出保留天数的历史备份
+find "$BACKUP_DIR" -maxdepth 1 -name "sinopharm_*.dump" -type f -mtime +"$RETENTION_DAYS" -delete || true
+
+# 写入无敏感信息的最新备份元数据供管理后台健康卡片读取
+cat > "$BACKUP_DIR/latest_backup.json" <<EOF
+{
+  "ok": true,
+  "timestamp": "$ISO_NOW",
+  "filename": "$FILENAME",
+  "size_bytes": $SIZE_BYTES,
+  "verified_tables": $VERIFIED_LINES,
+  "retention_days": $RETENTION_DAYS
+}
+EOF
+chmod 644 "$BACKUP_DIR/latest_backup.json"
+
+echo "BACKUP_OK file=$FILENAME size_bytes=$SIZE_BYTES verified_tables=$VERIFIED_LINES"

@@ -1,4 +1,4 @@
-"""已确认关账的简单汇总缓存。支持单进程内存与可选 Redis 分布式后端，按关账 epoch 与版本自动失效。"""
+"""已确认关账的汇总缓存。支持单进程内存与 Redis 分布式后端，按关账 epoch 与版本自动失效，支持命中率观测与可选分组/月序列缓存。"""
 
 import asyncio
 import json
@@ -15,12 +15,14 @@ from time import monotonic
 logger = logging.getLogger(__name__)
 
 MAX_ENTRIES = 512
+MAX_CACHED_CELLS = 500
 TTL_SECONDS = 1800
 CACHEABLE_CONNECTIONS = frozenset({"postgresql", "mysql", "dameng", "vastbase"})
 _values = OrderedDict()
 _stripes = {}
 _redis_client = None
 _redis_url_loaded = None
+_stats = {"hits": 0, "misses": 0, "redis_hits": 0, "puts": 0, "invalidations": 0}
 
 
 def _ttl_seconds() -> int:
@@ -50,13 +52,55 @@ def _get_redis():
     return _redis_client
 
 
+def stats() -> dict:
+    total = _stats["hits"] + _stats["misses"]
+    return {
+        "hits": _stats["hits"],
+        "misses": _stats["misses"],
+        "redis_hits": _stats["redis_hits"],
+        "puts": _stats["puts"],
+        "invalidations": _stats["invalidations"],
+        "hit_rate": round(_stats["hits"] / total, 4) if total else 0.0,
+        "entries": len(_values),
+        "ttl_seconds": _ttl_seconds(),
+        "redis_enabled": _get_redis() is not None,
+    }
+
+
+def invalidate_all() -> int:
+    """清空本地关账缓存，并按前缀安全清理 Redis 中的已关账汇总键。"""
+    cleared = len(_values)
+    _values.clear()
+    client = _get_redis()
+    if client is not None:
+        try:
+            cursor = 0
+            while True:
+                cursor, keys = client.scan(cursor=cursor, match="sc:closing:*", count=200)
+                if keys:
+                    client.delete(*keys)
+                    cleared += len(keys)
+                if cursor == 0:
+                    break
+        except Exception:
+            logger.debug("清理 Redis 关账缓存键失败，已清理本地缓存")
+    _stats["invalidations"] += 1
+    return cleared
+
+
 @dataclass
 class _Stripe:
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     count: int = 0
 
 
+def _allow_grouped_or_monthly(row) -> bool:
+    gov = (row.get("config") or {}).get("governance") or {}
+    return bool(gov.get("closing_cache_grouped_enabled")) or os.getenv("SC_CLOSING_CACHE_GROUPED") == "1"
+
+
 def _eligible(row, plan, scope):
+    allow_multi = _allow_grouped_or_monthly(row)
     if (
         not row.get("enabled")
         or row["kind"] != "database"
@@ -66,8 +110,8 @@ def _eligible(row, plan, scope):
         or row.get("studio_person_key")
         or len(plan.names) != 1
         or plan.required != plan.names
-        or plan.group
-        or plan.monthly
+        or (plan.group and not allow_multi)
+        or (plan.monthly and not allow_multi)
         or plan.threshold
         or not plan.period.start
         or not plan.period.end
@@ -84,7 +128,10 @@ def _eligible(row, plan, scope):
     if edges or metric.table in {"payroll_records", "personnel_records"}:
         return False
     table = pub["tables"][metric.table]
-    fields = [table["fields"].get(key, {}) for key in (metric.field, metric.time_key, table["company_key"])]
+    field_keys = [metric.field, metric.time_key, table["company_key"]]
+    if plan.group == "部门" and table.get("dept_key"):
+        field_keys.append(table["dept_key"])
+    fields = [table["fields"].get(key, {}) for key in field_keys]
     return all(field.get("sensitive") is False for field in fields) and disclosure.minimum(row, fields) == 1
 
 
@@ -171,13 +218,25 @@ async def singleflight(key):
 
 
 def _encode_data(data):
-    period_key, metrics_map = next(iter(data.items()))
-    metric_name, val_map = next(iter(metrics_map.items()))
-    return json.dumps({"p": list(period_key), "m": metric_name, "v": str(val_map[""])})
+    entries = []
+    for period_key, metrics_map in data.items():
+        encoded_metrics = {}
+        for metric_name, val_map in metrics_map.items():
+            encoded_metrics[metric_name] = {grp: str(val) for grp, val in val_map.items()}
+        entries.append({"p": list(period_key), "m": encoded_metrics})
+    return json.dumps({"v2": entries}, ensure_ascii=False)
 
 
 def _decode_data(raw):
     parsed = json.loads(raw)
+    if "v2" in parsed:
+        result = {}
+        for entry in parsed["v2"]:
+            result[tuple(entry["p"])] = {
+                metric_name: {grp: Decimal(val) for grp, val in val_map.items()}
+                for metric_name, val_map in entry["m"].items()
+            }
+        return result
     return {tuple(parsed["p"]): {parsed["m"]: {"": Decimal(parsed["v"])}}}
 
 
@@ -190,6 +249,7 @@ def get(key):
             del _values[key]
         else:
             _values.move_to_end(key)
+            _stats["hits"] += 1
             return deepcopy(result)
     client = _get_redis()
     if client is not None:
@@ -198,27 +258,47 @@ def get(key):
             if raw is not None:
                 decoded = _decode_data(raw)
                 _values[key] = (monotonic() + min(_ttl_seconds(), 300), deepcopy(decoded))
+                _stats["hits"] += 1
+                _stats["redis_hits"] += 1
                 return decoded
         except Exception:
             logger.debug("读取 Redis 关账缓存失败，回退至回源查询")
+    _stats["misses"] += 1
     return None
 
 
-def put(key, data):
-    if key is None or len(data) != 1:
+def put(key, data, *, allow_grouped: bool = False):
+    if key is None or not isinstance(data, dict) or not data:
         return
-    # 只接收具有单个值的已披露汇总结构，空结果和任意附带明细均不缓存。
-    metrics_result = next(iter(data.values()))
-    if len(metrics_result) != 1:
-        return
-    values = next(iter(metrics_result.values()))
-    if set(values) != {""} or not isinstance(values[""], Decimal) or not values[""].is_finite():
-        return
+    if not allow_grouped:
+        if len(data) != 1:
+            return
+        metrics_result = next(iter(data.values()))
+        if not isinstance(metrics_result, dict) or len(metrics_result) != 1:
+            return
+        values = next(iter(metrics_result.values()))
+        if not isinstance(values, dict) or set(values) != {""} or not isinstance(values[""], Decimal) or not values[""].is_finite():
+            return
+    else:
+        cell_count = 0
+        for period_key, metrics_result in data.items():
+            if not isinstance(period_key, tuple) or not isinstance(metrics_result, dict) or not metrics_result:
+                return
+            for values in metrics_result.values():
+                if not isinstance(values, dict) or not values:
+                    return
+                for grp, val in values.items():
+                    if not isinstance(grp, str) or not isinstance(val, Decimal) or not val.is_finite():
+                        return
+                    cell_count += 1
+                    if cell_count > MAX_CACHED_CELLS:
+                        return
     ttl = _ttl_seconds()
     _values[key] = (monotonic() + ttl, deepcopy(data))
     _values.move_to_end(key)
     while len(_values) > MAX_ENTRIES:
         _values.popitem(last=False)
+    _stats["puts"] += 1
     client = _get_redis()
     if client is not None:
         try:

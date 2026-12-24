@@ -108,7 +108,11 @@ async def read(uid, aid, query: MetricRequest, *, source_id=None, record=None, c
                 if record:
                     await record(db, row["id"])
             if not hit:
-                closing_cache.put(token, data)
+                closing_cache.put(
+                    token,
+                    data,
+                    allow_grouped=closing_cache._allow_grouped_or_monthly(current),
+                )
     if preview:
         return {"answer": analysis.render(row, plan, scope, data)}
     graph = metrics.Graph(row["published"]["metrics"])
