@@ -4,10 +4,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
   ArrowRight,
+  BellRing,
   CheckCircle2,
   Database,
   HardDrive,
+  KeyRound,
   RefreshCw,
+  Send,
   ShieldAlert,
   Trash2,
 } from "lucide-react";
@@ -17,6 +20,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useAuth } from "@/core/auth/AuthProvider";
 import { ADMIN_PAGES } from "@/core/auth/workspace-administration";
 import { applicationLink } from "@/core/organization/admin-links";
@@ -60,6 +64,11 @@ type DispatchOverview = {
 type OpsHealth = {
   database: { backend: string; healthy: boolean };
   redis: { configured: boolean; healthy: boolean };
+  sso?: {
+    oidc_configured: boolean;
+    providers: string[];
+    local_login_enabled: boolean;
+  };
   closing_cache: {
     hits: number;
     misses: number;
@@ -79,6 +88,22 @@ type OpsHealth = {
     retention_days: number | null;
     disk_free_gb: number | null;
   };
+  alert_webhook?: {
+    enabled: boolean;
+    channel: "feishu" | "wecom" | "generic";
+    configured: boolean;
+    masked_url: string;
+    last_sent_at: string | null;
+    last_status: string | null;
+  };
+  async_jobs?: {
+    job_id: string;
+    kind: string;
+    status: "running" | "completed" | "failed";
+    started_at: string;
+    finished_at: string | null;
+    summary: string;
+  }[];
   drift_alerts: {
     app_id: string;
     source_id: string;
@@ -103,6 +128,13 @@ export default function AdminPage() {
   const isAdmin = user?.system_role === "admin";
   const [scanningDrift, setScanningDrift] = useState(false);
   const [clearingCache, setClearingCache] = useState(false);
+  const [savingWebhook, setSavingWebhook] = useState(false);
+  const [testingWebhook, setTestingWebhook] = useState(false);
+  const [webhookChannel, setWebhookChannel] = useState<
+    "feishu" | "wecom" | "generic"
+  >("feishu");
+  const [webhookUrl, setWebhookUrl] = useState("");
+  const [webhookEnabled, setWebhookEnabled] = useState(true);
 
   const appsQuery = useQuery({
     queryKey: ["admin-home-apps", user?.id],
@@ -129,21 +161,29 @@ export default function AdminPage() {
   if (user?.system_role === "regional_admin") redirect(ADMIN_PAGES.users);
   if (!isAdmin) return null;
 
-  async function runFullDriftScan() {
+  async function runFullDriftScan(asyncMode: boolean) {
     setScanningDrift(true);
     try {
-      const res = await directoryApi<{
-        scanned: number;
-        drifted: number;
-        clean: number;
-        errors: number;
-      }>("system/drift-scan", "POST");
-      await queryClient.invalidateQueries({
-        queryKey: ["admin-home-ops-health"],
-      });
-      toast.success(
-        `全库漂移巡检完成：共检 ${res.scanned} 个外库 · 正常 ${res.clean} · 漂移 ${res.drifted}${res.errors ? ` · 异常 ${res.errors}` : ""}`,
-      );
+      if (asyncMode) {
+        await directoryApi("system/drift-scan?async_mode=true", "POST");
+        await queryClient.invalidateQueries({
+          queryKey: ["admin-home-ops-health"],
+        });
+        toast.success("已提交后台异步全库漂移巡检任务，稍后刷新查看结果");
+      } else {
+        const res = await directoryApi<{
+          scanned: number;
+          drifted: number;
+          clean: number;
+          errors: number;
+        }>("system/drift-scan", "POST");
+        await queryClient.invalidateQueries({
+          queryKey: ["admin-home-ops-health"],
+        });
+        toast.success(
+          `全库漂移巡检完成：共检 ${res.scanned} 个外库 · 正常 ${res.clean} · 漂移 ${res.drifted}${res.errors ? ` · 异常 ${res.errors}` : ""}`,
+        );
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "全库漂移巡检失败");
     } finally {
@@ -166,6 +206,41 @@ export default function AdminPage() {
       toast.error(err instanceof Error ? err.message : "清理缓存失败");
     } finally {
       setClearingCache(false);
+    }
+  }
+
+  async function handleSaveWebhook() {
+    setSavingWebhook(true);
+    try {
+      await directoryApi("system/alert-webhook", "PUT", {
+        enabled: webhookEnabled,
+        channel: webhookChannel,
+        url: webhookUrl.trim(),
+      });
+      setWebhookUrl("");
+      await queryClient.invalidateQueries({
+        queryKey: ["admin-home-ops-health"],
+      });
+      toast.success("运维告警 Webhook 已保存");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "保存告警配置失败");
+    } finally {
+      setSavingWebhook(false);
+    }
+  }
+
+  async function handleTestWebhook() {
+    setTestingWebhook(true);
+    try {
+      await directoryApi("system/alert-webhook/test", "POST");
+      await queryClient.invalidateQueries({
+        queryKey: ["admin-home-ops-health"],
+      });
+      toast.success("测试告警已发送，请在飞书/企微群查收");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "测试告警发送失败");
+    } finally {
+      setTestingWebhook(false);
     }
   }
 
@@ -218,7 +293,7 @@ export default function AdminPage() {
       <header>
         <h1 className="text-xl font-semibold">管理总览与业务应用上线</h1>
         <p className="text-muted-foreground mt-1 text-sm">
-          实时查看应用、智能体、生产存储底座与数据治理状态，一键执行全库漂移巡检或清理关账缓存。
+          实时查看应用、智能体、生产存储底座、企业 SSO 与飞书/企微运维告警状态。
         </p>
       </header>
 
@@ -259,20 +334,28 @@ export default function AdminPage() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 font-semibold">
             <Database size={16} className="text-teal-600" />
-            生产底座与数据治理健康
+            生产底座、SSO 与数据治理健康
           </h2>
           <div className="flex flex-wrap gap-2">
             <Button
               size="sm"
               variant="outline"
               disabled={scanningDrift}
-              onClick={() => void runFullDriftScan()}
+              onClick={() => void runFullDriftScan(false)}
             >
               <RefreshCw
                 size={14}
                 className={scanningDrift ? "animate-spin" : ""}
               />
-              {scanningDrift ? "巡检中…" : "一键全库漂移巡检"}
+              {scanningDrift ? "巡检中…" : "立即全库漂移巡检"}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={scanningDrift}
+              onClick={() => void runFullDriftScan(true)}
+            >
+              后台异步巡检
             </Button>
             <Button
               size="sm"
@@ -285,7 +368,7 @@ export default function AdminPage() {
             </Button>
           </div>
         </div>
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <div className="bg-muted/30 space-y-1 rounded-lg border p-3 text-xs">
             <p className="text-muted-foreground font-medium">主数据库与 Redis</p>
             <p className="text-sm font-semibold">
@@ -302,14 +385,14 @@ export default function AdminPage() {
             <p className="text-muted-foreground">
               关账缓存命中率{" "}
               {ops
-                ? `${(ops.closing_cache.hit_rate * 100).toFixed(1)}%（命中 ${ops.closing_cache.hits} / 未命中 ${ops.closing_cache.misses}，本地 ${ops.closing_cache.entries} 条）`
+                ? `${(ops.closing_cache.hit_rate * 100).toFixed(1)}%（命中 ${ops.closing_cache.hits} / 本地 ${ops.closing_cache.entries} 条）`
                 : "—"}
             </p>
           </div>
           <div className="bg-muted/30 space-y-1 rounded-lg border p-3 text-xs">
             <p className="text-muted-foreground flex items-center gap-1 font-medium">
               <HardDrive size={13} />
-              最近一次自动备份与磁盘余量
+              自动备份与磁盘余量
             </p>
             <p className="text-sm font-semibold">
               {opsQuery.isLoading
@@ -320,7 +403,7 @@ export default function AdminPage() {
             </p>
             <p className="text-muted-foreground">
               {ops?.backup.available
-                ? `大小 ${formatBytes(ops.backup.size_bytes)} · 校验 ${ops.backup.verified_tables ?? 0} 表 · 磁盘可用 ${ops.backup.disk_free_gb ?? "—"} GB`
+                ? `${formatBytes(ops.backup.size_bytes)} · ${ops.backup.verified_tables ?? 0} 表 · 磁盘余 ${ops.backup.disk_free_gb ?? "—"} GB`
                 : `磁盘可用 ${ops?.backup.disk_free_gb ?? "—"} GB`}
             </p>
           </div>
@@ -344,10 +427,99 @@ export default function AdminPage() {
                   : "全部已检外库结构一致"}
             </p>
             <p className="text-muted-foreground">
-              支持每日自动巡检或手动点击右上角立即全库复核
+              {ops?.async_jobs?.[0]
+                ? `最近任务：${ops.async_jobs[0].summary}`
+                : "检测到漂移将自动推送至运维告警群"}
+            </p>
+          </div>
+          <div className="bg-muted/30 space-y-1 rounded-lg border p-3 text-xs">
+            <p className="text-muted-foreground flex items-center gap-1 font-medium">
+              <KeyRound size={13} />
+              企业 SSO 单点登录
+            </p>
+            <p className="text-sm font-semibold">
+              {opsQuery.isLoading
+                ? "…"
+                : ops?.sso?.providers.length
+                  ? ops.sso.providers.join(" / ")
+                  : "仅本地账号密码"}
+            </p>
+            <p className="text-muted-foreground">
+              {ops?.sso?.oidc_configured
+                ? "OIDC 企业单点登录已就绪"
+                : "可在环境变量配置 OIDC / 飞书 / 企微 SSO"}
             </p>
           </div>
         </div>
+
+        <details className="rounded-lg border p-3 text-xs">
+          <summary className="flex cursor-pointer items-center justify-between gap-2 font-medium">
+            <span className="flex items-center gap-1.5">
+              <BellRing size={14} className="text-teal-600" />
+              飞书 / 企微运维告警 Webhook 配置
+            </span>
+            <span className="text-muted-foreground">
+              {ops?.alert_webhook?.configured
+                ? `${ops.alert_webhook.enabled ? "已启用" : "已暂停"} · ${ops.alert_webhook.masked_url}${ops.alert_webhook.last_status ? ` · 最近：${ops.alert_webhook.last_status}` : ""}`
+                : "未配置"}
+            </span>
+          </summary>
+          <div className="mt-3 grid gap-2 md:grid-cols-[10rem_minmax(0,1fr)_auto]">
+            <select
+              aria-label="告警通道类型"
+              className="bg-background h-9 rounded-md border px-2"
+              value={webhookChannel}
+              onChange={(e) =>
+                setWebhookChannel(
+                  e.target.value as "feishu" | "wecom" | "generic",
+                )
+              }
+            >
+              <option value="feishu">飞书机器人</option>
+              <option value="wecom">企业微信机器人</option>
+              <option value="generic">通用 Webhook</option>
+            </select>
+            <Input
+              aria-label="Webhook 地址"
+              placeholder={
+                ops?.alert_webhook?.configured
+                  ? "留空保留现有地址，或粘贴新 https:// Webhook 地址"
+                  : "粘贴飞书/企微群机器人 https:// Webhook 地址"
+              }
+              value={webhookUrl}
+              onChange={(e) => setWebhookUrl(e.target.value)}
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex items-center gap-1.5 whitespace-nowrap">
+                <input
+                  type="checkbox"
+                  checked={webhookEnabled}
+                  onChange={(e) => setWebhookEnabled(e.target.checked)}
+                />
+                自动推送
+              </label>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={savingWebhook}
+                onClick={() => void handleSaveWebhook()}
+              >
+                {savingWebhook ? "保存中…" : "保存配置"}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={testingWebhook || !ops?.alert_webhook?.configured}
+                onClick={() => void handleTestWebhook()}
+              >
+                <Send size={13} />
+                {testingWebhook ? "发送中…" : "测试告警"}
+              </Button>
+            </div>
+          </div>
+        </details>
       </section>
 
       <section className="space-y-2 rounded-xl border p-4 text-sm">
