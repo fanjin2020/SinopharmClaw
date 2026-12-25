@@ -39,6 +39,9 @@ from sinopharm.persistence.mcp_oauth_tokens.model import McpOAuthTokenRow
 from sinopharm.persistence.mcp_tasks.model import McpTaskRow
 from sinopharm.persistence.models.run_event import RunEventRow, RunEventThreadSeqRow
 from sinopharm.persistence.notification_deliveries.model import NotificationDeliveryRow
+from sinopharm.persistence.ops_delivery import outbox as ops_outbox_table
+from sinopharm.persistence.ops_delivery import settings as ops_settings_table
+from sinopharm.persistence.ops_jobs import jobs as ops_jobs_table
 from sinopharm.persistence.organization.access import organization_user_grants
 from sinopharm.persistence.organization.administration import system_policy, usage
 from sinopharm.persistence.organization.business import business_roles, employee_accounts, user_business_roles
@@ -70,6 +73,9 @@ __all__ = [
     "application_tables",
     "closing_tables",
     "evolution_tables",
+    "ops_jobs_table",
+    "ops_outbox_table",
+    "ops_settings_table",
     "governance_tables",
     "intelligence_tables",
     "dispatch_tables",

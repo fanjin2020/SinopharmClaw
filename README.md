@@ -173,6 +173,13 @@ make dev
 
 升级已有实例请保留原有 Compose 项目名、Helm 发布名、卷路径及数据库配置。若新旧数据目录同时存在，请显式设置 `SINOPHARM_HOME` 指向已有数据。备份目录可用 `SC_BACKUP_DIR` 指定；默认优先新目录，新目录不存在时回退到已有旧备份目录。切换前先做备份，回退时使用旧版本和原配置，不要清空卷。
 
+## 运维与数据交付
+
+- 管理后台使用实际数据库探测反馈连接状态；关账缓存使用异步 Redis，本地缓存达到容量上限时淘汰最久未访问的条目。缓存降级不跳过交付前的权限复核。
+- 工坊经营简报由服务端重新核验查询凭证和导出权限后生成。下载 HTML 后可在浏览器打印。
+- 最新自动备份状态区分成功、失败和过期；通过 `SC_BACKUP_STATUS_PATH` 或 `SC_BACKUP_DIR` 配置状态来源，`SC_BACKUP_MAX_AGE_HOURS` 默认 36。备份清单验证不等于恢复验证，请定期在隔离 PostgreSQL 实例演练恢复。
+- 飞书和企业微信告警只有业务响应确认后才记为发送成功；自定义 Webhook 仍按 HTTP 状态判断。
+
 ## 来源和许可
 
 SinopharmClaw 从 DeerFlow v2.2.0 派生。项目保留上游版权和 MIT 许可证。[上游版本](https://github.com/bytedance/deer-flow/tree/v2.2.0) · [许可证](LICENSE)

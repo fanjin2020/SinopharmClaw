@@ -147,23 +147,24 @@ async def test_metric_read_reauthorizes_hits_and_never_returns_prior_epoch(confi
     assert await value("other") == "3"
 
 
-def test_cache_expiry_capacity_and_shape(monkeypatch):
+@pytest.mark.asyncio
+async def test_cache_expiry_capacity_and_shape(monkeypatch):
     clock = [10.0]
     monkeypatch.setattr(closing_cache, "_values", closing_cache.OrderedDict())
     monkeypatch.setattr(closing_cache, "MAX_ENTRIES", 2)
     monkeypatch.setattr(closing_cache, "monotonic", lambda: clock[0])
     result = {(202601, 202602): {"收入": {"": Decimal("100")}}}
-    closing_cache.put(b"a", result)
-    closing_cache.put(b"b", result)
-    retrieved = closing_cache.get(b"a")
+    await closing_cache.put(b"a", result)
+    await closing_cache.put(b"b", result)
+    retrieved = await closing_cache.get(b"a")
     retrieved[(202601, 202602)]["收入"][""] = Decimal("1")
-    assert closing_cache.get(b"a") == result
-    closing_cache.put(b"c", result)
-    assert closing_cache.get(b"b") is None
-    closing_cache.put(b"raw", {(202601, 202602): {"收入": {"employee-1": Decimal("20")}}})
-    assert closing_cache.get(b"raw") is None
+    assert await closing_cache.get(b"a") == result
+    await closing_cache.put(b"c", result)
+    assert await closing_cache.get(b"b") is None
+    await closing_cache.put(b"raw", {(202601, 202602): {"收入": {"employee-1": Decimal("20")}}})
+    assert await closing_cache.get(b"raw") is None
     clock[0] += closing_cache.TTL_SECONDS
-    assert closing_cache.get(b"a") is None and closing_cache.get(b"c") is None
+    assert await closing_cache.get(b"a") is None and await closing_cache.get(b"c") is None
 
 
 @pytest.mark.asyncio
@@ -206,20 +207,56 @@ async def test_same_plan_cache_misses_coalesce_per_process(configured, monkeypat
         await asyncio.gather(first, second, return_exceptions=True)
 
 
-def test_result_cache_is_empty_in_independent_instances(monkeypatch):
+@pytest.mark.asyncio
+async def test_result_cache_is_empty_in_independent_instances(monkeypatch):
     monkeypatch.setattr(closing_cache, "_values", closing_cache.OrderedDict())
     result = {(202601, 202602): {"收入": {"": Decimal("100")}}}
-    closing_cache.put(b"separate-process", result)
+    await closing_cache.put(b"separate-process", result)
     backend_dir = Path(__file__).resolve().parents[1]
     script = (
+        "import asyncio\n"
         "import runpy\n"
         "import sys\n"
         "from decimal import Decimal\n"
         "cache = runpy.run_path(sys.argv[1])\n"
-        "assert cache['get'](b'separate-process') is None\n"
-        "cache['put'](b'separate-process', {(1, 2): {'x': {'': Decimal(2)}}})\n"
-        "assert cache['get'](b'separate-process') is not None\n"
+        "assert asyncio.run(cache['get'](b'separate-process')) is None\n"
+        "asyncio.run(cache['put'](b'separate-process', {(1, 2): {'x': {'': Decimal(2)}}}))\n"
+        "assert asyncio.run(cache['get'](b'separate-process')) is not None\n"
     )
     for _ in range(2):
         subprocess.run([sys.executable, "-I", "-S", "-c", script, closing_cache.__file__], cwd=backend_dir, check=True, timeout=30)
-    assert closing_cache.get(b"separate-process") == result
+    assert await closing_cache.get(b"separate-process") == result
+
+
+@pytest.mark.asyncio
+async def test_redis_refills_use_the_same_lru(monkeypatch):
+    sample = {(1, 2): {"value": {"": Decimal("1")}}}
+
+    class Redis:
+        def pipeline(self, **kwargs):
+            return self
+
+        def get(self, key):
+            return self
+
+        def pttl(self, key):
+            return self
+
+        async def execute(self):
+            return closing_cache._encode_data(sample), 1500
+
+    monkeypatch.setattr(closing_cache, "_get_redis", Redis)
+    monkeypatch.setattr(closing_cache, "_values", closing_cache.OrderedDict())
+    monkeypatch.setattr(closing_cache, "MAX_ENTRIES", 2)
+    for key in (b"one", b"two", b"three"):
+        assert await closing_cache.get(key) == sample
+    assert list(closing_cache._values) == [b"two", b"three"]
+
+
+@pytest.mark.asyncio
+async def test_different_keys_with_same_prefix_do_not_serialize():
+    async with closing_cache.singleflight(b"a-one"):
+        async with asyncio.timeout(1):
+            async with closing_cache.singleflight(b"a-two"):
+                pass
+    assert not closing_cache._flights

@@ -37,12 +37,13 @@ def check_publication(threshold, metric, period, group, companies, *, partial=Fa
         raise PermissionError("受保护指标仅发布已明确划分的固定切片")
 
 
-def plan_leaves(row, plan):
+def plan_leaves(row, plan, *, graph=None):
     """获得每个基础指标的披露阈值，SQL、接口与计划入口使用相同的依据。"""
     from app.gateway.applications.metrics import Graph
 
     pub = row["published"]
-    graph = Graph(pub["metrics"])
+    if graph is None:
+        graph = Graph(pub["metrics"])
     for name in plan.required:
         metric = graph.items[name]
         fields = pub["tables"][metric.table]["fields"]

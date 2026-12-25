@@ -319,7 +319,8 @@ async def test_local_schema_and_logprobs(monkeypatch):
         assert request.url.host == "127.0.0.1"
         assert "hr::hr::staff" in json.dumps(payload["response_format"])
         assert "payroll-report" not in json.dumps(payload["response_format"])
-        return httpx.Response(200, json={"choices": [dict(finish_reason="stop", message={"content": plan(step()).model_dump_json()}, logprobs={"content": [{"logprob": -0.03}]})]})
+        choice = dict(finish_reason="stop", message={"content": plan(step()).model_dump_json()}, logprobs={"content": [{"logprob": -0.03}]})
+        return httpx.Response(200, stream=httpx.ByteStream(json.dumps({"choices": [choice]}).encode()))
 
     original = httpx.AsyncClient
     monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: original(transport=httpx.MockTransport(reply), **kw))
@@ -447,7 +448,7 @@ async def test_malformed_local_output_stays_in_original_catalog(monkeypatch):
     original = httpx.AsyncClient
 
     def bad(request):
-        return httpx.Response(200, json={"choices": [None]})
+        return httpx.Response(200, stream=httpx.ByteStream(b'{"choices":[null]}'))
 
     monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: original(transport=httpx.MockTransport(bad), **kw))
     choice = await routing.select("对比人员结构", directory(), manager.Policy(router_v3=True, local_planner=True), locked="hr")

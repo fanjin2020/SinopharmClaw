@@ -19,9 +19,11 @@ MAX_CACHED_CELLS = 500
 TTL_SECONDS = 1800
 CACHEABLE_CONNECTIONS = frozenset({"postgresql", "mysql", "dameng", "vastbase"})
 _values = OrderedDict()
-_stripes = {}
+_flights = {}
+MAX_ACTIVE_KEYS = 1024
+MAX_PER_KEY = 16
 _redis_client = None
-_redis_url_loaded = None
+
 _stats = {"hits": 0, "misses": 0, "redis_hits": 0, "puts": 0, "invalidations": 0}
 
 
@@ -35,21 +37,27 @@ def _ttl_seconds() -> int:
 
 
 def _get_redis():
-    global _redis_client, _redis_url_loaded
+    global _redis_client
     url = (os.getenv("SC_CLOSING_CACHE_REDIS_URL") or os.getenv("SC_REDIS_URL") or "").strip()
     if not url:
         return None
-    if _redis_url_loaded == url:
+    if _redis_client is not None:
         return _redis_client
-    _redis_url_loaded = url
     try:
-        import redis  # type: ignore
+        from redis.asyncio import Redis
 
-        _redis_client = redis.Redis.from_url(url, socket_connect_timeout=1.0, socket_timeout=1.0)
+        _redis_client = Redis.from_url(url, socket_connect_timeout=1.0, socket_timeout=1.0, max_connections=32)
     except Exception:
         logger.warning("无法初始化关账缓存 Redis 客户端，回退至单进程内存缓存")
         _redis_client = None
     return _redis_client
+
+
+async def close_redis() -> None:
+    global _redis_client
+    client, _redis_client = _redis_client, None
+    if client is not None:
+        await client.aclose()
 
 
 def stats() -> dict:
@@ -67,25 +75,49 @@ def stats() -> dict:
     }
 
 
-def invalidate_all() -> int:
-    """清空本地关账缓存，并按前缀安全清理 Redis 中的已关账汇总键。"""
-    cleared = len(_values)
-    _values.clear()
+GENERATION = "sc:closing-generation:v1"
+_local_generation = 0
+
+
+def _shared_required():
+    return bool(os.getenv("SC_CLOSING_CACHE_REDIS_URL") or os.getenv("SC_REDIS_URL") or os.getenv("DEER_FLOW_MULTI_INSTANCE") == "1")
+
+
+async def _generation():
+    from uuid import uuid4
+
     client = _get_redis()
+    if client is None:
+        return None if _shared_required() else _local_generation
+    try:
+        value = await client.get(GENERATION)
+        if value is None:
+            await client.set(GENERATION, uuid4().hex, nx=True)
+            value = await client.get(GENERATION)
+        return value
+    except Exception:
+        return None
+
+
+async def invalidate_all(*, detailed=False):
+    """切换命名空间，旧的在途回填不再可见，旧键由原 TTL 回收。"""
+    from uuid import uuid4
+
+    global _local_generation
+    client = _get_redis()
+    shared = client is not None or _shared_required()
+    ok = not shared
     if client is not None:
         try:
-            cursor = 0
-            while True:
-                cursor, keys = client.scan(cursor=cursor, match="sc:closing:*", count=200)
-                if keys:
-                    client.delete(*keys)
-                    cleared += len(keys)
-                if cursor == 0:
-                    break
+            ok = bool(await client.set(GENERATION, uuid4().hex))
         except Exception:
-            logger.debug("清理 Redis 关账缓存键失败，已清理本地缓存")
+            logger.warning("Redis 关账缓存版本切换失败")
+    _local_generation += 1
+    cleared = len(_values)
+    _values.clear()
     _stats["invalidations"] += 1
-    return cleared
+    status = "success" if ok else "partial" if cleared else "failed"
+    return {"cleared": cleared, "status": status, "shared": shared} if detailed else cleared
 
 
 @dataclass
@@ -171,7 +203,11 @@ async def token(db, actor, row, plan, scope):
     status = await closing.read_watermark(db, row, set(scope.values()), plan.period.start, periods.shift(plan.period.end, -1))
     if not status["complete"] or not status["epoch"]:
         return None
+    generation = await _generation()
+    if generation is None:
+        return None
     identity = (
+        generation,
         actor,
         row["app_id"],
         source_id,
@@ -199,14 +235,13 @@ async def singleflight(key):
     if key is None:
         yield
         return
-    index = key[0] % 64
-    stripe = _stripes.get(index)
-    if stripe is None:
-        stripe = _stripes[index] = _Stripe()
-    if stripe.count >= 16:
+    stripe = _flights.get(key)
+    if (stripe is None and len(_flights) >= MAX_ACTIVE_KEYS) or (stripe is not None and stripe.count >= MAX_PER_KEY):
         from app.gateway.applications.query_budget import BudgetError
 
         raise BudgetError("已结账汇总排队已满，请稍后再试")
+    if stripe is None:
+        stripe = _flights[key] = _Stripe()
     stripe.count += 1
     try:
         async with stripe.lock:
@@ -214,7 +249,7 @@ async def singleflight(key):
     finally:
         stripe.count -= 1
         if not stripe.count:
-            del _stripes[index]
+            del _flights[key]
 
 
 def _encode_data(data):
@@ -232,15 +267,19 @@ def _decode_data(raw):
     if "v2" in parsed:
         result = {}
         for entry in parsed["v2"]:
-            result[tuple(entry["p"])] = {
-                metric_name: {grp: Decimal(val) for grp, val in val_map.items()}
-                for metric_name, val_map in entry["m"].items()
-            }
+            result[tuple(entry["p"])] = {metric_name: {grp: Decimal(val) for grp, val in val_map.items()} for metric_name, val_map in entry["m"].items()}
         return result
     return {tuple(parsed["p"]): {parsed["m"]: {"": Decimal(parsed["v"])}}}
 
 
-def get(key):
+def _store_local(key, data, ttl):
+    _values[key] = (monotonic() + ttl, deepcopy(data))
+    _values.move_to_end(key)
+    while len(_values) > MAX_ENTRIES:
+        _values.popitem(last=False)
+
+
+async def get(key):
     if key is None:
         return None
     if (entry := _values.get(key)) is not None:
@@ -254,10 +293,13 @@ def get(key):
     client = _get_redis()
     if client is not None:
         try:
-            raw = client.get("sc:closing:" + key.hex())
-            if raw is not None:
+            name = "sc:closing:" + key.hex()
+            started = monotonic()
+            raw, remaining = await client.pipeline(transaction=True).get(name).pttl(name).execute()
+            ttl = min(remaining / 1000, _ttl_seconds(), 300) - (monotonic() - started)
+            if raw is not None and ttl > 0:
                 decoded = _decode_data(raw)
-                _values[key] = (monotonic() + min(_ttl_seconds(), 300), deepcopy(decoded))
+                _store_local(key, decoded, ttl)
                 _stats["hits"] += 1
                 _stats["redis_hits"] += 1
                 return decoded
@@ -267,7 +309,7 @@ def get(key):
     return None
 
 
-def put(key, data, *, allow_grouped: bool = False):
+async def put(key, data, *, allow_grouped: bool = False):
     if key is None or not isinstance(data, dict) or not data:
         return
     if not allow_grouped:
@@ -294,14 +336,11 @@ def put(key, data, *, allow_grouped: bool = False):
                     if cell_count > MAX_CACHED_CELLS:
                         return
     ttl = _ttl_seconds()
-    _values[key] = (monotonic() + ttl, deepcopy(data))
-    _values.move_to_end(key)
-    while len(_values) > MAX_ENTRIES:
-        _values.popitem(last=False)
+    _store_local(key, data, ttl)
     _stats["puts"] += 1
     client = _get_redis()
     if client is not None:
         try:
-            client.setex("sc:closing:" + key.hex(), ttl, _encode_data(data))
+            await client.setex("sc:closing:" + key.hex(), ttl, _encode_data(data))
         except Exception:
             logger.debug("写入 Redis 关账缓存失败，仅保留进程内缓存")

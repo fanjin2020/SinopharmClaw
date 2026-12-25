@@ -1,9 +1,6 @@
-import { FileDown, Printer } from "lucide-react";
-import { useId, useRef, useState } from "react";
-import { toast } from "sonner";
+import { useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { useAuth } from "@/core/auth/AuthProvider";
 
 import {
   api,
@@ -18,13 +15,6 @@ import {
   type Trial,
 } from "./api";
 import { BalanceInputs, type Baseline } from "./balance";
-import {
-  briefingTitleFor,
-  buildExecutiveBriefingHtml,
-  captureChartSvgs,
-  downloadExecutiveBriefingHtml,
-  printExecutiveBriefing,
-} from "./briefing-export";
 import { EvidenceChart } from "./evidence-chart";
 import { field, month } from "./fields";
 
@@ -150,8 +140,6 @@ export function TrialPanel({
   onAddCase?: (month: string, expected: Case["expected"]) => void;
 }) {
   const { root, data, busy, run } = context;
-  const { user } = useAuth();
-  const chartsContainerRef = useRef<HTMLDivElement>(null);
   const [period, setPeriod] = useState(month);
   const evidencePrefix = useId();
   const [end, setEnd] = useState("");
@@ -453,6 +441,11 @@ export function TrialPanel({
               <p>
                 实际查询 {result.companies.length} 家公司 ·{" "}
                 {result.cells.length} 个单元格
+                {result.proof && (
+                  <span className="text-muted-foreground ml-2">
+                    核验号 <code>{result.proof.slice(0, 16)}</code>
+                  </span>
+                )}
               </p>
               {!published &&
                 onAddCase &&
@@ -482,7 +475,7 @@ export function TrialPanel({
               仅部分结果可用。待结账、受限和不可计算的格子均未补零。
             </p>
           )}
-          <div ref={chartsContainerRef} className="space-y-4">
+          <div className="space-y-4">
             {result.charts
               ? result.charts.map((chart, i) => (
                   <EvidenceChart
@@ -638,9 +631,9 @@ export function TrialPanel({
               </Button>
             </div>
           )}
-          {result.export_allowed ? (
+          {result.export_allowed && request ? (
             <div className="flex flex-wrap gap-2">
-              {["pdf", "docx", "xlsx"].map((kind) => (
+              {["pdf", "docx", "xlsx", "html"].map((kind) => (
                 <Button
                   size="sm"
                   variant="outline"
@@ -650,60 +643,10 @@ export function TrialPanel({
                     void run(() => download(path, request, result.proof, kind))
                   }
                 >
-                  导出 {kind.toUpperCase()}
+                  {kind === "html" ? "下载经营简报（可打印）" : `导出 ${kind.toUpperCase()}`}
                 </Button>
               ))}
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                disabled={busy}
-                onClick={() => {
-                  const html = buildExecutiveBriefingHtml({
-                    title: briefingTitleFor(published),
-                    purpose: published?.purpose,
-                    agentName: published?.agent_name,
-                    exporterName: [user?.email, user?.id].find(Boolean) ?? "授权用户",
-                    request,
-                    result,
-                    chartSvgs: captureChartSvgs(chartsContainerRef.current),
-                  });
-                  if (!printExecutiveBriefing(html)) {
-                    toast.error("浏览器拦截了打印弹窗，请允许弹窗或改用下载归档简报");
-                  }
-                }}
-              >
-                <Printer size={14} />
-                打印 / PDF 经营简报（含图与水印）
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={() => {
-                  const title = briefingTitleFor(published);
-                  const html = buildExecutiveBriefingHtml({
-                    title,
-                    purpose: published?.purpose,
-                    agentName: published?.agent_name,
-                    exporterName: [user?.email, user?.id].find(Boolean) ?? "授权用户",
-                    request,
-                    result,
-                    chartSvgs: captureChartSvgs(chartsContainerRef.current),
-                  });
-                  downloadExecutiveBriefingHtml(html, title, request?.month);
-                  toast.success("已下载带图表与核验水印的经营分析简报");
-                }}
-              >
-                <FileDown size={14} />
-                下载归档简报 (.html)
-              </Button>
             </div>
-          ) : result.mode === "live" ? (
-            <p className="text-muted-foreground">
-              当前口径或账号没有导出权限。
-            </p>
           ) : null}
         </div>
       )}

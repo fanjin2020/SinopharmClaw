@@ -114,10 +114,20 @@ def render_studio_report(receipt, steps):
             else:
                 return None
             parts = [f"[{key}]", cell["period"], cell["label"], cell["group"], display]
+            if "version" in cell:
+                version = cell["version"]
+                if type(version) is not int or version < 1:
+                    return None
+                parts.append(f"口径 V{version}")
             # 折叠来源字段的换行，保持证据编号和内容在同一行。
             lines.append(" ".join(" ".join(part.split()) for part in parts if part.strip()))
     if not 1 <= len(lines) <= STUDIO_CHAT_CELL_LIMIT:
         return None
+    if "verification_id" in receipt:
+        verification_id = receipt["verification_id"]
+        if not isinstance(verification_id, str) or not re.fullmatch(r"[0-9a-f]{16}", verification_id):
+            return None
+        lines.insert(0, f"核验号 {verification_id}")
     return "```text\n" + "\n".join(lines) + "\n```"
 
 

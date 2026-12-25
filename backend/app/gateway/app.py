@@ -624,9 +624,14 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # 上会话否则将安装 SIGTERM/ SIGINT 破坏所有沙
     # 箱乌维克龙开始排水之前 `_runtime_with_mcp_pool_shutdown`
     # 关闭提供方之后，我就会去。
-    with hold_sandbox_shutdown_ownership():
-        async with _gateway_lifespan(app):
-            yield
+    from app.gateway.applications.closing_cache import close_redis
+
+    try:
+        with hold_sandbox_shutdown_ownership():
+            async with _gateway_lifespan(app):
+                yield
+    finally:
+        await close_redis()
 
 
 @asynccontextmanager
@@ -912,10 +917,14 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
                 set_subagent_batch_submitter(batch_service)
                 app.state.subagent_batches_available = True
 
+        from app.gateway.applications import ops_delivery, ops_jobs, structure_remap
         from app.gateway.applications.closing import watch_probes
         from app.gateway.applications.service import watch_catalogs
         from app.gateway.dispatching.manager import watch as watch_dispatch
+        from app.gateway.routers.admin_ops import notify_drift
 
+        ops_worker = asyncio.create_task(ops_jobs.worker(structure_remap.scan_all_sources_drift), name="ops-jobs")
+        delivery_worker = asyncio.create_task(ops_delivery.worker(notify_drift), name="ops-delivery")
         trainer = asyncio.create_task(watch_dispatch(), name="dispatch-training")
         monitor = asyncio.create_task(watch_catalogs(), name="application-catalogs")
         closing_monitor = asyncio.create_task(watch_probes(), name="application-closing")
@@ -925,7 +934,9 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             monitor.cancel()
             trainer.cancel()
             closing_monitor.cancel()
-            await asyncio.gather(monitor, trainer, closing_monitor, return_exceptions=True)
+            ops_worker.cancel()
+            delivery_worker.cancel()
+            await asyncio.gather(monitor, trainer, closing_monitor, ops_worker, delivery_worker, return_exceptions=True)
 
             # 启动上下文异常退出时也需释放已创建的服务和后台任务。
             await _shutdown_startup_trash_sweep(app)

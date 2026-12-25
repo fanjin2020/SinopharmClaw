@@ -27,16 +27,24 @@ async def describe(uid, aid, source=None):
         options = source_options(policy, source)
         scope = {k: code for k, code, _ in policy[1]}
         answer = []
+        catalog_checks = {}  # 仅本次目录请求，同一账号、同一公司范围，不用于正式读取。
         for row in options:
+            items = row["published"].get("metrics", [])
+            if not items:
+                continue
+            try:
+                graph = metrics.Graph(items)
+            except (PermissionError, ValueError, KeyError):
+                continue
             available = []
-            for m in row["published"].get("metrics", []):
+            for m in items:
                 name = m["name"]
                 # 这里只验证资格，月份是固定的元数据探针，不表示来源有该月数据。
                 candidates = ((periods.Period(), ""), (periods.Period(202601, 202602), ""), (periods.Period(202601, 202602), "公司"))
                 allowed = []
                 for period, group in candidates:
                     try:
-                        checked = await planner.authorized(db, uid, row, (name,), period, scope, group=group)
+                        checked = await planner.authorized(db, uid, row, (name,), period, scope, group=group, graph=graph, catalog_checks=catalog_checks)
                     except (PermissionError, ValueError, KeyError):
                         continue
                     if isinstance(checked, tuple):
@@ -91,12 +99,13 @@ async def read(uid, aid, query: MetricRequest, *, source_id=None, record=None, c
         async with sf() as db:
             row, plan, scope = await select_plan(db, uid, aid, query, source_id, comparison=comparison)
             version = signature(row)
-            secret = await db.scalar(sa.select(app_sources.c.secret).where(app_sources.c.id == row["id"], app_sources.c.app_id == aid))
             token = await closing_cache.token(db, uid, row, plan, scope)
         async with closing_cache.singleflight(token):
-            data = closing_cache.get(token)
+            data = await closing_cache.get(token)
             hit = data is not None
             if not hit:
+                async with sf() as db:
+                    secret = await db.scalar(sa.select(app_sources.c.secret).where(app_sources.c.id == row["id"], app_sources.c.app_id == aid))
                 with window.query(deadline):
                     data = await analysis.collect(dict(row, secret=secret), plan, scope)
             async with sf.begin() as db:
@@ -108,7 +117,7 @@ async def read(uid, aid, query: MetricRequest, *, source_id=None, record=None, c
                 if record:
                     await record(db, row["id"])
             if not hit:
-                closing_cache.put(
+                await closing_cache.put(
                     token,
                     data,
                     allow_grouped=closing_cache._allow_grouped_or_monthly(current),
@@ -139,6 +148,18 @@ async def read(uid, aid, query: MetricRequest, *, source_id=None, record=None, c
         item["id"] = f"v-{batch}-{i}"
         lines.append(" ".join(filter(None, (f"[{item['id']}]", item["period"], item["metric"], item["group"], item["value"] + item["unit"]))))
     payload = dict(source={"id": row["id"], "name": row["name"]}, values=values, chart=query.chart, evidence={"lines": lines}, export_allowed=plan.export)
+    from datetime import UTC, datetime
+
+    payload["provenance"] = {
+        "request_batch": batch,
+        "source_id": row["id"],
+        "source_revision": row["revision"],
+        "verified_at": datetime.now(UTC).isoformat(),
+        "cache_hit": hit,
+        "periods": [p.label for p in analysis.windows(plan)],
+        "metrics": [{"name": _label(n), "unit": _label(graph.items[n].unit), "definition": _label(graph.items[n].definition)} for n in plan.names],
+        "closing_checks": [{"status": ev.status, "complete": ev.complete, "closed_through": ev.closed_through} for ev in plan.period_evidence],
+    }
     if plan.period_evidence:
         current = plan.period_evidence[0]
         payload["period"] = dict(mode=plan.period.mode, label=plan.period.label, status=current.status, closed_through=current.closed_through, calendar=plan.period.calendar)

@@ -54,7 +54,8 @@ async def test_dimension_join_company_consistency_and_comparison(hr_data, monkey
     answer = await ask("2026年1月按大区统计有效交易额同比")
     assert "北区" in answer and "90%" in answer and "南区" in answer
     assert "不应出现" not in answer and "999" not in answer and "700" not in answer
-    threshold = await ask("2026年按大区统计有效销售额大于100元")
+    assert "不允许跨期汇总" in await ask("2026年按大区统计有效销售额大于100元")
+    threshold = await ask("2026年1月按大区统计有效销售额大于100元")
     assert "北区" in threshold and "南区" not in threshold
     assert "未使用全量" in await ask("2026年只看已付款有效交易额")
     from sinopharm.persistence.organization.role_scope import role_resources

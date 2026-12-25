@@ -25,18 +25,31 @@ FILENAME="sinopharm_${STAMP}.dump"
 TARGET="$BACKUP_DIR/$FILENAME"
 TMP_TARGET="${TARGET}.tmp"
 
+STATUS_TMP=$(mktemp "$BACKUP_DIR/.backup-status.XXXXXX")
+
 cleanup() {
+  rc=$?
+  trap - EXIT
   rm -f "$TMP_TARGET"
+  if [ "$rc" -ne 0 ]; then
+    if printf '{"ok":false,"timestamp":"%s","error":"backup_or_verification_failed"}\n' "$ISO_NOW" > "$STATUS_TMP"; then
+      chmod 644 "$STATUS_TMP"
+      mv -f "$STATUS_TMP" "$BACKUP_DIR/latest_backup.json"
+    fi
+  fi
+  rm -f "$STATUS_TMP"
+  exit "$rc"
 }
 trap cleanup EXIT
 
 if [ -n "$CONTAINER" ]; then
   docker exec "$CONTAINER" pg_dump -U "$PG_USER" -d "$PG_DB" -Fc --compress=6 > "$TMP_TARGET"
-  VERIFIED_LINES=$(docker exec -i "$CONTAINER" pg_restore --list < "$TMP_TARGET" | grep -c "TABLE DATA" || true)
+  TABLE_LIST=$(docker exec -i "$CONTAINER" pg_restore --list < "$TMP_TARGET")
 else
   pg_dump -U "$PG_USER" -d "$PG_DB" -Fc --compress=6 -f "$TMP_TARGET"
-  VERIFIED_LINES=$(pg_restore --list "$TMP_TARGET" | grep -c "TABLE DATA" || true)
+  TABLE_LIST=$(pg_restore --list "$TMP_TARGET")
 fi
+VERIFIED_LINES=$(awk '/TABLE DATA/ {count++} END {print count+0}' <<< "$TABLE_LIST")
 
 SIZE_BYTES=$(stat -c%s "$TMP_TARGET" 2>/dev/null || wc -c < "$TMP_TARGET")
 if [ "$SIZE_BYTES" -lt 1024 ] || [ "$VERIFIED_LINES" -lt 1 ]; then
@@ -51,7 +64,7 @@ chmod 600 "$TARGET"
 find "$BACKUP_DIR" -maxdepth 1 -name "sinopharm_*.dump" -type f -mtime +"$RETENTION_DAYS" -delete || true
 
 # 写入无敏感信息的最新备份元数据供管理后台健康卡片读取
-cat > "$BACKUP_DIR/latest_backup.json" <<EOF
+cat > "$STATUS_TMP" <<EOF
 {
   "ok": true,
   "timestamp": "$ISO_NOW",
@@ -61,6 +74,7 @@ cat > "$BACKUP_DIR/latest_backup.json" <<EOF
   "retention_days": $RETENTION_DAYS
 }
 EOF
-chmod 644 "$BACKUP_DIR/latest_backup.json"
+chmod 644 "$STATUS_TMP"
+mv -f "$STATUS_TMP" "$BACKUP_DIR/latest_backup.json"
 
 echo "BACKUP_OK file=$FILENAME size_bytes=$SIZE_BYTES verified_tables=$VERIFIED_LINES"

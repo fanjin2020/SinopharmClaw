@@ -2,7 +2,9 @@
 
 import asyncio
 import re
+from base64 import b64encode
 from decimal import Decimal
+from html import escape
 
 import sqlalchemy as sa
 from fastapi import HTTPException, Response
@@ -122,7 +124,38 @@ def escaped(value):
     return re.sub(r"([\\`*_|\[\]<>])", r"\\\1", " ".join(str(value).split()))
 
 
+def render_briefing(body, revision, result):
+    def text(value):
+        return escape(str(value if value is not None else "—"))
+
+    rows = []
+    for cell in result["cells"]:
+        values = [cell["id"], cell["period"], cell["label"], cell["group"] or "授权汇总", cell["value"] if cell["value"] is not None else cell["state"], cell["unit"], cell["version"]]
+        rows.append("<tr>" + "".join(f"<td>{text(value)}</td>" for value in values) + "</tr>")
+    citations = "".join(f"<li>{text(item['title'])} · 页 {text(item.get('page'))} · {text(item.get('clause') or '—')}</li>" for item in result.get("citations", []))
+    from .charts import image
+
+    figures = []
+    for chart in result.get("charts", [])[:6]:
+        if picture := image(chart):
+            src = b64encode(picture.getvalue()).decode("ascii")
+            figures.append(f'<figure><img style="max-width:100%" src="data:image/png;base64,{src}" alt="{text(chart["title"])}"></figure>')
+    return (
+        '<!DOCTYPE html><html lang="zh-CN"><meta charset="utf-8">'
+        "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:\">"
+        f"<title>{text(body.title)} - 经营简报</title>"
+        "<style>body{font:16px/1.6 system-ui;margin:2rem}table{border-collapse:collapse;width:100%}"
+        "td,th{border:1px solid #bbb;padding:.4rem;text-align:left}</style>"
+        f"<h1>{text(body.title)}</h1><p>版本 V{revision} · 核验号 {text(result['proof'][:16])}</p>"
+        f"{''.join(figures)}"
+        "<table><thead><tr><th>证据</th><th>期间</th><th>指标</th><th>分组</th><th>数值</th><th>单位</th><th>口径版本</th></tr></thead>"
+        f"<tbody>{''.join(rows)}</tbody></table><h2>制度依据</h2><ul>{citations}</ul></html>"
+    )
+
+
 def render(body, revision, result, kind):
+    if kind == "html":
+        return render_briefing(body, revision, result)
     labels = {"pending": "待结账", "unavailable": "无可披露数据", "undefined": "不可计算"}
     lines = ["# " + escaped(body.title), f"技能版本 V{revision}　核验号 {result['proof'][:16]}", "", "| 证据 | 期间 | 指标 | 分组 | 数值 | 单位 | 口径版本 |", "|---|---|---|---|---:|---|---|"]
     for c in result["cells"]:
@@ -172,4 +205,4 @@ async def download(uid, app, key, revision, body, request, refresh):
         deny()
     async with session().begin() as db:
         await log(db, uid, app, "download", key, revision=revision, kind=request.format, proof=result["proof"])
-    return Response(content, media_type=MEDIA_TYPES[request.format], headers={"Cache-Control": "private, no-store", "Content-Disposition": f'attachment; filename="studio-v{revision}.{request.format}"'})
+    return Response(content, media_type="text/html" if request.format == "html" else MEDIA_TYPES[request.format], headers={"Cache-Control": "private, no-store", "Content-Disposition": f'attachment; filename="studio-v{revision}.{request.format}"'})

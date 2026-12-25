@@ -1,8 +1,11 @@
 """同一来源代次内预览改列，并将明确选择的替换写入字典草稿。"""
 
+import logging
 from copy import deepcopy
 from datetime import UTC, datetime
 from typing import Annotated
+
+import asyncio
 
 import sqlalchemy as sa
 from fastapi import HTTPException
@@ -17,6 +20,7 @@ from sinopharm.persistence.evolution import profiles
 from sinopharm.persistence.governance import fields
 from sinopharm.persistence.organization.business import business_roles
 
+logger = logging.getLogger(__name__)
 DEFINITION = ("label", "aliases", "definition", "unit", "owner", "grain", "calculation")
 Identifier = Annotated[str, StringConstraints(min_length=1, max_length=255, strip_whitespace=False)]
 
@@ -277,8 +281,8 @@ def compare_live_schema(published, live):
     }
 
 
-async def _load_studio_references(db, aid: str, sid: str):
-    """读取本应用下指向当前数据源的工坊资产与已发布技能，用于漂移影响面血缘分析。"""
+async def _load_studio_references(db, aid: str):
+    """读取本应用的工坊资产与已发布技能，用于漂移影响面血缘分析。"""
     from sinopharm.persistence import studio as studio_tables
 
     asset_rows = (
@@ -293,15 +297,15 @@ async def _load_studio_references(db, aid: str, sid: str):
             )
         )
     ).mappings().all()
-    matching_assets = []
+    by_source = {}
     for item in asset_rows:
         mapping = item["mapping"] or {}
         src = mapping.get("source_id") or mapping.get("source") or ""
         metric_name = mapping.get("metric") or (item["definition"] or {}).get("metric") or ""
-        if src == sid and metric_name:
-            matching_assets.append({"asset_id": item["asset_id"], "metric": metric_name})
-    if not matching_assets:
-        return [], []
+        if src and metric_name:
+            by_source.setdefault(src, []).append({"asset_id": item["asset_id"], "metric": metric_name})
+    if not by_source:
+        return {}, []
     skill_rows = (
         await db.execute(
             sa.select(
@@ -329,7 +333,7 @@ async def _load_studio_references(db, aid: str, sid: str):
         body = item["body"] or {}
         step_assets = [s.get("asset_id") for s in body.get("steps", []) if isinstance(s, dict) and s.get("asset_id")]
         skills.append({"id": item["draft_id"], "title": body.get("title") or item["draft_id"], "asset_ids": step_assets})
-    return matching_assets, skills
+    return by_source, skills
 
 
 def analyze_drift_impact(published: dict, diff: dict, *, studio_assets=(), studio_skills=()) -> dict:
@@ -402,7 +406,7 @@ def analyze_drift_impact(published: dict, diff: dict, *, studio_assets=(), studi
 _drift_cache: dict[str, dict] = {}
 
 
-def _record_drift_result(aid: str, sid: str, source_name: str, result: dict) -> None:
+async def _record_drift_result(aid: str, sid: str, source_name: str, result: dict) -> None:
     import json
     from app.gateway.applications import closing_cache
 
@@ -423,13 +427,13 @@ def _record_drift_result(aid: str, sid: str, source_name: str, result: dict) -> 
     client = closing_cache._get_redis()
     if client is not None:
         try:
-            client.hset("sc:drift:alerts", key, json.dumps(entry, ensure_ascii=False))
-            client.expire("sc:drift:alerts", 7 * 86400)
-        except Exception:
-            pass
+            await client.hset("sc:drift:alerts", key, json.dumps(entry, ensure_ascii=False))
+            await client.expire("sc:drift:alerts", 7 * 86400)
+        except Exception as exc:
+            logger.debug("Redis drift alert write failed: %s", type(exc).__name__)
 
 
-def list_drift_alerts() -> list[dict]:
+async def list_drift_alerts() -> list[dict]:
     import json
     from app.gateway.applications import closing_cache
 
@@ -437,15 +441,15 @@ def list_drift_alerts() -> list[dict]:
     client = closing_cache._get_redis()
     if client is not None:
         try:
-            raw_map = client.hgetall("sc:drift:alerts")
+            raw_map = await client.hgetall("sc:drift:alerts")
             for k, v in raw_map.items():
                 key = k.decode() if isinstance(k, bytes) else str(k)
                 val = v.decode() if isinstance(v, bytes) else str(v)
                 parsed = json.loads(val)
                 if key not in merged or parsed.get("checked_at", "") > merged[key].get("checked_at", ""):
                     merged[key] = parsed
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("Redis drift alert read failed: %s", type(exc).__name__)
     return sorted(
         [item for item in merged.values() if item.get("status") == "drifted"],
         key=lambda x: x.get("checked_at", ""),
@@ -453,16 +457,17 @@ def list_drift_alerts() -> list[dict]:
     )
 
 
-async def drift_check(aid, sid):
+async def drift_check(aid, sid, *, references=None):
     """主动连接外部数据库对比已发布字典，只读巡检结构漂移并计算受影响指标与技能血缘，不修改任何草稿。"""
     from app.gateway.applications import catalog
     from app.gateway.applications.contracts import EXTERNAL_DATABASES
 
     async with database.require_session_factory()() as db:
         row = await service.source_row(db, aid, sid)
-        studio_assets, studio_skills = await _load_studio_references(db, aid, sid)
+        by_source, studio_skills = references if references is not None else await _load_studio_references(db, aid)
+        studio_assets = by_source.get(sid, ())
     cfg = row["config"] or {}
-    if row["kind"] != "database" or cfg.get("builtin_hr") or cfg.get("connection") not in EXTERNAL_DATABASES or not row["published"]:
+    if not row["enabled"] or row["kind"] != "database" or cfg.get("builtin_hr") or cfg.get("connection") not in EXTERNAL_DATABASES or not row["published"]:
         return {
             "status": "unsupported",
             "checked_at": datetime.now(UTC).isoformat(),
@@ -476,58 +481,67 @@ async def drift_check(aid, sid):
     diff = compare_live_schema(row["published"], live)
     impact_info = analyze_drift_impact(row["published"], diff, studio_assets=studio_assets, studio_skills=studio_skills)
     result = {**diff, **impact_info, "checked_at": datetime.now(UTC).isoformat()}
-    _record_drift_result(aid, sid, row.get("name") or sid, result)
+    await _record_drift_result(aid, sid, row.get("name") or sid, result)
     return result
 
 
+DRIFT_PAGE_SIZE = 40
+DRIFT_CONCURRENCY = 4
+DRIFT_SOURCE_TIMEOUT = 20
+_DRIFT_SCAN_LOCK = asyncio.Lock()
+
+
 async def scan_all_sources_drift() -> dict:
-    """全量只读巡检所有已发布外部数据库数据源的结构漂移与影响面。"""
+    """分页加载轻量候选，每批按应用复用引用并限制外部数据库并发。"""
+    async with _DRIFT_SCAN_LOCK:
+        return await _scan_sources()
+
+
+async def _scan_sources() -> dict:
+    from app.data_targets import normalize_host
     from app.gateway.applications.contracts import EXTERNAL_DATABASES
-    from sinopharm.persistence.applications import sources as sources_table
+    from sinopharm.persistence.applications import app_sources as sources_table
 
-    async with database.require_session_factory()() as db:
-        rows = (
-            await db.execute(
-                sa.select(
-                    sources_table.c.app_id,
-                    sources_table.c.id,
-                    sources_table.c.name,
-                    sources_table.c.kind,
-                    sources_table.c.enabled,
-                    sources_table.c.config,
-                    sources_table.c.published,
-                )
-            )
-        ).mappings().all()
+    sf = database.require_session_factory()
+    cols = sources_table.c
+    cursor = None
+    summary = dict(scanned=0, drifted=0, clean=0, errors=0, items=[])
+    while True:
+        query = sa.select(cols.app_id, cols.id, cols.name, cols.config).where(
+            cols.enabled.is_(True), cols.kind == "database", cols.published.is_not(None)
+        ).order_by(cols.app_id, cols.id).limit(DRIFT_PAGE_SIZE)
+        if cursor is not None:
+            aid, sid = cursor
+            query = query.where(sa.or_(cols.app_id > aid, sa.and_(cols.app_id == aid, cols.id > sid)))
+        async with sf() as db:
+            rows = (await db.execute(query)).mappings().all()
+            if not rows:
+                break
+            cursor = (rows[-1]["app_id"], rows[-1]["id"])
+            candidates = [row for row in rows if not (row["config"] or {}).get("builtin_hr") and (row["config"] or {}).get("connection") in EXTERNAL_DATABASES]
+            refs = {aid: await _load_studio_references(db, aid) for aid in dict.fromkeys(row["app_id"] for row in candidates)}
+        capacity = asyncio.Semaphore(DRIFT_CONCURRENCY)
+        hosts = {}
 
-    scanned = drifted = clean = errors = 0
-    items = []
-    for r in rows:
-        cfg = r["config"] or {}
-        if not r["enabled"] or r["kind"] != "database" or cfg.get("builtin_hr") or cfg.get("connection") not in EXTERNAL_DATABASES or not r["published"]:
-            continue
-        scanned += 1
-        try:
-            res = await drift_check(r["app_id"], r["id"])
-            if res["status"] == "drifted":
-                drifted += 1
-            elif res["status"] == "clean":
-                clean += 1
-            items.append({"app_id": r["app_id"], "source_id": r["id"], "source_name": r["name"], **res})
-        except Exception as exc:
-            errors += 1
-            items.append({
-                "app_id": r["app_id"],
-                "source_id": r["id"],
-                "source_name": r["name"],
-                "status": "error",
-                "error": str(exc)[:200],
-            })
-    return {
-        "checked_at": datetime.now(UTC).isoformat(),
-        "scanned": scanned,
-        "drifted": drifted,
-        "clean": clean,
-        "errors": errors,
-        "items": items,
-    }
+        async def inspect(row):
+            cfg = row["config"] or {}
+            info = dict(app_id=row["app_id"], source_id=row["id"], source_name=row["name"])
+            try:
+                identity = normalize_host(cfg.get("host") or "")
+                host_lock = hosts.setdefault(identity, asyncio.Lock())
+                async with host_lock, capacity, asyncio.timeout(DRIFT_SOURCE_TIMEOUT):
+                    outcome = await drift_check(row["app_id"], row["id"], references=refs[row["app_id"]])
+                return {**info, **outcome}
+            except TimeoutError:
+                return {**info, "status": "error", "error": "数据源巡检超时"}
+            except Exception:
+                return {**info, "status": "error", "error": "数据源巡检失败"}
+
+        for outcome in await asyncio.gather(*(inspect(row) for row in candidates)):
+            if outcome["status"] == "unsupported":
+                continue
+            summary["scanned"] += 1
+            status = outcome["status"]
+            summary["drifted" if status == "drifted" else "clean" if status == "clean" else "errors"] += 1
+            summary["items"].append(outcome)
+    return {"checked_at": datetime.now(UTC).isoformat(), **summary}
