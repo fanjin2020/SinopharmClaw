@@ -163,6 +163,7 @@ async def sync_assets(request: Request, app: str, include_stale: bool = True):
 @router.get("/{app}/insights")
 async def skill_insights(request: Request, app: str, days: int = 30):
     from datetime import UTC, datetime, timedelta
+
     import sqlalchemy as sa
 
     uid = user(request)

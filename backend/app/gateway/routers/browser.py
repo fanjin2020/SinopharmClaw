@@ -521,8 +521,8 @@ async def browser_stream(websocket: WebSocket, thread_id: ThreadId) -> None:
         except asyncio.CancelledError as exc:
             if cancellation is None:
                 cancellation = exc
-        except Exception:
-            pass
+        except Exception as stop_exc:
+            logger.debug("Browser screencast stop cleanup ignored: %s", type(stop_exc).__name__)
         session_lease.__exit__(None, None, None)
         reset_current_user(token)
         if cancellation is not None:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import threading
 from collections.abc import Callable
 from typing import Any, Literal
@@ -14,6 +15,8 @@ from starlette.responses import StreamingResponse
 
 from sinopharm.skills.export import SkillExportArchive, SkillExportError
 from sinopharm.utils.file_io import run_file_io
+
+logger = logging.getLogger(__name__)
 
 # 进程共享总配额，同一账号最多持有一个，并在归档文件关闭后释放。
 _slots = threading.BoundedSemaphore(2)
@@ -137,8 +140,8 @@ async def run_export_work(work: Callable[[threading.Event], Any], request: Reque
             if not task.cancelled():
                 try:
                     result = task.result()
-                except BaseException:
-                    pass
+                except BaseException as task_exc:
+                    logger.debug("Skill export cancelled task result ignored: %s", type(task_exc).__name__)
                 else:
                     if isinstance(result, SkillExportArchive):
                         await _finish_io(result.close)

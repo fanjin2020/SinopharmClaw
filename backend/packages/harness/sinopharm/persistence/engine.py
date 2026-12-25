@@ -118,10 +118,14 @@ async def _auto_create_postgres_db(url: str) -> None:
     from sqlalchemy import text
     from sqlalchemy.engine.url import make_url
 
+    import re
+
     parsed = make_url(url)
     db_name = parsed.database
     if not db_name:
         raise ValueError("Cannot auto-create database: no database name in URL")
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_-]{0,62}", db_name):
+        raise ValueError(f"Cannot auto-create database: unsafe database identifier {db_name!r}")
 
     # 连接到默认的'postgres'数据库以发行 CREATE DATABASE
     maint_url = parsed.set(database="postgres")

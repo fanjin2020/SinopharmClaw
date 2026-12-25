@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-import inspect
 import json
 import logging
 import math
@@ -87,21 +86,13 @@ from sinopharm.mcp_scope import (
 )
 from sinopharm.projects.context import resolve_project_context
 from sinopharm.runtime import (
-    END_SENTINEL,
-    HEARTBEAT_SENTINEL,
-    ORPHAN_RECOVERY_STOP_REASON,
     CheckpointStateAccessor,
     ConflictError,
     DisconnectMode,
     RunContext,
     RunIdempotencyKeyMismatch,
     RunIdempotencyUnsupported,
-    RunManager,
     RunRecord,
-    RunStatus,
-    StreamBridge,
-    StreamGap,
-    StreamProducerLeaseState,
     ThreadOperationKind,
     UnsupportedStrategyError,
     build_state_mutation_graph,
@@ -138,16 +129,6 @@ from sinopharm.utils.file_io import await_drained
 from sinopharm.utils.thread_id import validate_thread_id
 
 logger = logging.getLogger(__name__)
-
-_MISSING_BRIDGE_METHOD = object()
-
-
-def _declared_bridge_method(bridge: Any, name: str) -> Any | None:
-    """Return a real bridge method without triggering dynamic mock attributes."""
-    if inspect.getattr_static(bridge, name, _MISSING_BRIDGE_METHOD) is _MISSING_BRIDGE_METHOD:
-        return None
-    method = getattr(bridge, name, None)
-    return method if callable(method) else None
 
 
 class BusyThreadConflict(HTTPException):

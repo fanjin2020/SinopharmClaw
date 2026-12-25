@@ -205,4 +205,9 @@ async def download(uid, app, key, revision, body, request, refresh):
         deny()
     async with session().begin() as db:
         await log(db, uid, app, "download", key, revision=revision, kind=request.format, proof=result["proof"])
-    return Response(content, media_type="text/html" if request.format == "html" else MEDIA_TYPES[request.format], headers={"Cache-Control": "private, no-store", "Content-Disposition": f'attachment; filename="studio-v{revision}.{request.format}"'})
+    media_type = "text/html" if request.format == "html" else MEDIA_TYPES[request.format]
+    headers = {
+        "Cache-Control": "private, no-store",
+        "Content-Disposition": f'attachment; filename="studio-v{revision}.{request.format}"',
+    }
+    return Response(content, media_type=media_type, headers=headers)

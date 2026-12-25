@@ -3,7 +3,6 @@
 import asyncio
 import logging
 import os
-from datetime import UTC, datetime
 from typing import Literal
 
 import sqlalchemy as sa

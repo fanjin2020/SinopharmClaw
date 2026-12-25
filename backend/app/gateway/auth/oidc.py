@@ -244,8 +244,8 @@ class OIDCService:
             body = "unknown"
             try:
                 body = exc.response.text[:200]
-            except Exception:
-                pass
+            except Exception as read_exc:
+                logger.debug("OIDC token error body unreadable: %s", type(read_exc).__name__)
             raise OIDCError(f"Token exchange failed: HTTP {exc.response.status_code} — {body}") from exc
         except httpx.RequestError as exc:
             raise OIDCError(f"Token exchange failed: {exc}") from exc

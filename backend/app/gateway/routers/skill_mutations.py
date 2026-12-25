@@ -3,8 +3,8 @@
 from dataclasses import asdict
 from typing import Annotated
 
-from sinopharm_extension_api import HostCapabilityError
 from fastapi import APIRouter, HTTPException, Path, Query, Request
+from sinopharm_extension_api import HostCapabilityError
 
 from app.gateway.deps import require_admin_user
 

@@ -6,10 +6,10 @@ import uuid
 from collections.abc import Mapping
 from typing import Any
 
-from sinopharm_extension_api import PROVENANCE_KEYS
 from fastapi import HTTPException
 from langchain_core.messages import BaseMessage, ChatMessage, HumanMessage, SystemMessage
 from langchain_core.messages.utils import convert_to_messages
+from sinopharm_extension_api import PROVENANCE_KEYS
 
 from sinopharm.agents.human_input import read_human_input_response
 from sinopharm.agents.middlewares.dynamic_context_middleware import _DYNAMIC_CONTEXT_REMINDER_KEY, _REMINDER_DATE_KEY

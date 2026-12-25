@@ -1873,8 +1873,8 @@ async def _build_archive_without_abandoning_worker(
         if not build_task.cancelled():
             try:
                 build_task.result().file.close()
-            except Exception:
-                pass
+            except Exception as close_exc:
+                logger.debug("Cancelled artifact archive close ignored: %s", type(close_exc).__name__)
         raise
     finally:
         _artifact_archive_slots.release()

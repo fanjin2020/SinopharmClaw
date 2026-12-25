@@ -7,8 +7,8 @@ import logging
 import re
 from types import MappingProxyType
 
-from sinopharm_extension_api.auth import resolve_principal
 from fastapi import APIRouter, HTTPException, Request, Response
+from sinopharm_extension_api.auth import resolve_principal
 
 from app.gateway.deps import require_admin_user
 from sinopharm.extensions import get_runtime_diagnostics

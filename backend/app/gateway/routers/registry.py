@@ -39,7 +39,6 @@ from app.gateway.routers import (
     database_sources,
     features,
     feedback,
-    github_webhooks as default_github_webhooks,
     im_notification_preferences,
     input_polish,
     integrations,
@@ -71,6 +70,9 @@ from app.gateway.routers import (
     trash,
     uploads,
     user_preferences,
+)
+from app.gateway.routers import (
+    github_webhooks as default_github_webhooks,
 )
 
 logger = logging.getLogger(__name__)

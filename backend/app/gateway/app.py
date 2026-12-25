@@ -4,6 +4,8 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager, suppress
 from typing import Any
 
+from fastapi import FastAPI, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
 from sinopharm_extension_api import (
     EXTENSION_PLUGIN_AUTHZ_RESOLVER_ASYNC_KEY,
     EXTENSION_PLUGIN_AUTHZ_RESOLVER_KEY,
@@ -11,8 +13,6 @@ from sinopharm_extension_api import (
     RUN_EVIDENCE_READER_RESOLVER_KEY,
     ExtensionPrincipal,
 )
-from fastapi import FastAPI, Request, Response
-from fastapi.middleware.cors import CORSMiddleware
 
 from app.gateway.auth_disabled import AUTH_SOURCE_INTERNAL, AUTH_SOURCE_PAT, warn_if_auth_disabled_enabled
 from app.gateway.auth_middleware import AuthMiddleware
@@ -21,48 +21,7 @@ from app.gateway.config import get_gateway_config
 from app.gateway.csrf_middleware import CORS_EXPOSED_HEADERS, CSRFMiddleware, get_configured_cors_origins
 from app.gateway.deps import langgraph_runtime, multi_process_deployment
 from app.gateway.health import READINESS_CHECKPOINTER_CONFIG_ATTR, READINESS_PROVISIONER_URL_ATTR, readiness_payload
-from app.gateway.routers import (
-    agents,
-    artifacts,
-    assistants_compat,
-    auth,
-    browser,
-    capabilities,
-    channel_connections,
-    channels,
-    console,
-    database_sources,
-    features,
-    feedback,
-    github_webhooks,
-    im_notification_preferences,
-    input_polish,
-    integrations,
-    knowledge,
-    mcp,
-    mcp_tasks,
-    memory,
-    models,
-    personal_mcp,
-    plugins,
-    project_documents,
-    project_thread_files,
-    projects,
-    runs,
-    scheduled_tasks,
-    skill_mutations,
-    skill_studio,
-    skills,
-    subagent_batches,
-    subagents,
-    suggestions,
-    thread_activity,
-    thread_runs,
-    threads,
-    trash,
-    uploads,
-    user_preferences,
-)
+from app.gateway.routers import auth, github_webhooks
 from app.gateway.trace_middleware import TraceMiddleware
 from sinopharm.config import app_config as sinopharm_app_config
 from sinopharm.logging_config import DEFAULT_LOG_DATE_FORMAT, DEFAULT_LOG_FORMAT, configure_logging
@@ -665,6 +624,12 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     config = get_gateway_config()
     logger.info("网关正在启动，监听 %s:%s", config.host, config.port)
 
+    from app.gateway.request_telemetry import gateway_runs_background_workers, resolve_gateway_role
+
+    gateway_role = resolve_gateway_role()
+    app.state.gateway_role = gateway_role
+    run_background_workers = gateway_runs_background_workers(gateway_role)
+
     from sinopharm.skills.projection import ensure_public_skill_projection
 
     public_projection_ready = await asyncio.to_thread(ensure_public_skill_projection, app_config=startup_config)
@@ -755,17 +720,20 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         # 景任务:网关准备状态永远不会等待，任务本身记录了失败，关
         # 闭后，飞行中扫描就会得到一笔有限度的优雅预算，然后取消;
         # 已经启动的文件后台任务排水，在运行时被拆掉之前。
-        app.state.startup_trash_sweep_task = asyncio.create_task(_run_startup_trash_sweep(app, startup_config))
+        if run_background_workers:
+            app.state.startup_trash_sweep_task = asyncio.create_task(_run_startup_trash_sweep(app, startup_config))
+        else:
+            app.state.startup_trash_sweep_task = None
 
         # 最佳效果每文档摘要生成。
-        # 工作进程只在 projects.summaries_enabled 是 true 时才开始。写道的队列是非常规的。需要会话工厂和路径，两者都准备在 langgraph_runtime 之后。
+        # 工作进程只在 projects.summaries_enabled 为 true 且当前进程承担 worker 角色时启动。
         try:
             from sinopharm.config.paths import get_paths
             from sinopharm.persistence.engine import get_session_factory
             from sinopharm.projects.summaries import init_summary_generator
 
             _summary_sf = get_session_factory()
-            if _summary_sf is not None:
+            if _summary_sf is not None and run_background_workers:
                 summary_generator = init_summary_generator(session_factory=_summary_sf, paths=get_paths(), app_config=startup_config)
                 await summary_generator.start()
                 app.state.summary_generator = summary_generator
@@ -805,7 +773,7 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
                     notification_repo=scheduled_notification_repo,
                 )
                 app.state.scheduled_task_service = scheduled_task_service
-                if startup_config.scheduler.enabled:
+                if startup_config.scheduler.enabled and run_background_workers:
                     await scheduled_task_service.start()
         except Exception:
             logger.exception("Failed to initialize scheduled task service")
@@ -892,7 +860,8 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             app.state.mcp_task_drivers = mcp_task_drivers
             app.state.mcp_task_service = mcp_task_service
             if mcp_tasks_config.enabled:
-                await mcp_task_service.start()
+                if run_background_workers:
+                    await mcp_task_service.start()
                 set_mcp_task_submitter(mcp_task_service)
                 app.state.mcp_tasks_available = True
 
@@ -913,7 +882,8 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             )
             app.state.subagent_batch_service = batch_service
             if subagent_batches_config.enabled:
-                await batch_service.start()
+                if run_background_workers:
+                    await batch_service.start()
                 set_subagent_batch_submitter(batch_service)
                 app.state.subagent_batches_available = True
 
@@ -921,13 +891,10 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         from app.gateway.applications.closing import watch_probes
         from app.gateway.applications.service import watch_catalogs
         from app.gateway.dispatching.manager import watch as watch_dispatch
-        from app.gateway.request_telemetry import gateway_runs_background_workers, resolve_gateway_role
         from app.gateway.routers.admin_ops import notify_drift
 
-        gateway_role = resolve_gateway_role()
-        app.state.gateway_role = gateway_role
         background_workers: list[asyncio.Task] = []
-        if gateway_runs_background_workers(gateway_role):
+        if run_background_workers:
             background_workers.extend(
                 [
                     asyncio.create_task(ops_jobs.worker(structure_remap.scan_all_sources_drift), name="ops-jobs"),

@@ -1,11 +1,10 @@
 """同一来源代次内预览改列，并将明确选择的替换写入字典草稿。"""
 
+import asyncio
 import logging
 from copy import deepcopy
 from datetime import UTC, datetime
 from typing import Annotated
-
-import asyncio
 
 import sqlalchemy as sa
 from fastapi import HTTPException
@@ -408,6 +407,7 @@ _drift_cache: dict[str, dict] = {}
 
 async def _record_drift_result(aid: str, sid: str, source_name: str, result: dict) -> None:
     import json
+
     from app.gateway.applications import closing_cache
 
     key = f"{aid}:{sid}"
@@ -435,6 +435,7 @@ async def _record_drift_result(aid: str, sid: str, source_name: str, result: dic
 
 async def list_drift_alerts() -> list[dict]:
     import json
+
     from app.gateway.applications import closing_cache
 
     merged = dict(_drift_cache)
