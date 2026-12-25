@@ -3,6 +3,7 @@
 from sqlalchemy import Column, Date, ForeignKey, Index, Integer, SmallInteger, String, Table, Text
 
 from sinopharm.persistence.base import Base
+from sinopharm.persistence.organization import details as _details  # noqa: F401
 
 personnel_records = Table(
     "personnel_records",

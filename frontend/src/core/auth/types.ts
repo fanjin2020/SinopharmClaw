@@ -1,31 +1,19 @@
 import { z } from "zod";
 
-// 用户计划( 唯一的真理来源) @ @ info
+// 前端用户会话模型（单一类型真源）
 
 export const userSchema = z.object({
   id: z.string(),
-  // 平面字符串:后端拥有地址验证(pydantic EmailStr 在注册
-  // 时， IDP for OIDC ), 并接受 Zod 的电子邮件() 拒
-  // 绝表， 如 `a&b@example.com`, `a@b.c` 和
-  // Unicode 地址。 在此重新检查后， 这些账户的会话变为
-  // gateway_unavailable, 并且失败了管理用户列表。 空是无效的后端侧。
+  // 使用非空字符串而非 Zod `.email()`：邮箱合法性统一由后端（注册时的 Pydantic EmailStr 或企业 OIDC IdP）校验，
+  // 避免前端因特殊字符或内网域名后缀误拒合法企业账号并触发 gateway_unavailable。
   email: z.string().min(1),
-  // 平面字符串，与后端用户模式 RFC #4063相
-  // 锁:授权中配置的自定义角色提供方可以通过管理员
-  // API 指定，并逐字到达此处。 空是无效后端侧
-  // min_length =1); 管理员检查比
-  // 较"admin",所以其他任何值都只是非管理员。
+  // 系统级角色标识（如 "admin"、"user" 或自定义角色提供方下发的角色名）：非空字符串，仅精确匹配 "admin" 时视为系统管理员。
   system_role: z.string().min(1),
   needs_setup: z.boolean().optional().default(false),
-  // 账户生命周期 RFC #4063相差3:
-  // true 当账户为操作员-被暂停时，可选的预加-3
-  // 后端(和测试字)不作修改——缺位表示不禁用。
+  // 账号停用状态：为 true 表示已被管理员冻结；缺省兼容旧接口与测试桩，视为未停用。
   disabled: z.boolean().optional(),
   oauth_provider: z.string().nullable().optional().default(null),
-  // 有效路由权限 RFC #4063阶段4)可选+可作废:
-  // 缺 = 前4阶段后端， null = 从未解决过这些问题的
-  // 证书创建反应—— 两者都作为“允许性，未解决”,见
-  // hasPermission (). /permissions.
+  // 当前生效的功能权限列表：缺省或 null 表示未启用细粒度路由权限裁剪（按兼容放行处理，详见 hasPermission()）。
   permissions: z.array(z.string()).nullable().optional(),
 });
 
@@ -53,14 +41,8 @@ export function buildLoginUrl(returnPath: string): string {
 }
 
 /**
- * 浏览器的页面，查询字符串和碎
- * 片，作为 `next` 目标。
- *
- * 每个客户端的反弹都用这个，所以他们同意:
- * 查询中载有目标(a `?task_id=` 深链接，
- * 产物查看器)的页面在登录后无法恢复， 输入后会降
- * 落在默认的工作空间上。 浏览器只使用浏览器。 服务
- * 器无法从布局中看到 URL, 并且根本不能看到碎片。
+ * 读取浏览器当前完整路径（含查询参数与锚点片段），用于登录成功后的 `next` 回跳目标，
+ * 确保带 `?task_id=` 或页内锚点的深链接在重新认证后不会丢失上下文。
  */
 export function currentReturnPath(): string {
   const { pathname, search, hash } = window.location;
@@ -68,9 +50,7 @@ export function currentReturnPath(): string {
 }
 
 /**
- * 登录页 URL,该页会显示账户失效的原因#4063相通3.
- * 已停用账户不能重新登录，因此与 buildLoginUrl
- * 不同，没有 `next` 目标可以保存。
+ * 账号已被停用时的登录页提示地址（已停用账号不可重新登录，因此不保留 `next` 回跳目标）。
  */
 export const ACCOUNT_DISABLED_LOGIN_URL = "/login?error=account_disabled";
 

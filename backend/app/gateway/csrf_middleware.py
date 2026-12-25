@@ -135,8 +135,8 @@ def get_configured_cors_origins() -> set[str]:
     return _configured_cors_origins()
 
 
-# 跨域客户端从 Content-Location 读取新运行标识，从 X-Trace-Id 取得排查日志的关联号。
-CORS_EXPOSED_HEADERS: tuple[str, ...] = ("Content-Location", TRACE_ID_HEADER)
+# 跨域客户端从 Content-Location 读取新运行标识，从 X-Trace-Id / X-Request-ID 取得排查日志的关联号。
+CORS_EXPOSED_HEADERS: tuple[str, ...] = ("Content-Location", TRACE_ID_HEADER, "X-Request-ID")
 
 
 def _first_header_value(value: str | None) -> str | None:

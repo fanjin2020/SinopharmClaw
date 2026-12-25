@@ -3,6 +3,7 @@
 from sqlalchemy import BigInteger, Column, ForeignKey, String, Table, Text
 
 from sinopharm.persistence.base import Base
+from sinopharm.persistence.organization import model as _org_model  # noqa: F401
 from sinopharm.persistence.organization.fields import COMPANY_FIELDS, DEPARTMENT_FIELDS, SourceField
 
 

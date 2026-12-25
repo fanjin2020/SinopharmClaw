@@ -10,6 +10,12 @@ from time import monotonic
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.gateway.request_telemetry import (
+    maybe_log_request_stages,
+    record_stage_timing,
+    request_stage_context,
+)
+
 logger = logging.getLogger(__name__)
 WINDOW_SECONDS = 300
 SAMPLE_LIMIT = 4096
@@ -57,6 +63,7 @@ class RequestWindow:
         self._business(self._verifications, 0, passed)
 
     def decision(self, matched, elapsed_ms):
+        record_stage_timing("route", elapsed_ms)
         self._business(self._decisions, elapsed_ms, matched)
 
     @contextmanager
@@ -67,16 +74,22 @@ class RequestWindow:
             yield
         except asyncio.CancelledError:
             # 外层超时管理器在退出后才会将取消转为超时，手动取消不应计作数据源故障。
+            elapsed_ms = (monotonic() - started) * 1000
+            record_stage_timing("external_sql", elapsed_ms)
             if deadline and deadline.expired():
-                self._business(self._queries, (monotonic() - started) * 1000, False, True)
+                self._business(self._queries, elapsed_ms, False, True)
             raise
         except ignored:
             raise
         except Exception as exc:
-            self._business(self._queries, (monotonic() - started) * 1000, False, isinstance(exc, TimeoutError))
+            elapsed_ms = (monotonic() - started) * 1000
+            record_stage_timing("external_sql", elapsed_ms)
+            self._business(self._queries, elapsed_ms, False, isinstance(exc, TimeoutError))
             raise
         else:
-            self._business(self._queries, (monotonic() - started) * 1000, True)
+            elapsed_ms = (monotonic() - started) * 1000
+            record_stage_timing("external_sql", elapsed_ms)
+            self._business(self._queries, elapsed_ms, True)
 
     def finish(self, now, status, milliseconds, total_ms=None):
         second = int(now)
@@ -169,12 +182,23 @@ class OperationsMiddleware:
                 first = monotonic()
             await send(message)
 
-        try:
-            await self.app(scope, receive, observe)
-        except Exception:
-            status = 500
-            raise
-        finally:
-            self.window.inflight(-1)
-            end = monotonic()
-            self.window.finish(end, status, ((first or end) - start) * 1000, (end - start) * 1000)
+        with request_stage_context() as stage_timings:
+            try:
+                await self.app(scope, receive, observe)
+            except Exception:
+                status = 500
+                raise
+            finally:
+                self.window.inflight(-1)
+                end = monotonic()
+                first_ms = ((first or end) - start) * 1000
+                total_ms = (end - start) * 1000
+                self.window.finish(end, status, first_ms, total_ms)
+                maybe_log_request_stages(
+                    method=str(scope.get("method") or ""),
+                    route_template=str(getattr(scope.get("route"), "path", "") or ""),
+                    status=status,
+                    first_byte_ms=first_ms,
+                    total_ms=total_ms,
+                    timings=stage_timings,
+                )

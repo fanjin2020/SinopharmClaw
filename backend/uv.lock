@@ -874,22 +874,18 @@ dependencies = [
     { name = "sinopharm-extension-api" },
     { name = "sinopharm-harness" },
     { name = "dingtalk-stream" },
-    { name = "e2b-code-interpreter" },
     { name = "email-validator" },
     { name = "fastapi" },
     { name = "httpx" },
     { name = "langgraph-sdk" },
     { name = "lark-oapi" },
     { name = "markdown-it-py" },
-    { name = "markdown-to-mrkdwn" },
     { name = "meteorjson", extra = ["orjson"] },
     { name = "openpyxl" },
     { name = "pyjwt" },
     { name = "python-docx" },
     { name = "python-multipart" },
-    { name = "python-telegram-bot" },
     { name = "reportlab" },
-    { name = "slack-sdk" },
     { name = "sse-starlette" },
     { name = "starlette" },
     { name = "uvicorn", extra = ["standard"] },
@@ -907,6 +903,10 @@ buzz = [
 discord = [
     { name = "discord-py" },
 ]
+e2b = [
+    { name = "e2b-code-interpreter" },
+    { name = "sinopharm-harness", extra = ["e2b"] },
+]
 memory-zh = [
     { name = "sinopharm-harness", extra = ["memory-zh"] },
 ]
@@ -922,21 +922,32 @@ postgres = [
 redis = [
     { name = "sinopharm-harness", extra = ["redis"] },
 ]
+slack = [
+    { name = "markdown-to-mrkdwn" },
+    { name = "slack-sdk" },
+]
+telegram = [
+    { name = "python-telegram-bot" },
+]
 
 [package.dev-dependencies]
 dev = [
     { name = "anthropic" },
     { name = "blockbuster" },
+    { name = "e2b-code-interpreter" },
     { name = "hypothesis" },
     { name = "jsonschema" },
+    { name = "markdown-to-mrkdwn" },
     { name = "monocle-apptrace" },
     { name = "prompt-toolkit" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
     { name = "pytest-split" },
+    { name = "python-telegram-bot" },
     { name = "quickjs", marker = "sys_platform != 'win32'" },
     { name = "redis" },
     { name = "ruff" },
+    { name = "slack-sdk" },
     { name = "textual" },
 ]
 
@@ -947,6 +958,7 @@ requires-dist = [
     { name = "sinopharm-extension-api", editable = "packages/extension-api" },
     { name = "sinopharm-harness", editable = "packages/harness" },
     { name = "sinopharm-harness", extras = ["browser"], marker = "extra == 'browser'", editable = "packages/harness" },
+    { name = "sinopharm-harness", extras = ["e2b"], marker = "extra == 'e2b'", editable = "packages/harness" },
     { name = "sinopharm-harness", extras = ["memory-zh"], marker = "extra == 'memory-zh'", editable = "packages/harness" },
     { name = "sinopharm-harness", extras = ["monocle"], marker = "extra == 'monocle'", editable = "packages/harness" },
     { name = "sinopharm-harness", extras = ["ollama"], marker = "extra == 'ollama'", editable = "packages/harness" },
@@ -954,44 +966,48 @@ requires-dist = [
     { name = "sinopharm-harness", extras = ["redis"], marker = "extra == 'redis'", editable = "packages/harness" },
     { name = "dingtalk-stream", specifier = ">=0.24.3" },
     { name = "discord-py", marker = "extra == 'discord'", specifier = ">=2.7.0" },
-    { name = "e2b-code-interpreter", specifier = ">=2.8.1" },
+    { name = "e2b-code-interpreter", marker = "extra == 'e2b'", specifier = ">=2.8.1" },
     { name = "email-validator", specifier = ">=2.0.0" },
     { name = "fastapi", specifier = ">=0.115.0" },
     { name = "httpx", specifier = ">=0.28.0" },
     { name = "langgraph-sdk", specifier = ">=0.1.51" },
     { name = "lark-oapi", specifier = ">=1.4.0" },
     { name = "markdown-it-py", specifier = ">=3.0" },
-    { name = "markdown-to-mrkdwn", specifier = ">=0.3.1" },
+    { name = "markdown-to-mrkdwn", marker = "extra == 'slack'", specifier = ">=0.3.1" },
     { name = "meteorjson", extras = ["orjson"], specifier = "==3.13.0" },
     { name = "openpyxl", specifier = ">=3.1.5" },
     { name = "pyjwt", specifier = ">=2.13.0" },
     { name = "python-docx", specifier = ">=1.2.0,<2" },
     { name = "python-multipart", specifier = ">=0.0.31" },
-    { name = "python-telegram-bot", specifier = ">=21.0" },
+    { name = "python-telegram-bot", marker = "extra == 'telegram'", specifier = ">=21.0" },
     { name = "reportlab", specifier = ">=4.4,<6" },
-    { name = "slack-sdk", specifier = ">=3.33.0" },
+    { name = "slack-sdk", marker = "extra == 'slack'", specifier = ">=3.33.0" },
     { name = "sse-starlette", specifier = ">=2.1.0" },
     { name = "starlette", specifier = ">=1.3.1,<2" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.34.0" },
     { name = "websockets", specifier = ">=16.0,<17" },
     { name = "wecom-aibot-python-sdk", specifier = ">=0.1.6" },
 ]
-provides-extras = ["postgres", "redis", "discord", "buzz", "monocle", "ollama", "browser", "memory-zh"]
+provides-extras = ["postgres", "redis", "slack", "telegram", "e2b", "discord", "buzz", "monocle", "ollama", "browser", "memory-zh"]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "anthropic", specifier = ">=0.97.0" },
     { name = "blockbuster", specifier = ">=1.5.26,<1.6" },
+    { name = "e2b-code-interpreter", specifier = ">=2.8.1" },
     { name = "hypothesis", specifier = ">=6.100,<7" },
     { name = "jsonschema", specifier = ">=4.26.0" },
+    { name = "markdown-to-mrkdwn", specifier = ">=0.3.1" },
     { name = "monocle-apptrace", specifier = ">=0.8.8" },
     { name = "prompt-toolkit", specifier = ">=3.0.0" },
     { name = "pytest", specifier = ">=9.0.3" },
     { name = "pytest-asyncio", specifier = ">=1.3.0" },
     { name = "pytest-split", specifier = ">=0.11.0" },
+    { name = "python-telegram-bot", specifier = ">=21.0" },
     { name = "quickjs", marker = "sys_platform != 'win32'", specifier = "==1.19.4" },
     { name = "redis", specifier = ">=5.0.0" },
     { name = "ruff", specifier = ">=0.14.11" },
+    { name = "slack-sdk", specifier = ">=3.33.0" },
     { name = "textual", specifier = ">=0.80" },
 ]
 extensions = []
@@ -1017,7 +1033,6 @@ dependencies = [
     { name = "sinopharm-extension-api" },
     { name = "dotenv" },
     { name = "duckdb" },
-    { name = "e2b-code-interpreter" },
     { name = "exa-py" },
     { name = "firecrawl-py" },
     { name = "html5lib" },
@@ -1058,6 +1073,9 @@ boxlite = [
 ]
 browser = [
     { name = "playwright" },
+]
+e2b = [
+    { name = "e2b-code-interpreter" },
 ]
 memory-zh = [
     { name = "jieba" },
@@ -1105,7 +1123,7 @@ requires-dist = [
     { name = "sinopharm-extension-api", editable = "packages/extension-api" },
     { name = "dotenv", specifier = ">=0.9.9" },
     { name = "duckdb", specifier = ">=1.4.4" },
-    { name = "e2b-code-interpreter", specifier = ">=2.8.0" },
+    { name = "e2b-code-interpreter", marker = "extra == 'e2b'", specifier = ">=2.8.0" },
     { name = "exa-py", specifier = ">=1.0.0" },
     { name = "firecrawl-py", specifier = ">=1.15.0" },
     { name = "html5lib", specifier = ">=1.1" },
@@ -1151,7 +1169,7 @@ requires-dist = [
     { name = "tiktoken", specifier = ">=0.8.0" },
     { name = "tzdata", specifier = ">=2025.1" },
 ]
-provides-extras = ["tui", "groundroute", "ollama", "postgres", "redis", "pymupdf", "boxlite", "tenki", "opensandbox", "monocle", "browser", "memory-zh"]
+provides-extras = ["tui", "groundroute", "ollama", "postgres", "redis", "pymupdf", "boxlite", "tenki", "opensandbox", "e2b", "monocle", "browser", "memory-zh"]
 
 [[package]]
 name = "defusedxml"

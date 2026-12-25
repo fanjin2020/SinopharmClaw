@@ -59,7 +59,6 @@ dependencies = [
     "aiosqlite>=0.19",
     "alembic>=1.13",
     "cryptography>=50.0.0",
-    "e2b-code-interpreter>=2.8.0",
     # zoneinfo回退: ZoneInfo 先读 OS 分区数据库，
     # 当图像无时读取此轮(被斜拉的容器,Windows没有tzdata),
     # 保持 DEER_FLOW_DATE_TIMEZONE 可手提式。
@@ -101,6 +100,8 @@ tenki = ["tenki>=1.4.0"]
 # OpenSandbox 远程沙箱提供方 sinopharm.community.opensandbox.
 # 同步 SDK 只有在选中此提供方时才被加载。
 opensandbox = ["opensandbox>=0.1.15,<0.2.0"]
+# E2B 云端沙箱提供方 sinopharm.community.e2b_sandbox（按需安装，保持默认核心依赖精简）。
+e2b = ["e2b-code-interpreter>=2.8.0"]
 # 智能体可观察性(Monocle). option a default settle stays
 # 免去 OpenTelemetry 堆栈。 只有在使用 MONOCLE_TRACING 时才拉入。
 monocle = ["monocle_apptrace>=0.8.8"]

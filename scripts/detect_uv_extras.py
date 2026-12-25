@@ -364,12 +364,15 @@ def detect_from_config(path: Path) -> list[str]:
     if (nested_section_value(lines, "sandbox.ownership", "type") or "").lower() == "redis":
         extras.add("redis")
     connections_enabled = (section_value(lines, "channel_connections", "enabled") or "").lower() == "true"
-    # 只列出在 backend/pyproject.toml 的可选依赖中定义了附加包的通道。
-    for provider in ("discord", "buzz"):
+    # 只列出在 backend/pyproject.toml 的可选依赖中定义了附加包的通道与云沙箱。
+    for provider in ("discord", "buzz", "slack", "telegram"):
         legacy_enabled = (nested_section_value(lines, f"channels.{provider}", "enabled") or "").lower() == "true"
         browser_enabled = connections_enabled and (nested_section_value(lines, f"channel_connections.{provider}", "enabled") or "").lower() == "true"
         if legacy_enabled or browser_enabled:
             extras.add(provider)
+    sandbox_use = (section_value(lines, "sandbox", "use") or "").lower()
+    if "e2b_sandbox" in sandbox_use:
+        extras.add("e2b")
     if tools_include_name(lines, "browser_navigate"):
         extras.add("browser")
     for provider in models_use_providers(lines):

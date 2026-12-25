@@ -921,22 +921,31 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         from app.gateway.applications.closing import watch_probes
         from app.gateway.applications.service import watch_catalogs
         from app.gateway.dispatching.manager import watch as watch_dispatch
+        from app.gateway.request_telemetry import gateway_runs_background_workers, resolve_gateway_role
         from app.gateway.routers.admin_ops import notify_drift
 
-        ops_worker = asyncio.create_task(ops_jobs.worker(structure_remap.scan_all_sources_drift), name="ops-jobs")
-        delivery_worker = asyncio.create_task(ops_delivery.worker(notify_drift), name="ops-delivery")
-        trainer = asyncio.create_task(watch_dispatch(), name="dispatch-training")
-        monitor = asyncio.create_task(watch_catalogs(), name="application-catalogs")
-        closing_monitor = asyncio.create_task(watch_probes(), name="application-closing")
+        gateway_role = resolve_gateway_role()
+        app.state.gateway_role = gateway_role
+        background_workers: list[asyncio.Task] = []
+        if gateway_runs_background_workers(gateway_role):
+            background_workers.extend(
+                [
+                    asyncio.create_task(ops_jobs.worker(structure_remap.scan_all_sources_drift), name="ops-jobs"),
+                    asyncio.create_task(ops_delivery.worker(notify_drift), name="ops-delivery"),
+                    asyncio.create_task(watch_dispatch(), name="dispatch-training"),
+                    asyncio.create_task(watch_catalogs(), name="application-catalogs"),
+                    asyncio.create_task(watch_probes(), name="application-closing"),
+                ]
+            )
+        else:
+            logger.info("Gateway role=%s: background daemon loops disabled on this web replica", gateway_role)
         try:
             yield
         finally:
-            monitor.cancel()
-            trainer.cancel()
-            closing_monitor.cancel()
-            ops_worker.cancel()
-            delivery_worker.cancel()
-            await asyncio.gather(monitor, trainer, closing_monitor, ops_worker, delivery_worker, return_exceptions=True)
+            for task in background_workers:
+                task.cancel()
+            if background_workers:
+                await asyncio.gather(*background_workers, return_exceptions=True)
 
             # 启动上下文异常退出时也需释放已创建的服务和后台任务。
             await _shutdown_startup_trash_sweep(app)
@@ -1281,153 +1290,10 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
     app.state.extensions = loaded_extensions
     app.state.extension_diagnostics = initialize_runtime_diagnostics(extension_diagnostics)
 
-    # 包含路由器型号 API 安
-    # 装于 /api/models
-    from app.gateway.routers import managed_models
+    # 按业务领域分组统一挂载网关全部 API 路由（平台模型、组织身份、应用数据治理、技能与智能调度、会话运行、消息通道）
+    from app.gateway.routers.registry import register_gateway_routers
 
-    app.include_router(managed_models.router)
-    app.include_router(models.router)
-
-    # 功能开关（Features）API，挂载于 /api/features
-    app.include_router(features.router)
-
-    # 控制台 API (可跨行观察性)安装在 /api/console
-    app.include_router(console.router)
-
-    # 行政用户管理(名单+角色分配。 RFC )#4063/#3462)2个缺口。
-    # 只有在启用了认证时才注册——表面没有意义 (而守卫无法到达),没有经过认证的调用方。
-    from app.gateway.routers import admin_users, applications, business_roles, management, organization
-
-    app.include_router(admin_users.router)
-    app.include_router(business_roles.router)
-    app.include_router(management.router)
-    app.include_router(organization.router)
-    app.include_router(database_sources.router)
-    app.include_router(skill_studio.router)
-    app.include_router(applications.router)
-    from app.gateway.routers import (
-        application_breakdowns,
-        application_closing,
-        application_dictionary,
-        application_glossary,
-        application_health,
-        application_intelligence,
-        application_joint_preview,
-        application_lineage,
-        application_mapping,
-        application_metric_preview,
-        application_reviews,
-    )
-
-    app.include_router(application_breakdowns.router)
-    app.include_router(application_closing.router)
-    app.include_router(application_dictionary.router)
-    app.include_router(application_glossary.router)
-    app.include_router(application_health.router)
-    app.include_router(application_joint_preview.router)
-    app.include_router(application_lineage.router)
-    app.include_router(application_mapping.router)
-    app.include_router(application_metric_preview.router)
-    app.include_router(application_reviews.router)
-    app.include_router(application_intelligence.router)
-    app.include_router(application_intelligence.personal)
-    from app.gateway.routers import admin_ops, intelligent_dispatch
-
-    app.include_router(admin_ops.router)
-    app.include_router(intelligent_dispatch.router)
-
-    # MCP API 安装在 /api/mcp
-    app.include_router(capabilities.router)
-    app.include_router(mcp.router)
-    app.include_router(personal_mcp.router)
-
-    # 持久 MCP 的任务范围由自己承担会话。
-    app.include_router(mcp_tasks.router)
-    app.include_router(subagent_batches.router)
-
-    # 记忆 API 装机号为 /api/memory
-    app.include_router(memory.router)
-
-    # 技能 API 安装在 /api/skills
-    app.include_router(skills.router)
-    app.include_router(skill_mutations.router)
-
-    # 首方合并 API 安装于 /api/integrations
-    app.include_router(integrations.router)
-
-    # 只读RAGFlow目录用于聊天知识镜选择。
-    app.include_router(knowledge.router)
-
-    # 产出物（Artifacts）API，挂载于 /api/threads/{thread_id}/artifacts
-    app.include_router(artifacts.router)
-
-    # 浏览器 API 被挂载在 /api/threads/ { thread_id } /browser
-    app.include_router(browser.router)
-
-    # 上传 API 是挂载在 /api/threads/ { thread_id } /uploads
-    app.include_router(uploads.router)
-
-    # 会话清理 API 被安装在 /api/threads/ { thread_id }
-    app.include_router(threads.router)
-
-    # 用户活动种子( 拥有前缀， 所以 /api/threads/ { thread_id } 从未捕获)
-    app.include_router(thread_activity.router)
-
-    # 预定任务 API 安装在 /api/scheduled-tasks
-    app.include_router(scheduled_tasks.router)
-
-    # 智能体 API 装机号为 /api/agents
-    app.include_router(agents.router)
-    # 项目 API 安装在 /api/projects
-    app.include_router(projects.router)
-    # 项目文件架 API 安装于 /api/projects/ {id} /documents
-    app.include_router(project_documents.router)
-    # 项目对口文件视图挂载于 /api/projects/ {id} /thread-files
-    app.include_router(project_thread_files.router)
-    # 回收站（Trash）API，挂载于 /api/trash
-    app.include_router(trash.router)
-
-    # 部署级别子智能体目录和行政管理。
-    app.include_router(subagents.router)
-
-    # 建议 API 安装在 /api/threads/ { thread_id } /suggestions
-    app.include_router(suggestions.router)
-
-    # 输入抛光 API 安装在 /api/input-polish
-    app.include_router(input_polish.router)
-
-    # 用户-显示器 IM 通道连接 API 安装于 /api/channels
-    app.include_router(channel_connections.router)
-
-    # 通道 API 安装于 /api/channels
-    app.include_router(channels.router)
-
-    # 助理兼容性 API LangGraph 平台分接点
-    app.include_router(assistants_compat.router)
-
-    app.include_router(plugins.router)
-
-    # 身份认证（Auth）API，挂载于 /api/v1/auth
-    app.include_router(auth.router)
-    app.include_router(user_preferences.router)
-    app.include_router(im_notification_preferences.router)
-
-    # 反馈 API 安装在 /api/threads/ { thread_id } /runs/ { run_id } /feedback }
-    app.include_router(feedback.router)
-
-    # 会话运行（Thread Runs）API，兼容 LangGraph 平台运行生命周期
-    app.include_router(thread_runs.router)
-
-    # 无国籍运行 API (流/等待而未有先有会话)
-    app.include_router(runs.router)
-
-    # GitHub Webhook 由 X-Hub-Signature-256 验证请求签名，不使用会话认证。
-    # 引入此路由会顺带导入 app.gateway.github，并注册 GitHub 通道的 ChannelRunPolicy。
-    if github_webhooks.is_route_enabled():
-        app.include_router(github_webhooks.router)
-        logger.info("GitHub webhooks route mounted at /api/webhooks/github")
-    else:
-        logger.warning("GitHub webhooks route NOT mounted: GITHUB_WEBHOOK_SECRET unset and DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS not set. /api/webhooks/github will respond 404. Configure either env var to enable the route.")
+    register_gateway_routers(app, github_webhooks_module=github_webhooks)
 
     @app.get("/health", tags=["health"])
     async def health_check() -> dict[str, str]:

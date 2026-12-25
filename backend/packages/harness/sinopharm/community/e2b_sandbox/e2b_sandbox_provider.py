@@ -59,8 +59,12 @@ from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any, Literal
 
-from e2b import SandboxQuery
-from e2b_code_interpreter import Sandbox as E2BClientSandbox
+try:
+    from e2b import SandboxQuery
+    from e2b_code_interpreter import Sandbox as E2BClientSandbox
+except ImportError:  # pragma: no cover - optional extra `e2b`
+    SandboxQuery = None  # type: ignore[misc,assignment]
+    E2BClientSandbox = None  # type: ignore[misc,assignment]
 
 from sinopharm.config import get_app_config
 from sinopharm.runtime.user_context import get_effective_user_id

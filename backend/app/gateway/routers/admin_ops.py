@@ -19,6 +19,7 @@ from app.gateway.applications import (
     structure_remap,
 )
 from app.gateway.data_sources import database
+from app.gateway.request_telemetry import resolve_gateway_role
 from app.gateway.routers.applications import _private
 from app.gateway.routers.database_sources import require_database_source_admin
 
@@ -131,6 +132,7 @@ async def ops_health():
         except (TimeoutError, HTTPException):
             logger.warning("Alert settings unavailable")
     return {
+        "gateway_role": resolve_gateway_role(),
         "database": db_health,
         "redis": await _check_redis_health(),
         "sso": _detect_sso_status(),

@@ -20,6 +20,9 @@ from sinopharm.utils.file_io import await_drained
 
 # 在 stale 闲置套接字可以挂起之前回收集合 Postgres
 # 连接 pool_pre_ping。 命令超时限会单独被停止 ORM。
+POSTGRES_POOL_SIZE_DEFAULT = 20
+POSTGRES_MAX_OVERFLOW_DEFAULT = 20
+POSTGRES_POOL_TIMEOUT_SECONDS = 10
 POSTGRES_POOL_RECYCLE_SECONDS = 300
 POSTGRES_COMMAND_TIMEOUT_SECONDS = 30
 
@@ -33,6 +36,8 @@ def _postgres_engine_kwargs(
     *,
     echo: bool,
     pool_size: int,
+    max_overflow: int = POSTGRES_MAX_OVERFLOW_DEFAULT,
+    pool_timeout: float = POSTGRES_POOL_TIMEOUT_SECONDS,
     pool_recycle: int = POSTGRES_POOL_RECYCLE_SECONDS,
     command_timeout: float | None = POSTGRES_COMMAND_TIMEOUT_SECONDS,
     connect_args: dict[str, object] | None = None,
@@ -44,6 +49,8 @@ def _postgres_engine_kwargs(
     return {
         "echo": echo,
         "pool_size": pool_size,
+        "max_overflow": max_overflow,
+        "pool_timeout": pool_timeout,
         "pool_pre_ping": True,
         "pool_recycle": pool_recycle,
         "connect_args": merged_connect_args,
@@ -144,7 +151,9 @@ async def init_engine(
     *,
     url: str = "",
     echo: bool = False,
-    pool_size: int = 5,
+    pool_size: int = POSTGRES_POOL_SIZE_DEFAULT,
+    max_overflow: int = POSTGRES_MAX_OVERFLOW_DEFAULT,
+    pool_timeout: float = POSTGRES_POOL_TIMEOUT_SECONDS,
     pool_recycle: int = POSTGRES_POOL_RECYCLE_SECONDS,
     command_timeout: float | None = POSTGRES_COMMAND_TIMEOUT_SECONDS,
     sqlite_dir: str = "",
@@ -229,6 +238,8 @@ async def init_engine(
             **_postgres_engine_kwargs(
                 echo=echo,
                 pool_size=pool_size,
+                max_overflow=max_overflow,
+                pool_timeout=pool_timeout,
                 pool_recycle=pool_recycle,
                 command_timeout=command_timeout,
                 connect_args=pg_connect_args,
@@ -274,6 +285,8 @@ async def init_engine(
                 **_postgres_engine_kwargs(
                     echo=echo,
                     pool_size=pool_size,
+                    max_overflow=max_overflow,
+                    pool_timeout=pool_timeout,
                     pool_recycle=pool_recycle,
                     command_timeout=command_timeout,
                     connect_args=pg_connect_args,
@@ -289,15 +302,30 @@ async def init_engine(
 
 
 async def init_engine_from_config(config) -> None:
-    """Convenience: init engine from a DatabaseConfig object."""
+    """Convenience: init engine from a DatabaseConfig object (with optional SC_DB_* env overrides)."""
+    import os
+
     if config.backend == "memory":
         await init_engine("memory")
         return
+    pool_size = int(os.environ["SC_DB_POOL_SIZE"]) if os.environ.get("SC_DB_POOL_SIZE", "").strip() else config.pool_size
+    max_overflow = (
+        int(os.environ["SC_DB_MAX_OVERFLOW"])
+        if os.environ.get("SC_DB_MAX_OVERFLOW", "").strip()
+        else getattr(config, "max_overflow", POSTGRES_MAX_OVERFLOW_DEFAULT)
+    )
+    pool_timeout = (
+        float(os.environ["SC_DB_POOL_TIMEOUT"])
+        if os.environ.get("SC_DB_POOL_TIMEOUT", "").strip()
+        else getattr(config, "pool_timeout", POSTGRES_POOL_TIMEOUT_SECONDS)
+    )
     await init_engine(
         backend=config.backend,
         url=config.app_sqlalchemy_url,
         echo=config.echo_sql,
-        pool_size=config.pool_size,
+        pool_size=pool_size,
+        max_overflow=max_overflow,
+        pool_timeout=pool_timeout,
         pool_recycle=config.pool_recycle,
         command_timeout=config.command_timeout,
         sqlite_dir=config.sqlite_dir if config.backend == "sqlite" else "",

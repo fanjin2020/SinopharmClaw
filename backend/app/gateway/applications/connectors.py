@@ -65,6 +65,32 @@ def _dameng_options():
     return options
 
 
+def readonly_session_statements(dialect: str) -> tuple[str, ...]:
+    """返回不同数据库方言在建连后的协议/会话级强制只读锁语句序列。"""
+    normalized = (dialect or "").lower().strip()
+    if normalized in {"postgresql", "postgres", "vastbase"}:
+        return (
+            "SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY",
+            "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY",
+        )
+    if normalized == "mysql":
+        return (
+            "SET SESSION TRANSACTION READ ONLY",
+            "START TRANSACTION READ ONLY",
+        )
+    if normalized in {"oracle", "dameng", "dm"}:
+        return ("SET TRANSACTION READ ONLY",)
+    if normalized == "sqlite":
+        return ("PRAGMA query_only = ON",)
+    raise ValueError(f"该数据库引擎尚未配置只读会话策略: {dialect!r}")
+
+
+async def apply_readonly_session(conn, dialect: str) -> None:
+    """在已打开的外接数据库连接上逐条施加会话级只读保护，拒绝任何写入事务。"""
+    for statement in readonly_session_statements(dialect):
+        await conn.execute(sa.text(statement))
+
+
 def driver_settings(cfg, password, *, address=None):
     """按引擎设置连接参数，使用结构化 URL，避免密码中的特殊字符改变连接目标。"""
     name = cfg["connection"]
@@ -72,7 +98,7 @@ def driver_settings(cfg, password, *, address=None):
     params = dict(host=address, port=cfg["port"], username=cfg["username"], password=password)
     if name == "mysql":
         url = sa.URL.create("mysql+aiomysql", database=cfg["database"], **params)
-        return url, dict(connect_timeout=6, ssl=database.connection_tls(address, cfg["host"])), "START TRANSACTION READ ONLY"
+        return url, dict(connect_timeout=6, ssl=database.connection_tls(address, cfg["host"])), readonly_session_statements("mysql")
     if name == "oracle":
         url = sa.URL.create("oracle+oracledb", query={"service_name": cfg["database"]}, **params)
         # 保留主机名校验。仅在配置证书主题时叠加驱动的 DN 匹配，避免驱动拿拨号 IP 当证书域名。
@@ -87,9 +113,9 @@ def driver_settings(cfg, password, *, address=None):
             if distinguished_name := values.get(cfg["host"]):
                 options["ssl_server_dn_match"] = True
                 options["ssl_server_cert_dn"] = distinguished_name
-        return url, options, "SET TRANSACTION READ ONLY"
+        return url, options, readonly_session_statements("oracle")
     if name == "dameng":
-        return sa.URL.create("dm+dmAsync", **params), _dameng_options(), "SET TRANSACTION READ ONLY"
+        return sa.URL.create("dm+dmAsync", **params), _dameng_options(), readonly_session_statements("dameng")
     raise ValueError("该引擎尚未开放连接")
 
 
@@ -123,7 +149,9 @@ async def independent(cfg, name, password, *, trusted_context=None):
                 if cfg["connection"] != "dameng":
                     raise
                 raise ValueError("达梦驱动未识别连接或 TLS 参数，请核对受支持的驱动版本") from exc
-            await conn.execute(sa.text(sql))
+            statements = (sql,) if isinstance(sql, str) else tuple(sql)
+            for stmt in statements:
+                await conn.execute(sa.text(stmt))
             yield conn, cfg["database"] if cfg["connection"] == "mysql" else cfg["db_schema"]
     finally:
         await engine.dispose()

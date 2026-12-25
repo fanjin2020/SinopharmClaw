@@ -184,9 +184,20 @@ class DatabaseConfig(BaseModel):
         description="Echo all SQL statements to log (debug only).",
     )
     pool_size: int = Field(
-        default=5,
+        default=20,
         gt=0,
         description="Connection pool size for the app ORM engine (postgres only).",
+    )
+    max_overflow: int = Field(
+        default=20,
+        ge=0,
+        description="Maximum overflow connections beyond pool_size for the app ORM engine (postgres only).",
+    )
+    pool_timeout: float = Field(
+        default=10,
+        gt=0,
+        allow_inf_nan=False,
+        description="Seconds to wait when acquiring a connection from the pool (postgres only).",
     )
     pool_recycle: int = Field(
         default=300,
@@ -216,10 +227,15 @@ class DatabaseConfig(BaseModel):
     def _validate_postgres_schema(cls, value: str) -> str:
         return validate_postgres_schema(value)
 
-    @field_validator("pool_size", "pool_recycle", mode="before")
+    @field_validator("pool_size", "max_overflow", "pool_recycle", mode="before")
     @classmethod
     def _reject_boolean_pool_settings(cls, value: object, info: ValidationInfo) -> object:
         return reject_boolean(value, info, kind="an integer")
+
+    @field_validator("pool_timeout", mode="before")
+    @classmethod
+    def _reject_boolean_pool_timeout(cls, value: object, info: ValidationInfo) -> object:
+        return reject_boolean(value, info, kind="a positive number of seconds")
 
     @field_validator("command_timeout", mode="before")
     @classmethod

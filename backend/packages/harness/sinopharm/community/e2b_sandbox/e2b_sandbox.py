@@ -7,8 +7,22 @@ import shlex
 import threading
 from typing import TYPE_CHECKING
 
-from e2b import CommandExitException, FileNotFoundException, TimeoutException
-from e2b_code_interpreter import Sandbox as E2BClientSandbox
+try:
+    from e2b import CommandExitException, FileNotFoundException, TimeoutException
+    from e2b_code_interpreter import Sandbox as E2BClientSandbox
+except ImportError:  # pragma: no cover - optional extra `e2b`
+    class CommandExitException(Exception):  # type: ignore[no-redef]
+        exit_code: int = 1
+        stdout: str = ""
+        stderr: str = ""
+
+    class FileNotFoundException(Exception):  # type: ignore[no-redef]
+        pass
+
+    class TimeoutException(Exception):  # type: ignore[no-redef]
+        pass
+
+    E2BClientSandbox = object  # type: ignore[misc,assignment]
 
 from sinopharm.config.paths import VIRTUAL_PATH_PREFIX
 from sinopharm.sandbox.download import DEFAULT_DOWNLOAD_LIMIT as _MAX_DOWNLOAD_SIZE

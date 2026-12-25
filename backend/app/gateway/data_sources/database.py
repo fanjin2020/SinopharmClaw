@@ -226,11 +226,17 @@ async def external_read_connection(profile: DatabaseConnection, *, trusted_conte
         ),
         poolclass=NullPool,
         hide_parameters=True,
-        connect_args={"timeout": 5, "command_timeout": 8, "ssl": tls_context},
+        connect_args={
+            "timeout": 5,
+            "command_timeout": 8,
+            "ssl": tls_context,
+            "server_settings": {"default_transaction_read_only": "on"},
+        },
     )
     try:
         async with engine.begin() as connection:
-            # 授权映射、分页和总数必须来自同一快照，避免查询期间组织同步造成口径不一致。
+            # 协议启动参数已锁定 default_transaction_read_only=on；会话内同时固化可重复读与只读事务属性。
+            await connection.execute(text("SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY"))
             await connection.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
             yield connection
     finally:

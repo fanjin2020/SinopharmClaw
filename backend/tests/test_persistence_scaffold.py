@@ -24,7 +24,9 @@ class TestDatabaseConfig:
     def test_defaults(self):
         c = DatabaseConfig()
         assert c.backend == "memory"
-        assert c.pool_size == 5
+        assert c.pool_size == 20
+        assert c.max_overflow == 20
+        assert c.pool_timeout == 10
 
     def test_sqlite_paths_unified(self):
         c = DatabaseConfig(backend="sqlite", sqlite_dir="./mydata")

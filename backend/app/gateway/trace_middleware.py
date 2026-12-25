@@ -7,6 +7,7 @@ import logging
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.gateway.request_telemetry import REQUEST_ID_HEADER
 from sinopharm.trace_context import TRACE_ID_HEADER, request_trace_context
 
 _admin_log = logging.getLogger("app.gateway.admin_audit")
@@ -66,7 +67,8 @@ class TraceMiddleware:
             await self.app(scope, receive, send)
             return
 
-        incoming_trace_id = Headers(scope=scope).get(TRACE_ID_HEADER)
+        headers = Headers(scope=scope)
+        incoming_trace_id = headers.get(TRACE_ID_HEADER) or headers.get(REQUEST_ID_HEADER)
 
         with request_trace_context(incoming_trace_id) as trace_id:
             response_started = False
@@ -75,7 +77,9 @@ class TraceMiddleware:
                 nonlocal response_started
                 if message["type"] == "http.response.start":
                     response_started = True
-                    MutableHeaders(scope=message)[TRACE_ID_HEADER] = trace_id
+                    mutable = MutableHeaders(scope=message)
+                    mutable[TRACE_ID_HEADER] = trace_id
+                    mutable[REQUEST_ID_HEADER] = trace_id
                     _record_admin_write(scope, message["status"], trace_id)
                 await send(message)
 
@@ -106,6 +110,7 @@ class TraceMiddleware:
                                 (b"content-type", b"text/plain; charset=utf-8"),
                                 (b"content-length", str(len(body)).encode("latin-1")),
                                 (TRACE_ID_HEADER.encode("latin-1"), trace_id.encode("latin-1")),
+                                (REQUEST_ID_HEADER.encode("latin-1"), trace_id.encode("latin-1")),
                             ],
                         }
                     )
