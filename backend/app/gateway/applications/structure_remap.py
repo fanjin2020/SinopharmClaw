@@ -1,5 +1,6 @@
 """同一来源代次内预览改列，并将明确选择的替换写入字典草稿。"""
 
+import logging
 from copy import deepcopy
 from datetime import UTC, datetime
 from typing import Annotated
@@ -19,6 +20,7 @@ from deerflow.persistence.evolution import profiles
 from deerflow.persistence.governance import fields
 from deerflow.persistence.organization.business import business_roles
 
+logger = logging.getLogger(__name__)
 DEFINITION = ("label", "aliases", "definition", "unit", "owner", "grain", "calculation")
 Identifier = Annotated[str, StringConstraints(min_length=1, max_length=255, strip_whitespace=False)]
 
@@ -427,8 +429,8 @@ async def _record_drift_result(aid: str, sid: str, source_name: str, result: dic
         try:
             await client.hset("sc:drift:alerts", key, json.dumps(entry, ensure_ascii=False))
             await client.expire("sc:drift:alerts", 7 * 86400)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("Redis drift alert write failed: %s", type(exc).__name__)
 
 
 async def list_drift_alerts() -> list[dict]:
@@ -446,8 +448,8 @@ async def list_drift_alerts() -> list[dict]:
                 parsed = json.loads(val)
                 if key not in merged or parsed.get("checked_at", "") > merged[key].get("checked_at", ""):
                     merged[key] = parsed
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("Redis drift alert read failed: %s", type(exc).__name__)
     return sorted(
         [item for item in merged.values() if item.get("status") == "drifted"],
         key=lambda x: x.get("checked_at", ""),

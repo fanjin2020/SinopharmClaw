@@ -38,6 +38,7 @@ def test_webhook_payload_formatting_and_masking():
 
 @pytest.mark.asyncio
 async def test_update_alert_webhook_rejects_insecure_http(tmp_path, monkeypatch):
+    import socket
     from unittest.mock import AsyncMock
 
     monkeypatch.setattr(admin_ops.ops_delivery, "load", AsyncMock(return_value=None))
@@ -45,6 +46,11 @@ async def test_update_alert_webhook_rejects_insecure_http(tmp_path, monkeypatch)
     monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     monkeypatch.setattr(admin_ops, "_alert_config_memory", None)
     monkeypatch.setattr(admin_ops.closing_cache, "_get_redis", lambda: None)
+    monkeypatch.setattr(
+        socket,
+        "getaddrinfo",
+        lambda *args, **kwargs: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("101.226.103.60", 443))],
+    )
 
     with pytest.raises(admin_ops.HTTPException) as exc:
         await admin_ops.update_alert_webhook(admin_ops.AlertWebhookUpdate(enabled=True, channel="feishu", url="http://evil.example.com/hook"))
@@ -101,3 +107,46 @@ def test_html_report_escapes_title_and_cells():
     document = render_briefing(SimpleNamespace(title="<Example>"), 1, {"proof": "receipt", "cells": []})
     assert "&lt;Example&gt;" in document
     assert "<Example>" not in document
+
+
+@pytest.mark.parametrize(
+    "bad_url",
+    [
+        "http://127.0.0.1:8126/api/v1/health",
+        "http://localhost:6379/",
+        "https://127.0.0.1/hook",
+        "https://10.0.0.5/hook",
+        "https://169.254.169.254/latest/meta-data/",
+        "https://192.168.1.10/hook",
+        "https://user:pass@open.feishu.cn/hook",
+    ],
+)
+def test_webhook_ssrf_guard_blocks_internal_and_insecure_urls(monkeypatch, bad_url):
+    from app.gateway.applications import ops_webhook
+
+    monkeypatch.delenv("SC_OPS_WEBHOOK_ALLOW_HTTP_LOCALHOST", raising=False)
+    with pytest.raises(admin_ops.HTTPException) as exc:
+        ops_webhook.validate_webhook_url(bad_url)
+    assert exc.value.status_code == 400
+
+
+def test_webhook_ssrf_guard_blocks_domain_resolving_to_private_ip(monkeypatch):
+    import socket
+
+    from app.gateway.applications import ops_webhook
+
+    monkeypatch.setattr(
+        socket,
+        "getaddrinfo",
+        lambda *args, **kwargs: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.1.2.3", 443))],
+    )
+    with pytest.raises(admin_ops.HTTPException) as exc:
+        ops_webhook.validate_webhook_url("https://internal-alias.example.com/hook")
+    assert exc.value.status_code == 400
+
+
+def test_webhook_ssrf_guard_allows_local_http_only_with_explicit_flag(monkeypatch):
+    from app.gateway.applications import ops_webhook
+
+    monkeypatch.setenv("SC_OPS_WEBHOOK_ALLOW_HTTP_LOCALHOST", "1")
+    ops_webhook.validate_webhook_url("http://127.0.0.1:9999/webhook")

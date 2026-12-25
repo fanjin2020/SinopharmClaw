@@ -1,21 +1,23 @@
-"""平台生产底座健康度、关账缓存运维、全库 Schema 漂移异步巡检、SSO 状态与飞书/企微运维告警 Webhook 接口。"""
+"""平台生产底座健康度、关账缓存运维、全库 Schema 漂移异步巡检、SSO 状态与运维告警接口。"""
 
 import asyncio
-import json
 import logging
 import os
-import shutil
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Literal
-from urllib.parse import urlparse
 
-import httpx
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from app.gateway.applications import closing_cache, ops_delivery, ops_jobs, structure_remap
+from app.gateway.applications import (
+    closing_cache,
+    ops_backup,
+    ops_delivery,
+    ops_jobs,
+    ops_webhook,
+    structure_remap,
+)
 from app.gateway.data_sources import database
 from app.gateway.routers.applications import _private
 from app.gateway.routers.database_sources import require_database_source_admin
@@ -28,7 +30,16 @@ router = APIRouter(
     dependencies=[Depends(require_database_source_admin), Depends(_private)],
 )
 
+# 兼容既有测试与外部引用的符号转发
 _alert_config_memory: dict | None = None
+_read_backup_status = ops_backup.read_backup_status
+_mask_url = ops_webhook.mask_url
+_build_webhook_payload = ops_webhook.build_webhook_payload
+_webhook_accepted = ops_webhook.webhook_accepted
+_public_alert_summary = ops_webhook.public_alert_summary
+_save_alert_config = ops_webhook.save_alert_config
+_record_receipt = ops_webhook.record_receipt
+send_ops_alert = ops_webhook.send_ops_alert
 
 
 def _detect_db_backend() -> str:
@@ -38,8 +49,8 @@ def _detect_db_backend() -> str:
         dialect = getattr(getattr(bind, "dialect", None), "name", "")
         if dialect:
             return "postgres" if "postgres" in dialect else dialect
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Database dialect detection failed: %s", type(exc).__name__)
     return "unknown"
 
 
@@ -64,7 +75,8 @@ async def _check_redis_health() -> dict:
         return {"configured": True, "healthy": False}
     try:
         return {"configured": True, "healthy": bool(await client.ping())}
-    except Exception:
+    except Exception as exc:
+        logger.warning("Redis health probe failed: %s", type(exc).__name__)
         return {"configured": True, "healthy": False}
 
 
@@ -85,177 +97,11 @@ def _detect_sso_status() -> dict:
     }
 
 
-def _read_backup_status() -> dict:
-    candidates = []
-    if env_path := os.getenv("SC_BACKUP_STATUS_PATH"):
-        candidates.append(Path(env_path))
-    if directory := os.getenv("SC_BACKUP_DIR"):
-        candidates.append(Path(directory) / "latest_backup.json")
-    if home := os.getenv("SINOPHARM_HOME"):
-        candidates.append(Path(home) / "backups" / "latest_backup.json")
-    candidates.append(Path("/home/research/apps/deerflow-hr/backups/latest_backup.json"))
-    candidates.append(Path.cwd() / ".sinopharm" / "backups" / "latest_backup.json")
-
-    disk_target = Path("/home/research/apps/deerflow-hr") if Path("/home/research/apps/deerflow-hr").exists() else Path.cwd()
-    disk_free_gb = None
-    try:
-        usage = shutil.disk_usage(disk_target)
-        disk_free_gb = round(usage.free / (1024**3), 1)
-    except Exception:
-        pass
-
-    for path in candidates:
-        if path.is_file():
-            try:
-                data = json.loads(path.read_text(encoding="utf-8"))
-                stamp = datetime.fromisoformat(data["timestamp"].replace("Z", "+00:00"))
-                max_age = max(1, int(os.getenv("SC_BACKUP_MAX_AGE_HOURS", "36")))
-                age = (datetime.now(UTC) - stamp).total_seconds()
-                status = "failed" if not data.get("ok") else "stale" if age > max_age * 3600 else "ok" if age >= -300 else "unknown"
-                return {
-                    "available": True,
-                    "status": status,
-                    "ok": status == "ok",
-                    "last_backup_at": data.get("timestamp"),
-                    "filename": data.get("filename"),
-                    "size_bytes": data.get("size_bytes"),
-                    "verified_tables": data.get("verified_tables"),
-                    "retention_days": data.get("retention_days"),
-                    "disk_free_gb": disk_free_gb,
-                }
-            except Exception:
-                continue
-    return {
-        "available": False,
-        "ok": False,
-        "last_backup_at": None,
-        "filename": None,
-        "size_bytes": None,
-        "verified_tables": None,
-        "retention_days": None,
-        "disk_free_gb": disk_free_gb,
-    }
-
-
-def _alert_config_file() -> Path:
-    base = Path(os.getenv("SINOPHARM_HOME") or (Path.cwd() / ".sinopharm"))
-    return base / "ops_alert_webhook.json"
-
-
-def _mask_url(url: str) -> str:
-    if not url:
-        return ""
-    parsed = urlparse(url)
-    host = parsed.hostname
-    return f"{parsed.scheme}://{host}/***" if host else "***"
-
-
-async def _legacy_alert_config() -> dict:
-    global _alert_config_memory
-    client = closing_cache._get_redis()
-    if client is not None:
-        try:
-            raw = await client.get("sc:ops:alert_webhook")
-            if raw:
-                text = raw.decode() if isinstance(raw, bytes) else str(raw)
-                _alert_config_memory = json.loads(text)
-                return dict(_alert_config_memory)
-        except Exception:
-            pass
-    if _alert_config_memory is not None:
-        return dict(_alert_config_memory)
-    cfg_path = _alert_config_file()
-    if cfg_path.is_file():
-        try:
-            _alert_config_memory = json.loads(cfg_path.read_text(encoding="utf-8"))
-            return dict(_alert_config_memory)
-        except Exception:
-            pass
-    return {"enabled": False, "channel": "feishu", "url": "", "last_sent_at": None, "last_status": None}
-
-
 async def _load_alert_config() -> dict:
-    try:
-        stored = await ops_delivery.load()
-        return stored if stored is not None else await _legacy_alert_config()
-    except Exception as exc:
-        raise HTTPException(503, "告警配置暂不可用") from exc
-
-
-async def _save_alert_config(cfg: dict) -> dict:
-    try:
-        return await ops_delivery.save(cfg)
-    except Exception as exc:
-        raise HTTPException(503, "告警配置未保存，请刷新后重试并核对主库与凭据配置") from exc
-
-
-async def _record_receipt(cfg):
-    try:
-        await ops_delivery.receipt(cfg)
-    except Exception as exc:
-        logger.warning("告警回执未保存: %s", type(exc).__name__)
-
-
-def _public_alert_summary(cfg: dict) -> dict:
-    return {
-        "enabled": bool(cfg.get("enabled")),
-        "channel": cfg.get("channel") or "feishu",
-        "configured": bool(cfg.get("url")),
-        "masked_url": _mask_url(cfg.get("url") or ""),
-        "last_sent_at": cfg.get("last_sent_at"),
-        "last_attempt_at": cfg.get("last_attempt_at"),
-        "last_status": cfg.get("last_status"),
-    }
-
-
-def _build_webhook_payload(channel: str, title: str, content: str) -> dict:
-    if channel == "wecom":
-        return {"msgtype": "markdown", "markdown": {"content": f"### {title}\n{content}"}}
-    if channel == "feishu":
-        return {"msg_type": "text", "content": {"text": f"【{title}】\n{content}"}}
-    return {"title": title, "content": content, "timestamp": datetime.now(UTC).isoformat()}
-
-
-def _webhook_accepted(channel: str, response: httpx.Response) -> bool:
-    if not response.is_success:
-        return False
-    if channel == "generic":
-        return True
-    try:
-        body = response.json()
-    except ValueError:
-        return False
-    if not isinstance(body, dict):
-        return False
-    code = body.get("errcode") if channel == "wecom" else body.get("code", body.get("StatusCode"))
-    return type(code) is int and code == 0
-
-
-async def send_ops_alert(title: str, content: str, *, force: bool = False) -> dict:
-    cfg = await _load_alert_config()
-    url = (cfg.get("url") or "").strip()
-    if not url or (not force and not cfg.get("enabled")):
-        return {"sent": False, "reason": "webhook_disabled_or_unconfigured"}
-    if not cfg.get("revision"):
-        cfg = await _save_alert_config(cfg)
-    channel = cfg.get("channel") or "feishu"
-    payload = _build_webhook_payload(channel, title, content)
-    now = datetime.now(UTC).isoformat()
-    try:
-        async with httpx.AsyncClient(timeout=8.0) as http:
-            resp = await http.post(url, json=payload)
-        ok = _webhook_accepted(channel, resp)
-        cfg["last_attempt_at"] = now
-        if ok:
-            cfg["last_sent_at"] = now
-        cfg["last_status"] = f"已接收 HTTP {resp.status_code}" if ok else f"平台未确认接收 HTTP {resp.status_code}"
-        await _record_receipt(cfg)
-        return {"sent": ok, "status_code": resp.status_code}
-    except Exception as exc:
-        cfg["last_attempt_at"] = now
-        cfg["last_status"] = f"发送异常: {type(exc).__name__}"
-        await _record_receipt(cfg)
-        return {"sent": False, "error": "告警请求未能完成"}
+    # 同步内存缓存覆盖（兼容既有测试 monkeypatch）
+    ops_webhook._alert_config_memory = _alert_config_memory
+    cfg = await ops_webhook.load_alert_config()
+    return cfg
 
 
 class AlertWebhookUpdate(BaseModel):
@@ -299,14 +145,11 @@ async def ops_health():
 
 @router.put("/alert-webhook")
 async def update_alert_webhook(body: AlertWebhookUpdate):
-    """配置飞书 / 企微 / 通用运维告警 Webhook（仅允许 https 或本机测试地址）。"""
+    """配置飞书 / 企微 / 通用运维告警 Webhook（严格 SSRF 校验）。"""
     current = await _load_alert_config()
     new_url = body.url.strip() or current.get("url", "")
     if new_url:
-        parsed = urlparse(new_url)
-        allowed_scheme = parsed.scheme == "https" or (parsed.scheme == "http" and parsed.hostname in {"127.0.0.1", "localhost"})
-        if not allowed_scheme or not parsed.netloc:
-            raise HTTPException(status_code=400, detail="告警 Webhook 仅支持有效的 https:// 地址")
+        await asyncio.to_thread(ops_webhook.validate_webhook_url, new_url)
     updated = {
         **current,
         "enabled": body.enabled,
@@ -332,7 +175,10 @@ async def test_alert_webhook():
 async def notify_drift(res: dict) -> dict:
     lines = [f"巡检任务：{res['job_id']}"]
     for item in res["items"]:
-        lines.append(f"- {item['source_name']}：缺表 {item['missing_tables']} / 缺列 {item['missing_columns']}，影响 {item['impacted_metrics']} 个指标、{item['impacted_skills']} 个技能")
+        lines.append(
+            f"- {item['source_name']}：缺表 {item['missing_tables']} / 缺列 {item['missing_columns']}，"
+            f"影响 {item['impacted_metrics']} 个指标、{item['impacted_skills']} 个技能"
+        )
     return await send_ops_alert(f"外库 Schema 漂移告警（{res['drifted']} 个数据源）", "\n".join(lines))
 
 
