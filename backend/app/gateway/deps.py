@@ -289,12 +289,11 @@ def credentials_key_consumers(config: AppConfig) -> list[str]:
     consumers: list[str] = []
     connections = getattr(config, "channel_connections", None)
     if connections is not None and getattr(connections, "enabled", False):
-        # ChannelConnectionRepository 加密
-        # 每条连接凭据，和运行时相接的相接凭据网络输入的bot UI.
+        # ChannelConnectionRepository 加密存储每条连接凭据（包括 Web UI 运行时录入的 bot 凭据）。
         consumers.append("channel_connections.enabled=true")
     extensions = getattr(config, "extensions", None)
     if extensions is not None:
-        # sinopharm.mcp.oauth_store 数据库中不断旋转刷新符。
+        # sinopharm.mcp.oauth_store 持久化轮换中的刷新令牌。
         for name, server in extensions.get_enabled_mcp_servers().items():
             oauth = server.oauth
             if oauth is not None and oauth.enabled and oauth.grant_type == "refresh_token":

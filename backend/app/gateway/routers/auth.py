@@ -437,12 +437,10 @@ async def get_me(request: Request):
     user = await get_current_user_from_request(request)
     auth = getattr(getattr(request, "state", None), "auth", None)
     if auth is not None:
-        # AuthMiddleware 已经解决了
-        # 每请求权限集(与 PAT -镜相接和内调语
-        # 义相接)——第二次重用而不是评估提供方。
+        # AuthMiddleware 已解析当前请求的权限集合（含 PAT 裁剪与内部调用语义），直接复用避免重复计算。
         permissions: list[str] = list(auth.permissions)
     else:
-        # 中无相器组成:正像 _authenticate 那样解决。
+        # 无认证中间件场景（如单测直接挂载路由）回退为按请求实时解析权限。
         from app.gateway.authz import resolve_route_permissions_for_request
 
         permissions = await resolve_route_permissions_for_request(request, user)

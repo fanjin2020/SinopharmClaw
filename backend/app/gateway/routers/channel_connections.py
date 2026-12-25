@@ -725,10 +725,8 @@ async def _configure_channel_provider_runtime(provider: str, body: ChannelRuntim
         runtime_config[key] = values[key]
 
     if provider == "telegram":
-        # 深链接用户名与下面的运行时通道配置 set_provider_config
-        # 相接并适用于通过
-        # apply_runtime_connection_config 的未来请求。从未变
-        # 换被 get_app_config 缓存的配置实例 ().
+        # 深链用户名写入运行时通道配置（经 set_provider_config / apply_runtime_connection_config 生效），
+        # 不直接修改 get_app_config() 缓存的配置实例。
         runtime_config["bot_username"] = values["bot_username"]
 
     return await _apply_runtime_channel_config(request, config, provider, runtime_config)

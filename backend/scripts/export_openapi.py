@@ -71,20 +71,80 @@ def verify_openapi_contract(schema: dict[str, Any]) -> dict[str, int]:
     return {"paths": len(paths), "operations": operation_count}
 
 
+def render_typescript_contract(schema: dict[str, Any]) -> str:
+    """生成零外部依赖的确定性前端 TypeScript 路由契约声明文件。"""
+    paths = schema.get("paths") or {}
+    lines: list[str] = [
+        "/* eslint-disable */",
+        "// 由 backend/scripts/export_openapi.py 自动生成，请勿手工编辑。",
+        "// 更新命令：make openapi-types；CI 漂移校验：make openapi-check",
+        "",
+        "export interface GatewayRouteOperation {",
+        "  readonly methods: readonly string[];",
+        "  readonly operationIds: readonly string[];",
+        "}",
+        "",
+        "export const GATEWAY_OPENAPI_PATHS = {",
+    ]
+    for path in sorted(paths):
+        methods_map = paths[path]
+        if not isinstance(methods_map, dict):
+            continue
+        methods: list[str] = []
+        op_ids: list[str] = []
+        for method in sorted(methods_map):
+            if method.lower() not in {"get", "post", "put", "patch", "delete", "options", "head"}:
+                continue
+            methods.append(method.upper())
+            spec = methods_map[method]
+            if isinstance(spec, dict) and spec.get("operationId"):
+                op_ids.append(str(spec["operationId"]))
+        if not methods:
+            continue
+        methods_literal = ", ".join(json.dumps(m) for m in methods)
+        ops_literal = ", ".join(json.dumps(o) for o in op_ids)
+        lines.append(f"  {json.dumps(path)}: {{ methods: [{methods_literal}], operationIds: [{ops_literal}] }},")
+    lines.extend(
+        [
+            "} as const satisfies Record<string, GatewayRouteOperation>;",
+            "",
+            "export type GatewayApiPath = keyof typeof GATEWAY_OPENAPI_PATHS;",
+            "",
+        ]
+    )
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Export and verify SinopharmClaw Gateway OpenAPI contract")
     parser.add_argument("--output", type=Path, default=None, help="Optional output path for deterministic openapi.json")
+    parser.add_argument("--ts-output", type=Path, default=None, help="Optional output path for generated TypeScript route contract")
+    parser.add_argument("--check-ts", type=Path, default=None, help="Fail if the generated TypeScript route contract drifts from the file on disk")
     parser.add_argument("--verify", action="store_true", help="Verify required enterprise domain prefixes and unique operationIds")
     args = parser.parse_args(argv)
 
     schema = build_openapi_schema()
-    stats = verify_openapi_contract(schema) if (args.verify or args.output is None) else {
-        "paths": len(schema.get("paths", {})),
-        "operations": 0,
-    }
+    stats = (
+        verify_openapi_contract(schema)
+        if (args.verify or (args.output is None and args.ts_output is None and args.check_ts is None))
+        else {"paths": len(schema.get("paths", {})), "operations": 0}
+    )
     if args.output is not None:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(schema, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    if args.ts_output is not None or args.check_ts is not None:
+        rendered_ts = render_typescript_contract(schema)
+        if args.ts_output is not None:
+            args.ts_output.parent.mkdir(parents=True, exist_ok=True)
+            args.ts_output.write_text(rendered_ts, encoding="utf-8")
+        if args.check_ts is not None:
+            if not args.check_ts.is_file():
+                raise FileNotFoundError(f"OpenAPI TypeScript contract not found: {args.check_ts}")
+            existing = args.check_ts.read_text(encoding="utf-8")
+            if existing != rendered_ts:
+                raise ValueError(
+                    f"OpenAPI TypeScript contract drift detected at {args.check_ts}; run `make openapi-types` to regenerate."
+                )
     print(f"OPENAPI_CONTRACT_OK paths={stats['paths']} operations={stats['operations']}")
     return 0
 

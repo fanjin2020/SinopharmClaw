@@ -37,3 +37,16 @@ def test_split_frontend_dispatch_console_stays_modular() -> None:
     assert len(console_lines) < 350
     for subfile in ("preview-panel.tsx", "batch-preview-panel.tsx", "events-panel.tsx"):
         assert (routing_dir / subfile).is_file()
+
+
+def test_gateway_services_streaming_extracted_and_openapi_ts_in_sync() -> None:
+    from scripts.export_openapi import render_typescript_contract
+
+    streaming_file = REPO_ROOT / "backend" / "app" / "gateway" / "run_streaming.py"
+    assert streaming_file.is_file()
+    services_lines = (REPO_ROOT / "backend" / "app" / "gateway" / "services.py").read_text(encoding="utf-8").splitlines()
+    assert len(services_lines) < 2450
+
+    contract_file = REPO_ROOT / "frontend" / "src" / "core" / "api" / "openapi-contract.ts"
+    assert contract_file.is_file()
+    assert contract_file.read_text(encoding="utf-8") == render_typescript_contract(build_openapi_schema())

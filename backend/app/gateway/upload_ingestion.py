@@ -332,29 +332,17 @@ class ThreadUploadIngestionService:
                     raise HTTPException(status_code=413, detail="Total upload size too large")
                 await await_drained(run_file_io(uploads._write_upload_chunk, upload_temp, chunk))
             if self._auto_convert and Path(safe_filename).suffix.lower() in uploads.CONVERTIBLE_EXTENSIONS:
-                # 转换必须读取此请求已启动的字节。 一
-                # 旦执行一个沙箱进程， 就可以用同名链
-                # 接替换它， 并按名称转换后将主机文件拉
-                # 入此会话上传。 无法以这种方式重定向
-                # 一个在已启动的inode上的描述符。
+                # 格式转换必须直接读取本次上传已落盘的 inode，防止沙箱进程替换同名路径造成越权读取。
                 convert_source_fd = await _dup_for_conversion(upload_temp.handle.fileno())
-            # 链接-承诺与相撞重试: FileExistsError
-            # 臂将所起起相接部分留入下个后缀
-            # 下再进行重试(手柄的第二次相接相接是幂等。
-            #
-            # 上面的转换描述器保持了已上演的inode打开，而
-            # Windows拒绝去除一个仍然有开开的手柄的文件。
-            # 因此，出版从删除舞台名称中分出:
-            # 此请求保留了对已上演路径的所有权，
-            # 并在下面的描述符发布后删除它。
+            # 硬链接发布并在碰撞时重试：FileExistsError 分支会保留临时文件并换用下一个后缀重试。
+            # 上方转换文件描述符会保持该 inode 打开，Windows 下无法删除仍打开的文件，
+            # 因此将发布与清理临时路径分离，待描述符关闭后再删除。
             file_path = await await_drained(publish())
         except uploads.UnsafeUploadPathError as exc:
             await await_drained(abort())
             raise UnsafeUploadDestinationError(safe_filename) from exc
         except BaseException:
-            # BaseException,而不是例
-            # 外:在重复与承诺之间取消，否则会打开
-            # 描述符，而没有任何内容下游拥有它呢。
+            # 必须捕获 BaseException（而非 Exception），避免 dup 与发布之间被取消时泄漏文件描述符。
             await await_drained(abort())
             raise
 

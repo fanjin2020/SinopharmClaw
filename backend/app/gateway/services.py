@@ -53,6 +53,21 @@ from app.gateway.run_input import (  # noqa: F401
 )
 from app.gateway.run_models import RunCreateRequest
 from app.gateway.run_origin import resolve_request_origin
+from app.gateway.run_streaming import (  # noqa: F401
+    _TERMINAL_RUN_STATUSES,
+    _TERMINAL_STREAM_PRODUCER_EXPIRED,
+    _TERMINAL_STREAM_RECOVERED,
+    _cleanup_expired_stream_producer,
+    _declared_bridge_method,
+    _orphan_recovery_observed_after_heartbeat,
+    _run_is_terminal,
+    _stream_producer_lease_state,
+    _terminal_record_stream_missing,
+    format_sse,
+    serialize_wait_run_status,
+    sse_consumer,
+    wait_for_run_completion,
+)
 from app.gateway.utils import sanitize_log_param
 from app.mcp_tasks.errors import PermanentNotificationError
 from sinopharm.agents.interaction_policy import resolve_run_interaction_policy
@@ -160,41 +175,7 @@ async def reserve_checkpoint_write(
             yield
 
 
-_TERMINAL_RUN_STATUSES = {
-    RunStatus.success,
-    RunStatus.error,
-    RunStatus.timeout,
-    RunStatus.interrupted,
-}
-_TERMINAL_STREAM_RECOVERED = "recovered"
-_TERMINAL_STREAM_PRODUCER_EXPIRED = "producer_expired"
-
 _THREAD_METADATA_SETUP_TIMEOUT_SECONDS = 5.0
-
-
-# ---------------------------------------------------------------------------
-# SSE formatting
-# ---------------------------------------------------------------------------
-
-
-def format_sse(event: str, data: Any, *, event_id: str | None = None) -> str:
-    """Format a single SSE frame.
-
-    Field order: ``event:`` -> ``data:`` -> ``id:`` (optional) -> blank line.
-    This matches the LangGraph Platform wire format consumed by the
-    ``useStream`` React hook and the Python ``langgraph-sdk`` SSE decoder.
-    """
-    payload = json.dumps(data, default=str, ensure_ascii=False)
-    parts = [f"event: {event}", f"data: {payload}"]
-    if event_id:
-        parts.append(f"id: {event_id}")
-    parts.append("")
-    parts.append("")
-    return "\n".join(parts)
-
-
-def _run_is_terminal(record: RunRecord) -> bool:
-    return record.status in _TERMINAL_RUN_STATUSES
 
 
 def _consume_task_result(task: asyncio.Task) -> None:
@@ -244,13 +225,10 @@ async def _ensure_thread_metadata(
         metadata = {
             key: value
             for key, value in run_metadata.items()
-            # 取消(现有)运行的跟踪标识和保留会员身份的键:
-            # 运行的接纳从未改变项目会员身份——栏目仅由
-            # POST /api/threads 撰写;
-            # /threads/{id}/move — so the key must not persist either.
+            # 过滤运行追踪标识与项目归属保留键：接纳运行不改变会话所属项目。
             if key not in (SINOPHARM_TRACE_METADATA_KEY, THREAD_PROJECT_METADATA_KEY)
         }
-        # 定时任务可能在输入中给出会话标题。创建会话时保留该标题，避免后台生成的标题将其覆盖。
+        # 定时任务可能在输入中给出会话标题，创建会话时保留该标题。
         run_input = (record.kwargs or {}).get("input")
         title = run_input.get("title") if isinstance(run_input, dict) else None
         existing = await thread_store.create(
@@ -260,143 +238,6 @@ async def _ensure_thread_metadata(
             metadata=metadata,
         )
     return existing
-
-
-async def _stream_producer_lease_state(
-    bridge: StreamBridge,
-    run_id: str,
-) -> StreamProducerLeaseState | None:
-    producer_lease_state = getattr(bridge, "producer_lease_state", None)
-    if producer_lease_state is None:
-        return StreamProducerLeaseState.untracked
-    try:
-        state = await producer_lease_state(run_id)
-        return StreamProducerLeaseState(state)
-    except (TypeError, ValueError):
-        return StreamProducerLeaseState.untracked
-    except Exception:
-        logger.debug(
-            "Failed to inspect stream producer lease for run %s",
-            sanitize_log_param(run_id),
-            exc_info=True,
-        )
-        return None
-
-
-async def _cleanup_expired_stream_producer(
-    bridge: StreamBridge,
-    run_id: str,
-) -> bool:
-    cleanup = _declared_bridge_method(
-        bridge,
-        "cleanup_expired_producer",
-    )
-    if cleanup is None:
-        return True
-    try:
-        return bool(await cleanup(run_id))
-    except Exception:
-        logger.warning(
-            "Failed to clean expired stream producer marker for run %s",
-            sanitize_log_param(run_id),
-            exc_info=True,
-        )
-        return False
-
-
-async def _terminal_record_stream_missing(bridge: StreamBridge, record: RunRecord) -> bool:
-    """True when a terminal run has no retained stream on bridges that can tell."""
-    if not _run_is_terminal(record):
-        return False
-    if not getattr(record, "terminal_status_persisted", True):
-        return False
-    stream_exists = getattr(bridge, "stream_exists", None)
-    if stream_exists is None:
-        return False
-    try:
-        missing = not bool(await stream_exists(record.run_id))
-    except Exception:
-        logger.debug(
-            "Failed to probe stream existence for terminal run %s",
-            sanitize_log_param(record.run_id),
-            exc_info=True,
-        )
-        return False
-    if not missing:
-        return False
-    if getattr(bridge, "producer_lease_recovery_enabled", False) is not True:
-        return True
-    state = await _stream_producer_lease_state(bridge, record.run_id)
-    if state == StreamProducerLeaseState.untracked:
-        return True
-    if state != StreamProducerLeaseState.expired:
-        return False
-    try:
-        # 生产商可能附了尾巴，并在第一次 EXISTS
-        # 之后解除了租约。在合成前观察期满后重新检查。
-        still_missing = not bool(await stream_exists(record.run_id))
-    except Exception:
-        logger.debug(
-            "Failed to recheck stream existence for terminal run %s",
-            sanitize_log_param(record.run_id),
-            exc_info=True,
-        )
-        return False
-    if not still_missing:
-        return False
-    return await _cleanup_expired_stream_producer(
-        bridge,
-        record.run_id,
-    )
-
-
-async def _orphan_recovery_observed_after_heartbeat(
-    record: RunRecord,
-    run_mgr: RunManager,
-    bridge: StreamBridge,
-) -> str | None:
-    """Return why durable state proves that the stream producer is gone.
-
-    A normal terminal status is not sufficient: the producer persists status
-    before publishing its final error/data frames and END. Orphan recovery is
-    different because the producer is known to be gone and the durable
-    ``stop_reason`` is written atomically with the terminal status by run or
-    scheduled-task reconciliation.
-
-    Redis producers additionally hold a short cross-process lease from before
-    durable admission until END publication. A durable terminal row
-    plus an explicitly expired producer lease closes the crash window where the
-    row committed but the process died before publishing END. Untracked streams
-    retain the historical conservative behavior.
-    """
-    refreshed = await run_mgr.get(record.run_id, user_id=record.user_id)
-    if refreshed is None or not _run_is_terminal(refreshed):
-        return None
-    if refreshed.stop_reason in (
-        ORPHAN_RECOVERY_STOP_REASON,
-        "scheduled_task_orphan_recovered",
-    ):
-        if getattr(bridge, "producer_lease_recovery_enabled", False) is True:
-            state = await _stream_producer_lease_state(
-                bridge,
-                record.run_id,
-            )
-            if state in (
-                None,
-                StreamProducerLeaseState.active,
-            ):
-                return None
-            if state == StreamProducerLeaseState.expired:
-                return _TERMINAL_STREAM_PRODUCER_EXPIRED
-        return _TERMINAL_STREAM_RECOVERED
-    if not getattr(refreshed, "terminal_status_persisted", True):
-        return None
-    if getattr(bridge, "producer_lease_recovery_enabled", False) is not True:
-        return None
-    state = await _stream_producer_lease_state(bridge, record.run_id)
-    if state == StreamProducerLeaseState.expired:
-        return _TERMINAL_STREAM_PRODUCER_EXPIRED
-    return None
 
 
 RUN_IDEMPOTENCY_REQUEST_VERSION = 1
@@ -2556,239 +2397,3 @@ async def launch_mcp_task_notification_run(
             raise PermanentNotificationError(str(exc.detail)) from exc
         raise
     return {"run_id": record.run_id, "thread_id": record.thread_id}
-
-
-async def sse_consumer(
-    bridge: StreamBridge,
-    record: RunRecord,
-    request: Request,
-    run_mgr: RunManager,
-    *,
-    apply_on_disconnect: bool = True,
-    emit_gap_on_missing_stream: bool = False,
-):
-    """Async generator that yields SSE frames from the bridge.
-
-    The ``finally`` block implements ``on_disconnect`` semantics, but only for
-    the stream returned by the *creating* endpoint (``apply_on_disconnect=True``):
-
-    - ``cancel``: abort the background task on client disconnect.
-    - ``continue``: let the task run; events are discarded.
-
-    Join/observer streams pass ``apply_on_disconnect=False``: the creator's
-    cancel-on-disconnect policy expresses the creator's intent for their own
-    connection, and a read-only observer closing a join must not cancel the
-    run (a runs:read-only credential would otherwise cancel without
-    runs:cancel just by disconnecting).
-
-    ``emit_gap_on_missing_stream`` is a separate creating-retry signal, default
-    ``False``. ``create_or_reject`` sets ``record.idempotency_reused`` on the
-    shared cached record and never clears it, so this function must not read
-    that flag. Thread-scoped ``/runs/stream`` passes True only for this
-    request's reuse; default callers (joins, stateless ``/api/runs/stream``,
-    tests) keep ``end`` when a terminal record's stream is gone.
-    """
-    last_event_id = request.headers.get("Last-Event-ID")
-    if await _terminal_record_stream_missing(bridge, record):
-        if emit_gap_on_missing_stream:
-            # 创建- endpoint 重试: 赤色 `end`
-            # 看起来像是无结果的运行。 将客户端指向持久状态。
-            yield format_sse(
-                "gap",
-                {
-                    "code": "stream_replay_gap",
-                    "run_id": record.run_id,
-                    "requested_event_id": last_event_id,
-                    "earliest_available_event_id": None,
-                    "latest_available_event_id": None,
-                    "recovery": "reload_durable_state",
-                },
-            )
-            return
-        yield format_sse("end", None)
-        return
-
-    gap_emitted = False
-    terminal_emitted = False
-    disconnect_observed = False
-    expired_heartbeat_seen = False
-    try:
-        async for entry in bridge.subscribe(record.run_id, last_event_id=last_event_id):
-            if await request.is_disconnected():
-                disconnect_observed = True
-                break
-
-            if isinstance(entry, StreamGap):
-                gap_emitted = True
-                yield format_sse(
-                    "gap",
-                    {
-                        "code": "stream_replay_gap",
-                        "run_id": record.run_id,
-                        "requested_event_id": entry.requested_event_id,
-                        "earliest_available_event_id": entry.earliest_available_event_id,
-                        "latest_available_event_id": entry.latest_available_event_id,
-                        "recovery": "reload_durable_state",
-                    },
-                )
-                return
-
-            if entry is HEARTBEAT_SENTINEL:
-                completion_reason = await _orphan_recovery_observed_after_heartbeat(
-                    record,
-                    run_mgr,
-                    bridge,
-                )
-                if completion_reason == _TERMINAL_STREAM_RECOVERED or (completion_reason == _TERMINAL_STREAM_PRODUCER_EXPIRED and expired_heartbeat_seen):
-                    if completion_reason == _TERMINAL_STREAM_PRODUCER_EXPIRED and not await _cleanup_expired_stream_producer(
-                        bridge,
-                        record.run_id,
-                    ):
-                        expired_heartbeat_seen = False
-                        yield ": heartbeat\n\n"
-                        continue
-                    terminal_emitted = True
-                    yield format_sse("end", None)
-                    return
-                expired_heartbeat_seen = completion_reason == _TERMINAL_STREAM_PRODUCER_EXPIRED
-                yield ": heartbeat\n\n"
-                continue
-
-            expired_heartbeat_seen = False
-            if entry is END_SENTINEL:
-                terminal_emitted = True
-                yield format_sse("end", None, event_id=entry.id or None)
-                return
-
-            yield format_sse(entry.event, entry.data, event_id=entry.id or None)
-
-        if not disconnect_observed:
-            raise RuntimeError("stream bridge subscription ended before a terminal event")
-    except (GeneratorExit, asyncio.CancelledError):
-        # 星座关闭响应生成器， 或在创建者连接消
-        # 失时取消其请求任务。 普通桥的例外不
-        # 能被误认为是客户端拥有的生命周期信号。
-        disconnect_observed = True
-        raise
-    finally:
-        # store_only 记录是跨工作观察控
-        # 件。在签名前，已持续了明确的取消时流动作。
-        # 纯连接断开不能发明新的取消请求。 只
-        # 应用 on_disconnect 并且只
-        # 在创作者自己的溪流上——从不参与观察者。
-        if disconnect_observed and apply_on_disconnect and not gap_emitted and not terminal_emitted and not record.store_only and record.status in (RunStatus.pending, RunStatus.running):
-            if record.on_disconnect == DisconnectMode.cancel:
-                await await_drained(run_mgr.cancel(record.run_id))
-
-
-def serialize_wait_run_status(record: RunRecord) -> dict[str, Any]:
-    """Return durable status and the error envelope recognized by the SDK."""
-    result: dict[str, Any] = {"status": record.status.value, "error": record.error}
-    if record.status == RunStatus.error:
-        # 运行在其步骤限制上停止的运行会保留其
-        # 流出错误帧的错误名称，因此 IM 等
-        # 调用器可以显示其消息而不是通用失败。
-        name = "GraphRecursionError" if getattr(record, "stop_reason", None) == "recursion_capped" else "RunError"
-        result["__error__"] = {"error": name, "message": record.error or "Run failed."}
-    return result
-
-
-async def wait_for_run_completion(
-    bridge: StreamBridge,
-    record: RunRecord,
-    request: Request,
-    run_mgr: RunManager,
-) -> bool:
-    """Block until the run publishes ``END_SENTINEL``, honouring on_disconnect.
-
-    Creator-side only, unlike ``sse_consumer``'s observer joins: every caller
-    must be the endpoint that created the run or a path reached only after an
-    explicit, permission-gated cancel. This helper intentionally keeps
-    applying the record's ``on_disconnect`` policy on disconnect — do not
-    wire it to observer surfaces.
-
-    The non-streaming ``/wait`` endpoints used to ``await record.task``
-    directly with no disconnect handling.  When the client (or an
-    intermediate HTTP proxy) timed out during a long tool call such as
-    ``pip install``, the handler would swallow ``CancelledError`` and
-    serialize whatever checkpoint happened to exist — masking a half-finished
-    run as a normal completion (issue #3265).
-
-    This helper consumes the same bridge that ``sse_consumer`` does so the
-    wait path shares its disconnect semantics: each wake-up polls
-    ``request.is_disconnected()``; on a real disconnect it cancels the
-    background run when ``record.on_disconnect`` is ``cancel``.  The bridge's
-    heartbeat sentinels guarantee at least one wake-up per
-    ``heartbeat_interval`` even when the agent emits no events for a while.
-
-    Returns:
-        ``True`` when ``END_SENTINEL`` was observed (run reached a terminal
-        state), ``False`` when the loop exited because the client
-        disconnected.  Callers must skip checkpoint serialization on
-        ``False`` so a partial checkpoint is not returned as a normal
-        response.
-
-    Raises:
-        RuntimeError: The bridge subscription ended without a terminal event.
-        Other bridge failures propagate unchanged.
-    """
-    completed = False
-    disconnect_observed = False
-    if await _terminal_record_stream_missing(bridge, record):
-        return True
-
-    resume_from_event_id: str | None = None
-    expired_heartbeat_seen = False
-    try:
-        while True:
-            gap_seen = False
-            async for entry in bridge.subscribe(record.run_id, last_event_id=resume_from_event_id):
-                # END_SENTINEL 指跑道已到达终端状态。即使客户端刚刚断开，所以调用方仍然会将真实的终局检查点序列化来纪念。
-                if entry is END_SENTINEL:
-                    completed = True
-                    return True
-                if isinstance(entry, StreamGap):
-                    # 等待 API 只需要终端完成，而不是完全的事
-                    # 件重放。 Resume at the release
-                    # 而不是将桥接缺口作为客户端断接处理。
-                    if entry.latest_available_event_id is None:
-                        current = await run_mgr.get(record.run_id, user_id=record.user_id) if record.store_only else record
-                        if current is not None and await _terminal_record_stream_missing(bridge, current):
-                            completed = True
-                            return True
-                    resume_from_event_id = entry.latest_available_event_id
-                    gap_seen = True
-                    break
-                if entry is HEARTBEAT_SENTINEL:
-                    completion_reason = await _orphan_recovery_observed_after_heartbeat(
-                        record,
-                        run_mgr,
-                        bridge,
-                    )
-                    if completion_reason == _TERMINAL_STREAM_RECOVERED or (completion_reason == _TERMINAL_STREAM_PRODUCER_EXPIRED and expired_heartbeat_seen):
-                        if completion_reason == _TERMINAL_STREAM_PRODUCER_EXPIRED and not await _cleanup_expired_stream_producer(
-                            bridge,
-                            record.run_id,
-                        ):
-                            expired_heartbeat_seen = False
-                            continue
-                        completed = True
-                        return True
-                    expired_heartbeat_seen = completion_reason == _TERMINAL_STREAM_PRODUCER_EXPIRED
-                else:
-                    expired_heartbeat_seen = False
-                if await request.is_disconnected():
-                    disconnect_observed = True
-                    return False
-                # 心跳和常规赛:继续等 END_SENTINEL.
-            if not gap_seen:
-                raise RuntimeError("stream bridge subscription ended before a terminal event")
-    except asyncio.CancelledError:
-        # 请求任务取消是Starlette关闭一个
-        # SSE 响应生成器的非流式传输等同物。
-        disconnect_observed = True
-        raise
-    finally:
-        if disconnect_observed and not completed and record.status in (RunStatus.pending, RunStatus.running):
-            if record.on_disconnect == DisconnectMode.cancel:
-                await await_drained(run_mgr.cancel(record.run_id))

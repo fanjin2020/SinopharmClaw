@@ -39,22 +39,16 @@ PAT_ALLOWED_SCOPES: frozenset[str] = frozenset(
     }
 )
 
-# 故意的 NOT 内 PAT_ALLOWED_SCOPES: 路由权限 " 记忆:已读),"记忆: write,"(写作).
-# 智能体:已读),以及“智能体:write"存在于authz(他们守护内存/代理路由器)中，但 PAT只停留在线程/运行的生命周期上—— _PAT_ROUTE_RULES
-# 默认识别内存/代理路由 PAT 调用方，无论范围，所以承认这些范围不会
-# 开放给 PATs 是必须改变所有三种产品的决定:这一
-# 套_PAT_ROUTE_RULES和 API 文件。
+# 以下范围有意不纳入 PAT_ALLOWED_SCOPES：memory:read/write、agents:read/write 虽在 authz 中存在，
+# 但 PAT 仅限会话/运行生命周期使用；_PAT_ROUTE_RULES 默认拒绝 memory/agents 路由，
+# 如需开放需同步更新 _PAT_ROUTE_RULES 与 API 文档。
 
 PAT_MAX_NAME_LENGTH = 128
 
-# 默认-密度路由边界 PAT 调用者#5041 复议 P1 -1):
-# AuthMiddleware 范围相接的路由仅限制可查询的路由
-# ``request.state.auth.permissions``
-# ``@require_permission`` 认证的变异路由，没有该
-# 路由的——记忆删除，智能体创建，证书切换，通道配置——否则会接受一个
-# PAT 持有一单读范围。 一条路线只有在此处明确列出时
-# 才能被 PAT 到达，并且只能与线程/运行的生命周期
-# 一起v1范围支配。其他一切都回答403,无论范围如何。
+# PAT 默认拒绝路由边界：
+# AuthMiddleware 仅将已查询的路由权限写入 request.state.auth.permissions，
+# 若不在此显式白名单限制，持有单个读范围的 PAT 可能访问未加路由限制的变异接口。
+# 仅此处列出的线程/运行生命周期路由允许 PAT 访问，其余一律返回 403。
 _PAT_ROUTE_RULES: tuple[tuple[frozenset[str], re.Pattern[str]], ...] = (
     (frozenset({"POST"}), re.compile(r"^/api/threads$")),
     (frozenset({"POST"}), re.compile(r"^/api/threads/search$")),
