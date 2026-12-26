@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { isGoalState } from "@/core/threads/stream-state";
 import type { GoalState, ThreadGoalOutcome } from "@/core/threads/types";
+import { useCommittedRef } from "@/core/use-committed-value";
 
 import {
   goalOutcomeKey,
@@ -120,8 +121,7 @@ export function useActiveGoal(
     : "missing";
   const outcome = isThreadGoalOutcome(serverOutcome) ? serverOutcome : null;
   const outcomeKey = goalOutcomeKey(outcome);
-  const outcomeRef = useRef(outcome);
-  outcomeRef.current = outcome;
+  const outcomeRef = useCommittedRef(outcome);
 
   useEffect(() => {
     const threadChanged = previousThreadIdRef.current !== threadId;
@@ -142,7 +142,7 @@ export function useActiveGoal(
     setLocalGoalState((previous) =>
       previous && sameGoalInstance(previous, met) ? undefined : previous,
     );
-  }, [outcomeKey]);
+  }, [outcomeKey, outcomeRef]);
 
   const setLocalGoal = useCallback(
     (goal: GoalState | null, kind: GoalChangeKind) => {
@@ -153,7 +153,7 @@ export function useActiveGoal(
         setHiddenOutcomeKey(goalOutcomeKey(outcomeRef.current));
       }
     },
-    [],
+    [outcomeRef],
   );
 
   const { activeGoal, goalOutcome } = resolveGoalView({

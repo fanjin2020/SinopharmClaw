@@ -116,7 +116,22 @@ billing_reviews = sa.Table(
     sa.Column("reviewed_at", sa.DateTime(timezone=True), nullable=False),
 )
 
-TABLES = (audit_events, versions, policies, results, fields, prices, statements, calls, billing_reviews)
+# 关账后只读分页快照；后续差额经过复核后计入另一未封存账期。
+billing_pages = sa.Table("sc_billing_pages", Base.metadata, sa.Column("month", sa.String(7), primary_key=True), sa.Column("page", sa.Integer, primary_key=True), sa.Column("items", sa.JSON, nullable=False))
+adjustments = sa.Table(
+    "sc_billing_adjustments",
+    Base.metadata,
+    sa.Column("month", sa.String(7), primary_key=True),
+    sa.Column("revision", sa.Integer, primary_key=True),
+    sa.Column("target", sa.String(7), nullable=False, index=True),
+    sa.Column("delta", sa.String(64), nullable=False),
+    sa.Column("reference", sa.String(80), nullable=False),
+    sa.Column("actor", sa.String(64), nullable=False),
+    sa.Column("details", sa.JSON, nullable=False),
+    created(),
+)
+
+TABLES = (billing_pages, adjustments, audit_events, versions, policies, results, fields, prices, statements, calls, billing_reviews)
 
 
 async def store_calls(rows):

@@ -1,6 +1,10 @@
 "use client";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { Plus, Search, UsersRound } from "lucide-react";
 import { useMemo, useState } from "react";
 
@@ -41,9 +45,21 @@ function EmployeeDirectory({ viewerId }: { viewerId: string }) {
   const [result, setResult] = useState("");
   const client = useQueryClient();
   const prefix = [ORGANIZATION_QUERY_KEY, viewerId, "employees"];
-  const tree = useQuery({
-    queryKey: [ORGANIZATION_QUERY_KEY, viewerId, "employee-departments"],
-    queryFn: ({ signal }) => loadEmployeeDepartments(signal),
+  const [treeSearch, setTreeSearch] = useState("");
+  const [parent, setParent] = useState("");
+  const tree = useInfiniteQuery({
+    queryKey: [
+      ORGANIZATION_QUERY_KEY,
+      viewerId,
+      "employee-departments",
+      treeSearch,
+      parent,
+    ],
+    initialPageParam: 0,
+    queryFn: ({ signal, pageParam }) =>
+      loadEmployeeDepartments(signal, pageParam, treeSearch, parent),
+    getNextPageParam: (rows, _pages, offset) =>
+      rows.length < 200 ? undefined : offset + 200,
     retry: false,
   });
   const page = useQuery({
@@ -53,7 +69,11 @@ function EmployeeDirectory({ viewerId }: { viewerId: string }) {
     retry: false,
   });
   const { units, available } = useMemo(() => {
-    const departments = tree.data ?? [];
+    const departments = [
+      ...new Map(
+        (tree.data?.pages.flat() ?? []).map((x) => [x.id, x]),
+      ).values(),
+    ];
     // 同名部门可能挂在不同的法人下，树节点只补充显示名称，筛选仍使用部门 ID。
     const counts = new Map<string, number>();
     for (const item of departments)
@@ -73,7 +93,7 @@ function EmployeeDirectory({ viewerId }: { viewerId: string }) {
       ),
     };
   }, [tree.data]);
-  const selected = tree.data?.find((unit) => unit.id === selection);
+  const selected = units.find((unit) => unit.id === selection);
   const rows = page.data?.items ?? [];
   const next = page.data?.next_offset ?? null;
 
@@ -110,16 +130,79 @@ function EmployeeDirectory({ viewerId }: { viewerId: string }) {
       />
       <TreeLayout
         tree={(close) => (
-          <CompanyTree
-            units={units}
-            selected={selection}
-            onSelect={(id) => {
-              setSelection(id);
-              setOffset(0);
-              setResult("");
-              close();
-            }}
-          />
+          <div className="space-y-2">
+            <form
+              className="flex gap-1"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const value = new FormData(e.currentTarget).get("term");
+                setTreeSearch(typeof value === "string" ? value.trim() : "");
+                setParent("");
+                setSelection("");
+                setOffset(0);
+              }}
+            >
+              <Input
+                aria-label="全库部门名称或编码"
+                placeholder="全库部门名称或编码"
+                name="term"
+                maxLength={128}
+                type="search"
+              />
+              <Button variant="outline" type="submit">
+                检索
+              </Button>
+            </form>
+            {selection && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setParent(selection);
+                  setTreeSearch("");
+                  setSelection("");
+                  setOffset(0);
+                }}
+              >
+                查看直属下级
+              </Button>
+            )}
+            {(parent || treeSearch) && (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setParent("");
+                  setTreeSearch("");
+                  setSelection("");
+                  setOffset(0);
+                }}
+              >
+                返回全部部门
+              </Button>
+            )}
+            <CompanyTree
+              key={treeSearch + parent}
+              units={units}
+              selected={selection}
+              onSelect={(id) => {
+                setSelection(id);
+                setOffset(0);
+                setResult("");
+                close();
+              }}
+            />
+            {tree.hasNextPage && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={tree.isFetching}
+                onClick={() => void tree.fetchNextPage()}
+              >
+                加载更多部门
+              </Button>
+            )}
+          </div>
         )}
       >
         <div className="space-y-4">

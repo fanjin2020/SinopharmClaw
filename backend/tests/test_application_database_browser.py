@@ -8,7 +8,6 @@ import sqlalchemy as sa
 import test_business_apps as hr_fixtures
 from cryptography.fernet import Fernet
 from fastapi import FastAPI, HTTPException, Request
-from httpx import ASGITransport, AsyncClient
 
 from app.gateway.applications import catalog, database_access, database_browser, service
 from app.gateway.applications.contracts import Application, DatabaseTarget, Knowledge, Source, TableSelection
@@ -60,7 +59,9 @@ async def test_database_workflow(hr_data, monkeypatch):
     path = root + "/" + aid + "/sources/" + sid
     target = root + "/" + aid + "/database-targets"
     grant = dict(host="db.test", port=5433, enabled=True, revision=0)
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+    from _review_browser import client_for
+
+    async with client_for(app) as client:
         assert (await client.put(target, headers={"role": "branch"}, json=grant)).status_code == 403
         assert (await client.post(path + "/browse", headers={"role": "branch"}, json={})).status_code == 403
         assert (await client.post(path + "/verify")).status_code == 422

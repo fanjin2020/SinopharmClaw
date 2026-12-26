@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "@rstest/core";
 import { cleanup, render } from "@testing-library/react";
-import { StrictMode } from "react";
+import { useLayoutEffect, StrictMode } from "react";
 
 import {
   stageProjectAttachment,
@@ -39,8 +39,10 @@ const observed: {
 
 function ComposerProbe({ threadId }: { threadId: string }) {
   const [attachments, setAttachments] = useStagedProjectAttachments(threadId);
-  observed.current = attachments;
-  observed.set = setAttachments;
+  useLayoutEffect(() => {
+    observed.current = attachments;
+    observed.set = setAttachments;
+  });
   return null;
 }
 

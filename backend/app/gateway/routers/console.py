@@ -313,20 +313,13 @@ async def console_stats(request: Request) -> ConsoleStatsResponse:
 
         total_cost: float | None = None
         if pricing:
-            cost_rows = (
-                await session.execute(
-                    select(
-                        RunRow.model_name,
-                        RunRow.total_input_tokens,
-                        RunRow.total_output_tokens,
-                        RunRow.token_usage_by_model,
-                    ).where(*run_where)
-                )
-            ).all()
+            stmt = select(RunRow.model_name, RunRow.total_input_tokens, RunRow.total_output_tokens, RunRow.token_usage_by_model).where(*run_where)
+            cost_rows = await session.stream(stmt.execution_options(yield_per=400))
             cost_sum = 0.0
-            for model_name, input_tokens, output_tokens, usage_map in cost_rows:
+            async for model_name, input_tokens, output_tokens, usage_map in cost_rows:
                 if _has_missing_usage(usage_map):
                     cost_sum = None
+                    await cost_rows.close()
                     break
                 cost = _run_cost(
                     pricing,
@@ -452,13 +445,9 @@ async def console_usage(
     start_local = today_local - timedelta(days=days - 1)
     window_start_utc = datetime.combine(start_local, time.min, tzinfo=UTC) - tz_delta
 
-    stmt = select(RunRow).where(RunRow.operation_kind == "run", RunRow.created_at >= window_start_utc)
+    stmt = select(RunRow.created_at, RunRow.total_tokens, RunRow.model_name, RunRow.total_input_tokens, RunRow.total_output_tokens, RunRow.token_usage_by_model).where(RunRow.operation_kind == "run", RunRow.created_at >= window_start_utc)
     if user_id:
         stmt = stmt.where(RunRow.user_id == user_id)
-
-    async with sf() as session:
-        rows = (await session.execute(stmt)).scalars().all()
-
     day_buckets: dict[str, ConsoleUsageDay] = {}
     for i in range(days):
         d = (start_local + timedelta(days=i)).isoformat()
@@ -471,71 +460,78 @@ async def console_usage(
     total_cost = 0.0 if pricing else None
     missing_models: set[str] = set()
     missing_model_prices: set[int] = set()
-    for row in rows:
-        created = _as_utc(row.created_at)
-        if created is None:
-            continue
-        local_date = ((created + tz_delta).date()).isoformat()
-        bucket = day_buckets.get(local_date)
-        if bucket is None:
-            # 行就坐落在本地窗口外 UTC - 窗口过比。 跳出。
-            continue
-        run_tokens = row.total_tokens or 0
-        bucket.total_tokens += run_tokens
-        bucket.input_tokens += row.total_input_tokens or 0
-        bucket.output_tokens += row.total_output_tokens or 0
-        bucket.runs += 1
-        total_tokens += run_tokens
-        total_runs += 1
+    # 只取计量字段，按批次遍历，避免长窗口加载运行正文。
+    async with sf() as session:
+        rows = await session.stream(stmt.execution_options(yield_per=400))
+        async for row in rows:
+            created = _as_utc(row.created_at)
+            if created is None:
+                continue
+            local_date = ((created + tz_delta).date()).isoformat()
+            bucket = day_buckets.get(local_date)
+            if bucket is None:
+                # 只计入用户时区对应的日期窗口。
+                continue
+            run_tokens = row.total_tokens or 0
+            bucket.total_tokens += run_tokens
+            bucket.input_tokens += row.total_input_tokens or 0
+            bucket.output_tokens += row.total_output_tokens or 0
+            bucket.runs += 1
+            total_tokens += run_tokens
+            total_runs += 1
 
-        run_cost = _run_cost(
-            pricing,
-            model_name=row.model_name,
-            total_input_tokens=row.total_input_tokens,
-            total_output_tokens=row.total_output_tokens,
-            token_usage_by_model=row.token_usage_by_model,
-        )
-        if _has_missing_usage(row.token_usage_by_model):
-            bucket.cost = None
-            total_cost = None
-        elif run_cost is not None:
-            if bucket.cost is not None:
-                bucket.cost = round(bucket.cost + run_cost, 6)
-            if total_cost is not None:
-                total_cost = round(total_cost + run_cost, 6)
+            run_cost = _run_cost(
+                pricing,
+                model_name=row.model_name,
+                total_input_tokens=row.total_input_tokens,
+                total_output_tokens=row.total_output_tokens,
+                token_usage_by_model=row.token_usage_by_model,
+            )
+            if _has_missing_usage(row.token_usage_by_model):
+                bucket.cost = None
+                total_cost = None
+            elif run_cost is not None:
+                if bucket.cost is not None:
+                    bucket.cost = bucket.cost + run_cost
+                if total_cost is not None:
+                    total_cost = total_cost + run_cost
 
-        usage_map = row.token_usage_by_model or {}
-        if isinstance(usage_map, dict) and usage_map:
-            for model, usage in usage_map.items():
-                entry = by_model.setdefault(model, ConsoleUsageModelBreakdown())
-                entry.runs += 1
-                if not isinstance(usage, dict):
-                    continue
-                entry.tokens += int(usage.get("total_tokens", 0) or 0)
-                entry.input_tokens += int(usage.get("input_tokens") or 0)
-                entry.cache_read_tokens += int(usage.get("cache_read_tokens") or 0)
-                price = _lookup_pricing(pricing, model)
-                if _usage_is_missing(usage):
-                    missing_models.add(model.lower())
+            usage_map = row.token_usage_by_model or {}
+            if isinstance(usage_map, dict) and usage_map:
+                for model, usage in usage_map.items():
+                    entry = by_model.setdefault(model, ConsoleUsageModelBreakdown())
+                    entry.runs += 1
+                    if not isinstance(usage, dict):
+                        continue
+                    entry.tokens += int(usage.get("total_tokens", 0) or 0)
+                    entry.input_tokens += int(usage.get("input_tokens") or 0)
+                    entry.cache_read_tokens += int(usage.get("cache_read_tokens") or 0)
+                    price = _lookup_pricing(pricing, model)
+                    if _usage_is_missing(usage):
+                        missing_models.add(model.lower())
+                        if price is not None:
+                            # 仅将同一价格配置的别名标为缺失，费率相同并不代表同一模型。
+                            missing_model_prices.add(id(price))
                     if price is not None:
-                        # 配置的名称/提供者- ID 别名共享此条目;
-                        # 在一个无关的模型上，同等比率不是别名。
-                        missing_model_prices.add(id(price))
-                if price is not None:
-                    model_cost = _token_cost(int(usage.get("input_tokens") or 0), int(usage.get("output_tokens") or 0), price, int(usage.get("cache_read_tokens") or 0))
-                    entry.cost = round((entry.cost or 0.0) + model_cost, 6)
-        elif row.model_name and run_tokens > 0:
-            # 后遗行出道前 token_usage_by_model:倒回跑道的模特。
-            entry = by_model.setdefault(row.model_name, ConsoleUsageModelBreakdown())
-            entry.tokens += run_tokens
-            entry.input_tokens += row.total_input_tokens or 0
-            entry.runs += 1
-            if run_cost is not None:
-                entry.cost = round((entry.cost or 0.0) + run_cost, 6)
+                        model_cost = _token_cost(int(usage.get("input_tokens") or 0), int(usage.get("output_tokens") or 0), price, int(usage.get("cache_read_tokens") or 0))
+                        entry.cost = (entry.cost or 0.0) + model_cost
+            elif row.model_name and run_tokens > 0:
+                # 旧记录缺少分模型用量时，按运行主模型汇总。
+                entry = by_model.setdefault(row.model_name, ConsoleUsageModelBreakdown())
+                entry.tokens += run_tokens
+                entry.input_tokens += row.total_input_tokens or 0
+                entry.runs += 1
+                if run_cost is not None:
+                    entry.cost = (entry.cost or 0.0) + run_cost
 
-    # 即使后来已知的桶或后遗行都分享这个模型， 仍然无法得知
-    # 是否使用缺失。 不要将它引用的 None 当作零来恢复。
+    # 各维度完成汇总后才舍入。缺失用量仍然表示未知。
+    total_cost = round(total_cost, 6) if total_cost is not None else None
+    for day in day_buckets.values():
+        if day.cost is not None:
+            day.cost = round(day.cost, 6)
     for model, entry in by_model.items():
+        if entry.cost is not None:
+            entry.cost = round(entry.cost, 6)
         price = _lookup_pricing(pricing, model)
         if model.lower() in missing_models or (price is not None and id(price) in missing_model_prices):
             entry.cost = None

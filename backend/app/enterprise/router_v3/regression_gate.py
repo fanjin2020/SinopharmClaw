@@ -11,6 +11,8 @@ def check(candidate, baseline):
         if any(not isinstance(data.get(k), (float, int)) or not math.isfinite(data[k]) or data[k] < 0 or (k in keys[:5] and data[k] > 1) for k in keys) or data["p95_ms"] <= 0:
             return dict(passed_gate=False, failures=["回归证据不足"])
     tests = {
+        "黄金集准确率低于 90%": candidate["golden_acc"] >= 0.90,
+        "跨应用计划 F1 低于 90%": candidate["dag_f1"] >= 0.90,
         "黄金集准确率下降": candidate["golden_acc"] >= baseline["golden_acc"],
         "跨应用计划 F1 下降": candidate["dag_f1"] >= baseline["dag_f1"],
         "标准用例回退": candidate["cases_pass_rate"] == 1,
@@ -28,11 +30,23 @@ def check(candidate, baseline):
     return dict(passed_gate=not failures, failures=failures)
 
 
+def plan_features(plan):
+    """经校验的计划内，目标与来源组合唯一。忽略局部编号，保留每条依赖的方向。"""
+    steps = (plan or {}).get("steps", [])
+    nodes = {s["step_id"]: (s["target"], s.get("source_kind", "skill"), s.get("source_id", "")) for s in steps}
+    return {("node", v) for v in nodes.values()} | {("edge", nodes[p], nodes[s["step_id"]]) for s in steps for p in s.get("depends_on", [])}
+
+
 def features(choice):
-    # 比较节点的目标及有向依赖，编号只是模型生成的局部名称。
-    nodes = (choice.plan_json or {}).get("steps", [])
-    targets = {node["step_id"]: node["target"] for node in nodes}
-    return {("node", v) for v in targets.values()} | {(targets[p], n["target"]) for n in nodes for p in n["depends_on"]}
+    return plan_features(choice.plan_json)
+
+
+def expected_node(row):
+    target = "::".join(row[k] for k in ("app_id", "agent_id", "skill"))
+    # 只有已审核的标准答案能指定来源，不能把模型本次预测当作标签。
+    verified = (row.get("verified_dag") or {}).get("steps", [])
+    source = next((s for s in verified if s["target"] == target), row)
+    return (target, source.get("source_kind") or "skill", source.get("source_id") or "")
 
 
 def bundle(rows):
@@ -42,10 +56,10 @@ def bundle(rows):
             continue
         b = next((r for r in rows[index + 1 :] if r["app_id"] != a["app_id"] and r["skill"]), None)
         if b:
-            left, right = ("::".join(r[k] for k in ("app_id", "agent_id", "skill")) for r in (a, b))
+            left, right = (expected_node(r) for r in (a, b))
             nodes = {("node", left), ("node", right)}
             yield a["question"] + "，同时" + b["question"], nodes
-            yield a["question"] + "，然后" + b["question"], nodes | {(left, right)}
+            yield a["question"] + "，然后" + b["question"], nodes | {("edge", left, right)}
 
 
 async def measure(cfg, agents, weights, checks, problems, quality, previously_fixed):
@@ -88,7 +102,8 @@ async def measure(cfg, agents, weights, checks, problems, quality, previously_fi
             continue
         expected = (row["agent_id"], row["skill"])
         got = (result.agent, result.skill)
-        if row["app_id"] == result.app and expected == got and result.state in {"skill", "agent"}:
+        correct_plan = plan_features(row["verified_dag"]) if row.get("verified_dag") else {("node", expected_node(row))}
+        if row["app_id"] == result.app and expected == got and result.state in {"skill", "agent"} and features(result) == correct_plan:
             hits += 1
         else:
             confusion[(*expected, *got)] += 1
@@ -107,7 +122,7 @@ async def measure(cfg, agents, weights, checks, problems, quality, previously_fi
     fixed = set()
     for row in problems:
         choice = await trial(row["prompt_messages"][0]["content"])
-        if features(choice) == {("node", row["chosen_dag"]["steps"][0]["target"])}:
+        if features(choice) == plan_features(row["chosen_dag"]):
             fixed.add(row["sample_id"])
     passed = routed = unverified = application_passed = 0
     for case, ok in quality:

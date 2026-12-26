@@ -125,7 +125,7 @@ export function SubtaskCard({
         backfilledRef.current = false;
       });
   }, [collapsed, stepsCount, threadId, runId, taskId, updateSubtask]);
-  const icon = useMemo(() => {
+  const icon = (() => {
     if (task.status === "completed") {
       return <CheckCircleIcon className="size-3" />;
     } else if (task.status === "failed") {
@@ -133,7 +133,7 @@ export function SubtaskCard({
     } else if (task.status === "in_progress") {
       return <Loader2Icon className="size-3 animate-spin" />;
     }
-  }, [task.status]);
+  })();
   return (
     <ChainOfThought
       className={cn("relative w-full gap-2 rounded-lg border py-0", className)}

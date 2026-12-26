@@ -7,7 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { directoryApi } from "@/core/organization/directory";
 
+import { firstPage, Pager, ReviewFilter } from "../review-paging";
+
 type Rate = {
+  id: string;
   model: string;
   month: string;
   input_rate: string;
@@ -35,6 +38,17 @@ type ChargeReview = {
   revision: number;
 };
 type Bill = {
+  page_size?: number;
+  item_count?: number;
+  review_count?: number;
+  adjusted?: string;
+  difference?: {
+    delta: string | null;
+    revision: number;
+    pending: number;
+    runs: string[];
+    approved: { target: string; reference: string; delta: string }[];
+  };
   review_queue?: ChargeReview[];
   certified_zero?: number;
   month: string;
@@ -53,14 +67,49 @@ function businessMonth() {
 export function BillingPanel({ viewer }: { viewer: string }) {
   const [month, changeMonth] = useState(businessMonth);
   const [busy, setBusy] = useState(false);
+  const [filter, setFilter] = useState(firstPage);
+  const [linePage, setLinePage] = useState(1);
+  const params = new URLSearchParams({
+    month,
+    page: String(linePage),
+    review_page: String(filter.page),
+    state: filter.state || "all",
+    search: filter.search,
+  });
   const query = useQuery({
-    queryKey: ["billing", viewer, month],
+    queryKey: ["billing", viewer, month, filter, linePage],
     enabled: !!month,
     gcTime: 0,
     queryFn: ({ signal }) =>
-      directoryApi<Bill>(`billing?month=${month}`, "GET", undefined, signal),
+      directoryApi<Bill>(`billing?${params}`, "GET", undefined, signal),
   });
   const data = query.data;
+  async function approveDifference(form: FormData) {
+    const diff = data?.difference;
+    if (
+      !diff?.delta ||
+      busy ||
+      !window.confirm("确认将已复核的差额计入所选账期？原账单保持封存。")
+    )
+      return;
+    setBusy(true);
+    try {
+      await directoryApi("billing/review", "POST", {
+        kind: "adjustment",
+        month,
+        target: form.get("target"),
+        reference: form.get("reference"),
+        revision: diff.revision,
+        delta: diff.delta,
+      });
+      await query.refetch();
+      toast.success("补差已登记");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "补差登记失败");
+    } finally {
+      setBusy(false);
+    }
+  }
   async function review(row: ChargeReview, form: FormData) {
     if (
       busy ||
@@ -123,7 +172,12 @@ export function BillingPanel({ viewer }: { viewer: string }) {
           className="w-44"
           type="month"
           value={month}
-          onChange={(e) => changeMonth(e.target.value)}
+          disabled={busy}
+          onChange={(e) => {
+            setFilter(firstPage);
+            setLinePage(1);
+            changeMonth(e.target.value);
+          }}
         />
         <Button
           variant="outline"
@@ -194,6 +248,30 @@ export function BillingPanel({ viewer }: { viewer: string }) {
                       />
                     </label>
                   ))}
+                  <label>
+                    登记方式
+                    <select
+                      className="block rounded border p-2"
+                      name="replaces"
+                    >
+                      <option value="">新增生效价格</option>
+                      {data.rates
+                        .filter((r) => r.month === month)
+                        .map((r) => (
+                          <option key={r.id} value={r.id}>
+                            更正 {r.model}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  <label>
+                    更正凭证
+                    <Input
+                      name="reference"
+                      placeholder="更正时必填"
+                      maxLength={80}
+                    />
+                  </label>
                   <Button disabled={busy}>登记费率</Button>
                 </form>
               )}
@@ -201,14 +279,86 @@ export function BillingPanel({ viewer }: { viewer: string }) {
             {!!data.certified_zero && (
               <p>已核实零调用 {data.certified_zero} 条</p>
             )}
-            {!data.closed && !!data.review_queue?.length && (
-              <details key={month} className="my-3 rounded border p-3">
+            {Number(data.adjusted ?? 0) !== 0 && (
+              <p>本期已计入历史补差 ¥ {data.adjusted}</p>
+            )}
+            {data.difference && (
+              <section className="space-y-2 rounded border p-3">
+                <h3>封存后核对</h3>
+                {data.difference.approved.map((item) => (
+                  <p key={item.reference + item.target}>
+                    计入 {item.target} · ¥ {item.delta} · 凭证 {item.reference}
+                  </p>
+                ))}
+                {data.difference.pending > 0 ? (
+                  <p role="alert">
+                    当前有 {data.difference.pending} 项待核实，暂不可补差。
+                  </p>
+                ) : (
+                  <p>未处理差额 ¥ {data.difference.delta}</p>
+                )}
+                {data.difference.runs.length > 0 && (
+                  <details>
+                    <summary>迟到运行编号（最多显示 100 项）</summary>
+                    {data.difference.runs.join("、")}
+                  </details>
+                )}
+                {Number(data.difference.delta) !== 0 && (
+                  <form
+                    className="flex flex-wrap gap-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void approveDifference(new FormData(e.currentTarget));
+                    }}
+                  >
+                    <label>
+                      计入月份
+                      <Input
+                        name="target"
+                        type="month"
+                        required
+                        defaultValue={businessMonth()}
+                      />
+                    </label>
+                    <label>
+                      补差凭证
+                      <Input
+                        name="reference"
+                        required
+                        minLength={3}
+                        maxLength={80}
+                      />
+                    </label>
+                    <Button disabled={busy}>复核并登记补差</Button>
+                  </form>
+                )}
+              </section>
+            )}
+            {!data.closed && (
+              <details
+                key={month}
+                open={!!filter.state || !!filter.search || filter.page > 1}
+                className="my-3 rounded border p-3"
+              >
                 <summary>费用归属与零调用核实</summary>
                 <p className="text-muted-foreground py-2">
-                  仅核定当月费用，不改变数据权限。每批显示前 100
-                  个待办，提交后刷新。确认零调用前须核对调用日志。
+                  仅核定当月费用，不改变数据权限。可按账号或运行编号检索，提交后刷新。确认零调用前须核对调用日志。
                 </p>
-                {data.review_queue.map((row) => (
+                <ReviewFilter
+                  value={filter}
+                  change={setFilter}
+                  states={{ pending: "待核实", assigned: "已核定归属" }}
+                  placeholder="账号或运行编号"
+                />
+                <Pager
+                  label="核账清单"
+                  page={filter.page}
+                  change={(page) => setFilter({ ...filter, page })}
+                  count={data.review_count ?? 0}
+                  size={data.page_size ?? 100}
+                />
+                {!data.review_queue?.length && <p>没有匹配的核账记录</p>}
+                {data.review_queue?.map((row) => (
                   <form
                     key={row.kind + row.subject + row.revision}
                     className="flex flex-wrap items-center gap-2 border-t py-2"
@@ -250,6 +400,13 @@ export function BillingPanel({ viewer }: { viewer: string }) {
                 ))}
               </details>
             )}
+            <Pager
+              label="费用明细"
+              page={linePage}
+              count={data.item_count ?? 0}
+              size={data.page_size ?? 100}
+              change={setLinePage}
+            />
             <div className="max-h-96 overflow-auto">
               <table className="w-full text-left text-xs whitespace-nowrap">
                 <thead className="bg-muted sticky top-0">
@@ -295,7 +452,7 @@ export function BillingPanel({ viewer }: { viewer: string }) {
                 className="mt-3"
                 disabled={
                   busy ||
-                  !data.records ||
+                  (!data.records && !Number(data.adjusted)) ||
                   !!data.pending ||
                   month >= businessMonth()
                 }

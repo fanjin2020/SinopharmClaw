@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, rs } from "@rstest/core";
 import { act, cleanup, render, screen } from "@testing-library/react";
+import { useLayoutEffect } from "react";
 
 rs.mock("next/navigation", () => ({
   useRouter: () => ({ push: rs.fn() }),
@@ -47,11 +48,16 @@ function AuthOnlyProbe() {
 }
 
 function Probe() {
-  auth = useAuth();
-  draftState = useArtifactDrafts("/workspace/chats/a", auth.user?.id ?? null);
-  return (
-    <output>{draftState.drafts[filepath]?.draftContent ?? "no draft"}</output>
+  const session = useAuth();
+  const state = useArtifactDrafts(
+    "/workspace/chats/a",
+    session.user?.id ?? null,
   );
+  useLayoutEffect(() => {
+    auth = session;
+    draftState = state;
+  });
+  return <output>{state.drafts[filepath]?.draftContent ?? "no draft"}</output>;
 }
 
 function App({

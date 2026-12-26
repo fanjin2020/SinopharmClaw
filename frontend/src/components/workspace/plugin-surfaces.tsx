@@ -19,6 +19,7 @@ import {
 } from "@/core/extensions/services";
 import { mountSurface } from "@/core/extensions/surfaces";
 import { useI18n } from "@/core/i18n/hooks";
+import { useCommittedRef } from "@/core/use-committed-value";
 
 function Surface({
   entry,
@@ -34,8 +35,7 @@ function Surface({
   const { locale, t } = useI18n();
   const { user } = useAuth();
   const services = useFrontendServices();
-  const currentServices = useRef(services);
-  currentServices.current = services;
+  const currentServices = useCommittedRef(services);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (!ref.current) return;
@@ -62,7 +62,7 @@ function Surface({
       abort.abort();
       cleanup();
     };
-  }, [entry, surface, locale, threadId, user?.id, router]);
+  }, [entry, surface, locale, threadId, user?.id, router, currentServices]);
   return (
     <section aria-label={surface.title}>
       {failed && <p role="alert">{t.extensions.viewFailed}</p>}

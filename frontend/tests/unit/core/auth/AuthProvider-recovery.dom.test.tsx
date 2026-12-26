@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, rs, test } from "@rstest/core";
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { useContext } from "react";
+import { useLayoutEffect, useContext } from "react";
 
 import { AuthProvider, useAuth } from "@/core/auth/AuthProvider";
 import { AuthQueryScopeContext } from "@/core/auth/query-scope";
@@ -28,9 +28,13 @@ let auth: ReturnType<typeof useAuth>;
 let owner: string | null | undefined;
 
 function Probe() {
-  auth = useAuth();
-  owner = useContext(AuthQueryScopeContext);
-  return <output>{auth.user?.email ?? "No confirmed user"}</output>;
+  const session = useAuth();
+  const scope = useContext(AuthQueryScopeContext);
+  useLayoutEffect(() => {
+    auth = session;
+    owner = scope;
+  });
+  return <output>{session.user?.email ?? "No confirmed user"}</output>;
 }
 
 function mount(initialUser: User | null = user, initialAuthUnknown = false) {

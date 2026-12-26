@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,6 +34,7 @@ import {
   type Weekday,
 } from "@/core/scheduled-tasks/cron";
 import { browserTimeZone } from "@/core/scheduled-tasks/format";
+import { useCommittedRef } from "@/core/use-committed-value";
 
 export type ScheduleValue = {
   schedule_type: ScheduleType;
@@ -155,8 +156,7 @@ export function ScheduledTaskScheduleInput({
   // 取决于它。 这避免了重发回放循环: 如果母体通过内线
   // onChange ( 每个输入新引用), 则直接重新
   // 点出每次渲染和调用 onChange 的效果， 循环。
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
+  const onChangeRef = useCommittedRef(onChange);
 
   // 发送每个更改， 包括挂载。 挂载时， 父程序
   // 会与浏览器检测到的时区和被扫描的克通同步，
@@ -197,6 +197,7 @@ export function ScheduledTaskScheduleInput({
       timezone,
     });
   }, [
+    onChangeRef,
     scheduleType,
     preset,
     parts,

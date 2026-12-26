@@ -74,10 +74,25 @@ async def save_role(db, key, body, *, create=False):
                 raise HTTPException(409, "包含未发布字段，请刷新后重新授权")
             grants_by_field.append(dict(role_id=key, source_id=r.source_id, table_key=r.table_key, permissions=permissions))
     old = [list(r) for r in await db.execute(select(role_resources.c.source_id, role_resources.c.table_key).where(role_resources.c.role_id == key))]
+    prior = [dict(r) for r in (await db.execute(select(fields).where(fields.c.role_id == key).order_by(fields.c.source_id, fields.c.table_key))).mappings()]
+    flags = (await db.execute(select(business_roles.c.people_access, business_roles.c.payroll_access).where(business_roles.c.id == key))).mappings().first()
     await db.execute(delete(fields).where(fields.c.role_id == key))
     if grants_by_field:
         await db.execute(insert(fields), grants_by_field)
-    await audit(db, "创建角色" if create else "修改角色", key, old_resources=old, new_resources=sorted(requested), people_access=body.people_access, payroll_access=body.payroll_access, field_grants=grants_by_field)
+    await audit(
+        db,
+        "创建角色" if create else "修改角色",
+        key,
+        old_resources=old,
+        new_resources=sorted(requested),
+        people_access=body.people_access,
+        payroll_access=body.payroll_access,
+        old_flags=dict(flags or {}),
+        old_field_grants=prior,
+        field_grants=sorted(grants_by_field, key=lambda r: (r["source_id"], r["table_key"])),
+        previous_revision=body.revision,
+        revision=body.revision + 1,
+    )
     values = body.model_dump(include={"name", "people_access", "payroll_access"})
     if create:
         await db.execute(insert(business_roles).values(id=key, **values))
@@ -113,6 +128,7 @@ async def account_apps(db, uid, app_ids, selected):
         await db.execute(insert(app_users), [dict(user_id=uid, app_id=app) for app in sorted(added)])
     if added or removed:
         await db.execute(update(applications).where(applications.c.id.in_(added | removed)).values(revision=applications.c.revision + 1))
+    return sorted(current), sorted(wanted)
 
 
 def _role_rows():

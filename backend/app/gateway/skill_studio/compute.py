@@ -13,13 +13,16 @@ from .slots import month
 def windows(trial):
     start = int(trial.month.replace("-", ""))
     end = int((trial.end_month or trial.month).replace("-", ""))
+    # 与指标查询共用左闭右开区间。多月环比取紧邻的等长区间，不混用逐月环比。
+    baseline = periods.Period(start, periods.shift(end, 1), trial.comparison).baseline().start
     current = []
     reference = {}
     while start <= end:
         key = month(start)
         current.append(key)
         if trial.comparison:
-            reference[key] = month(periods.shift(start, -12 if trial.comparison == "同比" else -1))
+            reference[key] = month(baseline)
+            baseline = periods.shift(baseline, 1)
         start = periods.shift(start, 1)
     return current, reference
 

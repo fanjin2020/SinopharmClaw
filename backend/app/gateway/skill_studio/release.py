@@ -113,7 +113,7 @@ def tickets(app):
     return sa.select(reviews, versions.c.body, versions.c.revision, versions.c.digest).join(versions, versions.c.id == reviews.c.version_id).where(reviews.c.app_id == app)
 
 
-async def queue(db, uid, app, grants):
+async def queue(db, uid, app, grants, *, page=1, state="", search="", meta=None):
     stmt = tickets(app)
     if not grants.intersection({"review", "publish"}):
         stmt = stmt.where(reviews.c.author == uid)
@@ -121,14 +121,22 @@ async def queue(db, uid, app, grants):
     from .review_directory import load
 
     result = []
-    rows = (await db.execute(stmt.order_by(reviews.c.created_at.desc()).limit(200))).mappings().all()
+    # 先按当前审批权限过滤再统计，避免普通作者从总数推断其他人的申请。
+    if state:
+        stmt = stmt.where(reviews.c.status == state)
+    if search.strip():
+        term = search.strip()
+        stmt = stmt.where(sa.or_(*(col.contains(term, autoescape=True) for col in (reviews.c.id, reviews.c.draft_id, reviews.c.agent_id))))
+    if meta is not None:
+        meta["count"] = await db.scalar(sa.select(sa.func.count()).select_from(stmt.subquery()))
+    rows = (await db.execute(stmt.order_by(reviews.c.created_at.desc(), reviews.c.id.desc()).offset((page - 1) * 50).limit(50))).mappings().all()
     if not rows:
         return result
     directory = await load(db, app, [item["body"] for item in rows])
     selected = {item["agent_id"] for item in rows}
     scopes = await audience_map(db, app, {k: t for k, t in targets_by_id.items() if k in selected})
     counts = {k: v.get("compared", 0) for k, v in await db.execute(sa.select(events.c.target, events.c.details).where(events.c.app_id == app, events.c.operation == "submit", events.c.target.in_([r["id"] for r in rows])))}
-    active = {(b["agent_id"], b["draft_id"]): b for b in (await db.execute(sa.select(bindings).where(bindings.c.app_id == app))).mappings()}
+    active = {(b["agent_id"], b["draft_id"]): b for b in (await db.execute(sa.select(bindings).where(bindings.c.app_id == app, bindings.c.agent_id.in_(selected), bindings.c.draft_id.in_([x["draft_id"] for x in rows])))).mappings()}
     for item in rows:
         binding = active.get((item["agent_id"], item["draft_id"]))
         target = targets_by_id.get(item["agent_id"])

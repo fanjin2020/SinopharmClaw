@@ -7,6 +7,8 @@ import {
   useState,
 } from "react";
 
+import { useCommittedRef } from "@/core/use-committed-value";
+
 import { computeNextSubtask, subtaskNotification } from "./subtask-update";
 import type { Subtask } from "./types";
 
@@ -29,10 +31,9 @@ export const SubtaskContext = createContext<SubtaskContextValue>({
 
 export function SubtasksProvider({ children }: { children: React.ReactNode }) {
   const [tasks, setTasks] = useState<Record<string, Subtask>>({});
-  const tasksRef = useRef(tasks);
+  const tasksRef = useCommittedRef(tasks);
   // 将每个变形物的参考文献都用Aync调回读取回填
   // `.then` 从未看到过一幅被扭曲的地图。
-  tasksRef.current = tasks;
   return (
     <SubtaskContext.Provider value={{ tasks, tasksRef, setTasks }}>
       {children}

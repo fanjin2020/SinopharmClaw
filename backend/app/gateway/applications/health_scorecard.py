@@ -159,7 +159,7 @@ async def _metric_scope(db, uid, row, name, period, scope):
         return False
 
 
-async def authorization_status(db, aid, published, now):
+async def authorization_status(db, aid, published, now, after=""):
     r = role_resources.c
     query = sa.select(r.role_id, r.source_id, r.table_key).join(role_apps, role_apps.c.role_id == r.role_id).where(role_apps.c.app_id == aid)
     tables = {}
@@ -198,11 +198,15 @@ async def authorization_status(db, aid, published, now):
             item["status"] = "no_valid_assignment"
             pending[(sid, name)] = (item, period, related_roles)
 
-    if pending:
-        await _inspect_assignments(db, aid, pending)
+    coverage = await _inspect_assignments(db, aid, pending, after) if pending else dict(checked=0, next_cursor=None, total=0)
+    if after:
+        for item, _, _ in pending.values():
+            if not item["safe_scope"] and item["status"] != "stale_catalog":
+                item["status"] = "incomplete_review"
     size = len(items)
     return {
         **rate(sum(item["safe_scope"] for item in items), size, no_data="no_published_metrics", status="incomplete_review" if any(item["status"] == "incomplete_review" for item in items) else None),
+        "coverage": coverage,
         "role_permission": rate(sum(item["permitted"] for item in items), size, no_data="no_published_metrics"),
         "role_assignment": rate(sum(item["assigned"] for item in items), size, no_data="no_published_metrics"),
         "valid_assignment": rate(sum(item["valid_assignment"] for item in items), size, no_data="no_published_metrics"),
@@ -221,19 +225,22 @@ def _path_tables(row, metric):
     return [metric.table, *(edge["right"] for edge in edges)]
 
 
-async def _inspect_assignments(db, aid, pending):
+async def _inspect_assignments(db, aid, pending, after=""):
     assignments = user_business_roles.c
+    relevant = set().union(*(roles for _, _, roles in pending.values()))
     query = (
         sa.select(assignments.user_id)
         .join(role_apps, role_apps.c.role_id == assignments.role_id)
         .join(UserRow, UserRow.id == assignments.user_id)
-        .where(role_apps.c.app_id == aid, UserRow.disabled.is_(False))
+        .where(role_apps.c.app_id == aid, UserRow.disabled.is_(False), assignments.role_id.in_(relevant))
         .distinct()
-        .order_by(assignments.user_id)
-        .limit(ASSIGNMENT_LIMIT + 1)
     )
-    candidates = list(await db.scalars(query))
+    total = await db.scalar(sa.select(sa.func.count()).select_from(query.subquery()))
+    # 按账号游标继续。相同角色仍可能对应不同部门和有效期，绝不跨账号借用授权结果。
+    candidates = list(await db.scalars(query.where(assignments.user_id > after).order_by(assignments.user_id).limit(ASSIGNMENT_LIMIT + 1)))
+    checked = 0
     for uid in candidates[:ASSIGNMENT_LIMIT]:
+        checked += 1
         policy = await runtime._policy(db, uid, aid)
         if not policy:
             continue
@@ -243,6 +250,8 @@ async def _inspect_assignments(db, aid, pending):
             if item["safe_scope"] or not roles.intersection(related_roles):
                 continue
             item["valid_assignment"] = True
+            if sid not in configured:
+                continue
             row = configured[sid]
             if not catalog.fresh_enough(row):
                 item["status"] = "stale_catalog"
@@ -259,6 +268,7 @@ async def _inspect_assignments(db, aid, pending):
         for item, _, _ in pending.values():
             if not item["safe_scope"] and item["status"] != "stale_catalog":
                 item["status"] = "incomplete_review"
+    return dict(checked=checked, total=total, next_cursor=candidates[checked - 1] if checked and len(candidates) > checked and not all(item["safe_scope"] for item, _, _ in pending.values()) else None)
 
 
 async def quality_status(db, aid, has_published):
@@ -312,7 +322,7 @@ async def answer_status(db, aid, now):
     }
 
 
-async def summarize(aid, *, now=None):
+async def summarize(aid, *, now=None, after=""):
     now = now or datetime.now(UTC)
     async with database.require_session_factory()() as db:
         app = (await db.execute(sa.select(applications.c.enabled).where(applications.c.id == aid))).first()
@@ -326,7 +336,7 @@ async def summarize(aid, *, now=None):
             enabled=bool(app.enabled),
             connections=await connection_status(db, aid, sources, now),
             fields=await field_status(db, published),
-            authorization=await authorization_status(db, aid, published, now),
+            authorization=await authorization_status(db, aid, published, now, after),
             quality=await quality_status(db, aid, published),
             answers=await answer_status(db, aid, now),
         )

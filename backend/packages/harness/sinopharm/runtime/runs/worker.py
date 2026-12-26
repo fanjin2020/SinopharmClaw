@@ -31,7 +31,10 @@ from contextvars import Context
 from dataclasses import dataclass, field
 from datetime import datetime
 from functools import lru_cache
-from typing import Any, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
+
+if TYPE_CHECKING:
+    from langchain_core.runnables import RunnableConfig
 
 from langgraph.errors import GraphRecursionError
 from langgraph.types import Command, Overwrite
@@ -713,6 +716,141 @@ async def _drain_run_finalization(task: asyncio.Task[None], *, on_host_cancel: C
         raise deferred
 
 
+class _StepOutcome:
+    # 多次续跑共享首个根图回退信息，取消或流关闭异常都不能丢失它。
+    fallback: str | None = None
+
+
+async def _stream_run_step(
+    input_payload: Any,
+    stream_config: RunnableConfig,
+    *,
+    outcome: _StepOutcome,
+    requested_modes,
+    thread_id,
+    lg_modes,
+    stream_subgraphs,
+    agent,
+    record,
+    run_id,
+    pre_existing_message_ids,
+    seq_stamper,
+    bridge,
+    partial_assistant_response,
+    subagent_events,
+) -> None:
+    """转发一次运行或续跑的流，保持文件消息合并和子图事件隔离。"""
+    file_tool_chunk_batcher = _LargeFileToolChunkBatcher() if "messages-tuple" in requested_modes else None
+    try:
+        async with _checkpoint_thread_lock(thread_id):
+            if len(lg_modes) == 1 and not stream_subgraphs:
+                # 单模式且不含子图时，直接处理原始消息块。
+                single_mode = lg_modes[0]
+                stream = agent.astream(input_payload, config=stream_config, stream_mode=single_mode)
+                broke_on_abort = False
+                try:
+                    async for chunk in stream:
+                        if record.abort_event.is_set():
+                            broke_on_abort = True
+                            logger.info("Run %s abort requested — stopping", run_id)
+                            break
+                        if single_mode != "custom":
+                            # 自定义事件可能携带子任务数据，按下方规则处理。
+                            outcome.fallback = outcome.fallback or _extract_llm_error_fallback_message(chunk, pre_existing_message_ids)
+                        sse_event = _lg_mode_to_sse_event(single_mode)
+                        single_payload = serialize(chunk, mode=single_mode)
+                        if single_mode == "values" and seq_stamper is not None:
+                            single_payload = await seq_stamper.stamp(single_payload)
+                        await bridge.publish(run_id, sse_event, single_payload)
+                        if single_mode == "messages" and partial_assistant_response is not None:
+                            partial_assistant_response.observe(chunk)
+                        if single_mode == "custom":
+                            await subagent_events.add(chunk)
+                finally:
+                    close_error = sys.exception()
+                    try:
+                        await close_agent_stream(stream)
+                    except asyncio.CancelledError as exc:
+                        _log_cancelled_stream_close_failure(
+                            exc,
+                            run_id=run_id,
+                            abort_requested=broke_on_abort or record.abort_event.is_set(),
+                        )
+                        raise
+                    except Exception:
+                        abort_requested = broke_on_abort or record.abort_event.is_set()
+                        if close_error is None and not abort_requested:
+                            raise
+                        if abort_requested:
+                            logger.warning("Could not close aborted agent stream for run %s", run_id, exc_info=True)
+                        else:
+                            logger.debug("Could not close agent stream for run %s", run_id, exc_info=True)
+                return
+            # 多模式或包含子图时，先解析命名空间和流类型。
+            stream = agent.astream(
+                input_payload,
+                config=stream_config,
+                stream_mode=lg_modes,
+                subgraphs=stream_subgraphs,
+            )
+            broke_on_abort = False
+            try:
+                async for item in stream:
+                    if record.abort_event.is_set():
+                        broke_on_abort = True
+                        logger.info("Run %s abort requested — stopping", run_id)
+                        break
+
+                    mode, chunk, namespace = _unpack_stream_item(item, lg_modes, stream_subgraphs)
+                    if mode is None:
+                        continue
+
+                    if not namespace and mode != "custom":
+                        # 只有根图模型的错误影响本轮状态，子任务单独报告失败。
+                        outcome.fallback = outcome.fallback or _extract_llm_error_fallback_message(chunk, pre_existing_message_ids)
+                    await _publish_stream_item(
+                        bridge=bridge,
+                        run_id=run_id,
+                        mode=mode,
+                        chunk=chunk,
+                        namespace=namespace,
+                        file_tool_chunk_batcher=file_tool_chunk_batcher,
+                        subagent_events=subagent_events,
+                        seq_stamper=seq_stamper,
+                    )
+                    if not namespace and mode == "messages" and partial_assistant_response is not None:
+                        partial_assistant_response.observe(chunk)
+            finally:
+                close_error = sys.exception()
+                try:
+                    await close_agent_stream(stream)
+                except asyncio.CancelledError as exc:
+                    _log_cancelled_stream_close_failure(
+                        exc,
+                        run_id=run_id,
+                        abort_requested=broke_on_abort or record.abort_event.is_set(),
+                    )
+                    raise
+                except Exception:
+                    abort_requested = broke_on_abort or record.abort_event.is_set()
+                    if close_error is None and not abort_requested:
+                        raise
+                    if abort_requested:
+                        logger.warning("Could not close aborted agent stream for run %s", run_id, exc_info=True)
+                    else:
+                        logger.debug("Could not close agent stream for run %s", run_id, exc_info=True)
+    finally:
+        stream_error = sys.exception()
+        if file_tool_chunk_batcher is not None:
+            try:
+                for publish_chunk in file_tool_chunk_batcher.finish():
+                    await bridge.publish(run_id, "messages", serialize(publish_chunk, mode="messages"))
+            except Exception:
+                if stream_error is None:
+                    raise
+                logger.debug("Could not flush pending file-tool chunks for run %s", run_id, exc_info=True)
+
+
 async def run_agent(
     bridge: StreamBridge,
     run_manager: RunManager,
@@ -768,7 +906,7 @@ async def run_agent(
     # 滚点，并将其作为“the 会话没有预跑检查点
     # " 将删除一个活字会话's 检查点取消回滚
     snapshot_capture_failed = True
-    llm_error_fallback_message: str | None = None
+    outcome = _StepOutcome()
     checkpoint_rollback_completed = False
     # 信件 ID 检查 * 之前， * 此运行开始。 流循环使用此
     # 设置来掩盖 ``deerflow_error_fallback``
@@ -1270,120 +1408,6 @@ async def run_agent(
         # 呼叫:目标继续再入溪流，否则将丢弃已解决的下游。
         seq_stamper = _build_seq_stamper(event_store, thread_id, journal) if "values" in requested_modes else None
 
-        async def _stream_once(input_payload: Any, stream_config: RunnableConfig) -> None:
-            nonlocal llm_error_fallback_message
-            file_tool_chunk_batcher = _LargeFileToolChunkBatcher() if "messages-tuple" in requested_modes else None
-            try:
-                async with _checkpoint_thread_lock(thread_id):
-                    if len(lg_modes) == 1 and not stream_subgraphs:
-                        # 单一模式， 无子图: 流出生块
-                        single_mode = lg_modes[0]
-                        stream = agent.astream(input_payload, config=stream_config, stream_mode=single_mode)
-                        broke_on_abort = False
-                        try:
-                            async for chunk in stream:
-                                if record.abort_event.is_set():
-                                    broke_on_abort = True
-                                    logger.info("Run %s abort requested — stopping", run_id)
-                                    break
-                                if single_mode != "custom":
-                                    # 自定义帧包含任务QQ事件，其请求数据可以持
-                                    # 有授权子智能体的信息。参见下方多模式分支。
-                                    llm_error_fallback_message = llm_error_fallback_message or _extract_llm_error_fallback_message(chunk, pre_existing_message_ids)
-                                sse_event = _lg_mode_to_sse_event(single_mode)
-                                single_payload = serialize(chunk, mode=single_mode)
-                                if single_mode == "values" and seq_stamper is not None:
-                                    single_payload = await seq_stamper.stamp(single_payload)
-                                await bridge.publish(run_id, sse_event, single_payload)
-                                if single_mode == "messages" and partial_assistant_response is not None:
-                                    partial_assistant_response.observe(chunk)
-                                if single_mode == "custom":
-                                    await subagent_events.add(chunk)
-                        finally:
-                            close_error = sys.exception()
-                            try:
-                                await close_agent_stream(stream)
-                            except asyncio.CancelledError as exc:
-                                _log_cancelled_stream_close_failure(
-                                    exc,
-                                    run_id=run_id,
-                                    abort_requested=broke_on_abort or record.abort_event.is_set(),
-                                )
-                                raise
-                            except Exception:
-                                abort_requested = broke_on_abort or record.abort_event.is_set()
-                                if close_error is None and not abort_requested:
-                                    raise
-                                if abort_requested:
-                                    logger.warning("Could not close aborted agent stream for run %s", run_id, exc_info=True)
-                                else:
-                                    logger.debug("Could not close agent stream for run %s", run_id, exc_info=True)
-                        return
-                    # 多种模式或子图:流出拖曳
-                    stream = agent.astream(
-                        input_payload,
-                        config=stream_config,
-                        stream_mode=lg_modes,
-                        subgraphs=stream_subgraphs,
-                    )
-                    broke_on_abort = False
-                    try:
-                        async for item in stream:
-                            if record.abort_event.is_set():
-                                broke_on_abort = True
-                                logger.info("Run %s abort requested — stopping", run_id)
-                                break
-
-                            mode, chunk, namespace = _unpack_stream_item(item, lg_modes, stream_subgraphs)
-                            if mode is None:
-                                continue
-
-                            if not namespace and mode != "custom":
-                                # 只有根图框可以决定母运行的错误回退:一个被授权子智能体的被标记回退是执行者来映射 task_failed,而不是这个运行', 这包括了子任务消息 task_running
-                                # 自定义事件所携带的，这也是根子框架。
-                                llm_error_fallback_message = llm_error_fallback_message or _extract_llm_error_fallback_message(chunk, pre_existing_message_ids)
-                            await _publish_stream_item(
-                                bridge=bridge,
-                                run_id=run_id,
-                                mode=mode,
-                                chunk=chunk,
-                                namespace=namespace,
-                                file_tool_chunk_batcher=file_tool_chunk_batcher,
-                                subagent_events=subagent_events,
-                                seq_stamper=seq_stamper,
-                            )
-                            if not namespace and mode == "messages" and partial_assistant_response is not None:
-                                partial_assistant_response.observe(chunk)
-                    finally:
-                        close_error = sys.exception()
-                        try:
-                            await close_agent_stream(stream)
-                        except asyncio.CancelledError as exc:
-                            _log_cancelled_stream_close_failure(
-                                exc,
-                                run_id=run_id,
-                                abort_requested=broke_on_abort or record.abort_event.is_set(),
-                            )
-                            raise
-                        except Exception:
-                            abort_requested = broke_on_abort or record.abort_event.is_set()
-                            if close_error is None and not abort_requested:
-                                raise
-                            if abort_requested:
-                                logger.warning("Could not close aborted agent stream for run %s", run_id, exc_info=True)
-                            else:
-                                logger.debug("Could not close agent stream for run %s", run_id, exc_info=True)
-            finally:
-                stream_error = sys.exception()
-                if file_tool_chunk_batcher is not None:
-                    try:
-                        for publish_chunk in file_tool_chunk_batcher.finish():
-                            await bridge.publish(run_id, "messages", serialize(publish_chunk, mode="messages"))
-                    except Exception:
-                        if stream_error is None:
-                            raise
-                        logger.debug("Could not flush pending file-tool chunks for run %s", run_id, exc_info=True)
-
         # 7. 流出请求的转弯，然后可选择继续隐藏入球转弯。
         # 清除任何 stale stop_reason 在第一个(用户可见) 转弯前。
         # 继续转弯保留了用户转弯时的出站原因:在用户转弯
@@ -1408,8 +1432,24 @@ async def run_agent(
         timeout_seconds = ctx.browser_preferences.run_timeout_seconds if ctx.browser_preferences is not None else None
         async with _run_time_budget(timeout_seconds):
             evidence_execution_started = True
-            await _stream_once(graph_input, initial_runnable_config)
-            while not record.abort_event.is_set() and not llm_error_fallback_message and (journal is None or not journal.had_llm_error_fallback):
+            await _stream_run_step(
+                graph_input,
+                initial_runnable_config,
+                outcome=outcome,
+                requested_modes=requested_modes,
+                thread_id=thread_id,
+                lg_modes=lg_modes,
+                stream_subgraphs=stream_subgraphs,
+                agent=agent,
+                record=record,
+                run_id=run_id,
+                pre_existing_message_ids=pre_existing_message_ids,
+                seq_stamper=seq_stamper,
+                bridge=bridge,
+                partial_assistant_response=partial_assistant_response,
+                subagent_events=subagent_events,
+            )
+            while not record.abort_event.is_set() and not outcome.fallback and (journal is None or not journal.had_llm_error_fallback):
                 continuation_input = await _prepare_goal_continuation_input(
                     bridge=bridge,
                     accessor=accessor,
@@ -1435,7 +1475,23 @@ async def run_agent(
                     break
                 if continuation_input is None or record.abort_event.is_set():
                     break
-                await _stream_once(continuation_input, _continuation_runnable_config())
+                await _stream_run_step(
+                    continuation_input,
+                    _continuation_runnable_config(),
+                    outcome=outcome,
+                    requested_modes=requested_modes,
+                    thread_id=thread_id,
+                    lg_modes=lg_modes,
+                    stream_subgraphs=stream_subgraphs,
+                    agent=agent,
+                    record=record,
+                    run_id=run_id,
+                    pre_existing_message_ids=pre_existing_message_ids,
+                    seq_stamper=seq_stamper,
+                    bridge=bridge,
+                    partial_assistant_response=partial_assistant_response,
+                    subagent_events=subagent_events,
+                )
 
         record.goal_verdict = final_goal_verdict
 
@@ -1443,8 +1499,8 @@ async def run_agent(
         await _ensure_stream_producer_lease()
         if record.abort_event.is_set():
             await _finish_cancellation(record.abort_action)
-        elif llm_error_fallback_message or (journal is not None and journal.had_llm_error_fallback):
-            error_msg = llm_error_fallback_message
+        elif outcome.fallback or (journal is not None and journal.had_llm_error_fallback):
+            error_msg = outcome.fallback
             if error_msg is None and journal is not None:
                 error_msg = journal.llm_error_fallback_message
             error_msg = error_msg or "LLM provider failed after retries"

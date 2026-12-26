@@ -153,9 +153,16 @@ async def model_calls(run_id: str, repo: SQLiteUserRepository = Depends(get_user
 
 
 @router.get("/billing", dependencies=system)
-async def monthly(month: str = Query(pattern=billing.MONTH), repo: SQLiteUserRepository = Depends(get_user_repository)):
+async def monthly(
+    month: str = Query(pattern=billing.MONTH),
+    page: int = Query(1, ge=1),
+    review_page: int = Query(1, ge=1),
+    state: Literal["all", "pending", "assigned"] = "all",
+    search: str = Query("", max_length=80),
+    repo: SQLiteUserRepository = Depends(get_user_repository),
+):
     async with repo.session_factory() as db:
-        return await billing.statement(db, month)
+        return await billing.statement(db, month, page, review_page, state, search)
 
 
 @router.post("/billing/prices", dependencies=system)
@@ -163,19 +170,34 @@ async def set_price(body: billing.Tariff, repo: SQLiteUserRepository = Depends(g
     try:
         async with repo.session_factory.begin() as db:
             await repo._serialize_account_role_mutation(db)
-            if await db.scalar(sa.select(statements.c.month).where(statements.c.month >= body.month).limit(1)):
-                raise HTTPException(409, "不能更改已关账月份或之前的费率")
-            await db.execute(prices.insert().values(**body.model_dump()))
-            await audit(db, "登记费率", body.model, rate=body.model_dump(mode="json"))
+            if await db.scalar(sa.select(statements.c.month).where(statements.c.month == body.month)):
+                raise HTTPException(409, "不能更改已关账月份的费率")
+            values = body.model_dump(exclude={"reference", "replaces"})
+            previous = None
+            if body.replaces:
+                from uuid import uuid4
+
+                match = sa.and_(prices.c.model == body.model, prices.c.month == body.month, prices.c.id == body.replaces)
+                previous = (await db.execute(sa.select(prices).where(match))).mappings().first()
+                if not previous or len(body.reference) < 3:
+                    raise HTTPException(409, "请核对原费率版本并填写更正凭证。")
+                # 已封存账期使用随账单保存的费率，新版本只影响未封存月份。
+                if (await db.execute(prices.update().where(match).values(**values, id=str(uuid4())))).rowcount != 1:
+                    raise HTTPException(409, "费率已变化，请重新核对。")
+            else:
+                await db.execute(prices.insert().values(**values))
+            await audit(db, "更正费率" if previous else "登记费率", body.model, previous={k: str(v) for k, v in previous.items()} if previous else None, rate=body.model_dump(mode="json"))
     except IntegrityError:
         raise HTTPException(409, "该模型当月已登记费率，请勿重复录入") from None
     return {"success": True}
 
 
 @router.post("/billing/review", dependencies=system)
-async def review_charge(body: billing.Review, repo: SQLiteUserRepository = Depends(get_user_repository)):
+async def review_charge(body: billing.Review | billing.Adjustment, repo: SQLiteUserRepository = Depends(get_user_repository)):
     async with repo.session_factory.begin() as db:
         await repo._serialize_account_role_mutation(db)
+        if isinstance(body, billing.Adjustment):
+            return await billing.adjust(db, body, operator.get())
         return await billing.review(db, body, operator.get())
 
 
@@ -189,7 +211,7 @@ async def settle(month: str = Query(pattern=billing.MONTH), repo: SQLiteUserRepo
 
 
 @router.get("/channel-deliveries", dependencies=system)
-async def deliveries():
+async def deliveries(page: Annotated[int, Query(ge=1)] = 1, state: Literal["all", "pending", "isolated"] = "all", search: Annotated[str, Query(max_length=128)] = ""):
     from app.channels.service import get_channel_service
 
     service = get_channel_service()
@@ -199,7 +221,8 @@ async def deliveries():
         return result
     try:
         await service.webhook_inbox.check_storage()
-        return dict(result, writable=True, **await service.webhook_inbox.overview())
+        params = dict(page=page, state=state, search=search) if page != 1 or state != "all" or search else {}
+        return dict(result, writable=True, **await service.webhook_inbox.overview(**params))
     except sa.exc.SQLAlchemyError:
         return result
 

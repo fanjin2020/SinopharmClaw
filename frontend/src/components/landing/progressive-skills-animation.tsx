@@ -66,7 +66,6 @@ export default function ProgressiveSkillsAnimation() {
   const [searchIndex, setSearchIndex] = useState(0);
   const [buildIndex, setBuildIndex] = useState(0);
   const [, setChatMessages] = useState<React.ReactNode[]>([]);
-  const [, setShowWorkspace] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [hasPlayed, setHasPlayed] = useState(false);
   const [hasAutoPlayed, setHasAutoPlayed] = useState(false);
@@ -121,7 +120,6 @@ export default function ProgressiveSkillsAnimation() {
         setChatMessages([]);
         setSearchIndex(0);
         setBuildIndex(0);
-        setShowWorkspace(false);
         setIsPlaying(false);
       }, totalDelay + FINAL_DISPLAY_DURATION),
     );
@@ -141,7 +139,6 @@ export default function ProgressiveSkillsAnimation() {
     setChatMessages([]);
     setSearchIndex(0);
     setBuildIndex(0);
-    setShowWorkspace(false);
   };
 
   const handleTogglePlayPause = () => {
@@ -176,7 +173,6 @@ export default function ProgressiveSkillsAnimation() {
               setChatMessages([]);
               setSearchIndex(0);
               setBuildIndex(0);
-              setShowWorkspace(false);
             }, 300);
           }
         });
@@ -213,9 +209,6 @@ export default function ProgressiveSkillsAnimation() {
         setBuildIndex((i) => i + 1);
       }, 600);
       return () => clearTimeout(timer);
-    }
-    if (phase === "building") {
-      setShowWorkspace(true);
     }
   }, [phase, buildIndex]);
 

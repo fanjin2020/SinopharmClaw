@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 
 import { usePromptInputController } from "@/components/ai-elements/prompt-input";
 import { useI18n } from "@/core/i18n/hooks";
+import { useCommittedRef } from "@/core/use-committed-value";
 
 /**
  * Hook)根据 URL 参数确定聊天是否处于特定模式，并据此设定初始的即时输入值。
@@ -19,8 +20,7 @@ export function useSpecificChatMode() {
     return t.inputBox.createSkillPrompt;
   }, [threadIdFromPath, searchParams, t.inputBox.createSkillPrompt]);
   const lastInitialValueRef = useRef<string | undefined>(undefined);
-  const setInputRef = useRef(promptInputController.textInput.setInput);
-  setInputRef.current = promptInputController.textInput.setInput;
+  const setInputRef = useCommittedRef(promptInputController.textInput.setInput);
   useEffect(() => {
     if (
       inputInitialValue &&
@@ -37,5 +37,5 @@ export function useSpecificChatMode() {
         }
       }, 100);
     }
-  }, [inputInitialValue]);
+  }, [inputInitialValue, setInputRef]);
 }

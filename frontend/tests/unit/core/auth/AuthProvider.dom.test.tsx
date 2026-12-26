@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, rs } from "@rstest/core";
 import { act, cleanup, render, renderHook } from "@testing-library/react";
+import { useLayoutEffect } from "react";
 import type React from "react";
 
 import {
@@ -28,7 +29,10 @@ const initialUser: User = {
 let ctx: ReturnType<typeof useAuth> | null = null;
 
 function Probe() {
-  ctx = useAuth();
+  const session = useAuth();
+  useLayoutEffect(() => {
+    ctx = session;
+  });
   return null;
 }
 

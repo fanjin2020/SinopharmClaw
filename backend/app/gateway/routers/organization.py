@@ -232,9 +232,11 @@ class EmployeeDepartment(BaseModel):
 
 
 @router.get("/employee-departments")
-async def employee_departments(repository: Catalog) -> list[EmployeeDepartment]:
+async def employee_departments(
+    repository: Catalog, q: Annotated[str, Query(max_length=128)] = "", parent_id: UUID | None = None, roots: bool = False, offset: Annotated[int, Query(ge=0)] = 0, limit: Annotated[int | None, Query(ge=1, le=500)] = None
+) -> list[EmployeeDepartment]:
     """提供部门树和所属公司，停用节点只供定位历史档案。"""
-    return [EmployeeDepartment.model_validate(row) for row in await repository.employee_departments()]
+    return [EmployeeDepartment.model_validate(row) for row in await repository.employee_departments(q=q.strip(), parent_id=str(parent_id) if parent_id else "" if roots else None, offset=offset, limit=limit)]
 
 
 @router.get("/employees")

@@ -54,6 +54,7 @@ type Scorecard = {
     truncated: boolean;
   };
   authorization: Rate & {
+    coverage?: { checked: number; total: number; next_cursor: string | null };
     role_permission: Rate;
     role_assignment: Rate;
     valid_assignment: Rate;
@@ -435,13 +436,16 @@ function HealthView({
 }) {
   const [snapshot, setSnapshot] = useState<Scorecard>();
   const [error, setError] = useState("");
+  const [after, setAfter] = useState("");
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const stop = new AbortController();
     void directoryApi<Scorecard>(
-      `applications/${encodeURIComponent(aid)}/health`,
+      after
+        ? `applications/${encodeURIComponent(aid)}/health?after=${encodeURIComponent(after)}`
+        : `applications/${encodeURIComponent(aid)}/health`,
       "GET",
       undefined,
       stop.signal,
@@ -457,7 +461,7 @@ function HealthView({
         if (!stop.signal.aborted) setLoading(false);
       });
     return () => stop.abort();
-  }, [aid, refresh]);
+  }, [aid, refresh, after]);
 
   return (
     <section className="space-y-3 text-sm" aria-label="应用资产健康度">
@@ -470,12 +474,36 @@ function HealthView({
           onClick={() => {
             setLoading(true);
             setError("");
+            setAfter("");
             setRefresh((value) => value + 1);
           }}
         >
           刷新
         </Button>
       </div>
+      {snapshot?.authorization.coverage && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          本批核查 {snapshot.authorization.coverage.checked} 个账号，候选共{" "}
+          {snapshot.authorization.coverage.total} 个。
+          {after
+            ? "当前仅显示续查批次，刷新回到首批。"
+            : "已找到合规授权的指标会停止继续查找。"}
+          {snapshot.authorization.coverage.next_cursor && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={loading}
+              onClick={() => {
+                setError("");
+                setLoading(true);
+                setAfter(snapshot.authorization.coverage?.next_cursor ?? "");
+              }}
+            >
+              继续核查下一批
+            </Button>
+          )}
+        </div>
+      )}
       {loading && (
         <p className="text-muted-foreground text-xs" role="status">
           正在读取治理记录…

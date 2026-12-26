@@ -3,11 +3,19 @@
 import type { AIMessage, Message, Run } from "@langchain/langgraph-sdk";
 import { useStream } from "@langchain/langgraph-sdk/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useLayoutEffect,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { toast } from "sonner";
 
 import type { PromptInputMessage } from "@/components/ai-elements/prompt-input";
 import { gatewayFetch } from "@/core/api/gateway-request";
+import { useCommittedRef } from "@/core/use-committed-value";
 
 import { getAPIClient } from "../api";
 import { useI18n } from "../i18n/hooks";
@@ -211,8 +219,7 @@ export function useThreadStream({
 }: ThreadStreamOptions) {
   const { t, locale } = useI18n();
   const currentViewThreadId = displayThreadId ?? threadId ?? null;
-  const currentViewThreadIdRef = useRef(currentViewThreadId);
-  currentViewThreadIdRef.current = currentViewThreadId;
+  const currentViewThreadIdRef = useCommittedRef(currentViewThreadId);
   // 在服务器流响应前显示的优化消息。
   const [optimisticMessages, setOptimisticMessages] = useState<Message[]>([]);
   const [optimisticThreadId, setOptimisticThreadId] = useState<string | null>(
@@ -290,36 +297,39 @@ export function useThreadStream({
     threadIdRef.current = normalizedThreadId;
   }, [threadId]);
 
-  const handleStreamStart = useCallback((_threadId: string, _runId: string) => {
-    threadIdRef.current = _threadId;
-    setOptimisticThreadId((currentOptimisticThreadId) => {
-      const currentView = currentViewThreadIdRef.current;
-      if (
-        currentOptimisticThreadId &&
-        (currentOptimisticThreadId === currentView ||
-          currentOptimisticThreadId === _threadId)
-      ) {
-        return _threadId;
+  const handleStreamStart = useCallback(
+    (_threadId: string, _runId: string) => {
+      threadIdRef.current = _threadId;
+      setOptimisticThreadId((currentOptimisticThreadId) => {
+        const currentView = currentViewThreadIdRef.current;
+        if (
+          currentOptimisticThreadId &&
+          (currentOptimisticThreadId === currentView ||
+            currentOptimisticThreadId === _threadId)
+        ) {
+          return _threadId;
+        }
+        return currentOptimisticThreadId;
+      });
+      setLiveMessagesThreadId((currentLiveMessagesThreadId) => {
+        const currentView = currentViewThreadIdRef.current;
+        if (
+          currentLiveMessagesThreadId &&
+          (currentLiveMessagesThreadId === currentView ||
+            currentLiveMessagesThreadId === _threadId)
+        ) {
+          return _threadId;
+        }
+        return currentLiveMessagesThreadId;
+      });
+      if (!startedRef.current) {
+        listeners.current.onStart?.(_threadId, _runId);
+        startedRef.current = true;
       }
-      return currentOptimisticThreadId;
-    });
-    setLiveMessagesThreadId((currentLiveMessagesThreadId) => {
-      const currentView = currentViewThreadIdRef.current;
-      if (
-        currentLiveMessagesThreadId &&
-        (currentLiveMessagesThreadId === currentView ||
-          currentLiveMessagesThreadId === _threadId)
-      ) {
-        return _threadId;
-      }
-      return currentLiveMessagesThreadId;
-    });
-    if (!startedRef.current) {
-      listeners.current.onStart?.(_threadId, _runId);
-      startedRef.current = true;
-    }
-    setOnStreamThreadId(_threadId);
-  }, []);
+      setOnStreamThreadId(_threadId);
+    },
+    [currentViewThreadIdRef],
+  );
 
   const queryClient = useQueryClient();
   const { tasksRef, setTasks } = useSubtaskContext();
@@ -462,13 +472,13 @@ export function useThreadStream({
           // HumanMessage(名="摘要")出自"旧有的总结"路径。 New 会
           // 话保留摘要 ThreadState.summary_text 换成是
           if (m.name === "summary" && m.type === "human") {
-            summarizedRef.current?.add(m.id ?? "");
+            summarizedRef.current.add(m.id ?? "");
           }
         }
         const transientMessages = computeSummarizationTransientMessages(
           messagesRef.current,
           _messages,
-          summarizedRef.current ?? new Set<string>(),
+          summarizedRef.current,
           renderedMessageSnapshotRef.current.threadId === threadIdRef.current
             ? renderedMessageSnapshotRef.current.messages
             : EMPTY_MESSAGES,
@@ -627,9 +637,8 @@ export function useThreadStream({
       return;
     }
 
-    // 匹配指针是指 SDK 的本地同塔布重接拥有此运行。 不要
-    // 创建秒 SSE 消费者。 如果重接失败，
-    // scheduleActiveRunRejoinRetry 释放指针。
+    // SDK 已经在当前标签页恢复同一条流，不能再开第二条连接。
+    // 若恢复失败，重试逻辑会先清除占用标记。
     if (readReconnectRun(resolvedThreadId) === resolvedRunId) {
       return;
     }
@@ -747,18 +756,14 @@ export function useThreadStream({
     messages: EMPTY_MESSAGES,
     order: EMPTY_MESSAGE_IDENTITIES,
   });
-  const summarizedRef = useRef<Set<string>>(null);
-  // 追踪人类信息数在发送前，防止在服务器
-  // 的人类信息到来前清除乐观信息 e.g.
-  // 当"消息-tuple"事件的信息到
-  // 来前 AI,"价值"事件输入人类信息。
+  const summarizedRef = useRef(new Set<string>());
+  // 服务端确认用户消息后才能撤下本地占位，不能仅凭首条模型增量判断。
   const prevHumanMsgCountRef = useRef(humanMessageCount);
+  useLayoutEffect(() => {
+    latestMessageCountsRef.current = { humanMessageCount };
+  }, [humanMessageCount]);
 
-  latestMessageCountsRef.current = { humanMessageCount };
-  summarizedRef.current ??= new Set<string>();
-
-  // 重置线程本地待处理 UI,在线程之间切换时会说明，
-  // 因此乐观的信息和飞行中卫不会在聊天视图中泄露出。
+  // 切换会话时同步清空临时消息、去重记录和提交状态。
   useEffect(() => {
     startedRef.current = false;
     sendInFlightRef.current = false;
@@ -780,15 +785,12 @@ export function useThreadStream({
       latestMessageCountsRef.current.humanMessageCount;
   }, [threadId]);
 
-  // 确认新会话只指定了它的 SDK id;
-  // 显示的谈话及其提交的人类主播没有改变。
+  // 新会话拿到正式编号时保留当前轮次，仅在切换视图时清空本地锚点。
   useEffect(() => {
     localTurnAnchorRef.current = null;
   }, [currentViewThreadId]);
 
-  // 单个发布条目一旦犬科历史证实了它们的
-  // 稳定身份。 在本页周期内保留未经证
-  // 实的条目， 以隐藏暂时的持久性缺口。
+  // 持久化历史确认后移除对应的临时消息，避免短暂的写入延迟造成内容闪烁。
   useEffect(() => {
     transientHistoryBridgeRef.current = pruneConfirmedTransientMessages(
       transientHistoryBridgeRef.current,
@@ -1318,11 +1320,12 @@ export function useThreadStream({
     [submitPreparedReplay],
   );
 
-  // 将最新消息会话缓存到一个回放中，以比较来往消息的去向，并允许在
-  // onUpdateEvent 中访问完整消息列表而不会引起回放。
-  if (persistedMessages.length >= messagesRef.current.length) {
-    messagesRef.current = persistedMessages;
-  }
+  // 只缓存已经提交的界面。历史回填不完整时，事件处理器仍可读取上次完整的消息列表。
+  useLayoutEffect(() => {
+    if (persistedMessages.length >= messagesRef.current.length) {
+      messagesRef.current = persistedMessages;
+    }
+  }, [persistedMessages]);
 
   const rawVisibleOptimisticMessages = getVisibleOptimisticMessages(
     optimisticThreadId === currentViewThreadId ? optimisticMessages : [],
@@ -1347,9 +1350,7 @@ export function useThreadStream({
       ? renderedMessageSnapshotRef.current.order
       : EMPTY_MESSAGE_IDENTITIES;
 
-  // 执行此渲染后 React 提交扩展的
-  // 不提交命令骨架。 上方值保持此渲染正确
-  // 锁定， 且在渲染过程中不会变换参考。
+  // 提交后更新临时消息顺序，避免被中断的渲染改写下一轮的顺序。
   useEffect(() => {
     if (
       transientHistoryBridgeRef.current.length > 0 &&

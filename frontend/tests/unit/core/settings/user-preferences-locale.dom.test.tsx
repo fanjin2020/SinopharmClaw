@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, rs } from "@rstest/core";
 import { act, cleanup, render, waitFor } from "@testing-library/react";
+import { useLayoutEffect } from "react";
 
 import type { Locale } from "@/core/i18n";
 import { I18nProvider, useI18nContext } from "@/core/i18n/context";
@@ -21,7 +22,9 @@ let switchLocale: (locale: Locale) => void = () => undefined;
 
 function LocaleSwitch() {
   const { setLocale } = useI18nContext();
-  switchLocale = setLocale;
+  useLayoutEffect(() => {
+    switchLocale = setLocale;
+  });
   return null;
 }
 

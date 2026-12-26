@@ -199,7 +199,7 @@ class Graph:
 
 def validate(pub, items, system, *, previous=None):
     """只接受已勾选的字段及合法的时间口径。人员历史、工资金额另受系统固定约束。"""
-    from sinopharm.persistence.organization.payroll import MONEY
+    from app.gateway.data_sources.system_dictionary import HISTORY, amount_policy, require_amount
 
     historical = {m["name"]: Metric.model_validate(m) for m in previous or ()}
     definitions = []
@@ -236,24 +236,15 @@ def validate(pub, items, system, *, previous=None):
         if m.time_key and m.time_mode == "日期" and fields[m.time_key]["numeric"]:
             raise ValueError("数值期间请使用年月模式，日期模式需使用日期或标准日期文本")
         if m.time_mode in ("期末在职", "期初在职", "变动事件"):
-            if not system or m.table != "personnel_records" or m.time_key != "begindate" or m.field != "psncode" or m.operation != "去重数":
+            if not system or m.table != "personnel_records" or m.time_key != HISTORY["effective"] or m.field != HISTORY["key"] or m.operation != "去重数":
                 raise ValueError("任职与异动指标需使用系统人员表、人员编码去重和记录开始日期")
         elif m.time_mode != "自动" and not m.time_key:
             raise ValueError("选择时间类型后请指定时间字段")
-        if system and m.table == "payroll_records":
+        if policy := amount_policy(m.table, system):
             from app.gateway.applications import catalog
 
             _, path = catalog.scope_path(pub["tables"], pub["relations"], m.table, m.route)
-            if not path or catalog._edges(path[0]) != ("payroll_records", "record_id", "personnel_records", "record_id"):
-                raise ValueError("工资单需经 record_id 关联人员任职记录")
-            if m.field not in MONEY or m.time_key != "pay_month" or m.time_mode not in ("自动", "年月"):
-                raise ValueError("薪酬指标需选择金额及工资月份")
-            if m.operation not in ("合计", "平均值", "记录数", "非空数"):
-                raise ValueError("薪酬指标不允许通过金额最值或去重数披露工资")
-            if any(c.field != "pay_kind" or c.op != "=" or c.value not in ("regular", "bonus") for c in m.filters):
-                raise ValueError("薪酬仅允许按常规工资或年终奖筛选")
-            if m.units and m.operation in ("合计", "平均值") and m.units.storage != "分":
-                raise ValueError("系统薪酬的存储单位为分")
+            require_amount(policy, m, catalog._edges(path[0]) if path else None)
     return [m.model_dump() for m in graph.items.values()]
 
 

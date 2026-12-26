@@ -27,11 +27,16 @@ export function MessageReasoning({
   const { t } = useI18n();
   const [open, setOpen] = useState(isLoading);
   const hasStreamed = useRef(isLoading);
+  const [wasLoading, setWasLoading] = useState(isLoading);
+  // 只在新一轮开始时展开，后续流式更新保留用户的折叠选择。
+  if (isLoading !== wasLoading) {
+    setWasLoading(isLoading);
+    if (isLoading) setOpen(true);
+  }
 
   useEffect(() => {
     if (isLoading) {
       hasStreamed.current = true;
-      setOpen(true);
       return;
     }
     if (!hasStreamed.current) return;

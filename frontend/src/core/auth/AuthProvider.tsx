@@ -151,17 +151,11 @@ export function AuthProvider({
 
   /**
    * 登录 - 呼叫 FastAPI 登录结束点和清除本地状态 Per
-   * RFC - 001: 立即清除本地状态， 不要等待服务器确认
-   *
-   * 当网关无法到达时，获取无声地失败—— SPA router.push
-   * ("/"))将使用户处于"/"上仍然持有 stale
-   * React 状态并有任何在飞 SSE /取出/查询订阅。
-   * 因此，我们回到了硬通航
-   * window.location.href,它抛弃了所有客户端，
-   * 其形式与以往的遗留形式 POST 一样。
+   * 先清空本地身份，网关离线时也不能留下旧账号的工作台。
+   * 退出后整页跳转，释放仍在使用旧会话的订阅、查询和流式连接。
    */
   const logout = useCallback(async () => {
-    // 立即清除当地防线 UI 闪烁器
+    // 让退出前发起的请求失效，避免迟到响应恢复旧身份。
     authRequestRef.current++;
     authRefreshInFlightRef.current = false;
     reconnectPendingRef.current = false;
@@ -189,7 +183,7 @@ export function AuthProvider({
     if (logoutFailed && typeof window !== "undefined") {
       // 硬通航确保每一次机上订阅都被撕下，与遗留形式相
       // 匹配—— POST 一次停机期间的登机行为网关。
-      window.location.href = "/";
+      window.location.replace("/");
       return;
     }
 

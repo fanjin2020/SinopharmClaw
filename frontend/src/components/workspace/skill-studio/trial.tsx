@@ -224,10 +224,24 @@ export function TrialPanel({
   const closedMonths = targets
     .map((a) => a.closed_through)
     .filter(
-      (v): v is string => typeof v === "string" && /^\d{4}-\d{2}$/.test(v),
+      (v): v is string =>
+        typeof v === "string" && /^\d{4}-(?:0[1-9]|1[0-2])$/.test(v),
     )
     .sort();
-  const latestClosed = closedMonths[0] ?? month();
+  // 所有目标都有水位才能标为共同关账月。缺失时只提供日历上月。
+  const commonClosed =
+    steps.length > 0 &&
+    steps.every((s) =>
+      targets.some(
+        (a) =>
+          a.id === s.asset_id &&
+          a.version === s.version &&
+          a.closed_through &&
+          closedMonths.includes(a.closed_through),
+      ),
+    );
+  const latestClosed =
+    commonClosed && closedMonths[0] ? closedMonths[0] : shiftMonth(month(), -1);
   const disabled = (!path && !saveForTrial) || busy || !period;
   const visible = data.companies
     .filter((c) => (c.code + c.name).includes(term))
@@ -248,7 +262,9 @@ export function TrialPanel({
             setEnd("");
           }}
         >
-          {closedMonths.length ? `最新已关账（${latestClosed}）` : "上月"}
+          {commonClosed
+            ? `最新已关账（${latestClosed}）`
+            : `上月（${latestClosed}）`}
         </Button>
         <Button
           type="button"
@@ -321,6 +337,9 @@ export function TrialPanel({
             <option>同比</option>
             <option>环比</option>
           </select>
+          {comparison === "环比" && end && end !== period && (
+            <span className="block text-xs">与紧邻的上一等长区间逐月对齐</span>
+          )}
         </label>
         <details className="relative self-end">
           <summary className={field + " cursor-pointer"}>

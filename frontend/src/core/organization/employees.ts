@@ -50,10 +50,23 @@ export type EmployeeForm = Pick<
   | "email"
 >;
 
-export async function loadEmployeeDepartments(signal: AbortSignal) {
+export async function loadEmployeeDepartments(
+  signal: AbortSignal,
+  offset = 0,
+  q = "",
+  parent = "",
+) {
+  const params = new URLSearchParams({
+    offset: String(offset),
+    limit: "200",
+    q,
+  });
+  if (parent) params.set("parent_id", parent);
   return z
     .array(department)
-    .parse(await requestOrganization("/employee-departments", { signal }));
+    .parse(
+      await requestOrganization(`/employee-departments?${params}`, { signal }),
+    );
 }
 
 export async function loadEmployees(

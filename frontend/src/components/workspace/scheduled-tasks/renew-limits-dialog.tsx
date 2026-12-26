@@ -118,7 +118,8 @@ export function RenewLimitsDialog({
   const hasRunsCap = task.max_runs != null;
   const hasEndCap = task.end_at != null;
   const runsExhausted = hasRunsCap && used >= (task.max_runs ?? 0);
-  const endPassed = hasEndCap && Date.parse(task.end_at ?? "") <= Date.now();
+  const [openedAt] = useState(() => Date.now());
+  const endPassed = hasEndCap && Date.parse(task.end_at ?? "") <= openedAt;
   const needsCap =
     task.origin_thread_id != null &&
     isFrequentSchedule(task.schedule_type, task.schedule_spec);

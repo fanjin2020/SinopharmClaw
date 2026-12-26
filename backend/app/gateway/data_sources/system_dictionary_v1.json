@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "labels": {
+    "record_id": "记录编号",
+    "psncode": "人员编码",
+    "finorgname": "所属法人公司",
+    "un2name": "二级公司名称",
+    "psnname": "人员姓名",
+    "begindate": "记录开始日期",
+    "enddate": "记录结束日期",
+    "deptname": "所属部门名称",
+    "postname": "岗位名称",
+    "ismainjob": "是否主职",
+    "effstatus": "员工状态",
+    "trnsevent": "变动事件大类",
+    "reasonname": "变动原因",
+    "statename": "在岗状态",
+    "isjw": "是否境外员工",
+    "jobname": "所属职级描述",
+    "jobadress": "任职地点",
+    "birthdate": "出生日期",
+    "sex": "性别",
+    "political": "政治面貌",
+    "joinworkdate": "首次参加工作日期",
+    "nationality": "国籍",
+    "degree": "学位",
+    "education": "最高学历",
+    "school": "学校",
+    "major": "专业",
+    "origin": "籍贯",
+    "company_unit_id": "公司标识",
+    "department_unit_id": "部门标识"
+  },
+  "primary": {
+    "ismainjob": "主职",
+    "effstatus": "有效"
+  },
+  "history": {
+    "key": "psncode",
+    "effective": "begindate",
+    "until": "enddate"
+  },
+  "amounts": {
+    "payroll_records": {
+      "storage": "分",
+      "output": "元",
+      "month": "pay_month",
+      "category": "pay_kind",
+      "choices": {
+        "regular": "常规工资",
+        "bonus": "年终奖"
+      },
+      "edge": [
+        "payroll_records",
+        "record_id",
+        "personnel_records",
+        "record_id"
+      ]
+    }
+  }
+}

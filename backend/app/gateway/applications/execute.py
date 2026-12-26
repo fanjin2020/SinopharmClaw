@@ -89,8 +89,11 @@ def _apply_hr_scope(metadata, table, path, scope, scope_field, conditions, as_of
         companies = in_batches(ORGANIZATION_UNITS.c.id, scope)
         nodes = in_batches(ORGANIZATION_UNITS.c.id, department_ids)
         _, departments = _directories(ORGANIZATION_UNITS, companies, req, department_scope=nodes)
-        salary = table == "payroll_records"
-        if salary and (not path or catalog._edges(path[0]) != ("payroll_records", "record_id", "personnel_records", "record_id")):
+        from app.gateway.data_sources.system_dictionary import amount_policy
+
+        policy = amount_policy(table, True)
+        salary = policy is not None
+        if policy and (not path or catalog._edges(path[0]) != tuple(policy["edge"])):
             raise ValueError("工资单必须关联到唯一的历史任职记录")
         allowed = scoped_assignments(personnel_records, departments, as_of=today, historical=salary or bool(movement))
         conditions.extend([people.c.record_id.in_(allowed), scope_field == people.c.company_unit_id])

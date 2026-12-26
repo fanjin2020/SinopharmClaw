@@ -37,6 +37,8 @@ usage = sa.Table(
     sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
     sa.Column("model_name", sa.String(256)),
     sa.Column("status", sa.String(20), nullable=False),
+    sa.Column("meter_app", sa.String(36)),
+    sa.Column("meter_kind", sa.String(40)),
     sa.Column("historical", sa.Boolean, nullable=False, default=False),
     sa.Column("total_input_tokens", sa.BigInteger, nullable=False, default=0),
     sa.Column("total_output_tokens", sa.BigInteger, nullable=False, default=0),

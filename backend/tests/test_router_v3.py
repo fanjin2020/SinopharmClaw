@@ -286,7 +286,14 @@ async def test_admin_gate_shadow_activation_and_rollback(hr_data, monkeypatch):
         await runtime.record(official, "comparison")
         await asyncio.gather(*runtime._comparisons)
         state = (await client.get(root)).json()
-        assert state["versions"][0]["comparison"]["count"] == 1
+        stats = state["versions"][0]["comparison"]
+        assert stats["count"] == 1
+        if stats["changed"]:
+            # 真实差异样本不能凭覆盖率直接放行，再用合成的一致计划验证下游切换。
+            assert not stats["ready"]
+            assert (await client.post(root + "/activate", json=body)).status_code == 422
+            async with sf.begin() as db:
+                await db.execute(traces.update().where(traces.c.shadow_version == key).values(shadow_plan_json={"status": "complete", "changed": False, "invalid": False, "plan": official.plan_json}))
         assert (await client.post(root + "/activate", json=body)).status_code == 200
         assert (await client.get(root)).json()["active"] == key
         assert (await client.post(root + "/rollback", json={"revision": 3})).status_code == 200

@@ -6,7 +6,7 @@ import {
   SettingsIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import {
   CommandDialog,
@@ -25,6 +25,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useI18n } from "@/core/i18n/hooks";
+import { useHydrated } from "@/core/use-committed-value";
 import { useGlobalShortcuts } from "@/hooks/use-global-shortcuts";
 
 import { useSettingsDialog } from "./settings";
@@ -35,7 +36,7 @@ export function CommandPalette() {
   const { openSettings } = useSettingsDialog();
   const [open, setOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [isMac, setIsMac] = useState(false);
+  const isMac = useHydrated() && navigator.userAgent.includes("Mac");
 
   const handleNewChat = useCallback(() => {
     router.push("/workspace/chats/new");
@@ -64,9 +65,6 @@ export function CommandPalette() {
 
   useGlobalShortcuts(shortcuts);
 
-  useEffect(() => {
-    setIsMac(navigator.userAgent.includes("Mac"));
-  }, []);
   const metaKey = isMac ? "⌘" : "Ctrl+";
   const shiftKey = isMac ? "⇧" : "Shift+";
 

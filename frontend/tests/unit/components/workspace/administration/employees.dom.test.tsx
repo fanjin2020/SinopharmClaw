@@ -189,7 +189,7 @@ test("部门筛选只查当前节点，查询提交前不发出搜索请求", as
     expect(api.mock.calls.at(-1)?.[0]).toContain("department_id=d1"),
   );
   const calls = api.mock.calls.length;
-  fireEvent.change(screen.getByRole("searchbox"), {
+  fireEvent.change(screen.getByRole("searchbox", { name: /工号、姓名/ }), {
     target: { value: " 0007 " },
   });
   expect(api).toHaveBeenCalledTimes(calls);

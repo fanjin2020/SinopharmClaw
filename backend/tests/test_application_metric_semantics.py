@@ -51,7 +51,7 @@ def test_formula_uses_normalized_dimensions_and_rounds_display_once():
     assert metric_units.display(graph.items["对照营收"], values["对照营收"]) == (Decimal("-12.35"), "万元")
     assert metric_units.display(graph.items["收入比"], graph.value("收入比", values)) == (Decimal("100.00"), "%")
     assert graph.value("收入比", {**values, "对照营收": 0}) is None
-    assert metric_units.calculation(graph.items["营业额"], Decimal("1.23"), payroll=True) == Decimal("1.23")
+    assert metric_units.calculation(graph.items["营业额"], Decimal("1.23"), normalized_unit="元") == Decimal("1.23")
     long_amount = Decimal("12345678901234567890123456789012345678901234567890")
     assert Fraction(metric_units.convert(long_amount, "分", "万元")) == Fraction(long_amount) / 1000000
     with pytest.raises(ValueError, match="不兼容"):

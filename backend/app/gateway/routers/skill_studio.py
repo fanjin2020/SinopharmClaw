@@ -1,7 +1,9 @@
 """工坊接口严格区分会话、应用角色和目录维护权限。调用身份不可由请求体指定。"""
 
+from typing import Annotated, Literal
+
 import sqlalchemy as sa
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 
 from app.gateway.deps import is_admin_user
 from app.gateway.dispatching.choices import Prompt as RoutePrompt
@@ -107,7 +109,9 @@ async def propose_joint(request: Request, body: parallel.Compare):
 
 
 @router.get("/{app}")
-async def workspace(request: Request, app: str):
+async def workspace(
+    request: Request, app: str, review_page: Annotated[int, Query(ge=1)] = 1, review_state: Literal["", "pending", "approved", "published", "rejected", "revoked"] = "", review_search: Annotated[str, Query(max_length=100)] = ""
+):
     uid = user(request)
     system = await is_admin_user(request)
     async with access.session()() as db:
@@ -127,6 +131,7 @@ async def workspace(request: Request, app: str):
             automatic = item["automatic"] and policy.enabled and policy.auto_skills and policy.auto_agents
             published.append({k: v for k, v in item.items() if k not in ("body", "review_id", "release_epoch", "export_allowed")} | {"title": body["title"], "purpose": body["purpose"], "charts": body["steps"], "auto_ready": automatic})
         activity = []
+        review_meta = {"count": 0}
         if actor.intersection({"review", "publish"}):
             q = sa.select(events.c.created_at, events.c.operation, events.c.target, events.c.outcome, events.c.details).where(events.c.app_id == app).order_by(events.c.created_at.desc()).limit(60)
             activity = [dict(r) for r in (await db.execute(q)).mappings()]
@@ -136,7 +141,8 @@ async def workspace(request: Request, app: str):
             companies=[dict(code=u.code, name=u.name) for u in allowed[1]] if allowed else [],
             agents=list((await release.targets(db, uid, app)).values()) if author else [],
             drafts=await workflow.mine(db, uid, app) if author else [],
-            reviews=await release.queue(db, uid, app, actor) if actor else [],
+            reviews=await release.queue(db, uid, app, actor, page=review_page, state=review_state, search=review_search, meta=review_meta) if actor else [],
+            review_meta=review_meta,
             documents=await delivery.directory(db, app) if author or system else [],
             document_registry=await delivery.registry(db, app) if system else [],
             published=published,

@@ -166,8 +166,11 @@ async def draft(aid: str, sid: str):
 
 
 @router.post("/{aid}/sources/{sid}/advice")
-async def suggestions(aid: str, sid: str, body: Advice):
-    return await _run(service.suggest(aid, sid, body), timeout_seconds=65)
+async def suggestions(request: Request, aid: str, sid: str, body: Advice):
+    from app.gateway.organization.model_meter import attribution
+
+    with attribution(str(request.state.user.id), aid, "字段建议"):
+        return await _run(service.suggest(aid, sid, body), timeout_seconds=65)
 
 
 @router.post("/{aid}/sources/{sid}/inspect")

@@ -59,42 +59,22 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# 连接/ 打开/ 清空工作在一次探针尝试中上方绑定。 清
-# 理是所有权的关键: 一旦探针拥有连接， 即使超时， 关闭
-# 也会被耗尽， 因此一个被停顿的倒地可能会超过这个约束。
+# 单个探测的正常连接和读写时限。
 _PROBE_TIMEOUT_SECONDS = 2.0
 
-# 普通探测工作的全终点截止时间。 它们同时运行， 因此健
-# 康的反应通常在一个探测窗口内完成。 额外比值吸收了调
-# 度/取消的间接费用。 拥有的连接拆解被故意豁免:
-# ``await_drained`` 推迟取消直到接近完成，
-# 因此一个楔入的关闭可以超过这个截止时间， 同时保留
-# 资源所有权。等待请求仍然在自己的截止日期前解答。
-# 因此，兽医的超时应超过这个限度，
-# 如果拆卸本身的摊子，仍可先发炮。
+# 整次就绪检查的截止时间包含调度及取消开销。已获取的连接必须完成清理。
 _READINESS_DEADLINE_SECONDS = 3.0
 
-# ``app.state`` 属性，其中:func:
-# `app.gateway.deps.langgraph_runtime` 记录起动的检查器/Store配置了探测目标。
+# 启动时保存的检查点配置。
 READINESS_CHECKPOINTER_CONFIG_ATTR = "checkpointer_config"
 
-# ``app.state`` 属性，其中:func:
-# `app.gateway.deps.langgraph_runtime` 记录了起动后提供方基础 URL
-# (未设置时为 ``None``. 溪桥不需要快照:单通本身活在"平地"上。
-# ``app.state.stream_bridge``.
+# 启动时记录可选资源提供者地址。事件流桥直接从应用状态读取。
 READINESS_PROVISIONER_URL_ATTR = "readiness_provisioner_url"
 
-# 其 ``unreachable`` 判决将终点
-# 翻到503. 提供商故意缺席:它被每份复制品共
-# 享，因此其判决是信息化的，绝不能耗尽整个服务。
+# 数据库、检查点和事件流影响就绪状态。外部资源提供者仅作诊断。
 _GATING_PROBES = ("database", "checkpointer", "stream_bridge")
 
-# 每个运行的事件环(每个工作进程生产过程一个门。每套测试环一门)是公开的，没有认证的 ``/health/ready``,所以一束雷电探测器——或攻击器——永远不能打开一个没有限
-# 制的新连接:下面的每一个连接开口探测器都是通过门进行序列的,
-# 将飞行中探测器连接限制在每道进程一个类型上。
-# 门是每道类型而不是共享的，因此一个请求的探测
-# 器仍然同时运行，终点期限也持续保持健康反应。
-# 等待请求仍然在终点截止时间之前得到解答。
+# 按事件循环和探测类型分别串行化连接探测，避免公开健康请求耗尽连接池。不同类型仍可并行执行。
 _PROBE_GATES: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, dict[str, asyncio.Lock]] = weakref.WeakKeyDictionary()
 
 

@@ -13,7 +13,6 @@ export function RunActivity({ startTime }: { startTime: number | null }) {
 
   useEffect(() => {
     if (startTime === null) {
-      setElapsed(0);
       return;
     }
 
@@ -25,7 +24,10 @@ export function RunActivity({ startTime }: { startTime: number | null }) {
     return () => clearInterval(interval);
   }, [startTime]);
 
-  const formatted = formatRunDuration(elapsed, t.runDuration);
+  const formatted = formatRunDuration(
+    startTime === null ? 0 : elapsed,
+    t.runDuration,
+  );
 
   return (
     <div

@@ -1,6 +1,8 @@
 """管理员按应用读取分项体检。"""
 
-from fastapi import APIRouter, Depends
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query
 
 from app.gateway.applications import health_scorecard
 from app.gateway.routers.applications import _private, _run
@@ -16,5 +18,5 @@ router = APIRouter(
 
 
 @router.get("/health")
-async def health(aid: str):
-    return await _run(health_scorecard.summarize(aid))
+async def health(aid: str, after: Annotated[str, Query(max_length=64)] = ""):
+    return await _run(health_scorecard.summarize(aid, after=after) if after else health_scorecard.summarize(aid))

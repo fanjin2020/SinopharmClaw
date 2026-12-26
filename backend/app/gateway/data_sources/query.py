@@ -20,43 +20,12 @@ from app.gateway.data_sources.database import (
     require_session_factory,
     source_tables,
 )
+from app.gateway.data_sources.system_dictionary import HISTORY, PRIMARY
 from sinopharm.persistence.organization.access import active_department, department_ids
 from sinopharm.tools.hr_database import HRDatabaseQuery
 
 logger = logging.getLogger(__name__)
 HR_QUERY_TIMEOUT_SECONDS = 20
-
-PERSONNEL_FIELD_LABELS = {
-    "record_id": "记录编号",
-    "psncode": "人员编码",
-    "finorgname": "所属法人公司",
-    "un2name": "二级公司名称",
-    "psnname": "人员姓名",
-    "begindate": "记录开始日期",
-    "enddate": "记录结束日期",
-    "deptname": "所属部门名称",
-    "postname": "岗位名称",
-    "ismainjob": "是否主职",
-    "effstatus": "员工状态",
-    "trnsevent": "变动事件大类",
-    "reasonname": "变动原因",
-    "statename": "在岗状态",
-    "isjw": "是否境外员工",
-    "jobname": "所属职级描述",
-    "jobadress": "任职地点",
-    "birthdate": "出生日期",
-    "sex": "性别",
-    "political": "政治面貌",
-    "joinworkdate": "首次参加工作日期",
-    "nationality": "国籍",
-    "degree": "学位",
-    "education": "最高学历",
-    "school": "学校",
-    "major": "专业",
-    "origin": "籍贯",
-    "company_unit_id": "公司标识",
-    "department_unit_id": "部门标识",
-}
 
 
 class DataScopeError(ValueError):
@@ -99,8 +68,8 @@ def _current_primary_record_id(people, as_of: date):
     assignment = people.alias("primary_assignment")
     return (
         select(assignment.c.record_id)
-        .where(assignment.c.psncode == people.c.psncode, assignment.c.ismainjob == "主职", assignment.c.begindate <= as_of)
-        .order_by(assignment.c.begindate.desc(), assignment.c.record_id.desc())
+        .where(assignment.c[HISTORY["key"]] == people.c[HISTORY["key"]], assignment.c.ismainjob == PRIMARY["ismainjob"], assignment.c[HISTORY["effective"]] <= as_of)
+        .order_by(assignment.c[HISTORY["effective"]].desc(), assignment.c.record_id.desc())
         .limit(1)
         .correlate(people)
         .scalar_subquery()
@@ -114,8 +83,8 @@ def scoped_assignments(people, departments, *, as_of: date, historical: bool = F
         return records
     return records.where(
         people.c.record_id == _current_primary_record_id(people, as_of),
-        people.c.effstatus == "有效",
-        or_(people.c.enddate.is_(None), people.c.enddate > as_of),
+        people.c.effstatus == PRIMARY["effstatus"],
+        or_(people.c[HISTORY["until"]].is_(None), people.c[HISTORY["until"]] > as_of),
     )
 
 

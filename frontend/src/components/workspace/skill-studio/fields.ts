@@ -7,8 +7,10 @@ export const split = (s: string) =>
     .map((x) => x.trim())
     .filter(Boolean);
 export const month = () => {
-  const d = new Date();
+  const d = new Date(Date.now() + 8 * 3600000);
   return (
-    String(d.getFullYear()) + "-" + String(d.getMonth() + 1).padStart(2, "0")
+    String(d.getUTCFullYear()) +
+    "-" +
+    String(d.getUTCMonth() + 1).padStart(2, "0")
   );
 };

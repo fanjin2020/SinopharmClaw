@@ -41,11 +41,11 @@ def convert(value, origin, target):
     return Decimal((parts.sign, parts.digits, parts.exponent + shift))
 
 
-def calculation(metric, value, *, payroll=False):
+def calculation(metric, value, *, normalized_unit=None):
     if value is None or metric.units is None:
         return value
-    # 系统薪酬聚合出口已经从整数分转为元。
-    return convert(value, "元" if payroll else metric.units.storage, metric.unit)
+    # 已由来源适配器精确换算的值从其输出单位继续转换。
+    return convert(value, normalized_unit or metric.units.storage, metric.unit)
 
 
 def display(metric, value):

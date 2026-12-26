@@ -130,7 +130,15 @@ export function LearningReview({
     (key) => hasMeaning(candidate?.fields[key]) && !decision(draft, table, key),
   );
 
-  const done = new Set(notes.pages?.flatMap((p) => p.columns));
+  // 请求成功可能只返回部分列。按实际返回记录进度，未返回项继续留在补学范围。
+  const done = new Set(
+    notes.pages?.flatMap((p) =>
+      p.columns.filter((k) => Object.hasOwn(p.result.fields, k)),
+    ),
+  );
+  const incomplete = review.filter(
+    (k) => !done.has(k) && notes.pages?.some((p) => p.columns.includes(k)),
+  );
   const remaining = review.filter((k) => !done.has(k));
   // 仅用本地元数据匹配业务词。推荐需要确认，不自动选择敏感字段、公司键或忽略项。
   const goal = notes.instruction.toLowerCase();
@@ -374,7 +382,8 @@ export function LearningReview({
         const list = state.batches;
         const restore = () => {
           const ready = list.filter((b) => b.result);
-          const saved = new Set(ready.flatMap((b) => b.columns));
+          // 新任务已接管全部请求列，未执行的列也必须作废旧建议。手填值仍保存在草稿。
+          const saved = new Set(list.flatMap((b) => b.columns));
           const keep = (notes.pages ?? [])
             .map((p) => ({
               ...p,
@@ -691,6 +700,13 @@ export function LearningReview({
               分析待确认字段（{remaining.length}）
             </Button>
             <span className="text-muted-foreground text-xs">
+              {incomplete.length > 0 && (
+                <span className="block text-amber-700">
+                  尚未返回 {incomplete.length} 列（
+                  {incomplete.slice(0, 8).join("、")}
+                  {incomplete.length > 8 ? "等" : ""}），可继续分析剩余列。
+                </span>
+              )}
               整表已分析 {done.size} 列。每批最多 {REVIEW_PAGE_SIZE}{" "}
               列，可停止、重试。修改说明会清空本次分析建议。
             </span>

@@ -40,7 +40,7 @@ async def test_ops_jobs_migration_round_trip(tmp_path, monkeypatch):
         async with engine.connect() as conn:
             assert await conn.scalar(sa.select(jobs.c.job_id)) == job["job_id"]
         await asyncio.to_thread(bootstrap._upgrade, cfg, "head")
-        await check("0082_review_delivery", True)
+        await check("0083_billing_evidence", True)
         assert await ops_jobs.recent(job["job_id"]) == [job]
     finally:
         await engine.dispose()

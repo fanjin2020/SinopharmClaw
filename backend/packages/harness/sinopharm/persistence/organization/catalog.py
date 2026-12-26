@@ -116,9 +116,26 @@ class CatalogTransaction:
 
 
 class OrganizationCatalogRepository(OrganizationRepository):
-    async def employee_departments(self) -> list[RowMapping]:
+    async def employee_departments(self, *, q="", parent_id=None, offset=0, limit=None) -> list[RowMapping]:
+        # 按部门分页。检索命中后再沿本表父链找祖先，避免同名部门脱离组织上下文。
+        stmt = department_options()
+        node = OrganizationUnitRow
+        if parent_id is not None:
+            stmt = stmt.where(node.parent_id == parent_id if parent_id else node.parent_id.is_(None))
+        if q:
+            stmt = stmt.where(or_(node.name.contains(q, autoescape=True), node.code.contains(q, autoescape=True)))
         async with self._sessions() as session:
-            return list((await session.execute(department_options())).mappings())
+            rows = list((await session.execute(stmt.offset(offset).limit(limit))).mappings())
+            if not q or not rows:
+                return rows
+            ids = {r.id for r in rows}
+            parents = {r.parent_id for r in rows if r.parent_id} - ids
+            while parents:
+                extra = list((await session.execute(department_options().where(node.id.in_(parents)))).mappings())
+                rows.extend(extra)
+                ids.update(r.id for r in extra)
+                parents = {r.parent_id for r in extra if r.parent_id} - ids
+            return rows
 
     async def list_employees(self, query: str, offset: int, limit: int, *, company_id: str | None, department_id: str | None) -> list[RowMapping]:
         stmt = employee_query(query, company_id=company_id, department_id=department_id).order_by(employees.c.employee_no, employees.c.id)

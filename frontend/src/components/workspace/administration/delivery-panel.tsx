@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { directoryApi } from "@/core/organization/directory";
 
+import { firstPage, Pager, ReviewFilter } from "../review-paging";
+
 type Entry = {
   delivery_id: string;
   attempts: number;
@@ -24,6 +26,7 @@ type Summary = {
   pending?: number;
   oldest_seconds?: number;
   isolated?: number;
+  matched?: number;
   items?: Entry[];
 };
 
@@ -40,10 +43,21 @@ const time = (value?: number | null) =>
 export function DeliveryPanel({ viewer }: { viewer: string }) {
   const [id, setId] = useState("");
   const [pending, setPending] = useState(false);
+  const [filter, setFilter] = useState(firstPage);
+  const params = new URLSearchParams({
+    page: String(filter.page),
+    state: filter.state || "all",
+    search: filter.search,
+  });
   const { data, isError, isFetching, refetch } = useQuery({
-    queryKey: ["channel-deliveries", viewer],
+    queryKey: ["channel-deliveries", viewer, filter],
     queryFn: ({ signal }) =>
-      directoryApi<Summary>("channel-deliveries", "GET", undefined, signal),
+      directoryApi<Summary>(
+        `channel-deliveries?${params}`,
+        "GET",
+        undefined,
+        signal,
+      ),
     gcTime: 0,
     retry: false,
   });
@@ -153,6 +167,19 @@ export function DeliveryPanel({ viewer }: { viewer: string }) {
                     清除载荷
                   </Button>
                 </div>
+                <ReviewFilter
+                  value={filter}
+                  change={setFilter}
+                  states={{ pending: "待处理", isolated: "已隔离" }}
+                  placeholder="检索交付编号"
+                />
+                <Pager
+                  label="交付记录"
+                  page={filter.page}
+                  count={data.matched ?? 0}
+                  size={50}
+                  change={(page) => setFilter({ ...filter, page })}
+                />
                 {data.items?.map((row) => (
                   <div key={row.delivery_id} className="border-t pt-2">
                     <button

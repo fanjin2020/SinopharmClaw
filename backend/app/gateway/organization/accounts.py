@@ -87,7 +87,13 @@ async def bind_employee(session, user_id: str, assignment: EmployeeAssignment, *
         raise ValueError("业务角色已变更，请刷新后重试")
     await advance(session, "user/" + uid, assignment.revision)
     previous_roles = sorted(await session.scalars(select(links.c.role_id).where(links.c.user_id == uid)))
-    before = dict((await session.execute(select(grants.c.department_unit_id, grants.c.include_descendants).where(grants.c.user_id == uid))).all())
+
+    async def grant_snapshot():
+        rows = await session.execute(select(grants.c.department_unit_id, grants.c.include_descendants, grants.c.valid_until).where(grants.c.user_id == uid).order_by(grants.c.department_unit_id))
+        return {k: dict(include_descendants=inc, valid_until=until.isoformat() if until else None) for k, inc, until in rows}
+
+    old_grants = await grant_snapshot()
+    before = {k: v["include_descendants"] for k, v in old_grants.items()}
     # 任职身份改变后立即使本账号旧会话失效，其他账号即使绑定相同员工也不受影响。
     if not creating and changed:
         row = await session.get(UserRow, uid, with_for_update=True)
@@ -116,7 +122,8 @@ async def bind_employee(session, user_id: str, assignment: EmployeeAssignment, *
         if action != "none":
             after[cid] = action == "tree"
             await session.execute(insert(grants).values(user_id=uid, department_unit_id=cid, include_descendants=after[cid], valid_until=assignment.valid_until))
-    await account_apps(session, uid, assignment.app_ids, selected)
+    old_apps, new_apps = await account_apps(session, uid, assignment.app_ids, selected)
+    new_grants = await grant_snapshot()
     name = "账号开户" if creating else "账号调整"
     if not creating and changed:
         if record is None:
@@ -130,6 +137,11 @@ async def bind_employee(session, user_id: str, assignment: EmployeeAssignment, *
         name,
         uid,
         原部门=before,
+        原应用=old_apps,
+        现应用=new_apps,
+        原修订=assignment.revision,
+        现修订=assignment.revision + 1,
+        部门授权变化=[dict(department_id=k, before=old_grants.get(k), after=new_grants.get(k)) for k in sorted(old_grants.keys() | new_grants.keys()) if old_grants.get(k) != new_grants.get(k)],
         现部门=after,
         原角色=previous_roles,
         现角色=sorted(selected),

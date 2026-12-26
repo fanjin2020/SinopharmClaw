@@ -1527,6 +1527,168 @@ def _admit_scheduler_metadata(value: object, *, trusted: bool) -> dict[str, Any]
     return result
 
 
+async def _start_after_metadata(
+    record: RunRecord,
+    *,
+    run_ctx,
+    owner_user_id,
+    require_existing_thread,
+    thread_id,
+    run_mgr,
+    current_human_message,
+    body,
+    request,
+    internal_owner_user,
+    user,
+    scope_assistant_id,
+    config,
+    scheduled_task_runtime,
+    bridge,
+    agent_factory,
+    graph_input,
+    stream_modes,
+    admitted_knowledge_scope,
+) -> None:
+    """等待线程元数据或取消信号。启动前再次检查线程归属，失败路径交由运行器统一收尾。"""
+    metadata_task = asyncio.create_task(
+        _ensure_thread_metadata(
+            run_ctx,
+            record,
+            owner_user_id=owner_user_id,
+            require_existing_thread=require_existing_thread,
+        )
+    )
+    abort_task = asyncio.create_task(record.abort_event.wait())
+    metadata_failure_logged = False
+    metadata_failure: Exception | None = None
+    metadata_record: dict[str, Any] | None = None
+    try:
+        done, _ = await asyncio.wait(
+            (metadata_task, abort_task),
+            timeout=_THREAD_METADATA_SETUP_TIMEOUT_SECONDS,
+            return_when=asyncio.FIRST_COMPLETED,
+        )
+        if metadata_task in done:
+            try:
+                metadata_record = metadata_task.result()
+            except asyncio.CancelledError:
+                pass
+            except Exception as exc:
+                metadata_failure_logged = True
+                metadata_failure = exc
+                logger.warning(
+                    "Failed to ensure thread_meta for %s%s",
+                    sanitize_log_param(thread_id),
+                    "" if require_existing_thread else " (non-fatal)",
+                    exc_info=True,
+                )
+        elif abort_task not in done:
+            logger.warning(
+                "Timed out ensuring thread_meta for %s after %.1fs",
+                sanitize_log_param(thread_id),
+                _THREAD_METADATA_SETUP_TIMEOUT_SECONDS,
+            )
+            if require_existing_thread:
+                metadata_failure = TimeoutError("Timed out verifying existing thread metadata")
+    finally:
+        if metadata_task.done():
+            if metadata_record is None and not metadata_failure_logged:
+                try:
+                    metadata_record = metadata_task.result()
+                except asyncio.CancelledError:
+                    pass
+                except Exception as exc:
+                    metadata_failure_logged = True
+                    metadata_failure = exc
+                    logger.warning(
+                        "Failed to ensure thread_meta for %s%s",
+                        sanitize_log_param(thread_id),
+                        "" if require_existing_thread else " (non-fatal)",
+                        exc_info=True,
+                    )
+        else:
+            metadata_task.cancel()
+            metadata_task.add_done_callback(
+                lambda task: _log_thread_metadata_task_result(
+                    task,
+                    thread_id=thread_id,
+                )
+            )
+        if not abort_task.done():
+            abort_task.cancel()
+            abort_task.add_done_callback(_consume_task_result)
+    if metadata_failure is not None and require_existing_thread:
+        await run_mgr.fail_start_if_pending(
+            record.run_id,
+            error=str(metadata_failure),
+        )
+    # 即使元数据检查失败，仍交给运行器处理已取消的启动请求并发出结束信号。
+    incarnation_kwargs: dict[str, str | None] = {}
+    if metadata_record is None:
+        if not record.abort_event.is_set():
+            logger.warning(
+                "Thread metadata for %s is unavailable; MCP access will fail closed",
+                sanitize_log_param(thread_id),
+            )
+    else:
+        if "incarnation" not in metadata_record:
+            logger.warning(
+                "Thread metadata for %s has no incarnation; MCP access will fail closed",
+                sanitize_log_param(thread_id),
+            )
+        else:
+            incarnation = metadata_record["incarnation"]
+            if is_valid_thread_incarnation(incarnation):
+                incarnation_kwargs["thread_incarnation"] = incarnation
+            else:
+                logger.warning(
+                    "Thread metadata for %s has an invalid incarnation; MCP access will fail closed",
+                    sanitize_log_param(thread_id),
+                )
+    from app.gateway.scheduled_task_access import prepare_scheduler_capability
+
+    human_text = ""
+    if current_human_message is not None:
+        original = current_human_message.additional_kwargs.get("original_user_content", current_human_message.content)
+        if isinstance(original, str):
+            human_text = original
+        elif isinstance(original, list):
+            human_text = "\n".join(block["text"] for block in original if isinstance(block, dict) and block.get("type") == "text" and isinstance(block.get("text"), str))
+    scheduler_capability = None
+    if scheduler_tools_enabled(getattr(run_ctx, "app_config", None)):
+        client_timezone = await _client_timezone_from_context(body.context)
+        try:
+            scheduler_capability = await prepare_scheduler_capability(
+                request,
+                user=internal_owner_user or user,
+                thread_id=thread_id,
+                run_id=record.run_id,
+                assistant_id=scope_assistant_id,
+                original_user_text=human_text,
+                interaction_policy=resolve_run_interaction_policy(config),
+                scheduled_task_runtime=scheduled_task_runtime,
+                client_timezone=client_timezone,
+            )
+        except Exception:
+            logger.warning("Scheduler tool capability is unavailable for this run", exc_info=True)
+    execution_context = replace(run_ctx, scheduler_capability=scheduler_capability) if scheduler_capability is not None else run_ctx
+    await run_agent(
+        bridge,
+        run_mgr,
+        record,
+        ctx=execution_context,
+        agent_factory=agent_factory,
+        graph_input=graph_input,
+        config=config,
+        stream_modes=stream_modes,
+        stream_subgraphs=body.stream_subgraphs,
+        interrupt_before=body.interrupt_before,
+        interrupt_after=body.interrupt_after,
+        knowledge_scope=admitted_knowledge_scope,
+        **incarnation_kwargs,
+    )
+
+
 async def start_run(
     body: RunCreateRequest,
     thread_id: str,
@@ -1913,148 +2075,6 @@ async def start_run(
         if project_context is not None:
             config["context"][PROJECT_CONTEXT_KEY] = project_context
 
-        async def run_after_metadata(record: RunRecord) -> None:
-            metadata_task = asyncio.create_task(
-                _ensure_thread_metadata(
-                    run_ctx,
-                    record,
-                    owner_user_id=owner_user_id,
-                    require_existing_thread=require_existing_thread,
-                )
-            )
-            abort_task = asyncio.create_task(record.abort_event.wait())
-            metadata_failure_logged = False
-            metadata_failure: Exception | None = None
-            metadata_record: dict[str, Any] | None = None
-            try:
-                done, _ = await asyncio.wait(
-                    (metadata_task, abort_task),
-                    timeout=_THREAD_METADATA_SETUP_TIMEOUT_SECONDS,
-                    return_when=asyncio.FIRST_COMPLETED,
-                )
-                if metadata_task in done:
-                    try:
-                        metadata_record = metadata_task.result()
-                    except asyncio.CancelledError:
-                        pass
-                    except Exception as exc:
-                        metadata_failure_logged = True
-                        metadata_failure = exc
-                        logger.warning(
-                            "Failed to ensure thread_meta for %s%s",
-                            sanitize_log_param(thread_id),
-                            "" if require_existing_thread else " (non-fatal)",
-                            exc_info=True,
-                        )
-                elif abort_task not in done:
-                    logger.warning(
-                        "Timed out ensuring thread_meta for %s after %.1fs",
-                        sanitize_log_param(thread_id),
-                        _THREAD_METADATA_SETUP_TIMEOUT_SECONDS,
-                    )
-                    if require_existing_thread:
-                        metadata_failure = TimeoutError("Timed out verifying existing thread metadata")
-            finally:
-                if metadata_task.done():
-                    if metadata_record is None and not metadata_failure_logged:
-                        try:
-                            metadata_record = metadata_task.result()
-                        except asyncio.CancelledError:
-                            pass
-                        except Exception as exc:
-                            metadata_failure_logged = True
-                            metadata_failure = exc
-                            logger.warning(
-                                "Failed to ensure thread_meta for %s%s",
-                                sanitize_log_param(thread_id),
-                                "" if require_existing_thread else " (non-fatal)",
-                                exc_info=True,
-                            )
-                else:
-                    metadata_task.cancel()
-                    metadata_task.add_done_callback(
-                        lambda task: _log_thread_metadata_task_result(
-                            task,
-                            thread_id=thread_id,
-                        )
-                    )
-                if not abort_task.done():
-                    abort_task.cancel()
-                    abort_task.add_done_callback(_consume_task_result)
-            if metadata_failure is not None and require_existing_thread:
-                await run_mgr.fail_start_if_pending(
-                    record.run_id,
-                    error=str(metadata_failure),
-                )
-            # 即使在元数据中止、超时或严格核查失
-            # 败之后仍继续 run_agent:
-            # 其启动屏障是将待取消的单一路径变为无
-            # 代理建筑加 publish_end.
-            incarnation_kwargs: dict[str, str | None] = {}
-            if metadata_record is None:
-                if not record.abort_event.is_set():
-                    logger.warning(
-                        "Thread metadata for %s is unavailable; MCP access will fail closed",
-                        sanitize_log_param(thread_id),
-                    )
-            else:
-                if "incarnation" not in metadata_record:
-                    logger.warning(
-                        "Thread metadata for %s has no incarnation; MCP access will fail closed",
-                        sanitize_log_param(thread_id),
-                    )
-                else:
-                    incarnation = metadata_record["incarnation"]
-                    if is_valid_thread_incarnation(incarnation):
-                        incarnation_kwargs["thread_incarnation"] = incarnation
-                    else:
-                        logger.warning(
-                            "Thread metadata for %s has an invalid incarnation; MCP access will fail closed",
-                            sanitize_log_param(thread_id),
-                        )
-            from app.gateway.scheduled_task_access import prepare_scheduler_capability
-
-            human_text = ""
-            if current_human_message is not None:
-                original = current_human_message.additional_kwargs.get("original_user_content", current_human_message.content)
-                if isinstance(original, str):
-                    human_text = original
-                elif isinstance(original, list):
-                    human_text = "\n".join(block["text"] for block in original if isinstance(block, dict) and block.get("type") == "text" and isinstance(block.get("text"), str))
-            scheduler_capability = None
-            if scheduler_tools_enabled(getattr(run_ctx, "app_config", None)):
-                client_timezone = await _client_timezone_from_context(body.context)
-                try:
-                    scheduler_capability = await prepare_scheduler_capability(
-                        request,
-                        user=internal_owner_user or user,
-                        thread_id=thread_id,
-                        run_id=record.run_id,
-                        assistant_id=scope_assistant_id,
-                        original_user_text=human_text,
-                        interaction_policy=resolve_run_interaction_policy(config),
-                        scheduled_task_runtime=scheduled_task_runtime,
-                        client_timezone=client_timezone,
-                    )
-                except Exception:
-                    logger.warning("Scheduler tool capability is unavailable for this run", exc_info=True)
-            execution_context = replace(run_ctx, scheduler_capability=scheduler_capability) if scheduler_capability is not None else run_ctx
-            await run_agent(
-                bridge,
-                run_mgr,
-                record,
-                ctx=execution_context,
-                agent_factory=agent_factory,
-                graph_input=graph_input,
-                config=config,
-                stream_modes=stream_modes,
-                stream_subgraphs=body.stream_subgraphs,
-                interrupt_before=body.interrupt_before,
-                interrupt_after=body.interrupt_after,
-                knowledge_scope=admitted_knowledge_scope,
-                **incarnation_kwargs,
-            )
-
         try:
             async with goal_thread_lock(thread_id):
                 await ensure_checkpoint_history_seeded(
@@ -2133,7 +2153,27 @@ async def start_run(
                         )
                     return record
 
-                worker = run_after_metadata(record)
+                worker = _start_after_metadata(
+                    record,
+                    run_ctx=run_ctx,
+                    owner_user_id=owner_user_id,
+                    require_existing_thread=require_existing_thread,
+                    thread_id=thread_id,
+                    run_mgr=run_mgr,
+                    current_human_message=current_human_message,
+                    body=body,
+                    request=request,
+                    internal_owner_user=internal_owner_user,
+                    user=user,
+                    scope_assistant_id=scope_assistant_id,
+                    config=config,
+                    scheduled_task_runtime=scheduled_task_runtime,
+                    bridge=bridge,
+                    agent_factory=agent_factory,
+                    graph_input=graph_input,
+                    stream_modes=stream_modes,
+                    admitted_knowledge_scope=admitted_knowledge_scope,
+                )
                 try:
                     if guarded_actor:
                         from app.gateway.organization.result_scope import freeze

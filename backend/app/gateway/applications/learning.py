@@ -165,7 +165,9 @@ async def _invoke(payload):
 {"label":"业务对象名","fields":{"原字段名":{"label":"中文名称","definition":"业务解释，推断请注明待核实","aliases":"别名1,别名2","sensitive":false}},"metrics":[]}。
 按用户说明可额外建议至多五个指标。基础项使用 name、table、field、operation（合计/去重数/平均值/最大值/最小值/非空数）、time_key、unit，可加 filters 数组，每项为 field、op（= 等比较符）、value（字符串）。
 复合项只含 name、formula、unit，公式只允许 [已有指标名]、数字、括号和加减乘除。没有业务说明时不要猜测计算口径。"""
-    msg = await model.ainvoke([SystemMessage(content=guide), HumanMessage(content=json.dumps(payload, ensure_ascii=False))])
+    from app.gateway.organization import model_meter
+
+    msg = await model_meter.invoke(model, [SystemMessage(content=guide), HumanMessage(content=json.dumps(payload, ensure_ascii=False))])
     text = getattr(msg, "text", None)
     if not isinstance(text, str) and callable(text):
         text = text()

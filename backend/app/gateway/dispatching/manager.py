@@ -356,7 +356,7 @@ async def train(agents, *, automatic=False):
             if automatic and (max(update_count, len(used)) < 10 or await db.scalar(sa.select(models.c.id).where(models.c.status == "shadow"))):
                 return
         encoder = await asyncio.to_thread(ranker.encoder_stamp)
-    directory = sorted((a.id, a.app, a.name, a.description, sorted(a.skills.items()), a.sources, a.joints) for a in agents)
+    directory = sorted((a.id, a.app, a.name, a.description, sorted(a.skills.items()), a.sources, a.joints, a.follow, a.source_kinds, a.signatures, a.asset_views) for a in agents)
     fingerprint = digest(
         ["dispatch-review-1", network.ALGORITHM, cfg.router_v3, hard, sorted(held) if cfg.router_v3 else [], [(r["id"], r["revision"]) for r in rows], cfg.threshold, cfg.margin, directory, engine.EXAMPLES, engine.SKILL_HINTS]
     )

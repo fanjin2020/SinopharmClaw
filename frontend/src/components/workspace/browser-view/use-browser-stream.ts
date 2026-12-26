@@ -8,6 +8,8 @@ import {
   useSyncExternalStore,
 } from "react";
 
+import { useCommittedRef } from "@/core/use-committed-value";
+
 import { browserStreamURL } from "./api";
 import { LatestBrowserFrameBuffer } from "./frame-buffer";
 
@@ -88,13 +90,11 @@ export function useBrowserStream(
     { type: "navigate" }
   > | null>(null);
   // 仅在连接时间读取种子。它不能是一个再连接的依赖。
-  const seedRef = useRef(seedUrl);
-  seedRef.current = seedUrl;
+  const seedRef = useCommittedRef(seedUrl);
   // 服务器报告的最新活页 URL,用来决定一个
   // 开口流是否已经显示种子目标(避免冗余导航).
   const liveUrlRef = useRef<string | null>(null);
-  const onNavRejectedRef = useRef(onNavRejected);
-  onNavRejectedRef.current = onNavRejected;
+  const onNavRejectedRef = useCommittedRef(onNavRejected);
 
   const sendInput = useCallback((event: BrowserInputEvent) => {
     const socket = socketRef.current;
@@ -284,7 +284,14 @@ export function useBrowserStream(
       closeSocket();
       frameBuffer.dispose();
     };
-  }, [reconnectGeneration, enabled, frameBuffer, threadId]);
+  }, [
+    reconnectGeneration,
+    enabled,
+    frameBuffer,
+    threadId,
+    onNavRejectedRef,
+    seedRef,
+  ]);
 
   // 引导已打开的流向已改变的种子在波段内而
   // 不是重建套接字。 只有在活页与种子目标

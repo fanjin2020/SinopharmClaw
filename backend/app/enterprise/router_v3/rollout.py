@@ -40,10 +40,10 @@ async def evidence(db, agents, cfg):
     prior = [r for r in (await db.execute(sa.select(cases).where(cases.c.owner == operator.get()).order_by(cases.c.id))).mappings() if (r["last_result"] or {}).get("passed")]
     signature = digest(
         [
-            "case-target-replay-v2",
+            "source-and-follow-v3",
             operator.get(),
             cfg.model_dump(),
-            sorted((a.id, a.app, a.description, a.name, a.signatures, a.skills, a.joints) for a in agents),
+            sorted((a.id, a.app, a.description, a.name, a.signatures, a.skills, a.joints, a.follow, a.sources, a.source_kinds, a.asset_views) for a in agents),
             [(r["id"], r["revision"]) for r in rows],
             [p["id"] for p in pairs],
             [(r["id"], r["app_id"], r["question"], r["expected"], r["tolerance"], r["last_result"]) for r in prior],
@@ -172,7 +172,9 @@ def comparison_stats(items, cfg):
         counts["changed"] += int(item.get("changed") is True)
         counts["valid" if item.get("invalid") is False else "invalid"] += 1
     coverage = counts["completed"] / max(1, counts["count"])
-    return dict(**counts, coverage=coverage, ready=not counts["invalid"] and counts["valid"] >= cfg.shadow_min_samples and coverage >= cfg.shadow_min_coverage)
+    # 差异并不必然代表错误。差异过多需先人工复核，再启动新一轮旁路。
+    change_rate = counts["changed"] / max(1, counts["completed"])
+    return dict(**counts, coverage=coverage, change_rate=change_rate, ready=change_rate <= 0.20 and not counts["invalid"] and counts["valid"] >= cfg.shadow_min_samples and coverage >= cfg.shadow_min_coverage)
 
 
 async def stats(db, row, cfg=None):
@@ -190,7 +192,7 @@ async def promote(db, row, agents, cfg, active):
     await require_gate(db, row, agents, cfg, active)
     summary = await stats(db, row, cfg)
     if not summary["ready"]:
-        raise ValueError("旁路有效样本或覆盖率不足，或存在无效计划。请检查对比任务，必要时重新开始旁路。")
+        raise ValueError("旁路有效样本或覆盖率不足，存在无效计划或差异率超过 20%。请检查对比任务，必要时重新开始旁路。")
     await audit(db, "确认调度候选上线", row["id"], 对比=summary)
 
 

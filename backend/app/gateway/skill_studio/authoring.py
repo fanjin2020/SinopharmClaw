@@ -91,7 +91,9 @@ group 必须取自当前资产 groups 或空串。图表取 table、bar、pie、
 明确要求同比、环比或关闭对比时，将 comparison 设置为“同比”“环比”或空串。它是试跑建议。rules 是简短中文报告呈现规则数组。questions 是脱敏示例问法数组。存在歧义或用户未确认制度与统计口径时，只返回 clarification。"""
     draft = {key: value for key, value in current.items() if key not in ("cases", "references")}
     catalog = [{key: item.get(key) for key in ("id", "version", "name", "meaning", "unit", "groups", "closed_through", "require_balance")} for item in options]
-    msg = await model.ainvoke([SystemMessage(content=guide), HumanMessage(content=json.dumps({"需求": message, "草稿": draft, "可选指标": catalog}, ensure_ascii=False))])
+    from app.gateway.organization import model_meter
+
+    msg = await model_meter.invoke(model, [SystemMessage(content=guide), HumanMessage(content=json.dumps({"需求": message, "草稿": draft, "可选指标": catalog}, ensure_ascii=False))])
     return parse_suggestion(extract_response_text(msg.content))
 
 
@@ -122,8 +124,8 @@ def guided(body, options, old, message, comparison):
 
 def _default_preview_month(steps, allowed):
     closed = [allowed[(s.asset_id, s.version)].get("closed_through") for s in steps if (s.asset_id, s.version) in allowed]
-    valid = sorted(m for m in closed if isinstance(m, str) and re.fullmatch(r"\d{4}-\d{2}", m))
-    if valid:
+    valid = sorted(m for m in closed if isinstance(m, str) and re.fullmatch(r"\d{4}-(?:0[1-9]|1[0-2])", m))
+    if valid and len(valid) == len(steps):
         return valid[0]
     prev = (datetime.now(UTC) + timedelta(hours=8)).replace(day=1) - timedelta(days=1)
     return prev.strftime("%Y-%m")
@@ -171,7 +173,10 @@ async def interview(uid, app, request, *, admin=False):
     if os.getenv("SC_STUDIO_MODEL_AUTHORING") == "1":
         try:
             async with asyncio.timeout(20):
-                suggestion = await _suggest(msg, old, options[:100])
+                from app.gateway.organization.model_meter import attribution
+
+                with attribution(uid, app, "技能编写"):
+                    suggestion = await _suggest(msg, old, options[:100])
             if suggestion.clarification:
                 return {"message": suggestion.clarification}
             comparison = suggestion.comparison

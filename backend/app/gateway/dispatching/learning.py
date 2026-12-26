@@ -38,7 +38,7 @@ def snapshot(rows, pairs, agents):
         [
             sorted((r["id"], r["revision"], r["validation"], r.get("_thread")) for r in rows),
             sorted((x["id"], x["sample_revision"]) for x in pairs),
-            sorted((a.app, a.id, a.name, a.signatures, a.skills, a.asset_views, a.sources) for a in agents),
+            sorted((a.app, a.id, a.name, a.signatures, a.skills, a.asset_views, a.sources, a.source_kinds, a.follow, a.joints, a.description) for a in agents),
         ]
     )
 

@@ -38,12 +38,14 @@ class RequestBody(Strict):
 
 def cluster(table, keys):
     def category(k):
-        name = k + " " + table["fields"][k].get("label", "")
+        name = re.sub(r"(?<=[a-z])(?=[A-Z])", "_", k) + " " + (table["fields"][k].get("label") or "")
+        # 先排除审计时间和标识。candidate 等单词中的 date 不能作为业务日期。
+        if re.search(r"(?:^|_)(?:create|update|modify|delete)(?:d)?(?:_|time|date|at|$)|audit|version|修改时间|日志", name, re.I):
+            return "技术字段待核实"
         for title, pattern in [
-            ("期间", "month|date|period|年度|日期|时间|月份"),
+            ("期间", r"(?<![a-z])(?:month|date|period|year|ym|begindate|enddate|birthdate|joinworkdate)(?![a-z])|年度|日期|时间|月份"),
             ("组织", "dept|org|company|公司|部门|组织"),
             ("人员", "employee|person|psn|员工|人员"),
-            ("技术字段待核实", "created|updated|audit|version|修改时间|日志"),
             ("金额", "pay|amount|cost|费用|金额|工资|成本"),
         ]:
             if re.search(pattern, name, re.I):
@@ -314,7 +316,10 @@ async def run(aid, sid, uid, body):
     reservation = sa.and_(batches.c.id == target["id"], batches.c.lease == lease, batches.c.status == "running")
     try:
         async with asyncio.timeout(55):
-            raw = await learning._invoke(payload)
+            from app.gateway.organization.model_meter import attribution
+
+            with attribution(uid, aid, "分批学习"):
+                raw = await learning._invoke(payload)
         advice = Advice(revision=body.revision, table=body.table, columns=keys, names=body.names)
         result = normalize_advice(raw, advice, table, keys, core=body.cores)
         result["usage"] = getattr(raw, "usage", None)

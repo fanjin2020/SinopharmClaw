@@ -246,6 +246,7 @@ export type Workspace = {
   drafts: Draft[];
   published: Published[];
   reviews: Review[];
+  review_meta?: { count: number };
   documents: Ref[];
   document_registry?: {
     id: string;

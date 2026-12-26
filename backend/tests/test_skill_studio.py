@@ -156,12 +156,11 @@ async def test_export_and_interview(hr_data, monkeypatch):
 @pytest.mark.asyncio
 async def test_http_directory_privacy_and_export_proof(hr_data, monkeypatch):
     from fastapi import FastAPI, Request
-    from httpx import ASGITransport, AsyncClient
 
     from app.gateway.auth_disabled import AUTH_SOURCE_SESSION
     from app.gateway.routers import skill_studio
 
-    uid, app, _, _, body = await setup(hr_data, monkeypatch)
+    uid, app, other, sf, body = await setup(hr_data, monkeypatch)
     site = FastAPI()
     site.include_router(skill_studio.router)
 
@@ -172,7 +171,9 @@ async def test_http_directory_privacy_and_export_proof(hr_data, monkeypatch):
         return await call_next(request)
 
     root = "/api/v1/skill-studio"
-    async with AsyncClient(transport=ASGITransport(app=site), base_url="http://test") as client:
+    from _review_browser import client_for
+
+    async with client_for(site) as client:
         result = await client.get(root)
         assert app in {a["id"] for a in result.json()["apps"]}
         result = await client.get(root + "/" + app)
@@ -188,6 +189,11 @@ async def test_http_directory_privacy_and_export_proof(hr_data, monkeypatch):
         ok = await client.post(url + "/test", json={"month": "2026-01"})
         assert ok.status_code == 200
         assert (await client.post(url + "/download", json={"trial": {"month": "2026-01"}, "proof": ok.json()["proof"], "format": "xlsx"})).status_code == 403
+        # 已试跑成功后移除联合来源成员，历史凭证不得继续授予取数能力。
+        async with sf.begin() as db:
+            await db.execute(app_users.delete().where(app_users.c.app_id == other, app_users.c.user_id == uid))
+        revoked = await client.post(url + "/test", json={"month": "2026-01"})
+        assert revoked.status_code in (403, 409, 422) and "cells" not in revoked.text
 
 
 @pytest.mark.asyncio

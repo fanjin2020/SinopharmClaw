@@ -45,7 +45,6 @@ import {
 import {
   deriveAssistantTurnUsageState,
   deriveStableMessageGroups,
-  type AssistantTurnUsageState,
 } from "@/core/messages/derived-state";
 import {
   deriveHumanInputThreadState,
@@ -149,37 +148,83 @@ type SettledStreamMetadataState = {
   snapshot: StreamMetadataSnapshot;
 };
 
-function useStableArtifactPaths(paths: readonly string[] | undefined) {
-  const previousPathsRef = useRef<readonly string[]>(EMPTY_ARTIFACT_PATHS);
-  return useMemo(() => {
-    const nextPaths = paths ?? EMPTY_ARTIFACT_PATHS;
-    const previousPaths = previousPathsRef.current;
-    if (areStringArraysEqual(previousPaths, nextPaths)) {
-      return previousPaths;
+function buildSourceSnapshots(
+  messages: readonly Message[],
+  readMessageKnowledgeSources: ReturnType<typeof createKnowledgeSourceReader>,
+  priorSnapshots?: ReadonlyMap<string | Message, RetrievalSource[]>,
+) {
+  const byMessage = new Map<Message, RetrievalSource[]>();
+  const nextSnapshots = new Map<string | Message, RetrievalSource[]>();
+  const evidence = new Map<string, RetrievalSource>();
+  for (const message of messages) {
+    for (const source of readMessageKnowledgeSources(message))
+      evidence.set(source.id, source);
+    if (message.type === "ai") {
+      const key = message.id ?? message;
+      const next = [...evidence.values()];
+      const previous = priorSnapshots?.get(key);
+      const snapshot =
+        previous?.length === next.length &&
+        previous.every((source, index) => source.id === next[index]?.id)
+          ? previous
+          : next;
+      byMessage.set(message, snapshot);
+      nextSnapshots.set(key, snapshot);
     }
-    previousPathsRef.current = nextPaths;
-    return nextPaths;
-  }, [paths]);
+  }
+  return { messages, snapshots: nextSnapshots, byMessage };
+}
+
+function useMessageSources(messages: readonly Message[]) {
+  const read = useMemo(() => createKnowledgeSourceReader(), []);
+  const [state, setState] = useState(() =>
+    buildSourceSnapshots(messages, read),
+  );
+  if (state.messages === messages) return state.byMessage;
+  const next = buildSourceSnapshots(messages, read, state.snapshots);
+  setState(next);
+  return next.byMessage;
+}
+
+function useTurnUsage(groups: ThreadMessageGroup[]) {
+  const [state, setState] = useState(() => ({
+    groups,
+    usage: deriveAssistantTurnUsageState(groups),
+  }));
+  if (state.groups === groups) return state.usage.byGroupIndex;
+  const usage = deriveAssistantTurnUsageState(groups, state.usage);
+  setState({ groups, usage });
+  return usage.byGroupIndex;
+}
+
+function useStableArtifactPaths(paths: readonly string[] | undefined) {
+  const next = paths ?? EMPTY_ARTIFACT_PATHS;
+  const [stable, setStable] = useState(next);
+  if (areStringArraysEqual(stable, next)) return stable;
+  setStable(next);
+  return next;
 }
 
 function useStableMessageGroups(
   messages: Message[],
   isLoading: boolean,
 ): ThreadMessageGroup[] {
-  const previousGroupsRef = useRef<ThreadMessageGroup[]>([]);
-  const previousIsLoadingRef = useRef(false);
-  return useMemo(() => {
-    const previousGroups = previousGroupsRef.current;
-    const stableGroups = deriveStableMessageGroups(
-      messages,
-      isLoading,
-      previousGroups,
-      previousIsLoadingRef.current,
-    );
-    previousGroupsRef.current = stableGroups;
-    previousIsLoadingRef.current = isLoading;
-    return stableGroups;
-  }, [isLoading, messages]);
+  // 只在输入变化时重算。React 丢弃未提交的渲染时，也会丢弃对应的分组快照。
+  const [snapshot, setSnapshot] = useState(() => ({
+    messages,
+    isLoading,
+    groups: deriveStableMessageGroups(messages, isLoading, [], false),
+  }));
+  if (snapshot.messages === messages && snapshot.isLoading === isLoading)
+    return snapshot.groups;
+  const groups = deriveStableMessageGroups(
+    messages,
+    isLoading,
+    snapshot.groups,
+    snapshot.isLoading,
+  );
+  setSnapshot({ messages, isLoading, groups });
+  return groups;
 }
 
 export const MESSAGE_LIST_DEFAULT_PADDING_BOTTOM = 24;
@@ -399,35 +444,9 @@ export function MessageList({
   const sidecar = useMaybeSidecar();
   const [selectionToolbar, setSelectionToolbar] =
     useState<SelectionToolbarState | null>(null);
-  const previousKnowledgeSnapshotsRef = useRef(
-    new Map<string | Message, RetrievalSource[]>(),
-  );
-  const readMessageKnowledgeSources = useMemo(createKnowledgeSourceReader, []);
-  const knowledgeSourcesByMessage = useMemo(() => {
-    const byMessage = new Map<Message, RetrievalSource[]>();
-    const nextSnapshots = new Map<string | Message, RetrievalSource[]>();
-    const evidence = new Map<string, RetrievalSource>();
-    for (const message of messages) {
-      for (const source of readMessageKnowledgeSources(message))
-        evidence.set(source.id, source);
-      if (message.type === "ai") {
-        const key = message.id ?? message;
-        const next = [...evidence.values()];
-        const previous = previousKnowledgeSnapshotsRef.current.get(key);
-        const snapshot =
-          previous?.length === next.length &&
-          previous.every((source, index) => source.id === next[index]?.id)
-            ? previous
-            : next;
-        byMessage.set(message, snapshot);
-        nextSnapshots.set(key, snapshot);
-      }
-    }
-    previousKnowledgeSnapshotsRef.current = nextSnapshots;
-    return byMessage;
-  }, [messages, readMessageKnowledgeSources]);
+  const knowledgeSourcesByMessage = useMessageSources(messages);
   const groupedMessages = useStableMessageGroups(messages, thread.isLoading);
-  // 时间表事件线坐落在他们所遵循的转弯后。
+  // 将定时任务事件放在对应的对话轮次之后。
   const placedTaskEvents = useMemo(
     () =>
       scheduledTaskEvents && scheduledTaskEvents.length > 0
@@ -624,17 +643,7 @@ export function MessageList({
       updateSubtask(task);
     }
   }, [renderedSubtasks, updateSubtask]);
-  const previousTurnUsageStateRef = useRef<AssistantTurnUsageState | undefined>(
-    undefined,
-  );
-  const turnUsageMessagesByGroupIndex = useMemo(() => {
-    const state = deriveAssistantTurnUsageState(
-      groupedMessages,
-      previousTurnUsageStateRef.current,
-    );
-    previousTurnUsageStateRef.current = state;
-    return state.byGroupIndex;
-  }, [groupedMessages]);
+  const turnUsageMessagesByGroupIndex = useTurnUsage(groupedMessages);
   const runDurationDisplaysByGroupIndex = useMemo(
     () => getRunDurationDisplaysByGroupIndex(groupedMessages),
     [groupedMessages],

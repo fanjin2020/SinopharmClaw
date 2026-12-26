@@ -11,7 +11,7 @@ from app.gateway.applications.connectors import independent
 from app.gateway.applications.contracts import EXTERNAL_DATABASES, business_schema
 from app.gateway.applications.targets import check_target
 from app.gateway.data_sources import database
-from app.gateway.data_sources.query import PERSONNEL_FIELD_LABELS
+from app.gateway.data_sources.system_dictionary import LABELS as PERSONNEL_FIELD_LABELS
 from sinopharm.config.credentials_key import get_credentials_cipher
 
 # 系统库包含登录和密钥等内部表，只开放已有的业务对象。外部连接使用管理员列出的表和视图。

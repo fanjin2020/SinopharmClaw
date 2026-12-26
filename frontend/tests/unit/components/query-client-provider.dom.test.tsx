@@ -5,7 +5,7 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
-import { StrictMode, type ReactNode } from "react";
+import { useLayoutEffect, StrictMode, type ReactNode } from "react";
 
 import { QueryClientProvider } from "@/components/query-client-provider";
 import { useAgents } from "@/core/agents/hooks";
@@ -69,14 +69,20 @@ function response(url: string, account: string) {
 }
 
 function AuthProbe() {
-  auth = useAuth();
-  return <output data-testid="user">{auth.user?.id ?? "signed out"}</output>;
+  const session = useAuth();
+  useLayoutEffect(() => {
+    auth = session;
+  });
+  return <output data-testid="user">{session.user?.id ?? "signed out"}</output>;
 }
 
 function QueryProbe() {
   const { user } = useAuth();
-  client = useQueryClient();
-  clients.add(client);
+  const current = useQueryClient();
+  useLayoutEffect(() => {
+    client = current;
+    clients.add(current);
+  });
   const projects = useProjects("active");
   const agents = useAgents();
   const models = useModels();
@@ -199,7 +205,9 @@ test("late mutation callbacks retain only the previous account's client", async 
         );
       },
     });
-    mutate = () => mutation.mutateAsync();
+    useLayoutEffect(() => {
+      mutate = () => mutation.mutateAsync();
+    });
     return <QueryProbe />;
   }
   render(
@@ -312,8 +320,11 @@ test("StrictMode effect replay preserves active observers and cache invalidation
 
 test("providers without auth and with unknown auth have independent mount-local caches", () => {
   function ClientProbe() {
-    client = useQueryClient();
-    clients.add(client);
+    const current = useQueryClient();
+    useLayoutEffect(() => {
+      client = current;
+      clients.add(current);
+    });
     return <output>public content</output>;
   }
   const first = render(

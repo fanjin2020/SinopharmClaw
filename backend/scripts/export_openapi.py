@@ -71,7 +71,6 @@ def render_typescript_contract(schema: dict[str, Any]) -> str:
     """生成零外部依赖的确定性前端 TypeScript 路由契约声明文件。"""
     paths = schema.get("paths") or {}
     lines: list[str] = [
-        "/* eslint-disable */",
         "// 由 backend/scripts/export_openapi.py 自动生成，请勿手工编辑。",
         "// 更新命令：make openapi-types；CI 漂移校验：make openapi-check",
         "",

@@ -780,7 +780,7 @@ function useThrottledValue(
   intervalMs: number,
   resetKey: string,
 ) {
-  const [throttledValue, setThrottledValue] = useState(value);
+  const [snapshot, setSnapshot] = useState({ value, resetKey });
   const latestValueRef = useRef(value);
   const lastFlushAtRef = useRef(0);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -796,7 +796,7 @@ function useThrottledValue(
         timeoutRef.current = null;
       }
       lastFlushAtRef.current = Date.now();
-      setThrottledValue(value);
+      setSnapshot({ value, resetKey });
       return;
     }
 
@@ -806,7 +806,7 @@ function useThrottledValue(
         timeoutRef.current = null;
       }
       lastFlushAtRef.current = Date.now();
-      setThrottledValue(value);
+      setSnapshot({ value, resetKey });
       return;
     }
 
@@ -818,7 +818,7 @@ function useThrottledValue(
         timeoutRef.current = null;
       }
       lastFlushAtRef.current = now;
-      setThrottledValue(value);
+      setSnapshot({ value, resetKey });
       return;
     }
 
@@ -829,7 +829,7 @@ function useThrottledValue(
     timeoutRef.current = setTimeout(() => {
       timeoutRef.current = null;
       lastFlushAtRef.current = Date.now();
-      setThrottledValue(latestValueRef.current);
+      setSnapshot({ value: latestValueRef.current, resetKey });
     }, intervalMs - elapsed);
   }, [intervalMs, resetKey, value]);
 
@@ -841,7 +841,7 @@ function useThrottledValue(
     };
   }, []);
 
-  return intervalMs <= 0 || resetKeyRef.current !== resetKey
+  return intervalMs <= 0 || snapshot.resetKey !== resetKey
     ? value
-    : throttledValue;
+    : snapshot.value;
 }

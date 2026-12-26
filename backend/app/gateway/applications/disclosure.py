@@ -1,5 +1,7 @@
 """已发布指标的样本阈值和首期固定发布切片。"""
 
+from app.gateway.data_sources.system_dictionary import amount_policy, category_filter
+
 POLICY_VERSION = "company-month-v1"
 
 
@@ -33,7 +35,7 @@ def check_publication(threshold, metric, period, group, companies, *, partial=Fa
     check_period(threshold, metric.time_key, period, monthly=monthly)
     if metric.operation in ("最大值", "最小值"):
         raise PermissionError("受保护指标不发布个体极值")
-    if metric.filters and not (salary and len(metric.filters) == 1 and all(f.field == "pay_kind" and f.op == "=" and f.value in ("regular", "bonus") for f in metric.filters)):
+    if metric.filters and not (salary and len(metric.filters) == 1 and all(category_filter(amount_policy(metric.table, True), f) for f in metric.filters)):
         raise PermissionError("受保护指标仅发布已明确划分的固定切片")
 
 

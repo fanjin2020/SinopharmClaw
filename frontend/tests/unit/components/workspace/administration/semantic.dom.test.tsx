@@ -486,9 +486,10 @@ test("200 列跨批分析跳过手填项，第二批中断后只重试未完成�
   const calls = rs
     .mocked(directoryApi)
     .mock.calls.map((row) => (row[2] as { columns: string[] }).columns);
-  expect(calls.map((c) => c.length)).toEqual([24, 1, 1]);
+  // 第一批只返回 c2，补学时还需重新请求其余 23 列与中断的 c26。
+  expect(calls.map((c) => c.length)).toEqual([24, 1, 24]);
   expect(calls[1]).toEqual(["c26"]);
-  expect(calls[2]).toEqual(["c26"]);
+  expect(calls[2]).toEqual(Array.from({ length: 24 }, (_, i) => "c" + (i + 3)));
   expect(calls.flat()).not.toContain("c1");
   expect(screen.getByLabelText<HTMLInputElement>("c1 含义").value).toBe(
     "手填名称",

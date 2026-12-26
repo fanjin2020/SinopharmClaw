@@ -130,7 +130,7 @@ class ChannelWebhookInbox:
             await db.execute(inbox.insert().from_select(["delivery_id", "event", "available_at"], sa.select(sa.literal("check"), sa.literal("probe"), self._clock(db)).where(sa.false())))
             await db.rollback()
 
-    async def overview(self):
+    async def overview(self, *, page=1, state="all", search=""):
         async with self._session_factory() as db:
             clock = await db.scalar(sa.select(self._clock(db)))
             seen = await db.scalar(sa.select(consumers.c.last_seen).where(consumers.c.provider == "github"))
@@ -138,12 +138,20 @@ class ChannelWebhookInbox:
             pending = sa.and_(c.completed_at.is_(None), c.isolated_at.is_(None))
             count, oldest = (await db.execute(sa.select(sa.func.count(), sa.func.min(c.received_at)).where(pending))).one()
             isolated = await db.scalar(sa.select(sa.func.count()).where(c.completed_at.is_(None), c.isolated_at.is_not(None)))
+            filters = [c.completed_at.is_(None)]
+            if state == "isolated":
+                filters.append(c.isolated_at.is_not(None))
+            elif state == "pending":
+                filters.append(c.isolated_at.is_(None))
+            if search.strip():
+                filters.append(c.delivery_id.contains(search.strip(), autoescape=True))
+            matched = await db.scalar(sa.select(sa.func.count()).where(*filters))
             entries = (
                 await db.execute(
-                    sa.select(c.delivery_id, c.attempts, c.first_failure_at, c.error_kind, c.isolated_at, c.available_at).where(c.completed_at.is_(None)).order_by(c.isolated_at.is_(None), c.received_at, c.delivery_id).limit(50)
+                    sa.select(c.delivery_id, c.attempts, c.first_failure_at, c.error_kind, c.isolated_at, c.available_at).where(*filters).order_by(c.isolated_at.is_not(None), c.received_at, c.delivery_id).limit(50).offset((page - 1) * 50)
                 )
             ).mappings()
-            return dict(worker_seen=seen, worker_online=bool(seen and clock - seen <= 90), pending=count, oldest_seconds=max(0, clock - oldest) if oldest else 0, isolated=isolated, items=[dict(e) for e in entries])
+            return dict(matched=matched, worker_seen=seen, worker_online=bool(seen and clock - seen <= 90), pending=count, oldest_seconds=max(0, clock - oldest) if oldest else 0, isolated=isolated, items=[dict(e) for e in entries])
 
     @classmethod
     async def resolve(cls, db, delivery_id, action):

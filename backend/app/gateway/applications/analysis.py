@@ -7,6 +7,7 @@ from decimal import Decimal, localcontext
 import sqlalchemy as sa
 
 from app.gateway.applications import catalog, derived_dimensions, disclosure, execute, metric_units, metrics, periods
+from app.gateway.data_sources.system_dictionary import ALLOWED_AGGREGATES, HISTORY, amount_policy
 
 OPS = {"=": operator.eq, "!=": operator.ne, ">": operator.gt, "<": operator.lt, ">=": operator.ge, "<=": operator.le}
 
@@ -22,7 +23,8 @@ def statement(row, m, period, group, dim, scope, schema, *, driver=None):
     movement = (periods.first(period.start), period.last) if m.time_mode == "变动事件" else None
     metadata, main, expr, conditions, company = execute.bound_source(row, m.table, scope, schema, as_of=instant, movement=movement, route=m.route)
     system = row["config"]["connection"] == "system-hr"
-    salary = system and m.table == "payroll_records"
+    policy = amount_policy(m.table, system)
+    salary = policy is not None
     if period.start and not snapshot:
         date = main.c[m.time_key]
         field = fields[m.time_key]
@@ -49,7 +51,7 @@ def statement(row, m, period, group, dim, scope, schema, *, driver=None):
         metric = sa.func.count(sa.distinct(key))
     else:
         metric = {"合计": sa.func.sum, "平均值": sa.func.avg, "最大值": sa.func.max, "最小值": sa.func.min, "非空数": sa.func.count}[op](key)
-    if salary and op not in ("合计", "平均值", "记录数", "非空数"):
+    if salary and op not in ALLOWED_AGGREGATES:
         raise PermissionError("系统薪酬不允许按个人极值或金额去重披露")
     # 金额先保留整数分。均值用精确的分子和分母，避免 SQLite AVG 提前转为浮点。
     if salary and op == "平均值":
@@ -80,7 +82,7 @@ def statement(row, m, period, group, dim, scope, schema, *, driver=None):
     # 汇总空集不能充当已知零值。系统人力及薪酬始终按不同员工人数核验披露阈值。
     sample = sa.func.count() if op == "记录数" else sa.func.count(key)
     if system and "personnel_records" in metadata.tables:
-        person = sa.func.trim(metadata.tables["personnel_records"].c.psncode)
+        person = sa.func.trim(metadata.tables["personnel_records"].c[HISTORY["key"]])
         sample = sa.func.count(sa.distinct(person if op == "记录数" else sa.case((key.is_not(None), person))))
     if person_key := row.get("studio_person_key"):
         person = sa.func.trim(sa.cast(main.c[person_key], sa.String))
@@ -103,23 +105,23 @@ def statement(row, m, period, group, dim, scope, schema, *, driver=None):
         raise ValueError("缺少可核验的人员去重键")
     if minimum > 1 and not person_key:
         stmt = stmt.having(sa.func.count(sa.case((sa.func.length(person) > 0, 1))) == sa.func.count())
-    if salary and not any(f.field == "pay_kind" for f in m.filters):
+    if policy and not any(f.field == policy["category"] for f in m.filters):
         # 未按工资类型筛选时，各非空类型必须分别达到阈值，防止以合计减去公开类型推回小组。
-        for kind in ("regular", "bonus"):
-            included = main.c.pay_kind == kind
+        for kind in policy["choices"]:
+            included = main.c[policy["category"]] == kind
             if op != "记录数":
                 included = sa.and_(included, key.is_not(None))
             n = sa.func.count(sa.distinct(sa.case((included, person))))
             stmt = stmt.having(sa.or_(n == 0, n >= minimum))
     stmt = stmt.having(sample >= minimum)
-    cents = salary and op in ("合计", "平均值", "最大值", "最小值")
-    return stmt.limit(row.get("_breakdown_limit", 10000) + 1), cents
+    scale = metric_units.scale(policy["output"]) / metric_units.scale(policy["storage"]) if policy and op in ("合计", "平均值") else None
+    return stmt.limit(row.get("_breakdown_limit", 10000) + 1), scale
 
 
 async def aggregate(conn, schema, row, m, period, group, dim, scope):
     from app.gateway.applications.query_budget import execute_metric
 
-    stmt, cents = statement(row, m, period, group, dim, scope, schema, driver=conn.dialect.name)
+    stmt, scale = statement(row, m, period, group, dim, scope, schema, driver=conn.dialect.name)
     result = (await execute_metric(conn, row, stmt)).all()
     if len(result) > row.get("_breakdown_limit", 10000):
         raise ValueError("结果分组超过上限，请缩小查询范围")
@@ -136,12 +138,12 @@ async def aggregate(conn, schema, row, m, period, group, dim, scope):
             k = dim[3].labels[k]
         if k in out:
             raise ValueError("分组编码不唯一，请核对来源映射")
-        if cents and m.operation == "平均值":
+        if scale and m.operation == "平均值":
             total, count = record[-2:]
-            out[k] = Decimal(total) / (100 * count) if total is not None and count else None
+            out[k] = Decimal(total) / (scale * count) if total is not None and count else None
         else:
             v = record[-1]
-            out[k] = None if v is None else Decimal(str(v)) / (100 if cents else 1)
+            out[k] = None if v is None else Decimal(str(v)) / (scale or 1)
     return out
 
 
@@ -198,7 +200,8 @@ async def collect(row, plan, scope):
             data = {}
             for key in plan.required:
                 m = graph.items[key]
-                payroll = row["config"].get("connection") == "system-hr" and m.table == "payroll_records" and m.operation in ("合计", "平均值")
+                policy = amount_policy(m.table, row["config"].get("connection") == "system-hr")
+                normalized_unit = policy["output"] if policy and m.operation in ("合计", "平均值") else None
                 slices = []
                 for leaf in leaf_windows(m, period):
                     if row["kind"] == "api":
@@ -207,7 +210,7 @@ async def collect(row, plan, scope):
                         groups = await aggregate(conn, schema, row, m, leaf, plan.group, plan.dimensions[key], external)
                         if plan.group == "公司":
                             groups = {codes[k]: v for k, v in groups.items()}
-                    slices.append({k: metric_units.calculation(m, v, payroll=payroll) for k, v in groups.items()})
+                    slices.append({k: metric_units.calculation(m, v, normalized_unit=normalized_unit) for k, v in groups.items()})
                 data[key] = slices[0] if len(slices) == 1 else complete_mean(slices)
             keys = set().union(*(set(v) for v in data.values()))
             if plan.group == "公司":

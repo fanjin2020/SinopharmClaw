@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -24,16 +24,10 @@ export function ModelLoadErrorBanner({
   // 观察共享查询而不启动它。模型消费者仍然负
   // 责加载。这个单一观察者只集中他们的反馈。
   const { error, isFetching, refetch } = useModels({ enabled: false });
-  const visibleErrorRef = useRef<Error | null>(null);
-
-  // TanStack 在另一个观察者反射时清除了空查询错误。
-  // 保持旗子的稳定，直到共享请求成功或失败。
-  if (error) {
-    visibleErrorRef.current = error;
-  } else if (!isFetching) {
-    visibleErrorRef.current = null;
-  }
-  const visibleError = error ?? visibleErrorRef.current;
+  // 正在重试时延续上一次报错；请求完成后以实际结果更新。
+  const [lastError, remember] = useState<Error | null>(null);
+  const visibleError = error ?? (isFetching ? lastError : null);
+  if (visibleError !== lastError) remember(visibleError);
 
   const retry = async () => {
     setIsRetrying(true);

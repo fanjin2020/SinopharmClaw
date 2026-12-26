@@ -1,4 +1,3 @@
-/* eslint-disable */
 // 由 backend/scripts/export_openapi.py 自动生成，请勿手工编辑。
 // 更新命令：make openapi-types；CI 漂移校验：make openapi-check
 

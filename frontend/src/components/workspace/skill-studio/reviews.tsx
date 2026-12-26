@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ADMIN_PAGES } from "@/core/auth/workspace-administration";
@@ -8,7 +8,9 @@ import {
   withAdminScope,
 } from "@/core/organization/admin-links";
 
-import { api, type Context, type Review } from "./api";
+import { firstPage, Pager, ReviewFilter } from "../review-paging";
+
+import { api, type Context, type Review, type Workspace } from "./api";
 import { field, panel } from "./fields";
 
 const states: Record<string, string> = {
@@ -207,12 +209,75 @@ export function Reviews({
   context: Context;
   canOpenRouting?: boolean;
 }) {
-  const { data } = context;
+  const { data, root } = context;
+  const [filter, change] = useState(firstPage);
+  const extra = !!filter.state || !!filter.search || filter.page > 1;
+  const [response, setResponse] = useState<{
+    root: string;
+    filter: typeof filter;
+    source: Workspace;
+    page?: Workspace;
+  }>();
+  useEffect(() => {
+    if (!extra) return;
+    const controller = new AbortController();
+    const query = new URLSearchParams({
+      review_page: String(filter.page),
+      review_state: filter.state,
+      review_search: filter.search,
+    });
+    // 筛选、切换应用或审批刷新时丢弃旧的请求，避免旧审批单出现在新应用。
+    void api<Workspace>(`${root}?${query}`, undefined, controller.signal)
+      .then((page) => {
+        if (!controller.signal.aborted)
+          setResponse({ root, filter, source: data, page });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted)
+          setResponse({ root, filter, source: data });
+      });
+    return () => controller.abort();
+  }, [extra, data, root, filter]);
+  const current =
+    response?.root === root &&
+    response.filter === filter &&
+    response.source === data
+      ? response
+      : undefined;
+  const view = extra ? current?.page : data;
   return (
     <div className="grid items-start gap-4 text-sm xl:grid-cols-[minmax(0,1fr)_360px]">
       <div className="space-y-4">
-        {!data.reviews.length && <p className={panel}>当前没有共享申请</p>}
-        {data.reviews.map((item) => (
+        <ReviewFilter
+          value={filter}
+          change={change}
+          states={{
+            pending: "待审核",
+            approved: "待发布",
+            published: "已发布",
+            rejected: "已驳回",
+            revoked: "已撤销",
+          }}
+          placeholder="申请、草稿或智能体编号"
+        />
+        {view && (
+          <Pager
+            label="审批与版本"
+            page={filter.page}
+            count={view.review_meta?.count ?? view.reviews.length}
+            size={50}
+            change={(page) => change({ ...filter, page })}
+          />
+        )}
+        {!view && (
+          <p role="status">
+            {current ? "加载失败，请重新查询" : "正在加载审批单…"}
+          </p>
+        )}
+        {view && !view.reviews.length && (
+          <p className={panel}>当前没有共享申请</p>
+        )}
+        {view?.reviews.map((item) => (
           <Card
             key={item.id}
             context={context}

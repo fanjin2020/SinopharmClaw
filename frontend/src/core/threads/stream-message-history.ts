@@ -3,6 +3,8 @@
 import type { Message } from "@langchain/langgraph-sdk";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { useCommittedRef } from "@/core/use-committed-value";
+
 import { getMessageRunId } from "../messages/run-duration";
 import {
   extractContentFromMessage,
@@ -1124,8 +1126,7 @@ export function useCoalescedStreamMessages(
   // `null` 表示"没有快照属于当前流":活的阵列被还原到最前沿的写回地，所以从更早流留下的快照永远无法被刷取。 这个悬钩活会话开关(聊天页故意避免再挂载，参见其 `onStart`
   // 评论),所以保留快照否则会是另一个会话的信息。
   const [snapshot, setSnapshot] = useState<Message[] | null>(null);
-  const latestRef = useRef(messages);
-  latestRef.current = messages;
+  const latestRef = useCommittedRef(messages);
   // 钟表:一时钟步(NTP, 睡眠/ 醒悟) 之间， 否则会被添加到所剩的间隔中， 并拖住跳跃长度的写回。 - 无穷表示"从未被写回", 因此溪流的第一次更新总是取出前锋。
   const lastFlushRef = useRef(Number.NEGATIVE_INFINITY);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1139,7 +1140,7 @@ export function useCoalescedStreamMessages(
         ? previous
         : latestRef.current,
     );
-  }, []);
+  }, [latestRef]);
 
   const clearPendingFlush = useCallback(() => {
     if (timerRef.current !== null) {

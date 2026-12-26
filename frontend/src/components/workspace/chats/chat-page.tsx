@@ -84,6 +84,7 @@ import {
   threadTokenUsageToTokenUsage,
 } from "@/core/threads/token-usage";
 import { projectIdOfThread, textOfMessage } from "@/core/threads/utils";
+import { useHydrated } from "@/core/use-committed-value";
 import { env } from "@/env";
 import { cn } from "@/lib/utils";
 
@@ -153,12 +154,8 @@ export default function ChatPage() {
   const branchThread = useBranchThread();
   const backendTokenUsage = threadTokenUsageToTokenUsage(threadTokenUsage.data);
   const contextUsage = selectContextUsage(threadTokenUsage.data);
-  const mountedRef = useRef(false);
+  const mounted = useHydrated();
   useSpecificChatMode();
-
-  useEffect(() => {
-    mountedRef.current = true;
-  }, []);
 
   // 在会话之间的导航时保持受欢迎的布局同步(边栏点击,"新聊天"按钮).
   // Sontinent in /chats/new 通过下方的
@@ -769,7 +766,7 @@ export default function ChatPage() {
                       {modelChoiceSummary}
                     </p>
                   )}
-                  {mountedRef.current ? (
+                  {mounted ? (
                     <InputBox
                       className={cn(
                         "bg-background/5 w-full",

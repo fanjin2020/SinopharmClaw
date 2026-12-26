@@ -43,6 +43,8 @@ async def test_webhook_inbox_migration_matches_runtime_schema(tmp_path):
         await asyncio.to_thread(command.upgrade, config, new_revision)
         assert script.get_revision("0082_review_delivery").down_revision == new_revision
         await asyncio.to_thread(command.upgrade, config, "0082_review_delivery")
+        assert script.get_revision("0083_billing_evidence").down_revision == "0082_review_delivery"
+        await asyncio.to_thread(command.upgrade, config, "head")
         async with engine.connect() as connection:
             assert await connection.run_sync(inspect_schema) == (
                 ["delivery_id"],
