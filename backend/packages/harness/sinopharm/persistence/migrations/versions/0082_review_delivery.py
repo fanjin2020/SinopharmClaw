@@ -3,6 +3,8 @@
 import sqlalchemy as sa
 from alembic import op
 
+from sinopharm.persistence.migrations._helpers import safe_add_column
+
 revision = "0082_review_delivery"
 down_revision = "0081_channel_webhook_inbox"
 branch_labels = None
@@ -10,6 +12,7 @@ depends_on = None
 
 
 def upgrade():
+    # 旧库补建元数据时可能已有这些表，升级只补齐缺项。
     op.create_table(
         "sc_billing_reviews",
         sa.Column("month", sa.String(7), primary_key=True),
@@ -21,11 +24,13 @@ def upgrade():
         sa.Column("actor", sa.String(64), nullable=False),
         sa.Column("revision", sa.Integer, nullable=False),
         sa.Column("reviewed_at", sa.DateTime(timezone=True), nullable=False),
+        if_not_exists=True,
     )
     op.create_table(
         "sc_channel_consumers",
         sa.Column("provider", sa.String(32), primary_key=True),
         sa.Column("last_seen", sa.BigInteger, nullable=False),
+        if_not_exists=True,
     )
     for column in (
         sa.Column("received_at", sa.BigInteger),
@@ -34,9 +39,9 @@ def upgrade():
         sa.Column("error_kind", sa.String(24)),
         sa.Column("isolated_at", sa.BigInteger),
     ):
-        op.add_column("channel_webhook_inbox", column)
+        safe_add_column("channel_webhook_inbox", column)
     # 历史事件没有接收时间，以已有调度时刻作为等待时长的近似起点。
-    op.execute("UPDATE channel_webhook_inbox SET received_at=available_at WHERE completed_at IS NULL")
+    op.execute("UPDATE channel_webhook_inbox SET received_at=available_at WHERE completed_at IS NULL AND received_at IS NULL")
 
 
 def downgrade():

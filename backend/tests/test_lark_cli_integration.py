@@ -30,7 +30,7 @@ from app.gateway.deps import get_config
 from app.gateway.routers import integrations as integrations_router
 from sinopharm.config import paths as paths_module
 from sinopharm.config.paths import Paths
-from sinopharm.integrations import lark_cli
+from sinopharm.integrations import lark_cli, lark_cli_assets
 from sinopharm.sandbox.sandbox import Sandbox
 from sinopharm.sandbox.tools import _lark_cli_env_from_runtime
 from sinopharm.skills.storage import reset_skill_storage
@@ -487,7 +487,9 @@ def test_managed_sandbox_runtime_rejects_launcher_without_shebang_on_windows(mon
     # 必须读作"nt"来驱动正在测试中的验证分支。
     windows_os.getenv = os.getenv
     windows_os.getpid = os.getpid
+    # 跨平台文件校验已移至资源模块，测试时两个模块使用相同的平台。
     monkeypatch.setattr(lark_cli, "os", windows_os)
+    monkeypatch.setattr(lark_cli_assets, "os", windows_os)
 
     with pytest.raises(ValueError, match="executable"):
         lark_cli._ensure_managed_sandbox_lark_cli("v1.0.65")

@@ -25,6 +25,7 @@ import pytest_asyncio
 from blockbuster import BlockingError
 
 from app.channels import manager as mgr
+from app.channels.channel_context import _safe_user_id_for_run
 from app.channels.message_bus import InboundMessage, MessageBus, OutboundMessage
 from app.channels.store import JsonChannelStore
 from sinopharm.config import paths as paths_mod
@@ -57,7 +58,7 @@ def _write_artifact(user_id: str) -> None:
 async def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     monkeypatch.setattr(paths_mod, "_paths", None)
-    storage_user_id = await asyncio.to_thread(mgr._safe_user_id_for_run, "user-1")
+    storage_user_id = await asyncio.to_thread(_safe_user_id_for_run, "user-1")
     await asyncio.to_thread(_write_artifact, storage_user_id)
     return tmp_path
 
@@ -117,6 +118,6 @@ async def test_streamed_reply_resolves_artifacts_off_the_loop(home: Path) -> Non
 
 async def test_blocking_probe_inline_artifact_delivery_actually_trips_the_gate(home: Path) -> None:
     """Meta-check: the same resolution inline on the loop is caught by the gate."""
-    storage_user_id = await asyncio.to_thread(mgr._safe_user_id_for_run, "user-1")
+    storage_user_id = await asyncio.to_thread(_safe_user_id_for_run, "user-1")
     with pytest.raises(BlockingError):
         mgr._prepare_artifact_delivery(_THREAD_ID, "Here is the report.", [_ARTIFACT], user_id=storage_user_id)

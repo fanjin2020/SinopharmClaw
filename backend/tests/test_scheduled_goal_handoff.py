@@ -21,7 +21,7 @@ from sinopharm.persistence.run.model import RunRow
 from sinopharm.persistence.run.sql import RunRepository
 from sinopharm.runtime import goal
 from sinopharm.runtime.checkpoint_state import CheckpointStateAccessor
-from sinopharm.runtime.runs import worker
+from sinopharm.runtime.runs import run_goal, worker
 from sinopharm.runtime.runs.manager import ConflictError, RunManager, RunRecord
 from sinopharm.runtime.runs.schemas import DisconnectMode, RunStatus
 from sinopharm.runtime.runs.store.base import canonical_run_created_at
@@ -210,7 +210,7 @@ async def test_scheduled_local_cancel_retains_admission_until_worker_cleans_goal
     metadata = {"scheduled_task_id": "task", "scheduled_task_run_id": "occurrence", "scheduled_goal_objective": "Scheduled report"}
     record = await manager.create_or_reject("result", user_id="alice", metadata=metadata)
     cleanup_write_statuses = []
-    write_goal = worker.write_thread_goal
+    write_goal = run_goal.write_thread_goal
 
     async def inspect_cleanup(*args, **kwargs):
         if args[2] is None:
@@ -218,7 +218,7 @@ async def test_scheduled_local_cancel_retains_admission_until_worker_cleans_goal
             cleanup_write_statuses.append(row["status"])
         return await write_goal(*args, **kwargs)
 
-    monkeypatch.setattr(worker, "write_thread_goal", inspect_cleanup)
+    monkeypatch.setattr(run_goal, "write_thread_goal", inspect_cleanup)
 
     async def node(state):
         await manager.cancel(record.run_id, action=action)
@@ -322,7 +322,7 @@ async def test_scheduled_cleanup_survives_persistence_failure_and_restart(infras
     manager = RunManager(store=store)
     metadata = {"scheduled_task_id": "task", "scheduled_task_run_id": "occurrence", "scheduled_goal_objective": "Report"}
     record = await manager.create_or_reject("result", user_id="alice", metadata=metadata)
-    update_status, write_goal = store.update_status, worker.write_thread_goal
+    update_status, write_goal = store.update_status, run_goal.write_thread_goal
     failures = []
 
     async def fail_terminal(run_id, status, **kwargs):
@@ -341,7 +341,7 @@ async def test_scheduled_cleanup_survives_persistence_failure_and_restart(infras
     if failure == "terminal_write":
         monkeypatch.setattr(store, "update_status", fail_terminal)
     else:
-        monkeypatch.setattr(worker, "write_thread_goal", fail_cleanup)
+        monkeypatch.setattr(run_goal, "write_thread_goal", fail_cleanup)
 
     async def node(state):
         return {"messages": [AIMessage(content="Report verified")], "title": "Report"}
@@ -530,7 +530,7 @@ async def test_cancel_accepted_during_cleanup_wins_staged_success(infrastructure
     manager = RunManager(store=store, worker_id="scheduler", run_ownership_config=RunOwnershipConfig(heartbeat_enabled=True))
     metadata = {"scheduled_task_id": "task", "scheduled_task_run_id": "occurrence", "scheduled_goal_objective": "Report"}
     record = await manager.create_or_reject("result", user_id="alice", metadata=metadata)
-    write_goal = worker.write_thread_goal
+    write_goal = run_goal.write_thread_goal
     accepted = []
 
     async def cancel_in_cleanup(*args, **kwargs):
@@ -545,7 +545,7 @@ async def test_cancel_accepted_during_cleanup_wins_staged_success(infrastructure
             assert (await store.get(record.run_id, user_id="alice"))["status"] == "running"
         return await write_goal(*args, **kwargs)
 
-    monkeypatch.setattr(worker, "write_thread_goal", cancel_in_cleanup)
+    monkeypatch.setattr(run_goal, "write_thread_goal", cancel_in_cleanup)
 
     async def node(state):
         return {"messages": [AIMessage(content="Report verified")], "title": "Report"}

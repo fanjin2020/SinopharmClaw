@@ -21,7 +21,7 @@ from sinopharm.config.run_ownership_config import RunOwnershipConfig
 from sinopharm.persistence.base import Base
 from sinopharm.persistence.postgres_schema import build_asyncpg_connect_args, dsn_with_search_path
 from sinopharm.persistence.run.sql import RunRepository
-from sinopharm.runtime.runs import worker
+from sinopharm.runtime.runs import run_goal, worker
 from sinopharm.runtime.runs.manager import ConflictError, RunManager
 from sinopharm.runtime.runs.schemas import RunStatus
 
@@ -104,7 +104,7 @@ async def test_slow_late_rollback_renews_slot_and_cannot_erase_peer_turn(databas
     metadata = {"scheduled_task_id": "task", "scheduled_task_run_id": "occurrence", "scheduled_goal_objective": "Report"}
     record = await owner.create_or_reject("result", user_id="alice", metadata=metadata)
     entered, release = asyncio.Event(), asyncio.Event()
-    original_rollback, original_write = worker._rollback_to_pre_run_checkpoint, worker.write_thread_goal
+    original_rollback, original_write = worker._rollback_to_pre_run_checkpoint, run_goal.write_thread_goal
     accepted = []
 
     async def late_cancel(*args, **kwargs):
@@ -125,7 +125,7 @@ async def test_slow_late_rollback_renews_slot_and_cannot_erase_peer_turn(databas
     async def evaluate(*args, **kwargs):
         return {"satisfied": True, "blocker": "none", "reason": "Verified", "relied_on_assumption": False}
 
-    monkeypatch.setattr(worker, "write_thread_goal", late_cancel)
+    monkeypatch.setattr(run_goal, "write_thread_goal", late_cancel)
     monkeypatch.setattr(worker, "_rollback_to_pre_run_checkpoint", slow_rollback)
     monkeypatch.setattr(worker, "evaluate_goal_completion", evaluate)
     monkeypatch.setattr(worker, "create_goal_evaluator_model", lambda **kwargs: object())
@@ -278,7 +278,7 @@ async def test_delayed_terminal_ack_preserves_worker_hook_and_stream_end(databas
     metadata = {"scheduled_task_id": "task", "scheduled_task_run_id": "occurrence", "scheduled_goal_objective": "Report"}
     record = await manager.create_or_reject("result", user_id="alice", metadata=metadata)
     committed, release, rejected = asyncio.Event(), asyncio.Event(), asyncio.Event()
-    finalize, update_status, renew, write_goal = store.finalize_if_not_cancelled, store.update_status, store.renew_lease, worker.write_thread_goal
+    finalize, update_status, renew, write_goal = store.finalize_if_not_cancelled, store.update_status, store.renew_lease, run_goal.write_thread_goal
     intercepted, cancelled = [], []
 
     async def observe_rejection(*args, **kwargs):
@@ -316,7 +316,7 @@ async def test_delayed_terminal_ack_preserves_worker_hook_and_stream_end(databas
     monkeypatch.setattr(store, "renew_lease", observe_rejection)
     monkeypatch.setattr(store, "finalize_if_not_cancelled", finalize_with_ack)
     monkeypatch.setattr(store, "update_status", update_with_ack)
-    monkeypatch.setattr(worker, "write_thread_goal", cancel_for_error)
+    monkeypatch.setattr(run_goal, "write_thread_goal", cancel_for_error)
     monkeypatch.setattr(worker, "evaluate_goal_completion", evaluate)
     monkeypatch.setattr(worker, "create_goal_evaluator_model", lambda **kwargs: object())
     compiled = _graph(checkpointer, "full", "Report verified")

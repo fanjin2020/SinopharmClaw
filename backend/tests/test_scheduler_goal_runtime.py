@@ -18,7 +18,7 @@ from sinopharm.config.run_ownership_config import RunOwnershipConfig
 from sinopharm.persistence.base import Base
 from sinopharm.persistence.run.sql import RunRepository
 from sinopharm.runtime import goal
-from sinopharm.runtime.runs import worker
+from sinopharm.runtime.runs import run_goal, worker
 from sinopharm.runtime.runs.manager import RunManager
 from sinopharm.runtime.runs.schemas import RunStatus
 from sinopharm.runtime.runs.store.memory import MemoryRunStore
@@ -187,7 +187,7 @@ async def test_scheduled_cleanup_failure_updates_terminal_outcome_without_run_st
     graph.add_node("report", lambda state: {"messages": [AIMessage(content="Verified report complete.")]})
     graph.add_edge(START, "report")
     graph.add_edge("report", END)
-    original_write = worker.write_thread_goal
+    original_write = run_goal.write_thread_goal
     cleanup_statuses = []
 
     async def fail_cleanup(checkpointer, thread_id, value, **kwargs):
@@ -196,7 +196,7 @@ async def test_scheduled_cleanup_failure_updates_terminal_outcome_without_run_st
             raise RuntimeError("deterministic scheduled cleanup failure")
         return await original_write(checkpointer, thread_id, value, **kwargs)
 
-    monkeypatch.setattr(worker, "write_thread_goal", fail_cleanup)
+    monkeypatch.setattr(run_goal, "write_thread_goal", fail_cleanup)
     monkeypatch.setattr(worker, "create_goal_evaluator_model", lambda **kwargs: object())
     monkeypatch.setattr(worker, "evaluate_goal_completion", AsyncMock(return_value={"satisfied": True, "blocker": "none", "reason": "Verified", "relied_on_assumption": False}))
     bridge = SimpleNamespace(publish=AsyncMock(), publish_end=AsyncMock(), cleanup=AsyncMock())

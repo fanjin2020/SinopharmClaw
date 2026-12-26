@@ -10,6 +10,7 @@ depends_on = None
 
 
 def upgrade() -> None:
+    # 旧库补建元数据时可能已创建收件箱，保留已有的待投递事件。
     op.create_table(
         "channel_webhook_inbox",
         sa.Column("delivery_id", sa.String(128), primary_key=True),
@@ -18,8 +19,9 @@ def upgrade() -> None:
         sa.Column("available_at", sa.BigInteger, nullable=False),
         sa.Column("claim_token", sa.String(32)),
         sa.Column("completed_at", sa.BigInteger),
+        if_not_exists=True,
     )
-    op.create_index("ix_channel_webhook_inbox_ready", "channel_webhook_inbox", ["completed_at", "available_at", "delivery_id"])
+    op.create_index("ix_channel_webhook_inbox_ready", "channel_webhook_inbox", ["completed_at", "available_at", "delivery_id"], if_not_exists=True)
 
 
 def downgrade() -> None:

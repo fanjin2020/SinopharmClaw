@@ -282,7 +282,7 @@ def test_creator_stream_close_after_orphan_recovery_end_does_not_cancel(monkeypa
             return "recovered"
 
         monkeypatch.setattr(
-            "app.gateway.services._orphan_recovery_observed_after_heartbeat",
+            "app.gateway.run_streaming._orphan_recovery_observed_after_heartbeat",
             orphan_recovered,
         )
         consumer = sse_consumer(_HeartbeatBridge(), _running_record(), _request(), recorder)

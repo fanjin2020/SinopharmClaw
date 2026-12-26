@@ -29,9 +29,9 @@ export function useThreadChat() {
   const { thread_id: threadIdFromPath } = useParams<{ thread_id: string }>();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const actualPathname =
-    typeof window === "undefined" ? pathname : window.location.pathname;
-  const isNewPath = actualPathname.endsWith("/new");
+  // Next 导航提交时，浏览器地址栏可能仍显示上一个会话。
+  // 用路由快照判断是否进入新会话，避免跳转只更新地址却保留旧消息。
+  const isNewPath = pathname.endsWith("/new");
   const project = isNewPath ? searchParams.get("project") : null;
   const [route, setRoute] = useState({
     pathname,
@@ -57,8 +57,7 @@ export function useThreadChat() {
   ) {
     setRoute({ pathname, threadIdFromPath, isNewPath, project });
     if (isNewPath) {
-      if (route.project !== project || (!route.isNewPath && !isNewThreadState))
-        resetToNewThread();
+      if (route.project !== project || !route.isNewPath) resetToNewThread();
     } else if (threadIdFromPath !== "new") {
       setIsNewThreadState(false);
       setThreadIdState(threadIdFromPath);
@@ -83,7 +82,7 @@ export function useThreadChat() {
         return;
       }
 
-      // URL 替换由调用方的下一条路由器动作所拥有。这个钩子只重新设置了本地聊天状态，所以路由器状态和浏览器 URL 保持同步。
+      // 调用方负责替换 URL，这里只复位被删除会话的本地状态。
       resetToNewThread();
     };
 
@@ -98,7 +97,7 @@ export function useThreadChat() {
     [],
   );
   const isMock =
-    actualPathname.startsWith(`${SHOWCASE_ROUTE_PREFIX}/`) ||
+    pathname.startsWith(`${SHOWCASE_ROUTE_PREFIX}/`) ||
     searchParams.get("mock") === "true";
   return {
     threadId,

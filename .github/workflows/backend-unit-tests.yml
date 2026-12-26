@@ -69,7 +69,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U sinopharm -d deerflow_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -84,7 +84,7 @@ jobs:
           --health-retries 5
 
     env:
-      TEST_POSTGRES_URI: postgresql://deerflow:deerflow@localhost:5432/deerflow_test?sslmode=disable
+      TEST_POSTGRES_URI: postgresql://sinopharm:sinopharm@localhost:5432/deerflow_test?sslmode=disable
 
     steps:
       - name: Checkout

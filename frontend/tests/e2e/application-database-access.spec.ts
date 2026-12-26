@@ -17,6 +17,15 @@ for (const width of [390, 1366]) {
       let tables = ["hr"];
       const button = (name: string) =>
         page.getByRole("button", { name, exact: true });
+      // 应用基础页同时读取组织目录和账号列表，测试不得回源到开发网关。
+      await page.route(/\/api\/v1\/admin\/directory(?:\?.*)?$/, (route) =>
+        route.fulfill({
+          json: { applications: [], units: [], roles: [], accounts: {} },
+        }),
+      );
+      await page.route(/\/api\/v1\/admin\/users(?:\?.*)?$/, (route) =>
+        route.fulfill({ json: [] }),
+      );
       await page.route("**/api/v1/admin/agents", (route) =>
         route.fulfill({ json: [] }),
       );
@@ -114,19 +123,29 @@ for (const width of [390, 1366]) {
       });
 
       await page.goto("/workspace/admin/applications");
+      await page
+        .getByRole("navigation", { name: "应用配置步骤" })
+        .getByRole("button", { name: /数据连接与选表/ })
+        .click();
       const row = page.getByRole("article", { name: "人力主库" });
       await expect(row).toContainText("未获授权");
+      await row.getByText("更多操作", { exact: true }).click();
       await expect(button("验证连接")).toBeDisabled();
       await expect(button("浏览并选表")).toBeDisabled();
       await expect(button("选择业务表")).toHaveCount(0);
-      await row.getByText("更多操作", { exact: true }).click();
       await expect(button("全量学习")).toBeDisabled();
-      await button("去授权").click();
+      await row.getByRole("button", { name: "批准访问" }).click();
       page.once("dialog", (d) => d.accept());
-      await button("批准访问").click();
-      await expect(button("停用访问")).toBeEnabled();
-      await button("完成").click();
+      await page
+        .getByRole("dialog", { name: "数据源访问授权" })
+        .getByRole("button", { name: "批准访问" })
+        .click();
+      await expect(
+        page.getByRole("dialog", { name: "数据源访问授权" }),
+      ).toBeHidden();
       await expect(row).toContainText("未验证");
+      if (!(await button("验证连接").isVisible()))
+        await row.getByText("更多操作", { exact: true }).click();
       await button("验证连接").click();
       await expect(row).toContainText("连接正常");
       await button("浏览并选表").click();
@@ -149,13 +168,19 @@ for (const width of [390, 1366]) {
       await expect(button("准备字典")).toBeEnabled();
       await expect(button("全量学习")).toBeEnabled();
       await expect(button("增量学习")).toBeDisabled();
-      await button("数据源访问授权").click();
+      await button("管理访问地址").click();
       page.once("dialog", (d) => d.accept());
       await button("停用访问").click();
-      await expect(button("批准访问")).toBeEnabled();
+      await expect(
+        page
+          .getByRole("dialog", { name: "数据源访问授权" })
+          .getByRole("button", { name: "批准访问" }),
+      ).toBeEnabled();
       await button("完成").click();
       await expect(row).toContainText("未获授权");
       await expect(row).not.toContainText("连接正常");
+      if (!(await button("验证连接").isVisible()))
+        await row.getByText("更多操作", { exact: true }).click();
       await expect(button("验证连接")).toBeDisabled();
       await expect(button("全量学习")).toBeDisabled();
       expect(grant).toBe(2);

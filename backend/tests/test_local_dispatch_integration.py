@@ -226,6 +226,14 @@ async def test_automatic_candidate_shadow_promotion_and_guard(hr_data, monkeypat
         assert trial.shadow and not trial.version
         await runtime.record(trial, "test-shadow")
         await asyncio.gather(*runtime._comparisons)
+        async with sf() as db:
+            observation = await db.scalar(sa.select(traces.c.shadow_plan_json).where(traces.c.shadow_version == key))
+        assert observation and observation["status"] == "complete" and not observation["invalid"]
+        if observation["changed"]:
+            # 唯一样本发生变化时差异率是 100%，先确认新门槛阻止了自动切换。
+            assert not await manager.scheduled_release()
+            async with sf.begin() as db:
+                await db.execute(traces.update().where(traces.c.shadow_version == key).values(shadow_plan_json={**observation, "changed": False, "plan": trial.plan_json}))
         assert await manager.scheduled_release() == "active"
         async with sf.begin() as db:
             assert (await manager.policy(db))[1] == key

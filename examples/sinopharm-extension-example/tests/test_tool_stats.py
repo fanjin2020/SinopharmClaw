@@ -7,9 +7,9 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
-from sinopharm_extension_api import EXTENSION_TASK_STORE_KEY, ExtensionData, TaskInfo, TaskOutcome
 from langchain_core.messages import ToolMessage
 from langgraph.errors import GraphInterrupt
+from sinopharm_extension_api import EXTENSION_TASK_STORE_KEY, ExtensionData, TaskInfo, TaskOutcome
 
 from sinopharm_extension_example.plugin import ExampleMiddleware, ExampleStats, ExampleTaskLifecycle
 

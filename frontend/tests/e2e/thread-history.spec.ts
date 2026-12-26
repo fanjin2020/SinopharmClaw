@@ -691,9 +691,7 @@ test.describe("Thread history", () => {
       timeout: 15_000,
     });
 
-    // 新建的聊天器将 URL 更改为 history.replaceState,所以活动
-    // 流不会被重载。 Reploduce that tory-least-tition:
-    // 犬科路径名变为 UUID,而 useParams 可以停留"新".
+    // 首条消息通过原生历史记录更新地址，路由参数仍有可能保留 new。
     await page.evaluate((threadId) => {
       history.replaceState(null, "", `/workspace/chats/${threadId}`);
     }, MOCK_THREAD_ID);
@@ -706,8 +704,7 @@ test.describe("Thread history", () => {
     );
     await expect(newChatLink).toHaveAttribute("data-active", "false");
 
-    // 一击必须重置聊天，而无需再点击或
-    // 不相关的 UI 交互强迫另一渲染。
+    // 单击应立即清空旧对话，无需额外操作触发渲染。
     await newChatLink.click();
     await expect(page).toHaveURL(/\/workspace\/chats\/new$/);
     await expect(page.getByText("Hello from Sinopharm!")).toHaveCount(0);

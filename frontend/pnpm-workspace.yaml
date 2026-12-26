@@ -27,7 +27,9 @@ overrides:
   "uuid@>=10 <11": 11.1.1
   "katex@>=0.16 <0.18.2": 0.18.2
   # 固定为符合项目安装等待期的版本，避免引入当天刚发布的依赖。
-  "es-toolkit@1.54.0": 1.53.0
+  "es-toolkit@1.54.0": 1.53.1
+  "parse5@>=7.0.0 <8.1.1": 8.1.1
+  "semver@>=6 <6.3.2": 6.3.2
   "baseline-browser-mapping@2.11.44": 2.11.43
   "nextra@4.6.1>zod": 4.6.7
   "nextra-theme-docs@4.6.1>zod": 4.6.7

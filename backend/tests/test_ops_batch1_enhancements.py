@@ -1,4 +1,5 @@
 import json
+from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
@@ -84,7 +85,7 @@ def test_admin_ops_backup_status_reads_metadata_without_secrets(tmp_path, monkey
         json.dumps(
             {
                 "ok": True,
-                "timestamp": admin_ops.datetime.now(admin_ops.UTC).isoformat(),
+                "timestamp": datetime.now(UTC).isoformat(),
                 "filename": "sinopharm_20261224_030000.dump",
                 "size_bytes": 2048576,
                 "verified_tables": 111,

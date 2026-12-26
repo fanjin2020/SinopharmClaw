@@ -3,6 +3,8 @@
 import sqlalchemy as sa
 from alembic import op
 
+from sinopharm.persistence.migrations._helpers import safe_add_column
+
 revision = "0083_billing_evidence"
 down_revision = "0082_review_delivery"
 branch_labels = None
@@ -10,9 +12,10 @@ depends_on = None
 
 
 def upgrade():
-    op.add_column("account_token_usage", sa.Column("meter_app", sa.String(36)))
-    op.add_column("account_token_usage", sa.Column("meter_kind", sa.String(40)))
-    op.create_table("sc_billing_pages", sa.Column("month", sa.String(7), primary_key=True), sa.Column("page", sa.Integer, primary_key=True), sa.Column("items", sa.JSON, nullable=False))
+    # 旧库补建元数据时可能已有这些表，升级只补齐缺项。
+    safe_add_column("account_token_usage", sa.Column("meter_app", sa.String(36)))
+    safe_add_column("account_token_usage", sa.Column("meter_kind", sa.String(40)))
+    op.create_table("sc_billing_pages", sa.Column("month", sa.String(7), primary_key=True), sa.Column("page", sa.Integer, primary_key=True), sa.Column("items", sa.JSON, nullable=False), if_not_exists=True)
     op.create_table(
         "sc_billing_adjustments",
         sa.Column("month", sa.String(7), primary_key=True),
@@ -23,8 +26,9 @@ def upgrade():
         sa.Column("actor", sa.String(64), nullable=False),
         sa.Column("details", sa.JSON, nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+        if_not_exists=True,
     )
-    op.create_index("ix_sc_billing_adjustments_target", "sc_billing_adjustments", ["target"])
+    op.create_index("ix_sc_billing_adjustments_target", "sc_billing_adjustments", ["target"], if_not_exists=True)
 
 
 def downgrade():

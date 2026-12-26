@@ -1167,12 +1167,12 @@ async def test_staged_terminal_run_keeps_lease_through_worker_finalization():
     record.task = task
 
     try:
-        await asyncio.wait_for(finalizing.wait(), timeout=1)
+        # 此处只等待首次加载运行时并进入收据写入，真正的租约计时从下方的 50 毫秒开始。
+        await asyncio.wait_for(finalizing.wait(), timeout=10)
         assert record.status == RunStatus.success
         assert (await store.get(record.run_id))["status"] == "running"
 
-        # 收缩确认的租约，使其在测试期间失效。
-        # 只有心跳续展才能使同位素不要求行。
+        # 将已确认的租约缩短至 50 毫秒，验证心跳能阻止另一进程接管本次运行。
         near_expiry = (datetime.now(UTC) + timedelta(milliseconds=50)).isoformat()
         record.lease_expires_at = near_expiry
         store._runs[record.run_id]["lease_expires_at"] = near_expiry
@@ -2306,7 +2306,7 @@ def _make_cancel_test_app(mgr: RunManager, *, bridge=None):
     app.include_router(thread_runs.router)
     app.state.run_manager = mgr
     app.state.stream_bridge = bridge or MemoryStreamBridge()
-    return TestClient(app, raise_server_exceptions=False)
+    return TestClient(app)
 
 
 def test_http_cancel_non_owner_valid_lease_returns_202():
@@ -2368,8 +2368,15 @@ def test_http_stream_action_non_owner_without_shared_bridge_returns_202():
     assert row["cancel_action"] == "interrupt"
 
 
-def test_http_cancel_non_owner_wait_uses_shared_bridge():
-    """wait=true observes remote owner finalization through the shared bridge."""
+def test_http_cancel_non_owner_wait_uses_shared_bridge(monkeypatch):
+    """采集服务不可用时，仍须等待远端执行者完成取消。"""
+    from app.gateway.dispatching import behavior
+
+    # 模拟行为采集的存储池已关闭，业务运行的取消由独立的运行存储处理。
+    def closed_store():
+        raise RuntimeError("行为采集连接池已关闭")
+
+    monkeypatch.setattr(behavior.database, "require_session_factory", closed_store)
     store = MemoryRunStore()
     valid_lease = (datetime.now(UTC) + timedelta(seconds=60)).isoformat()
     asyncio.run(

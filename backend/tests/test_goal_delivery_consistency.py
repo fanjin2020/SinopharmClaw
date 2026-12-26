@@ -17,7 +17,7 @@ from sinopharm.config.run_ownership_config import RunOwnershipConfig
 from sinopharm.runtime.checkpoint_state import CheckpointStateAccessor, build_state_mutation_graph
 from sinopharm.runtime.events.store.memory import MemoryRunEventStore
 from sinopharm.runtime.goal import build_goal_state, read_thread_goal, write_thread_goal
-from sinopharm.runtime.runs import worker
+from sinopharm.runtime.runs import run_goal, worker
 from sinopharm.runtime.runs.manager import ConflictError, RunManager
 from sinopharm.runtime.runs.schemas import RunStatus
 from sinopharm.runtime.runs.store.memory import MemoryRunStore
@@ -495,7 +495,7 @@ async def test_peer_admitted_before_goal_clear_preserves_goal(tmp_path, monkeypa
 async def test_goal_clear_reservation_rejects_peer_admission(tmp_path, monkeypatch):
     peers = []
     blocked_admissions = []
-    original_write_goal = worker.write_thread_goal
+    original_write_goal = run_goal.write_thread_goal
 
     async def capture_peer(run_store, _record):
         peers.append(RunManager(store=run_store, worker_id="peer"))
@@ -508,7 +508,7 @@ async def test_goal_clear_reservation_rejects_peer_admission(tmp_path, monkeypat
             blocked_admissions.append(thread_id)
         return await original_write_goal(checkpointer, thread_id, goal, **kwargs)
 
-    monkeypatch.setattr(worker, "write_thread_goal", write_goal)
+    monkeypatch.setattr(run_goal, "write_thread_goal", write_goal)
     result = await _run_goal_delivery(tmp_path, monkeypatch, present_on_turn=1, after_terminal_completion=capture_peer)
 
     assert blocked_admissions == [result.record.thread_id]

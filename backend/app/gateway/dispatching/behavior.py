@@ -52,7 +52,8 @@ async def signal(uid, run_id, kind, *, proof="", app="", skill="", agent=""):
             if not row:
                 return False
             return await add(db, row, kind, run_id or digest(proof))
-    except (sa.exc.SQLAlchemyError, database.DatabaseSourceError) as exc:
+    except (sa.exc.SQLAlchemyError, database.DatabaseSourceError, OSError, RuntimeError) as exc:
+        # 取消、投票或下载已由网关完成。采集库断连或关闭不应让调用方重试业务操作。
         logger.warning("行为未写入，类型=%s", type(exc).__name__)
         return False
 
