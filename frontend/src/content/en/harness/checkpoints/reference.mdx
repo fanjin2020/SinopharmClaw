@@ -50,7 +50,7 @@ Every `database.*` key related to checkpoints, with the constraint the loader ac
 | `database.checkpoint_graph_cache.accessor_graph_max` | `int` | `64` | `ge=1` | No — hot-reloadable, re-read on every eviction check | `dbcfg:96-99`, `services:1133-1138` |
 | `database.checkpoint_cache.type` | `Literal["memory", "redis"]` | `"memory"` | `memory` \| `redis`; `redis` is async/Gateway only | Yes — captured when the checkpointer is built | `dbcfg:113-116`, `syncprov:181-182`, `asyncprov:250-254` |
 | `database.checkpoint_cache.max_entries` | `int` | `128` | `ge=0`; `0` disables the cache entirely | Yes — captured when the checkpointer is built | `dbcfg:117-121`, `cacheprov:76-84`, `deps:463` |
-| `database.checkpoint_cache.redis_url` | `str \| None` | `None` | any redis URL; when omitted, `DEER_FLOW_CHECKPOINT_CACHE_REDIS_URL`, then `REDIS_URL`, then `redis://localhost:6379/0` | Yes — captured when the checkpointer is built | `dbcfg:122-125`, `cacheprov:19-23` |
+| `database.checkpoint_cache.redis_url` | `str \| None` | `None` | any redis URL; when omitted, `SINOPHARM_CHECKPOINT_CACHE_REDIS_URL`, then `REDIS_URL`, then `redis://localhost:6379/0` | Yes — captured when the checkpointer is built | `dbcfg:122-125`, `cacheprov:19-23` |
 | `database.checkpoint_cache.ttl_seconds` | `int` | `86400` | `ge=0`; `0` explicitly disables expiry | Yes — captured when the checkpointer is built | `dbcfg:126-135` |
 | `database.checkpoint_cache.key_prefix` | `str` | `""` | any string; empty derives a hash of the database identity | Yes — captured when the checkpointer is built | `dbcfg:136-139`, `cacheprov:60-64` |
 | `database.checkpoint_delta_snapshot_frequency` (deprecated, flat) | `int` | none — carried onto the nested key | `ge=1` after migration | n/a | `dbcfg:218-254` |
@@ -99,7 +99,7 @@ The old top-level `database.checkpoint_delta_snapshot_frequency` is still honore
 
 ### Environment variables
 
-No environment variable selects the checkpoint mode or its cadence. Both come only from `config.yaml`. The only mode-feature environment variables are the history-cache redis URL fallbacks (`DEER_FLOW_CHECKPOINT_CACHE_REDIS_URL`, then `REDIS_URL`, then `redis://localhost:6379/0`) at `cacheprov:19-23`. `$VAR` interpolation in config values is resolved centrally by `AppConfig.resolve_env_variables()` before `DatabaseConfig` is constructed, so `DatabaseConfig` itself does no environment processing (`dbcfg:13-22`, `appcfg:442`).
+No environment variable selects the checkpoint mode or its cadence. Both come only from `config.yaml`. The only mode-feature environment variables are the history-cache redis URL fallbacks (`SINOPHARM_CHECKPOINT_CACHE_REDIS_URL`, then `REDIS_URL`, then `redis://localhost:6379/0`) at `cacheprov:19-23`. `$VAR` interpolation in config values is resolved centrally by `AppConfig.resolve_env_variables()` before `DatabaseConfig` is constructed, so `DatabaseConfig` itself does no environment processing (`dbcfg:13-22`, `appcfg:442`).
 
 ### Config version
 

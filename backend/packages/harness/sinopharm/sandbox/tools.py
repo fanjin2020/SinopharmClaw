@@ -6,7 +6,6 @@ import os
 import posixpath
 import re
 import shlex
-import string
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from contextvars import ContextVar
@@ -50,7 +49,6 @@ from sinopharm.sandbox.read_file_contract import (
     READ_FILE_INVALID_RANGE,
     READ_FILE_INVALID_START_LINE,
     READ_FILE_START_LINE_EXCEEDS,
-    READ_FILE_TRUNCATION_PREFIX,
 )
 from sinopharm.sandbox.sandbox import Sandbox
 from sinopharm.sandbox.sandbox_provider import SandboxProvider, get_sandbox_provider
@@ -59,6 +57,29 @@ from sinopharm.sandbox.security import LOCAL_HOST_BASH_DISABLED_MESSAGE, is_host
 from sinopharm.tools.types import Runtime
 from sinopharm.utils.file_io import await_drained
 from sinopharm.utils.host_paths import windows_incompatible_segment
+
+from .shell_lexing import (
+    _LOCAL_BASH_COMMAND_END_KEYWORDS,
+    _LOCAL_BASH_COMMAND_PREFIX_KEYWORDS,
+    _LOCAL_BASH_COMMAND_WRAPPERS,
+    _absolute_path_token_occurrences,
+    _awk_program_field_spans,
+    _has_dotdot_path_segment,
+    _is_in_spans,
+    _is_non_file_url_token,
+    _is_non_path_literal_fragment,
+    _is_shell_assignment,
+    _is_shell_command_separator,
+    _is_shell_redirection_operator,
+    _non_file_url_spans,
+    _shell_absolute_path_candidate,
+    _split_shell_tokens,
+)
+from .shell_lexing import _ShellWord as _ShellWord
+from .tool_output import _BASH_EXIT_MARKER_TAIL_RE as _BASH_EXIT_MARKER_TAIL_RE
+from .tool_output import _BASH_OUTPUT_MIN_LIMIT_CHARS as _BASH_OUTPUT_MIN_LIMIT_CHARS
+from .tool_output import _format_glob_results, _format_grep_results, _truncate_bash_output, _truncate_ls_output, _truncate_read_file_output, _truncate_write_file_error_detail
+from .tool_output import mask_secret_values as mask_secret_values
 
 logger = logging.getLogger(__name__)
 
@@ -93,15 +114,7 @@ _PWD_REBIND_PATTERN = re.compile(r"(?<!\$)\bPWD\b")
 # ``CDPATH`` 使一个亲戚 ``cd docs``
 # 在工作空间外登陆，没有绝对的指令路径。
 _CDPATH_PATTERN = re.compile(r"\bCDPATH\b")
-# A ``{...}`` 块， 持有一个单一的类似标识符的占位符( )e.g. ``{id}`` 中，
-# 一个 REST 模板或 ``{port}``。 树皮的扩张， 例如 ``{passwd,shadow}``
-# 或减减 ``{,.bak}`` 已经 NOT 匹配(commas/dots/空内)。
-_IDENTIFIER_BRACE_BLOCK_PATTERN = re.compile(r"\{([^{}]*)\}")
-_IDENTIFIER_PATTERN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _FILE_URL_PATTERN = re.compile(r"\bfile://\S+", re.IGNORECASE)
-_URL_WITH_SCHEME_PATTERN = re.compile(r"^[a-z][a-z0-9+.-]*://", re.IGNORECASE)
-_URL_IN_COMMAND_PATTERN = re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s\"'`;&|<>()]+", re.IGNORECASE)
-_DOTDOT_PATH_SEGMENT_PATTERN = re.compile(r"(?:^|[/\\=])\.\.(?:$|[/\\])")
 _LOCAL_BASH_PATH_RECOVERY_GUIDANCE = "For environment questions, use command-only probes such as uname; otherwise use an allowed virtual path. Do not repeat the rejected path."
 _LOCAL_BASH_SYSTEM_PATH_PREFIXES = (
     "/bin/",
@@ -130,9 +143,6 @@ _DEFAULT_WRITE_FILE_ERROR_MAX_CHARS = 2000
 _WRITE_FILE_CONTENT_MAX_BYTES = 80 * 1024
 _WRITE_FILE_MAX_BYTES_ENV = "DEERFLOW_WRITE_FILE_MAX_BYTES"
 _LOCAL_BASH_CWD_COMMANDS = {"cd", "pushd"}
-_LOCAL_BASH_COMMAND_WRAPPERS = {"command", "builtin"}
-_LOCAL_BASH_COMMAND_PREFIX_KEYWORDS = {"!", "{", "case", "do", "elif", "else", "for", "if", "select", "then", "time", "until", "while"}
-_LOCAL_BASH_COMMAND_END_KEYWORDS = {"}", "done", "esac", "fi"}
 _LOCAL_BASH_ROOT_PATH_COMMANDS = {
     "awk",
     "cat",
@@ -150,20 +160,6 @@ _LOCAL_BASH_ROOT_PATH_COMMANDS = {
     "sed",
     "tail",
     "tar",
-}
-_SHELL_COMMAND_SEPARATORS = {";", "&&", "||", "|", "|&", "&", "(", ")"}
-_SHELL_REDIRECTION_OPERATORS = {
-    "<",
-    ">",
-    "<<",
-    ">>",
-    "<<<",
-    "<>",
-    ">&",
-    "<&",
-    "&>",
-    "&>>",
-    ">|",
 }
 
 
@@ -219,42 +215,12 @@ def _is_skills_path(path: str) -> bool:
 
 
 def _extract_skill_name_from_skills_path(path: str) -> str | None:
-    """Extract a skill name from a virtual skills path.
+    """只解析虚拟技能根目录中的路径，保留分类、提供方和直接访问三种布局。"""
+    from .skill_path_parts import skill_name_from_relative_path
 
-    /mnt/skills/public/bootstrap/SKILL.md → "bootstrap"
-    /mnt/skills/custom/my-skill/SKILL.md → "my-skill"
-    /mnt/skills/legacy/my-skill/references/... → "my-skill"
-    /mnt/skills/integrations/lark-cli/lark-doc/SKILL.md → "lark-doc"
-    /mnt/skills/public/bootstrap/ → "bootstrap"
-    Returns None if the path doesn't contain a recognizable skill name pattern.
-    """
-    skills_prefix = _get_skills_container_path()
     if not _is_skills_path(path):
         return None
-    # 脱去技能前缀， e.g. " /mnt/skills/
-    relative = path[len(skills_prefix) :].lstrip("/")
-    if not relative:
-        return None
-    # 预期模式:"公/<名> /... ","通关/<名"
-    # /...,"legacy/<名" /...,"融合/ <提供方
-    # >/<名" /... 或"取名" /... "(直接技能
-    # 访问),空段被放出，因此目录条目("公/","为 `ls`
-    # 为迪尔斯所发")仍被确认为"类根",而不会产生空技能名。
-    parts = [part for part in relative.split("/") if part]
-    if len(parts) >= 2 and parts[0] in ("public", "custom", "legacy"):
-        return parts[1]
-    if len(parts) >= 3 and parts[0] == "integrations":
-        return parts[2]
-    if len(parts) == 1 and parts[0] in ("public", "custom", "legacy", "integrations"):
-        # 类根如 /mnt/skills/custom -不是技能道。
-        return None
-    if len(parts) == 2 and parts[0] == "integrations":
-        # 提供方根状如 /mnt/skills/integrations/lark-cli.
-        return None
-    if len(parts) >= 1:
-        # 直接路径像 /mnt/skills/my-skill/SKILL.md
-        return parts[0]
-    return None
+    return skill_name_from_relative_path(path[len(_get_skills_container_path()) :])
 
 
 def _is_disabled_skill_path(path: str, *, user_id: str | None = None) -> bool:
@@ -635,38 +601,6 @@ def _resolve_local_read_path(path: str, thread_data: ThreadDataState | None) -> 
     return _resolve_and_validate_user_data_path(path, thread_data)
 
 
-def _format_glob_results(root_path: str, matches: list[str], truncated: bool) -> str:
-    if not matches:
-        # 远程搜索可以在任何路径存活之前击中其输出封顶
-        # Python-side filters; that is not evidence that nothing matches.
-        if truncated:
-            return f"Search under {root_path} stopped at its result limit with no files matched in the part it covered; results are incomplete. Narrow the path or pattern."
-        return f"No files matched under {root_path}"
-
-    lines = [f"Found {len(matches)} paths under {root_path}"]
-    if truncated:
-        lines[0] += f" (showing first {len(matches)})"
-    lines.extend(f"{index}. {path}" for index, path in enumerate(matches, start=1))
-    if truncated:
-        lines.append("Results truncated. Narrow the path or pattern to see fewer matches.")
-    return "\n".join(lines)
-
-
-def _format_grep_results(root_path: str, matches: list[GrepMatch], truncated: bool) -> str:
-    if not matches:
-        if truncated:
-            return f"Search under {root_path} stopped at its result limit with no matches in the part it covered; results are incomplete. Narrow the path or add a glob filter."
-        return f"No matches found under {root_path}"
-
-    lines = [f"Found {len(matches)} matches under {root_path}"]
-    if truncated:
-        lines[0] += f" (showing first {len(matches)})"
-    lines.extend(f"{match.path}:{match.line_number}: {match.line}" for match in matches)
-    if truncated:
-        lines.append("Results truncated. Narrow the path or add a glob filter.")
-    return "\n".join(lines)
-
-
 def _path_variants(path: str) -> set[str]:
     return {path, path.replace("\\", "/"), path.replace("/", "\\")}
 
@@ -709,24 +643,6 @@ def _sanitize_error(error: Exception, runtime: Runtime | None = None) -> str:
                     msg = msg.replace(repr(filename), repr(masked))
         msg = mask_local_paths_in_output(msg, thread_data)
     return msg
-
-
-def _truncate_write_file_error_detail(detail: str, max_chars: int) -> str:
-    """Middle-truncate write_file error details, preserving the head and tail."""
-    if max_chars == 0:
-        return detail
-    if len(detail) <= max_chars:
-        return detail
-    total = len(detail)
-    marker_max_len = len(f"\n... [write_file error truncated: {total} chars skipped] ...\n")
-    kept = max(0, max_chars - marker_max_len)
-    if kept == 0:
-        return detail[:max_chars]
-    head_len = kept // 2
-    tail_len = kept - head_len
-    skipped = total - kept
-    marker = f"\n... [write_file error truncated: {skipped} chars skipped] ...\n"
-    return f"{detail[:head_len]}{marker}{detail[-tail_len:] if tail_len > 0 else ''}"
 
 
 def _format_write_file_error(
@@ -1133,448 +1049,6 @@ def _list_user_data_root(sandbox: Sandbox, user_data_dirs: dict[str, str]) -> li
     return entries
 
 
-def _is_non_file_url_token(token: str) -> bool:
-    """Return True for URL tokens that should not be interpreted as paths."""
-    values = [token]
-    if "=" in token:
-        values.append(token.split("=", 1)[1])
-
-    for value in values:
-        match = _URL_WITH_SCHEME_PATTERN.match(value)
-        if match and not value.lower().startswith("file://"):
-            return True
-    return False
-
-
-def _non_file_url_spans(command: str) -> list[tuple[int, int]]:
-    spans = []
-    for match in _URL_IN_COMMAND_PATTERN.finditer(command):
-        if not match.group().lower().startswith("file://"):
-            spans.append(match.span())
-    return spans
-
-
-def _is_in_spans(position: int, spans: list[tuple[int, int]]) -> bool:
-    return any(start <= position < end for start, end in spans)
-
-
-def _has_dotdot_path_segment(token: str) -> bool:
-    if _is_non_file_url_token(token):
-        return False
-    return bool(_DOTDOT_PATH_SEGMENT_PATTERN.search(token))
-
-
-def _split_shell_tokens(command: str) -> list[str]:
-    try:
-        normalized = command.replace("\r\n", "\n").replace("\r", "\n").replace("\n", " ; ")
-        lexer = shlex.shlex(normalized, posix=True, punctuation_chars=True)
-        lexer.whitespace_split = True
-        lexer.commenters = ""
-        return list(lexer)
-    except ValueError:
-        # shell会拒绝后期引用的不正确。 保持验证
-        # 的最佳效果， 而不是将语法错误变成安全信息。
-        return command.split()
-
-
-_SHELL_PATH_HARD_TERMINATORS = frozenset("\"'`;&|<>()")
-
-_AWK_COMMAND_NAMES = frozenset({"awk", "gawk", "mawk", "nawk"})
-# 值为下个单词的 awk 选项 ``-f`` 被单独处理:
-# 这意味着没有内在程序， 因此第一个操作是输入文件。 任何
-# 其他选项( gawk's ``--assign``,
-# ``-e``,.) 也可能消耗下个单词， 所以它会放弃免责。
-_AWK_OPTIONS_WITH_VALUE = frozenset({"-F", "-v"})
-# 命令词能使后 ``awk`` 字运行出awk以外的东西，或重读所引用的文字:
-# 定义 ``alias``, ``function``, ``name()``,
-# 行走所处理， ``eval``,出处 ``hash -p``,
-# ``enable -f`` (装入任何名下所建的一门内置)和 ``PATH`` 被重置。
-# 命令中的任何一种，都丧失整个命
-# 令的豁免。字数在基名后作比较。
-_AWK_EXEMPTION_BLOCKING_COMMANDS = frozenset({".", "alias", "autoload", "enable", "eval", "function", "hash", "source"})
-# 命令起步 ``name[...]=`` 绝不是awk的环境前缀，而zsh's
-# ``functions[awk]=...`` / ``aliases[awk]=...`` 定义了函数或别名。
-_SHELL_ARRAY_ASSIGNMENT_PATTERN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\[")
-# awk关键词，之后 ``/`` 会打开正格字元 ``print /re/``,
-# 而关闭 ``)`` 的关键词会后有图案
-# ``if (x) /re/`` 而不是分解 ``($2+$3)/2``.
-_AWK_REGEX_KEYWORDS = frozenset({"case", "delete", "do", "else", "exit", "getline", "in", "print", "printf", "return"})
-_AWK_CONDITION_KEYWORDS = frozenset({"for", "if", "while"})
-_AWK_WORD_CHARS = frozenset(string.ascii_letters + string.digits + "_")
-_SHELL_WORD_OPERATOR_CHARS = frozenset(";&|()<>\n\r")
-
-
-def _awk_word_before(program: str, position: int) -> str | None:
-    """The identifier, number or ``]`` that ends just before *position*, or None.
-
-    Scans backward over spaces and tabs only, so the token must sit on the same
-    line. Returns ``"]"`` or ``")"`` for a closing bracket, the word for an
-    identifier or number, and None for anything else (operators, punctuation,
-    start of line).
-    """
-    end = position
-    while end > 0 and program[end - 1] in " \t":
-        end -= 1
-    if end == 0:
-        return None
-    if program[end - 1] in "])":
-        return program[end - 1]
-    start = end
-    while start > 0 and program[start - 1] in _AWK_WORD_CHARS:
-        start -= 1
-    return program[start:end] or None
-
-
-def _awk_program_code_spans(program: str, offset: int) -> list[tuple[int, int]] | None:
-    """Spans of *program* (shifted by *offset*) that awk reads as code, not string text.
-
-    A ``$NAME/`` in awk code is a field reference; inside a string literal it
-    is text that ``system("...")`` or ``getline < "..."`` may hand to a shell,
-    so string literals are left out. Rather than lex awk fully, walk the
-    program once: a ``"`` toggles a string literal (``\\`` escapes inside),
-    ``#`` outside one starts a comment that runs to the end of the line, and
-    inside a literal ``/`` and ``#`` are plain text (``split($0, p, "/")``).
-    A ``/`` outside a literal must be division, which in awk follows an
-    identifier, number, ``]`` or a ``)`` that does not close an ``if``,
-    ``while`` or ``for`` condition, all on the same line. Any other ``/``
-    (``gsub(/"/, ...)``, ``if (x) /re/``, a ``/`` at the start of a line)
-    opens a regex literal whose ``"`` would desynchronise the tracker, so
-    return None and the caller grants no exemption.
-    """
-    spans: list[tuple[int, int]] = []
-    in_string = False
-    segment_start = 0
-    open_parens: list[int] = []
-    last_closed_opener: int | None = None
-    position = 0
-    while position < len(program):
-        char = program[position]
-        if in_string:
-            if char == "\\":
-                position += 1
-            elif char == '"':
-                in_string = False
-                segment_start = position + 1
-        elif char == '"':
-            spans.append((offset + segment_start, offset + position))
-            in_string = True
-        elif char == "#":
-            newline = program.find("\n", position)
-            position = len(program) if newline == -1 else newline
-            continue
-        elif char == "(":
-            open_parens.append(position)
-        elif char == ")":
-            last_closed_opener = open_parens.pop() if open_parens else None
-        elif char == "/":
-            word = _awk_word_before(program, position)
-            if word == ")":
-                if last_closed_opener is None or _awk_word_before(program, last_closed_opener) in _AWK_CONDITION_KEYWORDS:
-                    return None
-            elif word is None or word in _AWK_REGEX_KEYWORDS:
-                return None
-        position += 1
-    if not in_string:
-        spans.append((offset + segment_start, offset + len(program)))
-    return spans
-
-
-class _ShellWord:
-    """One word of a scanned shell command.
-
-    ``text`` is the word with quotes removed; ``single_quoted`` is the span of
-    the word's content in the original command when the whole word is exactly
-    one single-quoted string, else None. ``kind`` is ``"word"``, ``"op"`` (a
-    command separator, including ``(`` and ``)``) or ``"redir"``.
-    """
-
-    __slots__ = ("kind", "single_quoted", "text")
-
-    def __init__(self, kind: str, text: str, single_quoted: tuple[int, int] | None = None) -> None:
-        self.kind = kind
-        self.text = text
-        self.single_quoted = single_quoted
-
-
-def _scan_shell_words(command: str) -> list[list[_ShellWord]] | None:
-    """Split *command* into word lists, one per command context, bash-style.
-
-    The first list is the top-level command; every ``$(...)`` substitution adds
-    its own list, since quoting starts afresh inside it and its first word is
-    a command. Single quotes, double quotes with ``\\`` escapes, ``\\x``
-    escapes, ``#`` comments at the start of a word, ``2>``-style redirections
-    and the ``;``, ``&&``, ``||``, ``|``, ``|&``, ``&``, ``(``, ``)`` and
-    newline separators follow bash. Returns None, so that no exemption is
-    granted, for anything it does not model: a backslash-newline (bash splices
-    the lines before parsing, which can spell ``awk`` across lines), backticks,
-    ``$'...'`` strings, a heredoc, an unmatched ``)`` and unbalanced quotes.
-    """
-    if "\\\n" in command or "\\\r" in command:
-        return None
-    contexts: list[list[_ShellWord]] = []
-
-    def scan(position: int, nested: bool) -> int | None:
-        items: list[_ShellWord] = []
-        contexts.append(items)
-        text: list[str] = []
-        quoted_spans: list[tuple[int, int]] = []
-        in_word = False
-        plain_so_far = True  # 还没有看到这个词中的引用或替代
-        depth = 0
-        n = len(command)
-
-        def flush() -> None:
-            nonlocal text, quoted_spans, in_word, plain_so_far
-            if in_word:
-                joined = "".join(text)
-                span = quoted_spans[0] if len(quoted_spans) == 1 and quoted_spans[0][1] - quoted_spans[0][0] == len(joined) else None
-                items.append(_ShellWord("word", joined, span))
-            text, quoted_spans, in_word, plain_so_far = [], [], False, True
-
-        while position < n:
-            char = command[position]
-            if char in " \t":
-                flush()
-                position += 1
-            elif char == "#" and not in_word:
-                newline = command.find("\n", position)
-                position = n if newline == -1 else newline
-            elif char in _SHELL_WORD_OPERATOR_CHARS:
-                if char in "<>" and in_word and plain_so_far and "".join(text).isdigit():
-                    text, in_word = [], False  # ``2>``:数字属于操作员
-                flush()
-                if char == ")":
-                    if depth == 0:
-                        return position + 1 if nested else None
-                    depth -= 1
-                    items.append(_ShellWord("op", ")"))
-                    position += 1
-                    continue
-                if char == "(":
-                    depth += 1
-                end = position + 1
-                group = "&|" if char in "&|" else "<>&|" if char in "<>" else ""
-                while end < n and command[end] in group:
-                    end += 1
-                operator = command[position:end]
-                if operator.startswith("<<") and not operator.startswith("<<<"):
-                    return None  # 异端的躯体被外壳重读
-                items.append(_ShellWord("redir" if char in "<>" else "op", operator))
-                position = end
-            elif char == "`":
-                return None
-            elif char == "'":
-                end = command.find("'", position + 1)
-                if end == -1:
-                    return None
-                quoted_spans.append((position + 1, end))
-                text.append(command[position + 1 : end])
-                in_word, plain_so_far = True, False
-                position = end + 1
-            elif char == '"':
-                position += 1
-                while position < n and command[position] != '"':
-                    if command[position] == "\\":
-                        position += 2
-                    elif command[position] == "`":
-                        return None
-                    elif command.startswith("$(", position):
-                        after = scan(position + 2, True)
-                        if after is None:
-                            return None
-                        position = after
-                    else:
-                        position += 1
-                if position >= n:
-                    return None
-                text.append("\x00")  # 不透明: 内容从来不是一个赤裸裸的 awk 程序
-                in_word, plain_so_far = True, False
-                position += 1
-            elif command.startswith("$'", position):
-                return None
-            elif command.startswith("$(", position):
-                after = scan(position + 2, True)
-                if after is None:
-                    return None
-                text.append("\x00")
-                in_word, plain_so_far = True, False
-                position = after
-            elif char == "\\":
-                if position + 1 >= n:
-                    return None
-                text.append(command[position + 1])
-                in_word, plain_so_far = True, False
-                position += 2
-            else:
-                text.append(char)
-                in_word = True
-                position += 1
-        flush()
-        if nested or depth:
-            return None
-        return position
-
-    if scan(0, False) is None:
-        return None
-    return contexts
-
-
-def _awk_inline_program_span(items: list[_ShellWord], index: int) -> tuple[tuple[int, int] | None, int]:
-    """Return the span of a wholly single-quoted awk program and the next index."""
-    while index < len(items):
-        item = items[index]
-        if item.kind == "op":
-            break
-        if item.kind == "redir" or item.text in _AWK_OPTIONS_WITH_VALUE:
-            index += 2
-            continue
-        if item.text == "--file" or item.text.startswith(("-f", "--file=")):
-            return None, index + 1
-        if item.text == "--":
-            index += 1
-            break
-        if not item.text.startswith("-") or item.text == "-":
-            break
-        if not item.text.startswith(("-F", "-v")):
-            return None, index + 1
-        index += 1
-    if index < len(items) and items[index].kind == "word" and items[index].single_quoted is not None:
-        return items[index].single_quoted, index + 1
-    return None, index + 1
-
-
-def _awk_program_field_spans(command: str) -> list[tuple[int, int]]:
-    """Spans where ``$NAME/`` is an awk field reference rather than a path.
-
-    Only the single-quoted inline program of an awk-family command qualifies:
-    bash performs no expansion inside single quotes and awk reads ``$`` as its
-    field operator. The command word is found the way
-    ``_validate_local_bash_shell_tokens`` finds it (after separators,
-    assignments, prefix keywords and ``command``/``builtin``, reduced to its
-    basename), at the top level and inside every ``$(...)``. Text
-    re-interpreted by another shell (``sh -c '...'``, ``eval``, double-quoted
-    programs) never qualifies, because the command word there is not awk. The
-    exemption assumes the word ``awk`` runs the real awk, so a command that
-    defines or could redefine commands (``alias``, ``function``, ``name()``,
-    ``autoload``, zsh's ``functions[...]=`` / ``aliases[...]=`` arrays,
-    ``eval``, ``source``, ``hash``, ``enable``, ``PATH=``) gets no exemption
-    at all. That
-    list is best-effort, like the rest of this guard. Inside the program, awk string
-    literals are left out: ``system("cat $HOME/x")`` hands that text to a
-    shell. A program whose ``"`` may sit in a regex literal gets no exemption.
-    """
-    contexts = _scan_shell_words(command)
-    if contexts is None:
-        return []
-
-    field_spans: list[tuple[int, int]] = []
-    for items in contexts:
-        at_command_start = True
-        index = 0
-        while index < len(items):
-            item = items[index]
-            if item.text.startswith("PATH=") or (index + 1 < len(items) and items[index + 1].kind == "op" and items[index + 1].text.startswith("(")):
-                return []  # PATH 重新组合或 ``name ()`` 函数定义
-            if at_command_start and item.kind == "word" and _SHELL_ARRAY_ASSIGNMENT_PATTERN.match(item.text):
-                return []  # zsh ``functions[awk]=...`` / ``aliases[awk]=...`` (中文(简体) ).
-            if item.kind == "op":
-                at_command_start = True
-                index += 1
-                continue
-            if item.kind == "redir":
-                index += 1 if item.text.endswith("&") and item.text not in ("&>", "&>>") else 2
-                continue
-            if not at_command_start:
-                index += 1
-                continue
-            if _is_shell_assignment(item.text):
-                index += 1
-                continue
-            name = item.text.rsplit("/", 1)[-1]
-            if name in _LOCAL_BASH_COMMAND_PREFIX_KEYWORDS or name in _LOCAL_BASH_COMMAND_END_KEYWORDS or name in _LOCAL_BASH_COMMAND_WRAPPERS:
-                index += 1
-                continue
-            if name in _AWK_EXEMPTION_BLOCKING_COMMANDS:
-                return []
-            at_command_start = False
-            if name not in _AWK_COMMAND_NAMES:
-                index += 1
-                continue
-            program, index = _awk_inline_program_span(items, index + 1)
-            if program is None:
-                continue
-            start, end = program
-            field_spans.extend(_awk_program_code_spans(command[start:end], start) or [])
-    return field_spans
-
-
-def _absolute_path_token_occurrences(command: str, tokens: list[str]) -> list[tuple[int, int, str]]:
-    """Locate contiguous occurrences of path-bearing shell tokens in *command*.
-
-    shlex strips quotes, so a quoted path with spaces is one token. Occurrences
-    stay tied to their position so a later quoted ``.../CON notes.txt`` cannot
-    excuse an earlier real ``/.../CON``. Tokens that are not a contiguous
-    substring (newline normalization, escapes) yield no occurrence.
-    """
-    occurrences: list[tuple[int, int, str]] = []
-    for token in tokens:
-        if "/" not in token:
-            continue
-        start = command.find(token)
-        while start != -1:
-            occurrences.append((start, start + len(token), token))
-            start = command.find(token, start + 1)
-    return occurrences
-
-
-def _extend_absolute_path_within_span(command: str, match_start: int, span_end: int) -> str:
-    """Continue a regex path through spaces inside one shell word.
-
-    Stop before quotes and shell metacharacters the absolute-path regex already
-    treats as boundaries, so a trailing dot is not hidden by a closing quote.
-    """
-    chars: list[str] = []
-    for char in command[match_start:span_end]:
-        if char in _SHELL_PATH_HARD_TERMINATORS:
-            break
-        chars.append(char)
-    return "".join(chars)
-
-
-def _shell_absolute_path_candidate(command: str, occurrences: list[tuple[int, int, str]], match: re.Match[str]) -> str | None:
-    """Return the path to validate for one regex match, or None if already covered.
-
-    A match that starts a shell word is validated as that whole word. A later
-    match inside that same absolute-path word is skipped. A match embedded in a
-    larger word is extended through spaces only up to a hard terminator.
-    """
-    covering = [item for item in occurrences if item[0] <= match.start() < item[1]]
-    if not covering:
-        return match.group()
-    start, end, token = max(covering, key=lambda item: item[1] - item[0])
-    if token.startswith("/") and start == match.start():
-        return token
-    if token.startswith("/") and start < match.start():
-        return None
-    extended = _extend_absolute_path_within_span(command, match.start(), end)
-    return extended or match.group()
-
-
-def _is_shell_command_separator(token: str) -> bool:
-    return token in _SHELL_COMMAND_SEPARATORS
-
-
-def _is_shell_redirection_operator(token: str) -> bool:
-    return token in _SHELL_REDIRECTION_OPERATORS
-
-
-def _is_shell_assignment(token: str) -> bool:
-    name, separator, _ = token.partition("=")
-    if not separator or not name:
-        return False
-    return bool(re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name))
-
-
 def _reject_allowed_bash_path(path: str, thread_data: ThreadDataState | None) -> None:
     """Traversal always; portability only when the host path is not stored yet."""
     _reject_path_traversal(path)
@@ -1733,54 +1207,6 @@ def _validate_local_bash_shell_tokens(command: str, allowed_paths: list[str], to
 def resolve_and_validate_user_data_path(path: str, thread_data: ThreadDataState) -> str:
     """Resolve a /mnt/user-data virtual path and validate it stays in bounds."""
     return _resolve_and_validate_user_data_path(path, thread_data)
-
-
-def _braces_are_identifier_placeholders_only(fragment: str) -> bool:
-    """Return True only if every ``{...}`` block is a single identifier placeholder.
-
-    Identifier-only blocks (``{id}``, ``{port}``) come from REST templates and
-    f-strings and are text. Bash brace expansion (``{passwd,shadow}``, ``{,.bak}``,
-    ``{etc,var}``) reconstitutes real host paths at runtime, so it must NOT be
-    exempted. Stray, empty, or nested braces are rejected too (each ``{``/``}``
-    must belong to one balanced single-placeholder block).
-
-    ``${VAR}`` shell variable expansion (e.g. ``/home/${USER}/.ssh/id_rsa``) also
-    expands to a real host path at runtime, so a ``${`` anywhere disqualifies the
-    fragment even though the inner name is identifier-shaped.
-    """
-    if "${" in fragment:
-        return False
-    blocks = _IDENTIFIER_BRACE_BLOCK_PATTERN.findall(fragment)
-    # 每个接头必须属于一个平衡的 ``{...}`` 个)块(没有走失/被取消接头)。
-    if fragment.count("{") != len(blocks) or fragment.count("}") != len(blocks):
-        return False
-    return all(_IDENTIFIER_PATTERN.fullmatch(inner) for inner in blocks)
-
-
-def _is_non_path_literal_fragment(fragment: str) -> bool:
-    """Return True if a ``/segment`` match is almost certainly text, not a path.
-
-    The absolute-path scan runs over the raw command string, so it also matches
-    ``/segment`` sequences sitting inside string literals, f-strings, and
-    templates (e.g. ``python -c "print(f'/端口{port}')"`` or a REST template
-    like ``/devices/{id}/port``). Non-ASCII characters and single identifier-like
-    ``{placeholder}`` braces do not appear in real host filesystem paths a command
-    would open, so treating such fragments as text removes those false positives.
-
-    Bash brace expansion (``cat /etc/{passwd,shadow}``) is deliberately NOT
-    exempted: it expands to plain host paths at runtime, so only braces that are
-    single identifier placeholders are treated as text (see
-    :func:`_braces_are_identifier_placeholders_only`).
-
-    This guard is best-effort, not a security boundary (see
-    :func:`validate_local_bash_command_paths`): plain ASCII host paths such as
-    ``/etc/passwd`` contain none of these markers and are still rejected.
-    """
-    if any(ord(ch) > 127 for ch in fragment):
-        return True
-    if "{" in fragment or "}" in fragment:
-        return _braces_are_identifier_placeholders_only(fragment)
-    return False
 
 
 def validate_local_bash_command_paths(command: str, thread_data: ThreadDataState | None) -> None:
@@ -2384,249 +1810,6 @@ def ensure_thread_directories_exist(runtime: Runtime | None) -> None:
 
     # 标记为创建以避免重复操作
     runtime.state["thread_directories_created"] = True
-
-
-_SECRET_REDACTION = "[redacted]"
-
-# 数值比此短， 并不从shash 输出中被编辑。 一个短密值
-# ( 一个 2- char 区域代码， 一个数字 id,
-# a PIN ) 否则会撕碎无关的工具输出字节 — 退出代码、
-# 时间戳、 大小、 路径 — 损坏模型读取的结果。 如
-# 此短的值的编辑比真正的漏出保护更可能是噪音。 秘密仍然是。
-# 注入到子进程，只有输出掩码跳过。
-_MIN_MASK_LENGTH = 8
-
-
-def mask_secret_values(output: str, injected_env: dict[str, str] | None) -> str:
-    """Redact injected secret values from bash output before it re-enters context.
-
-    Skill scripts receive request-scoped secrets as env vars (#3861). If a script
-    echoes one (debugging, ``set -x``, an error dump), the value would otherwise
-    flow into the tool result — and thus into the prompt and the trace. This is
-    the skill-specific fifth leak surface (the bash tool returns subprocess stdout,
-    unlike MCP tools). Replace each non-empty secret value with a redaction marker.
-    Longest values first so a value that is a substring of another is not partially
-    revealed. Values shorter than ``_MIN_MASK_LENGTH`` are skipped — a redacted
-    3-char token is more likely to corrupt unrelated output than to protect a
-    real secret.
-    """
-    if not injected_env or not output:
-        return output
-    for value in sorted((v for v in injected_env.values() if v and len(v) >= _MIN_MASK_LENGTH), key=len, reverse=True):
-        output = output.replace(value, _SECRET_REDACTION)
-    return output
-
-
-#: 提供方附加外壳权威退出标记， 其最端为: 输出失败( 本
-# 地 ``Exit Code: N`` ), 包括超时 124;
-# 远程: ``Command exited with code N``
-# 当输出为空时。 截断必须: 永远不要切开它 ——
-# 证据消费者( 接受清单) 解析出: 标记以恢复实际外壳状态。
-_BASH_EXIT_MARKER_TAIL_RE = re.compile(r"(?:\nExit Code: -?\d+|\n?Command exited with code -?\d+)\s*$")
-
-#: shash 输出限制的下限: 最长的出站标记为
-# ``Command exited with code -128``
-# 为 30 个字符， 因此任何配置较小的字符: 上限
-# 被提高以保持一个失败命令的标记可保全。 配置: 接受任何
-# 非负值。 下限调值将破坏: 它存在的用于测量的失败证据。
-_BASH_OUTPUT_MIN_LIMIT_CHARS = 32
-
-
-def _truncate_bash_output(output: str, max_chars: int) -> str:
-    """Middle-truncate bash output, preserving head and tail (50/50 split).
-
-    bash output may have errors at either end (stderr/stdout ordering is
-    non-deterministic), so both ends are preserved equally. A trailing
-    shell exit marker is always preserved (see
-    ``_BASH_EXIT_MARKER_TAIL_RE``): its budget comes out of the tail, not
-    out of the status evidence.
-
-    The returned string (including the truncation marker) is no longer than
-    the EFFECTIVE limit, ``max(max_chars, _BASH_OUTPUT_MIN_LIMIT_CHARS)`` —
-    the 32-char floor is applied before anything else (even when the output
-    carries no exit marker) so a trailing marker always stays preservable,
-    meaning a configured limit in 1..31 yields up to 32 chars. Pass
-    max_chars=0 to disable truncation and return the full output unchanged.
-    """
-    if max_chars == 0:
-        return output
-    # 将有效限制粘贴到标记保存层(参见
-    # ``_BASH_OUTPUT_MIN_LIMIT_CHARS``:
-    # 一个比出站标记小的配置限制会默地丢弃失败状态。
-    max_chars = max(max_chars, _BASH_OUTPUT_MIN_LIMIT_CHARS)
-    if len(output) <= max_chars:
-        return output
-    preserved = ""
-    marker_match = _BASH_EXIT_MARKER_TAIL_RE.search(output)
-    if marker_match is not None and len(marker_match.group(0)) < max_chars:
-        preserved = marker_match.group(0)
-        output = output[: marker_match.start()]
-        max_chars -= len(preserved)
-        if len(output) <= max_chars:
-            return output + preserved
-    total_len = len(output)
-    # 计算精确的最坏情况标记长度:跳过字符最多
-    # total_len,所以这是一个紧凑的上行界限。
-    marker_max_len = len(f"\n... [middle truncated: {total_len} chars skipped] ...\n")
-    kept = max(0, max_chars - marker_max_len)
-    if kept == 0:
-        return output[:max_chars] + preserved
-    head_len = kept // 2
-    tail_len = kept - head_len
-    skipped = total_len - kept
-    marker = f"\n... [middle truncated: {skipped} chars skipped] ...\n"
-    return f"{output[:head_len]}{marker}{output[-tail_len:] if tail_len > 0 else ''}" + preserved
-
-
-# A read_file 切会更喜欢在限制前的最后一行边
-# 界，因此模型从未看到一条读取完整的部分线，而标记可以指
-# 定下一条准确的 ``start_line``. 当切的局
-# 部线比这个更长时，丢掉它会丢掉大部分预算(微小的来源，
-# 一行 JSON ),所以切会停留在字符限制和标记名上。
-# 倒在了里面的线条。
-_READ_FILE_LINE_CUT_SLACK = 4096
-
-
-def _read_file_truncation_marker(*, line_offset: int, shown_lines: int, total_lines: int, kept: int, total: int, inside_line: int | None, continuation: str, ends_at_eof: bool = True) -> str:
-    """Marker appended to a truncated read_file result.
-
-    Line numbers are file line numbers: ``line_offset`` is the number of file
-    lines before the first line of ``output`` (``start_line - 1`` for a ranged
-    read), so a continuation named here can be passed straight back to
-    ``read_file``. ``inside_line`` is None when the kept text ends on a line
-    boundary; otherwise it is the 1-based line of ``output`` the cut fell in
-    and ``continuation`` says how to go on from there ("next", "whole_line" or
-    "bash"). ``ends_at_eof`` is False when ``output`` is a bounded slice that
-    may stop before the end of the file, so a line after its last line can
-    still be named. The continuation is stated in lines because that is what
-    ``start_line`` and ``end_line`` take; character counts are kept for
-    reference.
-    """
-    first = line_offset + 1
-    span = f"of {total_lines}" if line_offset == 0 else f"of {first}-{line_offset + total_lines}"
-    if inside_line is None:
-        shown = f"first {shown_lines}" if line_offset == 0 else f"lines {first}-{line_offset + shown_lines}"
-        return f"{READ_FILE_TRUNCATION_PREFIX} showing {shown} {span} lines ({kept} of {total} chars). Continue with start_line={line_offset + shown_lines + 1}, or use start_line/end_line to read a specific range] ..."
-    line = line_offset + inside_line
-    head = f"\n{READ_FILE_TRUNCATION_PREFIX} showing first {kept} of {total} chars, cut inside line {line} {span} lines"
-    if continuation == "next":
-        return f"{head}. Continue with start_line={line}, or use start_line/end_line to read a specific range] ..."
-    if continuation == "whole_line":
-        # 该行比读取也须携带标记的读取长，但单
-        # 读取该行的读取就完整地返回了。 读取
-        # 到达文件结尾的读取最后一行之后，没
-        # 有名字。有边框的切片可能停止中页，读
-        # 取过结尾的读取的答案只有该行不存在。
-        after = f", then continue with start_line={line + 1}" if inside_line < total_lines or not ends_at_eof else ""
-        return f"{head}. Read that line whole with start_line={line}, end_line={line}{after}] ..."
-    return f"{head}; that line is longer than a read can return. Use bash (for example cut -c) to read the rest of that line, or start_line/end_line for other lines] ..."
-
-
-# 数字在估计标记时假设一个已读的后继会携带。
-# 后续文件可能比当前读取的文件要长， 因
-# 此它的计数在这里是未知的。 由几个字符过度
-# 保留只会使“ 适合新读” 的决定更加谨慎。
-_READ_FILE_PESSIMISTIC_COUNT = 999_999_999
-
-
-def _read_file_marker_reserve(*, line_offset: int, total_lines: int, total: int) -> int:
-    """Longest marker any form can produce for these bounds (every field at its maximum)."""
-    forms = [
-        dict(shown_lines=total_lines, inside_line=None, continuation="next"),
-        dict(shown_lines=0, inside_line=total_lines, continuation="next"),
-        dict(shown_lines=0, inside_line=total_lines, continuation="whole_line"),
-        dict(shown_lines=0, inside_line=total_lines, continuation="bash"),
-    ]
-    return max(len(_read_file_truncation_marker(line_offset=line_offset, total_lines=total_lines, kept=total, total=total, **form)) for form in forms)
-
-
-# 当预算甚至无法持有标记时，即被发送:模型必
-# 须仍然学习被削减的产出以及如何被片面地读取。
-_READ_FILE_TINY_BUDGET_MARKER = READ_FILE_TRUNCATION_PREFIX + " {total} chars exceed the {max_chars}-char read limit; use start_line/end_line to read a smaller range] ..."
-
-
-def _truncate_read_file_output(output: str, max_chars: int, *, line_offset: int = 0, joined_lines: bool = False, ends_at_eof: bool = True) -> str:
-    """Head-truncate read_file output, preserving the beginning of the file.
-
-    Source code and documents are read top-to-bottom; the head contains the
-    most context (imports, class definitions, function signatures).
-
-    The cut lands on the last line boundary the budget allows, so the kept
-    text ends with a complete line and the marker names the next
-    ``start_line`` in file line numbers (``line_offset`` is the number of file
-    lines before ``output``, i.e. ``start_line - 1`` of a ranged read;
-    ``joined_lines`` says the output is a provider slice of lines joined with
-    newlines, where a trailing newline is an empty last line rather than a
-    line terminator; ``ends_at_eof`` is False for a slice bounded by an
-    ``end_line`` that may stop before the end of the file). Only when the
-    line at the cut is longer than
-    ``_READ_FILE_LINE_CUT_SLACK`` does
-    the cut stay at the character limit; the marker then names the line it
-    fell inside and a continuation that is guaranteed to make progress: a
-    read from that line when the whole line fits such a read, a single-line
-    read when only the line alone fits, and bash when even that cannot return
-    it.
-
-    The returned string (including the truncation marker) is guaranteed to be
-    no longer than max_chars characters. Pass max_chars=0 to disable truncation
-    and return the full output unchanged.
-    """
-    if max_chars == 0:
-        return output
-    if len(output) <= max_chars:
-        return output
-    total = len(output)
-    total_lines = output.count("\n") + (1 if joined_lines or not output.endswith("\n") else 0)
-    # 保留最长的标记外加一个字符，所以一行正
-    # 中预算的新线仍然可以保留为完整的一行。
-    kept = max(0, max_chars - _read_file_marker_reserve(line_offset=line_offset, total_lines=total_lines, total=total) - 1)
-    if kept == 0:
-        # 预算太小， 用于任何文本加标记: 说吧，
-        # 而不是返回一个读作整个文件的赤色前缀。
-        return _READ_FILE_TINY_BUDGET_MARKER.format(total=total, max_chars=max_chars)[:max_chars]
-    boundary = output.rfind("\n", 0, kept + 1)
-    if boundary != -1 and kept - (boundary + 1) <= _READ_FILE_LINE_CUT_SLACK:
-        kept = boundary + 1
-        marker = _read_file_truncation_marker(line_offset=line_offset, shown_lines=output[:kept].count("\n"), total_lines=total_lines, kept=kept, total=total, inside_line=None, continuation="next")
-        return f"{output[:kept]}{marker}"
-    line_start = boundary + 1
-    line_end = output.find("\n", kept)
-    line_len = (total if line_end == -1 else line_end) - line_start
-    inside_line = output[:kept].count("\n") + 1
-    # 从这一行开始读，估计会悲观地保留:
-    # 其标记可能包含比此读数更大的数。
-    next_kept = max_chars - _read_file_marker_reserve(line_offset=line_offset + inside_line - 1, total_lines=_READ_FILE_PESSIMISTIC_COUNT, total=_READ_FILE_PESSIMISTIC_COUNT) - 1
-    if line_len <= next_kept:
-        continuation = "next"
-    elif line_len <= max_chars:
-        continuation = "whole_line"
-    else:
-        continuation = "bash"
-    marker = _read_file_truncation_marker(line_offset=line_offset, shown_lines=0, total_lines=total_lines, kept=kept, total=total, inside_line=inside_line, continuation=continuation, ends_at_eof=ends_at_eof)
-    return f"{output[:kept]}{marker}"
-
-
-def _truncate_ls_output(output: str, max_chars: int) -> str:
-    """Head-truncate ls output, preserving the beginning of the listing.
-
-    Directory listings are read top-to-bottom; the head shows the most
-    relevant structure.
-
-    The returned string (including the truncation marker) is guaranteed to be
-    no longer than max_chars characters. Pass max_chars=0 to disable truncation
-    and return the full output unchanged.
-    """
-    if max_chars == 0:
-        return output
-    if len(output) <= max_chars:
-        return output
-    total = len(output)
-    marker_max_len = len(f"\n... [truncated: showing first {total} of {total} chars. Use a more specific path to see fewer results] ...")
-    kept = max(0, max_chars - marker_max_len)
-    if kept == 0:
-        return output[:max_chars]
-    marker = f"\n... [truncated: showing first {kept} of {total} chars. Use a more specific path to see fewer results] ..."
-    return f"{output[:kept]}{marker}"
 
 
 # 固定env var 曝光 IM - 通道平台用户id (Feishu open_id, Slack Uxxx,.) 到沙箱命令，因此技能可以在当前终端用户的通道身份#3914上行动。 )

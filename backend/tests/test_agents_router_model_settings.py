@@ -31,7 +31,7 @@ pytestmark = pytest.mark.asyncio
 
 @pytest.fixture
 def _agent_env(tmp_path: Path, monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     monkeypatch.setattr("sinopharm.config.paths._paths", None)
     load_agents_api_config_from_dict({"enabled": True})
     set_app_config(

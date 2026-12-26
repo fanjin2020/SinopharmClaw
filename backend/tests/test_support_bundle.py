@@ -17,7 +17,7 @@ from support.shell import launcher_dotenv_block, require_script_bash
 
 @pytest.fixture(autouse=True)
 def _isolate_runtime_paths(monkeypatch):
-    for name in ("DEER_FLOW_HOME", "DEER_FLOW_PROJECT_ROOT", "DEER_FLOW_ENV_FILE"):
+    for name in ("SINOPHARM_HOME", "SINOPHARM_PROJECT_ROOT", "SINOPHARM_ENV_FILE"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -35,9 +35,9 @@ def test_unreadable_dotenv_keeps_thread_diagnostics(tmp_path, monkeypatch, failu
     (home / "threads" / "broken-env" / "user-data").mkdir(parents=True)
     env_file = project / ".env"
     # 有效的前缀在解码失败时不得部分更改路径运行时。
-    env_file.write_bytes(b"DEER_FLOW_HOME=wrong-home\n" + b"#" * 10000 + b"\xff")
+    env_file.write_bytes(b"SINOPHARM_HOME=wrong-home\n" + b"#" * 10000 + b"\xff")
     if configured_home:
-        monkeypatch.setenv("DEER_FLOW_HOME", str(home))
+        monkeypatch.setenv("SINOPHARM_HOME", str(home))
     if failure == "permission":
         original_open = Path.open
 
@@ -60,7 +60,7 @@ def test_thread_summary_uses_configured_runtime_home(tmp_path, monkeypatch, layo
     outputs = home / layout / "user-data" / "outputs"
     outputs.mkdir(parents=True)
     (outputs / "report.txt").write_text("private document contents", encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_HOME", str(home))
+    monkeypatch.setenv("SINOPHARM_HOME", str(home))
 
     summary = support_bundle.collect_thread_summary(project, "thread-home")
 
@@ -68,31 +68,31 @@ def test_thread_summary_uses_configured_runtime_home(tmp_path, monkeypatch, layo
     assert summary["outputs"][0]["path"] == "report.txt"
     assert "private document contents" not in json.dumps(summary)
     assert str(home) not in json.dumps(summary)
-    assert summary["layout"].startswith("{DEER_FLOW_HOME}/")
+    assert summary["layout"].startswith("{SINOPHARM_HOME}/")
 
 
 def test_configured_home_does_not_fall_back_to_stale_checkout_thread(tmp_path, monkeypatch):
     project = tmp_path / "checkout"
     (project / ".deer-flow" / "threads" / "thread-home" / "user-data").mkdir(parents=True)
     home = tmp_path / "runtime-data"
-    monkeypatch.setenv("DEER_FLOW_HOME", str(home))
+    monkeypatch.setenv("SINOPHARM_HOME", str(home))
 
     summary = support_bundle.collect_thread_summary(project, "thread-home")
 
     assert summary["found"] is False
-    assert summary["checked_layouts"] == ["{DEER_FLOW_HOME}/threads/thread-home/user-data"]
+    assert summary["checked_layouts"] == ["{SINOPHARM_HOME}/threads/thread-home/user-data"]
 
 
 def test_relative_runtime_home_is_resolved_from_current_directory(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("DEER_FLOW_HOME", "runtime-data")
+    monkeypatch.setenv("SINOPHARM_HOME", "runtime-data")
     data = tmp_path / "runtime-data" / "users" / "alice" / "threads" / "thread-home" / "user-data"
     data.mkdir(parents=True)
     assert support_bundle.collect_thread_summary(tmp_path, "thread-home")["found"] is True
 
 
 def test_empty_runtime_home_keeps_legacy_lookup(tmp_path, monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_HOME", "")
+    monkeypatch.setenv("SINOPHARM_HOME", "")
     data = tmp_path / "backend" / ".deer-flow" / "threads" / "thread-home" / "user-data"
     data.mkdir(parents=True)
     assert support_bundle.collect_thread_summary(tmp_path, "thread-home")["found"] is True
@@ -944,7 +944,7 @@ def test_relative_home_matches_launcher_from_both_directories(tmp_path, monkeypa
     project = tmp_path / "checkout"
     (project / "backend").mkdir(parents=True)
     (project / ".deer-flow" / "users" / "alice" / "threads" / "relative" / "user-data").mkdir(parents=True)
-    monkeypatch.setenv("DEER_FLOW_HOME", ".deer-flow")
+    monkeypatch.setenv("SINOPHARM_HOME", ".deer-flow")
     monkeypatch.chdir(project / invocation_dir)
     assert support_bundle.collect_thread_summary(project, "relative")["found"] is True
 
@@ -954,8 +954,8 @@ def test_thread_home_from_dotenv_does_not_mutate_environment(tmp_path, monkeypat
     project.mkdir()
     home = tmp_path / "data"
     (home / "users" / "alice" / "threads" / "dotenv" / "user-data").mkdir(parents=True)
-    (project / ".env").write_text(f'DEER_FLOW_HOME="{home.as_posix()}"\nPRIVATE_KEY=private-value\n', encoding="utf-8")
-    monkeypatch.delenv("DEER_FLOW_HOME", raising=False)
+    (project / ".env").write_text(f'SINOPHARM_HOME="{home.as_posix()}"\nPRIVATE_KEY=private-value\n', encoding="utf-8")
+    monkeypatch.delenv("SINOPHARM_HOME", raising=False)
     original = dict(os.environ)
     summary = support_bundle.collect_thread_summary(project, "dotenv")
     assert summary["found"] is True
@@ -965,11 +965,11 @@ def test_thread_home_from_dotenv_does_not_mutate_environment(tmp_path, monkeypat
 
 
 def test_dotenv_home_wins_over_shell_without_exporting_secrets(tmp_path, monkeypatch):
-    (tmp_path / ".env").write_text("DEER_FLOW_HOME=dotenv-data\nPRIVATE_KEY=private-value\n", encoding="utf-8")
+    (tmp_path / ".env").write_text("SINOPHARM_HOME=dotenv-data\nPRIVATE_KEY=private-value\n", encoding="utf-8")
     home = tmp_path / "shell-data"
     (home / "threads" / "conflict" / "user-data").mkdir(parents=True)
     (tmp_path / "dotenv-data" / "threads" / "conflict" / "user-data").mkdir(parents=True)
-    monkeypatch.setenv("DEER_FLOW_HOME", str(home))
+    monkeypatch.setenv("SINOPHARM_HOME", str(home))
     original = dict(os.environ)
     summary = support_bundle.collect_thread_summary(tmp_path, "conflict")
     assert summary["layout"] == "dotenv-data/threads/conflict/user-data"
@@ -983,12 +983,12 @@ def test_thread_summary_honors_project_root_override(tmp_path, monkeypatch, sour
     project.mkdir()
     runtime_project = tmp_path / "other-project"
     (runtime_project / ".deer-flow" / "threads" / "custom-root" / "user-data").mkdir(parents=True)
-    monkeypatch.delenv("DEER_FLOW_HOME", raising=False)
-    monkeypatch.delenv("DEER_FLOW_PROJECT_ROOT", raising=False)
+    monkeypatch.delenv("SINOPHARM_HOME", raising=False)
+    monkeypatch.delenv("SINOPHARM_PROJECT_ROOT", raising=False)
     if source == "shell":
-        monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(runtime_project))
+        monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(runtime_project))
     else:
-        (project / ".env").write_text(f'DEER_FLOW_PROJECT_ROOT="{runtime_project.as_posix()}"\n', encoding="utf-8")
+        (project / ".env").write_text(f'SINOPHARM_PROJECT_ROOT="{runtime_project.as_posix()}"\n', encoding="utf-8")
     summary = support_bundle.collect_thread_summary(project, "custom-root")
     assert summary["found"] is True
     assert str(runtime_project) not in json.dumps(summary)
@@ -1003,8 +1003,8 @@ def _local_launcher_home(project):
     dotenv_block = launcher_dotenv_block(serve)
     (project / "scripts").mkdir(exist_ok=True)
     shutil.copy2(scripts / "dotenv_exports.py", project / "scripts" / "dotenv_exports.py")
-    start = serve.index('if [ -z "$DEER_FLOW_PROJECT_ROOT" ]; then')
-    defaults = serve[start : serve.index("\nexport DEER_FLOW_HOME\n", start) + len("\nexport DEER_FLOW_HOME\n")]
+    start = serve.index('if [ -z "$SINOPHARM_PROJECT_ROOT" ]; then')
+    defaults = serve[start : serve.index("\nexport SINOPHARM_HOME\n", start) + len("\nexport SINOPHARM_HOME\n")]
     result = subprocess.run(
         [
             bash,
@@ -1012,7 +1012,7 @@ def _local_launcher_home(project):
             # Git Bash 回答时有 POSIX 路径， 而它的挂载表(例如 Windows
             # TEMP at /tmp ) 则无法从 Python 复制， 因此在 shell
             # 内部转换。 通过 argv 传递值会让 MSYS 重写 shell 语法。
-            'set -e\ncd "$REPO_ROOT"\n' + dotenv_block + defaults + '\nif command -v cygpath >/dev/null 2>&1; then cygpath -w "$DEER_FLOW_HOME"; else printf "%s" "$DEER_FLOW_HOME"; fi',
+            'set -e\ncd "$REPO_ROOT"\n' + dotenv_block + defaults + '\nif command -v cygpath >/dev/null 2>&1; then cygpath -w "$SINOPHARM_HOME"; else printf "%s" "$SINOPHARM_HOME"; fi',
         ],
         cwd=project,
         env={**os.environ, "REPO_ROOT": str(project)},
@@ -1033,9 +1033,9 @@ def test_project_root_only_finds_launchers_default_home(tmp_path, monkeypatch, i
     # 僵化的自相残杀会话决不能给当地发射装置遮蔽。
     (runtime_project / ".deer-flow" / "threads" / "launcher" / "user-data").mkdir(parents=True)
     if source == "shell":
-        monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(runtime_project))
+        monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(runtime_project))
     else:
-        (project / ".env").write_text(f'DEER_FLOW_PROJECT_ROOT="{runtime_project.as_posix()}"\n', encoding="utf-8")
+        (project / ".env").write_text(f'SINOPHARM_PROJECT_ROOT="{runtime_project.as_posix()}"\n', encoding="utf-8")
     home = _local_launcher_home(project)
     (home / "users" / "alice" / "threads" / "launcher" / "user-data").mkdir(parents=True)
     monkeypatch.chdir(project / invocation_dir)
@@ -1049,7 +1049,7 @@ def test_project_root_only_finds_launchers_default_home(tmp_path, monkeypatch, i
 
 
 @pytest.mark.parametrize("value", ["~/runtime-data", "'~/runtime-data'", '"~/runtime-data"'])
-@pytest.mark.parametrize("variable", ["DEER_FLOW_HOME", "DEER_FLOW_PROJECT_ROOT"])
+@pytest.mark.parametrize("variable", ["SINOPHARM_HOME", "SINOPHARM_PROJECT_ROOT"])
 def test_dotenv_tilde_matches_launcher_quote_semantics(tmp_path, monkeypatch, value, variable):
     project = tmp_path / "checkout"
     project.mkdir()
@@ -1061,7 +1061,7 @@ def test_dotenv_tilde_matches_launcher_quote_semantics(tmp_path, monkeypatch, va
         # USERPROFILE 在 Windows; 双接一针，所以两个解析道保持可比较性。
         monkeypatch.setenv("USERPROFILE", str(user_home))
     (project / ".env").write_text(f"{variable}={value}\n", encoding="utf-8")
-    if variable == "DEER_FLOW_HOME":
+    if variable == "SINOPHARM_HOME":
         home = _local_launcher_home(project)
     else:
         home = (project / "~/runtime-data" if value.startswith(("'", '"')) else user_home / "runtime-data") / ".deer-flow"
@@ -1079,8 +1079,8 @@ def test_dotenv_tilde_matches_launcher_quote_semantics(tmp_path, monkeypatch, va
 def test_dotenv_empty_home_also_overrides_shell(tmp_path, monkeypatch, dotenv_home):
     project = tmp_path / "checkout"
     project.mkdir()
-    (project / ".env").write_text(f"DEER_FLOW_HOME={dotenv_home}\n", encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "shell-data"))
+    (project / ".env").write_text(f"SINOPHARM_HOME={dotenv_home}\n", encoding="utf-8")
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path / "shell-data"))
     home = _local_launcher_home(project)
     (home / "threads" / "empty-home" / "user-data").mkdir(parents=True)
 
@@ -1092,7 +1092,7 @@ def test_dotenv_empty_home_also_overrides_shell(tmp_path, monkeypatch, dotenv_ho
 
 @pytest.mark.parametrize("source", ["shell", "legacy"])
 def test_missing_dotenv_keeps_support_bundle_available(tmp_path, monkeypatch, source):
-    (tmp_path / ".env").write_text("DEER_FLOW_HOME=unavailable-data\nPRIVATE_KEY=private-value\n", encoding="utf-8")
+    (tmp_path / ".env").write_text("SINOPHARM_HOME=unavailable-data\nPRIVATE_KEY=private-value\n", encoding="utf-8")
     import builtins
 
     real_import = builtins.__import__
@@ -1104,7 +1104,7 @@ def test_missing_dotenv_keeps_support_bundle_available(tmp_path, monkeypatch, so
 
     if source == "shell":
         home = tmp_path / "shell-data"
-        monkeypatch.setenv("DEER_FLOW_HOME", str(home))
+        monkeypatch.setenv("SINOPHARM_HOME", str(home))
     else:
         home = tmp_path / "backend" / ".deer-flow"
     (home / "threads" / "no-dotenv" / "user-data").mkdir(parents=True)
@@ -1140,7 +1140,7 @@ def test_dotenv_variable_paths_match_launcher(tmp_path, monkeypatch, invocation_
     (project / "backend").mkdir(parents=True)
     monkeypatch.setenv("PWD", str(tmp_path / "other-cwd"))
     monkeypatch.setenv("RUNTIME_DATA", "")
-    (project / ".env").write_text(setup + f"DEER_FLOW_HOME={value}\nPRIVATE_KEY=private-value\n", encoding="utf-8")
+    (project / ".env").write_text(setup + f"SINOPHARM_HOME={value}\nPRIVATE_KEY=private-value\n", encoding="utf-8")
     home = _local_launcher_home(project)
     outputs = home / "users" / "alice" / "threads" / "variables" / "user-data" / "outputs"
     outputs.mkdir(parents=True)
@@ -1160,7 +1160,7 @@ def test_dotenv_variable_paths_match_launcher(tmp_path, monkeypatch, invocation_
 def test_dotenv_shell_variable_project_root_is_resolved(tmp_path, monkeypatch):
     project = tmp_path / "checkout"
     project.mkdir()
-    (project / ".env").write_text('DEER_FLOW_PROJECT_ROOT="$PWD/standalone"\n', encoding="utf-8")
+    (project / ".env").write_text('SINOPHARM_PROJECT_ROOT="$PWD/standalone"\n', encoding="utf-8")
     home = project / "standalone" / ".deer-flow"
     (home / "threads" / "variables" / "user-data").mkdir(parents=True)
     monkeypatch.setenv("PWD", str(tmp_path / "other-cwd"))
@@ -1170,7 +1170,7 @@ def test_dotenv_shell_variable_project_root_is_resolved(tmp_path, monkeypatch):
 
 def test_dotenv_path_lookup_does_not_execute_shell_commands(tmp_path):
     marker = tmp_path / "shell-executed"
-    (tmp_path / ".env").write_text(f'DEER_FLOW_HOME="$(touch {marker.as_posix()})"\n', encoding="utf-8")
+    (tmp_path / ".env").write_text(f'SINOPHARM_HOME="$(touch {marker.as_posix()})"\n', encoding="utf-8")
 
     summary = support_bundle.collect_thread_summary(tmp_path, "variables")
 

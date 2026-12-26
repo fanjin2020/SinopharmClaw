@@ -7,7 +7,7 @@ a build or local deployment:
 
 - Exact ``.env`` files hold deployment secrets at the repository root and in
   the backend/frontend projects.
-- ``DEER_FLOW_HOME`` (``backend/.deer-flow`` by default) holds the sqlite database,
+- ``SINOPHARM_HOME`` (``backend/.deer-flow`` by default) holds the sqlite database,
   per-user agent definitions and uploads, and ``.jwt_secret``.
 - ``backend/sandbox`` is the local sandbox provider's workspace root, created by
   ``backend/Makefile`` and written by agent runs.

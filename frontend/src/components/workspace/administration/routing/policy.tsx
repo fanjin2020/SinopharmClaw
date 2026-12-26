@@ -96,8 +96,9 @@ export function Versions({ state, busy, save }: Props) {
             {v.summary.projection && (
               <details className="rounded-lg border p-3 text-xs">
                 <summary className="cursor-pointer font-medium">
-                  算法与校准明细（{v.summary.automatic ? "定时训练" : "手动训练"}{" "}
-                  · 新增审核问法 {v.summary.increment ?? 0} 条 · 可用纠错对{" "}
+                  算法与校准明细（
+                  {v.summary.automatic ? "定时训练" : "手动训练"} · 新增审核问法{" "}
+                  {v.summary.increment ?? 0} 条 · 可用纠错对{" "}
                   {v.summary.pair_count ?? 0} 组）
                 </summary>
                 <div className="mt-2 space-y-1">
@@ -291,6 +292,34 @@ export function Policy({ state, busy, save }: Props) {
         </label>
       ))}
       <div className="grid gap-3 sm:grid-cols-2">
+        <label>
+          旁路最低有效样本数
+          <Input
+            type="number"
+            required
+            min={1}
+            max={1000000}
+            step={1}
+            value={policy.shadow_min_samples ?? 20}
+            onChange={(e) =>
+              set({ ...policy, shadow_min_samples: Number(e.target.value) })
+            }
+          />
+        </label>
+        <label>
+          旁路最低完成率（0.01 至 1）
+          <Input
+            type="number"
+            required
+            min={0.01}
+            max={1}
+            step={0.01}
+            value={policy.shadow_min_coverage ?? 0.95}
+            onChange={(e) =>
+              set({ ...policy, shadow_min_coverage: Number(e.target.value) })
+            }
+          />
+        </label>
         <label>
           调度追问回溯轮数
           <Input

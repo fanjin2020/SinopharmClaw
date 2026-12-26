@@ -308,8 +308,8 @@ async def test_all_document_selections_checked_before_any_search(adapter):
 
 def test_gateway_catalog_uses_authenticated_user_with_real_adapter(adapter):
     from _router_auth_helpers import make_authed_test_app
-    from sinopharm_extension_weknora import WeKnoraProvider
     from fastapi.testclient import TestClient
+    from sinopharm_extension_weknora import WeKnoraProvider
 
     from app.gateway.auth.models import User
     from app.gateway.deps import get_config

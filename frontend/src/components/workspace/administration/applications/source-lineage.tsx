@@ -117,7 +117,7 @@ function LineagePanel({
   const [selected, setSelected] = useState<Field>();
   const [page, setPage] = useState({ offset: 0, snapshot: "" });
   const [mode, setMode] = useState<"graph" | "list">("graph");
-  const path = sourcePath(appId, sourceId) + "/lineage";
+  const path = `${sourcePath(appId, sourceId)}/lineage` as const;
   const columns = useQuery({
     queryKey: [
       "lineage-columns",
@@ -129,14 +129,12 @@ function LineagePanel({
     ],
     queryFn: ({ signal }) =>
       directoryApi<Result>(
-        path +
-          "?" +
-          new URLSearchParams({
-            offset: String(offset),
-            ...(pageRevision !== undefined
-              ? { revision: String(pageRevision) }
-              : {}),
-          }).toString(),
+        `${path}?${new URLSearchParams({
+          offset: String(offset),
+          ...(pageRevision !== undefined
+            ? { revision: String(pageRevision) }
+            : {}),
+        }).toString()}`,
         "GET",
         undefined,
         signal,
@@ -157,14 +155,12 @@ function LineagePanel({
     enabled: !!selected && revision !== undefined,
     queryFn: ({ signal }) =>
       directoryApi<Result>(
-        path +
-          "?" +
-          new URLSearchParams({
-            ...selected!,
-            offset: String(page.offset),
-            revision: String(revision),
-            ...(page.snapshot ? { snapshot: page.snapshot } : {}),
-          }).toString(),
+        `${path}?${new URLSearchParams({
+          ...selected!,
+          offset: String(page.offset),
+          revision: String(revision),
+          ...(page.snapshot ? { snapshot: page.snapshot } : {}),
+        }).toString()}`,
         "GET",
         undefined,
         signal,
@@ -241,7 +237,8 @@ function LineagePanel({
           {warning}
         </p>
       ))}
-      {(result.data?.truncated === true || (!selected && columns.data?.truncated === true)) && (
+      {(result.data?.truncated === true ||
+        (!selected && columns.data?.truncated === true)) && (
         <p role="status">目录超过扫描上限，以下结果为部分结果。</p>
       )}
       {result.data &&
@@ -336,8 +333,7 @@ function destinationLink(
   app: string,
   source: string,
 ) {
-  if (destination?.app !== app || destination.source !== source)
-    return;
+  if (destination?.app !== app || destination.source !== source) return;
   const fragment = destination.anchor
     ? "#" + encodeURIComponent(destination.anchor)
     : "";

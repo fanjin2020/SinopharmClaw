@@ -80,7 +80,7 @@ _local_generation = 0
 
 
 def _shared_required():
-    return bool(os.getenv("SC_CLOSING_CACHE_REDIS_URL") or os.getenv("SC_REDIS_URL") or os.getenv("DEER_FLOW_MULTI_INSTANCE") == "1")
+    return bool(os.getenv("SC_CLOSING_CACHE_REDIS_URL") or os.getenv("SC_REDIS_URL") or os.getenv("SINOPHARM_MULTI_INSTANCE") == "1")
 
 
 async def _generation():

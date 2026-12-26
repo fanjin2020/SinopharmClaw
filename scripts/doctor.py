@@ -282,7 +282,7 @@ def check_nginx() -> CheckResult:
 
 
 # 选择配置文件网关载重的环境变量。
-CONFIG_LOCATION_ENV_VARS = ("DEER_FLOW_CONFIG_PATH", "DEER_FLOW_PROJECT_ROOT")
+CONFIG_LOCATION_ENV_VARS = ("SINOPHARM_CONFIG_PATH", "SINOPHARM_PROJECT_ROOT")
 
 
 def _unquoted_dotenv_keys(env_path: Path) -> set[str]:
@@ -296,15 +296,15 @@ def _unquoted_dotenv_keys(env_path: Path) -> set[str]:
 def resolve_config_path() -> tuple[Path, CheckResult | None]:
     """Locate the config.yaml the Gateway would read.
 
-    Delegates to the harness resolver (``DEER_FLOW_CONFIG_PATH``, then
-    ``config.yaml`` under ``DEER_FLOW_PROJECT_ROOT``, then the legacy
+    Delegates to the harness resolver (``SINOPHARM_CONFIG_PATH``, then
+    ``config.yaml`` under ``SINOPHARM_PROJECT_ROOT``, then the legacy
     backend/repository-root locations) so doctor checks the same file the
     Gateway loads. When an environment override would stop the Gateway from
     starting, returns the path it names (which does not exist) and a failed
     ``config.yaml found`` result carrying the Gateway's error.
     """
-    config_env = os.environ.get("DEER_FLOW_CONFIG_PATH")
-    default_path = Path(os.environ.get("DEER_FLOW_PROJECT_ROOT") or ".") / "config.yaml"
+    config_env = os.environ.get("SINOPHARM_CONFIG_PATH")
+    default_path = Path(os.environ.get("SINOPHARM_PROJECT_ROOT") or ".") / "config.yaml"
     try:
         from sinopharm.config.app_config import AppConfig
     except Exception as exc:
@@ -328,14 +328,14 @@ def resolve_config_path() -> tuple[Path, CheckResult | None]:
             "config.yaml found",
             "fail",
             str(exc),
-            fix="Point DEER_FLOW_CONFIG_PATH at an existing config.yaml, or unset it",
+            fix="Point SINOPHARM_CONFIG_PATH at an existing config.yaml, or unset it",
         )
     except ValueError as exc:
-        return Path(os.environ["DEER_FLOW_PROJECT_ROOT"]) / "config.yaml", CheckResult(
+        return Path(os.environ["SINOPHARM_PROJECT_ROOT"]) / "config.yaml", CheckResult(
             "config.yaml found",
             "fail",
             str(exc),
-            fix="Point DEER_FLOW_PROJECT_ROOT at the Sinopharm checkout, or unset it",
+            fix="Point SINOPHARM_PROJECT_ROOT at the Sinopharm checkout, or unset it",
         )
 
 
@@ -902,8 +902,8 @@ def main() -> int:
     # serve.sh 然后用出局来替换一
     # 个未设置或空运行时根，因此配置解析
     # 和可加载的检查可以看到网关所看到的。
-    if not os.environ.get("DEER_FLOW_PROJECT_ROOT"):
-        os.environ["DEER_FLOW_PROJECT_ROOT"] = str(project_root)
+    if not os.environ.get("SINOPHARM_PROJECT_ROOT"):
+        os.environ["SINOPHARM_PROJECT_ROOT"] = str(project_root)
     config_path, config_failure = resolve_config_path()
 
     print()

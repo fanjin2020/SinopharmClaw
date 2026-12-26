@@ -1,6 +1,6 @@
 ## Support Bundle Runtime Home
 
-Thread manifests use a nonempty `DEER_FLOW_HOME` exclusively, resolving relative
+Thread manifests use a nonempty `SINOPHARM_HOME` exclusively, resolving relative
 values from the checkout like the local launcher. Read root `.env` path settings
 without exporting secrets; dotenv overrides shell exports, including empty values.
 Expand unquoted leading tildes, preserving quoted literals. If python-dotenv is
@@ -11,15 +11,15 @@ Resolve `$NAME`, `${NAME}` and `${NAME:-literal}` in unquoted/double-quoted
 values using a private environment with checkout `PWD` and earlier dotenv
 assignments. Single-quoted values and escaped dollars stay literal. Parse the
 file without sourcing it or executing command substitutions.
-When home is unset and `DEER_FLOW_PROJECT_ROOT` is configured, search the launcher's
+When home is unset and `SINOPHARM_PROJECT_ROOT` is configured, search the launcher's
 `backend/.deer-flow` first, then the standalone harness project root. Scan both
 legacy threads and user-scoped threads in that root. With no override, retain
-the two checkout layouts. Display an external home as `{DEER_FLOW_HOME}` rather
+the two checkout layouts. Display an external home as `{SINOPHARM_HOME}` rather
 than its absolute host path, and never include file contents in the manifest.
 Coverage lives in `backend/tests/test_support_bundle.py`.
 This lookup follows the local launcher's root `.env`; it does not discover
-`backend/.env` or `DEER_FLOW_ENV_FILE` used by standalone Gateway launches.
-For those launches, export the effective `DEER_FLOW_HOME` when collecting a bundle
+`backend/.env` or `SINOPHARM_ENV_FILE` used by standalone Gateway launches.
+For those launches, export the effective `SINOPHARM_HOME` when collecting a bundle
 and ensure the checkout `.env` does not override it. Tests clear all three runtime
 path variables and compare storage defaults with the launcher's actual shell blocks.
 
@@ -56,14 +56,14 @@ trimming its contents. Offline CLI coverage:
 
 ## Service Startup Contracts
 
-`serve.sh` reads `DEER_FLOW_GATEWAY_STARTUP_TIMEOUT` after root `.env` for
+`serve.sh` reads `SINOPHARM_GATEWAY_STARTUP_TIMEOUT` after root `.env` for
 local Gateway port readiness (positive integer seconds, default 30). Reject
 invalid values before cleanup/startup except `--stop`; keep frontend/nginx waits.
 Launcher/wait-loop tests (processes, readiness and time stubbed):
 `backend/tests/test_serve_gateway_startup_timeout.py`.
 
 Both launchers call `sandbox-mode.sh` via Bash; keep it Bash/awk-only.
-Dev passes `$PROJECT_ROOT/config.yaml`; prod passes `$DEER_FLOW_CONFIG_PATH`.
+Dev passes `$PROJECT_ROOT/config.yaml`; prod passes `$SINOPHARM_CONFIG_PATH`.
 For AIO, omitted/blank/empty-quoted/YAML-null URLs (including comments) select
 `aio`; preserve quoting so `"null"` and `"~"` remain nonempty strings.
 This is not a general YAML parser or URL validator; aliases, multiline values
@@ -88,8 +88,8 @@ indentless lists are supported; nested option names and block-scalar text
 must not enable the browser extra. Keep the detector standard-library-only
 because it runs before dependency synchronization. Read UTF-8 config files
 with or without a leading BOM so the first section remains detectable.
-`detect_uv_extras.py` checks an existing `DEER_FLOW_CONFIG_PATH` first, then
-`DEER_FLOW_PROJECT_ROOT/config.yaml`, before the legacy checkout candidates.
+`detect_uv_extras.py` checks an existing `SINOPHARM_CONFIG_PATH` first, then
+`SINOPHARM_PROJECT_ROOT/config.yaml`, before the legacy checkout candidates.
 Keep this lookup standard-library-only; test shadowing checkout configs and
 the CLI under `python -S` in `backend/tests/test_detect_uv_extras.py`.
 For Discord and Buzz, detect the provider extra when either legacy
@@ -141,8 +141,8 @@ the `env_file` value); shell exports still win. Pinned by
 `deploy.sh` never sources the repo-root `.env`; Compose reads it via
 `--env-file`, and shell exports outrank that file during interpolation (an
 exported-but-empty variable still wins). So `BETTER_AUTH_SECRET`,
-`DEER_FLOW_INTERNAL_AUTH_TOKEN` and `DEER_FLOW_CREDENTIALS_KEY` resolve shell →
-`.env` → persisted file under `DEER_FLOW_HOME` → freshly generated, and a
+`SINOPHARM_INTERNAL_AUTH_TOKEN` and `SINOPHARM_CREDENTIALS_KEY` resolve shell →
+`.env` → persisted file under `SINOPHARM_HOME` → freshly generated, and a
 `.env`-provided value is left
 unexported so Compose parses it itself. Whether `.env` provides one is
 Compose's answer, not a `KEY=VALUE` grep: Compose also accepts `KEY: VALUE`
@@ -161,9 +161,9 @@ Gateway itself generates in that runtime home, via a noclobber (`O_EXCL`)
 create that reads a concurrent winner back.
 `backend/tests/test_deploy_dotenv_secrets.py` pins the order and the probe;
 its real-Compose cases run against the installed `docker` CLI and against any
-standalone binaries listed in `DEER_FLOW_TEST_COMPOSE_BINARIES`.
+standalone binaries listed in `SINOPHARM_TEST_COMPOSE_BINARIES`.
 
-Deployment commands check `DEER_FLOW_HOME` writability before setup and check
+Deployment commands check `SINOPHARM_HOME` writability before setup and check
 persisted secret readability only when shell/Compose dotenv overrides are absent.
 Both failures identify the affected path and print the recursive ownership
 recovery hint for the runtime home. Existing secrets are only read, so a
@@ -174,13 +174,13 @@ resolution/generation so permission damage cannot prevent teardown. Coverage:
 `doctor.py` checks the config file the Gateway would load, not a fixed
 `<checkout>/config.yaml`. It mirrors how `serve.sh` hands the two
 config-location variables to the Gateway: `.env` values for
-`DEER_FLOW_CONFIG_PATH` / `DEER_FLOW_PROJECT_ROOT` override the shell (other
+`SINOPHARM_CONFIG_PATH` / `SINOPHARM_PROJECT_ROOT` override the shell (other
 keys stay shell-first), an unquoted leading `~` in them expands as `source`
 does (a quoted one stays literal), and an unset or empty
-`DEER_FLOW_PROJECT_ROOT` becomes the checkout. It then asks the harness
+`SINOPHARM_PROJECT_ROOT` becomes the checkout. It then asks the harness
 (`AppConfig.resolve_config_path`) instead of re-implementing its order. An
-override the Gateway would reject (`DEER_FLOW_CONFIG_PATH` missing,
-`DEER_FLOW_PROJECT_ROOT` not a directory) fails `config.yaml found` with the
+override the Gateway would reject (`SINOPHARM_CONFIG_PATH` missing,
+`SINOPHARM_PROJECT_ROOT` not a directory) fails `config.yaml found` with the
 Gateway's error, and the config-dependent checks skip. Any failure to import
 the harness is reported, never raised: doctor diagnoses broken environments.
 Pinned by `backend/tests/test_doctor.py::TestMainConfigResolution`.
@@ -204,9 +204,9 @@ need not be on `PATH`.
 
 `config-upgrade.sh` upgrades the file the Gateway loads by asking the harness
 (`AppConfig.resolve_config_path`) rather than copying its lookup order. It
-defaults `DEER_FLOW_PROJECT_ROOT` to the checkout, as `serve.sh` does, so
+defaults `SINOPHARM_PROJECT_ROOT` to the checkout, as `serve.sh` does, so
 `<checkout>/config.yaml` wins over a legacy `backend/config.yaml`. A missing
-`DEER_FLOW_CONFIG_PATH` or invalid project root is an error, never a fallback.
+`SINOPHARM_CONFIG_PATH` or invalid project root is an error, never a fallback.
 Only "no config anywhere" creates `<checkout>/config.yaml` from the example.
 `backend/tests/test_config_version.py::test_config_upgrade_*` pins this.
 
@@ -445,7 +445,7 @@ invalid bytes; no provider calls. Doctor covers both `_run` streams/pnpm capture
 
 ## Production dotenv selection
 
-`deploy.sh` resolves `DEER_FLOW_COMPOSE_ENV_FILE` from the checkout before
+`deploy.sh` resolves `SINOPHARM_COMPOSE_ENV_FILE` from the checkout before
 creating state or probing secrets. Keep Compose interpolation, Gateway and
 provisioner env files, secret probes, and UV_EXTRAS discovery on that one path.
 Normalize host paths for Git Bash; quote path arguments rather than sourcing

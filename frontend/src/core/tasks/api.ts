@@ -1,5 +1,4 @@
-import { fetch } from "../api/fetcher";
-import { getBackendBaseURL } from "../config";
+import { gatewayFetchRelative } from "@/core/api/gateway-relative";
 
 import { eventsToSteps, type SubtaskStep } from "./steps";
 
@@ -28,7 +27,7 @@ export async function fetchSubtaskSteps(
   taskId: string,
   pageSize: number = SUBTASK_STEPS_PAGE_SIZE,
 ): Promise<SubtaskStep[]> {
-  const base = `${getBackendBaseURL()}/api/threads/${encodeURIComponent(
+  const base = `/api/threads/${encodeURIComponent(
     threadId,
   )}/runs/${encodeURIComponent(runId)}/events`;
 
@@ -45,7 +44,7 @@ export async function fetchSubtaskSteps(
       params.set("after_seq", String(afterSeq));
     }
 
-    const res = await fetch(`${base}?${params.toString()}`);
+    const res = await gatewayFetchRelative(`${base}?${params.toString()}`);
     if (!res.ok) {
       throw new Error(`Failed to fetch subtask steps: ${res.status}`);
     }

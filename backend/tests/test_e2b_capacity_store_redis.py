@@ -17,7 +17,7 @@ from sinopharm.community.e2b_sandbox.capacity import (
 )
 from sinopharm.config.sandbox_config import SandboxOwnershipConfig
 
-REDIS_URL = os.environ.get("DEER_FLOW_TEST_REDIS_URL", "redis://localhost:6379/15")
+REDIS_URL = os.environ.get("SINOPHARM_TEST_REDIS_URL", "redis://localhost:6379/15")
 pytestmark = pytest.mark.integration
 
 

@@ -46,7 +46,7 @@ def isolated_paths(monkeypatch, tmp_path):
     Without this, per-thread directories would be created under the developer's
     real ``.deer-flow/`` tree.
     """
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     from sinopharm.config import paths as paths_module
 
     monkeypatch.setattr(paths_module, "_paths", None)

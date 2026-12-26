@@ -5,8 +5,8 @@ from pathlib import Path
 
 import httpx
 import pytest
-from sinopharm_extension_api.auth import ExtensionPrincipal
 from fastapi import FastAPI
+from sinopharm_extension_api.auth import ExtensionPrincipal
 
 
 @pytest.mark.asyncio

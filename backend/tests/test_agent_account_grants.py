@@ -26,7 +26,7 @@ from sinopharm.runtime.user_context import reset_current_user, set_current_user
 
 
 async def _agent_gateway(tmp_path: Path, monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "state"))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path / "state"))
     monkeypatch.setattr("sinopharm.config.paths._paths", None)
     path = tmp_path / "agent-access.db"
     engine = create_async_engine(f"sqlite+aiosqlite:///{path}")

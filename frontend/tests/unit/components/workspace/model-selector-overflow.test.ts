@@ -19,7 +19,7 @@ function selectedModelWrapperClasses(relativePath: string) {
 
 describe("selected model name truncation", () => {
   it.each([
-    "src/components/workspace/input-box.tsx",
+    "src/components/workspace/input-box-model-controls.tsx",
     "src/components/workspace/sidecar/sidecar-panel.tsx",
   ])("lets the selected model name stretch in %s", (relativePath) => {
     const classes = selectedModelWrapperClasses(relativePath);
@@ -34,7 +34,7 @@ describe("selected model name truncation", () => {
 describe("model picker integration", () => {
   it.each([
     {
-      relativePath: "src/components/workspace/input-box.tsx",
+      relativePath: "src/components/workspace/input-box-model-controls.tsx",
       open: "modelDialogOpen",
       selectedModelName: "selectedModel?.name",
       onModelSelect: "handleModelSelect",

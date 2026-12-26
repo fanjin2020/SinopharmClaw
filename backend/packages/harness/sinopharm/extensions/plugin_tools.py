@@ -11,12 +11,12 @@ from collections.abc import Mapping
 from copy import deepcopy
 from types import MappingProxyType
 
-from sinopharm_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
-from sinopharm_extension_api.auth import ExtensionPrincipal
-from sinopharm_extension_api.plugins import PluginToolResult, ToolContext
 from jsonschema import Draft202012Validator
 from langchain.tools import ToolRuntime
 from langchain_core.tools import StructuredTool, ToolException
+from sinopharm_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
+from sinopharm_extension_api.auth import ExtensionPrincipal
+from sinopharm_extension_api.plugins import PluginToolResult, ToolContext
 
 from sinopharm.config.plugin_settings import defaults
 from sinopharm.runtime.user_context import resolve_runtime_user_id

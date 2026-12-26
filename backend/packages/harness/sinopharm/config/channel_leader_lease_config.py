@@ -43,7 +43,7 @@ class ChannelLeaderLeaseConfig(BaseModel):
         default="auto",
         description=(
             "auto (default) turns the lease on whenever the Gateway sees a multi-process signal (GATEWAY_WORKERS / WEB_CONCURRENCY > 1, "
-            "deployment.multi_instance: true or DEER_FLOW_MULTI_INSTANCE=1) and leaves a single instance untouched; true always turns it on "
+            "deployment.multi_instance: true or SINOPHARM_MULTI_INSTANCE=1) and leaves a single instance untouched; true always turns it on "
             "(it needs a sqlite or postgres database); false never does. While it is on, only the instance holding a provider's lease opens that "
             "platform connection (GitHub webhooks stay on every instance). A multi-process deployment with IM channels enabled refuses to start when this is false."
         ),

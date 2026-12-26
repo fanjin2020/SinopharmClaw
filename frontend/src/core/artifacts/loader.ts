@@ -1,6 +1,8 @@
 import type { BaseStream } from "@langchain/langgraph-sdk/react";
 
 import { fetch } from "@/core/api/fetcher";
+import { gatewayFetch } from "@/core/api/gateway-request";
+import { isStaticWebsiteOnly } from "@/core/static-mode";
 
 import type { AgentThreadState } from "../threads";
 
@@ -63,12 +65,19 @@ export async function loadArtifactContent({
     enhancedFilepath = filepath + "/SKILL.md";
   }
   const url = urlOfArtifact({ filepath: enhancedFilepath, threadId, isMock });
-  const response = await fetch(url, {
+  const init = {
     cache: "no-store",
     headers: full
       ? undefined
       : { Range: `bytes=0-${ARTIFACT_PREVIEW_MAX_BYTES - 1}` },
-  });
+  } satisfies Omit<RequestInit, "method">;
+  const response =
+    isMock || isStaticWebsiteOnly()
+      ? await fetch(url, init)
+      : await gatewayFetch("/api/threads/{thread_id}/artifacts/{path}", init, {
+          thread_id: threadId,
+          path: enhancedFilepath.replace(/^\//, ""),
+        });
   const contentRange = parseContentRange(response.headers.get("Content-Range"));
   if (response.status === 416 && contentRange?.total === 0) {
     return {

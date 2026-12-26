@@ -61,7 +61,7 @@ dependencies = [
     "cryptography>=50.0.0",
     # zoneinfo回退: ZoneInfo 先读 OS 分区数据库，
     # 当图像无时读取此轮(被斜拉的容器,Windows没有tzdata),
-    # 保持 DEER_FLOW_DATE_TIMEZONE 可手提式。
+    # 保持 SINOPHARM_DATE_TIMEZONE 可手提式。
     "tzdata>=2025.1",
 ]
 

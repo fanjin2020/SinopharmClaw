@@ -400,7 +400,7 @@ async def _shutdown_subagent_batch_service(app: FastAPI) -> None:
 async def _load_credentials_cipher(startup_config: AppConfig):
     """Load the at-rest credentials cipher when an enabled feature stores credentials, else ``None``.
 
-    Without ``DEER_FLOW_CREDENTIALS_KEY`` the first load creates
+    Without ``SINOPHARM_CREDENTIALS_KEY`` the first load creates
     ``{base_dir}/.credentials_key``, so it runs in a worker thread. The startup
     gate has already refused a malformed environment key; a key file that
     cannot be read or created leaves stored credentials unavailable (the
@@ -781,6 +781,8 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             if startup_config.scheduler.enabled:
                 raise
 
+        configured_channels = (getattr(startup_config, "model_extra", None) or {}).get("channels") or {}
+        app.state.github_inbox_required = bool((configured_channels.get("github") or {}).get("enabled")) if isinstance(configured_channels, dict) and isinstance(configured_channels.get("github"), dict) else False
         # 仅在调度器恢复完成后再启动 IM 通道服务，避免调度器启动失败导致通道任务被搁置。
         try:
             from app.channels.service import start_channel_service
@@ -791,9 +793,11 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
                 startup_config,
                 get_stream_bridge=lambda: getattr(app.state, "stream_bridge", None),
                 credentials_cipher=credentials_cipher,
-                # channels.leader_lease:汽车遵循相同的多流程信号，使用的起动门。租赁所有人是这个实例运行的后台任务id,所以租赁和运行日志排行。
-                multi_process=multi_process_deployment(startup_config),
+                # 使用任务进程标识作为通道租约持有者，便于从运行日志定位实例。
+                # 拆分角色时 SQL 租约同时供 Web 读取和 Worker 接管通道。
+                multi_process=multi_process_deployment(startup_config) or (gateway_role != "all" and startup_config.database.backend in {"sqlite", "postgres"}),
                 lease_owner_id=getattr(getattr(app.state, "run_manager", None), "worker_id", None),
+                run_transports=run_background_workers,
             )
             logger.info("Channel service started: %s", channel_service.get_status())
         except Exception:
@@ -801,10 +805,11 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
         # 预定运行的通知箱的交付方(问题#4254).
         # 其开始于这里，而不是旁边的调度器:调度器在通道服务开始之前，交付需要运行该服务。
-        try:
-            await _start_scheduled_task_notification_delivery(app, startup_config, scheduled_notification_repo, notification_connection_repo)
-        except Exception:
-            logger.exception("Failed to start scheduled-task IM notification delivery")
+        if run_background_workers:
+            try:
+                await _start_scheduled_task_notification_delivery(app, startup_config, scheduled_notification_repo, notification_connection_repo)
+            except Exception:
+                logger.exception("Failed to start scheduled-task IM notification delivery")
 
         from app.gateway.services import launch_mcp_task_notification_run
         from app.mcp_tasks import McpTaskService
@@ -1292,6 +1297,7 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
             getattr(state, READINESS_CHECKPOINTER_CONFIG_ATTR, None),
             stream_bridge=getattr(state, "stream_bridge", None),
             provisioner_url=getattr(state, READINESS_PROVISIONER_URL_ATTR, None),
+            github_required=getattr(state, "github_inbox_required", False),
         )
         response.status_code = status_code
         return payload

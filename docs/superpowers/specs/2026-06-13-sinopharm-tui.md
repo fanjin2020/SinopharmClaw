@@ -114,7 +114,7 @@ The SinopharmClaw TUI should borrow product ideas, not implementation details, f
 | `sinopharm chat --print MESSAGE` | Single-query headless mode. |
 | `sinopharm --continue` | Resume most recent thread. |
 | `sinopharm --resume THREAD_ID_OR_TITLE` | Resume a specific thread. |
-| `DEER_FLOW_TUI=1 sinopharm` | Force TUI through environment. |
+| `SINOPHARM_TUI=1 sinopharm` | Force TUI through environment. |
 
 If TUI dependencies or a TTY are missing, bare `sinopharm` should print a diagnostic and fall back to headless guidance rather than hanging or crashing.
 

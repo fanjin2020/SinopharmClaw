@@ -89,7 +89,7 @@ export function CreateUserDialog({
           .filter((item): item is string => typeof item === "string"),
       };
       if (target)
-        await directoryApi("directory/accounts/" + target.id, "PUT", {
+        await directoryApi(`directory/accounts/${target.id}`, "PUT", {
           email: email.trim(),
           ...assignment,
         });

@@ -257,7 +257,7 @@ async def test_admin_gate_shadow_activation_and_rollback(hr_data, monkeypatch):
             assert (await client.get(root + url, headers={"x-user": "branch"})).status_code == 403
         assert (await client.post(root + "/evolve/run")).json()["count"] == 0
         assert (await client.get(root + "/dpo-pairs")).json()["items"] == []
-        assert (await client.put(root + "/policy", json={"settings": {"router_v3": True}, "revision": 0})).status_code == 200
+        assert (await client.put(root + "/policy", json={"settings": {"router_v3": True, "shadow_min_samples": 1}, "revision": 0})).status_code == 200
         agents = directory()
         q = manager.Sample(question="对比团队梯队结构", agent_id="hr", skill="staff")
         await manager.review((await manager.sample(q, agents))["id"], True, agents)
@@ -362,8 +362,8 @@ async def test_0065_migration_preserves_history_and_downgrades(tmp_path):
 @pytest.mark.asyncio
 async def test_mixed_training_set_and_offline_configuration(hr_data, tmp_path):
     from app.enterprise.router_v3 import trainer_pipeline
-    from sinopharm.persistence.intelligence_router import anchors, samples
     from scripts.train_router_lora import prepare
+    from sinopharm.persistence.intelligence_router import anchors, samples
 
     _, _, sf = await fixtures.setup(hr_data)
     agents = directory()

@@ -246,7 +246,7 @@ class AgentAssemblyObserver(Protocol):
 - 排除 `requested_model`，因为只有 `effective_model` 会到达提供商。
 - 贡献的中间件按它包裹的类来描述，`extension` 字段写明贡献它的入口点，所以两个扩展的中间件不会合并成一项。
 
-`image_digest` 和 `git_commit` 来自环境变量 `DEER_FLOW_IMAGE_DIGEST` 和 `DEER_FLOW_GIT_COMMIT`，未设置时为 `unknown`。
+`image_digest` 和 `git_commit` 来自环境变量 `SINOPHARM_IMAGE_DIGEST` 和 `SINOPHARM_GIT_COMMIT`，未设置时为 `unknown`。
 
 ### 声明中间件的策略
 

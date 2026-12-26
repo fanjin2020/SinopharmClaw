@@ -63,7 +63,7 @@ export function DatabaseBrowser({
   useEffect(() => {
     const controller = new AbortController();
     void directoryApi<Directory>(
-      path + "/browse",
+      `${path}/browse`,
       "POST",
       { db_schema: schema },
       controller.signal,
@@ -145,7 +145,7 @@ export function DatabaseBrowser({
     let revision: number;
     try {
       const result = await directoryApi<{ revision: number }>(
-        path + "/selection",
+        `${path}/selection`,
         "PUT",
         {
           ...(directory.impact && (switched || removed > 0)
@@ -168,7 +168,7 @@ export function DatabaseBrowser({
         source.has_draft && !switched && !removed ? "incremental" : "full";
       try {
         const next = await directoryApi<Knowledge>(
-          path + "/learn?mode=" + method + "&revision=" + revision,
+          `${path}/learn?mode=${method}&revision=${revision}`,
           "POST",
         );
         await refresh().catch(() =>

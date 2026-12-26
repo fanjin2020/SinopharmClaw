@@ -82,7 +82,7 @@ def _as_user(user_id: str) -> dict[str, str]:
 def _isolate(tmp_path, monkeypatch):
     import sinopharm.config.paths as paths_mod
 
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path / "home"))
     monkeypatch.setattr(paths_mod, "_paths", None)
     yield
     anyio.run(close_engine)
@@ -140,7 +140,7 @@ def test_long_workspace_document_lifecycle(tmp_path, monkeypatch, filename):
 
     home = tmp_path / ("nested-" + "a" * 73) / ("nested-" + "b" * 73) / ("nested-" + "c" * 73)
     assert len(str(home)) > 260
-    monkeypatch.setenv("DEER_FLOW_HOME", str(home))
+    monkeypatch.setenv("SINOPHARM_HOME", str(home))
     app = _build_app(tmp_path)
     with TestClient(app) as client:
         origin = _create_project(client, name="Origin")

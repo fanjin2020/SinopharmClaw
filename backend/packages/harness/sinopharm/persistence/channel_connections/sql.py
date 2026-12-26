@@ -39,7 +39,7 @@ class ChannelCredentialCipher(CredentialsCipher):
     """Historical constructors for the channel-credentials cipher.
 
     Production passes the deployment cipher from
-    ``sinopharm.config.credentials_key`` (``DEER_FLOW_CREDENTIALS_KEY``); this
+    ``sinopharm.config.credentials_key`` (``SINOPHARM_CREDENTIALS_KEY``); this
     subclass only keeps the earlier API: a single ``Fernet`` and ``from_key``'s
     SHA-256 passphrase derivation. New values carry ``fernet:v2:``; the
     ``fernet:v1:`` values it wrote before remain readable under the same key.

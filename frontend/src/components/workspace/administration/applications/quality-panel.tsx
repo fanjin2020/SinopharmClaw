@@ -41,7 +41,7 @@ function Review({
   );
   // 根据来源和指标的实际标识复核，列表刷新或排序不会改变待审批对象。
   const selected = choices.find((choice) => choice.key === target);
-  const path = "quality/review/" + item.id;
+  const path = `quality/review/${encodeURIComponent(item.id)}` as const;
   return (
     <div className="space-y-2 border-t pt-3">
       <p className="text-muted-foreground text-xs">
@@ -229,7 +229,7 @@ export function QualityPanel({
               variant="outline"
               onClick={() => {
                 if (window.confirm("确认撤回此别名？"))
-                  void run("quality/terms/" + t.id + "/remove", "POST");
+                  void run(`quality/terms/${t.id}/remove`, "POST");
               }}
             >
               撤回
@@ -321,9 +321,7 @@ export function QualityPanel({
               <Button
                 size="sm"
                 disabled={busy}
-                onClick={() =>
-                  void run("quality/cases/" + c.id + "/run", "POST")
-                }
+                onClick={() => void run(`quality/cases/${c.id}/run`, "POST")}
               >
                 复测
               </Button>
@@ -333,7 +331,7 @@ export function QualityPanel({
                 disabled={busy}
                 onClick={() => {
                   if (window.confirm("确认删除这条用例？"))
-                    void run("quality/cases/" + c.id + "/remove", "POST");
+                    void run(`quality/cases/${c.id}/remove`, "POST");
                 }}
               >
                 删除

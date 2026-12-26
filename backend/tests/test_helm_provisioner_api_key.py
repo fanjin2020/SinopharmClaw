@@ -90,7 +90,7 @@ def test_app_secret_template_preserves_the_provisioner_api_key_across_upgrades()
     """``helm template`` never sees ``lookup`` results, so pin the preservation in the source."""
     template = APP_SECRET_TEMPLATE.read_text(encoding="utf-8")
     assert f'index $prev.data "{ENV_NAME}"' in template, "a rotated key on upgrade would desynchronize the two Pods mid-rollout"
-    assert f"{ENV_NAME}: {{{{ $provisionerKey | quote }}}}" in template
+    assert f"{ENV_NAME}: {{{{ $provisionerKey | b64enc | quote }}}}" in template
 
 
 def test_docs_mention_the_provisioner_api_key() -> None:
@@ -101,7 +101,7 @@ def test_docs_mention_the_provisioner_api_key() -> None:
 
 def test_rendered_app_secret_carries_the_provisioner_api_key() -> None:
     secret = _by_kind(_render_chart(), "Secret", "-app")
-    assert secret["stringData"][ENV_NAME]
+    assert secret["data"][ENV_NAME]
 
 
 def test_both_pods_read_the_key_from_the_same_app_secret() -> None:

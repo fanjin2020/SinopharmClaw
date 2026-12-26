@@ -53,7 +53,7 @@ async def bind(repo, channel, owner, code, message_id, group=None):
 
 @pytest.mark.asyncio
 async def test_binding_transfer_rejects_queued_old_owner(repo, tmp_path, monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "0")
+    monkeypatch.setenv("SINOPHARM_AUTH_DISABLED", "0")
     bus = MessageBus()
     channel = QQChannel(bus, {"app_id": "app1", "client_secret": "fixture", "connection_repo": repo})
     channel.send = AsyncMock()

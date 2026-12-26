@@ -30,8 +30,8 @@ Launch modes:
 | `sinopharm --json "question"` | Headless newline-delimited `StreamEvent`s; on failure one terminal `{"type": "error"}` record and exit 1 |
 | `sinopharm --recursion-limit 250 --print "question"` | Set the headless agent-loop super-step limit |
 | `echo "q" \| sinopharm --print` | Read the message from stdin |
-| `DEER_FLOW_TUI=1 sinopharm` | Force the TUI via environment |
-| `DEER_FLOW_TUI_TRANSPARENT=1 sinopharm` | Persist terminal-background rendering via environment |
+| `SINOPHARM_TUI=1 sinopharm` | Force the TUI via environment |
+| `SINOPHARM_TUI_TRANSPARENT=1 sinopharm` | Persist terminal-background rendering via environment |
 
 `--print` and `--json` keep every word of an unquoted message, and words before
 a bare flag (`sinopharm summarize this repo --print`) are the message, as with

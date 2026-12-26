@@ -2,7 +2,7 @@
 
 ``SqlChannelRuntimeConfigStore`` replaces ``{base_dir}/channels/runtime-config.json``
 for a sqlite/postgres database: every Gateway instance reads the same rows, the
-UI-entered credentials are stored as ``DEER_FLOW_CREDENTIALS_KEY`` ciphertext,
+UI-entered credentials are stored as ``SINOPHARM_CREDENTIALS_KEY`` ciphertext,
 a disconnect is a plaintext tombstone with no secrets, and every save bumps the
 provider's ``version`` so a peer notices it. The old JSON file is imported once
 and then deleted, because a plaintext copy left on disk is the leak the table
@@ -158,7 +158,7 @@ def test_a_row_the_configured_key_cannot_decrypt_reads_as_not_configured(session
         configs = _store(session_factory, cipher=_cipher()).load_all()
 
     assert configs == {"discord": TOMBSTONE}
-    assert "slack" in caplog.text and "DEER_FLOW_CREDENTIALS_KEY" in caplog.text
+    assert "slack" in caplog.text and "SINOPHARM_CREDENTIALS_KEY" in caplog.text
     assert "xoxb" not in caplog.text
 
 

@@ -43,10 +43,8 @@ diverge.
 
 from __future__ import annotations
 
-import csv
 import ctypes
 import hashlib
-import io
 import json
 import logging
 import os
@@ -55,16 +53,14 @@ import re
 import shutil
 import signal
 import stat
-import struct
 import subprocess
-import tarfile
 import tempfile
 import threading
 import time
 import urllib.parse
 import urllib.request
 import zipfile
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from concurrent.futures import Future
 from contextlib import contextmanager, suppress
 from ctypes import wintypes
@@ -77,6 +73,11 @@ from weakref import WeakValueDictionary
 
 from sinopharm.utils.file_lock import retry_until_locked
 
+from .lark_result import _auth_error_message as _auth_error_message
+from .lark_result import _int_or_none as _int_or_none
+from .lark_result import _lark_cli_json_result as _lark_cli_json_result
+from .lark_result import _parse_json_object as _parse_json_object
+
 try:
     import fcntl
 except ImportError:  # pragma: no cover - Windows fallback
@@ -87,11 +88,42 @@ from sinopharm.config.app_config import AppConfig
 from sinopharm.config.paths import Paths, get_paths
 from sinopharm.integrations.lark_broker import LARK_BROKER_URL_ENV
 from sinopharm.skills.installer import is_symlink_member, is_unsafe_zip_member
-from sinopharm.skills.package_files import EXEC_SNIFF_BYTES, is_executable_binary_prefix
+from sinopharm.skills.package_files import is_executable_binary_prefix
 from sinopharm.skills.parser import parse_skill_file
 from sinopharm.skills.permissions import make_skill_tree_sandbox_readable
 from sinopharm.skills.types import SKILL_MD_FILE, SkillCategory
 from sinopharm.utils.atomic_write import cleanup_failed_atomic_write
+
+from .lark_cli_assets import LARK_CLI_DOWNLOAD_TIMEOUT_SECONDS as LARK_CLI_DOWNLOAD_TIMEOUT_SECONDS
+from .lark_cli_assets import LARK_CLI_GITHUB_REPO as LARK_CLI_GITHUB_REPO
+from .lark_cli_assets import LARK_CLI_LINUX_ARCHES as LARK_CLI_LINUX_ARCHES
+from .lark_cli_assets import LARK_CLI_MAX_RUNTIME_ASSET_BYTES as LARK_CLI_MAX_RUNTIME_ASSET_BYTES
+from .lark_cli_assets import LARK_CLI_SANDBOX_LAUNCHER_SCRIPT as LARK_CLI_SANDBOX_LAUNCHER_SCRIPT
+from .lark_cli_assets import (
+    _download_lark_release_asset,
+    _extract_lark_cli_runtime_binary,
+    _lark_cli_release_asset_name,
+    _normalize_lark_cli_version_tag,
+    _publish_bytes_atomically,
+    _release_checksums,
+    _validate_lark_cli_sandbox_runtime,
+    _write_lark_cli_sandbox_launcher,
+)
+from .lark_windows_credentials import (
+    _WINDOWS_EXCLUSIVE_SHARE,
+    _WINDOWS_HARDEN_ACCESS,
+    _WINDOWS_NORMAL_SHARE,
+    _WINDOWS_PIN_ACCESS,
+    _open_or_create_dir_relative,
+    _open_windows_pinned,
+    _resolve_current_user_sid,
+    _walk_and_harden_windows_handle,
+    _windows_private_security_information,
+    _windows_private_security_parts,
+    _WindowsTreeHandle,
+)
+from .lark_windows_credentials import _set_windows_security_info_handle as _set_windows_security_info_handle
+from .lark_windows_credentials import _windows_private_sddl as _windows_private_sddl
 
 logger = logging.getLogger(__name__)
 
@@ -109,11 +141,9 @@ LARK_CLI_NPM_PACKAGE = "@larksuite/cli"
 # 标题会重新被粘合 -- -- 当一个字节序列在代码页中无效时，可以直
 # 接杀死管读器会话，离开 ``stdout`` 为 ``None``.
 LARK_CLI_SUBPROCESS_ENCODING = "utf-8"
-LARK_CLI_GITHUB_REPO = "larksuite/cli"
 LARK_CLI_LATEST_RELEASE_API = f"https://api.github.com/repos/{LARK_CLI_GITHUB_REPO}/releases/latest"
-LARK_CLI_SOURCE_ARCHIVE_ENV = "DEER_FLOW_LARK_CLI_SKILLS_ARCHIVE"
-LARK_CLI_SANDBOX_RUNTIME_SOURCE_ENV = "DEER_FLOW_LARK_CLI_SANDBOX_RUNTIME_DIR"
-LARK_CLI_DOWNLOAD_TIMEOUT_SECONDS = 60
+LARK_CLI_SOURCE_ARCHIVE_ENV = "SINOPHARM_LARK_CLI_SKILLS_ARCHIVE"
+LARK_CLI_SANDBOX_RUNTIME_SOURCE_ENV = "SINOPHARM_LARK_CLI_SANDBOX_RUNTIME_DIR"
 LARK_CLI_NPM_INSTALL_TIMEOUT_SECONDS = 180
 LARK_HTTP_TIMEOUT_SECONDS = 20
 LARK_CONFIG_POLL_TIMEOUT_SECONDS = 45
@@ -123,34 +153,17 @@ LARK_AUTH_COMPLETE_MAX_WAIT_SECONDS = 45
 LARK_CLI_LATEST_VERSION_TTL_SECONDS = 3600
 LARK_CLI_MAX_ARCHIVE_BYTES = 128 * 1024 * 1024
 LARK_CLI_MAX_EXTRACTED_BYTES = 256 * 1024 * 1024
-LARK_CLI_MAX_RUNTIME_ASSET_BYTES = 128 * 1024 * 1024
 LARK_CLI_MANIFEST_FILE = ".sinopharm-lark-cli-manifest.json"
 LARK_CLI_SANDBOX_CONFIG_DIR = "/mnt/integrations/lark-cli/config"
 LARK_CLI_SANDBOX_LOCKS_DIR = f"{LARK_CLI_SANDBOX_CONFIG_DIR}/locks"
 LARK_CLI_SANDBOX_DATA_DIR = "/mnt/integrations/lark-cli/data"
 LARK_CLI_SANDBOX_RUNTIME_DIR = "/mnt/integrations/lark-cli/runtime"
-LARK_CLI_LINUX_ARCHES = ("amd64", "arm64")
 LARK_CLI_RUNTIME_MANIFEST_FILE = ".sinopharm-lark-cli-runtime.json"
 LARK_CLI_FLOW_STATE_FILE = ".sinopharm-lark-cli-flow.json"
 
 # B. 模式(问题) #4338: 回回转 URL 编号沙箱辛姆用它联系代理服务侧车服务。 LARK_BROKER_URL_ENV 是从代理服务模块导入的，所以 shim、 服务器，
 # 以及网关覆被分享一个真理来源。
 LARK_BROKER_SANDBOX_URL = "http://127.0.0.1:8788"
-
-# 出道沙箱运行时布局的Arch-distatch发射装置。 由网关编剧
-# `_write_lark_cli_sandbox_launcher` 和 `docker/lark-cli-init`
-# 相接而来，由 `bin/lark-cli` 的两位制作人所同住。
-LARK_CLI_SANDBOX_LAUNCHER_SCRIPT = """#!/bin/sh
-set -eu
-case "$(uname -m)" in
-  x86_64|amd64) arch=amd64 ;;
-  aarch64|arm64) arch=arm64 ;;
-  *) echo "Unsupported sandbox architecture: $(uname -m)" >&2; exit 126 ;;
-esac
-script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-exec "$script_dir/../linux-$arch/lark-cli" "$@"
-"""
-_VERSION_TAG_RE = re.compile(r"v?\d+\.\d+\.\d+")
 _SINOPHARM_LARK_SHARED_GUIDANCE_MARKER = "<!-- sinopharm-lark-cli-auth-guidance-v3 -->"
 _SINOPHARM_LARK_SHARED_GUIDANCE_LEGACY_MARKERS = ("<!-- sinopharm-lark-cli-auth-guidance-v1 -->", "<!-- sinopharm-lark-cli-auth-guidance-v2 -->")
 _LARK_APP_REGISTRATION_PATH = "/oauth/v1/app/registration"
@@ -475,621 +488,6 @@ def _reject_credential_reparse(path: Path) -> None:
     _reject_reparse_stat(path, info)
 
 
-def _resolve_current_user_sid() -> str:
-    """Return the current process user's Windows SID, e.g. ``S-1-5-21-...``.
-
-    ``whoami /user /fo csv /nh`` prints ``"<domain>\\<user>","<sid>"`` — the SID
-    is the *second* CSV field — so we parse it with ``csv.reader`` rather than
-    guessing a field position. SIDs are locale/display-name independent and
-    are the single principal granted in the Windows allowlist below.
-    """
-    result = subprocess.run(
-        ["whoami", "/user", "/fo", "csv", "/nh"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if result.returncode != 0:
-        raise RuntimeError(f"failed to resolve current Windows user SID: {result.stderr.strip() or result.stdout.strip()}")
-    try:
-        fields = next(csv.reader([result.stdout.strip()]))
-    except (csv.Error, StopIteration) as exc:
-        raise RuntimeError(f"unexpected whoami /user output: {result.stdout.strip()!r}") from exc
-    if len(fields) < 2 or not fields[1].startswith("S-"):
-        raise RuntimeError(f"unexpected whoami /user output: {result.stdout.strip()!r}")
-    return fields[1]
-
-
-def _windows_private_sddl(owner_sid: str, *, inheritable_full: bool) -> str:
-    """SDDL for a protected owner-only descriptor that also transfers ownership.
-
-    ``O:<owner SID>D:P(A;...;FA;;;<owner SID>)`` sets the security descriptor's
-    owner to *owner_sid* and installs a protected DACL granting only *owner_sid*
-    Full Access. The ``O:`` prefix is what lets the successor (attacker) lose
-    implicit ``WRITE_DAC``.
-    """
-    ace = "(A;OICI;FA;;;" if inheritable_full else "(A;;FA;;;"
-    return f"O:{owner_sid}D:P{ace}{owner_sid})"
-
-
-def _windows_private_security_information() -> int:
-    """Security-information flags: OWNER | DACL | PROTECTED_DACL."""
-    return 0x00000001 | 0x00000004 | 0x80000000
-
-
-# --- 手接相接的Windows认证- 树行走者- --
-# 密生的拉克 CLI 树被硬化为"手相相相通"*原始种。
-# A ``no-FILE_SHARE_DELETE`` 手柄本身不是重命名屏障( Name``os.rename`` 对象的目录授权 DELETE 或父目录的
-# DELETE_CHILD,并且不需要重新打开目录。 DELETE。所以行者永远不重解路径名: 它打开了树一次，然后列举并打开/创建每个子目录 * 关系 * 已经打开的父目录
-# 手柄 ``RootDirectory``,以及检查/从手柄上硬化。
-# 因此，路径名交换不能重定向行走者的验证， ACL 更新，或转弯。
-
-_FILE_LIST_DIRECTORY = 0x0001  # === FILE_READ_DATA 当目标为文件时
-_FILE_READ_ATTRIBUTES = 0x0080
-_READ_CONTROL = 0x00020000
-_WRITE_DAC = 0x00040000
-_WRITE_OWNER = 0x00080000
-_SYNCHRONIZE = 0x00100000
-_FILE_SHARE_READ = 0x00000001
-_FILE_SHARE_WRITE = 0x00000002
-_WINDOWS_NORMAL_SHARE = _FILE_SHARE_READ | _FILE_SHARE_WRITE
-# 独家(共享=0)目录手柄使 ``SetSecurityInfo`` 自动
-# 将可继承 ACE 的自动传播给现有子女，因此我们可以将最终的独家 OI
-# - CI DACL 应用到目录 * 之前* 正在行走其(尚未确认)子女。
-_WINDOWS_EXCLUSIVE_SHARE = 0
-_OPEN_EXISTING = 3
-_FILE_FLAG_BACKUP_SEMANTICS = 0x02000000
-_FILE_FLAG_OPEN_REPARSE_POINT = 0x00200000
-_INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
-
-# 祖先被携带只是为了保留所打开物体的身份，这样子目录们可以通过 ``RootDirectory`` 来被打开*相亲*; 他们从不被硬化，因此一个只读手柄(属性+同步)就足够了。
-_WINDOWS_PIN_ACCESS = _FILE_READ_ATTRIBUTES | _SYNCHRONIZE
-# 证书根及其后人得到 ``SetSecurityInfo`` 开
-# 口的手柄，所以他们还需要读取控制加写- DAC /写出所有者。
-# 需要原始窗口 READ_CONTROL 特别是这个 SetSecurityInfo 路
-# 径外加 WRITE_DAC / WRITE_OWNER ——经经验核实:省去产量
-# ERROR_ACCESS_DENIED (WinError 5).
-# ``FILE_LIST_DIRECTORY`` 需要目录控件， 所以 ``GetFileInformationByHandleEx``
-# 说不定我们是故意的 ``FILE_READ_EA``.
-_WINDOWS_HARDEN_ACCESS = _WINDOWS_PIN_ACCESS | _READ_CONTROL | _WRITE_DAC | _WRITE_OWNER | _FILE_LIST_DIRECTORY
-
-
-class _BY_HANDLE_FILE_INFORMATION(ctypes.Structure):
-    _fields_ = [
-        ("dwFileAttributes", wintypes.DWORD),
-        ("ftCreationTime", wintypes.FILETIME),
-        ("ftLastAccessTime", wintypes.FILETIME),
-        ("ftLastWriteTime", wintypes.FILETIME),
-        ("dwVolumeSerialNumber", wintypes.DWORD),
-        ("nFileSizeHigh", wintypes.DWORD),
-        ("nFileSizeLow", wintypes.DWORD),
-        ("nNumberOfLinks", wintypes.DWORD),
-        ("nFileIndexHigh", wintypes.DWORD),
-        ("nFileIndexLow", wintypes.DWORD),
-    ]
-
-
-class _WindowsFileInfo:
-    """Attribute snapshot taken from an already-open handle."""
-
-    def __init__(self, attributes: int, link_count: int) -> None:
-        self.attributes = attributes
-        self.link_count = link_count
-
-    @property
-    def reparse(self) -> bool:
-        return bool(self.attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT)
-
-    @property
-    def is_dir(self) -> bool:
-        return bool(self.attributes & stat.FILE_ATTRIBUTE_DIRECTORY)
-
-
-def _create_windows_handle_no_follow(
-    path: Path,
-    *,
-    access: int,
-    share: int = _WINDOWS_NORMAL_SHARE,
-) -> int:
-    """Open *path* by name, never following a reparse point.
-
-    ``FILE_FLAG_OPEN_REPARSE_POINT`` opens the reparse point itself rather than
-    following it; ``FILE_FLAG_BACKUP_SEMANTICS`` lets a directory be opened as a
-    handle. This is used only to open the trusted base; every descendant is opened
-    relative to an already-open parent handle, so the walker does not depend on the
-    pathname remaining stable.
-    """
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    kernel32.CreateFileW.restype = wintypes.HANDLE
-    kernel32.CreateFileW.argtypes = [
-        wintypes.LPCWSTR,
-        wintypes.DWORD,
-        wintypes.DWORD,
-        ctypes.c_void_p,
-        wintypes.DWORD,
-        wintypes.DWORD,
-        wintypes.HANDLE,
-    ]
-    handle = kernel32.CreateFileW(
-        str(path),
-        access,
-        share,
-        None,
-        _OPEN_EXISTING,
-        _FILE_FLAG_BACKUP_SEMANTICS | _FILE_FLAG_OPEN_REPARSE_POINT,
-        None,
-    )
-    if handle is None or handle == _INVALID_HANDLE_VALUE:
-        raise ctypes.WinError(ctypes.get_last_error())
-    return handle
-
-
-def _close_windows_handle(handle: int) -> None:
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    kernel32.CloseHandle.restype = wintypes.BOOL
-    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
-    if not kernel32.CloseHandle(handle):
-        raise ctypes.WinError(ctypes.get_last_error())
-
-
-def _windows_file_info_from_handle(handle: int) -> _WindowsFileInfo:
-    """Read attributes of an already-open handle (never follows the pathname)."""
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    kernel32.GetFileInformationByHandle.restype = wintypes.BOOL
-    kernel32.GetFileInformationByHandle.argtypes = [
-        wintypes.HANDLE,
-        ctypes.POINTER(_BY_HANDLE_FILE_INFORMATION),
-    ]
-    info = _BY_HANDLE_FILE_INFORMATION()
-    if not kernel32.GetFileInformationByHandle(handle, ctypes.byref(info)):
-        raise ctypes.WinError(ctypes.get_last_error())
-    return _WindowsFileInfo(info.dwFileAttributes, info.nNumberOfLinks)
-
-
-@contextmanager
-def _windows_private_security_parts(owner_sid: str, *, inheritable_full: bool) -> Iterator[tuple[ctypes.c_void_p, ctypes.c_void_p]]:
-    """Build an owner + protected owner-only descriptor and yield ``(owner, dacl)``.
-
-    *owner* and *dacl* point into the descriptor; the caller applies the security within
-    this context, which releases the descriptor on exit.
-    """
-    sddl = _windows_private_sddl(owner_sid, inheritable_full=inheritable_full)
-    advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
-    advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.restype = wintypes.BOOL
-    advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [
-        wintypes.LPCWSTR,
-        wintypes.DWORD,
-        ctypes.POINTER(ctypes.c_void_p),
-        ctypes.POINTER(wintypes.DWORD),
-    ]
-    descriptor = ctypes.c_void_p()
-    size = wintypes.DWORD()
-    if not advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl, 1, ctypes.byref(descriptor), ctypes.byref(size)):
-        raise ctypes.WinError(ctypes.get_last_error())
-    try:
-        dacl_present = wintypes.BOOL()
-        dacl_defaulted = wintypes.BOOL()
-        dacl = ctypes.c_void_p()
-        advapi32.GetSecurityDescriptorDacl.restype = wintypes.BOOL
-        advapi32.GetSecurityDescriptorDacl.argtypes = [
-            ctypes.c_void_p,
-            ctypes.POINTER(wintypes.BOOL),
-            ctypes.POINTER(ctypes.c_void_p),
-            ctypes.POINTER(wintypes.BOOL),
-        ]
-        if not advapi32.GetSecurityDescriptorDacl(descriptor, ctypes.byref(dacl_present), ctypes.byref(dacl), ctypes.byref(dacl_defaulted)):
-            raise ctypes.WinError(ctypes.get_last_error())
-        if not dacl_present.value or not dacl.value:
-            raise RuntimeError("private security descriptor has no DACL")
-
-        owner_defaulted = wintypes.BOOL()
-        owner = ctypes.c_void_p()
-        advapi32.GetSecurityDescriptorOwner.restype = wintypes.BOOL
-        advapi32.GetSecurityDescriptorOwner.argtypes = [
-            ctypes.c_void_p,
-            ctypes.POINTER(ctypes.c_void_p),
-            ctypes.POINTER(wintypes.BOOL),
-        ]
-        if not advapi32.GetSecurityDescriptorOwner(descriptor, ctypes.byref(owner), ctypes.byref(owner_defaulted)):
-            raise ctypes.WinError(ctypes.get_last_error())
-        if not owner.value:
-            raise RuntimeError("private security descriptor has no owner")
-        yield owner, dacl
-    finally:
-        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        kernel32.LocalFree.restype = ctypes.c_void_p
-        kernel32.LocalFree.argtypes = [ctypes.c_void_p]
-        kernel32.LocalFree(descriptor)
-
-
-def _set_windows_security_info_handle(handle: int, owner_sid: str, *, inheritable_full: bool) -> None:
-    """Apply an owner + protected owner-only DACL to an open object handle.
-
-    This is the handle variant of ``SetNamedSecurityInfoW``: it acts on the
-    already-open object, so it cannot be redirected by a concurrent pathname
-    replacement. No intermediate parent-inherited DACL is written before this final
-    handle-bound call, so a failure is surfaced to the caller rather than leaving a
-    broadened intermediate ACL in place.
-    """
-    with _windows_private_security_parts(owner_sid, inheritable_full=inheritable_full) as (owner, dacl):
-        advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
-        advapi32.SetSecurityInfo.restype = wintypes.DWORD
-        advapi32.SetSecurityInfo.argtypes = [
-            wintypes.HANDLE,
-            wintypes.DWORD,
-            wintypes.DWORD,
-            ctypes.c_void_p,
-            ctypes.c_void_p,
-            ctypes.c_void_p,
-            ctypes.c_void_p,
-        ]
-        result = advapi32.SetSecurityInfo(
-            handle,
-            1,  # SE_FILE_OBJECT
-            _windows_private_security_information(),
-            owner,
-            None,
-            dacl,
-            None,
-        )
-        if result != 0:
-            raise ctypes.WinError(result)
-
-
-_FILE_DIRECTORY_FILE = 0x00000001
-_FILE_OPEN_REPARSE_POINT = 0x00200000
-_FILE_OPEN_FOR_BACKUP_INTENT = 0x00004000
-_FILE_OPEN_IF = 3
-_FILE_ATTRIBUTE_DIRECTORY = 0x00000010
-_OBJ_CASE_INSENSITIVE = 0x00000040
-_FILE_FULL_DIRECTORY_RESTART_INFO = 0x0F
-_FILE_FULL_DIRECTORY_INFO = 0x0E
-_ERROR_NO_MORE_FILES = 18
-
-
-class _UNICODE_STRING(ctypes.Structure):
-    _fields_ = [("Length", wintypes.USHORT), ("MaximumLength", wintypes.USHORT), ("Buffer", wintypes.LPWSTR)]
-
-
-class _OBJECT_ATTRIBUTES(ctypes.Structure):
-    _fields_ = [
-        ("Length", wintypes.ULONG),
-        ("RootDirectory", wintypes.HANDLE),
-        ("ObjectName", ctypes.POINTER(_UNICODE_STRING)),
-        ("Attributes", wintypes.ULONG),
-        ("SecurityDescriptor", ctypes.c_void_p),
-        ("SecurityQualityOfService", ctypes.c_void_p),
-    ]
-
-
-class _IO_STATUS_BLOCK(ctypes.Structure):
-    _fields_ = [("Status", ctypes.c_long), ("Information", ctypes.c_void_p)]
-
-
-def _windows_unicode_string(name: str) -> tuple[_UNICODE_STRING, ctypes.Array]:
-    """Build a ``UNICODE_STRING`` over *name*, sized in bytes (UTF-16 code units).
-
-    ``create_unicode_buffer`` allocates for the UTF-16 representation, so non-BMP
-    characters (surrogate pairs) are sized correctly; ``Length`` excludes the
-    terminating NUL while ``MaximumLength`` includes it. The caller must keep the
-    returned buffer alive for the duration of the Win32 call.
-    """
-    buf = ctypes.create_unicode_buffer(name)
-    us = _UNICODE_STRING()
-    us.Buffer = ctypes.cast(buf, wintypes.LPWSTR)
-    us.Length = ctypes.sizeof(buf) - ctypes.sizeof(ctypes.c_wchar)
-    us.MaximumLength = ctypes.sizeof(buf)
-    return us, buf
-
-
-def _object_attributes(parent_handle: int, name: str) -> tuple[_OBJECT_ATTRIBUTES, ctypes.Array]:
-    """Build ``OBJECT_ATTRIBUTES`` for *name* relative to *parent_handle*."""
-    us, buf = _windows_unicode_string(name)
-    oa = _OBJECT_ATTRIBUTES()
-    oa.Length = ctypes.sizeof(_OBJECT_ATTRIBUTES)
-    oa.RootDirectory = parent_handle
-    oa.ObjectName = ctypes.pointer(us)
-    oa.Attributes = _OBJ_CASE_INSENSITIVE
-    return oa, buf
-
-
-def _nt_open_relative(
-    parent_handle: int,
-    name: str,
-    *,
-    access: int,
-    directory: bool,
-    share: int = _WINDOWS_NORMAL_SHARE,
-) -> int:
-    """Open *name* relative to *parent_handle*, no-follow (never follows a junction)."""
-    ntdll = ctypes.WinDLL("ntdll", use_last_error=True)
-    ntdll.NtOpenFile.restype = ctypes.c_long
-    ntdll.NtOpenFile.argtypes = [
-        ctypes.POINTER(wintypes.HANDLE),
-        wintypes.DWORD,
-        ctypes.POINTER(_OBJECT_ATTRIBUTES),
-        ctypes.POINTER(_IO_STATUS_BLOCK),
-        wintypes.ULONG,
-        wintypes.ULONG,
-    ]
-    oa, _buf = _object_attributes(parent_handle, name)
-    io = _IO_STATUS_BLOCK()
-    handle = wintypes.HANDLE()
-    options = _FILE_OPEN_REPARSE_POINT | _FILE_OPEN_FOR_BACKUP_INTENT | (_FILE_DIRECTORY_FILE if directory else 0)
-    status = ntdll.NtOpenFile(
-        ctypes.byref(handle),
-        access,
-        ctypes.byref(oa),
-        ctypes.byref(io),
-        share,
-        options,
-    )
-    if status != 0:
-        raise ctypes.WinError(_ntstatus_to_dos(status))
-    return handle.value
-
-
-def _nt_create_dir_relative(
-    parent_handle: int,
-    name: str,
-    *,
-    access: int,
-    share: int = _WINDOWS_NORMAL_SHARE,
-) -> int:
-    """Create *name* as a directory relative to *parent_handle* and open it."""
-    ntdll = ctypes.WinDLL("ntdll", use_last_error=True)
-    ntdll.NtCreateFile.restype = ctypes.c_long
-    ntdll.NtCreateFile.argtypes = [
-        ctypes.POINTER(wintypes.HANDLE),
-        wintypes.DWORD,
-        ctypes.POINTER(_OBJECT_ATTRIBUTES),
-        ctypes.POINTER(_IO_STATUS_BLOCK),
-        ctypes.c_void_p,
-        wintypes.ULONG,
-        wintypes.ULONG,
-        wintypes.ULONG,
-        wintypes.ULONG,
-        ctypes.c_void_p,
-        wintypes.ULONG,
-    ]
-    oa, _buf = _object_attributes(parent_handle, name)
-    io = _IO_STATUS_BLOCK()
-    handle = wintypes.HANDLE()
-    options = _FILE_DIRECTORY_FILE | _FILE_OPEN_REPARSE_POINT | _FILE_OPEN_FOR_BACKUP_INTENT
-    status = ntdll.NtCreateFile(
-        ctypes.byref(handle),
-        access,
-        ctypes.byref(oa),
-        ctypes.byref(io),
-        None,
-        _FILE_ATTRIBUTE_DIRECTORY,
-        share,
-        _FILE_OPEN_IF,
-        options,
-        None,
-        0,
-    )
-    if status != 0:
-        raise ctypes.WinError(_ntstatus_to_dos(status))
-    return handle.value
-
-
-def _ntstatus_to_dos(status: int) -> int:
-    ntdll = ctypes.WinDLL("ntdll", use_last_error=True)
-    ntdll.RtlNtStatusToDosError.restype = wintypes.ULONG
-    ntdll.RtlNtStatusToDosError.argtypes = [ctypes.c_long]
-    return ntdll.RtlNtStatusToDosError(status)
-
-
-def _enumerate_directory_handle(handle: int) -> Iterator[str]:
-    """Yield entry names directly from a directory handle (no pathname re-resolution)."""
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    kernel32.GetFileInformationByHandleEx.restype = wintypes.BOOL
-    kernel32.GetFileInformationByHandleEx.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
-    info_class = _FILE_FULL_DIRECTORY_RESTART_INFO
-    buffer = ctypes.create_string_buffer(65536)
-    while True:
-        ok = kernel32.GetFileInformationByHandleEx(handle, info_class, ctypes.byref(buffer), ctypes.sizeof(buffer))
-        if not ok:
-            err = ctypes.get_last_error()
-            if err == _ERROR_NO_MORE_FILES:
-                return
-            raise ctypes.WinError(err)
-        info_class = _FILE_FULL_DIRECTORY_INFO
-        data = buffer.raw
-        offset = 0
-        while True:
-            (next_offset,) = struct.unpack_from("<I", data, offset)
-            (name_len,) = struct.unpack_from("<I", data, offset + 60)
-            name = data[offset + 68 : offset + 68 + name_len].decode("utf-16-le")
-            if name not in (".", ".."):
-                yield name
-            if next_offset == 0:
-                break
-            offset += next_offset
-
-
-class _WindowsTreeHandle:
-    """A no-follow handle to one credential-tree object.
-
-    Attribute inspection, the security update, enumeration, and child open/create
-    all operate through this single handle. Children are opened/created *relative*
-    to this handle (``RootDirectory``) rather than by re-resolving a pathname, so
-    a pathname swap cannot redirect validation, the ACL update, or traversal.
-    """
-
-    def __init__(self, path: Path, handle: int, info: _WindowsFileInfo) -> None:
-        self.path = path
-        self._handle = handle
-        self.info = info
-
-    def set_security(self, owner_sid: str, *, inheritable_full: bool) -> None:
-        _set_windows_security_info_handle(self._handle, owner_sid, inheritable_full=inheritable_full)
-
-    def enumerate(self) -> Iterator[str]:
-        yield from _enumerate_directory_handle(self._handle)
-
-    def open_child(self, name: str) -> _WindowsTreeHandle:
-        handle = _nt_open_relative(
-            self._handle,
-            name,
-            access=_WINDOWS_HARDEN_ACCESS,
-            directory=False,
-            share=_WINDOWS_EXCLUSIVE_SHARE,
-        )
-        return _wrap_windows_handle(self.path / name, handle)
-
-    def open_or_create_child_dir(self, name: str) -> _WindowsTreeHandle:
-        """Open (or create) a child directory relative to this handle, exclusively."""
-        try:
-            handle = _nt_open_relative(
-                self._handle,
-                name,
-                access=_WINDOWS_HARDEN_ACCESS,
-                directory=True,
-                share=_WINDOWS_EXCLUSIVE_SHARE,
-            )
-        except FileNotFoundError:
-            handle = _nt_create_dir_relative(
-                self._handle,
-                name,
-                access=_WINDOWS_HARDEN_ACCESS,
-                share=_WINDOWS_EXCLUSIVE_SHARE,
-            )
-        return _wrap_windows_handle(self.path / name, handle)
-
-    def close(self) -> None:
-        _close_windows_handle(self._handle)
-
-    def __enter__(self) -> _WindowsTreeHandle:
-        return self
-
-    def __exit__(self, *_exc: object) -> None:
-        self.close()
-
-
-def _wrap_windows_handle(
-    path: Path,
-    handle: int,
-    *,
-    reject_reparse: bool = True,
-    full_path: Path | None = None,
-) -> _WindowsTreeHandle:
-    """Read handle info, reject a reparse point, and wrap the handle (closing on error)."""
-    try:
-        info = _windows_file_info_from_handle(handle)
-        target = full_path or path
-        if reject_reparse and info.reparse:
-            raise ValueError(f"Lark CLI credential path must not be a reparse point: {target}")
-        return _WindowsTreeHandle(target, handle, info)
-    except BaseException:
-        _close_windows_handle(handle)
-        raise
-
-
-def _open_windows_pinned(
-    path: Path,
-    *,
-    access: int,
-    reject_reparse: bool = True,
-    share: int = _WINDOWS_NORMAL_SHARE,
-) -> _WindowsTreeHandle:
-    """Open *path* by name, no-follow and pin it (used only for the trusted base)."""
-    handle = _create_windows_handle_no_follow(path, access=access, share=share)
-    return _wrap_windows_handle(path, handle, reject_reparse=reject_reparse)
-
-
-def _open_or_create_dir_relative(
-    parent: _WindowsTreeHandle,
-    name: str,
-    *,
-    full_path: Path,
-    access: int,
-    share: int = _WINDOWS_NORMAL_SHARE,
-) -> _WindowsTreeHandle:
-    """Open a child directory relative to *parent*, creating it if absent."""
-    try:
-        handle = _nt_open_relative(parent._handle, name, access=access, directory=True, share=share)
-    except FileNotFoundError:
-        handle = _nt_create_dir_relative(parent._handle, name, access=access, share=share)
-    return _wrap_windows_handle(full_path, handle)
-
-
-def _required_credential_child_dirs(path: Path, root: Path) -> tuple[str, ...]:
-    """Return the required sub-directories to ensure beneath *path* before enumerating."""
-    if path == root:
-        return ("config", "data")
-    if path == root / "config":
-        return ("locks",)
-    return ()
-
-
-class _WindowsWalkFrame:
-    """One active directory frame in the iterative hardening walk.
-
-    An ancestor frame keeps its exclusive directory handle open while deeper frames process
-    descendants, which preserves the object-identity/exclusive-share invariant without
-    Python recursion (an unbounded tree depth).
-    """
-
-    __slots__ = ("path", "handle", "iterator", "close_when_done")
-
-    def __init__(self, path: Path, handle: _WindowsTreeHandle, *, close_when_done: bool) -> None:
-        self.path = path
-        self.handle = handle
-        self.iterator = None
-        self.close_when_done = close_when_done
-
-
-def _walk_and_harden_windows_handle(root_path: Path, root_handle: _WindowsTreeHandle, owner_sid: str, root: Path) -> None:
-    """Iteratively validate + harden a credential-tree object using handle-relative traversal.
-
-    A file is only hardened if it has exactly one link: an NTFS hard link shares the
-    underlying file object, so changing its security descriptor would also change the
-    owner/DACL of every other hard-link path. Directories are opened exclusively (share=0):
-    ``SetSecurityInfo`` therefore does not propagate the final inheritable OI|CI ACE into
-    as-yet-unvalidated children, and the namespace is locked while it is enumerated. This is a
-    plain DFS over a stack rather than recursion, so an unbounded tree depth cannot hit the
-    Python recursion limit.
-    """
-    stack: list[_WindowsWalkFrame] = [_WindowsWalkFrame(root_path, root_handle, close_when_done=False)]
-    try:
-        while stack:
-            frame = stack[-1]
-            if frame.iterator is None:
-                info = frame.handle.info
-                if info.reparse:
-                    raise ValueError(f"Lark CLI credential path must not be a reparse point: {frame.path}")
-                if not info.is_dir:
-                    if info.link_count != 1:
-                        raise ValueError(f"Lark CLI credential file must not be hard-linked: {frame.path}")
-                    frame.handle.set_security(owner_sid, inheritable_full=False)
-                    stack.pop()
-                    if frame.close_when_done:
-                        frame.handle.close()
-                    continue
-                frame.handle.set_security(owner_sid, inheritable_full=True)
-                for name in _required_credential_child_dirs(frame.path, root):
-                    with frame.handle.open_or_create_child_dir(name):
-                        pass
-                frame.iterator = frame.handle.enumerate()
-            try:
-                name = next(frame.iterator)
-            except StopIteration:
-                stack.pop()
-                if frame.close_when_done:
-                    frame.handle.close()
-                continue
-            child = frame.handle.open_child(name)
-            stack.append(_WindowsWalkFrame(frame.path / name, child, close_when_done=True))
-    except BaseException:
-        # 一个硬链接/复发后人会提高中行。关闭每个开口的小孩帧的手柄，所以不会漏出(调用方拥有根柄并单独关闭).
-        for frame in reversed(stack):
-            if frame.close_when_done:
-                frame.handle.close()
-        raise
-
-
 def _credential_chain_paths(base_dir: Path, root: Path) -> list[Path]:
     """Return the ancestor chain from *base_dir* down to and including *root*."""
     chain = [base_dir]
@@ -1172,154 +570,6 @@ def lark_cli_managed_gateway_dir() -> Path:
 def lark_cli_managed_sandbox_dir() -> Path:
     """Gateway-visible source directory mounted into Linux AIO sandboxes."""
     return get_paths().base_dir / "integrations" / INTEGRATION_ID / "sandbox-cli"
-
-
-def _lark_cli_release_asset_name(version: str, arch: str) -> str:
-    tag = _normalize_lark_cli_version_tag(version)
-    if tag is None:
-        raise ValueError(f"Invalid Lark CLI version tag: {version!r}")
-    if arch not in LARK_CLI_LINUX_ARCHES:
-        raise ValueError(f"Unsupported Lark CLI Linux architecture: {arch!r}")
-    return f"lark-cli-{tag.removeprefix('v')}-linux-{arch}.tar.gz"
-
-
-def _lark_cli_release_asset_url(version: str, asset_name: str) -> str:
-    tag = _normalize_lark_cli_version_tag(version)
-    if tag is None:
-        raise ValueError(f"Invalid Lark CLI version tag: {version!r}")
-    quoted_asset = urllib.parse.quote(asset_name, safe="")
-    return f"https://github.com/{LARK_CLI_GITHUB_REPO}/releases/download/{tag}/{quoted_asset}"
-
-
-def _download_lark_release_asset(version: str, asset_name: str, *, max_bytes: int = LARK_CLI_MAX_RUNTIME_ASSET_BYTES) -> bytes:
-    """Download one official release asset with a strict size bound."""
-    request = urllib.request.Request(
-        _lark_cli_release_asset_url(version, asset_name),
-        headers={"Accept": "application/octet-stream", "User-Agent": "sinopharm"},
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=LARK_CLI_DOWNLOAD_TIMEOUT_SECONDS) as response:
-            chunks: list[bytes] = []
-            total = 0
-            while chunk := response.read(1024 * 1024):
-                total += len(chunk)
-                if total > max_bytes:
-                    raise ValueError(f"Lark CLI release asset {asset_name!r} is too large.")
-                chunks.append(chunk)
-    except ValueError:
-        raise
-    except Exception as exc:  # noqa: BLE001 - network boundary
-        raise ValueError(f"Could not download official Lark CLI release asset {asset_name!r} for {version}.") from exc
-    return b"".join(chunks)
-
-
-def _release_checksums(raw: bytes) -> dict[str, str]:
-    checksums: dict[str, str] = {}
-    try:
-        text = raw.decode("utf-8")
-    except UnicodeDecodeError as exc:
-        raise ValueError("Lark CLI release checksums are not valid UTF-8.") from exc
-    for line in text.splitlines():
-        parts = line.strip().split()
-        if len(parts) < 2 or not re.fullmatch(r"[0-9a-fA-F]{64}", parts[0]):
-            continue
-        checksums[parts[-1].lstrip("*")] = parts[0].lower()
-    return checksums
-
-
-def _extract_lark_cli_runtime_binary(archive: bytes, destination: Path) -> None:
-    """Safely extract the single CLI executable from an official tar archive."""
-    candidate: bytes | None = None
-    total = 0
-    try:
-        with tarfile.open(fileobj=io.BytesIO(archive), mode="r:*") as tf:
-            for member in tf.getmembers():
-                normalized = posixpath.normpath(member.name.replace("\\", "/"))
-                parts = PurePosixPath(normalized).parts
-                if normalized.startswith("/") or ".." in parts or member.issym() or member.islnk() or not (member.isdir() or member.isfile()):
-                    raise ValueError(f"Unsafe Lark CLI runtime archive member: {member.name}")
-                if member.isfile():
-                    total += member.size
-                    if total > LARK_CLI_MAX_RUNTIME_ASSET_BYTES:
-                        raise ValueError("Lark CLI runtime archive expands beyond the allowed size.")
-                    if PurePosixPath(normalized).name == "lark-cli":
-                        extracted = tf.extractfile(member)
-                        if extracted is None or candidate is not None:
-                            raise ValueError("Lark CLI runtime archive must contain exactly one lark-cli executable.")
-                        candidate = extracted.read()
-    except tarfile.TarError as exc:
-        raise ValueError("Lark CLI runtime archive is not a valid tar archive.") from exc
-    if not candidate:
-        raise ValueError("Lark CLI runtime archive does not contain a lark-cli executable.")
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    _publish_bytes_atomically(destination, candidate)
-    destination.chmod(0o755)
-
-
-def _publish_bytes_atomically(path: Path, content: bytes) -> None:
-    """Publish *content* at *path* without exposing a partial file.
-
-    Flush and fsync a same-directory temporary file before ``os.replace``.
-    Callers own the final mode: runtime binaries and launchers use 0o755;
-    staged skill files and manifests become read-only through
-    ``make_skill_tree_sandbox_readable``. The parent directory is not fsynced,
-    so this helper alone does not guarantee publication survives power loss.
-    A failed write, fsync, or replace leaves the previous file intact.
-    Removing the temporary is best-effort and must not replace that error.
-    """
-    fd, temporary_name = tempfile.mkstemp(dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp")
-    temporary = Path(temporary_name)
-    try:
-        handle = os.fdopen(fd, "wb")
-        fd = None  # 文件描述符已交给文件对象，关闭文件时由它一并释放。
-        with handle:
-            handle.write(content)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temporary, path)
-    except BaseException:
-        cleanup_failed_atomic_write(temporary, fd)
-        raise
-
-
-def _write_lark_cli_sandbox_launcher(staging: Path) -> None:
-    launcher = staging / "bin" / "lark-cli"
-    launcher.parent.mkdir(parents=True, exist_ok=True)
-    _publish_bytes_atomically(launcher, LARK_CLI_SANDBOX_LAUNCHER_SCRIPT.encode("utf-8"))
-    launcher.chmod(0o755)
-
-
-def _runtime_artifact_is_executable(relative: Path, candidate: Path) -> bool:
-    """Decide whether a managed runtime artifact is executable, platform-aware.
-
-    POSIX keeps the strict executable-bit contract. NTFS cannot represent the
-    exec bit, so Windows validates these Linux-only artifacts by content
-    instead: the per-arch binaries must carry an executable image magic and
-    the ``bin/lark-cli`` launcher must be a script with a shebang.
-    """
-    if os.name != "nt":
-        return candidate.stat().st_mode & 0o111 != 0
-    with candidate.open("rb") as handle:
-        prefix = handle.read(EXEC_SNIFF_BYTES)
-    if relative == Path("bin/lark-cli"):
-        return prefix.startswith(b"#!")
-    return is_executable_binary_prefix(prefix)
-
-
-def _validate_lark_cli_sandbox_runtime(root: Path) -> None:
-    if root.is_symlink() or not root.is_dir():
-        raise ValueError("Managed Lark CLI sandbox runtime root must be a regular directory, not a symlink.")
-    for path in root.rglob("*"):
-        if path.is_symlink():
-            raise ValueError(f"Managed Lark CLI sandbox runtime must not contain a symlink: {path}")
-        if not (path.is_dir() or path.is_file()):
-            raise ValueError(f"Managed Lark CLI sandbox runtime contains an unsupported file type: {path}")
-    for relative in (Path("bin/lark-cli"), *(Path(f"linux-{arch}/lark-cli") for arch in LARK_CLI_LINUX_ARCHES)):
-        candidate = root / relative
-        if not candidate.is_file():
-            raise ValueError(f"Managed Lark CLI sandbox runtime is missing a regular file: {relative}")
-        if not _runtime_artifact_is_executable(relative, candidate):
-            raise ValueError(f"Managed Lark CLI sandbox runtime file is not executable: {relative}")
 
 
 def _read_json_object_file(path: Path) -> dict[str, Any] | None:
@@ -3285,58 +2535,6 @@ def _run_lark_cli_json(
     return _lark_cli_json_result(result.returncode, result.stdout, result.stderr, allow_empty_success=allow_empty_success)
 
 
-def _lark_cli_json_result(returncode: int, stdout: str | None, stderr: str | None, *, allow_empty_success: bool) -> dict[str, Any]:
-    stdout = (stdout or "").strip()
-    stderr = (stderr or "").strip()
-    raw = stdout or stderr
-    parsed = _parse_json_object(raw)
-
-    if returncode != 0:
-        message = _auth_error_message(parsed) if parsed else raw
-        raise ValueError(message or f"lark-cli exited with code {returncode}")
-
-    if not raw and allow_empty_success:
-        return {}
-    if parsed is None:
-        if allow_empty_success:
-            return {}
-        raise ValueError(raw or "lark-cli did not return JSON output.")
-    return parsed
-
-
-def _parse_json_object(raw: str) -> dict[str, Any] | None:
-    if not raw:
-        return None
-    try:
-        data = json.loads(raw)
-    except json.JSONDecodeError:
-        return None
-    return data if isinstance(data, dict) else None
-
-
-def _int_or_none(value: Any) -> int | None:
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return None
-
-
-def _auth_error_message(data: dict[str, Any] | None) -> str | None:
-    if not data:
-        return None
-    error = data.get("error")
-    if isinstance(error, dict):
-        for key in ("message", "hint", "type"):
-            value = error.get(key)
-            if value:
-                return str(value)
-    for key in ("message", "msg", "hint"):
-        value = data.get(key)
-        if value:
-            return str(value)
-    return None
-
-
 def _read_manifest(root: Path) -> dict[str, Any] | None:
     path = root / LARK_CLI_MANIFEST_FILE
     if not path.is_file():
@@ -3424,13 +2622,6 @@ def _lark_archive_url(version: str) -> str:
     if tag is None:
         raise ValueError(f"Invalid Lark CLI version tag: {version!r}")
     return f"https://codeload.github.com/{LARK_CLI_GITHUB_REPO}/zip/refs/tags/{tag}"
-
-
-def _normalize_lark_cli_version_tag(value: str | None) -> str | None:
-    tag = (value or "").strip()
-    if not _VERSION_TAG_RE.fullmatch(tag):
-        return None
-    return tag if tag.startswith("v") else f"v{tag}"
 
 
 def _download_lark_archive(version: str) -> Path:

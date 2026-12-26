@@ -4,13 +4,13 @@ from unittest.mock import AsyncMock
 import pytest
 import sqlalchemy as sa
 from alembic import command
+from deerflow.persistence import bootstrap
+from deerflow.persistence.ops_delivery import outbox, settings
+from deerflow.persistence.ops_jobs import jobs
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.gateway.applications import closing_cache, ops_delivery, ops_jobs
 from app.gateway.routers import admin_ops
-from deerflow.persistence import bootstrap
-from deerflow.persistence.ops_delivery import outbox, settings
-from deerflow.persistence.ops_jobs import jobs
 
 
 @pytest.mark.asyncio

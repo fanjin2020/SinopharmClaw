@@ -15,8 +15,12 @@ describe("OpenAPI gateway route contract", () => {
       "/api/v1/admin/applications",
     ];
     for (const routePath of requiredPaths) {
-      expect(GATEWAY_OPENAPI_PATHS[routePath].methods.length).toBeGreaterThan(0);
+      expect(GATEWAY_OPENAPI_PATHS[routePath].methods.length).toBeGreaterThan(
+        0,
+      );
     }
-    expect(Object.keys(GATEWAY_OPENAPI_PATHS).length).toBeGreaterThanOrEqual(300);
+    expect(Object.keys(GATEWAY_OPENAPI_PATHS).length).toBeGreaterThanOrEqual(
+      300,
+    );
   });
 });

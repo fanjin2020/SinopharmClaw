@@ -51,7 +51,7 @@ jobs:
       - name: Validate sandbox Service-type gating
         run: bash scripts/check_chart_sandbox_service.sh
 
-      # 网关生成的技能预测作为 DEER_FLOW_HOST_BASE_DIR
+      # 网关生成的技能预测作为 SINOPHARM_HOST_BASE_DIR
       # 的路径发送给提供方。 在共享主机 PVC
       # 启用后，两个组件必须使用相同的逻辑根来将这些路径翻译
       # 成 PVC subPaths,而不是作为出局方式被拒绝。

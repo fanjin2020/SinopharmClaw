@@ -143,7 +143,7 @@ def task_config(tmp_path, monkeypatch):
         ),
         encoding="utf-8",
     )
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(path))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(path))
     startup = ExtensionsConfig.from_file()
     set_mcp_task_config_snapshot(startup)
     try:

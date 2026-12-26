@@ -104,8 +104,8 @@ async def release():
         if shadow:
             if not row["shadow_at"] or as_utc(row["shadow_at"]) > now() - timedelta(hours=24):
                 return False
-            stats = await rollout.stats(db, row)
-            if not stats["count"] or stats["invalid"]:
+            stats = await rollout.stats(db, row, cfg)
+            if not stats["ready"]:
                 return False
     token = operator.set(uid)
     try:

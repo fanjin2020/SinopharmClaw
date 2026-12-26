@@ -57,8 +57,8 @@ def test_artifact_versions_are_append_only_and_owner_scoped(tmp_path, monkeypatc
 def test_host_output_capture_rejects_unsafe_files(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
-    from sinopharm_extension_api import AgentRunError
     from fastapi import HTTPException
+    from sinopharm_extension_api import AgentRunError
 
     from app.gateway.extension_artifacts import MAX_BYTES, read_output_snapshot
 

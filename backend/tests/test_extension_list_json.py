@@ -17,8 +17,8 @@ def checkout(tmp_path: Path, monkeypatch) -> Path:
     root = tmp_path / "sinopharm"
     (root / "backend").mkdir(parents=True)
     (root / "backend" / "pyproject.toml").write_text('[project]\nname = "inventory-test"\n', encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
-    monkeypatch.delenv("DEER_FLOW_CONFIG_PATH", raising=False)
+    monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(root))
+    monkeypatch.delenv("SINOPHARM_CONFIG_PATH", raising=False)
     return root
 
 
@@ -115,7 +115,7 @@ def test_console_json_uses_selected_config_without_executing_plugins_or_writing_
         encoding="utf-8",
     )
     before = {path.relative_to(checkout): path.read_bytes() for path in checkout.rglob("*") if path.is_file()}
-    env = {**os.environ, "DEER_FLOW_CONFIG_PATH": str(selected), "PYTHONPATH": str(checkout)}
+    env = {**os.environ, "SINOPHARM_CONFIG_PATH": str(selected), "PYTHONPATH": str(checkout)}
     console = Path(sys.executable).parent / ("sinopharm.exe" if os.name == "nt" else "sinopharm")
 
     result = subprocess.run([str(console), "extensions", "list", "--json"], cwd=checkout, env=env, capture_output=True, text=True, encoding="utf-8", timeout=30)

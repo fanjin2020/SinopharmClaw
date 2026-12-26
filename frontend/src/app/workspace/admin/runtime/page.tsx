@@ -27,8 +27,8 @@ export default function RuntimeLimitsPage() {
         <div className="space-y-3 rounded-xl border p-5">
           <h2 className="text-sm font-semibold">聊天历史引用轮数</h2>
           <p className="text-muted-foreground text-xs leading-5">
-            留空时自动引用同一会话的相关历史；填写 1 至 500
-            限定最近轮数，填 0 关闭自动引用。调度追问回溯轮数请在{" "}
+            留空时自动引用同一会话的相关历史；填写 1 至 500 限定最近轮数，填 0
+            关闭自动引用。调度追问回溯轮数请在{" "}
             <Link className="underline" href={ADMIN_PAGES.routing}>
               智能调度中心
             </Link>{" "}

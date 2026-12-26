@@ -38,10 +38,10 @@ def main() -> int:
     cfg.write_text(build_config_yaml(model_block=REPLAY_MODEL_BLOCK, home=home), encoding="utf-8")
 
     # 覆接(不是设置默认):重播网关必须是有内涵的，所以外接
-    # DEER_FLOW_HOME 不能渗出并转移出即时影响路径/技能。
-    os.environ["DEER_FLOW_HOME"] = str(home)
-    os.environ["DEER_FLOW_CONFIG_PATH"] = str(cfg)
-    os.environ["DEER_FLOW_EXTENSIONS_CONFIG_PATH"] = str(prepare_hermetic_extras(home))
+    # SINOPHARM_HOME 不能渗出并转移出即时影响路径/技能。
+    os.environ["SINOPHARM_HOME"] = str(home)
+    os.environ["SINOPHARM_CONFIG_PATH"] = str(cfg)
+    os.environ["SINOPHARM_EXTENSIONS_CONFIG_PATH"] = str(prepare_hermetic_extras(home))
     os.environ["DEERFLOW_REPLAY_FIXTURE"] = args.fixture
     os.environ.setdefault("AUTH_JWT_SECRET", "ci-replay-secret")
     os.environ["GATEWAY_CORS_ORIGINS"] = args.cors

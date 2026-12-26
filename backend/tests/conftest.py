@@ -17,7 +17,7 @@ import pytest
 
 # 必须在收集测试、导入网关配置前执行。副本可能位于部署目录下，禁止自动向上读取 .env。
 # 主动指定的测试配置及独立进程中的启动测试仍可单独选择环境文件。
-if "DEER_FLOW_ENV_FILE" not in os.environ:
+if "SINOPHARM_ENV_FILE" not in os.environ:
     os.environ.setdefault("PYTHON_DOTENV_DISABLED", "1")
 
 # 让不同启动目录下的测试都能导入网关和辅助脚本。

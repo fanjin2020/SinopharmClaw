@@ -24,18 +24,18 @@
 
 ![在线操作手册入口示意](/handbook/10_handbook_ui.png)
 
-| 菜单模块 | 路由路径 | 核心能力摘要 | 对应精讲章节 |
-| --- | --- | --- | --- |
-| **快速上手与总览** | `/workspace/handbook/start` | 登录与首次初始化、核心术语翻译、30 分钟全链路配置路线图 | [快速上手与全局导览](/workspace/handbook/start) |
-| **对话工作台** | `/workspace/chats/new` | 自然语言查数、证据号核验、附件分析、制度问答、追问技巧 | [对话工作台使用指南](/workspace/handbook/workspace) |
-| **业务技能工坊** | `/workspace/studio` | 4 大标签页全解、智能访谈/6 大模板、对账审批、**8 大复杂场景实战案例** | [业务技能工坊与 8 大案例](/workspace/handbook/studio) |
-| **知识库与文档学习** | `/workspace/learning` | 制度文档上传、切片检索配置、向业务技能工坊输出红线条款 | [知识库与制度管理](/workspace/handbook/learning) |
-| **组织架构与成员** | `/workspace/admin/organization` | 公司/部门树维护、成员与岗位绑定、编码映射基础 | [组织架构与成员管理](/workspace/handbook/organization) |
-| **角色与权限管理** | `/workspace/admin/permissions` | 功能菜单权、数据范围（本人/本部门/本公司/跨公司）行级隔离 | [角色与数据权限管理](/workspace/handbook/permissions) |
-| **应用与数据源治理** | `/workspace/admin/applications` | 建应用、接 MySQL/PG/Oracle/SQLServer、数据源治理开关、Schema 漂移检测、关账控制 | [应用与数据源治理](/workspace/handbook/applications) |
-| **指标中心与联合分析** | `/workspace/admin/applications` | 基础/复合/比率指标、批量影子回归、组织树逐级下钻、跨应用联合指标、健康度评分卡 | [指标与联合分析中心](/workspace/handbook/metrics) |
-| **智能体与调度中心** | `/workspace/admin/agents` & `/workspace/admin/routing` | 建数字员工、4 大模板、30 天健康度、SC-Router 3、白盒归因、批量 A/B 对比 | [智能体与智能调度中心](/workspace/handbook/agents-routing) |
-| **管理总览、审计与运维** | `/workspace/admin` / `usage` / `audit` / `runtime` | 实时仪表盘、Token 账单、合规审计、合并后的运行限制与对话策略、PG+Redis 生产运维 | [运营监控与生产运维](/workspace/handbook/operations) |
+| 菜单模块                 | 路由路径                                               | 核心能力摘要                                                                    | 对应精讲章节                                               |
+| ------------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| **快速上手与总览**       | `/workspace/handbook/start`                            | 登录与首次初始化、核心术语翻译、30 分钟全链路配置路线图                         | [快速上手与全局导览](/workspace/handbook/start)            |
+| **对话工作台**           | `/workspace/chats/new`                                 | 自然语言查数、证据号核验、附件分析、制度问答、追问技巧                          | [对话工作台使用指南](/workspace/handbook/workspace)        |
+| **业务技能工坊**         | `/workspace/studio`                                    | 4 大标签页全解、智能访谈/6 大模板、对账审批、**8 大复杂场景实战案例**           | [业务技能工坊与 8 大案例](/workspace/handbook/studio)      |
+| **知识库与文档学习**     | `/workspace/learning`                                  | 制度文档上传、切片检索配置、向业务技能工坊输出红线条款                          | [知识库与制度管理](/workspace/handbook/learning)           |
+| **组织架构与成员**       | `/workspace/admin/organization`                        | 公司/部门树维护、成员与岗位绑定、编码映射基础                                   | [组织架构与成员管理](/workspace/handbook/organization)     |
+| **角色与权限管理**       | `/workspace/admin/permissions`                         | 功能菜单权、数据范围（本人/本部门/本公司/跨公司）行级隔离                       | [角色与数据权限管理](/workspace/handbook/permissions)      |
+| **应用与数据源治理**     | `/workspace/admin/applications`                        | 建应用、接 MySQL/PG/Oracle/SQLServer、数据源治理开关、Schema 漂移检测、关账控制 | [应用与数据源治理](/workspace/handbook/applications)       |
+| **指标中心与联合分析**   | `/workspace/admin/applications`                        | 基础/复合/比率指标、批量影子回归、组织树逐级下钻、跨应用联合指标、健康度评分卡  | [指标与联合分析中心](/workspace/handbook/metrics)          |
+| **智能体与调度中心**     | `/workspace/admin/agents` & `/workspace/admin/routing` | 建数字员工、4 大模板、30 天健康度、SC-Router 3、白盒归因、批量 A/B 对比         | [智能体与智能调度中心](/workspace/handbook/agents-routing) |
+| **管理总览、审计与运维** | `/workspace/admin` / `usage` / `audit` / `runtime`     | 实时仪表盘、Token 账单、合规审计、合并后的运行限制与对话策略、PG+Redis 生产运维 | [运营监控与生产运维](/workspace/handbook/operations)       |
 
 ---
 

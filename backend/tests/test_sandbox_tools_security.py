@@ -1171,7 +1171,7 @@ def test_validate_local_bash_command_paths_blocks_brace_expansion_host_paths(com
         ('cat "$HOME/.ssh/id_rsa"', "$HOME/.ssh/id_rsa"),
         ("ls $HOME/", "$HOME/"),
         ("cp /mnt/user-data/workspace/rc $HOME/.bashrc", "$HOME/.bashrc"),
-        ("ls $DEER_FLOW_HOME/users", "$DEER_FLOW_HOME/users"),
+        ("ls $SINOPHARM_HOME/users", "$SINOPHARM_HOME/users"),
         ("echo ok && cat $_cfg/x", "$_cfg/x"),
         # ``cd`` 叶子 OLDPWD 现场网关自己的工作目录。
         ("cat $OLDPWD/config.yaml", "$OLDPWD/config.yaml"),

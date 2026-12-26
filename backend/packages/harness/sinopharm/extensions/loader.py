@@ -13,8 +13,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from sinopharm_extension_api import API_VERSION
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+from sinopharm_extension_api import API_VERSION
 
 from sinopharm.extensions.host_access import HostAccess, bind_host_access
 from sinopharm.extensions.model_access import ModelInvocationScope

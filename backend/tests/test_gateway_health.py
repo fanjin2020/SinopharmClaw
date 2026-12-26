@@ -835,3 +835,26 @@ def test_health_liveness_route_stays_200_while_readiness_is_degraded(monkeypatch
     live = client.get("/health")
     assert live.status_code == 200
     assert live.json() == {"status": "healthy", "service": "deer-flow-gateway"}
+
+
+@pytest.mark.anyio
+async def test_webhook_storage_only_gates_enabled_github(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    monkeypatch.setattr("app.gateway.health.get_engine", lambda: _FakeEngine())
+    service = SimpleNamespace(webhook_inbox=None, get_status=lambda: {"service_running": True}, is_channel_enabled=lambda name: False)
+    monkeypatch.setattr("app.channels.service.get_channel_service", lambda: service)
+
+    async def ready(required=False):
+        return await readiness_payload(CheckpointerConfig(type="memory"), stream_bridge=MemoryStreamBridge(), github_required=required)
+
+    assert (await ready())[0] == 200
+    assert (await ready(True))[0] == 503
+    service.is_channel_enabled = lambda name: name == "github"
+    assert (await ready())[0] == 503
+    service.webhook_inbox = SimpleNamespace(check_storage=AsyncMock())
+    status, data = await ready()
+    assert status == 200 and data["github_inbox"] == PROBE_OK
+    service.webhook_inbox.check_storage.side_effect = RuntimeError("迁移缺失")
+    assert (await ready())[0] == 503

@@ -261,7 +261,7 @@ async def test_tokens_are_encrypted_at_rest_and_unreadable_rows_fall_back_to_the
     assert "cannot be decrypted" in caplog.text
     assert "refresh-1" not in caplog.text
     message = str(rejected.value)
-    assert f"'{SERVER}'" in message and "invalid_grant" in message and "DEER_FLOW_CREDENTIALS_KEY" in message
+    assert f"'{SERVER}'" in message and "invalid_grant" in message and "SINOPHARM_CREDENTIALS_KEY" in message
     assert "refresh-0" not in message and "refresh-1" not in message
     assert isinstance(rejected.value.__cause__, httpx.HTTPStatusError)
 
@@ -382,7 +382,7 @@ async def test_without_a_store_tokens_stay_in_process(endpoint):
     # 新实例只能拿到已经失效的初始令牌，应明确提示重新授权。
     with pytest.raises(McpOAuthReauthorizationRequired, match="configuring a new refresh token") as rejected:
         await OAuthTokenManager.from_extensions_config(_config()).get_authorization_header(SERVER)
-    assert "DEER_FLOW_CREDENTIALS_KEY" not in str(rejected.value)
+    assert "SINOPHARM_CREDENTIALS_KEY" not in str(rejected.value)
 
 
 def test_fingerprint_follows_the_token_chain_identity_not_the_client_secret():
@@ -476,7 +476,7 @@ async def test_a_revoked_stored_chain_asks_to_reauthorize_without_blaming_the_ke
     with pytest.raises(McpOAuthReauthorizationRequired) as rejected:
         await _replica(session_factory, cipher).get_authorization_header(SERVER)
     assert "configuring a new refresh token" in str(rejected.value)
-    assert "DEER_FLOW_CREDENTIALS_KEY" not in str(rejected.value)
+    assert "SINOPHARM_CREDENTIALS_KEY" not in str(rejected.value)
     (row,) = _rows(session_factory)
     assert row.refresh_lease_owner is None, "a rejected refresh releases its lease"
     assert endpoint.refresh_requests == ["refresh-0", "refresh-1"]

@@ -28,13 +28,13 @@ function DeskView({ aid, tab }: View) {
   const [state, setState] = useState<{ catalog: Catalog; data?: Quality }>();
   const [error, fail] = useState("");
   const [busy, pending] = useState(false);
-  const base = "applications/" + aid + "/";
+  const base = `applications/${encodeURIComponent(aid)}/` as const;
   const fetchDesk = useCallback(
     async (signal?: AbortSignal) => {
       const [catalog, data] = await Promise.all([
-        directoryApi<Catalog>(base + "joint", "GET", undefined, signal),
+        directoryApi<Catalog>(`${base}joint`, "GET", undefined, signal),
         tab === "quality"
-          ? directoryApi<Quality>(base + "quality", "GET", undefined, signal)
+          ? directoryApi<Quality>(`${base}quality`, "GET", undefined, signal)
           : undefined,
       ]);
       return { catalog, data };
@@ -54,12 +54,16 @@ function DeskView({ aid, tab }: View) {
     return () => stop.abort();
   }, [fetchDesk]);
 
-  const run: DeskProps["run"] = async (path, method, body) => {
+  const run: DeskProps["run"] = async (...[path, method, body]) => {
     if (busy) return false;
     pending(true);
     fail("");
     try {
-      if (path) await directoryApi(base + path, method, body);
+      if (path) {
+        if (method === "PUT")
+          await directoryApi(`${base}${path}`, method, body);
+        else await directoryApi(`${base}${path}`, method, body);
+      }
       try {
         setState(await fetchDesk());
       } catch {
@@ -108,7 +112,12 @@ function DeskView({ aid, tab }: View) {
             busy={busy}
           />
         ) : (
-          <JointEditor base={base} catalog={state.catalog} run={run} busy={busy} />
+          <JointEditor
+            base={base}
+            catalog={state.catalog}
+            run={run}
+            busy={busy}
+          />
         )
       ) : (
         !error && <p role="status">正在读取应用配置…</p>

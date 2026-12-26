@@ -8,8 +8,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { fetch } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayUrl } from "@/core/api/gateway-path";
+import { gatewayFetch } from "@/core/api/gateway-request";
 
 import { importAssetModule } from "./asset-module";
 import type { FrontendContribution, FrontendExtension } from "./contracts";
@@ -53,8 +53,17 @@ export async function loadFrontendExtensions(
             )
           )
             throw new Error("Invalid installed asset entry");
+          const [revision = "", ...parts] = entry.entry
+            .slice(expected.length)
+            .split("/");
           loadedModule = (
-            await assetImporter(`${getBackendBaseURL()}${entry.entry}`)
+            await assetImporter(
+              gatewayUrl("/api/plugins/{namespace}/assets/{revision}/{path}", {
+                namespace: entry.namespace,
+                revision,
+                path: parts.join("/"),
+              }),
+            )
           ).default as FrontendExtension;
         } else if (transport === "inline-v1") {
           const expected = `/api/plugins/modules/${entry.module}/`;
@@ -63,9 +72,16 @@ export async function loadFrontendExtensions(
             !/^[a-f0-9]{64}\.mjs$/.test(entry.entry.slice(expected.length))
           )
             throw new Error("Invalid installed module entry");
-          const response = await fetch(`${getBackendBaseURL()}${entry.entry}`, {
-            cache: "no-store",
-          });
+          const response = await gatewayFetch(
+            "/api/plugins/modules/{module}/{revision}.mjs",
+            {
+              cache: "no-store",
+            },
+            {
+              module: entry.module,
+              revision: entry.entry.slice(expected.length, -4),
+            },
+          );
           if (!response.ok)
             throw new Error(`Plugin module unavailable (${response.status})`);
           const moduleURL = URL.createObjectURL(

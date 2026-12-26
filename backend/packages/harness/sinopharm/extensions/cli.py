@@ -12,8 +12,8 @@ from pathlib import Path
 
 from sinopharm.extensions.manager import ExtensionManager
 
-_NAME_ENV = "DEER_FLOW_EXTENSION_NAME"
-_SOURCE_ENV = "DEER_FLOW_EXTENSION_SOURCE"
+_NAME_ENV = "SINOPHARM_EXTENSION_NAME"
+_SOURCE_ENV = "SINOPHARM_EXTENSION_SOURCE"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -64,7 +64,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(list(argv) if argv is not None else None)
     try:
         root = find_project_root()
-        configured_path = os.environ.get("DEER_FLOW_CONFIG_PATH")
+        configured_path = os.environ.get("SINOPHARM_CONFIG_PATH")
         manager = ExtensionManager(root, config_path=configured_path)
         if args.command == "install":
             source = _source_argument(args)
@@ -153,16 +153,16 @@ def _source_argument(args: argparse.Namespace) -> str:
 
 
 def find_project_root() -> Path:
-    configured = os.environ.get("DEER_FLOW_PROJECT_ROOT")
+    configured = os.environ.get("SINOPHARM_PROJECT_ROOT")
     if configured:
         candidate = Path(configured).expanduser().resolve()
         if (candidate / "backend" / "pyproject.toml").is_file():
             return candidate
-        raise FileNotFoundError(f"DEER_FLOW_PROJECT_ROOT is not a Sinopharm checkout: {candidate}")
+        raise FileNotFoundError(f"SINOPHARM_PROJECT_ROOT is not a Sinopharm checkout: {candidate}")
 
     candidates = (Path.cwd(), *Path.cwd().parents)
     for candidate in candidates:
         candidate = candidate.resolve()
         if (candidate / "backend" / "pyproject.toml").is_file():
             return candidate
-    raise FileNotFoundError("could not find a Sinopharm checkout; set DEER_FLOW_PROJECT_ROOT")
+    raise FileNotFoundError("could not find a Sinopharm checkout; set SINOPHARM_PROJECT_ROOT")

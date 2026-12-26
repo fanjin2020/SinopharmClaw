@@ -30,7 +30,7 @@ RUN cd /app/frontend && pnpm install --frozen-lockfile
 ARG APP_VERSION=""
 ENV NEXT_PUBLIC_APP_VERSION=$APP_VERSION
 # 重写规则编译进运行包，构建时使用容器网络中的网关地址。
-ARG DEER_FLOW_INTERNAL_GATEWAY_BASE_URL=http://gateway:8001
+ARG SINOPHARM_INTERNAL_GATEWAY_BASE_URL=http://gateway:8001
 RUN cd /app/frontend && NEXT_CONFIG_BUILD_OUTPUT=standalone SKIP_ENV_VALIDATION=1 pnpm build
 
 # 运行阶段复用编译产物和依赖，不重新构建。

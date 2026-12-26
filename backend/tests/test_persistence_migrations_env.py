@@ -240,7 +240,7 @@ class TestPrefixesReachTheAlembicProcess:
         proc = subprocess.run(
             [sys.executable, str(script), str(tmp_path / "probe.db")],
             cwd=str(backend),
-            env={**os.environ, "DEER_FLOW_CONFIG_PATH": str(tmp_path / "config.yaml"), "PYTHONPATH": str(backend)},
+            env={**os.environ, "SINOPHARM_CONFIG_PATH": str(tmp_path / "config.yaml"), "PYTHONPATH": str(backend)},
             capture_output=True,
             text=True,
             timeout=180,

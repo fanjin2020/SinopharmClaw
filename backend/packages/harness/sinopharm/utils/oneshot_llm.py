@@ -42,7 +42,7 @@ class OneshotLLMResult:
 
 
 def _resolve_environment() -> str | None:
-    return os.environ.get("DEER_FLOW_ENV") or os.environ.get("ENVIRONMENT")
+    return os.environ.get("SINOPHARM_ENV") or os.environ.get("ENVIRONMENT")
 
 
 async def run_oneshot_llm_detailed(

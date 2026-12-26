@@ -8,7 +8,7 @@ the Gateway's custom-skill edit route applies.
 
 Only the LLM security scan is stubbed; the app config is pinned so the lookup
 needs no ``config.yaml`` on disk, and the edit runs against the real per-user
-storage under ``DEER_FLOW_HOME``. With a shared extensions config resolved, the
+storage under ``SINOPHARM_HOME``. With a shared extensions config resolved, the
 edit also publishes the cross-replica skills cache reset marker (a lock file
 and an atomic replace), which must stay off the loop as well.
 """
@@ -41,7 +41,7 @@ _RUNTIME = SimpleNamespace(
 
 @pytest.fixture(autouse=True)
 def _isolate_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     monkeypatch.setattr("sinopharm.config.paths._paths", None)
 
 
@@ -74,7 +74,7 @@ async def test_skill_manage_edit_publishes_the_shared_marker_off_the_loop(monkey
     await asyncio.to_thread(_install_skill)
     config_path = tmp_path / "extensions_config.json"
     await asyncio.to_thread(config_path.write_text, json.dumps({"mcpServers": {}, "skills": {}}), encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(config_path))
     reset_extensions_config()
     monkeypatch.setattr(prompt_module, "_skills_cache_reset_tracker", SharedResetMarkerTracker(prompt_module.SKILLS_CACHE_RESET_MARKER))
     config = AppConfig.model_validate({"sandbox": {"use": "test"}})

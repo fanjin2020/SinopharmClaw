@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 import { throwGatewayApiError } from "@/core/api/errors";
-import { fetch } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayPath } from "@/core/api/gateway-path";
+import { gatewayFetchRelative } from "@/core/api/gateway-relative";
 import type { Assignment } from "@/core/organization/directory";
 
 import { type User, userSchema } from "./types";
@@ -25,24 +25,25 @@ export interface NewUserAccount {
 }
 
 async function request(
-  suffix: string,
+  target: string,
   method: "GET" | "POST" | "PATCH",
   body?: NewUserAccount | UserAccountUpdate,
   signal?: AbortSignal,
 ): Promise<unknown> {
-  const response = await fetch(
-    `${getBackendBaseURL()}/api/v1/admin/users${suffix}`,
-    {
-      method,
-      signal,
-      ...(body
-        ? {
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body),
-          }
-        : {}),
-    },
-  );
+  const path =
+    method === "PATCH"
+      ? gatewayPath("/api/v1/admin/users/{user_id}", { user_id: target })
+      : gatewayPath("/api/v1/admin/users", undefined, target);
+  const response = await gatewayFetchRelative(path, {
+    method,
+    signal,
+    ...(body
+      ? {
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }
+      : {}),
+  });
   if (!response.ok)
     await throwGatewayApiError(response, "Admin user request failed");
   return response.json();
@@ -76,6 +77,4 @@ export const updateUserAccount = (
   userId: string,
   update: UserAccountUpdate,
 ): Promise<AdminUser> =>
-  request(`/${encodeURIComponent(userId)}`, "PATCH", update).then((data) =>
-    userSchema.parse(data),
-  );
+  request(userId, "PATCH", update).then((data) => userSchema.parse(data));

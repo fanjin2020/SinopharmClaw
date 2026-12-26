@@ -71,29 +71,15 @@ async def department_nodes(db, company, authorized, parent=None):
         rows = (await db.execute(base.order_by(Unit.id).limit(DEPARTMENTS + 1))).all()
         if len(rows) > DEPARTMENTS:
             # 超过 128 个部门的大型公司自动切换为组织树逐级展开模式，先返回一级部门
-            rows = (
-                await db.execute(
-                    base.where(sa.or_(Unit.parent_id == company, Unit.parent_id.is_(None))).order_by(Unit.id).limit(DEPARTMENTS + 1)
-                )
-            ).all()
+            rows = (await db.execute(base.where(sa.or_(Unit.parent_id == company, Unit.parent_id.is_(None))).order_by(Unit.id).limit(DEPARTMENTS + 1))).all()
             if len(rows) > DEPARTMENTS:
                 raise ValueError("一级部门节点超过单级上限")
             tree_mode = True
     node_ids = [key for key, *_ in rows]
     has_child_ids = set()
     if node_ids:
-        has_child_ids = set(
-            await db.scalars(
-                sa.select(Unit.parent_id)
-                .where(Unit.company_id == company, Unit.parent_id.in_(node_ids), Unit.active.is_(True), Unit.kind == "department")
-                .distinct()
-            )
-        )
-    allowed = [
-        {"id": key, "code": code, "name": name, "parent_id": pid, "has_children": key in has_child_ids}
-        for key, code, name, pid in rows
-        if key in authorized or key in has_child_ids
-    ]
+        has_child_ids = set(await db.scalars(sa.select(Unit.parent_id).where(Unit.company_id == company, Unit.parent_id.in_(node_ids), Unit.active.is_(True), Unit.kind == "department").distinct()))
+    allowed = [{"id": key, "code": code, "name": name, "parent_id": pid, "has_children": key in has_child_ids} for key, code, name, pid in rows if key in authorized or key in has_child_ids]
     return rows, allowed, tree_mode
 
 

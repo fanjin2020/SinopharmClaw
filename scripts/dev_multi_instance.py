@@ -38,13 +38,13 @@ from typing import Any
 # 装在一个路径上的每波德 emptyDir 的图表一样。
 RETRIEVAL_INDEX_ENV_VAR = "DEERFLOW_MI_RETRIEVAL_INDEX_PATH"
 
-# 每个网关过程必须看到相同的值。 DEER_FLOW_CREDENTIALS_KEY
+# 每个网关过程必须看到相同的值。 SINOPHARM_CREDENTIALS_KEY
 # 是 rest 凭据键: 没有一个共享值， 被允
 # 许的多层对子 channel_connections 拒绝启动。
 SHARED_SECRET_NAMES = (
     "AUTH_JWT_SECRET",
-    "DEER_FLOW_INTERNAL_AUTH_TOKEN",
-    "DEER_FLOW_CREDENTIALS_KEY",
+    "SINOPHARM_INTERNAL_AUTH_TOKEN",
+    "SINOPHARM_CREDENTIALS_KEY",
     "DEERFLOW_MI_POSTGRES_PASSWORD",
 )
 
@@ -179,7 +179,7 @@ def build_multi_instance_config(
         if not isinstance(backend_config, dict):
             backend_config = {}
             memory["backend_config"] = backend_config
-        # 空 storage_path 指被子 DEER_FLOW_HOME. 两种拼写方式都:
+        # 空 storage_path 指被子 SINOPHARM_HOME. 两种拼写方式都:
         # 将遗留的顶层 memory.storage_path 移入 backend_config 负载。
         dropped = [f"{label}={value!r}" for label, value in (("memory.storage_path", memory.pop("storage_path", None)), ("memory.backend_config.storage_path", backend_config.pop("storage_path", None))) if value]
         if dropped:
@@ -233,9 +233,9 @@ def render_config(base_path: Path, out_path: Path, *, database_url: str, redis_u
 def generate_shared_secrets() -> dict[str, str]:
     return {
         "AUTH_JWT_SECRET": secrets.token_urlsafe(32),
-        "DEER_FLOW_INTERNAL_AUTH_TOKEN": secrets.token_urlsafe(32),
+        "SINOPHARM_INTERNAL_AUTH_TOKEN": secrets.token_urlsafe(32),
         # 生的urlasef-base64 32字节的Fernet键，不是口号。
-        "DEER_FLOW_CREDENTIALS_KEY": base64.urlsafe_b64encode(secrets.token_bytes(32)).decode("ascii"),
+        "SINOPHARM_CREDENTIALS_KEY": base64.urlsafe_b64encode(secrets.token_bytes(32)).decode("ascii"),
         "DEERFLOW_MI_POSTGRES_PASSWORD": secrets.token_hex(16),
     }
 
@@ -536,7 +536,7 @@ def _check_session(h: Harness) -> str:
 
 def _check_internal_token(h: Harness) -> str:
     if not h.internal_token:
-        raise CheckSkipped("no DEER_FLOW_INTERNAL_AUTH_TOKEN in the secrets file")
+        raise CheckSkipped("no SINOPHARM_INTERNAL_AUTH_TOKEN in the secrets file")
     bodies = []
     for _name, base in h.gateways:
         # 负控第一:没有会话，必须拒绝错误的指使。
@@ -544,7 +544,7 @@ def _check_internal_token(h: Harness) -> str:
         bodies.append(h.request("GET", base, "/api/models", session=False, headers={"X-DeerFlow-Internal-Token": h.internal_token}).json())
     models = bodies[0].get("models", []) if isinstance(bodies[0], dict) else []
     h.models = models
-    return f"both Gateways accept the shared DEER_FLOW_INTERNAL_AUTH_TOKEN ({len(models)} model(s) configured)"
+    return f"both Gateways accept the shared SINOPHARM_INTERNAL_AUTH_TOKEN ({len(models)} model(s) configured)"
 
 
 def _require_thread(h: Harness) -> str:
@@ -790,7 +790,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if len(args.gateway) != 2:
             parser.error("check needs exactly two --gateway NAME=URL values")
         secrets_path = args.state_dir / "secrets.env"
-        token = read_env_file(secrets_path).get("DEER_FLOW_INTERNAL_AUTH_TOKEN", "") if secrets_path.is_file() else ""
+        token = read_env_file(secrets_path).get("SINOPHARM_INTERNAL_AUTH_TOKEN", "") if secrets_path.is_file() else ""
         harness = Harness(gateways=args.gateway, nginx_url=(args.nginx or "").rstrip("/") or None, state_dir=args.state_dir, with_llm=args.with_llm, timeout=args.timeout, internal_token=token)
         return exit_code(run_checks(harness))
     return 2

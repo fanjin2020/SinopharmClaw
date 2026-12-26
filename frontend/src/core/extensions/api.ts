@@ -1,7 +1,6 @@
 import { z } from "zod";
 
-import { fetch } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayFetch } from "@/core/api/gateway-request";
 
 const contributions = z.array(
   z.object({
@@ -24,7 +23,7 @@ const contributions = z.array(
 export const frontendExtensionsQueryKey = ["frontend-extensions"] as const;
 
 export async function fetchFrontendExtensions() {
-  const response = await fetch(`${getBackendBaseURL()}/api/plugins`, {
+  const response = await gatewayFetch("/api/plugins", {
     cache: "no-store",
   });
   if (!response.ok)

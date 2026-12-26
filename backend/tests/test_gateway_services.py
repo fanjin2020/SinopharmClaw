@@ -4081,7 +4081,7 @@ async def test_self_update_removing_knowledge_allows_next_gateway_run(_stub_app_
     from sinopharm.runtime.user_context import get_effective_user_id
     from sinopharm.tools.builtins.update_agent_tool import update_agent
 
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     monkeypatch.setattr("sinopharm.config.paths._paths", None)
     set_app_config(
         AppConfig.model_validate(

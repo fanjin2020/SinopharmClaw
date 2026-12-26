@@ -27,7 +27,16 @@ type Line = {
   amount: string | null;
   issues: string[];
 };
+type ChargeReview = {
+  kind: "account" | "zero";
+  subject: string;
+  label: string;
+  company?: string;
+  revision: number;
+};
 type Bill = {
+  review_queue?: ChargeReview[];
+  certified_zero?: number;
   month: string;
   total: string;
   records: number;
@@ -49,9 +58,37 @@ export function BillingPanel({ viewer }: { viewer: string }) {
     enabled: !!month,
     gcTime: 0,
     queryFn: ({ signal }) =>
-      directoryApi<Bill>("billing?month=" + month, "GET", undefined, signal),
+      directoryApi<Bill>(`billing?month=${month}`, "GET", undefined, signal),
   });
   const data = query.data;
+  async function review(row: ChargeReview, form: FormData) {
+    if (
+      busy ||
+      !window.confirm(
+        row.kind === "zero"
+          ? "已核查调用日志并确认此运行没有发起模型调用？"
+          : "本月该账号无归属的费用将计入指定公司。确认核定？",
+      )
+    )
+      return;
+    setBusy(true);
+    try {
+      await directoryApi("billing/review", "POST", {
+        kind: row.kind,
+        subject: row.subject,
+        revision: row.revision,
+        month,
+        reference: form.get("reference"),
+        company_code: form.get("company_code") ?? "",
+      });
+      await query.refetch();
+      toast.success("已记录核账依据，原始用量保持不变");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "核账失败");
+    } finally {
+      setBusy(false);
+    }
+  }
   async function change(price?: FormData) {
     if (busy) return;
     if (
@@ -65,7 +102,7 @@ export function BillingPanel({ viewer }: { viewer: string }) {
     setBusy(true);
     try {
       await directoryApi(
-        price ? "billing/prices" : "billing/close?month=" + month,
+        price ? "billing/prices" : `billing/close?month=${month}`,
         "POST",
         price ? { ...Object.fromEntries(price), month } : undefined,
       );
@@ -161,6 +198,58 @@ export function BillingPanel({ viewer }: { viewer: string }) {
                 </form>
               )}
             </details>
+            {!!data.certified_zero && (
+              <p>已核实零调用 {data.certified_zero} 条</p>
+            )}
+            {!data.closed && !!data.review_queue?.length && (
+              <details key={month} className="my-3 rounded border p-3">
+                <summary>费用归属与零调用核实</summary>
+                <p className="text-muted-foreground py-2">
+                  仅核定当月费用，不改变数据权限。每批显示前 100
+                  个待办，提交后刷新。确认零调用前须核对调用日志。
+                </p>
+                {data.review_queue.map((row) => (
+                  <form
+                    key={row.kind + row.subject + row.revision}
+                    className="flex flex-wrap items-center gap-2 border-t py-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void review(row, new FormData(e.currentTarget));
+                    }}
+                  >
+                    <span>
+                      {row.kind === "account" ? "账号" : "中断运行"} {row.label}{" "}
+                      {row.company && "已计入" + row.company}
+                    </span>
+                    {row.kind === "account" && (
+                      <Input
+                        name="company_code"
+                        aria-label="费用公司编码"
+                        placeholder="费用公司编码"
+                        required
+                        className="w-40"
+                      />
+                    )}
+                    <Input
+                      name="reference"
+                      aria-label="核账凭证编号"
+                      placeholder="核账凭证编号"
+                      required
+                      minLength={3}
+                      maxLength={80}
+                      className="w-44"
+                    />
+                    <Button size="sm" disabled={busy || query.isFetching}>
+                      {row.kind === "zero"
+                        ? "核实零调用"
+                        : row.revision
+                          ? "更正归属"
+                          : "核定归属"}
+                    </Button>
+                  </form>
+                ))}
+              </details>
+            )}
             <div className="max-h-96 overflow-auto">
               <table className="w-full text-left text-xs whitespace-nowrap">
                 <thead className="bg-muted sticky top-0">
@@ -236,7 +325,7 @@ export function CallDetail({ id, viewer }: { id: string; viewer: string }) {
           output_tokens: number;
           cache_tokens: number;
         }[]
-      >("billing/calls/" + encodeURIComponent(id), "GET", undefined, signal),
+      >(`billing/calls/${encodeURIComponent(id)}`, "GET", undefined, signal),
   });
   return (
     <details onToggle={(e) => toggle(e.currentTarget.open)}>

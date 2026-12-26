@@ -6,10 +6,10 @@ from dataclasses import FrozenInstanceError, dataclass, replace
 from types import MappingProxyType, SimpleNamespace
 
 import pytest
-from sinopharm_extension_api.plugins import ModelTool, PluginContribution
 from langchain_core.messages import AIMessage
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode
+from sinopharm_extension_api.plugins import ModelTool, PluginContribution
 
 from sinopharm.extensions.plugin_tools import build_plugin_tools
 from sinopharm.extensions.registry import ExtensionRegistry

@@ -235,7 +235,7 @@ _DOCKER_BRIDGE_GATEWAY_FALLBACK = "172.17.0.1"
 
 # 硬化默认沙箱容器。 沙箱执行不可信、 模式授权代码，
 # 因此容器默认会获得限定的资源。 每个值可以通过相应
-# 的 DEER_FLOW_SANDBOX_ * 环境变量
+# 的 SINOPHARM_SANDBOX_ * 环境变量
 # (见_start_container)来调制或禁用。
 _DEFAULT_SANDBOX_MEMORY = "2g"
 _DEFAULT_SANDBOX_CPUS = "2"
@@ -352,13 +352,13 @@ def _resolve_docker_bind_host(sandbox_host: str | None = None, bind_host: str | 
     default bridge gateway serve as a best-effort fallback (with a warning).
     Operators that genuinely need the old broad bind (e.g. remote clients
     connecting to the sandbox API directly) can restore it with
-    ``DEER_FLOW_SANDBOX_BIND_HOST=0.0.0.0`` — that re-exposes an
+    ``SINOPHARM_SANDBOX_BIND_HOST=0.0.0.0`` — that re-exposes an
     unauthenticated shell endpoint and should be paired with an external
     firewall. When operators choose an IPv6 loopback sandbox host, bind
     Docker to IPv6 loopback as well so the advertised sandbox URL and
     published socket use the same address family.
     """
-    explicit_bind = bind_host if bind_host is not None else os.environ.get("DEER_FLOW_SANDBOX_BIND_HOST", "").strip()
+    explicit_bind = bind_host if bind_host is not None else os.environ.get("SINOPHARM_SANDBOX_BIND_HOST", "").strip()
     if explicit_bind:
         explicit_bind = _normalize_docker_bind_spec(explicit_bind)
         if explicit_bind and not _is_ip_bind_spec(explicit_bind):
@@ -369,7 +369,7 @@ def _resolve_docker_bind_host(sandbox_host: str | None = None, bind_host: str | 
             resolved = _resolve_sandbox_host_address(explicit_bind)
             if resolved is None:
                 raise RuntimeError(
-                    f"DEER_FLOW_SANDBOX_BIND_HOST={explicit_bind!r} is not an IP literal and could not be resolved; "
+                    f"SINOPHARM_SANDBOX_BIND_HOST={explicit_bind!r} is not an IP literal and could not be resolved; "
                     "Docker publish specs require an IP address as the host part. "
                     "Set an IPv4/IPv6 literal (bare or bracketed) or a resolvable hostname."
                 )
@@ -378,7 +378,7 @@ def _resolve_docker_bind_host(sandbox_host: str | None = None, bind_host: str | 
             logger.debug("Docker sandbox bind: %s (explicit bind host override)", explicit_bind)
             return explicit_bind
 
-    host = sandbox_host if sandbox_host is not None else os.environ.get("DEER_FLOW_SANDBOX_HOST", "localhost")
+    host = sandbox_host if sandbox_host is not None else os.environ.get("SINOPHARM_SANDBOX_HOST", "localhost")
     if _is_ipv6_loopback_sandbox_host(host):
         logger.debug("Docker sandbox bind: [::1] (IPv6 loopback sandbox host)")
         return "[::1]"
@@ -412,7 +412,7 @@ def _resolve_docker_bind_host(sandbox_host: str | None = None, bind_host: str | 
     # 机门口- ip 被定制或IPv6 时设置明确的覆置功能。
     gateway = _docker_bridge_gateway_ip() or _DOCKER_BRIDGE_GATEWAY_FALLBACK
     logger.warning(
-        "Could not resolve sandbox host %r for the Docker bind; falling back to the default bridge gateway %s. If the daemon's host-gateway-ip is customized or IPv6, set DEER_FLOW_SANDBOX_BIND_HOST to that address explicitly.",
+        "Could not resolve sandbox host %r for the Docker bind; falling back to the default bridge gateway %s. If the daemon's host-gateway-ip is customized or IPv6, set SINOPHARM_SANDBOX_BIND_HOST to that address explicitly.",
         host,
         gateway,
     )
@@ -447,7 +447,7 @@ def _normalize_sandbox_host_for_url(host: str) -> str:
 
     ``http://fd00::1:8080`` is malformed — the URL authority form requires
     brackets around IPv6 (``http://[fd00::1]:8080``), while operators (and
-    DEER_FLOW_SANDBOX_HOST) may carry the address in either bare or
+    SINOPHARM_SANDBOX_HOST) may carry the address in either bare or
     bracketed form. Strip first, re-bracket once, so both inputs produce the
     same URL; IPv4 addresses and hostnames pass through unchanged.
     """
@@ -472,7 +472,7 @@ def _resolve_sandbox_host_address(host: str) -> str | None:
     None when the name cannot be resolved.
     """
     # getaddrinfo采取裸体形式。一个括号内的IPv6 literal
-    # (legal in DEER_FLOW_SANDBOX_HOST
+    # (legal in SINOPHARM_SANDBOX_HOST
     # )将无法解决并悄悄地倒回IPv4桥网关，从 URL 地址中分出绑定。
     lookup = _strip_ipv6_brackets(host)
     try:
@@ -1032,7 +1032,7 @@ class LocalContainerBackend(SandboxBackend):
 
         # 当在内部运行 Docker (DooD),沙箱等容器时，可以通过
         # host.docker.internal 而不是 localhost (它们运行在主机守护进程上)到达。
-        sandbox_host = _normalize_sandbox_host_for_url(os.environ.get("DEER_FLOW_SANDBOX_HOST", "localhost"))
+        sandbox_host = _normalize_sandbox_host_for_url(os.environ.get("SINOPHARM_SANDBOX_HOST", "localhost"))
         return SandboxInfo(
             sandbox_id=sandbox_id,
             sandbox_url=f"http://{sandbox_host}:{port}",
@@ -1390,7 +1390,7 @@ class LocalContainerBackend(SandboxBackend):
                 # 只有遵守的约束性条款才能解除当地的保留。
                 if host_port is None and proxy is not None:
                     host_port = _extract_host_port(proxy, 8080, include_stopped=True)
-        sandbox_host = _normalize_sandbox_host_for_url(os.environ.get("DEER_FLOW_SANDBOX_HOST", "localhost"))
+        sandbox_host = _normalize_sandbox_host_for_url(os.environ.get("SINOPHARM_SANDBOX_HOST", "localhost"))
         if container_id:
             with self._pending_cleanup_ports_lock:
                 pending = self._pending_cleanup_ports.get(container_id)
@@ -1518,7 +1518,7 @@ class LocalContainerBackend(SandboxBackend):
                 requires_replacement=True,
             )
 
-        sandbox_host = _normalize_sandbox_host_for_url(os.environ.get("DEER_FLOW_SANDBOX_HOST", "localhost"))
+        sandbox_host = _normalize_sandbox_host_for_url(os.environ.get("SINOPHARM_SANDBOX_HOST", "localhost"))
         sandbox_url = f"http://{sandbox_host}:{port}"
         readiness_kwargs = {"headers": request_headers} if request_headers else {}
         if not wait_for_sandbox_ready(sandbox_url, timeout=5, **readiness_kwargs):
@@ -1617,7 +1617,7 @@ class LocalContainerBackend(SandboxBackend):
                     return []
 
         infos: list[SandboxInfo] = []
-        sandbox_host = _normalize_sandbox_host_for_url(os.environ.get("DEER_FLOW_SANDBOX_HOST", "localhost"))
+        sandbox_host = _normalize_sandbox_host_for_url(os.environ.get("SINOPHARM_SANDBOX_HOST", "localhost"))
         for container_name in container_names:
             data = inspections.get(container_name)
             if data is None:
@@ -1967,12 +1967,12 @@ class LocalContainerBackend(SandboxBackend):
             # 一切 NET_RAW, SYS_PTRACE,
             # (.)都留下来，这是减少攻击-地表的大部分。
             # 一种初始化前的非根相片不需要这些相容能力，就应该选择与
-            # DEER_FLOW_SANDBOX_IMAGE_STARTUP_CAPS
+            # SINOPHARM_SANDBOX_IMAGE_STARTUP_CAPS
             # =0相通(参见 CONFIGURATION.md.
             # 该切换器会降低整个集。它无意被用来推
             # 断或裁剪个人的能力，以获取可能仍然
             # 需要剩余条目的老/海关根初始化图像。
-            if _env_flag_disabled("DEER_FLOW_SANDBOX_IMAGE_STARTUP_CAPS"):
+            if _env_flag_disabled("SINOPHARM_SANDBOX_IMAGE_STARTUP_CAPS"):
                 cmd.extend(["--cap-drop=ALL", "--security-opt", "no-new-privileges"])
             else:
                 cmd.extend(
@@ -1995,16 +1995,16 @@ class LocalContainerBackend(SandboxBackend):
             # 需要命名空间相关 syscalls). 保留此选项
             # 作为默认， 所运出图像继续工作。 两
             # 种方法可以收紧它， 用于已知图像 :
-            #   DEER_FLOW_SANDBOX_SECCOMP_PROFILE=/path/to/profile.json
+            #   SINOPHARM_SANDBOX_SECCOMP_PROFILE=/path/to/profile.json
             #       使用限制的相容铬剖面图
             #         Docker,加上所需的分页图;
-            #   DEER_FLOW_SANDBOX_SECCOMP_UNCONFINED=0
+            #   SINOPHARM_SANDBOX_SECCOMP_UNCONFINED=0
             #       ~ 倒回 Docker 的默认配置， 只
             #         用于验证的图像开始并用它通过浏览器检查。
-            seccomp_profile = os.environ.get("DEER_FLOW_SANDBOX_SECCOMP_PROFILE", "").strip()
+            seccomp_profile = os.environ.get("SINOPHARM_SANDBOX_SECCOMP_PROFILE", "").strip()
             if seccomp_profile:
                 cmd.extend(["--security-opt", f"seccomp={seccomp_profile}"])
-            elif not _env_flag_disabled("DEER_FLOW_SANDBOX_SECCOMP_UNCONFINED"):
+            elif not _env_flag_disabled("SINOPHARM_SANDBOX_SECCOMP_UNCONFINED"):
                 cmd.extend(["--security-opt", "seccomp=unconfined"])
             else:
                 # 所记录的"选择退出"必须实际启用
@@ -2014,11 +2014,11 @@ class LocalContainerBackend(SandboxBackend):
                 # https://docs.docker.com/reference/cli/docker/container/run/#optional-security-options---security-opt
                 cmd.extend(["--security-opt", "seccomp=builtin"])
 
-            if memory := _docker_resource_limit("DEER_FLOW_SANDBOX_MEMORY", _DEFAULT_SANDBOX_MEMORY):
+            if memory := _docker_resource_limit("SINOPHARM_SANDBOX_MEMORY", _DEFAULT_SANDBOX_MEMORY):
                 cmd.extend(["--memory", memory])
-            if cpus := _docker_resource_limit("DEER_FLOW_SANDBOX_CPUS", _DEFAULT_SANDBOX_CPUS):
+            if cpus := _docker_resource_limit("SINOPHARM_SANDBOX_CPUS", _DEFAULT_SANDBOX_CPUS):
                 cmd.extend(["--cpus", cpus])
-            if pids_limit := _docker_resource_limit("DEER_FLOW_SANDBOX_PIDS_LIMIT", _DEFAULT_SANDBOX_PIDS_LIMIT):
+            if pids_limit := _docker_resource_limit("SINOPHARM_SANDBOX_PIDS_LIMIT", _DEFAULT_SANDBOX_PIDS_LIMIT):
                 cmd.extend(["--pids-limit", pids_limit])
 
             # 默认情况下强制--user:默认 AIO
@@ -2026,7 +2026,7 @@ class LocalContainerBackend(SandboxBackend):
             # 固定，错误的用户会打破沙箱服务器的家用指
             # 令假设。 部署了解其图像用户(和 UID
             # / GID 其上架的所有权)的可以通过。
-            if container_user := os.environ.get("DEER_FLOW_SANDBOX_CONTAINER_USER", "").strip():
+            if container_user := os.environ.get("SINOPHARM_SANDBOX_CONTAINER_USER", "").strip():
                 cmd.extend(["--user", container_user])
 
             # 默认:守护进程默认的网络(未改变的行为).
@@ -2037,7 +2037,7 @@ class LocalContainerBackend(SandboxBackend):
             # protections.
             network = network_override
             if network is None:
-                network = os.environ.get("DEER_FLOW_SANDBOX_NETWORK", "").strip()
+                network = os.environ.get("SINOPHARM_SANDBOX_NETWORK", "").strip()
             if network:
                 # 验证 * 有效* 目标: Docker 除了平话名
                 # 和网络ID外，接受扩展"name-Qnetwork"
@@ -2053,7 +2053,7 @@ class LocalContainerBackend(SandboxBackend):
                     # 失去束缚。
                     # https://docs.docker.com/engine/network/drivers/host/
                     raise RuntimeError(
-                        f"DEER_FLOW_SANDBOX_NETWORK={network!r} resolves to the {target.split(':', 1)[0]!r} network, "
+                        f"SINOPHARM_SANDBOX_NETWORK={network!r} resolves to the {target.split(':', 1)[0]!r} network, "
                         "which would void the sandbox port bind (Docker drops -p/--publish in host mode and shares "
                         "the network namespace for container:<name>). Use a dedicated egress-controlled bridge "
                         "network instead."
@@ -2067,7 +2067,7 @@ class LocalContainerBackend(SandboxBackend):
                     # 而不是在第一次使用时不透明地失败。
                     # https://docs.docker.com/engine/network/drivers/none/
                     raise RuntimeError(
-                        f"DEER_FLOW_SANDBOX_NETWORK={network!r} resolves to the 'none' network, which leaves the "
+                        f"SINOPHARM_SANDBOX_NETWORK={network!r} resolves to the 'none' network, which leaves the "
                         "container loopback-only, so the published sandbox API port cannot receive traffic (readiness "
                         "would time out and every acquisition would fail). Use a dedicated egress-controlled bridge "
                         "network instead."

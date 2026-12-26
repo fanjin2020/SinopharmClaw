@@ -11,15 +11,15 @@
 #
 # 支持的条目: 从寄存器根起， 运行 `make docker-start`。
 # 该包盘检查了 Compose 版本， 创建了缺失的。 env 文件， 导出
-# DEER_FLOW_ROOT, 并引用 Compose 从此目录中找到一个相对的
+# SINOPHARM_ROOT, 并引用 Compose 从此目录中找到一个相对的
 # filename.
 #
-# 运行 Compose 本身也工作，但导出 DEER_FLOW_ROOT 作为Windows
+# 运行 Compose 本身也工作，但导出 SINOPHARM_ROOT 作为Windows
 # 形式的绝对出票路径(见 CONTRIBUTING.md ). Unset,下面的
-# DEER_FLOW_HOST_BASE_DIR 和 THREADS_HOST_PATH 值可导出为
+# SINOPHARM_HOST_BASE_DIR 和 THREADS_HOST_PATH 值可导出为
 # /backend/.deer-flow, so the provisioner bind-mounts the wrong host paths.
 # 默认堆栈不需要 Kubernetes:
-#   DEER_FLOW_ROOT="$PWD" docker compose -f docker/docker-compose-dev.yaml up --build
+#   SINOPHARM_ROOT="$PWD" docker compose -f docker/docker-compose-dev.yaml up --build
 # 在使用提供方/Kubernetes沙箱模式时加上 `--profile provisioner`。
 # -f路径会解决您的外壳目录， 而不是此文件 :
 # 从寄存器根使用点/ docker-compose-dev.yaml;从内部
@@ -82,16 +82,16 @@ services:
       # K8s HostPath 卷的主机路径(必须是 K8s 节点可以访问的绝对路径) On Docker
       # D桌面/ OrbStack 使用您实际的主机路径， 如 /Users/username/...
       # 在运行插头编组前， 把这些设定在您的外壳中 :
-      #   export DEER_FLOW_ROOT=/absolute/path/to/sinopharm
-      # 故意留下一个 ${DEER_FLOW_ROOT:-} 回退。 显而
+      #   export SINOPHARM_ROOT=/absolute/path/to/sinopharm
+      # 故意留下一个 ${SINOPHARM_ROOT:-} 回退。 显而
       # 易见的候选者 $PWD 由 POSIX shells 输出，但不是
       # PowerShell 或 cmd 输出，所以默认会解决Windows
       # 上的空字符串—— 这个变量存在的平台是用来获取正确的。 一个错
       # 误但可验证的主机路径会挂载一个空目录而不是失败， 所以我们需要这个
       # 呼叫器要明确。 设置 Docker- start。
-      - THREADS_HOST_PATH=${DEER_FLOW_ROOT}/backend/.deer-flow/threads
+      - THREADS_HOST_PATH=${SINOPHARM_ROOT}/backend/.deer-flow/threads
       # 用户范围技能挂载的数据库目录
-      - DEER_FLOW_HOST_BASE_DIR=${DEER_FLOW_ROOT}/backend/.deer-flow
+      - SINOPHARM_HOST_BASE_DIR=${SINOPHARM_ROOT}/backend/.deer-flow
       # Production: use PVC instead of hostPath to avoid data loss on node failure.
       # 设定后,(上方为 hostPath vars)被忽略对应的卷。
       # USERDATA_PVC_NAME 使用 subPath (鹿流/用户/{ user_id } /threads/ { thread_id }} /user-data )自动使用。
@@ -176,8 +176,8 @@ services:
       - NODE_ENV=development
       - WATCHPACK_POLLING=true
       - CI=true
-      - DEER_FLOW_INTERNAL_GATEWAY_BASE_URL=http://gateway:8001
-      - DEER_FLOW_DEV_ALLOWED_ORIGINS=${DEER_FLOW_DEV_ALLOWED_ORIGINS:-127.0.0.1,::1}
+      - SINOPHARM_INTERNAL_GATEWAY_BASE_URL=http://gateway:8001
+      - SINOPHARM_DEV_ALLOWED_ORIGINS=${SINOPHARM_DEV_ALLOWED_ORIGINS:-127.0.0.1,::1}
     env_file:
       - path: ../frontend/.env
         required: false
@@ -241,22 +241,22 @@ services:
     working_dir: /app
     environment:
       - CI=true
-      - DEER_FLOW_PROJECT_ROOT=/app
-      - DEER_FLOW_HOME=/app/backend/.deer-flow
+      - SINOPHARM_PROJECT_ROOT=/app
+      - SINOPHARM_HOME=/app/backend/.deer-flow
       - SC_DATA_TARGETS=${SC_DATA_TARGETS:-}
       - SC_ROUTER_INTERNAL_API_IDS=${SC_ROUTER_INTERNAL_API_IDS:-}
       - SC_INTERNAL_API_CA_FILE=${SC_INTERNAL_API_CA_FILE:-}
       - SC_ORACLE_TLS_DN=${SC_ORACLE_TLS_DN:-}
-      - DEER_FLOW_CONFIG_PATH=/app/project/config.yaml
-      - DEER_FLOW_EXTENSIONS_CONFIG_PATH=/app/project/extensions_config.json
-      - DEER_FLOW_STREAM_BRIDGE_REDIS_URL=${DEER_FLOW_STREAM_BRIDGE_REDIS_URL:-redis://redis:6379/0}
-      - DEER_FLOW_CHANNELS_LANGGRAPH_URL=${DEER_FLOW_CHANNELS_LANGGRAPH_URL:-http://gateway:8001/api}
-      - DEER_FLOW_CHANNELS_GATEWAY_URL=${DEER_FLOW_CHANNELS_GATEWAY_URL:-http://gateway:8001}
-      - DEER_FLOW_INTERNAL_AUTH_TOKEN=${DEER_FLOW_INTERNAL_AUTH_TOKEN:-}
-      # 存储的备用密钥凭据。空倒倒倒回。credentials_key 内 DEER_FLOW_HOME.
-      - DEER_FLOW_CREDENTIALS_KEY=${DEER_FLOW_CREDENTIALS_KEY:-}
-      - DEER_FLOW_HOST_BASE_DIR=${DEER_FLOW_ROOT}/backend/.deer-flow
-      - DEER_FLOW_SANDBOX_HOST=host.docker.internal
+      - SINOPHARM_CONFIG_PATH=/app/project/config.yaml
+      - SINOPHARM_EXTENSIONS_CONFIG_PATH=/app/project/extensions_config.json
+      - SINOPHARM_STREAM_BRIDGE_REDIS_URL=${SINOPHARM_STREAM_BRIDGE_REDIS_URL:-redis://redis:6379/0}
+      - SINOPHARM_CHANNELS_LANGGRAPH_URL=${SINOPHARM_CHANNELS_LANGGRAPH_URL:-http://gateway:8001/api}
+      - SINOPHARM_CHANNELS_GATEWAY_URL=${SINOPHARM_CHANNELS_GATEWAY_URL:-http://gateway:8001}
+      - SINOPHARM_INTERNAL_AUTH_TOKEN=${SINOPHARM_INTERNAL_AUTH_TOKEN:-}
+      # 存储的备用密钥凭据。空倒倒倒回。credentials_key 内 SINOPHARM_HOME.
+      - SINOPHARM_CREDENTIALS_KEY=${SINOPHARM_CREDENTIALS_KEY:-}
+      - SINOPHARM_HOST_BASE_DIR=${SINOPHARM_ROOT}/backend/.deer-flow
+      - SINOPHARM_SANDBOX_HOST=host.docker.internal
       # 登录锁定每客户端 IP 计数失败，但每个浏览器请求都从 nginx
       # 中被取出网关。 Trust nginx's X-Real-
       # IP (它覆盖了每个网关路由上的标题) 所以一个客户端错

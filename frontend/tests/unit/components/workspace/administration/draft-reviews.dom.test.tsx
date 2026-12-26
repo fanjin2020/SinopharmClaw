@@ -43,7 +43,7 @@ test("影子回归只关联已检查的草稿，编辑后将结果标为待复�
   const payload = knowledgePayload(draft);
   const { rerender } = render(
     <ShadowRegression
-      path="source"
+      path="applications/app/sources/source"
       payload={payload}
       disabled={false}
       onAccept={onAccept}
@@ -59,7 +59,7 @@ test("影子回归只关联已检查的草稿，编辑后将结果标为待复�
   expect(onAccept).toHaveBeenCalledWith("report", payload);
   rerender(
     <ShadowRegression
-      path="source"
+      path="applications/app/sources/source"
       payload={knowledgePayload({ ...draft, revision: 4 })}
       disabled={false}
       onAccept={onAccept}
@@ -111,7 +111,7 @@ test("重映射预览互斥候选，再提交版本与影响摘要", async () =>
   const onApplied = rs.fn();
   render(
     <StructureRemap
-      path="source"
+      path="applications/app/sources/source"
       revision={3}
       disabled={false}
       onApplied={onApplied}
@@ -129,11 +129,15 @@ test("重映射预览互斥候选，再提交版本与影响摘要", async () =>
     await screen.findByRole("button", { name: "确认保存重映射草稿" }),
   );
   await waitFor(() => expect(onApplied).toHaveBeenCalledWith({ revision: 4 }));
-  expect(api).toHaveBeenLastCalledWith("source/remap/apply", "POST", {
-    revision: 3,
-    mappings: [{ table: "ledger", previous: "a", replacement: "new" }],
-    impact_stamp: "snapshot",
-  });
+  expect(api).toHaveBeenLastCalledWith(
+    "applications/app/sources/source/remap/apply",
+    "POST",
+    {
+      revision: 3,
+      mappings: [{ table: "ledger", previous: "a", replacement: "new" }],
+      impact_stamp: "snapshot",
+    },
+  );
 });
 
 test("影子回归支持一键批量回归与同量纲单位归一化提示", async () => {
@@ -184,7 +188,7 @@ test("影子回归支持一键批量回归与同量纲单位归一化提示", as
   });
   render(
     <ShadowRegression
-      path="source"
+      path="applications/app/sources/source"
       payload={payload}
       disabled={false}
       onAccept={onAccept}

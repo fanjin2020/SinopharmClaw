@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import pytest
 
+from extension_test_fixtures import demo_extensions
 from sinopharm.extensions.loader import (
     Diagnostic,
     ExtensionLoadError,
     ExtensionSpec,
     load_extensions,
 )
-from extension_test_fixtures import demo_extensions
 
 _FIXTURE = "extension_test_fixtures.demo_extensions"
 

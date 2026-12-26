@@ -177,9 +177,9 @@ async def test_invalid_upload_never_reaches_provider(management, filename, conte
 
 @pytest.fixture
 def api(management):
+    from fastapi import FastAPI
     from sinopharm_extension_api.auth import EXTENSION_PLUGIN_AUTHZ_RESOLVER_ASYNC_KEY, EXTENSION_PRINCIPAL_RESOLVER_KEY
     from sinopharm_extension_knowledge_management.router import build_router
-    from fastapi import FastAPI
 
     provider, calls, state = management
     app = FastAPI()
@@ -324,10 +324,10 @@ async def test_ingested_document_flows_through_existing_scope_and_citations(mana
 
 @pytest.mark.asyncio
 async def test_generic_router_supports_non_weknora_provider(api):
+    from fastapi import FastAPI
     from sinopharm_extension_api.auth import EXTENSION_PLUGIN_AUTHZ_RESOLVER_ASYNC_KEY, EXTENSION_PRINCIPAL_RESOLVER_KEY
     from sinopharm_extension_knowledge_management.contracts import Capabilities
     from sinopharm_extension_knowledge_management.router import build_router
-    from fastapi import FastAPI
 
     class SearchOnly:
         async def capabilities(self, context, connection, base):
@@ -455,9 +455,9 @@ def test_weknora_zero_overlap_override_is_not_silently_ignored(management):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("failure", ["timeout", "connect", "json", "envelope", "status"])
 async def test_provider_failure_diagnostics_are_sanitized(management, caplog, failure):
+    from fastapi import HTTPException
     from sinopharm_extension_knowledge_management.contracts import ManagementContext
     from sinopharm_extension_knowledge_management.router import _invoke
-    from fastapi import HTTPException
 
     provider, _, _ = management
     secret = "synthetic-secret private-payload https://private.example/token"
@@ -487,8 +487,8 @@ async def test_provider_failure_diagnostics_are_sanitized(management, caplog, fa
 
 @pytest.mark.asyncio
 async def test_custom_provider_exception_text_is_not_logged(management, caplog):
-    from sinopharm_extension_knowledge_management.router import _invoke
     from fastapi import HTTPException
+    from sinopharm_extension_knowledge_management.router import _invoke
 
     async def fail():
         raise RuntimeError("synthetic-secret private document")

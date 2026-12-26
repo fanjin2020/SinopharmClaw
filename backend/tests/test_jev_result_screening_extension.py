@@ -18,11 +18,11 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
-from sinopharm_extension_api import EXTENSION_TASK_STORE_KEY, AgentBuildContext, AgentScope, ExtensionData, MiddlewarePlacement, Placement
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.errors import GraphInterrupt
 from langgraph.graph.message import add_messages
 from langgraph.types import Command
+from sinopharm_extension_api import EXTENSION_TASK_STORE_KEY, AgentBuildContext, AgentScope, ExtensionData, MiddlewarePlacement, Placement
 
 from sinopharm.extensions.anchors import outermost
 from sinopharm.extensions.injection import inject_middlewares

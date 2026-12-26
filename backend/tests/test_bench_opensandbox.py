@@ -10,11 +10,11 @@ from types import SimpleNamespace
 
 import pytest
 
+from scripts.benchmark.sandbox import bench_provider as bench
+from scripts.benchmark.sandbox import summarize
 from sinopharm.community.opensandbox import provider as provider_module
 from sinopharm.config.app_config import AppConfig, get_app_config, pop_current_app_config, push_current_app_config
 from sinopharm.config.sandbox_config import SandboxConfig
-from scripts.benchmark.sandbox import bench_provider as bench
-from scripts.benchmark.sandbox import summarize
 
 
 class Remote:
@@ -63,7 +63,7 @@ def transport(monkeypatch, tmp_path):
         return remote
 
     monkeypatch.setattr(provider_module, "_import_sdk", lambda: (SimpleNamespace(create=create), SimpleNamespace, SimpleNamespace))
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path / "home"))
     config = AppConfig(
         sandbox=SandboxConfig(
             use="sinopharm.community.opensandbox:OpenSandboxProvider",

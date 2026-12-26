@@ -2016,7 +2016,7 @@ def test_windows_credential_tree_final_security_apply_failure_has_no_prior_broad
     def _boom(handle, owner_sid, *, inheritable_full):
         raise OSError("simulated SetSecurityInfo failure")
 
-    monkeypatch.setattr(lark_cli, "_set_windows_security_info_handle", _boom)
+    monkeypatch.setattr("sinopharm.integrations.lark_windows_credentials._set_windows_security_info_handle", _boom)
     with pytest.raises((OSError, RuntimeError)):
         lark_cli.ensure_lark_cli_credential_tree("alice")
 
@@ -2395,7 +2395,7 @@ def test_concurrent_ensure_serialized_by_hardening_lock(monkeypatch, tmp_path) -
             release.wait(timeout=10)
         return orig(handle, owner_sid, inheritable_full=inheritable_full)
 
-    monkeypatch.setattr(lark_cli, "_set_windows_security_info_handle", _pause_first)
+    monkeypatch.setattr("sinopharm.integrations.lark_windows_credentials._set_windows_security_info_handle", _pause_first)
 
     results: list[str] = []
 

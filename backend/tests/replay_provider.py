@@ -145,7 +145,7 @@ _SYSTEM_REMINDER_RE = re.compile(r"<system-reminder>.*?</system-reminder>", re.D
 _UUID_RE = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 _ISO_TS_RE = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?")
 _DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
-# 每跑隔离 macOS +Linux+ DEER_FLOW_HOME tmp)时使用的绝对临时/家用根。
+# 每跑隔离 macOS +Linux+ SINOPHARM_HOME tmp)时使用的绝对临时/家用根。
 _PATH_RE = re.compile(r"(?:/private)?/(?:var/folders|tmp)/[^\s\"']*")
 
 # InputSanitizationMiddleware 用平正文字边界标记来包装用户内容。

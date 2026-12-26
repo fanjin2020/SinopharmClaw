@@ -51,7 +51,7 @@ export function DatabaseAccess({
     setError("");
     try {
       await directoryApi(
-        "applications/" + app.id + "/database-targets",
+        `applications/${encodeURIComponent(app.id)}/database-targets`,
         "PUT",
         { host, port, revision, enabled: !enabled },
       );

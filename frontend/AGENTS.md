@@ -22,9 +22,13 @@ Registry UI: Shadcn, MagicUI, React Bits, Vercel AI SDK (see Code Style).
 
 ## Commands
 
+业务网关请求使用 `gatewayFetch` 与生成的 `GatewayApiPath`。传入原始路径参数，由契约统一编码。已有共享业务客户端的相对路径通过 `gatewayFetchRelative` 校验路由和方法。CI 用 `node scripts/check-gateway-calls.mjs` 检查绕过契约的调用。
+
+LangGraph SDK 自带流式传输，浏览器画面走 WebSocket。模拟路由、静态演示数据、首页星标、本地上传文件和剪贴板资源使用各自的传输。登录和制品页内资源使用 `gatewayRawFetch` 以保留自身的未授权响应处理。Next.js 内存代理通过契约转发既有上游地址、请求头和正文。
+
 在 frontend 目录用 `../scripts/pnpm.py` 调用 pnpm。
 
-- `dev` 默认 Webpack，`build` 和 `start` 用于生产。排查打包问题可设 `DEER_FLOW_DEV_BUNDLER=turbo`。
+- `dev` 默认 Webpack，`build` 和 `start` 用于生产。排查打包问题可设 `SINOPHARM_DEV_BUNDLER=turbo`。
 - 提交前执行 `check`（`lint` 与 `typecheck`），按需运行 `lint:fix`、`format` 或 `format:write`。
 - `test` 运行 Rstest。单测目录 `tests/unit/` 对应 `src/`，用 `@/` 导入。端到端测试用 `test:e2e`（Playwright Chromium）。
 - Windows 为避开 Hyper-V/winnat 端口占用默认绑定 127.0.0.1，局域网用 `pnpm dev -- --hostname 0.0.0.0`。
@@ -204,7 +208,7 @@ The homepage counter uses `/github-stars`, outside Gateway. It reads server-only
 when unavailable. From `frontend/`, run `node --env-file=.env
 .next/standalone/server.js` to load credentials.
 
-For non-localhost dev access, set `DEER_FLOW_DEV_ALLOWED_ORIGINS` to comma-separated
+For non-localhost dev access, set `SINOPHARM_DEV_ALLOWED_ORIGINS` to comma-separated
 hosts (URLs reduce to hosts). Next's `allowedDevOrigins` gates `/_next/*`, fonts
 and HMR; otherwise 403s prevent hydration and interactions, including login.
 Production ignores this setting.
@@ -346,3 +350,9 @@ Settings → Models obtains provider form metadata from the admin-only backend `
 纠错只能携带事件编号，管理员手动填写脱敏问法。控制意图应清空原智能体、技能和应用。监控页将独立验证准确率与线上统计分开显示，缺少验证题或耗时时应保持无数据状态。组合取数、定时回归、上线保护按独立开关保存。
 
 页面入口为 `/workspace/admin/routing`，组件位于 `src/components/workspace/administration/routing`。沿用目录管理接口封装与系统管理员导航。变更样本标签时须同时检查应用、智能体和技能的对应关系。回归用例见 `tests/unit/components/workspace/administration/dispatch.dom.test.tsx`。
+
+### 2026-12-26 业务请求与验收
+
+管理后台和技能工坊分别通过 `AdminCall` 与 `StudioCall` 推导可用路径和请求方法，定义在 `src/core/api/business-routes.ts`。动态参数保留传输前的校验。新增路由后，从后端目录运行 `python scripts/export_openapi.py --verify --ts-output ../frontend/src/core/api/openapi-contract.ts`，在前端目录运行 `node scripts/check-gateway-calls.mjs` 和 `node --test scripts/check-gateway-calls.test.mjs`。生成器和格式化检查应产生一致文本。
+
+调度管理页面展示应用执行、调度命中、实测通过和未验证。权限审计中的回调处置与费用管理中的核账仅面向系统管理员。界面测试见 `tests/unit/components/workspace/administration/reconciliation.dom.test.tsx`。

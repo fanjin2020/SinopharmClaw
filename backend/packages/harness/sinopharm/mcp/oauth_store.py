@@ -7,7 +7,7 @@ restart, a tool-cache reset or a new personal-tool manager that starts again
 from the configured seed gets ``invalid_grant``. This store keeps each
 connection's latest tokens in ``mcp_oauth_tokens`` (see
 ``sinopharm.persistence.mcp_oauth_tokens``), encrypted with the deployment
-credentials key (``DEER_FLOW_CREDENTIALS_KEY``), and arbitrates refreshes
+credentials key (``SINOPHARM_CREDENTIALS_KEY``), and arbitrates refreshes
 between processes with a short lease.
 
 The host installs one store per process (:func:`set_mcp_oauth_token_store`);
@@ -165,7 +165,7 @@ class McpOAuthTokenStore:
             access_token = cipher.decrypt_text(row.access_token_enc) if reusable else None
         except CredentialsDecryptError:
             logger.warning(
-                "Stored OAuth token for MCP server '%s' cannot be decrypted with the configured credentials key(s); using the configured refresh token. Every instance needs the same DEER_FLOW_CREDENTIALS_KEY.",
+                "Stored OAuth token for MCP server '%s' cannot be decrypted with the configured credentials key(s); using the configured refresh token. Every instance needs the same SINOPHARM_CREDENTIALS_KEY.",
                 key.server_key,
             )
             return StoredTokenLookup(row.version, None, undecryptable=True)

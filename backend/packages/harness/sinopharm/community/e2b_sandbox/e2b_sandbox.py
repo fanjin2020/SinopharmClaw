@@ -11,6 +11,7 @@ try:
     from e2b import CommandExitException, FileNotFoundException, TimeoutException
     from e2b_code_interpreter import Sandbox as E2BClientSandbox
 except ImportError:  # pragma: no cover - optional extra `e2b`
+
     class CommandExitException(Exception):  # type: ignore[no-redef]
         exit_code: int = 1
         stdout: str = ""

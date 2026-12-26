@@ -56,7 +56,7 @@ async def test_parallel_example_user_agent_reaches_tool_requests(tmp_path, monke
         config = {"mcpServers": {"parallel-search": parallel, "other": {"type": "http", "url": f"http://127.0.0.1:{server.server_port}/other", "headers": {"User-Agent": "other-project/1.0", "X-Caller": "other-caller"}}}}
         config_path = tmp_path / "extensions_config.json"
         config_path.write_text(json.dumps(config))
-        monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(config_path))
+        monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(config_path))
 
         tools = {tool.name: tool for tool in await get_mcp_tools()}
         for name in ("parallel-search_web_search", "parallel-search_web_fetch", "parallel-search_web_search", "other_web_search"):

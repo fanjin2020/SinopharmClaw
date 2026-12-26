@@ -45,7 +45,7 @@ REDIS_URL = "redis://127.0.0.1:56379/0"
 @pytest.fixture(autouse=True)
 def _isolated_gate_env(monkeypatch):
     """The gate also reads worker-count and declaration variables from the shell."""
-    for name in ("GATEWAY_WORKERS", "WEB_CONCURRENCY", MULTI_INSTANCE_ENV_VAR, "DEER_FLOW_STREAM_BRIDGE_REDIS_URL", mi.RETRIEVAL_INDEX_ENV_VAR):
+    for name in ("GATEWAY_WORKERS", "WEB_CONCURRENCY", MULTI_INSTANCE_ENV_VAR, "SINOPHARM_STREAM_BRIDGE_REDIS_URL", mi.RETRIEVAL_INDEX_ENV_VAR):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -275,8 +275,8 @@ def _load_generated(tmp_path: Path, monkeypatch, base_path: Path, *, index_dir: 
     out = tmp_path / "state" / "config.yaml"
     extensions = tmp_path / "extensions_config.json"
     extensions.write_text('{"mcpServers": {}, "skills": {}}', encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(extensions))
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(extensions))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path / "home"))
     monkeypatch.setenv(mi.RETRIEVAL_INDEX_ENV_VAR, str(index_dir))
     mi.render_config(base_path, out, database_url=DATABASE_URL, redis_url=REDIS_URL, state_dir=tmp_path / "state")
     return AppConfig.from_file(str(out))
@@ -388,8 +388,8 @@ def test_secrets_file_is_complete_and_stable(tmp_path):
     assert first == second, "an existing secrets file is reused, never regenerated"
     assert set(first) == set(mi.SHARED_SECRET_NAMES)
     assert all(value for value in first.values())
-    assert len(base64.urlsafe_b64decode(first["DEER_FLOW_CREDENTIALS_KEY"])) == 32, "must be a raw Fernet key"
-    assert first["AUTH_JWT_SECRET"] != first["DEER_FLOW_INTERNAL_AUTH_TOKEN"]
+    assert len(base64.urlsafe_b64decode(first["SINOPHARM_CREDENTIALS_KEY"])) == 32, "must be a raw Fernet key"
+    assert first["AUTH_JWT_SECRET"] != first["SINOPHARM_INTERNAL_AUTH_TOKEN"]
     # 果壳-可来源 KEY =值行。
     assert sorted(line.split("=", 1)[0] for line in path.read_text(encoding="utf-8").splitlines() if line and not line.startswith("#")) == sorted(mi.SHARED_SECRET_NAMES)
 
@@ -746,7 +746,7 @@ def stubbed_harness(tmp_path):
         path.chmod(0o755)
     state = tmp_path / "mi state"  # 故意设置空白
     ports = {"a": _free_port(), "b": _free_port(), "pg": _free_port(), "redis": _free_port()}
-    env = {key: value for key, value in os.environ.items() if not key.startswith(("DEERFLOW_MI_", "DEER_FLOW_", "SINOPHARM_"))}
+    env = {key: value for key, value in os.environ.items() if not key.startswith(("DEERFLOW_MI_", "SINOPHARM_", "SINOPHARM_"))}
     env.update(
         PATH=f"{stubs}{os.pathsep}{os.environ.get('PATH', '')}",
         REAL_PYTHON=sys.executable,

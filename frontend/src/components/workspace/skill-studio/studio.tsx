@@ -154,7 +154,7 @@ export function Studio({
         ) : (
           <Desk
             key={app}
-            root={"/" + encodeURIComponent(app)}
+            root={`/${encodeURIComponent(app)}`}
             admin={admin}
             administration={administration}
           />
@@ -169,7 +169,7 @@ function Desk({
   admin,
   administration,
 }: {
-  root: string;
+  root: `/${string}`;
   admin: boolean;
   administration: boolean;
 }) {
@@ -378,7 +378,7 @@ function Desk({
                         void run(async () => {
                           setInsights(
                             await api<NonNullable<typeof insights>>(
-                              root + "/insights",
+                              `${root}/insights`,
                             ),
                           );
                         })
@@ -393,7 +393,7 @@ function Desk({
                         disabled={busy}
                         onClick={() =>
                           void run(async () => {
-                            const cloned = await api<Draft>(root + "/drafts", {
+                            const cloned = await api<Draft>(`${root}/drafts`, {
                               revision: 0,
                               body: {
                                 title: (choice.title + "（副本）").slice(0, 80),
@@ -415,36 +415,38 @@ function Desk({
                     )}
                   </div>
                 </div>
-                {insights && (() => {
-                  const stat = insights.skills[choice.id];
-                  return (
-                    <div
-                      role="status"
-                      className="bg-muted/40 flex flex-wrap gap-4 rounded-lg px-3 py-2 text-xs"
-                    >
-                      <span>
-                        本技能近 {insights.days} 天执行：
-                        <strong>{stat?.runs ?? 0}</strong> 次
-                      </span>
-                      <span>
-                        覆盖用户：<strong>{stat?.unique_users ?? 0}</strong> 人
-                      </span>
-                      <span>
-                        报告导出：<strong>{stat?.downloads ?? 0}</strong> 次
-                      </span>
-                      <span>
-                        最近运行：
-                        {stat?.last_run_at
-                          ? new Date(stat.last_run_at).toLocaleString("zh-CN")
-                          : "暂无记录"}
-                      </span>
-                      <span className="text-muted-foreground ml-auto">
-                        应用总计：{insights.total_runs} 次执行 ·{" "}
-                        {insights.active_users} 人活跃
-                      </span>
-                    </div>
-                  );
-                })()}
+                {insights &&
+                  (() => {
+                    const stat = insights.skills[choice.id];
+                    return (
+                      <div
+                        role="status"
+                        className="bg-muted/40 flex flex-wrap gap-4 rounded-lg px-3 py-2 text-xs"
+                      >
+                        <span>
+                          本技能近 {insights.days} 天执行：
+                          <strong>{stat?.runs ?? 0}</strong> 次
+                        </span>
+                        <span>
+                          覆盖用户：<strong>{stat?.unique_users ?? 0}</strong>{" "}
+                          人
+                        </span>
+                        <span>
+                          报告导出：<strong>{stat?.downloads ?? 0}</strong> 次
+                        </span>
+                        <span>
+                          最近运行：
+                          {stat?.last_run_at
+                            ? new Date(stat.last_run_at).toLocaleString("zh-CN")
+                            : "暂无记录"}
+                        </span>
+                        <span className="text-muted-foreground ml-auto">
+                          应用总计：{insights.total_runs} 次执行 ·{" "}
+                          {insights.active_users} 人活跃
+                        </span>
+                      </div>
+                    );
+                  })()}
                 <TrialPanel
                   key={choice.agent_id + choice.id + choice.revision}
                   context={context}

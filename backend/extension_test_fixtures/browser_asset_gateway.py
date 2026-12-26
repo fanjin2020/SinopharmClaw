@@ -6,9 +6,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import uvicorn
+from fastapi import FastAPI
 from sinopharm_extension_api import BrowserAssets, PluginContribution
 from sinopharm_extension_api.auth import EXTENSION_PRINCIPAL_RESOLVER_KEY, ExtensionPrincipal
-from fastapi import FastAPI
 
 from app.gateway.routers.plugins import router
 from sinopharm.extensions.registry import ExtensionRegistry

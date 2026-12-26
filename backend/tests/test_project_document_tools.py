@@ -35,7 +35,7 @@ async def env(tmp_path, monkeypatch):
     from sinopharm.persistence.engine import close_engine, get_session_factory, init_engine
     from sinopharm.persistence.projects import ProjectDocumentRepository, ProjectRepository
 
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     monkeypatch.setattr(paths_mod, "_paths", None)
     await init_engine("sqlite", url=f"sqlite+aiosqlite:///{tmp_path / 'test.db'}", sqlite_dir=str(tmp_path))
     sf = get_session_factory()

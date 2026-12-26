@@ -245,7 +245,7 @@ Verify actual retrieved evidence from an existing indexed LightRAG workspace
 with the read-only opt-in check from `backend/`:
 
 ```bash
-DEER_FLOW_RUN_LIVE_TESTS=1 \
+SINOPHARM_RUN_LIVE_TESTS=1 \
 LIGHTRAG_BASE_URL=http://localhost:9621 \
 LIGHTRAG_EVIDENCE_QUERY='a question matching an indexed document' \
 uv run pytest tests/test_knowledge_contract_live.py -m live -q

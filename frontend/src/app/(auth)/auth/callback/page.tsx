@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { gatewayRawFetch } from "@/core/api/gateway-request";
 import { resolveAuthNextPath } from "@/core/auth/next-path";
 
 export default function AuthCallbackPage() {
@@ -20,7 +21,9 @@ export default function AuthCallbackPage() {
     const next = resolveAuthNextPath(searchParams.get("next"));
 
     try {
-      const res = await fetch("/api/v1/auth/me", { credentials: "include" });
+      const res = await gatewayRawFetch("", "/api/v1/auth/me", {
+        credentials: "include",
+      });
 
       if (res.ok) {
         setStatus("success");

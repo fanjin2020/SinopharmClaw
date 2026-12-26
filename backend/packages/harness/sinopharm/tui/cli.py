@@ -184,8 +184,8 @@ def plan_launch(
         )
 
     forced_tui = bool(args.tui)
-    transparent = bool(args.tui_transparent) or _truthy(env.get("DEER_FLOW_TUI_TRANSPARENT"))
-    if forced_tui or _truthy(env.get("DEER_FLOW_TUI")) or (stdin_isatty and stdout_isatty):
+    transparent = bool(args.tui_transparent) or _truthy(env.get("SINOPHARM_TUI_TRANSPARENT"))
+    if forced_tui or _truthy(env.get("SINOPHARM_TUI")) or (stdin_isatty and stdout_isatty):
         return LaunchPlan(
             mode="tui",
             message=positional,

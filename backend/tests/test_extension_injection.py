@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
+from langchain.agents import create_agent
+from langchain.agents.middleware import AgentMiddleware
+from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
+from langchain_core.messages import AIMessage
 from sinopharm_extension_api import (
     AgentBuildContext,
     AgentScope,
     MiddlewarePlacement,
     Placement,
 )
-from langchain.agents import create_agent
-from langchain.agents.middleware import AgentMiddleware
-from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
-from langchain_core.messages import AIMessage
 
 from sinopharm.extensions.anchors import PlacementAnchor, inner_of, innermost, outer_of, outermost
 from sinopharm.extensions.injection import inject_middlewares

@@ -1,5 +1,4 @@
-import { fetch as apiFetch } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayFetch } from "@/core/api/gateway-request";
 
 export interface RuntimePreferences {
   run_max_steps: number | null;
@@ -27,7 +26,7 @@ function preferencesRequest(
   userId: string,
   settings?: Partial<RuntimePreferences>,
 ) {
-  return apiFetch(`${getBackendBaseURL()}/api/v1/auth/preferences/runtime`, {
+  return gatewayFetch("/api/v1/auth/preferences/runtime", {
     method: settings ? "PATCH" : "GET",
     headers: {
       "Content-Type": "application/json",

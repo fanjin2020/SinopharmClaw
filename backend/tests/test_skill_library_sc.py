@@ -6,7 +6,7 @@ import pytest
 def storage_for(tmp_path, monkeypatch, owner):
     from sinopharm.skills.storage.user_scoped_skill_storage import UserScopedSkillStorage
 
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "state"))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path / "state"))
     monkeypatch.setattr("sinopharm.config.paths._paths", None)
     return UserScopedSkillStorage(owner, host_path=str(tmp_path / "public-skills"))
 
@@ -78,7 +78,7 @@ def test_library_api_owner_only_and_recovery(tmp_path, monkeypatch):
 
     user = User(id=uuid4(), email="owner@example.com", system_role="admin", password_hash="x")
     storage = storage_for(tmp_path, monkeypatch, str(user.id))
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(tmp_path / "extensions_config.json"))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(tmp_path / "extensions_config.json"))
     (tmp_path / "extensions_config.json").write_text("{}")
     public = storage.get_skills_root_path() / "public" / "report"
     public.mkdir(parents=True)

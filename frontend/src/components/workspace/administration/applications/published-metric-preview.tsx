@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { SourcePath } from "@/core/api/business-routes";
 import { directoryApi } from "@/core/organization/directory";
 
 interface Options {
@@ -11,14 +12,14 @@ interface Options {
   companies: { name: string; code: string }[];
 }
 
-export function PublishedMetricPreview({ path }: { path: string }) {
+export function PublishedMetricPreview({ path }: { path: SourcePath }) {
   const [options, setOptions] = useState<Options>();
   const [result, setResult] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState("普通");
   const cumulative = ["财年累计", "QTD", "LTM"].includes(mode);
-  const url = path + "/metric-preview";
+  const url = `${path}/metric-preview` as const;
 
   async function run(form?: HTMLFormElement) {
     setBusy(true);

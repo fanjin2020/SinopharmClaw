@@ -234,6 +234,21 @@ async def test_wait_request_carries_an_idempotency_key_stable_across_redeliverie
     uuid.UUID(_human_message(first)["id"])
 
 
+async def test_durable_github_replay_uses_the_original_admission_key():
+    first = _manager()
+    first._client = first_client = _client()
+    await first.admit_webhook(_github())
+
+    restarted = _manager()
+    restarted._client = second_client = _client()
+    await restarted.admit_webhook(_github())
+
+    before = first_client.runs.create.call_args
+    after = second_client.runs.create.call_args
+    assert _request_headers(before)["Idempotency-Key"] == _request_headers(after)["Idempotency-Key"]
+    assert _human_message(before) == _human_message(after)
+
+
 async def test_distinct_messages_get_distinct_keys_and_message_ids():
     manager = _manager()
     manager._client = client = _client()

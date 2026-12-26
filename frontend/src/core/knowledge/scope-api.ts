@@ -1,6 +1,6 @@
 import { throwGatewayApiError } from "@/core/api/errors";
-import { fetch } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayFetchRelative } from "@/core/api/gateway-relative";
+import { gatewayFetch } from "@/core/api/gateway-request";
 
 export type RetrievalCatalogItem = {
   id: string;
@@ -32,8 +32,11 @@ export async function fetchKnowledgeProviderCapabilities(
   agentName: string,
 ): Promise<KnowledgeProviderCapabilities> {
   const query = new URLSearchParams({ agent_name: agentName });
-  const response = await fetch(
-    `${getBackendBaseURL()}/api/knowledge/capabilities?${query}`,
+  const response = await gatewayFetch(
+    "/api/knowledge/capabilities",
+    undefined,
+    undefined,
+    `?${query}`,
   );
   if (!response.ok)
     await throwGatewayApiError(
@@ -44,7 +47,7 @@ export async function fetchKnowledgeProviderCapabilities(
 }
 
 function catalogUrl(path: string): string {
-  return `${getBackendBaseURL()}/api/knowledge/retrieval-catalog${path}`;
+  return `/api/knowledge/retrieval-catalog${path}`;
 }
 
 async function readCatalogPage(
@@ -67,7 +70,7 @@ export async function listRetrievalCatalogDatasets(options: {
     page_size: String(options.pageSize ?? 100),
   });
   if (options.search?.trim()) query.set("search", options.search.trim());
-  const response = await fetch(catalogUrl(`/datasets?${query}`));
+  const response = await gatewayFetchRelative(catalogUrl(`/datasets?${query}`));
   return readCatalogPage(response, "Failed to load the retrieval catalog.");
 }
 
@@ -84,7 +87,7 @@ export async function listRetrievalCatalogDocuments(options: {
     page_size: String(options.pageSize ?? 100),
   });
   if (options.search?.trim()) query.set("search", options.search.trim());
-  const response = await fetch(
+  const response = await gatewayFetchRelative(
     catalogUrl(
       `/datasets/${encodeURIComponent(options.datasetId)}/documents?${query}`,
     ),

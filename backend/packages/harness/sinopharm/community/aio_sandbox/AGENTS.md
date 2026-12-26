@@ -28,7 +28,7 @@ that fence and ambiguous shell or bash creation tombstones; a pending creation
 is a transient in-flight request and does not fence reuse. Once all holders
 and command cleanup have drained, release treats any remaining pending create
 as abandoned and recycles conservatively. Release persists a
-generation-bound record in `{DEER_FLOW_HOME}/sandbox-quarantine` before stopping;
+generation-bound record in `{SINOPHARM_HOME}/sandbox-quarantine` before stopping;
 failed stops, lease expiry and Gateway restarts never clear it. Docker discovery
 restores the container ID; provisioner responses restore the Pod UID. Unknown
 generations fail closed against existing records. New generations can reuse the

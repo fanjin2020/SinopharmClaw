@@ -26,18 +26,16 @@ import threading
 import time
 import weakref
 from collections.abc import Callable, Coroutine, Mapping
-from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from contextlib import asynccontextmanager
 from contextvars import Context
 from dataclasses import dataclass, field
 from datetime import datetime
 from functools import lru_cache
-from typing import Any, Final, Literal, cast
+from typing import Any, Literal, cast
 
-from sinopharm_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
-from langchain_core.messages import AIMessage, AIMessageChunk
-from langgraph.checkpoint.base import empty_checkpoint
 from langgraph.errors import GraphRecursionError
 from langgraph.types import Command, Overwrite
+from sinopharm_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
 
 from sinopharm.agents.goal_state import GoalEvaluation, GoalState
 from sinopharm.agents.interaction_policy import RunInteractionPolicy, resolve_run_interaction_policy
@@ -49,7 +47,6 @@ from sinopharm.constants import CONVERSATION_READER_CONTEXT_KEY, HR_DATABASE_REA
 from sinopharm.knowledge_scope import KNOWLEDGE_SCOPE_RUNTIME_KEY, execution_scope
 from sinopharm.mcp_scope import (
     THREAD_INCARNATION_CONTEXT_KEY,
-    THREAD_INCARNATION_METADATA_GUARD_KEY,
 )
 from sinopharm.runtime.checkpoint_mode import (
     aensure_checkpoint_mode_compatible,
@@ -57,61 +54,108 @@ from sinopharm.runtime.checkpoint_mode import (
 )
 from sinopharm.runtime.checkpoint_state import (
     CheckpointStateAccessor,
-    build_state_mutation_graph,
-    graph_reducer_channels,
-    graph_state_schema,
-    graph_writable_channels,
 )
 from sinopharm.runtime.context_keys import (
     CHECKPOINT_AGENT_NAME_METADATA_KEY,
     CURRENT_RUN_PRE_EXISTING_MESSAGE_IDS_KEY,
     DEFAULT_AGENT_NAME_METADATA_VALUE,
     PROJECT_CONTEXT_KEY,
-    checkpoint_agent_binding_metadata,
 )
-from sinopharm.runtime.events.message_identity import attach_message_seq, message_identity
 from sinopharm.runtime.goal import (
-    DEFAULT_MAX_GOAL_CONTINUATIONS,
-    DEFAULT_MAX_NO_PROGRESS_CONTINUATIONS,
     GoalEvaluationFormatError,
     GoalWriteConflict,
     _call_checkpointer_method,
-    _is_visible_message,
-    _message_type,
-    attach_goal_evaluation,
-    build_goal_outcome,
     build_goal_state,
     compute_no_progress_count,
     create_goal_evaluator_model,
     evaluate_goal_completion,
-    goal_thread_lock,
-    latest_visible_assistant_message_id,
     latest_visible_assistant_signature,
     make_goal_continuation_message,
     read_thread_goal,
     should_continue_goal,
     visible_conversation_signature,
-    write_thread_goal,
 )
 from sinopharm.runtime.goal_progress import observe_goal_operations
-from sinopharm.runtime.keyed_lock import AsyncKeyedLockTable
 from sinopharm.runtime.runs.stream_cleanup import close_agent_stream
 from sinopharm.runtime.serialization import serialize
 from sinopharm.runtime.stream_bridge import StreamBridge
 from sinopharm.runtime.stream_modes import normalize_stream_modes, to_langgraph_stream_modes
-from sinopharm.runtime.user_context import get_current_user, get_effective_user_id, resolve_runtime_user_id
-from sinopharm.sandbox.lease import SANDBOX_SERVER_OWNED_CONTEXT_KEYS, register_sandbox_prewarm_cleanup
+from sinopharm.runtime.user_context import get_effective_user_id, resolve_runtime_user_id
+from sinopharm.sandbox.lease import register_sandbox_prewarm_cleanup
 from sinopharm.scheduler.runtime import SCHEDULER_CAPABILITY_CONTEXT_KEY, SchedulerRunCapability
 from sinopharm.trace_context import SINOPHARM_TRACE_METADATA_KEY, ensure_trace_id
 from sinopharm.tracing import inject_langfuse_metadata
 from sinopharm.utils.assembly_io import run_assembly
-from sinopharm.utils.messages import message_to_text
 from sinopharm.workspace_changes import capture_workspace_snapshot, get_changed_output_paths, record_workspace_changes
 from sinopharm.workspace_changes.types import WorkspaceSnapshot
 
-from .manager import ConflictError, RunManager, RunRecord, RunStartOutcome
+from .delivery_result import _DELIVERY_INCOMPLETE_ERROR as _DELIVERY_INCOMPLETE_ERROR
+from .delivery_result import _RECURSION_CAPPED_LISTED_OUTPUTS as _RECURSION_CAPPED_LISTED_OUTPUTS
+from .delivery_result import _delivery_content_with_outputs as _delivery_content_with_outputs
+from .delivery_result import _delivery_error as _delivery_error
+from .delivery_result import _empty_delivery_content as _empty_delivery_content
+from .delivery_result import _presented_path_covers_output as _presented_path_covers_output
+from .delivery_result import _recursion_capped_message as _recursion_capped_message
+from .manager import RunManager, RunRecord, RunStartOutcome
 from .naming import resolve_root_run_name
-from .schemas import RunStatus, ThreadOperationKind
+from .run_checkpoint import (
+    _DELIVERY_RECEIPT_RETRY_DELAYS_SECONDS,
+    _EXTENSION_TASK_NOTIFY_TIMEOUT_SECONDS,
+    _capture_rollback_point,
+    _checkpoint_id,
+    _checkpoint_thread_lock,
+    _ensure_finalizing_before_edit_failure,
+    _ensure_interrupted_title,
+    _is_edit_replay_run,
+    _is_resume_command_input,
+    _linearize_delta_checkpoint_resume,
+    _persist_run_duration,
+    _publish_restored_checkpoint_values,
+    _rollback_to_pre_run_checkpoint,
+)
+from .run_checkpoint import RUN_MESSAGE_IDS_METADATA_KEY as RUN_MESSAGE_IDS_METADATA_KEY
+from .run_checkpoint import CheckpointResumeRejected as CheckpointResumeRejected
+from .run_checkpoint import RollbackPoint as RollbackPoint
+from .run_checkpoint import _bump_channel_version as _bump_channel_version
+from .run_checkpoint import _checkpoint_identity as _checkpoint_identity
+from .run_checkpoint import _new_checkpoint_marker as _new_checkpoint_marker
+from .run_checkpoint import persist_run_durations as persist_run_durations
+from .run_checkpoint import persist_run_history_metadata as persist_run_history_metadata
+from .run_checkpoint import valid_duration_entry as valid_duration_entry
+from .run_checkpoint import valid_run_message_id_entry as valid_run_message_id_entry
+from .run_goal import (
+    _clear_completed_goal,
+    _clear_scheduled_goal,
+    _clear_stale_scheduled_goal,
+    _ends_on_human_input_request,
+    _goal_instance_matches,
+    _GoalCompletionCandidate,
+    _has_durable_goal_turn_receipt,
+    _install_scheduled_goal,
+    _materialized_checkpoint_messages,
+    _persist_goal_evaluation,
+    _reread_goal_and_checkpoint,
+    _scheduled_goal_objective,
+    _stand_down_reason,
+)
+from .run_goal import clear_recovered_scheduled_goal as clear_recovered_scheduled_goal
+from .run_stream import (
+    _SERVER_OWNED_RUNTIME_CONTEXT_KEYS,
+    _build_seq_stamper,
+    _collect_pre_existing_message_ids,
+    _extract_llm_error_fallback_message,
+    _LargeFileToolChunkBatcher,
+    _lg_mode_to_sse_event,
+    _MessageSeqStamper,
+    _PartialAssistantResponseAccumulator,
+    _publish_stream_item,
+    _SubagentEventBuffer,
+    _unpack_stream_item,
+)
+from .run_stream import _compose_sse_event as _compose_sse_event
+from .run_stream import _message_id as _message_id
+from .run_stream import _try_extract_from_message as _try_extract_from_message
+from .schemas import RunStatus
 from .store.base import canonical_run_created_at
 
 logger = logging.getLogger(__name__)
@@ -144,8 +188,6 @@ def _log_cancelled_stream_close_failure(
         exc_info=(type(close_failure), close_failure, close_failure.__traceback__),
     )
 
-
-_checkpoint_locks = AsyncKeyedLockTable[str]()
 
 # 完成 LangGraph 运行后，可以将回调背景和
 # AsyncPregelLoop 实例留在无法到达的参考周期中。 这些
@@ -283,15 +325,6 @@ def _release_run_scoped_references(
             runtime_context.pop(key, None)
 
 
-def _checkpoint_thread_lock(thread_id: str) -> AbstractAsyncContextManager[None]:
-    """Serialize checkpoint mutations for one thread without blocking goal commands."""
-    return _checkpoint_locks.hold(thread_id)
-
-
-_DELIVERY_RECEIPT_RETRY_DELAYS_SECONDS = (0.1, 0.5)
-_EXTENSION_TASK_NOTIFY_TIMEOUT_SECONDS = 3.0
-
-
 def _project_background_tasks(task_rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Build the bounded model-state projection without trusting display names."""
     return [
@@ -353,10 +386,8 @@ async def _persist_delivery_receipt(
     return False  # pragma: no cover - loop always returns
 
 
-_DELIVERY_INCOMPLETE_ERROR = "Artifact delivery incomplete: no produced output artifact was presented"
 _DELIVERY_RECEIPT_FAILED_ERROR = "Artifact delivery verification failed: terminal delivery receipt could not be persisted"
 _RECURSION_CAPPED_STOP_REASON = "recursion_capped"
-_RECURSION_CAPPED_LISTED_OUTPUTS = 5
 
 
 class RunTimeLimitReached(TimeoutError):
@@ -375,77 +406,6 @@ async def _run_time_budget(seconds: int | None):
         if seconds is not None and deadline.expired():
             raise RunTimeLimitReached(seconds) from exc
         raise
-
-
-def _recursion_capped_message(recursion_limit: object, delivery_content: dict[str, Any] | None, *, locale: str | None = None) -> str:
-    """Say a run hit its step budget, listing outputs it created but never presented.
-
-    LangGraph's own text points at a config key and a troubleshooting URL; users
-    see it as an unexplained failure and assume the files they waited for are lost.
-    """
-    has_limit = isinstance(recursion_limit, int) and not isinstance(recursion_limit, bool)
-    content = delivery_content or {}
-    presented = set(content.get("matched_paths") or [])
-    unpresented = [path for path in content.get("produced_paths") or [] if path not in presented]
-    if locale == "zh-CN":
-        limit = f"（{recursion_limit} 步）" if has_limit else ""
-        message = f"已达到最大执行步数{limit}，本轮提前结束。"
-        if unpresented:
-            listed = "、".join(unpresented[:_RECURSION_CAPPED_LISTED_OUTPUTS])
-            message += f"已生成但尚未展示的文件：{listed}。"
-        return f"{message}可在「设置 → 运行限制」调整后继续。"
-    limit = f" (recursion_limit={recursion_limit})" if has_limit else ""
-    message = f"The run stopped at its step limit{limit} before finishing."
-    if unpresented:
-        listed = ", ".join(unpresented[:_RECURSION_CAPPED_LISTED_OUTPUTS])
-        more = len(unpresented) - _RECURSION_CAPPED_LISTED_OUTPUTS
-        message += f" Created but not presented: {listed}{f' and {more} more' if more > 0 else ''}."
-    return f"{message} Send a message to continue."
-
-
-def _empty_delivery_content() -> dict[str, Any]:
-    return {"presented": 0, "paths": [], "by_tool": {}}
-
-
-def _presented_path_covers_output(presented_path: str, produced_path: str) -> bool:
-    presented_path = presented_path.rstrip("/")
-    return bool(presented_path) and (produced_path == presented_path or produced_path.startswith(f"{presented_path}/"))
-
-
-def _delivery_content_with_outputs(
-    content: dict[str, Any],
-    produced_paths: list[str],
-    *,
-    pre_run_snapshot: WorkspaceSnapshot | None = None,
-) -> dict[str, Any]:
-    """Attach a delivery verdict or explain why a truncated scan skipped it."""
-    if not produced_paths:
-        if pre_run_snapshot is not None and pre_run_snapshot.truncated:
-            return {**content, "verification_skipped": "truncated_pre_run_snapshot"}
-        return content
-
-    presented_paths = content.get("by_tool", {}).get("present_files", [])
-    matched_paths = [produced_path for produced_path in produced_paths if any(_presented_path_covers_output(presented_path, produced_path) for presented_path in presented_paths)]
-    satisfied = bool(matched_paths)
-    return {
-        **content,
-        "verification": {
-            "source": "outputs_changed",
-            "requirement": "present_files_matches_produced_output",
-        },
-        "produced_paths": produced_paths,
-        "presented_paths": presented_paths,
-        "matched_paths": matched_paths,
-        "stage": "presented" if satisfied else ("mismatched" if presented_paths else "not_started"),
-        "satisfied": satisfied,
-    }
-
-
-def _delivery_error(content: dict[str, Any]) -> str | None:
-    """Return the terminal error when no changed output was presented."""
-    if not content.get("produced_paths") or content.get("satisfied") is True:
-        return None
-    return _DELIVERY_INCOMPLETE_ERROR
 
 
 def _workspace_excluded_dir_names(app_config: AppConfig | None) -> frozenset[str]:
@@ -482,183 +442,6 @@ async def _produced_output_paths(
     except Exception:
         logger.warning("Could not detect produced output artifacts for run thread %s", thread_id, exc_info=True)
         return []
-
-
-# 保持此流政策与中件写授权集相分离。
-_LARGE_FILE_TOOL_NAMES = frozenset({"str_replace", "write_file"})
-_LARGE_FILE_TOOL_BATCH_SIZE = 32
-
-
-@dataclass
-class _PartialAssistantResponseAccumulator:
-    """Collect root assistant text that was successfully streamed to clients."""
-
-    text_by_id: dict[str, str] = field(default_factory=dict)
-
-    def observe(self, chunk: Any) -> None:
-        if not isinstance(chunk, tuple) or len(chunk) != 2:
-            return
-        message, _metadata = chunk
-        if not isinstance(message, (AIMessage, AIMessageChunk)):
-            return
-        additional_kwargs = getattr(message, "additional_kwargs", None)
-        if isinstance(additional_kwargs, Mapping) and additional_kwargs.get("hide_from_ui") is True:
-            return
-        message_id = getattr(message, "id", None)
-        if not isinstance(message_id, str) or not message_id:
-            return
-        text = message_to_text(message, text_attribute_fallback=True)
-        if not text:
-            return
-        self.text_by_id[message_id] = self.text_by_id.get(message_id, "") + text
-
-    def messages(self) -> list[AIMessage]:
-        return [AIMessage(id=message_id, content=text) for message_id, text in self.text_by_id.items() if text.strip()]
-
-
-@dataclass
-class _LargeFileToolChunkBatcher:
-    """Batch file-body argument deltas to avoid quadratic browser parsing.
-
-    Normal assistant text and non-file tool calls remain token-streamed. Large
-    file arguments still update progressively, but in bounded batches instead
-    of forcing the browser to reparse the growing JSON on every model token.
-    """
-
-    batch_size: int = _LARGE_FILE_TOOL_BATCH_SIZE
-    tool_names: dict[tuple[str, str, str], str] = field(default_factory=dict)
-    pending_identity: tuple[str, str, str] | None = None
-    pending_message: Any | None = None
-    pending_metadata: dict[str, Any] = field(default_factory=dict)
-    pending_count: int = 0
-
-    def push(self, chunk: Any) -> list[Any]:
-        if not isinstance(chunk, tuple) or len(chunk) != 2:
-            return [*self.flush(), chunk]
-
-        message, metadata = chunk
-        message_id = getattr(message, "id", None)
-        tool_call_chunks = getattr(message, "tool_call_chunks", None)
-        if not isinstance(message_id, str) or not message_id or not isinstance(tool_call_chunks, list) or len(tool_call_chunks) != 1:
-            return [*self.flush(), chunk]
-
-        tool_chunk = tool_call_chunks[0]
-        if not isinstance(tool_chunk, dict):
-            return [*self.flush(), chunk]
-        index = tool_chunk.get("index")
-        tool_call_id = tool_chunk.get("id")
-        if isinstance(index, int):
-            discriminator = f"index:{index}"
-        elif isinstance(tool_call_id, str) and tool_call_id:
-            discriminator = f"id:{tool_call_id}"
-        else:
-            discriminator = "single"
-        raw_namespace = None
-        if isinstance(metadata, dict):
-            raw_namespace = metadata.get("langgraph_checkpoint_ns") or metadata.get("checkpoint_ns")
-        namespace = raw_namespace if isinstance(raw_namespace, str) else ""
-        identity = (namespace, message_id, discriminator)
-        name_fragment = tool_chunk.get("name")
-        tool_name = self.tool_names.get(identity, "")
-        if tool_name not in _LARGE_FILE_TOOL_NAMES and isinstance(name_fragment, str) and name_fragment:
-            tool_name += name_fragment
-            if any(candidate.startswith(tool_name) for candidate in _LARGE_FILE_TOOL_NAMES):
-                self.tool_names[identity] = tool_name
-            else:
-                self.tool_names.pop(identity, None)
-        # 接击只从累积名称匹配后开始。 分出或不
-        # 完整的名称片段会被每圆块切入到此为止。
-        if tool_name not in _LARGE_FILE_TOOL_NAMES:
-            return [*self.flush(), chunk]
-
-        model_copy = getattr(message, "model_copy", None)
-        if not callable(model_copy):
-            return [*self.flush(), chunk]
-        additional_kwargs = getattr(message, "additional_kwargs", None)
-        sanitized_additional_kwargs = additional_kwargs
-        if isinstance(additional_kwargs, dict) and ("function_call" in additional_kwargs or "tool_calls" in additional_kwargs):
-            sanitized_additional_kwargs = {key: value for key, value in additional_kwargs.items() if key not in {"function_call", "tool_calls"}}
-        has_non_tool_payload = bool(getattr(message, "content", None) or sanitized_additional_kwargs or getattr(message, "usage_metadata", None) or getattr(message, "response_metadata", None))
-        outputs: list[Any] = []
-        if self.pending_identity is not None and self.pending_identity != identity:
-            outputs.extend(self.flush())
-        if has_non_tool_payload:
-            visible_message = model_copy(
-                update={
-                    "additional_kwargs": sanitized_additional_kwargs,
-                    "invalid_tool_calls": [],
-                    "tool_call_chunks": [],
-                    "tool_calls": [],
-                }
-            )
-            outputs.append((visible_message, metadata))
-
-        tool_only_message = model_copy(
-            update={
-                "additional_kwargs": {},
-                "content": "",
-                "invalid_tool_calls": [],
-                "response_metadata": {},
-                "tool_calls": [],
-                "usage_metadata": None,
-            }
-        )
-        self.pending_identity = identity
-        self.pending_message = tool_only_message if self.pending_message is None else self.pending_message + tool_only_message
-        if isinstance(metadata, dict):
-            self.pending_metadata.update(metadata)
-        self.pending_count += 1
-        if self.pending_count >= self.batch_size:
-            outputs.extend(self.flush())
-        return outputs
-
-    def flush(self) -> list[Any]:
-        if self.pending_message is None:
-            return []
-        chunk = (self.pending_message, self.pending_metadata)
-        self.pending_identity = None
-        self.pending_message = None
-        self.pending_metadata = {}
-        self.pending_count = 0
-        return [chunk]
-
-    def finish(self) -> list[Any]:
-        """Flush and release identities at a values or end-of-stream boundary.
-
-        A regular batch-size or interleaved-mode flush must retain identities
-        because continuation chunks commonly omit the tool name.
-        """
-        chunks = self.flush()
-        self.tool_names.clear()
-        return chunks
-
-
-# 运行时的密钥是工作进程直接拥有的。 调用者 ``config['context']`` 中一个同名密钥被丢弃而不是合并:网关条 ``__`` -prefixed密钥是
-# build_run_config,但嵌入式的调用者没有这种过滤器， ``deerflow_trace_id`` 也没有它要抓住的前缀。
-_SERVER_OWNED_RUNTIME_CONTEXT_KEYS: Final[frozenset[str]] = (
-    frozenset(
-        {
-            CURRENT_RUN_PRE_EXISTING_MESSAGE_IDS_KEY,
-            SINOPHARM_TRACE_METADATA_KEY,
-            CONVERSATION_READER_CONTEXT_KEY,
-            HR_DATABASE_READER_KEY,
-            BROWSER_RUN_PREFERENCES_KEY,
-            SCHEDULER_CAPABILITY_CONTEXT_KEY,
-            AGENT_RUNS_CONTEXT_KEY,
-            THREAD_INCARNATION_CONTEXT_KEY,
-            THREAD_INCARNATION_METADATA_GUARD_KEY,
-            "is_subagent",
-            "agent_id",
-            "__run_loop_detection_recorder",
-            "__run_tool_promotion_recorder",
-            "__run_tool_progress_recorder",
-            # 网关号机在受理时将跑道的项目快照钉在这个键下(Spec §7.1);在 ``config['context']`` 中，一个呼叫器提供值绝对不能被合并(§12).
-            PROJECT_CONTEXT_KEY,
-            KNOWLEDGE_SCOPE_RUNTIME_KEY,
-        }
-    )
-    | SANDBOX_SERVER_OWNED_CONTEXT_KEYS
-)
 
 
 def _build_runtime_context(
@@ -844,94 +627,6 @@ def _assembled_model_name(agent_result: Any) -> str | None:
     if isinstance(agent_result, LeadAgentAssembly):
         return agent_result.effective_model
     return None
-
-
-class _SubagentEventBuffer:
-    """Buffer subagent ``task_*`` step events and flush them in one locked batch (#3779).
-
-    The live SSE bridge already forwards these events for real-time display; this
-    additionally writes them so the subtask card's step history survives a reload.
-
-    ``RunEventStore.put`` is documented as a low-frequency path — on Postgres each
-    call opens its own transaction and takes a per-thread advisory lock. A deep
-    subagent (``general-purpose`` runs up to ``max_turns=150``) emits hundreds of
-    ``task_running`` steps on the hot stream loop, so persisting each with
-    ``put()`` would serialize against the run's own message-batch writer. This
-    accumulates recognized subagent events and writes them with ``put_batch``,
-    which acquires the lock once per batch, honoring the store's contract.
-
-    Best-effort: a missing store (run_events not configured) or an unrecognized
-    chunk is a no-op, flush failures are logged but never propagate into the
-    stream loop, and terminal ``subagent.end`` events flush eagerly so a completed
-    subagent's step history is durable promptly rather than only at run end.
-    """
-
-    #:Flush)一旦这多起事件被缓冲，被捆绑记忆并
-    # 重载后后缀:一出一出深子智能体而无需支付每步锁。
-    FLUSH_THRESHOLD = 25
-
-    def __init__(self, event_store: Any | None, thread_id: str, run_id: str) -> None:
-        self._event_store = event_store
-        self._thread_id = thread_id
-        self._run_id = run_id
-        self._pending: list[dict[str, Any]] = []
-
-    async def add(self, chunk: Any) -> None:
-        """Buffer one custom stream chunk; flush on a terminal event or threshold."""
-        if self._event_store is None:
-            return
-        # 懒惰导入:在模块负载时导入 sinopharm.subagents
-        # 会触发其包件-init_(executor-智能体- task_tool
-        # ),从 sinopharm.subagents 和网关启动时会
-        # 返回并陷入僵局。推迟到调用时间(在所有模块被装入之后)会打破该周期。
-        from sinopharm.subagents.step_events import subagent_run_event
-
-        record = subagent_run_event(chunk)
-        if record is None:
-            return
-        self._pending.append({"thread_id": self._thread_id, "run_id": self._run_id, **record})
-        if record["event_type"] == "subagent.end" or len(self._pending) >= self.FLUSH_THRESHOLD:
-            await self.flush()
-
-    async def flush(self) -> None:
-        """Persist buffered events in one ``put_batch`` call; swallow store errors."""
-        if self._event_store is None or not self._pending:
-            return
-        batch = self._pending
-        self._pending = []
-        write_task = asyncio.create_task(self._event_store.put_batch(batch))
-        cancellation: asyncio.CancelledError | None = None
-        failure: Exception | None = None
-        while True:
-            try:
-                await asyncio.shield(write_task)
-                break
-            except asyncio.CancelledError as exc:
-                host_task = asyncio.current_task()
-                if host_task is None or not host_task.cancelling():
-                    # 商店任务本身被取消， 它没有确认耐用性， 因此保留批次作为后期刷新。
-                    self._pending = batch + self._pending
-                    raise
-                if cancellation is None:
-                    cancellation = exc
-                while host_task.cancelling():
-                    host_task.uncancel()
-            except Exception as exc:
-                failure = exc
-                break
-
-        if failure is not None:
-            # 重缓存已失败的批次( 之前的任何事件排队), 因
-            # 此一个瞬态存储错误不会默默地跳出子智能体步骤事件。
-            self._pending = batch + self._pending
-            logger.warning(
-                "Run %s: failed to persist %d subagent step event(s)",
-                self._run_id,
-                len(batch),
-                exc_info=(type(failure), failure, failure.__traceback__),
-            )
-        if cancellation is not None:
-            raise cancellation
 
 
 def _bind_trace_id(config: dict[str, Any], runtime_ctx: dict[str, Any]) -> str:
@@ -1438,7 +1133,7 @@ async def run_agent(
                 user_id=resolve_runtime_user_id(runtime),
                 assistant_id=record.assistant_id,
                 model_name=effective_model,
-                environment=os.environ.get("DEER_FLOW_ENV") or os.environ.get("ENVIRONMENT"),
+                environment=os.environ.get("SINOPHARM_ENV") or os.environ.get("ENVIRONMENT"),
                 deerflow_trace_id=deerflow_trace_id,
             )
 
@@ -2330,331 +2025,6 @@ _GOAL_RUN_HARD_STOP_REASONS = frozenset({"token_capped", "loop_capped"})
 _GOAL_RUN_ERROR_STOP_REASONS = frozenset({_RECURSION_CAPPED_STOP_REASON})
 
 
-@dataclass(frozen=True)
-class _GoalCompletionCandidate:
-    goal: GoalState
-    conversation_signature: str
-    evaluation: GoalEvaluation
-
-
-def _scheduled_goal_objective(record: RunRecord, scheduled_runtime: Mapping[str, Any] | None) -> str | None:
-    if scheduled_runtime is None or scheduled_runtime.get("goal_objective") is None:
-        return None
-    metadata = record.metadata or {}
-    if not record.user_id or scheduled_runtime.get("user_id") != record.user_id or scheduled_runtime.get("task_id") != metadata.get("scheduled_task_id") or scheduled_runtime.get("occurrence_id") != metadata.get("scheduled_task_run_id"):
-        raise ValueError("Scheduled goal authority does not match the admitted occurrence")
-    objective = metadata.get("scheduled_goal_objective")
-    if not isinstance(objective, str) or objective != scheduled_runtime.get("goal_objective"):
-        raise ValueError("Scheduled goal snapshot does not match the admitted objective")
-    return objective
-
-
-async def _install_scheduled_goal(*, checkpointer: Any, accessor: CheckpointStateAccessor, thread_id: str, goal: GoalState) -> None:
-    if checkpointer is None:
-        raise RuntimeError("Scheduled goals require a checkpointer")
-    async with goal_thread_lock(thread_id), _checkpoint_thread_lock(thread_id):
-        checkpoint = await _call_checkpointer_method(checkpointer, "aget_tuple", "get_tuple", {"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}})
-        if checkpoint is not None:
-            if _read_checkpoint_goal(checkpoint) is not None or any(_is_visible_message(message) for message in await _materialized_checkpoint_messages(accessor, thread_id)):
-                raise GoalWriteConflict("A scheduled goal requires a fresh conversation")
-        await write_thread_goal(checkpointer, thread_id, goal, as_node="scheduled_goal", create_if_missing=True, expected_checkpoint_id=_checkpoint_id(checkpoint))
-
-
-async def _clear_scheduled_goal(*, goal: GoalState, record: RunRecord, run_manager: RunManager, bridge: StreamBridge | None, checkpointer: Any, owned_admission: bool = False) -> None:
-    """Release only this occurrence's goal under a real run/checkpoint slot."""
-    try:
-        reservation = _checkpoint_thread_lock(record.thread_id) if owned_admission else run_manager.reserve_thread_operation(record.thread_id, kind=ThreadOperationKind.checkpoint_write, user_id=record.user_id)
-        async with goal_thread_lock(record.thread_id), reservation:
-            if owned_admission and not await run_manager.owns_active_admission(record):
-                return
-            checkpoint = await _call_checkpointer_method(checkpointer, "aget_tuple", "get_tuple", {"configurable": {"thread_id": record.thread_id, "checkpoint_ns": ""}})
-            if checkpoint is None or not _goal_instance_matches(goal, _read_checkpoint_goal(checkpoint)) or record.ownership_lost:
-                return
-            values = await write_thread_goal(checkpointer, record.thread_id, None, as_node="scheduled_goal", expected_checkpoint_id=_checkpoint_id(checkpoint))
-            if bridge is not None:
-                await bridge.publish(record.run_id, "values", serialize(values, mode="values"))
-    except (GoalWriteConflict, ConflictError):
-        return
-
-
-async def clear_recovered_scheduled_goal(record: RunRecord, *, run_manager: RunManager, checkpointer: Any) -> None:
-    """Clean an idle recovered occurrence; an admitted new run wins safely.
-
-    Verify durable owner/thread/timestamp/objective identity before acquiring
-    the existing checkpoint reservation. Busy threads defer to worker preflight.
-    No ORM writer transaction spans a checkpointer write.
-    """
-    metadata = record.metadata or {}
-    objective = metadata.get("scheduled_goal_objective")
-    if checkpointer is None or not record.user_id or not isinstance(objective, str):
-        return
-    try:
-        timestamp = canonical_run_created_at(record.created_at)
-        expected = build_goal_state(objective, now=timestamp)
-        source = await run_manager.scheduled_goal_source(record.thread_id, user_id=record.user_id, created_at=timestamp, objective=expected["objective"])
-        if source is None or source.run_id != record.run_id:
-            return
-        await _clear_scheduled_goal(goal=expected, record=record, run_manager=run_manager, bridge=None, checkpointer=checkpointer)
-    except Exception:
-        logger.warning("Unable to remove recovered scheduled goal for run %s; preserving it for guarded worker preflight", record.run_id, exc_info=True)
-
-
-async def _clear_stale_scheduled_goal(*, record: RunRecord, run_manager: RunManager, bridge: StreamBridge, checkpointer: Any) -> None:
-    """Before a new turn, remove a provably terminal predecessor's goal only."""
-    if checkpointer is None or not record.user_id:
-        return
-    async with goal_thread_lock(record.thread_id), _checkpoint_thread_lock(record.thread_id):
-        checkpoint = await _call_checkpointer_method(checkpointer, "aget_tuple", "get_tuple", {"configurable": {"thread_id": record.thread_id, "checkpoint_ns": ""}})
-        current = _read_checkpoint_goal(checkpoint) if checkpoint is not None else None
-        if current is None:
-            return
-        try:
-            created_at = canonical_run_created_at(current.get("created_at", ""))
-        except (TypeError, ValueError):
-            return
-        if current.get("created_at") != created_at:
-            # 只有这种犬科代表由预定安装器发
-            # 射。等效的用户时间戳不是出处。
-            return
-        try:
-            source = await run_manager.scheduled_goal_source(record.thread_id, user_id=record.user_id, created_at=created_at, objective=current["objective"])
-        except Exception as exc:
-            # 闲置恢复可以推迟清理，但新运行不能继承一个
-            # 未经验证的目标。 保留取消和检查点保持完整。
-            raise RuntimeError("Scheduled goal recovery could not verify the existing goal's ownership. Agent execution did not start; the goal was preserved.") from exc
-        if source is None or not await run_manager.owns_active_admission(record):
-            return
-        try:
-            values = await write_thread_goal(checkpointer, record.thread_id, None, as_node="scheduled_goal_recovery", expected_checkpoint_id=_checkpoint_id(checkpoint))
-            await bridge.publish(record.run_id, "values", serialize(values, mode="values"))
-        except GoalWriteConflict:
-            return
-
-
-async def _clear_completed_goal(
-    *,
-    candidate: _GoalCompletionCandidate,
-    record: RunRecord,
-    run_manager: RunManager,
-    bridge: StreamBridge,
-    accessor: CheckpointStateAccessor,
-    checkpointer: Any,
-) -> None:
-    """Clear only the evaluated goal after the run has successfully finalized."""
-    try:
-        # 终端状态已释放了运行的允许。 使用与其他运行外的作者检查点相同的持久保留。 已经受理新运行的对等方获胜， 即使它还没有写出任何检查点。
-        async with (
-            goal_thread_lock(record.thread_id),
-            run_manager.reserve_thread_operation(record.thread_id, kind=ThreadOperationKind.checkpoint_write, user_id=record.user_id),
-        ):
-            checkpoint_tuple = await _call_checkpointer_method(
-                checkpointer,
-                "aget_tuple",
-                "get_tuple",
-                {"configurable": {"thread_id": record.thread_id, "checkpoint_ns": ""}},
-            )
-            if checkpoint_tuple is None:
-                logger.debug("Skipping goal completion for run %s: checkpoint is unavailable", record.run_id)
-                return
-            # 完全平等是有意的:即使相同目标更新也必须赢得清理。
-            if _read_checkpoint_goal(checkpoint_tuple) != candidate.goal:
-                logger.debug("Skipping goal completion for run %s: goal snapshot changed", record.run_id)
-                return
-            messages = await _materialized_checkpoint_messages(accessor, record.thread_id)
-            if visible_conversation_signature(messages) != candidate.conversation_signature:
-                logger.debug("Skipping goal completion for run %s: visible conversation changed", record.run_id)
-                return
-            if record.status != RunStatus.success or record.abort_event.is_set() or record.ownership_lost:
-                logger.debug(
-                    "Skipping goal completion for run %s: status=%s, aborted=%s, ownership_lost=%s",
-                    record.run_id,
-                    record.status.value,
-                    record.abort_event.is_set(),
-                    record.ownership_lost,
-                )
-                return
-            # 时间簿记可在评估后提前检查点。
-            # 比较上面的入球/对话，然后警惕被打得呆呆地写作。
-            # 所录入地同检查点为相分明，或有不相分。
-            values = await write_thread_goal(
-                checkpointer,
-                record.thread_id,
-                None,
-                as_node="goal_evaluator",
-                expected_checkpoint_id=_checkpoint_id(checkpoint_tuple),
-                outcome=build_goal_outcome(candidate.goal, candidate.evaluation, reply_message_id=latest_visible_assistant_message_id(messages)),
-            )
-            await bridge.publish(record.run_id, "values", serialize(values, mode="values"))
-    except GoalWriteConflict:
-        logger.debug("Skipping goal completion for run %s: checkpoint changed before the goal write", record.run_id)
-        return
-    except ConflictError:
-        return
-
-
-def _checkpoint_id(checkpoint_tuple: Any) -> str | None:
-    config = getattr(checkpoint_tuple, "config", {}) or {}
-    configurable = config.get("configurable", {}) if isinstance(config, dict) else {}
-    checkpoint_id = configurable.get("checkpoint_id") if isinstance(configurable, dict) else None
-    if isinstance(checkpoint_id, str):
-        return checkpoint_id
-    checkpoint = getattr(checkpoint_tuple, "checkpoint", {}) or {}
-    if isinstance(checkpoint, dict) and isinstance(checkpoint.get("id"), str):
-        return checkpoint["id"]
-    return None
-
-
-def _goal_instance_matches(left: GoalState | None, right: GoalState | None) -> bool:
-    if not left or not right:
-        return False
-    same_status = left.get("status") == right.get("status") == "active"
-    same_objective = left.get("objective") == right.get("objective")
-    same_created_at = left.get("created_at") == right.get("created_at")
-    return same_status and same_objective and same_created_at
-
-
-async def _materialized_checkpoint_messages(accessor: CheckpointStateAccessor, thread_id: str) -> list[Any]:
-    """Read ``messages`` through the mode-matched accessor.
-
-    Raw ``channel_values`` reads see a sentinel in delta mode; only a
-    materialized read reconstructs the list.  Raw checkpoint tuples remain
-    valid for tuple-level metadata (checkpoint id, ``pending_writes``).
-    """
-    snapshot = await accessor.aget({"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}})
-    values = getattr(snapshot, "values", None) or {}
-    messages = values.get("messages") if isinstance(values, dict) else None
-    return list(messages) if isinstance(messages, list) else []
-
-
-def _read_checkpoint_goal(checkpoint_tuple: Any) -> GoalState | None:
-    checkpoint = getattr(checkpoint_tuple, "checkpoint", {}) or {}
-    channel_values = checkpoint.get("channel_values", {}) if isinstance(checkpoint, dict) else {}
-    raw_goal = channel_values.get("goal") if isinstance(channel_values, dict) else None
-    return copy.deepcopy(raw_goal) if isinstance(raw_goal, dict) else None
-
-
-def _has_durable_goal_turn_receipt(checkpoint_tuple: Any, messages: list[Any]) -> bool:
-    """Return true when a completed visible assistant turn is safely checkpointed.
-
-    ``pending_writes`` is the durability signal: a ``CheckpointTuple`` carries no
-    ``tasks`` field (those live on a ``StateSnapshot``), so the presence of any
-    queued writes is what tells us the turn is still in flight.
-    """
-    if _checkpoint_id(checkpoint_tuple) is None:
-        return False
-    if getattr(checkpoint_tuple, "pending_writes", None):
-        return False
-    visible_messages = []
-    for message in messages:
-        if _is_visible_message(message) and message_to_text(message).strip():
-            visible_messages.append(message)
-    if not visible_messages:
-        return False
-    return _message_type(visible_messages[-1]) == "ai"
-
-
-def _ends_on_human_input_request(messages: list[Any]) -> bool:
-    """Return true when the turn ended on a Human Input Card the user has not answered.
-
-    ``ask_clarification`` and the sandbox network prompt put the request in a
-    ToolMessage artifact and end the graph there, so it sits in the trailing run of
-    tool results. Continuing would tell the agent to keep going while the question is
-    still open, so the evaluator is not asked.
-    """
-    for message in reversed(messages):
-        if _message_type(message) != "tool":
-            return False
-        artifact = message.get("artifact") if isinstance(message, dict) else getattr(message, "artifact", None)
-        human_input = artifact.get("human_input") if isinstance(artifact, Mapping) else None
-        if isinstance(human_input, Mapping) and human_input.get("kind") == "human_input_request":
-            return True
-    return False
-
-
-def _stand_down_reason(goal: GoalState, evaluation: GoalEvaluation, no_progress_count: int) -> str | None:
-    if evaluation["satisfied"]:
-        return None
-    if evaluation["blocker"] != "goal_not_met_yet":
-        return f"blocked:{evaluation['blocker']}"
-    # 默认的盖子镜像 should_continue_goal
-    # 因此两个出入口功能就一个没有这些字段的入球令达成一致。
-    if int(goal.get("continuation_count", 0)) >= int(goal.get("max_continuations", DEFAULT_MAX_GOAL_CONTINUATIONS)):
-        return "max_continuations_reached"
-    if no_progress_count >= int(goal.get("max_no_progress_continuations", DEFAULT_MAX_NO_PROGRESS_CONTINUATIONS)):
-        return "no_progress_detected"
-    return None
-
-
-async def _persist_goal_evaluation(
-    *,
-    bridge: StreamBridge,
-    checkpointer: Any,
-    thread_id: str,
-    run_id: str,
-    goal: GoalState,
-    evaluation: GoalEvaluation,
-    no_progress_count: int,
-    continuation_count: int | None = None,
-    stand_down_reason: str | None = None,
-    evidence_signature: str = "",
-    operation_progress: dict[str, Any] | None = None,
-) -> GoalState | None:
-    try:
-        async with goal_thread_lock(thread_id):
-            checkpoint_tuple = await _call_checkpointer_method(
-                checkpointer,
-                "aget_tuple",
-                "get_tuple",
-                {"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}},
-            )
-            if checkpoint_tuple is None:
-                return None
-            current_goal = _read_checkpoint_goal(checkpoint_tuple)
-            if current_goal is None or not _goal_instance_matches(goal, current_goal):
-                return None
-            # 防御: 从锁内新鲜的 current_goal 计算出 continuation_count。调用方从可能悬空的球门快照中计算出来。 赛车续作可能已经撞倒了计数。
-            if continuation_count is not None:
-                current_count = int(current_goal.get("continuation_count", 0))
-                continuation_count = max(continuation_count, current_count + 1)
-            expected_checkpoint_id = _checkpoint_id(checkpoint_tuple)
-            updated_goal = attach_goal_evaluation(
-                current_goal,
-                evaluation,
-                run_id=run_id,
-                continuation_count=continuation_count,
-                no_progress_count=no_progress_count,
-                stand_down_reason=stand_down_reason,
-                evidence_signature=evidence_signature,
-                operation_progress=operation_progress,
-            )
-            values = await write_thread_goal(
-                checkpointer,
-                thread_id,
-                updated_goal,
-                as_node="goal_evaluator",
-                expected_checkpoint_id=expected_checkpoint_id,
-            )
-        await bridge.publish(run_id, "values", serialize(values, mode="values"))
-        return updated_goal
-    except GoalWriteConflict:
-        return None
-    except Exception:
-        logger.warning("Could not persist goal evaluation for thread %s", thread_id, exc_info=True)
-        return None
-
-
-async def _reread_goal_and_checkpoint(checkpointer: Any, thread_id: str) -> tuple[GoalState | None, Any]:
-    """Re-read the goal and latest checkpoint together for a concurrency re-check."""
-    goal = await read_thread_goal(checkpointer, thread_id)
-    checkpoint_tuple = await _call_checkpointer_method(
-        checkpointer,
-        "aget_tuple",
-        "get_tuple",
-        {"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}},
-    )
-    return goal, checkpoint_tuple
-
-
 async def _prepare_goal_continuation_input(
     *,
     bridge: StreamBridge,
@@ -2923,949 +2293,3 @@ async def _prepare_goal_continuation_input(
         updated_goal.get("max_continuations", 0),
     )
     return {"messages": [continuation_message]}
-
-
-def _is_edit_replay_run(record: RunRecord) -> bool:
-    metadata = record.metadata or {}
-    return metadata.get("replay_kind") == "edit"
-
-
-async def _ensure_finalizing_before_edit_failure(run_manager: RunManager, record: RunRecord) -> None:
-    if _is_edit_replay_run(record) and not record.finalizing:
-        await run_manager.set_finalizing(record.run_id, True)
-
-
-async def _publish_restored_checkpoint_values(
-    *,
-    bridge: StreamBridge,
-    run_id: str,
-    accessor: CheckpointStateAccessor | None,
-    thread_id: str,
-) -> None:
-    if accessor is None:
-        return
-    snapshot = await accessor.aget({"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}})
-    values = getattr(snapshot, "values", None)
-    if isinstance(values, dict):
-        await bridge.publish(run_id, "values", serialize(values, mode="values"))
-
-
-@dataclass(frozen=True)
-class RollbackPoint:
-    """Materialized pre-run state used to restore the thread after cancellation.
-
-    Raw checkpoint blobs cannot reconstruct Delta-channel messages (their
-    checkpoints omit the materialized value), so rollback preserves those
-    messages plus delta mode's materialized non-message state in addition to
-    the raw pending writes.
-    """
-
-    config: dict[str, Any]
-    state_values: dict[str, Any]
-    messages: tuple[Any, ...]
-    metadata: dict[str, Any]
-    pending_writes: tuple[tuple[str, str, Any], ...]
-
-
-async def _capture_rollback_point(
-    accessor: CheckpointStateAccessor,
-    checkpointer: Any,
-    read_config: dict[str, Any],
-) -> RollbackPoint | None:
-    """Materialize the pre-run checkpoint state and its raw pending writes.
-
-    Returns ``None`` when the thread has no checkpoint yet; the caller keeps
-    the existing delete/reset rollback contract for that case.
-    """
-    snapshot = await accessor.aget(read_config)
-    snapshot_config = getattr(snapshot, "config", None) or {}
-    configurable = snapshot_config.get("configurable") or {}
-    if not configurable.get("checkpoint_id"):
-        return None
-    checkpoint_tuple = await _call_checkpointer_method(checkpointer, "aget_tuple", "get_tuple", snapshot_config)
-    raw_values = getattr(snapshot, "values", None) or {}
-    messages = raw_values.get("messages") if isinstance(raw_values, dict) else None
-    state_values = copy.deepcopy({key: value for key, value in raw_values.items() if key != "messages"}) if accessor.mode == "delta" and isinstance(raw_values, dict) else {}
-    return RollbackPoint(
-        config={
-            "configurable": {
-                "thread_id": configurable.get("thread_id"),
-                "checkpoint_ns": configurable.get("checkpoint_ns") or "",
-                "checkpoint_id": configurable.get("checkpoint_id"),
-            }
-        },
-        state_values=state_values,
-        messages=tuple(messages or ()),
-        metadata=dict(getattr(snapshot, "metadata", None) or {}),
-        pending_writes=tuple(getattr(checkpoint_tuple, "pending_writes", ()) or ()),
-    )
-
-
-def _complete_state_replacement_values(
-    *,
-    mutation_graph: Any,
-    selected_values: dict[str, Any],
-    current_values: dict[str, Any],
-    run_id: str,
-    operation: str,
-) -> dict[str, Any]:
-    """Build a whole-state replacement through the graph's effective schema."""
-    writable_fields = graph_writable_channels(mutation_graph)
-    reducer_fields = graph_reducer_channels(mutation_graph)
-    if writable_fields is None or reducer_fields is None:
-        raise RuntimeError(f"Run {run_id} could not inspect the state schema for {operation}")
-
-    replacement_values: dict[str, Any] = {}
-    for field_name in writable_fields:
-        if field_name in selected_values:
-            replacement = copy.deepcopy(selected_values[field_name])
-        elif field_name in current_values:
-            # LangGraph 没有公开的"未设置通道"更新。 新鲜通道在存在时会暴露其默认的策略(例如 [] / QQ);
-            # 任择和无法构造的通道重设为 None.
-            channel = mutation_graph.channels.get(field_name)
-            replacement = copy.deepcopy(channel.get()) if channel is not None and channel.is_available() else None
-        else:
-            continue
-        replacement_values[field_name] = Overwrite(replacement) if field_name in reducer_fields else replacement
-    return replacement_values
-
-
-def _is_resume_command_input(graph_input: Any) -> bool:
-    """Identify requests that need to preserve interrupted execution position."""
-    return isinstance(graph_input, Command) and graph_input.resume is not None
-
-
-class CheckpointResumeRejected(RuntimeError):
-    """Checkpoint preparation was rejected before any state write."""
-
-
-async def _linearize_delta_checkpoint_resume(
-    *,
-    accessor: CheckpointStateAccessor,
-    checkpointer: Any,
-    config: dict[str, Any],
-    thread_id: str,
-    run_id: str,
-    resume_command: bool = False,
-) -> list[Any] | None:
-    """Replace a delta-mode checkpoint fork with an equivalent linear write.
-
-    Resuming from an older checkpoint forks the lineage, and in ``delta`` mode
-    the fork's state cannot be materialized correctly: the delta history walk
-    collects **every** ``pending_writes`` entry stored on each on-path
-    ancestor, but a shared parent also carries the writes of the sibling child
-    that was abandoned. Those writes are replayed into the fork, so the run
-    starts from a message list that still contains the answer it was supposed
-    to replace — regenerating in a branched thread surfaced this as the old
-    assistant message reappearing beside the new one after a reload (#4458).
-    Reproduced on postgres, sqlite, and the in-memory saver; ``full`` mode is
-    unaffected because its checkpoints carry complete ``channel_values`` and
-    need no replay.
-
-    The upstream contract (`BaseCheckpointSaver.get_delta_channel_history` and
-    the savers overriding it) is where write-to-child ownership belongs, so
-    this does not reimplement it. Instead the fork is expressed as what it
-    means: materialize the requested checkpoint's state and write it with
-    replace semantics on the **current head**, which has no other children,
-    then run linearly. Every materialized channel is restored; channels that
-    exist only on the newer head are reset to their schema default (or
-    ``None`` when the channel has no constructible default). The abandoned
-    turn stays in checkpoint history as the rewritten head's ancestry.
-
-    The owner's current goal and continuation budget survive replay; the old
-    achievement record cannot certify the new answer. Full mode applies that
-    policy through the run input after scheduled-goal preflight instead.
-
-    Returns the materialized messages when the resume was linearized, or
-    ``None`` when there was nothing to do (full mode, no checkpoint selector,
-    a non-root namespace, or a selector that already names the head). Failures
-    propagate: silently falling back to the fork would persist the corrupted
-    history this exists to prevent. The worker call site holds
-    ``_checkpoint_thread_lock`` across rollback capture and this rewrite; do
-    not reacquire that non-reentrant lock inside this helper.
-    """
-    if checkpointer is None or accessor.mode != "delta":
-        return None
-    configurable = config.get("configurable")
-    if not isinstance(configurable, dict):
-        return None
-    checkpoint_id = configurable.get("checkpoint_id")
-    if not isinstance(checkpoint_id, str) or not checkpoint_id:
-        return None
-    if configurable.get("checkpoint_ns"):
-        # 子图名空间有自己的行系。 网关只选择
-        # 根检查点，所以留下其他任何未被触及。
-        return None
-
-    head_config: dict[str, Any] = {"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}}
-    head = await accessor.aget(head_config)
-    if _checkpoint_id(head) == checkpoint_id:
-        # 选择头部已经是线性的——还没有兄弟会存在。
-        return None
-
-    source_config: dict[str, Any] = {"configurable": {"thread_id": thread_id, "checkpoint_ns": "", "checkpoint_id": checkpoint_id}}
-    snapshot = await accessor.aget(source_config)
-    values = getattr(snapshot, "values", None) or {}
-    messages = values.get("messages") if isinstance(values, dict) else None
-    if not isinstance(messages, list):
-        raise RuntimeError(f"Run {run_id} could not materialize resume checkpoint {checkpoint_id}")
-    # 等待发送无法在仅重写状态时幸存到任何输入形状。
-    # 恢复命令还需要保留分支触发执行位置;
-    # 新的输入可能重新生成这些节点。 请检查所选
-    # 状态和将覆盖的头部。 合成输入项没有工作。
-    for location, checkpoint_config, inspected_snapshot in (("selected", source_config, snapshot), ("head", head.config, head)):
-        inspected_id = checkpoint_config["configurable"]["checkpoint_id"]
-        checkpoint_tuple = await accessor.aget_tuple(checkpoint_config)
-        if checkpoint_tuple is None:
-            raise CheckpointResumeRejected(f"Run {run_id} could not inspect pending execution for {location} checkpoint {inspected_id} while resuming checkpoint {checkpoint_id}")
-        pending_nodes = tuple(sorted(node for node in (getattr(inspected_snapshot, "next", None) or ()) if node != "__start__")) if resume_command else ()
-        if (checkpoint_tuple.checkpoint.get("channel_values") or {}).get("__pregel_tasks") or pending_nodes:
-            pending_detail = f" for {pending_nodes}" if pending_nodes else ""
-            raise CheckpointResumeRejected(
-                f"Run {run_id} cannot resume an older delta checkpoint {checkpoint_id}: the {location} checkpoint {inspected_id} has pending execution{pending_detail}. "
-                "Resume pending work from the latest checkpoint; to regenerate completed work, submit new input from the latest checkpoint."
-            )
-    head_config["metadata"] = checkpoint_agent_binding_metadata(getattr(snapshot, "metadata", None))
-
-    # 通过会话的有效计划写入， 这样每个应用程序和
-    # 中间软件通道都可以被恢复。 缩小通道需要覆盖，
-    # 以取代它们已经合并的值， 而不是再次合并。
-    mutation_graph = build_state_mutation_graph("checkpoint_resume", accessor.mode, graph_state_schema(getattr(accessor, "graph", None)))
-    selected_values = dict(values)
-    head_values = getattr(head, "values", None) or {}
-    head_values = dict(head_values) if isinstance(head_values, dict) else {}
-    selected_values["goal"] = head_values.get("goal")
-    selected_values["goal_outcome"] = None
-    replacement_values = _complete_state_replacement_values(
-        mutation_graph=mutation_graph,
-        selected_values=selected_values,
-        current_values=head_values,
-        run_id=run_id,
-        operation="checkpoint resume",
-    )
-
-    mutation_accessor = CheckpointStateAccessor.bind(mutation_graph, checkpointer, mode=accessor.mode)
-    await mutation_accessor.aupdate(head_config, replacement_values, as_node="checkpoint_resume")
-    configurable.pop("checkpoint_id", None)
-    configurable.pop("checkpoint_map", None)
-    logger.info("Run %s linearized a delta-mode resume of checkpoint %s onto thread %s", run_id, checkpoint_id, thread_id)
-    return list(messages)
-
-
-async def _rollback_to_pre_run_checkpoint(
-    *,
-    accessor: CheckpointStateAccessor | None,
-    checkpointer: Any,
-    thread_id: str,
-    run_id: str,
-    rollback_point: RollbackPoint | None,
-    snapshot_capture_failed: bool,
-) -> bool:
-    """Restore the complete pre-run state and report whether it completed.
-
-    Full mode forks the captured pre-run checkpoint and overwrites messages;
-    all other channels inherit from that parent. Delta mode cannot safely fork
-    once the cancelled path has attached writes to the same parent, so it
-    replaces every captured channel on the current head instead. Both writes
-    use a state-only mutation graph whose synthetic ``rollback_restore`` node
-    finishes immediately and schedules no agent work.
-    """
-    if checkpointer is None:
-        logger.info("Run %s rollback requested but no checkpointer is configured", run_id)
-        return False
-
-    if snapshot_capture_failed:
-        logger.warning("Run %s rollback skipped: pre-run checkpoint capture failed", run_id)
-        return False
-
-    if rollback_point is None:
-        await _call_checkpointer_method(checkpointer, "adelete_thread", "delete_thread", thread_id)
-        logger.info("Run %s rollback reset thread %s to empty state", run_id, thread_id)
-        return True
-
-    configurable = rollback_point.config.get("configurable", {})
-    if not configurable.get("checkpoint_id"):
-        logger.warning("Run %s rollback skipped: pre-run checkpoint has no checkpoint id", run_id)
-        return False
-
-    if accessor is None:
-        # 实际无法达到:一个回滚点只能通过绑
-        # 定的接取器来捕捉。 保持故障关闭。
-        logger.warning("Run %s rollback skipped: agent accessor unavailable", run_id)
-        return False
-
-    # 编译会话有效的计划，使中间由软件分解的通道能够生存
-    # (基数 ThreadState 回退将静静地下降)
-    # them).
-    mutation_graph = build_state_mutation_graph("rollback_restore", accessor.mode, graph_state_schema(getattr(accessor, "graph", None)))
-    mutation_accessor = CheckpointStateAccessor.bind(mutation_graph, checkpointer, mode=accessor.mode)
-    if accessor.mode == "delta":
-        # 增量回滚叉与检查点恢复一样有写自有问题: 被捕获的父方现在从被取消的兄弟姐妹那里携带写自。 将当前头部的线性恢复到此位置。
-        restore_config: dict[str, Any] = {"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}}
-        current = await accessor.aget(restore_config)
-        raw_current_values = getattr(current, "values", None) or {}
-        current_values = dict(raw_current_values) if isinstance(raw_current_values, dict) else {}
-        selected_values = copy.deepcopy(rollback_point.state_values)
-        selected_values["messages"] = list(rollback_point.messages)
-        replacement_values = _complete_state_replacement_values(
-            mutation_graph=mutation_graph,
-            selected_values=selected_values,
-            current_values=current_values,
-            run_id=run_id,
-            operation="rollback",
-        )
-    else:
-        restore_config = {
-            **rollback_point.config,
-            "configurable": dict(rollback_point.config.get("configurable", {})),
-        }
-        replacement_values = {"messages": Overwrite(list(rollback_point.messages))}
-
-    restore_config["metadata"] = checkpoint_agent_binding_metadata(rollback_point.metadata)
-
-    restored_config = await mutation_accessor.aupdate(
-        restore_config,
-        replacement_values,
-        as_node="rollback_restore",
-    )
-    if not isinstance(restored_config, dict):
-        raise RuntimeError(f"Run {run_id} rollback restore returned invalid config: expected dict")
-    restored_configurable = restored_config.get("configurable", {})
-    if not isinstance(restored_configurable, dict):
-        raise RuntimeError(f"Run {run_id} rollback restore returned invalid config payload")
-    restored_checkpoint_id = restored_configurable.get("checkpoint_id")
-    if not restored_checkpoint_id:
-        raise RuntimeError(f"Run {run_id} rollback restore did not return checkpoint_id")
-
-    pending_writes = rollback_point.pending_writes
-    if not pending_writes:
-        return True
-
-    writes_by_task: dict[str, list[tuple[str, Any]]] = {}
-    for item in pending_writes:
-        if not isinstance(item, (tuple, list)) or len(item) != 3:
-            raise RuntimeError(f"Run {run_id} rollback failed: pending_write is not a 3-tuple: {item!r}")
-        task_id, channel, value = item
-        if not isinstance(channel, str):
-            raise RuntimeError(f"Run {run_id} rollback failed: pending_write has non-string channel: task_id={task_id!r}, channel={channel!r}")
-        writes_by_task.setdefault(str(task_id), []).append((channel, value))
-
-    for task_id, writes in writes_by_task.items():
-        await _call_checkpointer_method(
-            checkpointer,
-            "aput_writes",
-            "put_writes",
-            restored_config,
-            writes,
-            task_id=task_id,
-        )
-    return True
-
-
-def _new_checkpoint_marker() -> dict[str, str]:
-    marker = empty_checkpoint()
-    return {"id": marker["id"], "ts": marker["ts"]}
-
-
-def _bump_channel_version(checkpointer: Any, current_version: Any) -> Any:
-    """Return a strictly-different next version for a checkpoint channel.
-
-    DB-backed LangGraph savers (PostgresSaver / v4 SqliteSaver blob layout)
-    persist channel blobs keyed by ``channel_versions[<channel>]``, so the
-    new value MUST differ from the prior value. We delegate to the
-    checkpointer's ``get_next_version`` when available — that is the canonical
-    versioning scheme each saver picks (int, monotonic float, or
-    UUID-shaped string). When the checkpointer doesn't expose it (or it
-    returns ``None``/an unchanged value), fall back to a defensive bump that
-    still guarantees inequality.
-    """
-    get_next_version = getattr(checkpointer, "get_next_version", None)
-    if callable(get_next_version):
-        try:
-            next_version = get_next_version(current_version, None)
-        except Exception:
-            next_version = None
-        if next_version is not None and next_version != current_version:
-            return next_version
-        # 掉到防守的起伏处
-
-    if isinstance(current_version, bool):
-        # ``bool`` 是 ``int`` 的子类。将
-        # True/False 当作1/0,而不是加入布尔本身，它
-        # 无论如何都会产生一整分，但通过一条让读者惊讶的路径。
-        return int(current_version) + 1
-    if isinstance(current_version, int):
-        return current_version + 1
-    if isinstance(current_version, float):
-        # 匹配 LangGraph默认浮点数版本( monotonic grace)。
-        return current_version + 1.0
-    if isinstance(current_version, str):
-        try:
-            return str(int(current_version) + 1)
-        except ValueError:
-            return f"{current_version}.1"
-    return 1
-
-
-def _checkpoint_identity(ckpt_tuple: Any | None, checkpoint: dict[str, Any]) -> str | None:
-    tuple_config = getattr(ckpt_tuple, "config", {}) or {}
-    tuple_configurable = tuple_config.get("configurable", {}) if isinstance(tuple_config, dict) else {}
-    if isinstance(tuple_configurable, dict):
-        checkpoint_id = tuple_configurable.get("checkpoint_id")
-        if isinstance(checkpoint_id, str) and checkpoint_id:
-            return checkpoint_id
-    checkpoint_id = checkpoint.get("id")
-    return checkpoint_id if isinstance(checkpoint_id, str) and checkpoint_id else None
-
-
-def _checkpoint_namespace(ckpt_tuple: Any | None) -> str:
-    tuple_config = getattr(ckpt_tuple, "config", {}) or {}
-    tuple_configurable = tuple_config.get("configurable", {}) if isinstance(tuple_config, dict) else {}
-    checkpoint_ns = tuple_configurable.get("checkpoint_ns", "") if isinstance(tuple_configurable, dict) else ""
-    return checkpoint_ns if isinstance(checkpoint_ns, str) else ""
-
-
-def _graph_input_messages(graph_input: Any | None) -> list[Any]:
-    if not isinstance(graph_input, dict):
-        return []
-    messages = graph_input.get("messages")
-    if isinstance(messages, list):
-        return messages
-    if isinstance(messages, tuple):
-        return list(messages)
-    return []
-
-
-def _title_generation_state(channel_values: dict[str, Any], graph_input: Any | None) -> dict[str, Any]:
-    state = dict(channel_values)
-    messages = state.get("messages")
-    if not messages:
-        fallback_messages = _graph_input_messages(graph_input)
-        if fallback_messages:
-            state["messages"] = fallback_messages
-    return state
-
-
-def valid_duration_entry(run_id: Any, duration_seconds: Any) -> bool:
-    """Check that (run_id, duration_seconds) is a well-formed duration entry."""
-    return isinstance(run_id, str) and bool(run_id) and isinstance(duration_seconds, int) and not isinstance(duration_seconds, bool)
-
-
-RUN_MESSAGE_IDS_METADATA_KEY = "run_message_ids"
-
-
-def valid_run_message_id_entry(message_id: Any, run_id: Any) -> bool:
-    """Check that a persisted legacy message-to-run attribution is well formed."""
-    return isinstance(message_id, str) and bool(message_id) and isinstance(run_id, str) and bool(run_id)
-
-
-async def persist_run_history_metadata(
-    *,
-    checkpointer: Any,
-    thread_id: str,
-    durations: dict[str, int] | None = None,
-    message_run_ids: dict[str, str] | None = None,
-) -> bool:
-    """Merge validated run history indexes into a metadata-only checkpoint.
-
-    Durations accumulate so the history fast path can serve every known turn
-    from the latest checkpoint. Legacy AI-message attributions are persisted
-    alongside them for every audited AI ID, including boundary fallbacks whose
-    event lookup was exhaustively empty. The full mapping is deliberate: it is
-    both the exact-attribution cache and the negative-result coverage proof.
-    While the materialized message set at the head remains unchanged, later
-    reads query only uncached IDs. This metadata-only merge retains existing
-    entries, so compaction timing or historical migration may leave stale IDs;
-    reads ignore them because they only consult IDs in the materialized history.
-    """
-    duration_updates = {run_id: max(0, duration_seconds) for run_id, duration_seconds in (durations or {}).items() if valid_duration_entry(run_id, duration_seconds)}
-    message_run_id_updates = {message_id: run_id for message_id, run_id in (message_run_ids or {}).items() if valid_run_message_id_entry(message_id, run_id)}
-    if not duration_updates and not message_run_id_updates:
-        return False
-
-    ckpt_config = {"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}}
-    async with _checkpoint_thread_lock(thread_id):
-        for _attempt in range(3):
-            ckpt_tuple = await _call_checkpointer_method(checkpointer, "aget_tuple", "get_tuple", ckpt_config)
-            if ckpt_tuple is None:
-                return False
-
-            checkpoint = dict(getattr(ckpt_tuple, "checkpoint", {}) or {})
-            metadata = dict(getattr(ckpt_tuple, "metadata", {}) or {})
-            raw_run_durations = metadata.get("run_durations")
-            run_durations = {key: value for key, value in raw_run_durations.items() if valid_duration_entry(key, value)} if isinstance(raw_run_durations, dict) else {}
-            raw_message_run_ids = metadata.get(RUN_MESSAGE_IDS_METADATA_KEY)
-            run_message_ids = {message_id: run_id for message_id, run_id in raw_message_run_ids.items() if valid_run_message_id_entry(message_id, run_id)} if isinstance(raw_message_run_ids, dict) else {}
-            changed_durations = {run_id: duration for run_id, duration in duration_updates.items() if run_durations.get(run_id) != duration}
-            changed_message_run_ids = {message_id: run_id for message_id, run_id in message_run_id_updates.items() if run_message_ids.get(message_id) != run_id}
-            if not changed_durations and not changed_message_run_ids:
-                return False
-
-            run_durations.update(changed_durations)
-            run_message_ids.update(changed_message_run_ids)
-            parent_checkpoint_id = _checkpoint_identity(ckpt_tuple, checkpoint)
-            latest_tuple = await _call_checkpointer_method(checkpointer, "aget_tuple", "get_tuple", ckpt_config)
-            latest_checkpoint = dict(getattr(latest_tuple, "checkpoint", {}) or {}) if latest_tuple is not None else {}
-            if _checkpoint_identity(latest_tuple, latest_checkpoint) != parent_checkpoint_id:
-                continue
-
-            checkpoint.update(_new_checkpoint_marker())
-            metadata["source"] = "update"
-            prev_step = metadata.get("step")
-            metadata["step"] = (prev_step + 1) if isinstance(prev_step, int) else 1
-            metadata["run_durations"] = run_durations
-            if run_message_ids:
-                metadata[RUN_MESSAGE_IDS_METADATA_KEY] = run_message_ids
-            else:
-                metadata.pop(RUN_MESSAGE_IDS_METADATA_KEY, None)
-            metadata["writes"] = {
-                "runtime_run_duration": {
-                    "run_ids": sorted(changed_durations),
-                    "message_ids": sorted(changed_message_run_ids),
-                }
-            }
-
-            checkpoint_ns = _checkpoint_namespace(ckpt_tuple)
-            write_config = {
-                "configurable": {
-                    "thread_id": thread_id,
-                    "checkpoint_ns": checkpoint_ns,
-                    "checkpoint_id": parent_checkpoint_id,
-                }
-            }
-            await _call_checkpointer_method(
-                checkpointer,
-                "aput",
-                "put",
-                write_config,
-                checkpoint,
-                metadata,
-                {},
-            )
-            return True
-    return False
-
-
-async def persist_run_durations(
-    *,
-    checkpointer: Any,
-    thread_id: str,
-    durations: dict[str, int],
-) -> bool:
-    """Merge validated run durations into a metadata-only checkpoint."""
-    return await persist_run_history_metadata(
-        checkpointer=checkpointer,
-        thread_id=thread_id,
-        durations=durations,
-    )
-
-
-async def _persist_run_duration(
-    *,
-    checkpointer: Any,
-    thread_id: str,
-    run_id: str,
-    duration_seconds: int,
-) -> None:
-    """Persist one completed run duration in the thread checkpoint metadata."""
-    await persist_run_durations(
-        checkpointer=checkpointer,
-        thread_id=thread_id,
-        durations={run_id: duration_seconds},
-    )
-
-
-async def _ensure_interrupted_title(*, checkpointer: Any, thread_id: str, app_config: AppConfig | None, graph_input: Any | None = None) -> str | None:
-    """Persist a local fallback title for interrupted first-turn runs.
-
-    Returns the title that is now persisted (existing or newly written), or
-    ``None`` when no checkpoint is available or no title text can be derived.
-    Idempotent: re-invoking against a checkpoint that already carries a title
-    short-circuits without writing a new checkpoint.
-    """
-    from sinopharm.agents.middlewares.title_middleware import TitleMiddleware
-
-    middleware = TitleMiddleware(app_config=app_config) if app_config is not None else TitleMiddleware()
-    ckpt_config = {"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}}
-
-    for _attempt in range(3):
-        ckpt_tuple = await _call_checkpointer_method(checkpointer, "aget_tuple", "get_tuple", ckpt_config)
-        checkpoint = copy.deepcopy(getattr(ckpt_tuple, "checkpoint", {}) or {}) if ckpt_tuple is not None else empty_checkpoint()
-        channel_values = dict(checkpoint.get("channel_values", {}) or {})
-        existing_title = channel_values.get("title")
-        if existing_title:
-            return existing_title
-
-        result = middleware._generate_title_result(_title_generation_state(channel_values, graph_input), allow_partial_exchange=True)
-        title = result.get("title") if isinstance(result, dict) else None
-        if not title:
-            return None
-
-        # ``empty_checkpoint()`` 每次都会创造出新鲜的id;只有真
-        # 正的tuple携带一个足够稳定的身份来进行 Stale-snapshot 比较。
-        base_identity = _checkpoint_identity(ckpt_tuple, checkpoint) if ckpt_tuple is not None else None
-        latest_tuple = await _call_checkpointer_method(checkpointer, "aget_tuple", "get_tuple", ckpt_config)
-        latest_checkpoint = copy.deepcopy(getattr(latest_tuple, "checkpoint", {}) or {}) if latest_tuple is not None else empty_checkpoint()
-        latest_identity = _checkpoint_identity(latest_tuple, latest_checkpoint) if latest_tuple is not None else None
-        if base_identity is None:
-            if latest_identity is not None:
-                continue
-        elif latest_identity != base_identity:
-            continue
-
-        checkpoint = latest_checkpoint
-        channel_values = dict(checkpoint.get("channel_values", {}) or {})
-        existing_title = channel_values.get("title")
-        if existing_title:
-            return existing_title
-
-        channel_values["title"] = title
-        marker = _new_checkpoint_marker()
-        checkpoint.update({"id": marker["id"], "ts": marker["ts"], "channel_values": channel_values})
-
-        # 弹出 ``channel_versions["title"]`` 并宣布这个凸起 ``new_versions`` 这么说 DB- 后援储蓄者(SqliteSaver v4 /
-        # PostgresSaver)实际上坚持新的blob——那些被保护者所包围的地道 ``channel_values`` 从 ``put`` 并只为列表中的通道写入 blobs
-        # ``new_versions``。 遗留的单表 sqlite 保护程序忽略了 ``new_versions`` 并插入
-        # 快照使该路径适用两种存储布局。逻辑与同一文件的
-        # _rollback_to_pre_run_checkpoint 对应。
-        channel_versions = dict(checkpoint.get("channel_versions", {}) or {})
-        next_title_version = _bump_channel_version(checkpointer, channel_versions.get("title"))
-        channel_versions["title"] = next_title_version
-        checkpoint["channel_versions"] = channel_versions
-
-        metadata = dict(getattr(latest_tuple, "metadata", {}) or {})
-        metadata["source"] = "update"
-        prev_step = metadata.get("step")
-        metadata["step"] = (prev_step + 1) if isinstance(prev_step, int) else 1
-        metadata["writes"] = {"runtime_interrupt_title": {"title": title}}
-
-        checkpoint_ns = _checkpoint_namespace(latest_tuple)
-        # 父为检查点，此作由-无父为生的活字会断绝德尔塔-通道回放祖先(并截断全模历史行走).
-        write_config = {"configurable": {"thread_id": thread_id, "checkpoint_ns": checkpoint_ns, "checkpoint_id": latest_identity}}
-        await _call_checkpointer_method(
-            checkpointer,
-            "aput",
-            "put",
-            write_config,
-            checkpoint,
-            metadata,
-            {"title": next_title_version},
-        )
-        return title
-
-    return None
-
-
-def _lg_mode_to_sse_event(mode: str) -> str:
-    """Map LangGraph internal stream_mode name to SSE event name.
-
-    LangGraph's ``astream(stream_mode="messages")`` produces message
-    tuples.  The SSE protocol calls this ``messages-tuple`` when the
-    client explicitly requests it, but the default SSE event name used
-    by LangGraph Platform is simply ``"messages"``.
-    """
-    # 所有 LG 模式映射 1:1至 SSE 事件名称——"消息"保留"消息".
-    return mode
-
-
-def _error_fallback_message_from_metadata(metadata: dict[str, Any], content: Any) -> str:
-    detail = metadata.get("error_detail")
-    if isinstance(detail, str) and detail.strip():
-        return detail.strip()
-    reason = metadata.get("error_reason")
-    if isinstance(reason, str) and reason.strip():
-        return reason.strip()
-    if isinstance(content, str) and content.strip():
-        return content.strip()[:2000]
-    return "LLM provider failed after retries"
-
-
-def _message_id(obj: Any) -> str | None:
-    """Best-effort extraction of a stable message id from a message-like object."""
-    msg_id = getattr(obj, "id", None)
-    if isinstance(msg_id, str) and msg_id:
-        return msg_id
-    if isinstance(obj, dict):
-        raw = obj.get("id")
-        if isinstance(raw, str) and raw:
-            return raw
-    return None
-
-
-def _try_extract_from_message(obj: Any, pre_existing_ids: set[str] | None = None) -> str | None:
-    """Try to extract fallback marker from a single message object or dict.
-
-    Messages whose id appears in ``pre_existing_ids`` are skipped — those are
-    history checkpointed by a *prior* run on this thread and any fallback
-    marker on them was already accounted for when that earlier run finished.
-    Without this filter, a single past run that ended with a fallback marker
-    would mark every subsequent run on the same thread as ``error``, because
-    LangGraph replays the full message history through ``stream_mode="values"``.
-    """
-    if pre_existing_ids:
-        msg_id = _message_id(obj)
-        if msg_id is not None and msg_id in pre_existing_ids:
-            return None
-
-    additional_kwargs = getattr(obj, "additional_kwargs", None)
-    if isinstance(additional_kwargs, dict) and additional_kwargs.get("deerflow_error_fallback"):
-        return _error_fallback_message_from_metadata(additional_kwargs, getattr(obj, "content", None))
-
-    if isinstance(obj, dict):
-        nested_kwargs = obj.get("additional_kwargs")
-        if isinstance(nested_kwargs, dict) and nested_kwargs.get("deerflow_error_fallback"):
-            return _error_fallback_message_from_metadata(nested_kwargs, obj.get("content"))
-    return None
-
-
-def _extract_llm_error_fallback_message(value: Any, pre_existing_ids: set[str] | None = None) -> str | None:
-    """Find LLM fallback markers in streamed LangGraph chunks.
-
-    Error fallback messages returned by model-call middleware are not guaranteed
-    to pass through LLM end callbacks, but they do appear in graph state chunks.
-
-    Messages whose id appears in ``pre_existing_ids`` are ignored — they are
-    history from prior runs on the same thread (LangGraph replays the full
-    messages channel in ``stream_mode="values"`` chunks), and any error
-    fallback in that history was already resolved when its run finished.
-    """
-    # 快道:由 stream_mode ="值"所
-    # 出出出的巨大状态块具有顶级"消息"列表，只扫描
-    # 该列表避免了昂贵的深度重现为大型状态地道克。
-    if isinstance(value, dict):
-        messages = value.get("messages")
-        if isinstance(messages, (list, tuple)):
-            for msg in messages:
-                result = _try_extract_from_message(msg, pre_existing_ids)
-                if result is not None:
-                    return result
-            # 回退标记附在消息通道 AI 的一条消息
-            # 上。它永远不会出现在其它地方的值块中。
-            return None
-        # 没有顶级"消息"——这很可能是一个"更
-        # 新"块(由节点名键入的小字节). 倒入
-        # 深行走，对于这些有效载荷来说是便宜的。
-
-    # 深行更新 / 消息 / tuple / 列表模式。
-    # 有效载荷很小， 因此在此可以接受完全的重现。
-    seen: set[int] = set()
-
-    def walk(obj: Any) -> str | None:
-        oid = id(obj)
-        if oid in seen:
-            return None
-        seen.add(oid)
-
-        result = _try_extract_from_message(obj, pre_existing_ids)
-        if result is not None:
-            return result
-
-        if isinstance(obj, dict):
-            for item in obj.values():
-                result = walk(item)
-                if result is not None:
-                    return result
-            return None
-
-        if isinstance(obj, (list, tuple, set)):
-            for item in obj:
-                result = walk(item)
-                if result is not None:
-                    return result
-        return None
-
-    return walk(value)
-
-
-def _collect_pre_existing_message_ids(values: Any) -> set[str]:
-    """Collect stable message IDs from graph-materialized channel values."""
-    if not isinstance(values, dict):
-        return set()
-    messages = values.get("messages")
-    if not isinstance(messages, (list, tuple)):
-        return set()
-    return {message_id for message in messages if (message_id := _message_id(message)) is not None}
-
-
-def _unpack_stream_item(
-    item: Any,
-    lg_modes: list[str],
-    stream_subgraphs: bool,
-) -> tuple[str | None, Any, tuple[str, ...]]:
-    """Unpack a multi-mode or subgraph stream item into (mode, chunk, namespace).
-
-    ``namespace`` is the subgraph namespace tuple LangGraph prefixes onto each
-    frame when ``subgraphs=True``; it is empty for root-graph frames. Delegated
-    subagent graphs inherit the parent's checkpoint namespace (see
-    ``subagents/executor.py``), so their frames arrive here with a non-empty
-    namespace and must not be mistaken for root frames.
-
-    Returns ``(None, None, ())`` if the item cannot be parsed.
-    """
-    if stream_subgraphs:
-        if isinstance(item, tuple) and len(item) == 3:
-            ns, mode, chunk = item
-            namespace = tuple(str(part) for part in ns) if isinstance(ns, (list, tuple)) else (str(ns),)
-            return str(mode), chunk, namespace
-        if isinstance(item, tuple) and len(item) == 2:
-            mode, chunk = item
-            return str(mode), chunk, ()
-        return None, None, ()
-
-    if isinstance(item, tuple) and len(item) == 2:
-        mode, chunk = item
-        return str(mode), chunk, ()
-
-    # 回退: 第一种模式的单元输出
-    return lg_modes[0] if lg_modes else None, item, ()
-
-
-def _compose_sse_event(sse_event: str, namespace: tuple[str, ...]) -> str:
-    """Namespace-qualified SSE event name, LangGraph Platform style.
-
-    Root frames keep the bare event name; subgraph frames become
-    ``mode|ns1|ns2`` so clients can tell them apart. The LangGraph SDK parses
-    exactly this shape (``event.split("|").slice(1)``) and routes
-    subagent-namespaced values away from the thread view.
-    """
-    if not namespace:
-        return sse_event
-    return "|".join((sse_event, *namespace))
-
-
-#: 哨兵一代寻找身份还没有错过任何搜索。 在每一代人下面:
-# 真实一代，所以它从来没有读作“已经在这个一代人那里要求”的。
-_NEVER_LOOKED_UP = -1
-
-
-def _NO_FEED_WRITES() -> int:  # noqa: N802 — a callable constant, not a class
-    """Generation source for a path with no journal: the feed never moves."""
-    return 0
-
-
-class _MessageSeqStamper:
-    """Attach each already-persisted message's feed seq to a ``values`` frame.
-
-    A checkpoint carries no seq of its own and loses messages to summarization,
-    so a client merging it with the seq-ordered thread feed cannot place a
-    surviving old message once the feed's loaded page window no longer reaches
-    back to it (#4666). The seq exists in the event store keyed by message
-    identity; this carries it to the client and writes nothing back to the
-    checkpoint.
-
-    Cost is bounded to frames that introduce identities it has not resolved
-    yet: a resolved seq is final (the feed's earliest-seq-wins rule), so it is
-    never looked up twice, and in a real run the only frame that pays for a
-    query is the one where compaction brings older messages back into view.
-
-    A miss, unlike a hit, is only provisional. A message this run produces
-    reaches a frame before ``RunJournal`` flushes it, so it legitimately misses
-    and would stay unstamped for the whole run if that answer were kept — the
-    long run that then rolls past the history page and compacts is exactly the
-    case this stamper exists for. Misses are therefore re-asked, but only once
-    the feed has actually gained rows, which *feed_generation* reports; frames
-    alone never trigger a retry. A failed lookup is a miss under the same rule,
-    so a transient store error costs one generation, not the run.
-
-    An unstamped message needs no seq while it is still streaming: appending it
-    at the tail is already its correct position.
-    """
-
-    __slots__ = ("_store", "_thread_id", "_user_id", "_seqs", "_missing", "_feed_generation")
-
-    def __init__(self, event_store: Any, thread_id: str, *, feed_generation: Callable[[], int] | None = None) -> None:
-        self._store = event_store
-        self._thread_id = thread_id
-        # 没有一代源(此路径上没有日记),没有任何信息可以
-        # 报告一个种子写入，所以一个错失会被缓存而不再在
-        # 每个帧被重新请求:一个常数读作"种子没有移动".
-        self._feed_generation = feed_generation if feed_generation is not None else _NO_FEED_WRITES
-        # 软解一次于构建时间，如后台任务的写道:一个从未继承过 auth上下文var e.g. ). 一个无主的预定任务)写行，编号为 user_id,因此由同名的ID来进行搜索过滤，
-        # 被盖有-或根本不用- 而不是由db商店严格的 AUTO 默认每帧提高。
-        user = get_current_user()
-        self._user_id: str | None = str(user.id) if user is not None else None
-        self._seqs: dict[str, int] = {}
-        # 身份 - > 种子生成器其最后一次浏览缺失。
-        self._missing: dict[str, int] = {}
-
-    async def stamp(self, payload: Any) -> Any:
-        if self._store is None or not isinstance(payload, Mapping):
-            return payload
-        messages = payload.get("messages")
-        if not isinstance(messages, list) or not messages:
-            return payload
-
-        identities = [message_identity(m) if isinstance(m, Mapping) else None for m in messages]
-        # 在搜索前读取， 永远不要读取: 写入中
-        # 后， 就会通过错误记录的生成， 从而
-        # 重新显示。 反向命令可以隐藏这样的写。
-        generation = self._feed_generation()
-        unresolved = {i for i in identities if i is not None and i not in self._seqs and self._missing.get(i, _NEVER_LOOKED_UP) != generation}
-        if unresolved:
-            try:
-                found = await self._store.get_message_seqs(self._thread_id, sorted(unresolved), user_id=self._user_id)
-            except Exception:
-                # 定位是一种增强:一个没有后续的客户返
-                # 回到自己的命令规则。 绝不会失败它。
-                logger.warning("Failed to resolve message seqs for thread %s", self._thread_id, exc_info=True)
-                found = {}
-            self._seqs.update(found)
-            self._missing.update(dict.fromkeys(unresolved - found.keys(), generation))
-
-        stamped = [attach_message_seq(message, seq) if identity is not None and (seq := self._seqs.get(identity)) is not None else message for message, identity in zip(messages, identities, strict=True)]
-        return {**payload, "messages": stamped}
-
-
-def _build_seq_stamper(event_store: Any, thread_id: str, journal: Any) -> _MessageSeqStamper:
-    """Build the run's stamper, reading feed writes from *journal*.
-
-    The journal owns the writes that turn a lookup miss into a hit, so it is
-    also what can tell the stamper that a cached miss is worth re-asking. A run
-    without one has no writer to report, and the stamper falls back to keeping
-    its misses.
-    """
-    return _MessageSeqStamper(
-        event_store,
-        thread_id,
-        feed_generation=(lambda: journal.feed_generation) if journal is not None else None,
-    )
-
-
-async def _publish_stream_item(
-    *,
-    bridge: Any,
-    run_id: str,
-    mode: str,
-    chunk: Any,
-    namespace: tuple[str, ...],
-    file_tool_chunk_batcher: Any,
-    subagent_events: Any,
-    seq_stamper: Any = None,
-) -> None:
-    """Publish one stream frame, preserving the subgraph namespace.
-
-    A subgraph frame published under a bare event name impersonates the root
-    graph: a delegated subagent's ``values`` snapshot then replaces the whole
-    thread view in SDK clients and its token chunks flood the parent message
-    stream (#4399). Subgraph frames therefore keep their namespace in the event
-    name and bypass the root-only consumers (file-tool chunk batcher, subagent
-    event persistence — task_* lifecycle events are root frames already).
-    """
-    sse_event = _compose_sse_event(_lg_mode_to_sse_event(mode), namespace)
-    if namespace:
-        await bridge.publish(run_id, sse_event, serialize(chunk, mode=mode))
-        return
-    if file_tool_chunk_batcher is not None and mode != "messages":
-        pending_chunks = file_tool_chunk_batcher.finish() if mode == "values" else file_tool_chunk_batcher.flush()
-        for publish_chunk in pending_chunks:
-            await bridge.publish(run_id, "messages", serialize(publish_chunk, mode="messages"))
-    chunks_to_publish = file_tool_chunk_batcher.push(chunk) if mode == "messages" and file_tool_chunk_batcher is not None else [chunk]
-    for publish_chunk in chunks_to_publish:
-        payload = serialize(publish_chunk, mode=mode)
-        if mode == "values" and seq_stamper is not None:
-            # 根帧仅: a 子智能体' s快照不属于此
-            # 会话的种子命令(上面的命名空间分支返回)。
-            payload = await seq_stamper.stamp(payload)
-        await bridge.publish(run_id, sse_event, payload)
-    if mode == "custom":
-        await subagent_events.add(chunk)

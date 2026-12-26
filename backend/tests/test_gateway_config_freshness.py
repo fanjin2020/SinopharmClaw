@@ -86,7 +86,7 @@ def test_get_config_reflects_file_mtime_reload(tmp_path, monkeypatch):
     """
     config_file = tmp_path / "config.yaml"
     _write_config_yaml(config_file, log_level="info")
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(config_file))
+    monkeypatch.setenv("SINOPHARM_CONFIG_PATH", str(config_file))
 
     app = _build_app()
     client = TestClient(app)
@@ -132,7 +132,7 @@ def test_edit_landing_during_load_is_applied_on_the_next_call(tmp_path, monkeypa
     """
     config_file = tmp_path / "config.yaml"
     _write_config_yaml(config_file, log_level="info")
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(config_file))
+    monkeypatch.setenv("SINOPHARM_CONFIG_PATH", str(config_file))
     assert get_app_config().log_level == "info"
 
     _write_config_yaml(config_file, log_level="warning")  # 编辑 # 1 : 触发重装
@@ -146,7 +146,7 @@ def test_recorded_signature_is_the_signature_of_the_parsed_content(tmp_path, mon
     """The cache metadata must describe the bytes that were parsed, not whatever is on disk afterwards."""
     config_file = tmp_path / "config.yaml"
     _write_config_yaml(config_file, log_level="info")
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(config_file))
+    monkeypatch.setenv("SINOPHARM_CONFIG_PATH", str(config_file))
     assert get_app_config().log_level == "info"
 
     _write_config_yaml(config_file, log_level="warning")
@@ -172,7 +172,7 @@ def test_parsed_content_is_the_signed_content_even_across_an_edit_and_revert(tmp
     """
     config_file = tmp_path / "config.yaml"
     _write_config_yaml(config_file, log_level="info")
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(config_file))
+    monkeypatch.setenv("SINOPHARM_CONFIG_PATH", str(config_file))
     assert get_app_config().log_level == "info"
 
     _write_config_yaml(config_file, log_level="warning")  # 编辑 # 1 : 触发重装
@@ -199,7 +199,7 @@ def test_get_config_respects_runtime_context_override(tmp_path, monkeypatch):
     """Per-request ``push_current_app_config`` injection must still win."""
     config_file = tmp_path / "config.yaml"
     _write_config_yaml(config_file, log_level="info")
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(config_file))
+    monkeypatch.setenv("SINOPHARM_CONFIG_PATH", str(config_file))
 
     override = AppConfig(sandbox=SandboxConfig(use="test"), log_level="trace")
     push_current_app_config(override)
@@ -235,7 +235,7 @@ def test_run_context_app_config_reflects_yaml_edit(tmp_path, monkeypatch):
 
     config_file = tmp_path / "config.yaml"
     _write_config_yaml(config_file, log_level="info")
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(config_file))
+    monkeypatch.setenv("SINOPHARM_CONFIG_PATH", str(config_file))
 
     app = FastAPI()
     # 其余 RunContext 线路的哨兵值——我们只关
@@ -274,7 +274,7 @@ def test_run_context_freezes_checkpoint_channel_mode_at_startup(tmp_path, monkey
 
     config_file = tmp_path / "config.yaml"
     _write_config_yaml(config_file, log_level="info", checkpoint_channel_mode="delta")
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(config_file))
+    monkeypatch.setenv("SINOPHARM_CONFIG_PATH", str(config_file))
 
     request = MagicMock()
     request.app.state.checkpointer = MagicMock()

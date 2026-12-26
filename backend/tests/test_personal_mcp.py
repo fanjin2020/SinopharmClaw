@@ -134,7 +134,7 @@ def test_masked_edit_and_delete_do_not_touch_platform_or_peer(personal_client, t
     client = personal_client
     platform = tmp_path / "platform.json"
     platform.write_text(json.dumps({"mcpServers": {"github": {"type": "http", "url": "https://example.com/platform"}}}))
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(platform))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(platform))
     before = platform.read_bytes()
     create(client, "alice")
     create(client, "bob")
@@ -158,7 +158,7 @@ def test_corrupt_personal_config_in_capability_listings(personal_client, tmp_pat
     app.dependency_overrides[get_config] = lambda: SimpleNamespace()
     deployment = tmp_path / "deployment.json"
     deployment.write_text(json.dumps({"mcpServers": {"shared": {"type": "http", "url": "https://example.com/mcp"}}}))
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(deployment))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(deployment))
     path = user_mcp_config_path("alice")
     path.parent.mkdir(parents=True)
     path.write_text(contents)
@@ -188,7 +188,7 @@ def test_catalog_listing_and_installation_respect_owner(personal_client, monkeyp
     app.dependency_overrides[get_config] = lambda: SimpleNamespace()
     platform = tmp_path / "deployment.json"
     platform.write_text(json.dumps({"mcpServers": {"shared": {"type": "http", "url": "https://example.com/platform"}}}))
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(platform))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(platform))
     monkeypatch.setattr("sinopharm.community.url_safety.validate_public_http_url", lambda *a, **k: None)
     response = personal_client.post(
         "/api/capabilities/installations",
@@ -213,7 +213,7 @@ def test_tool_assembly_combines_platform_and_only_current_owner(personal_client,
 
     path = tmp_path / "deployment.json"
     path.write_text(json.dumps({"mcpServers": {"shared": {"type": "http", "url": "https://example.com/mcp"}}}))
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(path))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(path))
     shared = tag_mcp_tool(StructuredTool.from_function(lambda: "platform", name="shared_test", description="Shared tool"), server_name="shared")
     monkeypatch.setattr("sinopharm.mcp.cache.get_cached_mcp_tools", lambda: [shared])
 
@@ -254,7 +254,7 @@ def test_deployment_name_collision_does_not_publish_a_personal_tool(personal_cli
     name = next(iter(load_user_mcp_config("alice").mcp_servers))
     path = tmp_path / "deployment.json"
     path.write_text(json.dumps({"mcpServers": {name: {"type": "http", "url": "https://example.com/platform"}}}))
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(path))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(path))
     platform = tag_mcp_tool(StructuredTool.from_function(lambda: "platform", name=name + "_test", description="Shared tool"), server_name=name)
     monkeypatch.setattr("sinopharm.mcp.cache.get_cached_mcp_tools", lambda: [platform])
 
@@ -307,7 +307,7 @@ def test_ordinary_users_install_and_manage_bundled_connections(personal_client, 
     app.dependency_overrides[get_config] = lambda: SimpleNamespace()
     platform = tmp_path / "deployment.json"
     platform.write_text(json.dumps({"mcpServers": {}}))
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(platform))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(platform))
     user = {"test-user": "alice", "test-role": "user"}
     name = "my-" + provider
     # 网络 UI 安装了每个与范围"用户"的目录连接。

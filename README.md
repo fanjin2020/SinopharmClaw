@@ -1,6 +1,8 @@
 # SinopharmClaw
 
-**2026-12-20 本地集成**　[调度、聊天确认及画像性能测试](docs/sc-dispatch-integration-20261220.md)。当前迁移头为 `0073_dispatch_learning`。行为采集、本地 BGE 训练和自动切换默认关闭。模拟评估不改变生效版本。
+**2026-12-26 复审整改**　数据库迁移头为 `0082_review_delivery`，部署前备份并在隔离库验证。核账、回调隔离和消费进程状态见[运维与审计](frontend/src/handbook/operations.md)，候选门禁和画像变更见[调度手册](frontend/src/handbook/agents-routing.md)与[智能学习手册](frontend/src/handbook/learning.md)。
+
+**2026-12-20 本地集成**　[调度、聊天确认及画像性能测试](docs/sc-dispatch-integration-20261220.md)。该批次迁移为 `0073_dispatch_learning`。行为采集、本地 BGE 训练和自动切换默认关闭。模拟评估不改变生效版本。
 
 **2026-12-20 本地修订**　[智能调度、智能学习与技能工坊逐项方案](docs/sc-review-revision-20261220.md)。新功能涉及迁移 `0072_review`。替换环境前请核对数据库版本。本次调度试验默认不参与正式回答。
 
@@ -93,7 +95,7 @@ make dev
 
 `make dev` 启动网关、前端及统一代理。运行前需要在 `config.yaml` 里配置可用模型。安装、环境变量和各运行方式见[安装说明](Install.md)。
 
-运行后端测试时请使用独立的工作副本、运行目录和测试数据库。测试默认不向上查找 `.env`。需要指定测试配置时，可用 `DEER_FLOW_ENV_FILE` 指向独立的测试文件。已经导出的进程变量仍然有效，启动前请确认它们指向测试环境。
+运行后端测试时请使用独立的工作副本、运行目录和测试数据库。测试默认不向上查找 `.env`。需要指定测试配置时，可用 `SINOPHARM_ENV_FILE` 指向独立的测试文件。已经导出的进程变量仍然有效，启动前请确认它们指向测试环境。
 
 <a id="configuration"></a>
 
@@ -172,6 +174,14 @@ make dev
 新代码使用 `sinopharm`、`sinopharm_extension_api` 和 `sinopharm` 命令。旧 Python 导入和 `deerflow` 命令保留兼容入口；插件发现组仍为 `deerflow.extensions`。旧分发包依赖与 Python 导入别名不同，升级第三方插件前应在隔离环境中核对依赖。
 
 升级已有实例请保留原有 Compose 项目名、Helm 发布名、卷路径及数据库配置。若新旧数据目录同时存在，请显式设置 `SINOPHARM_HOME` 指向已有数据。备份目录可用 `SC_BACKUP_DIR` 指定；默认优先新目录，新目录不存在时回退到已有旧备份目录。切换前先做备份，回退时使用旧版本和原配置，不要清空卷。
+
+#### 环境变量前缀迁移
+
+升级前，将部署配置中使用的 `DEER_FLOW_` 前缀换成 `SINOPHARM_`，逐项保留原值。检查 Compose 的 dotenv 文件及启动环境、Helm values 和外部 Secret、CI/CD 变量、systemd 或其他进程管理器、配置文件内的变量引用以及对外维护的启动脚本。原有 `SC_`、`AUTH_JWT_SECRET`、`BETTER_AUTH_SECRET` 和 `PROVISIONER_API_KEY` 保持原样。
+
+- Compose 部署保留一份仅限回退版本使用的原始环境配置。新版本使用同值的新变量，包括数据根目录、配置路径、Redis URL、内部认证令牌和凭据加密密钥。使用独立的环境配置启动新版本，发布校验会拒绝传入网关或其他组件的旧变量。
+- Helm 自动生成的应用 Secret 会继承原值，并在其中保留两套键名，以支持滚动更新期间的旧 Pod 和回退。使用 `existingAppSecret` 时，在升级前用原值创建 `SINOPHARM_INTERNAL_AUTH_TOKEN` 和 `SINOPHARM_CREDENTIALS_KEY` 对应的新键。回退有效期内保留旧键。使用 `helm template` 离线生成的随机 Secret 不应用于已有环境。通过能访问当前 Secret 的 Helm 升级流程保留既有值。
+- 放量前验证新实例连接原数据库、Redis 和卷，使用既有会话登录，读取已有的加密凭据，核对内部认证，以及多副本间的会话、流式事件和沙箱归属。以旧版本和对应环境配置演练回退。生产发布和回退演练均通过、外部注入与任务全部切换、旧 Pod 已退出且回退窗口结束后，为托管 Secret 设置 `retainLegacyAppSecretKeys: false`，并移除外部 Secret 中的旧键。逐个发布检查集群中的 Secret 键名，确认旧键已移除后再删除 Chart 的继承逻辑。
 
 ## 运维与数据交付
 

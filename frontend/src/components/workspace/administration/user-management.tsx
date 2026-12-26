@@ -85,7 +85,7 @@ function UserAccountList({ viewerId }: { viewerId: string }) {
     setPending(true);
     setError(null);
     try {
-      await directoryApi("users/" + row.id, "DELETE");
+      await directoryApi(`users/${encodeURIComponent(row.id)}`, "DELETE");
       await refreshDirectory(client, viewerId);
       toast.success("已删除账号");
     } catch (e) {

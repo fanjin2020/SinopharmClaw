@@ -179,7 +179,7 @@ def test_version_26_config_upgrades_to_checkpoint_channel_mode(tmp_path, caplog)
     assert "outdated" in caplog.text
     assert "(version 26)" in caplog.text
 
-    env = {**os.environ, "DEER_FLOW_CONFIG_PATH": str(config_path)}
+    env = {**os.environ, "SINOPHARM_CONFIG_PATH": str(config_path)}
     result = subprocess.run(
         [SCRIPT_BASH, str(repo_root / "scripts" / "config-upgrade.sh")],
         env=env,
@@ -233,7 +233,7 @@ def test_version_41_config_moves_legacy_ragflow_settings_to_tool(tmp_path):
     }
     config_path.write_text(yaml.dump(legacy), encoding="utf-8")
 
-    env = {**os.environ, "DEER_FLOW_CONFIG_PATH": str(config_path)}
+    env = {**os.environ, "SINOPHARM_CONFIG_PATH": str(config_path)}
     result = subprocess.run(
         [SCRIPT_BASH, str(repo_root / "scripts" / "config-upgrade.sh")],
         env=env,
@@ -282,7 +282,7 @@ def test_version_41_tools_only_ragflow_config_enables_knowledge_capability(tmp_p
     }
     config_path.write_text(yaml.dump(legacy), encoding="utf-8")
 
-    env = {**os.environ, "DEER_FLOW_CONFIG_PATH": str(config_path)}
+    env = {**os.environ, "SINOPHARM_CONFIG_PATH": str(config_path)}
     result = subprocess.run(
         [SCRIPT_BASH, str(repo_root / "scripts" / "config-upgrade.sh")],
         env=env,
@@ -332,7 +332,7 @@ def test_version_45_tools_only_ragflow_config_runs_knowledge_migration(tmp_path)
         encoding="utf-8",
     )
 
-    env = {**os.environ, "DEER_FLOW_CONFIG_PATH": str(config_path)}
+    env = {**os.environ, "SINOPHARM_CONFIG_PATH": str(config_path)}
     result = subprocess.run(
         [SCRIPT_BASH, str(repo_root / "scripts" / "config-upgrade.sh")],
         env=env,
@@ -382,7 +382,7 @@ def test_version_45_tools_only_lightrag_config_keeps_knowledge_tool_available(tm
         encoding="utf-8",
     )
 
-    env = {**os.environ, "DEER_FLOW_CONFIG_PATH": str(config_path)}
+    env = {**os.environ, "SINOPHARM_CONFIG_PATH": str(config_path)}
     result = subprocess.run(
         [SCRIPT_BASH, str(repo_root / "scripts" / "config-upgrade.sh")],
         env=env,
@@ -436,7 +436,7 @@ def test_version_45_lightrag_config_preserves_explicit_disabled_gate(tmp_path):
         encoding="utf-8",
     )
 
-    env = {**os.environ, "DEER_FLOW_CONFIG_PATH": str(config_path)}
+    env = {**os.environ, "SINOPHARM_CONFIG_PATH": str(config_path)}
     result = subprocess.run(
         [SCRIPT_BASH, str(repo_root / "scripts" / "config-upgrade.sh")],
         env=env,
@@ -569,7 +569,7 @@ def test_version_46_pii_enabled_config_upgrade_generates_token_secret(tmp_path):
         encoding="utf-8",
     )
 
-    env = {**os.environ, "DEER_FLOW_CONFIG_PATH": str(config_path)}
+    env = {**os.environ, "SINOPHARM_CONFIG_PATH": str(config_path)}
     result = subprocess.run(
         [SCRIPT_BASH, str(repo_root / "scripts" / "config-upgrade.sh")],
         env=env,
@@ -614,7 +614,7 @@ def test_version_46_pii_disabled_config_upgrade_skips_token_secret(tmp_path):
         encoding="utf-8",
     )
 
-    env = {**os.environ, "DEER_FLOW_CONFIG_PATH": str(config_path)}
+    env = {**os.environ, "SINOPHARM_CONFIG_PATH": str(config_path)}
     result = subprocess.run(
         [SCRIPT_BASH, str(repo_root / "scripts" / "config-upgrade.sh")],
         env=env,
@@ -646,8 +646,8 @@ def _run_config_upgrade_in_checkout(checkout: Path, **env_overrides: str):
     import shutil
     import subprocess
 
-    project_root = Path(env_overrides.get("DEER_FLOW_PROJECT_ROOT", checkout))
-    if "DEER_FLOW_CONFIG_PATH" not in env_overrides and project_root.is_dir() and not (project_root / "config.yaml").is_file():
+    project_root = Path(env_overrides.get("SINOPHARM_PROJECT_ROOT", checkout))
+    if "SINOPHARM_CONFIG_PATH" not in env_overrides and project_root.is_dir() and not (project_root / "config.yaml").is_file():
         assert not any(path.exists() for path in _legacy_config_candidates()), "would fall back to the real repository's config.yaml"
 
     repo_root = Path(__file__).resolve().parents[2]
@@ -656,9 +656,9 @@ def _run_config_upgrade_in_checkout(checkout: Path, **env_overrides: str):
     shutil.copy2(repo_root / "scripts" / "config-upgrade.sh", checkout / "scripts" / "config-upgrade.sh")
     shutil.copy2(repo_root / "config.example.yaml", checkout / "config.example.yaml")
 
-    env = {key: value for key, value in os.environ.items() if key not in {"DEER_FLOW_CONFIG_PATH", "DEER_FLOW_PROJECT_ROOT", "DEER_FLOW_ENV_FILE"}}
+    env = {key: value for key, value in os.environ.items() if key not in {"SINOPHARM_CONFIG_PATH", "SINOPHARM_PROJECT_ROOT", "SINOPHARM_ENV_FILE"}}
     # 仅在临时副本显式提供测试配置时，恢复子进程的 dotenv 解析。
-    if (checkout / ".env").is_file() or "DEER_FLOW_ENV_FILE" in env_overrides:
+    if (checkout / ".env").is_file() or "SINOPHARM_ENV_FILE" in env_overrides:
         env.pop("PYTHON_DOTENV_DISABLED", None)
     env["UV_PROJECT"] = str(repo_root / "backend")
     env.update(env_overrides)
@@ -697,13 +697,13 @@ def test_config_upgrade_targets_checkout_config_over_legacy_backend_copy(tmp_pat
 
 @pytest.mark.skipif(SCRIPT_BASH is None, reason="repo shell-script tests need Git Bash on Windows")
 def test_config_upgrade_honors_sinopharm_project_root(tmp_path):
-    """An exported DEER_FLOW_PROJECT_ROOT decides the file, as it does for the Gateway."""
+    """An exported SINOPHARM_PROJECT_ROOT decides the file, as it does for the Gateway."""
     checkout = tmp_path / "checkout"
     project_root = tmp_path / "project"
     checkout_text = _write_outdated_config(checkout / "config.yaml")
     _write_outdated_config(project_root / "config.yaml")
 
-    result = _run_config_upgrade_in_checkout(checkout, DEER_FLOW_PROJECT_ROOT=str(project_root))
+    result = _run_config_upgrade_in_checkout(checkout, SINOPHARM_PROJECT_ROOT=str(project_root))
     assert result.returncode == 0, result.stdout + result.stderr
 
     upgraded = yaml.safe_load((project_root / "config.yaml").read_text(encoding="utf-8"))
@@ -719,9 +719,9 @@ def test_config_upgrade_fails_on_missing_sinopharm_config_path(tmp_path):
     legacy_text = _write_outdated_config(checkout / "backend" / "config.yaml")
     missing = tmp_path / "missing" / "config.yaml"
 
-    result = _run_config_upgrade_in_checkout(checkout, DEER_FLOW_CONFIG_PATH=str(missing))
+    result = _run_config_upgrade_in_checkout(checkout, SINOPHARM_CONFIG_PATH=str(missing))
     assert result.returncode != 0
-    assert "DEER_FLOW_CONFIG_PATH" in result.stderr
+    assert "SINOPHARM_CONFIG_PATH" in result.stderr
     assert (checkout / "config.yaml").read_text(encoding="utf-8") == checkout_text
     assert (checkout / "backend" / "config.yaml").read_text(encoding="utf-8") == legacy_text
 
@@ -732,9 +732,9 @@ def test_config_upgrade_reports_invalid_sinopharm_project_root(tmp_path):
     checkout = tmp_path / "checkout"
     checkout_text = _write_outdated_config(checkout / "config.yaml")
 
-    result = _run_config_upgrade_in_checkout(checkout, DEER_FLOW_PROJECT_ROOT=str(tmp_path / "missing"))
+    result = _run_config_upgrade_in_checkout(checkout, SINOPHARM_PROJECT_ROOT=str(tmp_path / "missing"))
     assert result.returncode != 0
-    assert "DEER_FLOW_PROJECT_ROOT is set to" in result.stderr
+    assert "SINOPHARM_PROJECT_ROOT is set to" in result.stderr
     assert "Traceback" not in result.stderr
     assert (checkout / "config.yaml").read_text(encoding="utf-8") == checkout_text
 
@@ -746,7 +746,7 @@ def test_config_upgrade_honors_sinopharm_config_path_from_dotenv(tmp_path):
     live = tmp_path / "live" / "config.yaml"
     checkout_text = _write_outdated_config(checkout / "config.yaml")
     _write_outdated_config(live)
-    (checkout / ".env").write_text(f"DEER_FLOW_CONFIG_PATH={live}\n", encoding="utf-8")
+    (checkout / ".env").write_text(f"SINOPHARM_CONFIG_PATH={live}\n", encoding="utf-8")
 
     result = _run_config_upgrade_in_checkout(checkout)
     assert result.returncode == 0, result.stdout + result.stderr
@@ -757,12 +757,12 @@ def test_config_upgrade_honors_sinopharm_config_path_from_dotenv(tmp_path):
 
 @pytest.mark.skipif(SCRIPT_BASH is None, reason="repo shell-script tests need Git Bash on Windows")
 def test_config_upgrade_resolves_relative_sinopharm_config_path_from_backend(tmp_path):
-    """The Gateway runs from backend/, so a relative DEER_FLOW_CONFIG_PATH is relative to it."""
+    """The Gateway runs from backend/, so a relative SINOPHARM_CONFIG_PATH is relative to it."""
     checkout = tmp_path / "checkout"
     checkout_text = _write_outdated_config(checkout / "config.yaml")
     _write_outdated_config(checkout / "backend" / "custom.yaml")
 
-    result = _run_config_upgrade_in_checkout(checkout, DEER_FLOW_CONFIG_PATH="custom.yaml")
+    result = _run_config_upgrade_in_checkout(checkout, SINOPHARM_CONFIG_PATH="custom.yaml")
     assert result.returncode == 0, result.stdout + result.stderr
 
     upgraded = yaml.safe_load((checkout / "backend" / "custom.yaml").read_text(encoding="utf-8"))
@@ -801,7 +801,7 @@ def test_config_upgrade_feeds_inline_python_on_stdin():
 
 @pytest.mark.skipif(SCRIPT_BASH is None, reason="repo shell-script tests need Git Bash on Windows")
 def test_config_upgrade_honors_sinopharm_env_file_over_checkout_dotenv(tmp_path):
-    """An explicit DEER_FLOW_ENV_FILE selection must win over the checkout .env.
+    """An explicit SINOPHARM_ENV_FILE selection must win over the checkout .env.
 
     The Gateway loads the selected env file and upgrades the config it points
     at; this script must not pre-load the checkout .env first, or its values
@@ -813,11 +813,11 @@ def test_config_upgrade_honors_sinopharm_env_file_over_checkout_dotenv(tmp_path)
     _write_outdated_config(checkout / "config.yaml")
     _write_outdated_config(live)
     _write_outdated_config(other)
-    (checkout / ".env").write_text(f"DEER_FLOW_CONFIG_PATH={other}\n", encoding="utf-8")
+    (checkout / ".env").write_text(f"SINOPHARM_CONFIG_PATH={other}\n", encoding="utf-8")
     stage = checkout / "stage.env"
-    stage.write_text(f"DEER_FLOW_CONFIG_PATH={live}\n", encoding="utf-8")
+    stage.write_text(f"SINOPHARM_CONFIG_PATH={live}\n", encoding="utf-8")
 
-    result = _run_config_upgrade_in_checkout(checkout, DEER_FLOW_ENV_FILE=str(stage))
+    result = _run_config_upgrade_in_checkout(checkout, SINOPHARM_ENV_FILE=str(stage))
     assert result.returncode == 0, result.stdout + result.stderr
 
     assert yaml.safe_load(live.read_text(encoding="utf-8"))["config_version"] > 1
@@ -832,8 +832,8 @@ def test_config_upgrade_checkout_helper_ignores_inherited_env_file(tmp_path, mon
     developer_config = tmp_path / "developer" / "config.yaml"
     developer_text = _write_outdated_config(developer_config)
     developer_env = tmp_path / "developer.env"
-    developer_env.write_text(f"DEER_FLOW_CONFIG_PATH={developer_config}\n", encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_ENV_FILE", str(developer_env))
+    developer_env.write_text(f"SINOPHARM_CONFIG_PATH={developer_config}\n", encoding="utf-8")
+    monkeypatch.setenv("SINOPHARM_ENV_FILE", str(developer_env))
 
     result = _run_config_upgrade_in_checkout(checkout)
     assert result.returncode == 0, result.stdout + result.stderr

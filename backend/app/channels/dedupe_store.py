@@ -269,7 +269,7 @@ def make_inbound_dedupe_store(app_config: Any | None = None) -> InboundDedupeSto
         db_is_postgres = db_backend == "postgres"
 
     workers, worker_env = _gateway_workers()
-    # 工作进程只看到一棵过程树。 Kubernetes 复制品通过 deployment.multi_instance / DEER_FLOW_MULTI_INSTANCE.
+    # 工作进程只看到一棵过程树。 Kubernetes 复制品通过 deployment.multi_instance / SINOPHARM_MULTI_INSTANCE.
     declaration = multi_instance_declaration(app_config)
     multi_worker = workers > 1 or declaration is not None
     topology = f"{worker_env}>1" if workers > 1 else getattr(declaration, "knob", None)

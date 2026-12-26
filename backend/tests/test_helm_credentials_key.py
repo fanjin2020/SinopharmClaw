@@ -1,4 +1,4 @@
-"""The Helm chart generates and injects ``DEER_FLOW_CREDENTIALS_KEY``.
+"""The Helm chart generates and injects ``SINOPHARM_CREDENTIALS_KEY``.
 
 Every gateway Pod must encrypt and decrypt stored credentials with one key, so
 the chart generates a Fernet key into the app Secret once, preserves it across
@@ -40,7 +40,7 @@ def _render_chart(*settings: str) -> list[dict]:
     command = [helm, "template", "sinopharm", str(CHART)]
     for setting in settings:
         command.extend(["--set", setting])
-    rendered = subprocess.run(command, check=True, capture_output=True, text=True).stdout
+    rendered = subprocess.run(command, check=True, capture_output=True, encoding="utf-8").stdout
     return [document for document in yaml.safe_load_all(rendered) if isinstance(document, dict)]
 
 
@@ -58,7 +58,7 @@ def _env(container: dict) -> dict[str, dict]:
 
 
 def test_rendered_app_secret_carries_a_valid_fernet_key() -> None:
-    key = _app_secret(_render_chart())["stringData"][CREDENTIALS_KEY_ENV_VAR]
+    key = base64.b64decode(_app_secret(_render_chart())["data"][CREDENTIALS_KEY_ENV_VAR], validate=True).decode()
 
     assert _FERNET_KEY.fullmatch(key), "must be urlsafe base64 of 32 bytes"
     assert len(base64.urlsafe_b64decode(key)) == 32
@@ -68,8 +68,8 @@ def test_rendered_app_secret_carries_a_valid_fernet_key() -> None:
 
 def test_each_fresh_render_generates_an_independent_key() -> None:
     """randBytes, not a constant: two installs must not share a key."""
-    first = _app_secret(_render_chart())["stringData"][CREDENTIALS_KEY_ENV_VAR]
-    second = _app_secret(_render_chart())["stringData"][CREDENTIALS_KEY_ENV_VAR]
+    first = _app_secret(_render_chart())["data"][CREDENTIALS_KEY_ENV_VAR]
+    second = _app_secret(_render_chart())["data"][CREDENTIALS_KEY_ENV_VAR]
     assert first != second
 
 
@@ -77,8 +77,22 @@ def test_app_secret_template_preserves_the_key_across_upgrades() -> None:
     """``helm template`` never sees ``lookup`` results, so pin the preservation in the source."""
     template = APP_SECRET_TEMPLATE.read_text(encoding="utf-8")
     assert f'index $prev.data "{CREDENTIALS_KEY_ENV_VAR}"' in template, "a regenerated key would make every stored credential unreadable"
-    assert f"{CREDENTIALS_KEY_ENV_VAR}: {{{{ $credentialsKey | quote }}}}" in template
+    assert 'index $prev.data "DEER_FLOW_CREDENTIALS_KEY"' in template
+    assert 'index $prev.data "DEER_FLOW_INTERNAL_AUTH_TOKEN"' in template
+    assert f"{CREDENTIALS_KEY_ENV_VAR}: {{{{ $credentialsKey | b64enc | quote }}}}" in template
     assert 'randBytes 32 | replace "+" "-" | replace "/" "_"' in template
+
+
+def test_app_secret_retains_legacy_keys_only_during_rollback_window() -> None:
+    documents = _render_chart()
+    keys = _app_secret(documents)["data"]
+    for suffix in ("INTERNAL_AUTH_TOKEN", "CREDENTIALS_KEY"):
+        assert keys[f"DEER_FLOW_{suffix}"] == keys[f"SINOPHARM_{suffix}"]
+        assert f"DEER_FLOW_{suffix}" not in _env(_gateway(documents))
+
+    retired = _app_secret(_render_chart("retainLegacyAppSecretKeys=false"))["data"]
+    assert all(not name.startswith("DEER_FLOW_") for name in retired)
+    assert {"SINOPHARM_INTERNAL_AUTH_TOKEN", "SINOPHARM_CREDENTIALS_KEY"} <= retired.keys()
 
 
 @pytest.mark.parametrize("replicas", ["1", "3"])

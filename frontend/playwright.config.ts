@@ -35,7 +35,7 @@ export default defineConfig({
         timeout: process.env.CI ? 300_000 : 120_000,
         env: {
           SKIP_ENV_VALIDATION: "1",
-          DEER_FLOW_AUTH_DISABLED: "1",
+          SINOPHARM_AUTH_DISABLED: "1",
         },
       },
 });

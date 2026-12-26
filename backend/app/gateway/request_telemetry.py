@@ -111,8 +111,7 @@ def maybe_log_request_stages(
     request_id = get_current_trace_id() or "-"
     log_fn = logger.warning if status >= 500 or total_ms >= slow_threshold else logger.info
     log_fn(
-        "请求阶段耗时 request_id=%s method=%s route=%s status=%d first_byte_ms=%.1f total_ms=%.1f "
-        "route_ms=%.1f external_sql_ms=%.1f external_sql_calls=%d llm_ttft_ms=%.1f",
+        "请求阶段耗时 request_id=%s method=%s route=%s status=%d first_byte_ms=%.1f total_ms=%.1f route_ms=%.1f external_sql_ms=%.1f external_sql_calls=%d llm_ttft_ms=%.1f",
         request_id,
         method or "-",
         route_template or "(unmatched)",

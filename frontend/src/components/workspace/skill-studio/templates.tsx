@@ -133,7 +133,7 @@ function TemplateForm({
         event.preventDefault();
         if (!ready || busy) return;
         void run(async () => {
-          const draft = await api<Draft>(root + "/drafts", {
+          const draft = await api<Draft>(`${root}/drafts`, {
             revision: 0,
             body: {
               title: template.title,

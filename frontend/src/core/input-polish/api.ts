@@ -1,6 +1,5 @@
 import { throwGatewayApiError } from "@/core/api/errors";
-import { fetch } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayFetch } from "@/core/api/gateway-request";
 
 export type InputPolishRequest = {
   text: string;
@@ -17,7 +16,7 @@ export async function polishInputDraft(
   request: InputPolishRequest,
   options?: { signal?: AbortSignal },
 ): Promise<InputPolishResponse> {
-  const response = await fetch(`${getBackendBaseURL()}/api/input-polish`, {
+  const response = await gatewayFetch("/api/input-polish", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),

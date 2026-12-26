@@ -49,14 +49,7 @@ async def agent_stats(days: int = Query(default=30, ge=1, le=90)):
     async def collect():
         since = now() - timedelta(days=days)
         async with database.require_session_factory()() as db:
-            rows = (
-                await db.execute(
-                    sa.select(traces.c.agent_id, traces.c.state, traces.c.failure_type, traces.c.elapsed_ms)
-                    .where(traces.c.created_at >= since)
-                    .order_by(traces.c.created_at.desc())
-                    .limit(5000)
-                )
-            ).all()
+            rows = (await db.execute(sa.select(traces.c.agent_id, traces.c.state, traces.c.failure_type, traces.c.elapsed_ms).where(traces.c.created_at >= since).order_by(traces.c.created_at.desc()).limit(5000))).all()
         stats: dict[str, dict] = {}
         for agent_id, st, failure_type, elapsed_ms in rows:
             if not agent_id:

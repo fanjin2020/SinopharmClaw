@@ -55,5 +55,5 @@ export function parseAllowedDevOrigins(raw) {
  * @returns {弦} (弦声)
  */
 export function getAllowedDevOrigins(env = process.env) {
-  return parseAllowedDevOrigins(env.DEER_FLOW_DEV_ALLOWED_ORIGINS);
+  return parseAllowedDevOrigins(env.SINOPHARM_DEV_ALLOWED_ORIGINS);
 }

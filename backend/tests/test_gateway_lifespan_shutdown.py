@@ -802,6 +802,7 @@ def _notification_startup_config(*, channel_connections_enabled: bool = True):
 
     return SimpleNamespace(
         log_level="INFO",
+        database=SimpleNamespace(backend="memory"),
         memory=SimpleNamespace(token_counting="char", enabled=False, shutdown_flush_timeout_seconds=5.0),
         scheduler=SimpleNamespace(
             enabled=False,
@@ -908,6 +909,15 @@ def test_lifespan_starts_notification_worker_when_enqueue_and_channel_are_wired(
     worker_stop.assert_awaited_once()
     stop_channel_service.assert_awaited_once()
     assert shutdown_events.index("worker") < shutdown_events.index("channels")
+
+
+@pytest.mark.parametrize(("role", "starts_delivery"), [("web", False), ("worker", True)])
+def test_split_lifespan_starts_notification_delivery_only_on_worker(monkeypatch, role, starts_delivery):
+    monkeypatch.setenv("SC_GATEWAY_ROLE", role)
+    worker_start, worker_stop, _, worker, _, scheduler = asyncio.run(_run_lifespan_with_notification_worker(channel_service_available=True))
+    assert worker_start.await_count == worker_stop.await_count == int(starts_delivery)
+    assert (worker is not None) is starts_delivery
+    scheduler.detach_notification_outbox.assert_not_called()
 
 
 def test_lifespan_wires_notifications_after_the_channel_service_starts() -> None:

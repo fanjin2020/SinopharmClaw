@@ -19,7 +19,7 @@ def payload(argument):
 def test_cache_signature_identifies_the_parsed_revision(tmp_path: Path, monkeypatch, load_mode, race_phase):
     path = tmp_path / "extensions.json"
     backup = tmp_path / "backup.json"
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(path))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(path))
     extensions.reset_extensions_config()
     try:
         if load_mode == "automatic-reload":

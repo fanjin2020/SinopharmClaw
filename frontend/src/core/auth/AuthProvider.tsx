@@ -10,6 +10,7 @@ import React, {
   type ReactNode,
 } from "react";
 
+import { gatewayRawFetch } from "@/core/api/gateway-request";
 import { useArtifactDraftOwner } from "@/core/artifacts/draft-context";
 
 import { isStaticWebsiteOnly } from "../static-mode";
@@ -109,7 +110,7 @@ export function AuthProvider({
 
     try {
       setIsLoading(true);
-      const res = await fetch("/api/v1/auth/me", {
+      const res = await gatewayRawFetch("", "/api/v1/auth/me", {
         credentials: "include",
       });
       if (requestId !== authRequestRef.current) return;
@@ -175,7 +176,7 @@ export function AuthProvider({
 
     let logoutFailed = false;
     try {
-      const res = await fetch("/api/v1/auth/logout", {
+      const res = await gatewayRawFetch("", "/api/v1/auth/logout", {
         method: "POST",
         credentials: "include",
       });

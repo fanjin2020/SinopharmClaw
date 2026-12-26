@@ -299,7 +299,7 @@ OIDC 细节见 [SSO.md](SSO.md)。IM 绑定细节见 [IM_CHANNEL_CONNECTIONS.md]
 
 | 维度 | IM Channel 绑定（子类 A） | Internal Auth 直接 HTTP（子类 B） |
 |---|---|---|
-| 平台凭证 | `channels.*` 机器人配置 + Gateway 内部调用 | 部署级 `DEER_FLOW_INTERNAL_AUTH_TOKEN` |
+| 平台凭证 | `channels.*` 机器人配置 + Gateway 内部调用 | 部署级 `SINOPHARM_INTERNAL_AUTH_TOKEN` |
 | SinopharmClaw 用户来源 | 必须绑定到 `users` 表中的真实账号 | **不创建** `users` 行；使用合成 `system_role=internal` 用户 |
 | 外部身份登记 | `channel_connections` + `channel_conversations`（可审计、可撤销） | 请求头 `X-DeerFlow-Owner-User-Id`（平台自声明，如 `feishu_ou_alice`） |
 | 典型调用方 | SinopharmClaw 内置 IM worker（飞书 / 企业微信 / Slack / Telegram …） | 合作方后端（如飞书或企业微信自建应用网关） |
@@ -318,7 +318,7 @@ OIDC 细节见 [SSO.md](SSO.md)。IM 绑定细节见 [IM_CHANNEL_CONNECTIONS.md]
 Gateway 启动时设置环境变量：
 
 ```bash
-export DEER_FLOW_INTERNAL_AUTH_TOKEN="<long-random-secret>"
+export SINOPHARM_INTERNAL_AUTH_TOKEN="<long-random-secret>"
 ```
 
 未配置时 Gateway 会为每个 worker 进程生成随机 token（不利于多副本或与集成方对齐）；生产环境应显式配置并仅在内网可达的调用链中分发。
@@ -327,7 +327,7 @@ export DEER_FLOW_INTERNAL_AUTH_TOKEN="<long-random-secret>"
 
 | Header | 必填 | 说明 |
 |---|---|---|
-| `X-DeerFlow-Internal-Token` | 是 | 必须等于 Gateway 的 `DEER_FLOW_INTERNAL_AUTH_TOKEN`；缺失或错误 → `401` |
+| `X-DeerFlow-Internal-Token` | 是 | 必须等于 Gateway 的 `SINOPHARM_INTERNAL_AUTH_TOKEN`；缺失或错误 → `401` |
 | `X-DeerFlow-Owner-User-Id` | 需要用户隔离时必填 | 平台侧用户标识，如 `feishu_ou_alice`（飞书 `open_id`）或 `wecom_user_bob`（企业微信成员 id）；同一用户的建 thread / 续聊应保持一致。缺失时落到 `default` 用户桶 |
 
 Internal Auth **不使用**浏览器 `access_token` cookie，也**不参与**前端 CSRF double-submit cookie 流程。SinopharmClaw 内置 IM worker 在进程内同时附带 Internal Token 与 CSRF cookie/header；第三方平台做 server-to-server HTTP 集成时通常只发送 Internal 相关 header。
@@ -368,7 +368,7 @@ Internal Auth 是**平台信任模型**，不是终端用户认证：
 
 #### 安全建议
 
-- **推荐**：平台后端持有 `DEER_FLOW_INTERNAL_AUTH_TOKEN`，按已认证业务用户设置 `X-DeerFlow-Owner-User-Id`。
+- **推荐**：平台后端持有 `SINOPHARM_INTERNAL_AUTH_TOKEN`，按已认证业务用户设置 `X-DeerFlow-Owner-User-Id`。
 - **不推荐**：把共享 token 直接发给每个终端用户自行调用——此时终端用户只需伪造 `Owner-User-Id` 即可冒充他人，SinopharmClaw 无法验证平台侧身份。
 - Token 应视为部署密钥：不进 git、不写入前端、仅通过内网或 mTLS 保护的后端链路传输。
 

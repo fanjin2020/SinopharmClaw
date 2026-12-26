@@ -1215,8 +1215,8 @@
 在项目的 backend 目录运行离线定向测试。Windows 上使用项目虚拟环境并确保当前进程可找到 GNU make。后端默认禁止真实调用。下方列出本次文件范围，测试前先检查使用的是独立测试目录。
 
 ```powershell
-$env:DEER_FLOW_HOME = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
-$env:DEER_FLOW_RUN_LIVE_TESTS = "0"
+$env:SINOPHARM_HOME = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
+$env:SINOPHARM_RUN_LIVE_TESTS = "0"
 $env:PYTHONPATH = "."
 .\.venv\Scripts\python.exe -m pytest -m "not live" -q tests/test_review_learning.py tests/test_review_delivery.py tests/test_skill_studio.py tests/test_evolution.py tests/test_intelligence_suite.py tests/test_organization.py tests/test_router_v3.py tests/test_light_router.py tests/test_dispatch_improvements.py tests/test_business_apps.py tests/test_application_database_browser.py tests/test_console_access.py tests/test_agent_account_grants.py tests/test_enterprise_hardening.py tests/test_gateway_services.py tests/test_hr_routing.py tests/test_hr_database_sources.py tests/test_employee_questions.py tests/test_report_export.py tests/test_lead_agent_model_resolution.py tests/test_context_compaction.py tests/test_learning_workflow.py tests/test_studio_maintenance.py tests/test_client_live_policy.py
 ```

@@ -97,7 +97,7 @@ $env:OMP_NUM_THREADS = "1"
 $env:OPENBLAS_NUM_THREADS = "1"
 $env:SC_TEST_LOCAL_BGE = "1"
 $dir = Join-Path $env:TEMP ("sc-integration-" + [guid]::NewGuid().ToString("N"))
-$env:DEER_FLOW_HOME = Join-Path $dir "home"
+$env:SINOPHARM_HOME = Join-Path $dir "home"
 $python = "./.venv/Scripts/python.exe"
 & $python -m scripts.benchmark.routing_lab --out "$dir/sim"
 & $python -m scripts.benchmark.profile_matrix --out "$dir/matrix" --generate-rows 10000 --width 24

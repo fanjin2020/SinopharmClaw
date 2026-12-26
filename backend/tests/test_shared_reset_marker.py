@@ -276,7 +276,7 @@ def test_reset_forgets_the_observed_state(config_path: Path) -> None:
 
 def test_resolve_shared_config_path_treats_a_missing_explicit_file_as_unconfigured(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     missing = tmp_path / "missing.json"
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(missing))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(missing))
 
     with pytest.raises(FileNotFoundError):
         ExtensionsConfig.resolve_config_path()
@@ -284,6 +284,6 @@ def test_resolve_shared_config_path_treats_a_missing_explicit_file_as_unconfigur
 
 
 def test_resolve_shared_config_path_returns_the_explicit_file(config_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(config_path))
 
     assert resolve_shared_config_path() == config_path

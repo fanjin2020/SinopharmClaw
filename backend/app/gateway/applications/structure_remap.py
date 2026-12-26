@@ -285,17 +285,21 @@ async def _load_studio_references(db, aid: str):
     from sinopharm.persistence import studio as studio_tables
 
     asset_rows = (
-        await db.execute(
-            sa.select(
-                studio_tables.assets.c.asset_id,
-                studio_tables.assets.c.mapping,
-                studio_tables.assets.c.definition,
-            ).where(
-                studio_tables.assets.c.app_id == aid,
-                studio_tables.assets.c.enabled.is_(True),
+        (
+            await db.execute(
+                sa.select(
+                    studio_tables.assets.c.asset_id,
+                    studio_tables.assets.c.mapping,
+                    studio_tables.assets.c.definition,
+                ).where(
+                    studio_tables.assets.c.app_id == aid,
+                    studio_tables.assets.c.enabled.is_(True),
+                )
             )
         )
-    ).mappings().all()
+        .mappings()
+        .all()
+    )
     by_source = {}
     for item in asset_rows:
         mapping = item["mapping"] or {}
@@ -306,27 +310,31 @@ async def _load_studio_references(db, aid: str):
     if not by_source:
         return {}, []
     skill_rows = (
-        await db.execute(
-            sa.select(
-                studio_tables.bindings.c.draft_id,
-                studio_tables.versions.c.body,
-            )
-            .select_from(
-                studio_tables.bindings.join(
-                    studio_tables.reviews,
-                    studio_tables.bindings.c.review_id == studio_tables.reviews.c.id,
-                ).join(
-                    studio_tables.versions,
-                    studio_tables.reviews.c.version_id == studio_tables.versions.c.id,
+        (
+            await db.execute(
+                sa.select(
+                    studio_tables.bindings.c.draft_id,
+                    studio_tables.versions.c.body,
+                )
+                .select_from(
+                    studio_tables.bindings.join(
+                        studio_tables.reviews,
+                        studio_tables.bindings.c.review_id == studio_tables.reviews.c.id,
+                    ).join(
+                        studio_tables.versions,
+                        studio_tables.reviews.c.version_id == studio_tables.versions.c.id,
+                    )
+                )
+                .where(
+                    studio_tables.bindings.c.app_id == aid,
+                    studio_tables.bindings.c.enabled.is_(True),
+                    studio_tables.bindings.c.revoked.is_(False),
                 )
             )
-            .where(
-                studio_tables.bindings.c.app_id == aid,
-                studio_tables.bindings.c.enabled.is_(True),
-                studio_tables.bindings.c.revoked.is_(False),
-            )
         )
-    ).mappings().all()
+        .mappings()
+        .all()
+    )
     skills = []
     for item in skill_rows:
         body = item["body"] or {}
@@ -387,9 +395,7 @@ def analyze_drift_impact(published: dict, diff: dict, *, studio_assets=(), studi
                 changed = True
 
     impacted_metric_names = set(impacted_map)
-    impacted_asset_to_metric = {
-        a["asset_id"]: a["metric"] for a in studio_assets if a.get("metric") in impacted_metric_names
-    }
+    impacted_asset_to_metric = {a["asset_id"]: a["metric"] for a in studio_assets if a.get("metric") in impacted_metric_names}
     impacted_skills = []
     for sk in studio_skills:
         hit_metrics = sorted({impacted_asset_to_metric[aid] for aid in sk.get("asset_ids", []) if aid in impacted_asset_to_metric})
@@ -508,9 +514,7 @@ async def _scan_sources() -> dict:
     cursor = None
     summary = dict(scanned=0, drifted=0, clean=0, errors=0, items=[])
     while True:
-        query = sa.select(cols.app_id, cols.id, cols.name, cols.config).where(
-            cols.enabled.is_(True), cols.kind == "database", cols.published.is_not(None)
-        ).order_by(cols.app_id, cols.id).limit(DRIFT_PAGE_SIZE)
+        query = sa.select(cols.app_id, cols.id, cols.name, cols.config).where(cols.enabled.is_(True), cols.kind == "database", cols.published.is_not(None)).order_by(cols.app_id, cols.id).limit(DRIFT_PAGE_SIZE)
         if cursor is not None:
             aid, sid = cursor
             query = query.where(sa.or_(cols.app_id > aid, sa.and_(cols.app_id == aid, cols.id > sid)))

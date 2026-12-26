@@ -9,10 +9,10 @@ import importlib
 from types import SimpleNamespace
 
 import pytest
-from sinopharm_extension_api import ReleasePolicyProvider, canonical_hash, canonical_json, collect_release_policies
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
+from sinopharm_extension_api import ReleasePolicyProvider, canonical_hash, canonical_json, collect_release_policies
 
 
 def test_canonical_json_is_key_order_independent():

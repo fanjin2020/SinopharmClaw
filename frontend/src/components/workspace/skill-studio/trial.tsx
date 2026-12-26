@@ -159,9 +159,9 @@ export function TrialPanel({
   );
   const [request, setRequest] = useState<Trial>();
   const path = published
-    ? root + "/published/" + published.agent_id + "/" + published.id
+    ? (`${root}/published/${published.agent_id}/${published.id}` as const)
     : record
-      ? root + "/drafts/" + record.id + "/" + record.revision
+      ? (`${root}/drafts/${record.id}/${record.revision}` as const)
       : "";
   const result =
     path && path === executed && (request?.comparison ?? "") === comparison
@@ -184,7 +184,9 @@ export function TrialPanel({
       reset();
       const targetMonth = overrides?.month ?? period;
       const targetEnd =
-        overrides && "end_month" in overrides ? (overrides.end_month ?? "") : end;
+        overrides && "end_month" in overrides
+          ? (overrides.end_month ?? "")
+          : end;
       const targetComp =
         overrides && "comparison" in overrides
           ? (overrides.comparison ?? "")
@@ -203,11 +205,13 @@ export function TrialPanel({
           ? await saveForTrial(mode === "live" ? targetMonth : undefined)
           : undefined;
       const actual = saved
-        ? root + "/drafts/" + saved.id + "/" + saved.revision
+        ? (`${root}/drafts/${encodeURIComponent(saved.id)}/${saved.revision}` as const)
         : path;
       if (!actual) return;
       const reply = await api<Result>(
-        actual + (published ? "/execute" : "/test"),
+        published
+          ? `${root}/published/${published.agent_id}/${published.id}/execute`
+          : `${root}/drafts/${encodeURIComponent((saved ?? record)!.id)}/${(saved ?? record)!.revision}/test`,
         !published && mode === "live" && baselines.length
           ? { ...query, baselines }
           : query,
@@ -219,7 +223,9 @@ export function TrialPanel({
     });
   const closedMonths = targets
     .map((a) => a.closed_through)
-    .filter((v): v is string => typeof v === "string" && /^\d{4}-\d{2}$/.test(v))
+    .filter(
+      (v): v is string => typeof v === "string" && /^\d{4}-\d{2}$/.test(v),
+    )
     .sort();
   const latestClosed = closedMonths[0] ?? month();
   const disabled = (!path && !saveForTrial) || busy || !period;
@@ -488,7 +494,9 @@ export function TrialPanel({
                   <Chart
                     key={s.asset_id}
                     kind={s.chart}
-                    values={result.cells.filter((c) => c.asset_id === s.asset_id)}
+                    values={result.cells.filter(
+                      (c) => c.asset_id === s.asset_id,
+                    )}
                   />
                 ))}
           </div>
@@ -631,7 +639,7 @@ export function TrialPanel({
               </Button>
             </div>
           )}
-          {result.export_allowed && request ? (
+          {result.export_allowed && request && path ? (
             <div className="flex flex-wrap gap-2">
               {["pdf", "docx", "xlsx", "html"].map((kind) => (
                 <Button
@@ -643,7 +651,9 @@ export function TrialPanel({
                     void run(() => download(path, request, result.proof, kind))
                   }
                 >
-                  {kind === "html" ? "下载经营简报（可打印）" : `导出 ${kind.toUpperCase()}`}
+                  {kind === "html"
+                    ? "下载经营简报（可打印）"
+                    : `导出 ${kind.toUpperCase()}`}
                 </Button>
               ))}
             </div>

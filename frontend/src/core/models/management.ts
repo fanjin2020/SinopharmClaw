@@ -1,6 +1,5 @@
 import { throwGatewayApiError } from "@/core/api/errors";
-import { fetch } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayFetchRelative } from "@/core/api/gateway-relative";
 
 export type ModelDraft = {
   name: string;
@@ -53,19 +52,16 @@ async function request<T>(
   body?: SaveModelRequest,
   signal?: AbortSignal,
 ): Promise<T> {
-  const response = await fetch(
-    `${getBackendBaseURL()}/api/managed-models${suffix}`,
-    {
-      method,
-      signal,
-      ...(body
-        ? {
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body),
-          }
-        : {}),
-    },
-  );
+  const response = await gatewayFetchRelative(`/api/managed-models${suffix}`, {
+    method,
+    signal,
+    ...(body
+      ? {
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }
+      : {}),
+  });
   if (!response.ok)
     await throwGatewayApiError(response, "Model management request failed");
   return response.json() as Promise<T>;

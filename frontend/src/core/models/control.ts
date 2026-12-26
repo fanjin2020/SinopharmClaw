@@ -1,6 +1,5 @@
 import { throwGatewayApiError } from "@/core/api/errors";
-import { fetch } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayFetch } from "@/core/api/gateway-request";
 
 export type ModelControlScope = "task" | "turn" | "conversation";
 export type ModelControlDecision = {
@@ -42,7 +41,7 @@ export async function resolveModelControl(
   selection: { model_name?: string; scope?: ModelControlScope } = {},
   signal?: AbortSignal,
 ): Promise<ModelControlDecision> {
-  const response = await fetch(`${getBackendBaseURL()}/api/models/resolve`, {
+  const response = await gatewayFetch("/api/models/resolve", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({

@@ -1,5 +1,4 @@
-import { fetch } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayFetch } from "@/core/api/gateway-request";
 
 import type {
   LarkAuthCompleteRequest,
@@ -51,10 +50,9 @@ function normalizeLarkIntegrationStatus(
 export async function loadLarkIntegrationStatus(
   signal?: AbortSignal,
 ): Promise<LarkIntegrationStatus> {
-  const response = await fetch(
-    `${getBackendBaseURL()}/api/integrations/lark/status`,
-    { signal },
-  );
+  const response = await gatewayFetch("/api/integrations/lark/status", {
+    signal,
+  });
   if (!response.ok) {
     throw new LarkIntegrationRequestError(
       response.status,
@@ -65,12 +63,9 @@ export async function loadLarkIntegrationStatus(
 }
 
 export async function installLarkIntegration(): Promise<LarkInstallResponse> {
-  const response = await fetch(
-    `${getBackendBaseURL()}/api/integrations/lark/install`,
-    {
-      method: "POST",
-    },
-  );
+  const response = await gatewayFetch("/api/integrations/lark/install", {
+    method: "POST",
+  });
   if (!response.ok) {
     throw new LarkIntegrationRequestError(
       response.status,
@@ -84,16 +79,13 @@ export async function installLarkIntegration(): Promise<LarkInstallResponse> {
 export async function startLarkAuthorization(
   request: LarkAuthStartRequest = {},
 ): Promise<LarkAuthStartResponse> {
-  const response = await fetch(
-    `${getBackendBaseURL()}/api/integrations/lark/auth/start`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(request),
+  const response = await gatewayFetch("/api/integrations/lark/auth/start", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
     },
-  );
+    body: JSON.stringify(request),
+  });
   if (!response.ok) {
     throw new LarkIntegrationRequestError(
       response.status,
@@ -106,16 +98,13 @@ export async function startLarkAuthorization(
 export async function startLarkConfiguration(
   request: LarkConfigStartRequest = {},
 ): Promise<LarkConfigStartResponse> {
-  const response = await fetch(
-    `${getBackendBaseURL()}/api/integrations/lark/config/start`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(request),
+  const response = await gatewayFetch("/api/integrations/lark/config/start", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
     },
-  );
+    body: JSON.stringify(request),
+  });
   if (!response.ok) {
     throw new LarkIntegrationRequestError(
       response.status,
@@ -128,8 +117,8 @@ export async function startLarkConfiguration(
 export async function completeLarkConfiguration(
   request: LarkConfigCompleteRequest,
 ): Promise<LarkConfigCompleteResponse> {
-  const response = await fetch(
-    `${getBackendBaseURL()}/api/integrations/lark/config/complete`,
+  const response = await gatewayFetch(
+    "/api/integrations/lark/config/complete",
     {
       method: "POST",
       headers: {
@@ -151,8 +140,8 @@ export async function completeLarkConfiguration(
 export async function setLarkAppCredentials(
   request: LarkConfigCredentialsRequest,
 ): Promise<LarkConfigCompleteResponse> {
-  const response = await fetch(
-    `${getBackendBaseURL()}/api/integrations/lark/config/credentials`,
+  const response = await gatewayFetch(
+    "/api/integrations/lark/config/credentials",
     {
       method: "POST",
       headers: {
@@ -174,16 +163,13 @@ export async function setLarkAppCredentials(
 export async function completeLarkAuthorization(
   request: LarkAuthCompleteRequest,
 ): Promise<LarkAuthCompleteResponse> {
-  const response = await fetch(
-    `${getBackendBaseURL()}/api/integrations/lark/auth/complete`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(request),
+  const response = await gatewayFetch("/api/integrations/lark/auth/complete", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
     },
-  );
+    body: JSON.stringify(request),
+  });
   if (!response.ok) {
     throw new LarkIntegrationRequestError(
       response.status,

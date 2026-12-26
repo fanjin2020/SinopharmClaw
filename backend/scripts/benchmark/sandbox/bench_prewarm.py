@@ -1,6 +1,6 @@
 """Opt-in AIO prewarm A/B through a real agent graph and deterministic model.
 
-Run from backend with an explicit isolated DEER_FLOW_CONFIG_PATH/DEER_FLOW_HOME:
+Run from backend with an explicit isolated SINOPHARM_CONFIG_PATH/SINOPHARM_HOME:
 python -m scripts.benchmark.sandbox.bench_prewarm --output prewarm.jsonl
 
 No paid model calls. The graph uses production thread/sandbox middleware, bash
@@ -33,6 +33,8 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from pydantic import Field
 
+from scripts.benchmark.sandbox.bench_provider import _evict_from_warm, _make_aio_provider, _pool_counts
+from scripts.benchmark.sandbox.resources import DockerResourceSampler
 from sinopharm.agents.middlewares.thread_data_middleware import ThreadDataMiddleware
 from sinopharm.agents.thread_state import ThreadState
 from sinopharm.config import get_app_config
@@ -40,8 +42,6 @@ from sinopharm.sandbox import tools as sandbox_tools
 from sinopharm.sandbox.lease import get_sandbox_lease_manager, register_sandbox_prewarm_cleanup, release_sandbox_execution_lease_async, sandbox_lease_owner
 from sinopharm.sandbox.middleware import SandboxMiddleware
 from sinopharm.sandbox.sandbox_provider import set_sandbox_provider, shutdown_sandbox_provider
-from scripts.benchmark.sandbox.bench_provider import _evict_from_warm, _make_aio_provider, _pool_counts
-from scripts.benchmark.sandbox.resources import DockerResourceSampler
 
 COMMAND_MARKER = "sinopharm-bench-command-ok"
 COMMAND = f"python -c \"print('{COMMAND_MARKER}')\""

@@ -22,7 +22,7 @@ def run_startup(tmp_path, entrypoint="config", selector=None, extra_env=None, pr
     # 统一子进程和父进程的 UTF-8 编码，避免 Windows 默认代码页影响断言。
     env.update(PYTHONPATH=os.pathsep.join((str(BACKEND), str(BACKEND / "packages/harness"))), AUTH_JWT_SECRET="test-only", PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
     if selector is not None:
-        env["DEER_FLOW_ENV_FILE"] = str(selector)
+        env["SINOPHARM_ENV_FILE"] = str(selector)
     env.update(extra_env or {})
     default = tmp_path / ".env"
     default.write_text("ENV_FILE_TEST_VALUE=default\nENV_FILE_TEST_DEFAULT_ONLY=unselected\n", encoding="utf-8")
@@ -103,7 +103,7 @@ sys.addaudithook(deny_open)
         selected.write_bytes(b"ENV_FILE_TEST_VALUE=do-not-print-this\xff")
     result = run_startup(tmp_path, entrypoint, "" if kind == "empty" else selected, prelude=prelude)
     assert result.returncode != 0
-    assert "DEER_FLOW_ENV_FILE" in result.stderr
+    assert "SINOPHARM_ENV_FILE" in result.stderr
     assert "readable UTF-8 regular file" in result.stderr
     assert "do-not-print-this" not in result.stderr
     assert "unselected" not in result.stdout
@@ -124,7 +124,7 @@ def test_explicit_selection_rejects_disabled_dotenv(tmp_path, entrypoint, disabl
     selected.write_text("ENV_FILE_TEST_VALUE=do-not-print-this\n", encoding="utf-8")
     result = run_startup(tmp_path, entrypoint, selected, {"PYTHON_DOTENV_DISABLED": disabled})
     assert result.returncode != 0
-    assert "DEER_FLOW_ENV_FILE" in result.stderr
+    assert "SINOPHARM_ENV_FILE" in result.stderr
     assert "PYTHON_DOTENV_DISABLED" in result.stderr
     assert "do-not-print-this" not in result.stderr
     assert "unselected" not in result.stdout
@@ -160,7 +160,7 @@ def test_auth_secret_warning_mentions_selected_env_file(tmp_path):
     prelude = "import app.gateway.auth.config as auth_config; auth_config._load_or_create_secret = lambda: 'test-generated-secret'"
     result = run_startup(tmp_path, "auth", selected, {"AUTH_JWT_SECRET": ""}, prelude)
     assert result.returncode == 0, result.stderr
-    assert "DEER_FLOW_ENV_FILE" in result.stderr
+    assert "SINOPHARM_ENV_FILE" in result.stderr
     assert ".env by default" in result.stderr
 
 

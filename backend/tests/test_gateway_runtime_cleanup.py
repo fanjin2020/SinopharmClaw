@@ -79,20 +79,20 @@ def test_docker_dev_mounts_mutable_configs_through_project_directory():
     assert re.search(r"^\s*-\s*\.\./:/app/project(?:\:\S+)?\s*$", compose, re.M)
     assert not re.search(r"^\s*-\s*[^\n#]*config\.yaml\s*:\s*[^\n#]*$", compose, re.M)
     assert not re.search(r"^\s*-\s*[^\n#]*extensions_config\.json\s*:\s*[^\n#]*$", compose, re.M)
-    assert "DEER_FLOW_CONFIG_PATH=/app/project/config.yaml" in compose
-    assert "DEER_FLOW_EXTENSIONS_CONFIG_PATH=/app/project/extensions_config.json" in compose
+    assert "SINOPHARM_CONFIG_PATH=/app/project/config.yaml" in compose
+    assert "SINOPHARM_EXTENSIONS_CONFIG_PATH=/app/project/extensions_config.json" in compose
 
 
 def test_local_dev_gateway_reload_excludes_runtime_state_with_absolute_dirs():
     serve_sh = _read("scripts/serve.sh")
 
-    assert 'export DEER_FLOW_PROJECT_ROOT="$REPO_ROOT"' in serve_sh
+    assert 'export SINOPHARM_PROJECT_ROOT="$REPO_ROOT"' in serve_sh
     assert 'BACKEND_RUNTIME_HOME="$REPO_ROOT/backend/.deer-flow"' in serve_sh
-    assert 'export DEER_FLOW_HOME="$BACKEND_RUNTIME_HOME"' in serve_sh
+    assert 'export SINOPHARM_HOME="$BACKEND_RUNTIME_HOME"' in serve_sh
     # 每一次绝对重载被排除者必须预先被创建，包括后端/后箱#3459/#3454——
     # 关于机制，参见 test_uvicorn_reload_exclude.py.
-    assert 'mkdir -p "$DEER_FLOW_HOME" "$BACKEND_RUNTIME_HOME" "$REPO_ROOT/backend/sandbox"' in serve_sh
-    assert "--reload-exclude='$DEER_FLOW_HOME'" in serve_sh
+    assert 'mkdir -p "$SINOPHARM_HOME" "$BACKEND_RUNTIME_HOME" "$REPO_ROOT/backend/sandbox"' in serve_sh
+    assert "--reload-exclude='$SINOPHARM_HOME'" in serve_sh
     assert "--reload-exclude='$BACKEND_RUNTIME_HOME'" in serve_sh
     assert "--reload-exclude='sandbox/'" not in serve_sh
     assert "--reload-exclude='.deer-flow/'" not in serve_sh
@@ -101,15 +101,15 @@ def test_local_dev_gateway_reload_excludes_runtime_state_with_absolute_dirs():
 def test_backend_make_dev_gateway_reload_excludes_runtime_state_with_absolute_dirs():
     makefile = _read("backend/Makefile")
 
-    assert "DEER_FLOW_HOME ?= $(CURDIR)/.deer-flow" in makefile
-    assert "DEER_FLOW_HOME := $(abspath $(DEER_FLOW_HOME))" in makefile
+    assert "SINOPHARM_HOME ?= $(CURDIR)/.deer-flow" in makefile
+    assert "SINOPHARM_HOME := $(abspath $(SINOPHARM_HOME))" in makefile
     assert "BACKEND_SANDBOX_HOME := $(abspath $(CURDIR)/sandbox)" in makefile
-    assert 'mkdir -p "$(DEER_FLOW_HOME)" "$(BACKEND_SANDBOX_HOME)"' in makefile
+    assert 'mkdir -p "$(SINOPHARM_HOME)" "$(BACKEND_SANDBOX_HOME)"' in makefile
     # 发射线可能携带运行时仅限UV旗 `--locked` 将扩
-    # 展锁接上。这道卫士的就是 DEER_FLOW_HOME 被
+    # 展锁接上。这道卫士的就是 SINOPHARM_HOME 被
     # 输出在上面，因此将重载-排除到下方的解析到同一种绝对目录。
-    assert re.search(r'DEER_FLOW_HOME="\$\(DEER_FLOW_HOME\)" uv run(?: --(?:locked|no-sync))? uvicorn', makefile)
-    assert '--reload-exclude="$(DEER_FLOW_HOME)"' in makefile
+    assert re.search(r'SINOPHARM_HOME="\$\(SINOPHARM_HOME\)" uv run(?: --(?:locked|no-sync))? uvicorn', makefile)
+    assert '--reload-exclude="$(SINOPHARM_HOME)"' in makefile
     assert '--reload-exclude="$(BACKEND_SANDBOX_HOME)"' in makefile
 
 
@@ -196,7 +196,7 @@ def test_frontend_rewrites_langgraph_prefix_to_gateway():
     next_config = _read("frontend/next.config.js")
     api_client = _read("frontend/src/core/api/api-client.ts")
 
-    assert "DEER_FLOW_INTERNAL_LANGGRAPH_BASE_URL" not in next_config
+    assert "SINOPHARM_INTERNAL_LANGGRAPH_BASE_URL" not in next_config
     assert "http://127.0.0.1:2024" not in next_config
     assert "langgraph-compat" not in api_client
 

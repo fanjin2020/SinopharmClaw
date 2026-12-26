@@ -121,7 +121,7 @@ Valid user answers from clarification cards are included even when their
 `HumanMessage` is hidden from the UI; hidden framework injections remain excluded.
 
 The archive lives at
-`{DEER_FLOW_HOME}/users/{user_id}/threads/{thread_id}/task-history/history.sqlite`,
+`{SINOPHARM_HOME}/users/{user_id}/threads/{thread_id}/task-history/history.sqlite`,
 outside the sandbox's mounted `user-data`. Sources have the same sensitivity as
 their original task messages. Existing thread deletion removes this directory;
 there is no cross-thread search or separate global index. On multiple hosts,

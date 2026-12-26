@@ -54,7 +54,7 @@ from sinopharm.client import SinopharmClient
 os.environ["OPENAI_API_KEY"] = "sk-..."
 
 # 客户端自行加载 config.yaml；如需指定文件，
-# 请在创建客户端前设置 DEER_FLOW_CONFIG_PATH。
+# 请在创建客户端前设置 SINOPHARM_CONFIG_PATH。
 client = SinopharmClient()
 
 for event in client.stream(

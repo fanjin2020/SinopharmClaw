@@ -53,7 +53,7 @@ async def test_sync_rollback_mutations_drain_across_repeated_cancellation(monkey
     rollback_point = None
     if mutation == "put_writes":
         graph = SimpleNamespace(aupdate_state=AsyncMock(return_value={"configurable": {"thread_id": "thread-1", "checkpoint_ns": "", "checkpoint_id": "restored-1"}}))
-        monkeypatch.setattr("sinopharm.runtime.runs.worker.build_state_mutation_graph", lambda *_args, **_kwargs: graph)
+        monkeypatch.setattr("sinopharm.runtime.runs.run_checkpoint.build_state_mutation_graph", lambda *_args, **_kwargs: graph)
         rollback_point = _rollback_point()
 
     accessor = CheckpointStateAccessor(graph=SimpleNamespace(), checkpointer=checkpointer, mode="full")

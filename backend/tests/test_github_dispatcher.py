@@ -28,7 +28,7 @@ def _write_agent(base: Path, user_id: str, name: str, body: dict) -> Path:
 
 @pytest.fixture()
 def base_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     from sinopharm.config import paths as paths_module
 
     monkeypatch.setattr(paths_module, "_paths", None)

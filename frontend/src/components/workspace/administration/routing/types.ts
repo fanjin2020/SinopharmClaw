@@ -1,3 +1,5 @@
+import type { DispatchPath } from "@/core/api/business-routes";
+
 export interface Agent {
   id: string;
   name: string;
@@ -35,6 +37,8 @@ export interface Settings {
   router_v3: boolean;
   local_planner: boolean;
   learn_routes: boolean;
+  shadow_min_samples?: number;
+  shadow_min_coverage?: number;
   history_limit?: number;
   history_hours?: number;
   collect_signals?: boolean;
@@ -67,7 +71,19 @@ export interface Version {
   parent_id: string;
   shadow_at?: string;
   window_complete?: boolean;
-  comparison?: { count: number; changed: number; invalid: number };
+  comparison?: {
+    count: number;
+    changed: number;
+    invalid: number;
+    valid: number;
+    completed: number;
+    skipped: number;
+    timeout: number;
+    pending: number;
+    failed: number;
+    coverage: number;
+    ready: boolean;
+  };
   id: string;
   created_at: string;
   summary: {
@@ -135,9 +151,9 @@ export interface Props {
   state: State;
   busy: boolean;
   save: (
-    path: string,
-    body?: unknown,
-    method?: "POST" | "PUT",
+    ...args:
+      | [path: "" | DispatchPath<"POST">, body?: unknown, method?: "POST"]
+      | [path: DispatchPath<"PUT">, body: unknown, method: "PUT"]
   ) => Promise<boolean>;
 }
 export interface Trial {

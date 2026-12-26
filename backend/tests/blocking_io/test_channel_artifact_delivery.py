@@ -8,7 +8,7 @@ against the resolved outputs root, then the file is checked with ``is_file`` and
 worker through ``asyncio.to_thread``.
 
 Each case drives the real manager with a real thread outputs directory under a
-temporary ``DEER_FLOW_HOME`` and asserts the outbound reply carries the
+temporary ``SINOPHARM_HOME`` and asserts the outbound reply carries the
 resolved attachment, so an anchor cannot pass because the artifact was never
 resolved.
 """
@@ -55,7 +55,7 @@ def _write_artifact(user_id: str) -> None:
 
 @pytest_asyncio.fixture
 async def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     monkeypatch.setattr(paths_mod, "_paths", None)
     storage_user_id = await asyncio.to_thread(mgr._safe_user_id_for_run, "user-1")
     await asyncio.to_thread(_write_artifact, storage_user_id)

@@ -26,7 +26,7 @@ Date-update format:
     </system-reminder>
 
 By default the injected date follows the server's local timezone. Set the
-``DEER_FLOW_DATE_TIMEZONE`` environment variable to an IANA timezone name (for
+``SINOPHARM_DATE_TIMEZONE`` environment variable to an IANA timezone name (for
 example ``Asia/Shanghai``) when the host clock runs UTC but the conversation
 date should follow another zone. Invalid values log a warning and fall back to
 the server-local timezone.
@@ -52,11 +52,11 @@ from datetime import datetime, tzinfo
 from typing import TYPE_CHECKING, override
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from sinopharm_extension_api import ContentKind, provenance_kwargs
 from langchain.agents.middleware import AgentMiddleware
 from langchain.agents.middleware.types import ModelCallResult, ModelRequest, ModelResponse
 from langchain_core.messages import HumanMessage, RemoveMessage, SystemMessage
 from langgraph.runtime import Runtime
+from sinopharm_extension_api import ContentKind, provenance_kwargs
 
 from sinopharm.agents.language import UI_LANGUAGES, ui_locale
 from sinopharm.agents.middlewares.message_utils import insert_after_leading_system_messages
@@ -103,7 +103,7 @@ __all__ = [
 ]
 
 
-_DATE_TIMEZONE_ENV = "DEER_FLOW_DATE_TIMEZONE"
+_DATE_TIMEZONE_ENV = "SINOPHARM_DATE_TIMEZONE"
 
 
 def _date_timezone() -> tzinfo | None:
@@ -169,7 +169,7 @@ def _server_local_utc_offset_minutes() -> int:
 def _effective_date_timezone_name() -> str:
     """Stable label of the timezone the injected date actually follows.
 
-    A configured, valid ``DEER_FLOW_DATE_TIMEZONE`` is reported by its IANA
+    A configured, valid ``SINOPHARM_DATE_TIMEZONE`` is reported by its IANA
     key; without one, the server-local zone is reported by its resolved IANA
     key when the platform exposes it. When no IANA key is recoverable the
     declaration falls back to a ``server-local(±HH:MM)`` sentinel carrying the
@@ -309,7 +309,7 @@ class SubagentDateContextMiddleware(AgentMiddleware):
 
     @override
     async def abefore_agent(self, state, runtime: Runtime) -> dict | None:
-        # _inject()可以解析 DEER_FLOW_DATE_TIMEZONE 至 ZoneInfo,它读取了冷藏地上 OS 区数据库(或tzdata turn) .
+        # _inject()可以解析 SINOPHARM_DATE_TIMEZONE 至 ZoneInfo,它读取了冷藏地上 OS 区数据库(或tzdata turn) .
         # SubagentDateContextMiddleware 运行在 async 子智能体路径上，在那里，没有集合观察者必然先给这个解析取暖，所以注射像
         # DynamicContextMiddleware 一样被卸载(见).
         # #3402),以保持文件系统的工作脱离事件循环。

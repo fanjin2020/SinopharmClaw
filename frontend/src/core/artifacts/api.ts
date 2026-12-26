@@ -1,6 +1,4 @@
-import { fetch } from "@/core/api/fetcher";
-
-import { urlOfArtifact, urlOfArtifactArchive } from "./utils";
+import { gatewayFetch } from "@/core/api/gateway-request";
 
 export interface ArtifactUpdateResponse {
   path: string;
@@ -47,14 +45,18 @@ export async function updateArtifactContent({
   content: string;
   expectedSha256: string;
 }): Promise<ArtifactUpdateResponse> {
-  const response = await fetch(urlOfArtifact({ filepath, threadId }), {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      content,
-      expected_sha256: expectedSha256,
-    }),
-  });
+  const response = await gatewayFetch(
+    "/api/threads/{thread_id}/artifacts/{path}",
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        content,
+        expected_sha256: expectedSha256,
+      }),
+    },
+    { thread_id: threadId, path: filepath.replace(/^\//, "") },
+  );
   if (!response.ok) {
     throw new ArtifactRequestError(
       response.status,
@@ -71,9 +73,11 @@ export async function downloadArtifactArchive({
   threadId: string;
   runId: string;
 }): Promise<ArtifactArchiveDownload> {
-  const response = await fetch(urlOfArtifactArchive({ threadId, runId }), {
-    method: "POST",
-  });
+  const response = await gatewayFetch(
+    "/api/threads/{thread_id}/runs/{run_id}/artifacts/archive",
+    { method: "POST" },
+    { thread_id: threadId, run_id: runId },
+  );
   if (!response.ok) {
     throw new ArtifactRequestError(
       response.status,
@@ -95,7 +99,11 @@ export async function getArtifactArchiveManifest({
   threadId: string;
   runId: string;
 }): Promise<ArtifactArchiveManifest> {
-  const response = await fetch(urlOfArtifactArchive({ threadId, runId }));
+  const response = await gatewayFetch(
+    "/api/threads/{thread_id}/runs/{run_id}/artifacts/archive",
+    undefined,
+    { thread_id: threadId, run_id: runId },
+  );
   if (!response.ok) {
     throw new ArtifactRequestError(
       response.status,

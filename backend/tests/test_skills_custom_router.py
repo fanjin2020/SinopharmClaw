@@ -334,7 +334,7 @@ def test_uploaded_skill_archive_installs_sandbox_readable_tree(monkeypatch, tmp_
     # 猴帕克道 BEFORE 建造 UserScopedSkillStorage
     monkeypatch.setattr("sinopharm.config.paths.get_paths", lambda: Paths(base_dir=tmp_path))
     monkeypatch.setattr("sinopharm.config.paths._paths", None)
-    monkeypatch.setenv("DEER_FLOW_HOME", str(home))
+    monkeypatch.setenv("SINOPHARM_HOME", str(home))
     monkeypatch.setattr(uploads_router, "get_sandbox_provider", lambda: provider)
     monkeypatch.setattr("sinopharm.skills.installer.scan_skill_content", _scan)
     monkeypatch.setattr(skills_router, "refresh_user_skills_system_prompt_cache_async", _refresh)
@@ -882,7 +882,7 @@ def test_member_skill_reads_keep_load_error_text_out_of_500(monkeypatch, tmp_pat
 
     extensions_config = tmp_path / "extensions_config.json"
     extensions_config.write_text("{not json", encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(extensions_config))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(extensions_config))
     app = _make_demo_custom_skill_app(monkeypatch, tmp_path, user_factory=_make_member_user)
 
     with TestClient(app) as client, caplog.at_level(logging.ERROR, logger=skills_router.__name__):
@@ -909,8 +909,8 @@ def test_gateway_skill_reads_keep_load_error_text_out_of_500(monkeypatch, tmp_pa
 
     extensions_config = tmp_path / "extensions_config.json"
     extensions_config.write_text("{not json", encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(extensions_config))
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "1")
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(extensions_config))
+    monkeypatch.setenv("SINOPHARM_AUTH_DISABLED", "1")
     config = _patch_demo_custom_skill_config(monkeypatch, tmp_path)
     config.authorization = AuthorizationConfig(enabled=False)
 
@@ -1167,7 +1167,7 @@ def test_public_skill_toggle_creates_missing_extensions_config_at_project_root(m
     backend_dir = tmp_path / "runtime" / "backend"
     backend_dir.mkdir(parents=True)
     monkeypatch.chdir(backend_dir)
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(tmp_path))
     config_path = tmp_path / "extensions_config.json"
 
     def _load_skills(*, enabled_only: bool):
@@ -1229,7 +1229,7 @@ def test_public_skill_toggle_rebuilds_projection_before_response(monkeypatch, tm
         ),
         encoding="utf-8",
     )
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(config_path))
 
     paths = Paths(base_dir=tmp_path)
     config = SimpleNamespace(

@@ -489,7 +489,7 @@ Providers such as Auth0, Okta and Google rotate refresh tokens: every refresh
 returns a new one and invalidates the old one. With `database.backend: sqlite`
 or `postgres`, the Gateway keeps each `refresh_token` connection's latest access
 token and refresh token in the `mcp_oauth_tokens` table (migration
-`0047_mcp_oauth_tokens`), encrypted with `DEER_FLOW_CREDENTIALS_KEY` (see
+`0047_mcp_oauth_tokens`), encrypted with `SINOPHARM_CREDENTIALS_KEY` (see
 [CONFIGURATION.md](CONFIGURATION.md#credentials-encryption-key-sinopharm_credentials_key)):
 
 - A restart, a tool-cache reset, or a later run of a personal connection
@@ -526,7 +526,7 @@ token and refresh token in the `mcp_oauth_tokens` table (migration
   fails with an error that names the server and asks for a new refresh token.
   If the instance fell back to the seed because it could not decrypt the chain
   another instance stored, the error also says that every instance needs the
-  same `DEER_FLOW_CREDENTIALS_KEY`.
+  same `SINOPHARM_CREDENTIALS_KEY`.
 - `client_credentials` tokens are not stored; each process requests its own.
 - Tokens stay in process memory, as before, with `database.backend: memory`,
   in the embedded `SinopharmClient` (no Gateway), or when the credentials key
@@ -535,7 +535,7 @@ token and refresh token in the `mcp_oauth_tokens` table (migration
   access token keeps working.
 - A declared multi-instance deployment (`deployment.multi_instance: true`) with
   an enabled `refresh_token` OAuth server refuses to start without a shared
-  `DEER_FLOW_CREDENTIALS_KEY`. Personal OAuth connections are saved at runtime,
+  `SINOPHARM_CREDENTIALS_KEY`. Personal OAuth connections are saved at runtime,
   so that startup check cannot see them; set the variable on every
   multi-instance deployment that uses them.
 

@@ -13,7 +13,7 @@ from sinopharm.utils import oneshot_llm
 def _clear_langfuse_env(monkeypatch):
     from sinopharm.config.tracing_config import reset_tracing_config
 
-    for name in ("LANGFUSE_TRACING", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_BASE_URL", "DEER_FLOW_ENV", "ENVIRONMENT"):
+    for name in ("LANGFUSE_TRACING", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_BASE_URL", "SINOPHARM_ENV", "ENVIRONMENT"):
         monkeypatch.delenv(name, raising=False)
     reset_tracing_config()
     # 这些测试绕行路径验证以进行剖析和追踪。模型输入通过 HTTP

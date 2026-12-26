@@ -108,12 +108,12 @@ class Cluster:
         self.env = {
             **os.environ,
             **generate_shared_secrets(),
-            "DEER_FLOW_CONFIG_PATH": str(self.root / "config.yaml"),
-            "DEER_FLOW_EXTENSIONS_CONFIG_PATH": str(self.root / "extensions.json"),
-            "DEER_FLOW_HOME": str(self.root / "home"),
-            "DEER_FLOW_PROJECT_ROOT": str(ROOT),
-            "DEER_FLOW_ENV_FILE": str(self.root / "empty.env"),
-            "DEER_FLOW_AUTH_DISABLED": "0",
+            "SINOPHARM_CONFIG_PATH": str(self.root / "config.yaml"),
+            "SINOPHARM_EXTENSIONS_CONFIG_PATH": str(self.root / "extensions.json"),
+            "SINOPHARM_HOME": str(self.root / "home"),
+            "SINOPHARM_PROJECT_ROOT": str(ROOT),
+            "SINOPHARM_ENV_FILE": str(self.root / "empty.env"),
+            "SINOPHARM_AUTH_DISABLED": "0",
             "GATEWAY_WORKERS": "1",
             "WEB_CONCURRENCY": "1",
         }

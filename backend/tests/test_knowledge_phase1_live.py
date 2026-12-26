@@ -14,7 +14,7 @@ pytestmark = [pytest.mark.live, pytest.mark.asyncio]
 
 
 def _required(*names):
-    if os.getenv("DEER_FLOW_RUN_LIVE_TESTS") != "1":
+    if os.getenv("SINOPHARM_RUN_LIVE_TESTS") != "1":
         pytest.skip("live knowledge checks are opt-in")
     if any(not os.getenv(name) for name in names):
         pytest.fail("Set all documented live provider environment variables")

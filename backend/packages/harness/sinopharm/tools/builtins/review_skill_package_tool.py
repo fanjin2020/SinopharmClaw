@@ -122,7 +122,7 @@ def _snapshot_for_target(target: str, *, runtime: Runtime, inline_content: str |
 def _ensure_local_target_allowed(path: Path, *, user_id: str) -> None:
     resolved = path.resolve()
     # 绝不允许在每一次有文件记载的部署中，使用网关cwd或 /tmp:
-    # DEER_FLOW_HOME cwd下方坐以待毙，因此这些根会暴露出其他用户的数据。
+    # SINOPHARM_HOME cwd下方坐以待毙，因此这些根会暴露出其他用户的数据。
     paths = get_paths()
     allowed_roots: list[Path] = [paths.user_dir(make_safe_user_id(user_id)).resolve()]
     try:
@@ -131,7 +131,7 @@ def _ensure_local_target_allowed(path: Path, *, user_id: str) -> None:
     except Exception:
         skills_root = None
     if skills_root is not None:
-        # 这一点同样适用于配置在或以上的技能根 DEER_FLOW_HOME.
+        # 这一点同样适用于配置在或以上的技能根 SINOPHARM_HOME.
         users_root = (paths.base_dir / "users").resolve()
         if users_root.is_relative_to(skills_root):
             logger.warning("Ignoring skills root %s as a review target root: it contains per-user directories", skills_root)

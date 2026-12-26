@@ -117,7 +117,7 @@ export function buildExecutiveBriefingHtml(options: {
     .map((c) => {
       const valText =
         c.value === null
-          ? STATUS_LABELS[c.state] ?? c.state
+          ? (STATUS_LABELS[c.state] ?? c.state)
           : `${c.value} ${c.unit}`;
       return `<tr>
         <td>${escapeHtml(c.id)}</td>

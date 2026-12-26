@@ -36,7 +36,8 @@ export type AgentAction =
 const SOUL_TEMPLATES = [
   {
     name: "人力薪酬分析",
-    description: "负责组织人员规模、结构变化及薪酬成本的受控数据分析与月报解读。",
+    description:
+      "负责组织人员规模、结构变化及薪酬成本的受控数据分析与月报解读。",
     soul: "你是企业人力与薪酬分析助手。\n1. 所有人数、薪酬和人工成本数据必须严格通过已授权指标和业务技能获取，严禁估算或编造。\n2. 输出结论时须注明统计期间、数据单位、统计口径与结账状态；缺数月份不补零。\n3. 严格遵守小样本披露保护规则，不推算个人明细。",
   },
   {
@@ -116,7 +117,8 @@ export function ManagedAgentDialog({
     if (!row) return;
     setBusy(true);
     setError("");
-    const path = "agents/" + row.id + "/versions/" + id;
+    const path =
+      `agents/${encodeURIComponent(row.id)}/versions/${encodeURIComponent(id)}` as const;
     try {
       if (!publish) {
         const data = await directoryApi<{
@@ -137,7 +139,7 @@ export function ManagedAgentDialog({
       )
         return;
       await directoryApi(
-        path + "?updated_at=" + encodeURIComponent(row.updated_at),
+        `${path}?updated_at=${encodeURIComponent(row.updated_at)}`,
         "POST",
       );
       await refresh();
@@ -154,15 +156,15 @@ export function ManagedAgentDialog({
   const [descValue, setDescValue] = useState(
     row?.description ?? prefill?.description ?? "",
   );
-  const [soulValue, setSoulValue] = useState(
-    row?.soul ?? prefill?.soul ?? "",
-  );
+  const [soulValue, setSoulValue] = useState(row?.soul ?? prefill?.soul ?? "");
   const input = mode === "create" || mode === "edit";
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
     const data = new FormData(e.currentTarget);
-    const path = row ? "agents/" + row.id : "agents";
+    const path = row
+      ? (`agents/${encodeURIComponent(row.id)}` as const)
+      : "agents";
     setBusy(true);
     setError("");
     try {
@@ -172,8 +174,9 @@ export function ManagedAgentDialog({
         if (typeof title !== "string" || !title.trim())
           throw new Error("请填写智能体名称");
         const saved = await directoryApi<{ pending?: boolean }>(
-          path,
-          row ? "PUT" : "POST",
+          ...(path === "agents"
+            ? ([path, "POST"] as const)
+            : ([path, "PUT"] as const)),
           {
             display_name: title.trim(),
             description: data.get("description"),
@@ -186,18 +189,16 @@ export function ManagedAgentDialog({
         );
         pending = !!saved.pending;
       } else if (mode === "grant" && app) {
-        await directoryApi(path + "/grants", "PUT", {
+        await directoryApi(`${path}/grants`, "PUT", {
           app_id: app.id,
           revision: app.revision,
           user_ids: audience.user_ids,
           company_ids: audience.company_ids ?? [],
           all_members: !!audience.all_members,
         });
-      } else if (mode === "remove" && row) {
+      } else if (mode === "remove" && row && path !== "agents") {
         await directoryApi(
-          path +
-            "?" +
-            new URLSearchParams({ updated_at: row.updated_at }).toString(),
+          `${path}?${new URLSearchParams({ updated_at: row.updated_at }).toString()}`,
           "DELETE",
         );
       } else {
@@ -329,7 +330,9 @@ export function ManagedAgentDialog({
                     type="checkbox"
                     name="follow_up"
                     className="mt-1"
-                    defaultChecked={row?.follow_up ?? prefill?.follow_up ?? true}
+                    defaultChecked={
+                      row?.follow_up ?? prefill?.follow_up ?? true
+                    }
                   />
                   <span>
                     连续追问

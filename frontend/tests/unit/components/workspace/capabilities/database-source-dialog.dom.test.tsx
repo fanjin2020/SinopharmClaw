@@ -55,10 +55,12 @@ test("内置 SQLite 可单独验证并保存，外部 PostgreSQL 保留连接表
   await waitFor(() =>
     expect(toast.success).toHaveBeenCalledWith(copy.systemConnectionVerified),
   );
-  expect(fetch).toHaveBeenCalledWith(
-    expect.stringContaining("/api/v1/admin/database-sources/system-hr/verify"),
-    undefined,
-  );
+  const [url, init] = rs.mocked(fetch).mock.calls[0]!;
+  expect(
+    typeof url === "string" ? url : url instanceof URL ? url.href : url.url,
+  ).toContain("/api/v1/admin/database-sources/system-hr/verify");
+  expect(init?.method ?? "GET").toBe("GET");
+  expect(init?.body).toBeUndefined();
   expect(fetch).toHaveBeenCalledTimes(1);
   fireEvent.click(dialog.getByRole("button", { name: copy.saveConnection }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

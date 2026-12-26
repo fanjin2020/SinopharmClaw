@@ -73,9 +73,21 @@ export interface Quality {
 export interface DeskProps {
   catalog: Catalog;
   run: (
-    path: string,
-    method: "POST" | "PUT",
-    body?: unknown,
+    ...args:
+      | [
+          path:
+            | ""
+            | "joint"
+            | `joint/${string}/${string}`
+            | `joint/proposals/${string}/draft`
+            | "quality/cases"
+            | `quality/cases/${string}/${string}`
+            | `quality/review/${string}`
+            | `quality/terms/${string}/remove`,
+          method: "POST",
+          body?: unknown,
+        ]
+      | [path: `joint/${string}`, method: "PUT", body?: unknown]
   ) => Promise<boolean>;
   busy: boolean;
 }

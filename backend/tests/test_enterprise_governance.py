@@ -460,8 +460,8 @@ def test_release_gate():
     project = {"services": services, "secrets": {"sc_redis_password": {"file": "/run/example"}}}
     for name in ("gateway", "redis"):
         services[name]["secrets"] = [{"source": "sc_redis_password"}]
-    services["gateway"]["entrypoint"] = ["DEER_FLOW_STREAM_BRIDGE_REDIS_URL /run/secrets/sc_redis_password"]
-    services["gateway"]["environment"]["DEER_FLOW_STREAM_BRIDGE_REDIS_URL"] = "redis://redis:6379/0"
+    services["gateway"]["entrypoint"] = ["SINOPHARM_STREAM_BRIDGE_REDIS_URL /run/secrets/sc_redis_password"]
+    services["gateway"]["environment"]["SINOPHARM_STREAM_BRIDGE_REDIS_URL"] = "redis://redis:6379/0"
     services["redis"].update(command=["--aclfile /run/secrets/sc_redis_password"], healthcheck={"test": ["REDISCLI_AUTH redis-cli ping PONG"]})
     services["nginx"]["volumes"] = [{"type": "bind", "target": "/etc/nginx/sc-boundary/production.conf", "read_only": True}]
     for name in services:
@@ -469,7 +469,7 @@ def test_release_gate():
     assert not verify(project)
     services["gateway"]["deploy"] = {"replicas": 2}
     assert any("副本" in s for s in verify(project))
-    services["gateway"]["environment"]["DEER_FLOW_MULTI_INSTANCE"] = "1"
+    services["gateway"]["environment"]["SINOPHARM_MULTI_INSTANCE"] = "1"
     assert any("AUTH_JWT_SECRET" in error for error in verify(project))
     services["gateway"]["environment"]["AUTH_JWT_SECRET"] = "synthetic-release-fixture"
     assert not verify(project)

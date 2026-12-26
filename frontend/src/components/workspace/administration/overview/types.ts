@@ -38,14 +38,25 @@ export type DispatchOverview = {
 export type OpsJob = {
   job_id: string;
   submitted_at: string;
-  delivery_status?: "pending" | "sending" | "sent" | "failed" | "skipped" | null;
+  delivery_status?:
+    | "pending"
+    | "sending"
+    | "sent"
+    | "failed"
+    | "skipped"
+    | null;
   delivery_attempt?: number;
   kind: string;
   status: "queued" | "running" | "completed" | "failed";
   started_at: string | null;
   finished_at: string | null;
   summary: string;
-  result?: { scanned?: number; clean?: number; drifted?: number; errors?: number } | null;
+  result?: {
+    scanned?: number;
+    clean?: number;
+    drifted?: number;
+    errors?: number;
+  } | null;
 };
 
 export type AlertWebhookInfo = {

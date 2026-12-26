@@ -133,7 +133,9 @@ test("兼容旧联合分析地址，并在应用区提供企业术语库", () =>
   );
   render(<AdministrationLayout>Joint analysis</AdministrationLayout>);
   const active = screen.getByRole("link", { name: nav.applicationOverview });
-  expect(screen.getByRole("link", { name: nav.glossary }).getAttribute("href")).toBe(ADMIN_PAGES.glossary);
+  expect(
+    screen.getByRole("link", { name: nav.glossary }).getAttribute("href"),
+  ).toBe(ADMIN_PAGES.glossary);
   expect(active.getAttribute("aria-current")).toBe("page");
   expect(screen.queryByRole("link", { name: nav.metricsAndJoint })).toBeNull();
   expect(active.getAttribute("href")).toBe(

@@ -16,7 +16,6 @@ from pathlib import Path
 
 import httpx
 import pytest
-from sinopharm_extension_api import EXTENSION_TASK_STORE_KEY, ExtensionData
 from langchain.agents import create_agent
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
@@ -24,6 +23,7 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 from langchain_core.tools import StructuredTool
 from langgraph.types import Command
 from pydantic import Field
+from sinopharm_extension_api import EXTENSION_TASK_STORE_KEY, ExtensionData
 
 from sinopharm.agents.lead_agent.agent import build_middlewares
 from sinopharm.agents.middlewares.tool_error_handling_middleware import build_subagent_runtime_middlewares
@@ -64,7 +64,7 @@ class _RecordingModel(BaseChatModel):
 def offline(monkeypatch, tmp_path):
     monkeypatch.syspath_prepend(str(EXAMPLE))
     monkeypatch.setenv("TYPESAFE_API_KEY", "offline-screening-key")
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     monkeypatch.setattr("sinopharm.config.paths._paths", Paths(str(tmp_path)))
 
     def wire(responder):

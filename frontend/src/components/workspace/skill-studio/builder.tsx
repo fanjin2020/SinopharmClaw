@@ -99,7 +99,7 @@ export function Builder({
   };
   async function persist(month?: string) {
     if (clean && (!month || body.cases.length)) return record;
-    const saved = await api<Draft>(root + "/drafts", {
+    const saved = await api<Draft>(`${root}/drafts`, {
       body:
         month && !body.cases.length
           ? { ...normalized, cases: [{ month, expected: "available" }] }
@@ -128,7 +128,7 @@ export function Builder({
           v.toString(16).padStart(2, "0"),
         ).join("");
       setTicket(id);
-      await api(root + "/drafts/" + record.id + "/submit", {
+      await api(`${root}/drafts/${record.id}/submit`, {
         agent_id: agent.id,
         revision: record.revision,
         ticket: id,
@@ -140,7 +140,7 @@ export function Builder({
     });
   const interview = () =>
     run(async () => {
-      const suggestion = await api<InterviewResponse>(root + "/interview", {
+      const suggestion = await api<InterviewResponse>(`${root}/interview`, {
         message: ask,
         current: ready ? normalized : undefined,
       });
@@ -184,7 +184,10 @@ export function Builder({
           保存修订
         </Button>
       </div>
-      <div className="flex flex-wrap items-center gap-2 text-xs" aria-label="上线准备度">
+      <div
+        className="flex flex-wrap items-center gap-2 text-xs"
+        aria-label="上线准备度"
+      >
         {[
           {
             label: "① 名称与任务",
@@ -478,7 +481,9 @@ export function Builder({
                   {s.group && (
                     <details
                       className="rounded-md border p-2"
-                      open={[s.ranking, s.diagnostics, s.distribution].some(Boolean)}
+                      open={[s.ranking, s.diagnostics, s.distribution].some(
+                        Boolean,
+                      )}
                     >
                       <summary className="text-muted-foreground cursor-pointer text-xs">
                         高阶分析（排名、结构占比与异常诊断）
@@ -776,9 +781,7 @@ export function Builder({
                   if (v)
                     void run(async () =>
                       setHistory(
-                        await api<Version>(
-                          root + "/drafts/" + record.id + "/" + v,
-                        ),
+                        await api<Version>(`${root}/drafts/${record.id}/${v}`),
                       ),
                     );
                 }}

@@ -2,6 +2,8 @@
 
 import math
 
+from . import case_replay
+
 
 def check(candidate, baseline):
     keys = ["golden_acc", "dag_f1", "cases_pass_rate", "regression_fix_rate", "recurrence_rate", "auth_leak_count", "invalid_json_count", "p95_ms"]
@@ -86,7 +88,7 @@ async def measure(cfg, agents, weights, checks, problems, quality, previously_fi
             continue
         expected = (row["agent_id"], row["skill"])
         got = (result.agent, result.skill)
-        if expected == got and result.state in {"skill", "agent"}:
+        if row["app_id"] == result.app and expected == got and result.state in {"skill", "agent"}:
             hits += 1
         else:
             confusion[(*expected, *got)] += 1
@@ -107,16 +109,24 @@ async def measure(cfg, agents, weights, checks, problems, quality, previously_fi
         choice = await trial(row["prompt_messages"][0]["content"])
         if features(choice) == {("node", row["chosen_dag"]["steps"][0]["target"])}:
             fixed.add(row["sample_id"])
-    passed = 0
+    passed = routed = unverified = application_passed = 0
     for case, ok in quality:
         decision = await trial(case["question"])
-        if ok and (decision.app == case["app_id"] or case["expected"] in {"拒绝", "澄清"} and not decision.agent):
-            passed += 1
+        application_passed += int(ok is True)
+        match = case_replay.matches(case, decision, checks)
+        routed += int(match is True)
+        result = await case_replay.verify(case, decision) if ok and match else match
+        unverified += int(result is None or ok is None)
+        passed += int(ok is True and result is True)
     count = len({p["sample_id"] for p in problems})
     return dict(
         slm_calls=slm_calls,
         golden_acc=hits / max(len(checks), 1),
         dag_f1=sum(f1) / max(1, len(f1)),
+        quality_application_passed=application_passed,
+        quality_route_passed=routed,
+        quality_unverified=unverified,
+        quality_verified=passed,
         cases_pass_rate=passed / max(1, len(quality)),
         regression_fix_rate=len(fixed) / max(count, 1),
         recurrence_rate=len(previously_fixed - fixed) / max(len(previously_fixed), 1),

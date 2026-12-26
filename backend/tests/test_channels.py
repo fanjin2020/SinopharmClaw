@@ -1067,10 +1067,10 @@ class TestChannelManager:
         ``None`` (which would fall back to ``"default"`` in the dispatcher task and
         cross buckets — the agent would read uploads the channel never wrote there).
         """
-        from app.channels.manager import _channel_storage_user_id, _safe_user_id_for_run
+        from app.channels.channel_context import _channel_storage_user_id, _safe_user_id_for_run
 
-        # 启用 Auth 启用( 无 aut 无效所有者), 未绑定( 否 owner_user_id )。
-        monkeypatch.setattr("app.channels.manager._auth_disabled_owner_user_id", lambda: None)
+        # 开启身份验证，未绑定时应使用平台账号对应的存储目录。
+        monkeypatch.setattr("app.channels.channel_context._auth_disabled_owner_user_id", lambda: None)
 
         unbound = InboundMessage(channel_name="slack", chat_id="C1", user_id="U-platform", text="hi")
         assert _channel_storage_user_id(unbound) == _safe_user_id_for_run("U-platform")
@@ -1976,7 +1976,7 @@ class TestChannelManager:
         """Conversation should continue after ask_clarification instead of resetting history."""
         from app.channels.manager import ChannelManager
 
-        monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+        monkeypatch.delenv("SINOPHARM_AUTH_DISABLED", raising=False)
 
         async def go():
             bus = MessageBus()
@@ -3317,7 +3317,7 @@ class TestChannelManager:
         def fail_resolution(text, available_skills=None, storage=None):
             raise SlashSkillCommandResolutionError("Failed to resolve slash skill command. Please check the skill configuration.")
 
-        monkeypatch.setattr("app.channels.manager._resolve_slash_skill_command", fail_resolution)
+        monkeypatch.setattr("app.channels.channel_commands._resolve_slash_skill_command", fail_resolution)
 
         async def go():
             bus = MessageBus()
@@ -3409,7 +3409,7 @@ class TestChannelManager:
                 SimpleNamespace(name="writer", description=""),
             ]
 
-        monkeypatch.setattr("app.channels.manager.list_custom_agents", fake_list_custom_agents)
+        monkeypatch.setattr("app.channels.channel_commands.list_custom_agents", fake_list_custom_agents)
 
         async def go():
             bus = MessageBus()
@@ -3447,7 +3447,7 @@ class TestChannelManager:
             loaded.append((name, user_id))
             return SimpleNamespace(name=name)
 
-        monkeypatch.setattr("app.channels.manager.load_agent_config", fake_load_agent_config)
+        monkeypatch.setattr("app.channels.channel_commands.load_agent_config", fake_load_agent_config)
 
         async def go():
             bus = MessageBus()
@@ -3492,7 +3492,7 @@ class TestChannelManager:
         from sinopharm.agents.lead_agent.agent import _get_runtime_config
 
         monkeypatch.setattr(
-            "app.channels.manager.load_agent_config",
+            "app.channels.channel_commands.load_agent_config",
             lambda name, *, user_id=None: SimpleNamespace(name=name),
         )
 
@@ -4841,7 +4841,7 @@ class TestChannelManager:
         """Messages with the same topic_id should reuse the same Sinopharm thread."""
         from app.channels.manager import ChannelManager
 
-        monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+        monkeypatch.delenv("SINOPHARM_AUTH_DISABLED", raising=False)
 
         async def go():
             bus = MessageBus()
@@ -5223,7 +5223,7 @@ class TestResolveRunParamsUserId:
 
     def test_safe_user_id_is_passed_through(self, monkeypatch):
         manager = self._manager()
-        monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+        monkeypatch.delenv("SINOPHARM_AUTH_DISABLED", raising=False)
         msg = InboundMessage(channel_name="telegram", chat_id="c", user_id="123456", text="hi")
 
         _, _, run_context = manager._resolve_run_params(msg, "thread-1")
@@ -5269,7 +5269,7 @@ class TestResolveRunParamsUserId:
         from app.channels.manager import _channel_storage_user_id
 
         manager = self._manager()
-        monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+        monkeypatch.delenv("SINOPHARM_AUTH_DISABLED", raising=False)
         msg = InboundMessage(channel_name="slack", chat_id="C123", text="hi", **kwargs)
 
         _, _, run_context = manager._resolve_run_params(msg, "thread-1")
@@ -5278,7 +5278,7 @@ class TestResolveRunParamsUserId:
 
     def test_connection_owner_user_id_takes_precedence_over_platform_user_id(self, monkeypatch):
         manager = self._manager()
-        monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+        monkeypatch.delenv("SINOPHARM_AUTH_DISABLED", raising=False)
         msg = InboundMessage(
             channel_name="slack",
             chat_id="C123",
@@ -5420,7 +5420,7 @@ class TestResolveRunParamsUserId:
         from app.gateway.internal_auth import INTERNAL_OWNER_USER_ID_HEADER_NAME
 
         manager = self._manager()
-        monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "1")
+        monkeypatch.setenv("SINOPHARM_AUTH_DISABLED", "1")
         msg = InboundMessage(channel_name="slack", chat_id="C123", user_id="U-platform", text="hi")
 
         _, _, run_context = manager._resolve_run_params(msg, "thread-1")
@@ -5438,7 +5438,7 @@ class TestResolveRunParamsUserId:
         from app.gateway.auth_disabled import AUTH_DISABLED_USER_ID
 
         manager = self._manager()
-        monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "1")
+        monkeypatch.setenv("SINOPHARM_AUTH_DISABLED", "1")
         msg = InboundMessage(
             channel_name="slack",
             chat_id="C123",
@@ -5456,7 +5456,7 @@ class TestResolveRunParamsUserId:
         from app.channels.manager import _owner_headers
 
         manager = self._manager()
-        monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+        monkeypatch.delenv("SINOPHARM_AUTH_DISABLED", raising=False)
         msg = InboundMessage(channel_name="slack", chat_id="C123", user_id="U-platform", text="hi")
 
         _, _, run_context = manager._resolve_run_params(msg, "thread-1")
@@ -5469,7 +5469,7 @@ class TestResolveRunParamsUserId:
         from sinopharm.config.paths import make_safe_user_id
 
         manager = self._manager()
-        monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+        monkeypatch.delenv("SINOPHARM_AUTH_DISABLED", raising=False)
         raw = "user@example.com"
         msg = InboundMessage(channel_name="feishu", chat_id="c", user_id=raw, text="hi")
 
@@ -5489,7 +5489,7 @@ class TestResolveRunParamsUserId:
         monkeypatch.setattr("sinopharm.config.paths.get_paths", lambda: paths)
 
         manager = self._manager()
-        monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+        monkeypatch.delenv("SINOPHARM_AUTH_DISABLED", raising=False)
         raw = "user@example.com"
         msg = InboundMessage(channel_name="feishu", chat_id="c", user_id=raw, text="hi")
 
@@ -5504,7 +5504,7 @@ class TestResolveRunParamsUserId:
     @pytest.mark.parametrize("raw_user_id", ["", None])
     def test_empty_or_none_user_id_is_not_injected(self, raw_user_id, monkeypatch):
         manager = self._manager()
-        monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+        monkeypatch.delenv("SINOPHARM_AUTH_DISABLED", raising=False)
         msg = InboundMessage(channel_name="feishu", chat_id="c", user_id=raw_user_id, text="hi")
 
         _, _, run_context = manager._resolve_run_params(msg, "thread-1")
@@ -6881,7 +6881,7 @@ class TestChannelManagerBoundIdentityPolicy:
     def test_unbound_auth_enabled_chat_is_rejected_before_thread_or_run_creation(self, monkeypatch):
         from app.channels.manager import BOUND_IDENTITY_REQUIRED_MESSAGE, ChannelManager
 
-        monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+        monkeypatch.delenv("SINOPHARM_AUTH_DISABLED", raising=False)
 
         async def go():
             bus = MessageBus()
@@ -6918,7 +6918,7 @@ class TestChannelManagerBoundIdentityPolicy:
     def test_bound_identity_repo_unavailable_uses_transient_failure_message(self, monkeypatch):
         from app.channels.manager import BOUND_IDENTITY_UNAVAILABLE_MESSAGE, ChannelManager
 
-        monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+        monkeypatch.delenv("SINOPHARM_AUTH_DISABLED", raising=False)
 
         async def go():
             bus = MessageBus()
@@ -6956,7 +6956,7 @@ class TestChannelManagerBoundIdentityPolicy:
     def test_unbound_auth_enabled_chat_is_rejected_before_run_creation(self, monkeypatch):
         from app.channels.manager import BOUND_IDENTITY_REQUIRED_MESSAGE, ChannelManager
 
-        monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+        monkeypatch.delenv("SINOPHARM_AUTH_DISABLED", raising=False)
 
         async def go():
             bus = MessageBus()
@@ -6994,7 +6994,7 @@ class TestChannelManagerBoundIdentityPolicy:
     def test_bound_auth_enabled_chat_is_allowed_when_bound_identity_is_required(self, monkeypatch):
         from app.channels.manager import ChannelManager
 
-        monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+        monkeypatch.delenv("SINOPHARM_AUTH_DISABLED", raising=False)
 
         async def go():
             bus = MessageBus()
@@ -7037,7 +7037,7 @@ class TestChannelManagerBoundIdentityPolicy:
     def test_bound_auth_enabled_message_checks_bound_identity_once_on_hot_path(self, monkeypatch):
         from app.channels.manager import ChannelManager
 
-        monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+        monkeypatch.delenv("SINOPHARM_AUTH_DISABLED", raising=False)
 
         async def go():
             bus = MessageBus()
@@ -7087,7 +7087,7 @@ class TestChannelManagerBoundIdentityPolicy:
     def test_auth_enabled_chat_rejects_unverified_bound_identity(self, monkeypatch):
         from app.channels.manager import BOUND_IDENTITY_REQUIRED_MESSAGE, ChannelManager
 
-        monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+        monkeypatch.delenv("SINOPHARM_AUTH_DISABLED", raising=False)
 
         async def go():
             bus = MessageBus()
@@ -7136,7 +7136,7 @@ class TestChannelManagerBoundIdentityPolicy:
         from app.channels.manager import ChannelManager
         from app.gateway.auth_disabled import AUTH_DISABLED_USER_ID
 
-        monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "1")
+        monkeypatch.setenv("SINOPHARM_AUTH_DISABLED", "1")
 
         async def go():
             bus = MessageBus()
@@ -7165,7 +7165,7 @@ class TestChannelManagerBoundIdentityPolicy:
     def test_legacy_open_bot_mode_allows_unbound_auth_enabled_chat(self, monkeypatch):
         from app.channels.manager import ChannelManager
 
-        monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+        monkeypatch.delenv("SINOPHARM_AUTH_DISABLED", raising=False)
 
         async def go():
             bus = MessageBus()
@@ -7194,7 +7194,7 @@ class TestChannelManagerBoundIdentityPolicy:
     def test_unbound_auth_enabled_new_command_is_rejected_before_thread_creation(self, monkeypatch):
         from app.channels.manager import BOUND_IDENTITY_REQUIRED_MESSAGE, ChannelManager
 
-        monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+        monkeypatch.delenv("SINOPHARM_AUTH_DISABLED", raising=False)
 
         async def go():
             bus = MessageBus()
@@ -7231,7 +7231,7 @@ class TestChannelManagerBoundIdentityPolicy:
     def test_bound_auth_enabled_new_command_creates_thread(self, monkeypatch):
         from app.channels.manager import ChannelManager
 
-        monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+        monkeypatch.delenv("SINOPHARM_AUTH_DISABLED", raising=False)
 
         async def go():
             bus = MessageBus()
@@ -7280,7 +7280,7 @@ class TestChannelManagerBoundIdentityPolicy:
         from app.channels.manager import ChannelManager
         from app.channels.run_policy import CHANNEL_RUN_POLICY, ChannelRunPolicy
 
-        monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+        monkeypatch.delenv("SINOPHARM_AUTH_DISABLED", raising=False)
 
         # 保存+restore so test symphilism / 从
         # app.gateway.github.run_policy 重新导入副作用不会通过测试泄露。
@@ -7330,7 +7330,7 @@ class TestChannelManagerConnectionRouting:
         from app.gateway.internal_auth import INTERNAL_OWNER_USER_ID_HEADER_NAME
         from sinopharm.persistence.engine import close_engine
 
-        monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+        monkeypatch.delenv("SINOPHARM_AUTH_DISABLED", raising=False)
 
         async def go():
             repo = await _make_channel_connection_repo(tmp_path)
@@ -9944,8 +9944,8 @@ class TestChannelService:
     def test_service_urls_fall_back_to_env(self, monkeypatch):
         from app.channels.service import ChannelService
 
-        monkeypatch.setenv("DEER_FLOW_CHANNELS_LANGGRAPH_URL", "http://gateway:8001/api")
-        monkeypatch.setenv("DEER_FLOW_CHANNELS_GATEWAY_URL", "http://gateway:8001")
+        monkeypatch.setenv("SINOPHARM_CHANNELS_LANGGRAPH_URL", "http://gateway:8001/api")
+        monkeypatch.setenv("SINOPHARM_CHANNELS_GATEWAY_URL", "http://gateway:8001")
 
         service = ChannelService(channels_config={})
 
@@ -9955,8 +9955,8 @@ class TestChannelService:
     def test_config_service_urls_override_env(self, monkeypatch):
         from app.channels.service import ChannelService
 
-        monkeypatch.setenv("DEER_FLOW_CHANNELS_LANGGRAPH_URL", "http://gateway:8001/api")
-        monkeypatch.setenv("DEER_FLOW_CHANNELS_GATEWAY_URL", "http://gateway:8001")
+        monkeypatch.setenv("SINOPHARM_CHANNELS_LANGGRAPH_URL", "http://gateway:8001/api")
+        monkeypatch.setenv("SINOPHARM_CHANNELS_GATEWAY_URL", "http://gateway:8001")
 
         service = ChannelService(
             channels_config={
@@ -9993,7 +9993,7 @@ class TestChannelService:
         from sinopharm.config import paths as paths_module
         from sinopharm.config.channel_connections_config import ChannelConnectionsConfig
 
-        monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+        monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
         monkeypatch.setattr(paths_module, "_paths", None)
         app_config = SimpleNamespace(
             model_extra={},
@@ -10021,7 +10021,7 @@ class TestChannelService:
         from sinopharm.config import paths as paths_module
         from sinopharm.config.channel_connections_config import ChannelConnectionsConfig
 
-        monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+        monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
         monkeypatch.setattr(paths_module, "_paths", None)
         ChannelRuntimeConfigStore().set_provider_config(
             "slack",
@@ -10062,7 +10062,7 @@ class TestChannelService:
         from sinopharm.config import paths as paths_module
         from sinopharm.config.channel_connections_config import ChannelConnectionsConfig
 
-        monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+        monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
         monkeypatch.setattr(paths_module, "_paths", None)
         ChannelRuntimeConfigStore().set_provider_config(
             "slack",
@@ -10096,7 +10096,7 @@ class TestChannelService:
         from sinopharm.config import paths as paths_module
         from sinopharm.config.channel_connections_config import ChannelConnectionsConfig
 
-        monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+        monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
         monkeypatch.setattr(paths_module, "_paths", None)
         ChannelRuntimeConfigStore().set_provider_config(
             "feishu",
@@ -10349,7 +10349,7 @@ class TestChannelService:
         from sinopharm.config import paths as paths_module
         from sinopharm.config.channel_connections_config import ChannelConnectionsConfig
 
-        monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+        monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
         monkeypatch.setattr(paths_module, "_paths", None)
         ChannelRuntimeConfigStore().set_provider_config(
             "telegram",

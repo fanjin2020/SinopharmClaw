@@ -14,9 +14,11 @@ import httpx
 try:
     from markdown_to_mrkdwn import SlackMarkdownConverter
 except ImportError:
+
     class SlackMarkdownConverter:  # type: ignore[no-redef]
         def convert(self, text: str) -> str:
             return text
+
 
 from app.channels.allowed_users import parse_allowed_users, parse_string_or_int_user_id
 from app.channels.base import Channel, ChannelStopTimeout

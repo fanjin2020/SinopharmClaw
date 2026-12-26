@@ -13,7 +13,7 @@ the shared secret in the ``GITHUB_WEBHOOK_SECRET`` environment variable.
 **The route is fail-closed by default.** If ``GITHUB_WEBHOOK_SECRET`` is
 unset, the route is not mounted at all (`/api/webhooks/github` responds
 404) so a misconfigured deployment cannot accept forged deliveries. Set
-``DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS=1`` to mount the route
+``SINOPHARM_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS=1`` to mount the route
 anyway for local development or loopback testing — every delivery is
 then accepted unverified with a WARNING log line.
 
@@ -88,7 +88,7 @@ def is_route_enabled() -> bool:
 
     Mounted when either:
         * ``GITHUB_WEBHOOK_SECRET`` is set (production / staging path), or
-        * ``DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS=1`` is set
+        * ``SINOPHARM_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS=1`` is set
           (explicit dev/loopback opt-in for testing without a real secret).
 
     When neither is set the route is intentionally absent — a fresh
@@ -218,6 +218,9 @@ async def receive_github_webhook(
     the explicit unverified opt-in, return 503 rather than accept a
     forgeable delivery.
     """
+    role = getattr(request.app.state, "gateway_role", "all")
+    if role == "worker":
+        raise HTTPException(status_code=404, detail="Not found")
     body = await request.body()
 
     secret = _get_webhook_secret()
@@ -267,6 +270,9 @@ async def receive_github_webhook(
         )
         raise HTTPException(status_code=400, detail="Invalid JSON body") from exc
 
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="Invalid JSON body")
+
     if x_github_event in _KNOWN_EVENTS:
         logger.info(
             "github_webhook delivery=%s | %s",
@@ -278,6 +284,8 @@ async def receive_github_webhook(
         from app.channels.service import get_channel_service
 
         service = get_channel_service()
+        if role == "web" and (service is None or service.webhook_inbox is None):
+            raise HTTPException(status_code=503, detail="Webhook inbox unavailable")
         if service is None:
             # 永久状态， 而非瞬间失败: ``channels.github``
             # 无法在此部署中启用。 返回503
@@ -316,6 +324,15 @@ async def receive_github_webhook(
                 x_github_event,
             )
             dispatch_result = {"skipped": "channel_disabled"}
+        elif role == "web":
+            if not x_github_delivery or len(x_github_delivery) > 128:
+                raise HTTPException(status_code=400, detail="Invalid or missing X-GitHub-Delivery")
+            try:
+                await service.webhook_inbox.enqueue(x_github_delivery, x_github_event, payload)
+            except Exception as exc:
+                logger.error("GitHub 回调入队失败，delivery=%s error=%s", x_github_delivery, type(exc).__name__)
+                raise HTTPException(status_code=503, detail="Webhook inbox unavailable") from exc
+            dispatch_result = {"queued": True}
         else:
             # 从活的中拉出操作员设置默认的提示控件 ``channels.github``
             # 块，以便调度器可以用作回退既无触发，

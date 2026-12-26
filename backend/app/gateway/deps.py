@@ -81,7 +81,7 @@ def _multi_process_signal(config: AppConfig) -> tuple[str, str] | None:
     """Return ``(reason, rollback)`` when this process must assume peer Gateway processes.
 
     ``reason`` names the knob that established the topology (``GATEWAY_WORKERS=2``,
-    ``DEER_FLOW_MULTI_INSTANCE=1`` or ``deployment.multi_instance=true``) and
+    ``SINOPHARM_MULTI_INSTANCE=1`` or ``deployment.multi_instance=true``) and
     ``rollback`` is the single-instance remediation a refusal message offers.
     When the worker count and a declaration are both active, ``rollback``
     withdraws both: resetting only the worker count would bounce the operator
@@ -109,13 +109,13 @@ def _stream_bridge_is_cross_process(config: AppConfig) -> bool:
 
     Mirrors ``runtime/stream_bridge/async_provider.py::_resolve_config``: the
     config.yaml section wins, and an omitted section falls back to the
-    ``DEER_FLOW_STREAM_BRIDGE_REDIS_URL`` variable the Docker and Helm
+    ``SINOPHARM_STREAM_BRIDGE_REDIS_URL`` variable the Docker and Helm
     deployments inject.
     """
     bridge = getattr(config, "stream_bridge", None)
     if bridge is not None:
         return getattr(bridge, "type", None) == "redis"
-    return bool((os.environ.get("DEER_FLOW_STREAM_BRIDGE_REDIS_URL") or "").strip())
+    return bool((os.environ.get("SINOPHARM_STREAM_BRIDGE_REDIS_URL") or "").strip())
 
 
 def _enforce_postgres_for_multi_worker(config: AppConfig) -> None:
@@ -123,7 +123,7 @@ def _enforce_postgres_for_multi_worker(config: AppConfig) -> None:
 
     A deployment counts as multi-process when ``GATEWAY_WORKERS`` /
     ``WEB_CONCURRENCY`` is above 1, or when the operator declares peers with
-    ``deployment.multi_instance: true`` / ``DEER_FLOW_MULTI_INSTANCE=1`` (the
+    ``deployment.multi_instance: true`` / ``SINOPHARM_MULTI_INSTANCE=1`` (the
     worker count cannot see other Pods, and a Pod that starts next to a peer
     without these prerequisites writes the peer's live runs off as orphans).
     Multi-instance scheduler recovery also needs the durable run ownership
@@ -223,7 +223,7 @@ def _enforce_postgres_for_multi_worker(config: AppConfig) -> None:
 
     if not _stream_bridge_is_cross_process(config):
         raise SystemExit(
-            f"{reason} requires stream_bridge.type='redis' (or DEER_FLOW_STREAM_BRIDGE_REDIS_URL), "
+            f"{reason} requires stream_bridge.type='redis' (or SINOPHARM_STREAM_BRIDGE_REDIS_URL), "
             "but the stream bridge is the process-local memory bridge: SSE streams, reconnects and /wait "
             f"only work on the instance that owns the run. {rollback} or configure the redis stream bridge."
         )
@@ -277,7 +277,7 @@ def _enabled_channel_transport_providers(config: AppConfig) -> list[str]:
 
 
 def credentials_key_consumers(config: AppConfig) -> list[str]:
-    """Return the enabled features that store data under ``DEER_FLOW_CREDENTIALS_KEY``.
+    """Return the enabled features that store data under ``SINOPHARM_CREDENTIALS_KEY``.
 
     Each entry is the setting that enabled the feature, as refusal text spells
     it. The Gateway loads the key at startup only when this list is non-empty,
@@ -304,7 +304,7 @@ def credentials_key_consumers(config: AppConfig) -> list[str]:
 def _enforce_credentials_key(config: AppConfig) -> None:
     """Refuse a malformed credentials key, or a missing one where instances cannot share the generated file.
 
-    A set ``DEER_FLOW_CREDENTIALS_KEY`` must parse (any topology): starting with
+    A set ``SINOPHARM_CREDENTIALS_KEY`` must parse (any topology): starting with
     a key that cannot decrypt anything would silently hide stored credentials.
     Without it each instance generates ``{base_dir}/.credentials_key``. Workers
     of one process tree share that file and converge on one key through its

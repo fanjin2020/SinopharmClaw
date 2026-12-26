@@ -4,7 +4,7 @@
 #
 # 启动抛出后置和 Redis 容器，从自己的配置(或
 # config.example.yaml )中制出多层 config.yaml,并用一个
-# 共享的认证秘密 DEER_FLOW_HOME 运行网关 A和网关 B,
+# 共享的认证秘密 SINOPHARM_HOME 运行网关 A和网关 B,
 # 同时在两个部分前方加一个可选的圆形正弦。运行时使用--help命令。
 #
 # 配置渲染，秘密,nginx配置和检查在 dev_multi_instance.py
@@ -53,7 +53,7 @@ usage() {
 Usage: scripts/dev_multi_instance.sh <command> [options]
 
 Run two Sinopharm Gateways (A and B) on shared Postgres, Redis and
-DEER_FLOW_HOME: the topology that deployment.multi_instance: true targets.
+SINOPHARM_HOME: the topology that deployment.multi_instance: true targets.
 
 Commands:
   up [--skip-install] [--no-nginx]  Start containers, render the config, start A, then B, then nginx
@@ -73,7 +73,7 @@ Defaults:
   State      $STATE_DIR
 
 Environment overrides:
-  DEERFLOW_MI_BASE_CONFIG     base config (default: \$DEER_FLOW_CONFIG_PATH, config.yaml,
+  DEERFLOW_MI_BASE_CONFIG     base config (default: \$SINOPHARM_CONFIG_PATH, config.yaml,
                               backend/config.yaml, then config.example.yaml)
   DEERFLOW_MI_STATE_DIR       state directory
   DEERFLOW_MI_GATEWAY_A_PORT, DEERFLOW_MI_GATEWAY_B_PORT, DEERFLOW_MI_NGINX_PORT,
@@ -279,17 +279,17 @@ start_gateway() {
     (
         cd "$BACKEND_DIR"
         # 每人一个工人网关人):pid文件必须指定服务过程。
-        export DEER_FLOW_CONFIG_PATH="$CONFIG_OUT" \
-            DEER_FLOW_EXTENSIONS_CONFIG_PATH="$EXTENSIONS_OUT" \
-            DEER_FLOW_HOME="$STATE_DIR/home" \
-            DEER_FLOW_PROJECT_ROOT="$REPO_ROOT" \
+        export SINOPHARM_CONFIG_PATH="$CONFIG_OUT" \
+            SINOPHARM_EXTENSIONS_CONFIG_PATH="$EXTENSIONS_OUT" \
+            SINOPHARM_HOME="$STATE_DIR/home" \
+            SINOPHARM_PROJECT_ROOT="$REPO_ROOT" \
             DEERFLOW_MI_RETRIEVAL_INDEX_PATH="$STATE_DIR/index/$name" \
             DEERFLOW_MI_DATABASE_URL="postgresql://deerflow:$DEERFLOW_MI_POSTGRES_PASSWORD@127.0.0.1:$PG_PORT/deerflow" \
             DEERFLOW_MI_REDIS_URL="redis://127.0.0.1:$REDIS_PORT/0" \
-            DEER_FLOW_CHANNELS_LANGGRAPH_URL="http://127.0.0.1:$port/api" \
-            DEER_FLOW_CHANNELS_GATEWAY_URL="http://127.0.0.1:$port" \
+            SINOPHARM_CHANNELS_LANGGRAPH_URL="http://127.0.0.1:$port/api" \
+            SINOPHARM_CHANNELS_GATEWAY_URL="http://127.0.0.1:$port" \
             GATEWAY_WORKERS=1 WEB_CONCURRENCY=1 PYTHONPATH=. \
-            AUTH_JWT_SECRET DEER_FLOW_INTERNAL_AUTH_TOKEN DEER_FLOW_CREDENTIALS_KEY
+            AUTH_JWT_SECRET SINOPHARM_INTERNAL_AUTH_TOKEN SINOPHARM_CREDENTIALS_KEY
         exec nohup "$PYTHON_BIN" -m uvicorn app.gateway.app:app --host 127.0.0.1 --port "$port" --no-proxy-headers </dev/null
     ) >>"$log" 2>&1 &
     pid=$!
@@ -406,7 +406,7 @@ resolve_base_config() {
         BASE_CONFIG="$(absolute_path "$DEERFLOW_MI_BASE_CONFIG")"
         return 0
     fi
-    for candidate in "${DEER_FLOW_CONFIG_PATH:-}" "$REPO_ROOT/config.yaml" "$REPO_ROOT/backend/config.yaml" "$REPO_ROOT/config.example.yaml"; do
+    for candidate in "${SINOPHARM_CONFIG_PATH:-}" "$REPO_ROOT/config.yaml" "$REPO_ROOT/backend/config.yaml" "$REPO_ROOT/config.example.yaml"; do
         [ -n "$candidate" ] && [ -f "$candidate" ] || continue
         candidate="$(absolute_path "$candidate")"
         [ "$candidate" != "$CONFIG_OUT" ] || continue
@@ -418,7 +418,7 @@ resolve_base_config() {
 
 copy_extensions_config() {
     local candidate
-    for candidate in "${DEER_FLOW_EXTENSIONS_CONFIG_PATH:-}" "$REPO_ROOT/extensions_config.json" "$REPO_ROOT/backend/extensions_config.json"; do
+    for candidate in "${SINOPHARM_EXTENSIONS_CONFIG_PATH:-}" "$REPO_ROOT/extensions_config.json" "$REPO_ROOT/backend/extensions_config.json"; do
         [ -n "$candidate" ] && [ -f "$candidate" ] && [ "$candidate" != "$EXTENSIONS_OUT" ] || continue
         cp "$candidate" "$EXTENSIONS_OUT"
         chmod 600 "$EXTENSIONS_OUT"
@@ -434,7 +434,7 @@ copy_extensions_config() {
 uv_extra_flags() {
     local detected="" token previous="" flags="--extra postgres --extra redis"
     if command -v python3 >/dev/null 2>&1; then
-        detected="$(DEER_FLOW_CONFIG_PATH="$BASE_CONFIG" python3 "$REPO_ROOT/scripts/detect_uv_extras.py" 2>/dev/null || true)"
+        detected="$(SINOPHARM_CONFIG_PATH="$BASE_CONFIG" python3 "$REPO_ROOT/scripts/detect_uv_extras.py" 2>/dev/null || true)"
     fi
     for token in $detected; do
         if [ "$previous" = "--extra" ] && [ "$token" != postgres ] && [ "$token" != redis ]; then

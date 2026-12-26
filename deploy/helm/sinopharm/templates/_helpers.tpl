@@ -87,8 +87,8 @@ imagePullSecrets:
 {{- end -}}
 
 {{/* 秘密持有应用程序机密的名称 BETTER_AUTH_SECRET,
-     DEER_FLOW_INTERNAL_AUTH_TOKEN, AUTH_JWT_SECRET, PROVISIONER_API_KEY,
-     DEER_FLOW_CREDENTIALS_KEY).
+     SINOPHARM_INTERNAL_AUTH_TOKEN, AUTH_JWT_SECRET, PROVISIONER_API_KEY,
+     SINOPHARM_CREDENTIALS_KEY).
      `existingAppSecret` 将每个消费者网关，
      前端，提供者)的分数放在用户管理的秘密上，并跳出生成的秘密;
      一定要携带 PROVISIONER_API_KEY 提供方被启

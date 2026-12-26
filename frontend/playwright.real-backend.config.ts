@@ -47,7 +47,7 @@ export default defineConfig({
       // 结尾只存在于此重播网关上，从未出现在制作应用中。
       env: {
         DEERFLOW_ENABLE_TEST_SEED: "1",
-        DEER_FLOW_AUTH_DISABLED: "1",
+        SINOPHARM_AUTH_DISABLED: "1",
       },
     },
     {
@@ -58,13 +58,13 @@ export default defineConfig({
       env: {
         PORT: frontendPort,
         SKIP_ENV_VALIDATION: "1",
-        DEER_FLOW_AUTH_DISABLED: "1",
+        SINOPHARM_AUTH_DISABLED: "1",
         BETTER_AUTH_SECRET: "local-dev-secret",
         // leave NEXT_PUBLIC_ * 未设置， 因此
         // 前端使用内置 next.config 重写(同源代用)
         // 而不是与网关交叉发端的相通——交叉发端取来去掉认证饼干。
         // 重新播放时指那个代理网关
-        DEER_FLOW_INTERNAL_GATEWAY_BASE_URL: gatewayInternalUrl,
+        SINOPHARM_INTERNAL_GATEWAY_BASE_URL: gatewayInternalUrl,
       },
     },
   ],

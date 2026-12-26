@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { FlickeringGrid } from "@/components/ui/flickering-grid";
 import { Input } from "@/components/ui/input";
 import { getCsrfHeaders } from "@/core/api/fetcher";
+import { gatewayRawFetch } from "@/core/api/gateway-request";
 import { useAuth } from "@/core/auth/AuthProvider";
 import { isValidEmail } from "@/core/auth/email";
 import { loadRememberLoginPreference } from "@/core/auth/remember-login";
@@ -99,7 +100,7 @@ export default function SetupPage() {
 
     setLoading(true);
     try {
-      const res = await fetch("/api/v1/auth/initialize", {
+      const res = await gatewayRawFetch("", "/api/v1/auth/initialize", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -157,7 +158,7 @@ export default function SetupPage() {
 
     setLoading(true);
     try {
-      const res = await fetch("/api/v1/auth/change-password", {
+      const res = await gatewayRawFetch("", "/api/v1/auth/change-password", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

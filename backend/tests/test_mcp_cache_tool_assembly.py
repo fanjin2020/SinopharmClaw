@@ -48,7 +48,7 @@ def test_tool_assembly_refreshes_cache_when_no_server_is_enabled(monkeypatch):
 def test_tool_assembly_does_not_leak_credentials_on_malformed_config(monkeypatch, tmp_path, caplog):
     """A malformed config must not echo resolved $VAR secrets into the log."""
     cfg = tmp_path / "extensions_config.json"
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
     monkeypatch.setenv("MCP_SECRET", "TOPSECRET123")
     cfg.write_text(
         json.dumps(

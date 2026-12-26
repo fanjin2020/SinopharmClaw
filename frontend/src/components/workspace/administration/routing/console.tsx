@@ -9,10 +9,7 @@ import { Button } from "@/components/ui/button";
 import { directoryApi } from "@/core/organization/directory";
 
 import { BatchPreview } from "./batch-preview-panel";
-import {
-  DispatchEventsPanel,
-  DispatchReadinessBanner,
-} from "./events-panel";
+import { DispatchEventsPanel, DispatchReadinessBanner } from "./events-panel";
 import { Preferences } from "./governance";
 import { Lab } from "./lab";
 import { Monitor } from "./monitor";
@@ -72,17 +69,23 @@ export function DispatchConsole() {
     return () => stop.abort();
   }, []);
 
-  const save: Props["save"] = async (path, body, method = "POST") => {
+  const save: Props["save"] = async (...[path, body, method]) => {
     if (busy) return false;
     pending(true);
     fail("");
     try {
       const result = path
-        ? await directoryApi<{ count?: number; skipped?: number }>(
-            "dispatch/" + path,
-            method,
-            body,
-          )
+        ? method === "PUT"
+          ? await directoryApi<{ count?: number; skipped?: number }>(
+              `dispatch/${path}`,
+              method,
+              body,
+            )
+          : await directoryApi<{ count?: number; skipped?: number }>(
+              `dispatch/${path}`,
+              "POST",
+              body,
+            )
         : undefined;
       setState(await directoryApi<State>("dispatch"));
       if (path)

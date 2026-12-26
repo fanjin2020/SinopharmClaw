@@ -1,6 +1,6 @@
 """Per-connection channel credentials use the deployment credentials key.
 
-Before ``DEER_FLOW_CREDENTIALS_KEY`` no production construction site passed a
+Before ``SINOPHARM_CREDENTIALS_KEY`` no production construction site passed a
 cipher to ``ChannelConnectionRepository``: ``store_credentials`` refused
 (``RuntimeError``) and ``get_credentials`` always answered ``None``, so Slack
 replies always fell back to the deployment bot token. The Gateway now loads

@@ -235,4 +235,4 @@ export const splitWords = (value: string) =>
     ),
   );
 export const sourcePath = (aid: string, sid: string) =>
-  "applications/" + aid + "/sources/" + sid;
+  `applications/${encodeURIComponent(aid)}/sources/${encodeURIComponent(sid)}` as const;

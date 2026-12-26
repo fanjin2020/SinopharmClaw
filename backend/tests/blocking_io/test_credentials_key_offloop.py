@@ -1,7 +1,7 @@
 """Regression anchor: the Gateway loads the credentials key off the event loop.
 
 ``app.gateway.app._load_credentials_cipher`` runs inside the lifespan. Without
-``DEER_FLOW_CREDENTIALS_KEY`` it creates ``{base_dir}/.credentials_key`` (mkdir,
+``SINOPHARM_CREDENTIALS_KEY`` it creates ``{base_dir}/.credentials_key`` (mkdir,
 exclusive create, fsync, read-back), all of which must go through
 ``asyncio.to_thread``; the strict Blockbuster gate fails this test otherwise.
 """

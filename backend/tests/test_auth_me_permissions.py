@@ -175,7 +175,7 @@ def test_auth_disabled_me_includes_default_admin_permissions(monkeypatch, _setup
     from app.gateway.app import create_app
     from app.gateway.auth.config import AuthConfig, set_auth_config
 
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "1")
+    monkeypatch.setenv("SINOPHARM_AUTH_DISABLED", "1")
     set_auth_config(AuthConfig(jwt_secret=_TEST_SECRET))
     client = TestClient(create_app())
 

@@ -4,7 +4,7 @@
 #
 # `make clean` 删除后端/.deer-flow, 即运行时数据目录(数据库、
 # 用户、 会话上传、秘密。 Docker 堆栈将其挂入网关容器 :
-# docker-compose.yaml 挂载 ${DEER_FLOW_HOME} (默认后端
+# docker-compose.yaml 挂载 ${SINOPHARM_HOME} (默认后端
 # /.deer-flow)和 docker-compose-dev.yaml 装上
 # .../backend/. `make stop` 只停止本地服务， 因此删除运行下的目录网关
 # 将打开的数据库从下面拉出。

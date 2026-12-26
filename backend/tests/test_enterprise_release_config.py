@@ -15,6 +15,33 @@ ROOT = Path(__file__).resolve().parents[2]
 DOCKER = ROOT / "docker"
 
 
+def test_retired_environment_names_stay_in_migration_contexts():
+    if not shutil.which("git") or not (ROOT / ".git").exists():
+        pytest.skip("环境变量迁移检查需要 Git 工作树")
+    allowed = {
+        "CHANGELOG.md",
+        "CHANGELOG_zh.md",
+        "README.md",
+        "backend/app/production_policy.py",
+        "backend/packages/harness/sinopharm/persistence/migrations/versions/0044_channel_runtime_configs.py",
+        "backend/packages/harness/sinopharm/persistence/migrations/versions/0047_mcp_oauth_tokens.py",
+        "backend/tests/test_enterprise_release_config.py",
+        "backend/tests/test_helm_credentials_key.py",
+        "backend/tests/test_production_policy.py",
+        "deploy/helm/sinopharm/templates/secret-app.yaml",
+        "scripts/deploy.sh",
+    }
+    result = subprocess.run(
+        ["git", "grep", "-Ilz", "-F", "DEER_FLOW_"],
+        cwd=ROOT,
+        capture_output=True,
+        timeout=30,
+    )
+    assert result.returncode in {0, 1}, result.stderr.decode(errors="replace")
+    matches = set(result.stdout.decode().split("\0")) - {""}
+    assert matches <= allowed, f"仍有文件使用旧环境变量前缀：{sorted(matches - allowed)}"
+
+
 def load(path):
     return yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
 
@@ -72,9 +99,9 @@ def test_render_production_compose_with_and_without_kubernetes(tmp_path):
     env.update(
         HOME=str(tmp_path),
         SC_REDIS_PASSWORD_FILE=str(tmp_path / "cache-secret"),
-        DEER_FLOW_HOME=str(tmp_path / "state"),
-        DEER_FLOW_CONFIG_PATH=str(tmp_path / "config.yaml"),
-        DEER_FLOW_EXTENSIONS_CONFIG_PATH=str(tmp_path / "extensions.json"),
+        SINOPHARM_HOME=str(tmp_path / "state"),
+        SINOPHARM_CONFIG_PATH=str(tmp_path / "config.yaml"),
+        SINOPHARM_EXTENSIONS_CONFIG_PATH=str(tmp_path / "extensions.json"),
         SC_DATA_TARGETS='{"hr":["[2001:db8::1]:5432"]}',
     )
     digest = "example.invalid/image@sha256:" + "a" * 64

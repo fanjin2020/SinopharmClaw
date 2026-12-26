@@ -1,14 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { fetch } from "@/core/api/fetcher";
+import { gatewayFetchRelative } from "@/core/api/gateway-relative";
 import { useAuth } from "@/core/auth/AuthProvider";
-import { getBackendBaseURL } from "@/core/config";
 
 import type { InstallationList, PluginManifest } from "./types";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(
-    `${getBackendBaseURL()}/api/capabilities/${path}`,
+  const response = await gatewayFetchRelative(
+    `/api/capabilities/${path}`,
     init,
   );
   if (!response.ok) {

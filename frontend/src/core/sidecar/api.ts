@@ -1,6 +1,5 @@
 import { getAPIClient } from "@/core/api";
-import { fetch as fetchWithAuth } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayFetch } from "@/core/api/gateway-request";
 import type { AgentThread } from "@/core/threads";
 
 import type { SidecarContext } from "./context";
@@ -50,7 +49,7 @@ async function createSidecarThreadRequest({
   parentThreadId: string;
   context: SidecarContext | SidecarContext[];
 }): Promise<AgentThread> {
-  const response = await fetchWithAuth(`${getBackendBaseURL()}/api/threads`, {
+  const response = await gatewayFetch("/api/threads", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

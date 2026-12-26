@@ -14,13 +14,13 @@ export function RoleActions({ app, role }: { app: string; role: string }) {
   const [current, set] = useState<string[]>();
   const [busy, lock] = useState(false);
   const [notice, show] = useState("");
-  const path = "/" + encodeURIComponent(app) + "/roles";
+  const path = `/${encodeURIComponent(app)}/roles` as const;
   async function refresh(next?: string[]) {
     lock(true);
     show("");
     try {
       if (next)
-        await api(path + "/" + encodeURIComponent(role), {
+        await api(`${path}/${encodeURIComponent(role)}`, {
           actions: next,
           expected: current,
         });

@@ -451,7 +451,7 @@ def _stub_mutation_graph(monkeypatch, *, restored_config):
     mock_graph = SimpleNamespace()
     mock_graph.aupdate_state = AsyncMock(return_value=restored_config)
     monkeypatch.setattr(
-        "sinopharm.runtime.runs.worker.build_state_mutation_graph",
+        "sinopharm.runtime.runs.run_checkpoint.build_state_mutation_graph",
         lambda *args, **kwargs: mock_graph,
     )
     return mock_graph

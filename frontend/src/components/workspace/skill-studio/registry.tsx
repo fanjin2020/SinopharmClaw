@@ -99,13 +99,13 @@ export function Registry({
     companies: [],
   });
   const refresh = async () => {
-    set(await api<RegistryData>(root + "/registry"));
+    set(await api<RegistryData>(`${root}/registry`));
     setFailed(false);
     await reload();
   };
   useEffect(() => {
     let active = true;
-    void api<RegistryData>(root + "/registry")
+    void api<RegistryData>(`${root}/registry`)
       .then((c) => {
         if (!active) return;
         set(c);
@@ -206,9 +206,9 @@ export function Registry({
       if (!source) return;
       const { joint_id, source_id, metric } = source;
       const suffix = base
-        ? "?asset_id=" + base.id + "&expected=" + base.version
+        ? (`?asset_id=${base.id}&expected=${base.version}` as const)
         : "";
-      await api(root + "/assets" + suffix, {
+      await api(`${root}/assets${suffix}`, {
         joint_id,
         source_id,
         metric,
@@ -238,7 +238,7 @@ export function Registry({
         updated: { id: string; name: string; version: number }[];
         skipped: number;
         skipped_reasons?: { name: string; reason: string }[];
-      }>(root + "/assets/sync", {});
+      }>(`${root}/assets/sync`, {});
       setSyncSummary({
         created: res.created.length,
         updated: res.updated.length,
@@ -507,13 +507,7 @@ export function Registry({
                 onClick={() =>
                   void run(async () => {
                     await api(
-                      root +
-                        "/assets/" +
-                        a.id +
-                        "/" +
-                        a.version +
-                        "?enabled=" +
-                        String(!a.enabled),
+                      `${root}/assets/${a.id}/${a.version}?enabled=${String(!a.enabled)}`,
                       {},
                     );
                     await refresh();
@@ -555,10 +549,13 @@ export function Registry({
                           ? [...role.actions, id]
                           : role.actions.filter((x) => x !== id);
                         void run(async () => {
-                          await api(root + "/roles/" + role.id, {
-                            actions: next,
-                            expected: role.actions,
-                          });
+                          await api(
+                            `${root}/roles/${encodeURIComponent(role.id)}`,
+                            {
+                              actions: next,
+                              expected: role.actions,
+                            },
+                          );
                           await refresh();
                         });
                       }}
@@ -722,7 +719,7 @@ export function Registry({
             }
             onClick={() =>
               void run(async () => {
-                await api(root + "/documents", ref);
+                await api(`${root}/documents`, ref);
                 await refresh();
               })
             }
@@ -749,7 +746,7 @@ export function Registry({
                     onClick={() =>
                       void run(async () => {
                         await api(
-                          root + "/documents?enabled=false&archived=true",
+                          `${root}/documents?enabled=false&archived=true`,
                           reference,
                         );
                         await refresh();
@@ -773,7 +770,7 @@ export function Registry({
                         return;
                       }
                       void run(async () => {
-                        await api(root + "/documents?enabled=false", reference);
+                        await api(`${root}/documents?enabled=false`, reference);
                         await refresh();
                       });
                     }}

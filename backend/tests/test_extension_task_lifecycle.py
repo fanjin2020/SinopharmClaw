@@ -8,13 +8,13 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from langgraph.checkpoint.memory import InMemorySaver
 from sinopharm_extension_api import (
     EXTENSION_TASK_STORE_KEY,
     ExtensionData,
     TaskInfo,
     TaskOutcome,
 )
-from langgraph.checkpoint.memory import InMemorySaver
 
 from sinopharm.extensions.notify import (
     lead_task_id,

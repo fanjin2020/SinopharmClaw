@@ -4,10 +4,10 @@ import json
 from dataclasses import replace
 
 import pytest
-from sinopharm_extension_api import BrowserAssets, BrowserModule, PluginContribution
-from sinopharm_extension_api.auth import EXTENSION_PRINCIPAL_RESOLVER_KEY, ExtensionPrincipal
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sinopharm_extension_api import BrowserAssets, BrowserModule, PluginContribution
+from sinopharm_extension_api.auth import EXTENSION_PRINCIPAL_RESOLVER_KEY, ExtensionPrincipal
 from support.symlinks import symlink_or_skip
 
 from app.gateway.routers.plugins import router

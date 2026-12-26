@@ -960,7 +960,7 @@ def _make_skills_sandbox(tmp_path, monkeypatch, *, disabled: str):
         json.dumps({"mcpServers": {}, "skills": {disabled: {"enabled": False}, "open-skill": {"enabled": True}}}),
         encoding="utf-8",
     )
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(ext))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(ext))
 
     sandbox = LocalSandbox(
         id="local",

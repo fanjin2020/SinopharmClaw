@@ -5,8 +5,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 import pytest_asyncio
-from sinopharm_extension_api.agent_runs import AgentRunError, require_agent_runs, resolve_agent_runs
 from fastapi import FastAPI, Request
+from sinopharm_extension_api.agent_runs import AgentRunError, require_agent_runs, resolve_agent_runs
 
 from app.gateway.auth.models import User
 from app.gateway.authz import AuthContext
@@ -110,13 +110,13 @@ def test_runtime_handle_is_host_owned_redacted_and_released():
 async def runtime(host, monkeypatch, tmp_path):
     import asyncio
 
-    from sinopharm_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
     from langchain_core.messages import AIMessage
     from langgraph.checkpoint.memory import InMemorySaver
     from langgraph.graph import MessagesState, StateGraph
     from langgraph.runtime import Runtime
     from langgraph.store.memory import InMemoryStore
     from langgraph.types import interrupt
+    from sinopharm_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
 
     from sinopharm.config.app_config import AppConfig, reset_app_config, set_app_config
     from sinopharm.persistence.thread_meta.memory import MemoryThreadMetaStore
@@ -135,7 +135,7 @@ async def runtime(host, monkeypatch, tmp_path):
     state.run_manager = RunManager(store=state.run_store)
     state.run_event_store = MemoryRunEventStore()
     state.stream_bridge = MemoryStreamBridge()
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     set_app_config(AppConfig.model_validate({"sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"}}))
     entered = asyncio.Event()
     handles = []
@@ -380,7 +380,7 @@ async def test_auth_disabled_handle_cannot_outlive_auth_disabled_mode(host, monk
     request.state.auth = AuthContext(user, ["threads:write"])
     request.state.auth_source = "auth_disabled"
     runs = control.bind(request)
-    monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+    monkeypatch.delenv("SINOPHARM_AUTH_DISABLED", raising=False)
     with pytest.raises(AgentRunError) as denied:
         await runs.create_thread()
     assert denied.value.status_code == 403

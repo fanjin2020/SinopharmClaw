@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field
 
 #:环境覆盖 ``deployment.multi_instance``,因
 # 此部署工具可以:从复制的计数中设定声明，而不是编辑 config.yaml.
-MULTI_INSTANCE_ENV_VAR = "DEER_FLOW_MULTI_INSTANCE"
+MULTI_INSTANCE_ENV_VAR = "SINOPHARM_MULTI_INSTANCE"
 
 _FALSY = frozenset({"", "0", "false", "no", "off"})
 
@@ -39,7 +39,7 @@ class DeploymentConfig(BaseModel):
             "safety gate without this flag. When true, startup requires database.backend='postgres', run_events.backend='db', "
             "run_ownership.heartbeat_enabled=true, and a Redis stream bridge; it refuses an explicit memory sandbox ownership store, "
             "process-local browser tools, and an enabled scheduler without scheduler.multi_instance. "
-            "DEER_FLOW_MULTI_INSTANCE=1 declares the same thing from the environment."
+            "SINOPHARM_MULTI_INSTANCE=1 declares the same thing from the environment."
         ),
     )
 
@@ -74,10 +74,10 @@ class MultiInstanceDeclaration:
 
 
 def multi_instance_declared_by_env() -> str | None:
-    """Return the ``DEER_FLOW_MULTI_INSTANCE`` value when it declares a multi-instance deployment.
+    """Return the ``SINOPHARM_MULTI_INSTANCE`` value when it declares a multi-instance deployment.
 
     Blank, ``0``, ``false``, ``no`` and ``off`` mean "not declared", so a
-    templated ``DEER_FLOW_MULTI_INSTANCE=false`` stays inert. Every other value
+    templated ``SINOPHARM_MULTI_INSTANCE=false`` stays inert. Every other value
     is a declaration: a typo in this variable must fail closed (run the gate)
     rather than silently disable it.
     """

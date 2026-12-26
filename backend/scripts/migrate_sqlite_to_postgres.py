@@ -33,8 +33,8 @@ def run_alembic_upgrade(pg_url: str) -> None:
     backend_dir = Path(__file__).resolve().parent.parent
     alembic_ini = backend_dir / "packages/harness/sinopharm/persistence/migrations/alembic.ini"
     env = os.environ.copy()
-    env["DEER_FLOW_DATABASE_BACKEND"] = "postgres"
-    env["DEER_FLOW_DATABASE_POSTGRES_URL"] = pg_url
+    env["SINOPHARM_DATABASE_BACKEND"] = "postgres"
+    env["SINOPHARM_DATABASE_POSTGRES_URL"] = pg_url
     subprocess.run(
         [sys.executable, "-m", "alembic", "-c", str(alembic_ini), "upgrade", "head"],
         cwd=str(backend_dir),
@@ -47,7 +47,7 @@ def migrate(sqlite_path: Path, pg_url: str, *, batch_size: int = 1000, truncate_
     if not sqlite_path.is_file():
         raise FileNotFoundError(f"SQLite 数据库文件不存在: {sqlite_path}")
 
-    print(f"[1/4] 正在对目标 PostgreSQL 执行 Alembic upgrade head ...")
+    print("[1/4] 正在对目标 PostgreSQL 执行 Alembic upgrade head ...")
     run_alembic_upgrade(pg_url)
 
     src_engine = sa.create_engine(f"sqlite:///{sqlite_path.resolve()}")

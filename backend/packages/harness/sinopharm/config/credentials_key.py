@@ -1,4 +1,4 @@
-"""At-rest encryption key for stored credentials (``DEER_FLOW_CREDENTIALS_KEY``).
+"""At-rest encryption key for stored credentials (``SINOPHARM_CREDENTIALS_KEY``).
 
 The key is environment-only: one or more comma-separated Fernet keys
 (urlsafe base64 of 32 random bytes). The first key encrypts and every key
@@ -36,7 +36,7 @@ from sinopharm.config.secret_file import InvalidSecretFileError, read_or_create_
 
 logger = logging.getLogger(__name__)
 
-CREDENTIALS_KEY_ENV_VAR = "DEER_FLOW_CREDENTIALS_KEY"
+CREDENTIALS_KEY_ENV_VAR = "SINOPHARM_CREDENTIALS_KEY"
 CREDENTIALS_KEY_FILENAME = ".credentials_key"
 CIPHERTEXT_PREFIX = "fernet:v2:"
 LEGACY_CIPHERTEXT_PREFIX = "fernet:v1:"
@@ -117,7 +117,7 @@ class CredentialsCipher:
 
 
 def load_credentials_cipher(*, base_dir: Path | None = None) -> CredentialsCipher:
-    """Build the deployment cipher from ``DEER_FLOW_CREDENTIALS_KEY``, else the generated key file.
+    """Build the deployment cipher from ``SINOPHARM_CREDENTIALS_KEY``, else the generated key file.
 
     Performs file I/O when the variable is unset; async callers must run it in
     a worker thread. Raises :class:`CredentialsKeyError` for malformed key

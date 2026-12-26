@@ -6,8 +6,7 @@ import {
 import { useCallback, useEffect, useRef } from "react";
 
 import { GatewayApiError, throwGatewayApiError } from "@/core/api/errors";
-import { fetch } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayFetch } from "@/core/api/gateway-request";
 import { useThreadActivityFeature } from "@/core/features/hooks";
 
 import {
@@ -138,9 +137,11 @@ export async function fetchThreadActivity(
   if (cursor !== null) {
     params.set("cursor", cursor);
   }
-  const response = await fetch(
-    `${getBackendBaseURL()}/api/thread-activity?${params}`,
+  const response = await gatewayFetch(
+    "/api/thread-activity",
     { signal, cache: "no-store" },
+    undefined,
+    `?${params}`,
   );
   if (!response.ok) {
     await throwGatewayApiError(
@@ -154,9 +155,10 @@ export async function fetchThreadActivity(
 export async function postThreadRead(
   threadId: string,
 ): Promise<ThreadReadResponse> {
-  const response = await fetch(
-    `${getBackendBaseURL()}/api/threads/${encodeURIComponent(threadId)}/read`,
+  const response = await gatewayFetch(
+    "/api/threads/{thread_id}/read",
     { method: "POST" },
+    { thread_id: threadId },
   );
   if (!response.ok) {
     await throwGatewayApiError(

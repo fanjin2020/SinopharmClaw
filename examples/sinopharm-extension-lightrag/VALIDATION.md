@@ -67,7 +67,7 @@ not inserted as predetermined AIMessage calls.
 
 ## Reproduction
 
-Set `DEER_FLOW_RUN_LIVE_TESTS=1` and supply:
+Set `SINOPHARM_RUN_LIVE_TESTS=1` and supply:
 
 - Wiki: `WEKNORA_BASE_URL`, `WEKNORA_TENANT_ID`, `WEKNORA_WIKI_BASE_ID`,
   `WEKNORA_API_KEY`, `WEKNORA_WIKI_QUERY`.

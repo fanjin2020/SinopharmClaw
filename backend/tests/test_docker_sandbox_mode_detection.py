@@ -74,7 +74,7 @@ set -eu
 SCRIPT_DIR={shlex.quote(str(REPO_ROOT / "scripts"))}
 REPO_ROOT={shlex.quote(str(REPO_ROOT))}
 PROJECT_ROOT={shlex.quote(str(tmp_path))}
-DEER_FLOW_CONFIG_PATH={shlex.quote(str(config_path))}
+SINOPHARM_CONFIG_PATH={shlex.quote(str(config_path))}
 {match.group()}
 detect_sandbox_mode
 """
@@ -184,12 +184,12 @@ openssl() { return 97; }
     env.update(
         BASH_ENV=str(shell_env),
         CAPTURE_COMPOSE_ARGS=str(capture),
-        DEER_FLOW_HOME=str(tmp_path / "runtime"),
-        DEER_FLOW_CONFIG_PATH=str(selected_config),
-        DEER_FLOW_EXTENSIONS_CONFIG_PATH=str(extensions),
+        SINOPHARM_HOME=str(tmp_path / "runtime"),
+        SINOPHARM_CONFIG_PATH=str(selected_config),
+        SINOPHARM_EXTENSIONS_CONFIG_PATH=str(extensions),
         BETTER_AUTH_SECRET="synthetic-test-secret",
-        DEER_FLOW_INTERNAL_AUTH_TOKEN="synthetic-test-token",
-        DEER_FLOW_CREDENTIALS_KEY="synthetic-test-key",
+        SINOPHARM_INTERNAL_AUTH_TOKEN="synthetic-test-token",
+        SINOPHARM_CREDENTIALS_KEY="synthetic-test-key",
         UV_EXTRAS="redis",
     )
     result = subprocess.run([BASH_EXECUTABLE, str(checkout / "scripts" / script_name), "start"], cwd=tmp_path, env=env, capture_output=True, text=True, encoding="utf-8", timeout=15)
@@ -343,8 +343,8 @@ def test_compose_commands_set_sinopharm_root_before_compose(docker_command):
             tmp_root,
             f"""
 COMPOSE_CMD=capture_compose
-capture_compose() {{ test "${{DEER_FLOW_ROOT:-}}" = "$PROJECT_ROOT"; }}
-unset DEER_FLOW_ROOT
+capture_compose() {{ test "${{SINOPHARM_ROOT:-}}" = "$PROJECT_ROOT"; }}
+unset SINOPHARM_ROOT
 {docker_command}
 """,
         )
@@ -477,7 +477,7 @@ docker-compose() {{
   # Real wrapper ops (down/logs/...) must hit this binary, not `docker compose`.
   printf '%s\n' "$*" > '{marker}'
 }}
-unset DEER_FLOW_ROOT
+unset SINOPHARM_ROOT
 stop
 """
         result = subprocess.run(
@@ -544,14 +544,14 @@ docker() {{
     return 0
   fi
   if [ "$1" = compose ]; then
-    printf '%s\\n' "$*" "DEER_FLOW_HOME=${{DEER_FLOW_HOME:-unset}}" > '{marker}'
+    printf '%s\\n' "$*" "SINOPHARM_HOME=${{SINOPHARM_HOME:-unset}}" > '{marker}'
     return 0
   fi
   command docker "$@"
 }}
-unset DEER_FLOW_ROOT DEER_FLOW_HOME DEER_FLOW_CONFIG_PATH
-unset DEER_FLOW_EXTENSIONS_CONFIG_PATH DEER_FLOW_REPO_ROOT
-unset BETTER_AUTH_SECRET DEER_FLOW_INTERNAL_AUTH_TOKEN
+unset SINOPHARM_ROOT SINOPHARM_HOME SINOPHARM_CONFIG_PATH
+unset SINOPHARM_EXTENSIONS_CONFIG_PATH SINOPHARM_REPO_ROOT
+unset BETTER_AUTH_SECRET SINOPHARM_INTERNAL_AUTH_TOKEN
 {args}
 """
         subprocess.check_call([BASH_EXECUTABLE, "-lc", command])
@@ -563,8 +563,8 @@ unset BETTER_AUTH_SECRET DEER_FLOW_INTERNAL_AUTH_TOKEN
         assert "logs" in recorded, recorded
         # deploy.sh 每次 Compose 呼叫前，出口内插默认;
         # `logs --prod` 也须取出，否则卷分数会无法解析。
-        assert "DEER_FLOW_HOME=" in recorded, recorded
-        assert "DEER_FLOW_HOME=unset" not in recorded, recorded
+        assert "SINOPHARM_HOME=" in recorded, recorded
+        assert "SINOPHARM_HOME=unset" not in recorded, recorded
 
 
 def test_logs_without_dev_containers_hints_at_prod_logs():
@@ -579,7 +579,7 @@ PROJECT_ROOT='{tmp_root}'
 DOCKER_DIR='{tmp_root}'
 require_compose_version() {{ :; }}
 COMPOSE_CMD=true
-unset DEER_FLOW_ROOT
+unset SINOPHARM_ROOT
 logs
 """
         result = subprocess.run(
@@ -615,7 +615,7 @@ docker() {{
   fi
   return 0
 }}
-DEER_FLOW_DOCKER_SOCKET='/var/run/docker.sock'
+SINOPHARM_DOCKER_SOCKET='/var/run/docker.sock'
 COMPOSE_CMD=echo
 start
 """
@@ -646,7 +646,7 @@ PROJECT_ROOT='{tmp_root}'
 DOCKER_DIR='{tmp_root}'
 require_compose_version() {{ :; }}
 uname() {{ echo 'Linux'; }}
-DEER_FLOW_DOCKER_SOCKET='/nonexistent/docker.sock'
+SINOPHARM_DOCKER_SOCKET='/nonexistent/docker.sock'
 COMPOSE_CMD=echo
 start
 """
@@ -737,7 +737,7 @@ docker() {{
   fi
   return 0
 }}
-DEER_FLOW_DOCKER_SOCKET='/nonexistent/docker.sock'
+SINOPHARM_DOCKER_SOCKET='/nonexistent/docker.sock'
 COMPOSE_CMD=echo
 start
 """
@@ -778,7 +778,7 @@ docker() {{
   fi
   return 0
 }}
-DEER_FLOW_DOCKER_SOCKET='/var/run/docker.sock'
+SINOPHARM_DOCKER_SOCKET='/var/run/docker.sock'
 COMPOSE_CMD=echo
 start
 """
@@ -826,10 +826,10 @@ def test_aio_deploy_socket_preflight_allows_windows_when_docker_reachable(tmp_pa
     env = os.environ.copy()
     env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
     env["BASH_ENV"] = str(bash_env)
-    env["DEER_FLOW_DOCKER_SOCKET"] = "/var/run/docker.sock"
+    env["SINOPHARM_DOCKER_SOCKET"] = "/var/run/docker.sock"
     env["BETTER_AUTH_SECRET"] = "test-secret"
-    env["DEER_FLOW_INTERNAL_AUTH_TOKEN"] = "test-token"
-    env["DEER_FLOW_CREDENTIALS_KEY"] = "test-credentials-key"
+    env["SINOPHARM_INTERNAL_AUTH_TOKEN"] = "test-token"
+    env["SINOPHARM_CREDENTIALS_KEY"] = "test-credentials-key"
     env["UV_EXTRAS"] = "redis"
 
     result = subprocess.run(
@@ -852,10 +852,10 @@ def test_aio_deploy_socket_preflight_rejects_missing_socket_on_posix(tmp_path):
 
     env = os.environ.copy()
     env["BASH_ENV"] = str(bash_env)
-    env["DEER_FLOW_DOCKER_SOCKET"] = "/nonexistent/docker.sock"
+    env["SINOPHARM_DOCKER_SOCKET"] = "/nonexistent/docker.sock"
     env["BETTER_AUTH_SECRET"] = "test-secret"
-    env["DEER_FLOW_INTERNAL_AUTH_TOKEN"] = "test-token"
-    env["DEER_FLOW_CREDENTIALS_KEY"] = "test-credentials-key"
+    env["SINOPHARM_INTERNAL_AUTH_TOKEN"] = "test-token"
+    env["SINOPHARM_CREDENTIALS_KEY"] = "test-credentials-key"
     env["UV_EXTRAS"] = "redis"
 
     result = subprocess.run(
@@ -888,10 +888,10 @@ def test_aio_deploy_socket_preflight_rejects_missing_custom_socket_on_windows(tm
     env = os.environ.copy()
     env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
     env["BASH_ENV"] = str(bash_env)
-    env["DEER_FLOW_DOCKER_SOCKET"] = "/nonexistent/docker.sock"
+    env["SINOPHARM_DOCKER_SOCKET"] = "/nonexistent/docker.sock"
     env["BETTER_AUTH_SECRET"] = "test-secret"
-    env["DEER_FLOW_INTERNAL_AUTH_TOKEN"] = "test-token"
-    env["DEER_FLOW_CREDENTIALS_KEY"] = "test-credentials-key"
+    env["SINOPHARM_INTERNAL_AUTH_TOKEN"] = "test-token"
+    env["SINOPHARM_CREDENTIALS_KEY"] = "test-credentials-key"
     env["UV_EXTRAS"] = "redis"
 
     result = subprocess.run(
@@ -925,10 +925,10 @@ def test_aio_deploy_socket_preflight_rejects_windows_when_docker_unreachable(tmp
     env = os.environ.copy()
     env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
     env["BASH_ENV"] = str(bash_env)
-    env["DEER_FLOW_DOCKER_SOCKET"] = "/var/run/docker.sock"
+    env["SINOPHARM_DOCKER_SOCKET"] = "/var/run/docker.sock"
     env["BETTER_AUTH_SECRET"] = "test-secret"
-    env["DEER_FLOW_INTERNAL_AUTH_TOKEN"] = "test-token"
-    env["DEER_FLOW_CREDENTIALS_KEY"] = "test-credentials-key"
+    env["SINOPHARM_INTERNAL_AUTH_TOKEN"] = "test-token"
+    env["SINOPHARM_CREDENTIALS_KEY"] = "test-credentials-key"
     env["UV_EXTRAS"] = "redis"
 
     result = subprocess.run(
@@ -951,7 +951,7 @@ def test_aio_deploy_socket_unsets_default_on_windows(tmp_path):
     capture_socket_env = tmp_path / "docker_socket_env.txt"
     docker = bin_dir / "docker"
     docker.write_text(
-        f'#!/usr/bin/env sh\nif [ "$1" = "info" ]; then exit 0; fi\nprintf "%s" "$DEER_FLOW_DOCKER_SOCKET" > "{capture_socket_env}"\nexit 0\n',
+        f'#!/usr/bin/env sh\nif [ "$1" = "info" ]; then exit 0; fi\nprintf "%s" "$SINOPHARM_DOCKER_SOCKET" > "{capture_socket_env}"\nexit 0\n',
         encoding="utf-8",
     )
     docker.chmod(0o755)
@@ -962,10 +962,10 @@ def test_aio_deploy_socket_unsets_default_on_windows(tmp_path):
     env = os.environ.copy()
     env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
     env["BASH_ENV"] = str(bash_env)
-    env["DEER_FLOW_DOCKER_SOCKET"] = "/var/run/docker.sock"
+    env["SINOPHARM_DOCKER_SOCKET"] = "/var/run/docker.sock"
     env["BETTER_AUTH_SECRET"] = "test-secret"
-    env["DEER_FLOW_INTERNAL_AUTH_TOKEN"] = "test-token"
-    env["DEER_FLOW_CREDENTIALS_KEY"] = "test-credentials-key"
+    env["SINOPHARM_INTERNAL_AUTH_TOKEN"] = "test-token"
+    env["SINOPHARM_CREDENTIALS_KEY"] = "test-credentials-key"
     env["UV_EXTRAS"] = "redis"
 
     result = subprocess.run(
@@ -988,7 +988,7 @@ def test_aio_deploy_socket_preserves_unset_default_on_windows(tmp_path):
     capture_socket_env = tmp_path / "docker_socket_env.txt"
     docker = bin_dir / "docker"
     docker.write_text(
-        f'#!/usr/bin/env sh\nif [ "$1" = "info" ]; then exit 0; fi\nprintf "%s" "$DEER_FLOW_DOCKER_SOCKET" > "{capture_socket_env}"\nexit 0\n',
+        f'#!/usr/bin/env sh\nif [ "$1" = "info" ]; then exit 0; fi\nprintf "%s" "$SINOPHARM_DOCKER_SOCKET" > "{capture_socket_env}"\nexit 0\n',
         encoding="utf-8",
     )
     docker.chmod(0o755)
@@ -999,10 +999,10 @@ def test_aio_deploy_socket_preserves_unset_default_on_windows(tmp_path):
     env = os.environ.copy()
     env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
     env["BASH_ENV"] = str(bash_env)
-    env.pop("DEER_FLOW_DOCKER_SOCKET", None)
+    env.pop("SINOPHARM_DOCKER_SOCKET", None)
     env["BETTER_AUTH_SECRET"] = "test-secret"
-    env["DEER_FLOW_INTERNAL_AUTH_TOKEN"] = "test-token"
-    env["DEER_FLOW_CREDENTIALS_KEY"] = "test-credentials-key"
+    env["SINOPHARM_INTERNAL_AUTH_TOKEN"] = "test-token"
+    env["SINOPHARM_CREDENTIALS_KEY"] = "test-credentials-key"
     env["UV_EXTRAS"] = "redis"
 
     result = subprocess.run(
@@ -1018,14 +1018,14 @@ def test_aio_deploy_socket_preserves_unset_default_on_windows(tmp_path):
 
 
 def test_aio_deploy_socket_preserves_custom_socket_on_windows(tmp_path):
-    """deploy.sh preserves and exports custom DEER_FLOW_DOCKER_SOCKET on Windows."""
+    """deploy.sh preserves and exports custom SINOPHARM_DOCKER_SOCKET on Windows."""
     worktree = _setup_deploy_worktree(tmp_path)
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     capture_socket_env = tmp_path / "docker_socket_env.txt"
     docker = bin_dir / "docker"
     docker.write_text(
-        f'#!/usr/bin/env sh\nif [ "$1" = "info" ]; then exit 0; fi\nprintf "%s" "$DEER_FLOW_DOCKER_SOCKET" > "{capture_socket_env}"\nexit 0\n',
+        f'#!/usr/bin/env sh\nif [ "$1" = "info" ]; then exit 0; fi\nprintf "%s" "$SINOPHARM_DOCKER_SOCKET" > "{capture_socket_env}"\nexit 0\n',
         encoding="utf-8",
     )
     docker.chmod(0o755)
@@ -1039,10 +1039,10 @@ def test_aio_deploy_socket_preserves_custom_socket_on_windows(tmp_path):
     env = os.environ.copy()
     env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
     env["BASH_ENV"] = str(bash_env)
-    env["DEER_FLOW_DOCKER_SOCKET"] = "/custom/docker.sock"
+    env["SINOPHARM_DOCKER_SOCKET"] = "/custom/docker.sock"
     env["BETTER_AUTH_SECRET"] = "test-secret"
-    env["DEER_FLOW_INTERNAL_AUTH_TOKEN"] = "test-token"
-    env["DEER_FLOW_CREDENTIALS_KEY"] = "test-credentials-key"
+    env["SINOPHARM_INTERNAL_AUTH_TOKEN"] = "test-token"
+    env["SINOPHARM_CREDENTIALS_KEY"] = "test-credentials-key"
     env["UV_EXTRAS"] = "redis"
 
     result = subprocess.run(
@@ -1058,15 +1058,15 @@ def test_aio_deploy_socket_preserves_custom_socket_on_windows(tmp_path):
 
 
 def test_aio_deploy_socket_reads_from_dotenv(tmp_path):
-    """deploy.sh resolves DEER_FLOW_DOCKER_SOCKET from .env when unset in shell environment."""
+    """deploy.sh resolves SINOPHARM_DOCKER_SOCKET from .env when unset in shell environment."""
     worktree = _setup_deploy_worktree(tmp_path)
-    (worktree / ".env").write_text("DEER_FLOW_DOCKER_SOCKET=/var/run/docker.sock\n", encoding="utf-8")
+    (worktree / ".env").write_text("SINOPHARM_DOCKER_SOCKET=/var/run/docker.sock\n", encoding="utf-8")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     capture_socket_env = tmp_path / "docker_socket_env.txt"
     docker = bin_dir / "docker"
     docker.write_text(
-        f'#!/usr/bin/env sh\nif [ "$1" = "info" ]; then exit 0; fi\nprintf "%s" "$DEER_FLOW_DOCKER_SOCKET" > "{capture_socket_env}"\nexit 0\n',
+        f'#!/usr/bin/env sh\nif [ "$1" = "info" ]; then exit 0; fi\nprintf "%s" "$SINOPHARM_DOCKER_SOCKET" > "{capture_socket_env}"\nexit 0\n',
         encoding="utf-8",
     )
     docker.chmod(0o755)
@@ -1077,10 +1077,10 @@ def test_aio_deploy_socket_reads_from_dotenv(tmp_path):
     env = os.environ.copy()
     env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
     env["BASH_ENV"] = str(bash_env)
-    env.pop("DEER_FLOW_DOCKER_SOCKET", None)
+    env.pop("SINOPHARM_DOCKER_SOCKET", None)
     env["BETTER_AUTH_SECRET"] = "test-secret"
-    env["DEER_FLOW_INTERNAL_AUTH_TOKEN"] = "test-token"
-    env["DEER_FLOW_CREDENTIALS_KEY"] = "test-credentials-key"
+    env["SINOPHARM_INTERNAL_AUTH_TOKEN"] = "test-token"
+    env["SINOPHARM_CREDENTIALS_KEY"] = "test-credentials-key"
     env["UV_EXTRAS"] = "redis"
 
     result = subprocess.run(

@@ -1,9 +1,7 @@
+import { gatewayFetch } from "@/core/api/gateway-request";
 /**
  * API 文件上传功能
  */
-
-import { fetch } from "../api/fetcher";
-import { getBackendBaseURL } from "../config";
 
 export interface UploadedFileInfo {
   filename: string;
@@ -133,12 +131,13 @@ export async function uploadFiles(
     formData.append("files", file);
   });
 
-  const response = await fetch(
-    `${getBackendBaseURL()}/api/threads/${threadId}/uploads`,
+  const response = await gatewayFetch(
+    "/api/threads/{thread_id}/uploads",
     {
       method: "POST",
       body: formData,
     },
+    { thread_id: threadId },
   );
 
   if (!response.ok) {
@@ -163,8 +162,10 @@ export async function uploadFiles(
  * 装入由网关强制的 a 会话上传限制
  */
 export async function getUploadLimits(threadId: string): Promise<UploadLimits> {
-  const response = await fetch(
-    `${getBackendBaseURL()}/api/threads/${threadId}/uploads/limits`,
+  const response = await gatewayFetch(
+    "/api/threads/{thread_id}/uploads/limits",
+    undefined,
+    { thread_id: threadId },
   );
 
   if (!response.ok) {
@@ -182,8 +183,10 @@ export async function getUploadLimits(threadId: string): Promise<UploadLimits> {
 export async function listUploadedFiles(
   threadId: string,
 ): Promise<ListFilesResponse> {
-  const response = await fetch(
-    `${getBackendBaseURL()}/api/threads/${threadId}/uploads/list`,
+  const response = await gatewayFetch(
+    "/api/threads/{thread_id}/uploads/list",
+    undefined,
+    { thread_id: threadId },
   );
 
   if (!response.ok) {
@@ -202,12 +205,12 @@ export async function deleteUploadedFile(
   threadId: string,
   filename: string,
 ): Promise<{ success: boolean; message: string }> {
-  const encodedFilename = encodeURIComponent(filename);
-  const response = await fetch(
-    `${getBackendBaseURL()}/api/threads/${threadId}/uploads/${encodedFilename}`,
+  const response = await gatewayFetch(
+    "/api/threads/{thread_id}/uploads/{filename}",
     {
       method: "DELETE",
     },
+    { thread_id: threadId, filename },
   );
 
   if (!response.ok) {

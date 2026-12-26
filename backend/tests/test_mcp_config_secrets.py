@@ -1845,7 +1845,7 @@ async def test_mcp_create_without_existing_config_uses_resolvable_project_root(o
         return expected_path if expected_path.exists() else None
 
     monkeypatch.chdir(working_dir)
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(project_dir))
+    monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(project_dir))
     monkeypatch.setattr(mcp_router.ExtensionsConfig, "resolve_config_path", resolve_created_config)
     monkeypatch.setattr(mcp_router, "get_extensions_config", lambda: SimpleNamespace(skills={}))
     monkeypatch.setattr(mcp_router, "reload_extensions_config", lambda: ExtensionsConfig.from_file(str(expected_path)))
@@ -1875,9 +1875,9 @@ async def test_skill_toggle_and_mcp_create_share_one_new_config(first_writer, mo
     working_dir = tmp_path / "runtime" / "nested"
     project_dir.mkdir()
     working_dir.mkdir(parents=True)
-    for name in ("DEER_FLOW_CONFIG_PATH", "DEER_FLOW_EXTENSIONS_CONFIG_PATH", "DEER_FLOW_HOME", "DEER_FLOW_SKILLS_PATH"):
+    for name in ("SINOPHARM_CONFIG_PATH", "SINOPHARM_EXTENSIONS_CONFIG_PATH", "SINOPHARM_HOME", "SINOPHARM_SKILLS_PATH"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(project_dir))
+    monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(project_dir))
     monkeypatch.chdir(working_dir)
     # 真正的解析器，但其遗留的搜索基于一个空假的取出，因此开发者自己的
     # extensions_config.json 永远找不到或写入。

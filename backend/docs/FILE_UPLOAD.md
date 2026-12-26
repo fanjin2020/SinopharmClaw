@@ -254,7 +254,7 @@ print(response.json())
 ## 文件存储结构
 
 ```
-{DEER_FLOW_HOME}/users/{user_id}/threads/{thread_id}/
+{SINOPHARM_HOME}/users/{user_id}/threads/{thread_id}/
 ├── upload-companions/              # 服务端归属记录，不挂载到沙箱
 │   └── <原文件名的 SHA-256>.json
 └── user-data/

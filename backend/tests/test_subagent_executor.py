@@ -5305,13 +5305,13 @@ class TestSubagentTracingWiring:
         executor_module,
         monkeypatch,
     ):
-        """``DEER_FLOW_ENV`` must surface as an ``env:<value>`` tag so Langfuse
+        """``SINOPHARM_ENV`` must surface as an ``env:<value>`` tag so Langfuse
         cost aggregation can split traces by deployment environment.
         """
         monkeypatch.setenv("LANGFUSE_TRACING", "true")
         monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-test")
         monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-test")
-        monkeypatch.setenv("DEER_FLOW_ENV", "staging")
+        monkeypatch.setenv("SINOPHARM_ENV", "staging")
         from sinopharm.config.tracing_config import reset_tracing_config
 
         reset_tracing_config()

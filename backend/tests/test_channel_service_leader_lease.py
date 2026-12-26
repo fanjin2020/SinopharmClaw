@@ -400,7 +400,7 @@ async def test_from_app_config_turns_the_lease_on_from_the_multi_process_signal(
 
     built = []
     monkeypatch.setattr(service_module, "_make_leadership", lambda config, *, owner_id: built.append((config.lease_seconds, owner_id)) or None)
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     config = SimpleNamespace(model_extra={"channels": {"leader_lease": {"enabled": "auto", "lease_seconds": 12}}})
 
     ChannelService.from_app_config(config, multi_process=False)
@@ -522,7 +522,7 @@ def test_multi_process_deployment_is_the_gate_signal(monkeypatch):
 
     from app.gateway.deps import multi_process_deployment
 
-    monkeypatch.delenv("DEER_FLOW_MULTI_INSTANCE", raising=False)
+    monkeypatch.delenv("SINOPHARM_MULTI_INSTANCE", raising=False)
     monkeypatch.delenv("WEB_CONCURRENCY", raising=False)
     monkeypatch.setenv("GATEWAY_WORKERS", "1")
     single = SimpleNamespace(deployment=SimpleNamespace(multi_instance=False))

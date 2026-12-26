@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { SourcePath } from "@/core/api/business-routes";
 import {
   type Knowledge,
   type knowledgePayload,
@@ -25,7 +26,7 @@ function GovernanceControls({
   disabled,
   onSaved,
 }: {
-  path: string;
+  path: SourcePath;
   source: Source;
   disabled: boolean;
   onSaved: () => Promise<void>;
@@ -52,7 +53,7 @@ function GovernanceControls({
     setError("");
     setSavedNotice("");
     try {
-      await directoryApi(path + "/governance", "PUT", {
+      await directoryApi(`${path}/governance`, "PUT", {
         revision: source.revision,
         governance: form,
       });
@@ -152,7 +153,9 @@ function GovernanceControls({
           />
         </label>
         <label className="space-y-1">
-          <span className="text-xs">单次查询超时毫秒（留空沿用默认 15000）</span>
+          <span className="text-xs">
+            单次查询超时毫秒（留空沿用默认 15000）
+          </span>
           <Input
             type="number"
             min={1000}
@@ -200,7 +203,7 @@ function SchemaDriftPanel({
   path,
   disabled,
 }: {
-  path: string;
+  path: SourcePath;
   disabled: boolean;
 }) {
   const [result, setResult] = useState<DriftResult>();
@@ -211,9 +214,7 @@ function SchemaDriftPanel({
     setBusy(true);
     setError("");
     try {
-      setResult(
-        await directoryApi<DriftResult>(path + "/drift-check", "POST"),
-      );
+      setResult(await directoryApi<DriftResult>(`${path}/drift-check`, "POST"));
     } catch (err) {
       setError(err instanceof Error ? err.message : "结构漂移巡检失败");
     } finally {
@@ -265,7 +266,8 @@ function SchemaDriftPanel({
               <p className="font-medium">
                 检测到结构漂移：缺失表 {result.missing_tables.length} 张 ·
                 缺失列 {result.missing_columns.length} 个 · 新增列{" "}
-                {result.added_columns.length} 个。请使用下方「结构变更重映射」生成替换草稿。
+                {result.added_columns.length}{" "}
+                个。请使用下方「结构变更重映射」生成替换草稿。
               </p>
               {result.missing_tables.length > 0 && (
                 <p>缺失表：{result.missing_tables.join("、")}</p>
@@ -279,15 +281,16 @@ function SchemaDriftPanel({
                     .join("、")}
                 </p>
               )}
-              {result.impacted_metrics && result.impacted_metrics.length > 0 && (
-                <p>
-                  受影响指标（{result.impacted_metrics.length} 个）：
-                  {result.impacted_metrics
-                    .slice(0, 8)
-                    .map((m) => `${m.name}（${m.reasons.join("；")}）`)
-                    .join("、")}
-                </p>
-              )}
+              {result.impacted_metrics &&
+                result.impacted_metrics.length > 0 && (
+                  <p>
+                    受影响指标（{result.impacted_metrics.length} 个）：
+                    {result.impacted_metrics
+                      .slice(0, 8)
+                      .map((m) => `${m.name}（${m.reasons.join("；")}）`)
+                      .join("、")}
+                  </p>
+                )}
               {result.impacted_skills && result.impacted_skills.length > 0 && (
                 <p>
                   受影响已发布技能（{result.impacted_skills.length} 个）：
@@ -324,7 +327,7 @@ export function SourceGovernanceTab({
 }: {
   appId: string;
   source: Source;
-  path: string;
+  path: SourcePath;
   revision: number;
   payload: Payload;
   dirty: boolean;

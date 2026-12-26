@@ -28,10 +28,10 @@ def isolated_cwd(tmp_path, monkeypatch):
     """Isolate `find_config_file()` from the real repo by chdir + clearing env."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("UV_EXTRAS", raising=False)
-    monkeypatch.delenv("DEER_FLOW_CONFIG_PATH", raising=False)
-    monkeypatch.delenv("DEER_FLOW_PROJECT_ROOT", raising=False)
-    monkeypatch.delenv("DEER_FLOW_STREAM_BRIDGE_REDIS_URL", raising=False)
-    monkeypatch.delenv("DEER_FLOW_SANDBOX_OWNERSHIP_REDIS_URL", raising=False)
+    monkeypatch.delenv("SINOPHARM_CONFIG_PATH", raising=False)
+    monkeypatch.delenv("SINOPHARM_PROJECT_ROOT", raising=False)
+    monkeypatch.delenv("SINOPHARM_STREAM_BRIDGE_REDIS_URL", raising=False)
+    monkeypatch.delenv("SINOPHARM_SANDBOX_OWNERSHIP_REDIS_URL", raising=False)
     return tmp_path
 
 
@@ -529,13 +529,13 @@ def test_resolve_extras_env_supports_multiple(isolated_cwd, monkeypatch):
 
 
 def test_resolve_extras_detects_redis_url_env_without_config(isolated_cwd, monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_STREAM_BRIDGE_REDIS_URL", "redis://redis:6379/0")
+    monkeypatch.setenv("SINOPHARM_STREAM_BRIDGE_REDIS_URL", "redis://redis:6379/0")
     assert detect.resolve_extras() == ["redis"]
 
 
 def test_resolve_extras_combines_uv_extras_with_redis_url_env(isolated_cwd, monkeypatch):
     monkeypatch.setenv("UV_EXTRAS", "postgres")
-    monkeypatch.setenv("DEER_FLOW_STREAM_BRIDGE_REDIS_URL", "redis://redis:6379/0")
+    monkeypatch.setenv("SINOPHARM_STREAM_BRIDGE_REDIS_URL", "redis://redis:6379/0")
     assert detect.resolve_extras() == ["postgres", "redis"]
 
 
@@ -549,7 +549,7 @@ def test_resolve_extras_respects_explicit_config_path(tmp_path, monkeypatch):
     elsewhere = tmp_path / "elsewhere.yaml"
     elsewhere.write_text("database:\n  backend: postgres\n")
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(elsewhere))
+    monkeypatch.setenv("SINOPHARM_CONFIG_PATH", str(elsewhere))
 
     assert detect.resolve_extras() == ["postgres"]
 
@@ -584,7 +584,7 @@ def test_resolve_extras_prefers_project_root_config(isolated_cwd, monkeypatch, c
     project.mkdir()
     config = project / "config.yaml"
     config.write_text("database:\n  backend: postgres\nmodels:\n  - use: langchain_ollama:ChatOllama\n", encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(project))
+    monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(project))
 
     assert detect.find_config_file() == config
     assert detect.resolve_extras() == ["ollama", "postgres"]
@@ -599,8 +599,8 @@ def test_resolve_extras_explicit_config_overrides_project_root(isolated_cwd, mon
     (project / "config.yaml").write_text("database:\n  backend: postgres\n", encoding="utf-8")
     explicit = isolated_cwd / "explicit.yaml"
     explicit.write_text("stream_bridge:\n  type: redis\n", encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(project))
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(explicit))
+    monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(project))
+    monkeypatch.setenv("SINOPHARM_CONFIG_PATH", str(explicit))
 
     assert detect.find_config_file() == explicit
     assert detect.resolve_extras() == ["redis"]
@@ -610,6 +610,6 @@ def test_resolve_extras_project_without_config_keeps_legacy_fallback(isolated_cw
     project = isolated_cwd / "external project"
     project.mkdir()
     (isolated_cwd / "config.yaml").write_text("database:\n  backend: postgres\n", encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(project))
+    monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(project))
 
     assert detect.resolve_extras() == ["postgres"]

@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import pytest
-from sinopharm_extension_api import AgentScope, MiddlewarePlacement, Placement
 from langchain.agents.middleware import AgentMiddleware
+from sinopharm_extension_api import AgentScope, MiddlewarePlacement, Placement
 
 from sinopharm.agents.lead_agent.agent import build_middlewares
 from sinopharm.config.app_config import AppConfig

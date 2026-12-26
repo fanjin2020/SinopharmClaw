@@ -68,10 +68,10 @@ boundaries.
 后端目录下用 make，常用目标如下。
 
 - install 安装依赖，dev 热重载，gateway 单独启网关。
-- test 默认四进程离线运行，TEST_JOBS=1 串行。`make test-live` 仅在明确授权调用真实 API 时使用，手工运行对应测试需同时设置 `DEER_FLOW_RUN_LIVE_TESTS=1`，test-blocking-io 检查阻塞调用。test-shard SPLITS=4 GROUP=2 按耗时分片，test-shard-durations 更新基线。
+- test 默认四进程离线运行，TEST_JOBS=1 串行。`make test-live` 仅在明确授权调用真实 API 时使用，手工运行对应测试需同时设置 `SINOPHARM_RUN_LIVE_TESTS=1`，test-blocking-io 检查阻塞调用。test-shard SPLITS=4 GROUP=2 按耗时分片，test-shard-durations 更新基线。
 - lint 和 format 使用 Ruff，migrate-rev MSG="..." 生成 Alembic 迁移。
 
-保留 make dev 对 DEER_FLOW_HOME（默认 backend/.deer-flow）和 backend/sandbox 的预建与热重载排除，避免智能体写文件时重启网关。配置检查和迁移在根目录使用 `uv run --no-sync --project backend`，保留相对路径和已安装的可选驱动。具体约束见最近的 AGENTS.md。
+保留 make dev 对 SINOPHARM_HOME（默认 backend/.deer-flow）和 backend/sandbox 的预建与热重载排除，避免智能体写文件时重启网关。配置检查和迁移在根目录使用 `uv run --no-sync --project backend`，保留相对路径和已安装的可选驱动。具体约束见最近的 AGENTS.md。
 
 ## Architecture
 
@@ -136,7 +136,7 @@ frontend reconnect can deduplicate the user's message.
 - For lightweight config/utility modules, prefer pure unit tests with no external dependencies
 - If a module causes circular import issues in tests, add a `sys.modules` mock in `tests/conftest.py` (see existing example for `sinopharm.subagents.executor`)
 
-Keep live tests opt-in via `DEER_FLOW_RUN_LIVE_TESTS=1`; guard POSIX-only
+Keep live tests opt-in via `SINOPHARM_RUN_LIVE_TESTS=1`; guard POSIX-only
 markers with `os.name` for Windows collection.
 
 Jina logging tests use dummy keys; the Jina redirect regression runs offline via `httpx.MockTransport` and keeps POST across temporary redirects; InfoQuest connect/read timeout is 30s, separate from crawl timeouts (`tests/test_jina_client.py`, `tests/test_infoquest_http_timeout.py`).
@@ -181,3 +181,9 @@ Jina logging tests use dummy keys; the Jina redirect regression runs offline via
 ### 2026-12-20 调度与确认集成
 
 系统管理员主动开启行为采集和门控训练。采集不得直接生成已审样本，审批、评估、旁路、切换分别核验。候选读取本地编码器，实验路径不准覆盖正式路径。运行 `tests/test_local_dispatch_integration.py`，真实模型另设 `SC_TEST_LOCAL_BGE=1`。五库矩阵默认仅编译，真实读取需经管理接口。
+
+### 2026-12-26 核账、回调和调度回归
+
+`0082_review_delivery` 在 `0081_channel_webhook_inbox` 后追加费用核账表、消费心跳和隔离状态。费用更正使用管理员写锁和记录版本，不能改写用量快照或业务权限。回调使用数据库时钟和租约，人工清理要求先隔离。迁移、核账、收件箱与心跳测试分别见 `tests/test_migration_0081_channel_webhook_inbox.py`、`tests/test_billing_reconciliation.py`、`tests/test_delivery_review.py` 和 `tests/test_gateway_health.py`。
+
+离线回归由 `app/enterprise/router_v3/case_replay.py` 检查审核目标与只读工坊结果。正式旁路只比较计划。手动和自动发布共用 `rollout.comparison_stats`，缺少结果不能记为成功。学习任务保留允许发送的粗粒度提示，任务恢复与批次复用见 `tests/test_profile_snapshot.py`，回滚与门禁见 `tests/test_review_dispatch.py`。

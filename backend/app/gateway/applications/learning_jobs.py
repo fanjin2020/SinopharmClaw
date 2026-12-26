@@ -33,6 +33,7 @@ class RequestBody(Strict):
     consent: bool = False
     semantic: bool = False
     include_profile_hints: bool = False
+    resume_snapshot: bool = False
 
 
 def cluster(table, keys):
@@ -198,6 +199,20 @@ def fingerprint(aid, sid, uid, body, table, model=""):
     )
 
 
+async def profile_snapshot(db, source, body, table):
+    """只固定允许发给模型的粗粒度文案。原始画像、样本值和分布不写入任务。"""
+    hints = {}
+    if body.include_profile_hints and source["kind"] == "database":
+        allowed = [k for k in sorted(body.columns) if not learning.SENSITIVE.search(k + " " + table["fields"][k].get("label", ""))]
+        for start in range(0, len(allowed), 400):
+            hints.update(await profile_policy.model_hints(db, source, body.table, table, allowed[start : start + 400]))
+    return hints
+
+
+def snapshot_batch(snapshot, keys):
+    return {k: snapshot[k] for k in keys if k in snapshot}
+
+
 async def run(aid, sid, uid, body):
     sf = database.require_session_factory()
     model = await asyncio.to_thread(model_revision, body.semantic)
@@ -211,8 +226,22 @@ async def run(aid, sid, uid, body):
         table, source = await current(db, aid, sid, body)
         if len(set(body.cores)) != len(body.cores):
             raise ValueError("共享上下文的字段重复。")
-        fp = fingerprint(aid, sid, uid, body, table, model)
-        job = (await db.execute(sa.select(jobs).where(jobs.c.actor == uid, jobs.c.app_id == aid, jobs.c.source_id == sid, jobs.c.fingerprint == fp).order_by(jobs.c.created_at.desc()).limit(1))).mappings().first()
+        base = fingerprint(aid, sid, uid, body, table, model)
+        snapshot = await profile_snapshot(db, source, body, table)
+        fp = digest(["profile-v2", base, snapshot]) if body.include_profile_hints else base
+        owned = sa.select(jobs).where(jobs.c.actor == uid, jobs.c.app_id == aid, jobs.c.source_id == sid, jobs.c.revision == body.revision, jobs.c.table_name == body.table)
+        earlier = None
+        if body.include_profile_hints and not body.job:
+            earlier = (await db.execute(owned.where(jobs.c.plan["profile_base"].as_string() == base, jobs.c.fingerprint != fp).order_by(jobs.c.updated_at.desc(), jobs.c.id.desc()).limit(1))).mappings().first()
+        if body.job and body.resume_snapshot and body.include_profile_hints:
+            job = (await db.execute(owned.where(jobs.c.id == body.job))).mappings().first()
+            if not job or job["plan"].get("profile_base") != base:
+                conflict()
+            snapshot = job["plan"]["profile_snapshot"]
+        else:
+            job = (await db.execute(owned.where(jobs.c.fingerprint == fp).order_by(jobs.c.created_at.desc()).limit(1))).mappings().first()
+            if body.job and not job and body.include_profile_hints:
+                raise HTTPException(409, "画像提示已变化，请重新打开学习任务并选择继续原任务或按最新画像重学。")
         if not job:
             if body.job or body.position is not None:
                 conflict()
@@ -226,20 +255,36 @@ async def run(aid, sid, uid, body):
                 groups=[n for n, _ in groups],
                 grain=[k for k in table.get("keys", {}) if k in body.columns],
             )
+            if body.include_profile_hints:
+                plan.update(profile_base=base, profile_snapshot=snapshot)
             # 并发创建由主键约束裁决，避免生成两组可单独计费的任务。
             task = fp[:36]
             try:
                 await db.execute(jobs.insert().values(id=task, app_id=aid, source_id=sid, actor=uid, table_name=body.table, revision=body.revision, status="planned", fingerprint=fp, plan=plan))
             except sa.exc.IntegrityError:
                 raise HTTPException(409, "相同学习任务已创建，请再次恢复。") from None
-            await db.execute(batches.insert(), [dict(app_id=aid, job_id=task, position=i, status="ready", lease="", columns=keys, result={}) for i, (_, keys) in enumerate(groups)])
+            prior = {}
+            if earlier:
+                old = earlier["plan"]
+                for r in (await db.execute(sa.select(batches).where(batches.c.job_id == earlier["id"], batches.c.status == "done"))).mappings():
+                    cols = r["columns"]
+                    if snapshot_batch(snapshot, cols) == snapshot_batch(old["profile_snapshot"], cols):
+                        prior[(old["groups"][r["position"]], tuple(cols))] = r["result"]
+            rows = []
+            for i, (group, cols) in enumerate(groups):
+                result = prior.get((group, tuple(cols)))
+                rows.append(dict(app_id=aid, job_id=task, position=i, status="done" if result is not None else "ready", lease="", columns=cols, result=result or {}))
+            await db.execute(batches.insert(), rows)
         else:
             task, plan = job["id"], job["plan"]
             if body.job and body.job != task:
                 conflict()
         batch_rows = (await db.execute(sa.select(batches).where(batches.c.job_id == task).order_by(batches.c.position))).mappings().all()
         if body.position is None:
-            return dict(job=task, plan=plan, batches=[dict(position=r["position"], columns=r["columns"], status=r["status"], result=r["result"] if r["status"] == "done" else None) for r in batch_rows])
+            public_plan = {k: v for k, v in plan.items() if k not in {"profile_base", "profile_snapshot"}}
+            if earlier and any(b["status"] != "done" for b in batch_rows):
+                public_plan["previous_job"] = earlier["id"]
+            return dict(job=task, plan=public_plan, batches=[dict(position=r["position"], columns=r["columns"], status=r["status"], result=r["result"] if r["status"] == "done" else None) for r in batch_rows])
         if not body.consent or body.job != task or body.position >= len(batch_rows):
             conflict()
         target = batch_rows[body.position]
@@ -251,10 +296,7 @@ async def run(aid, sid, uid, body):
         if target["status"] != "ready" and not body.retry:
             raise HTTPException(409, "上次响应未确认，重新调用可能产生费用。")
         keys = target["columns"]
-        hints = {}
-        if body.include_profile_hints and source["kind"] == "database":
-            allowed = [k for k in keys if not learning.SENSITIVE.search(k + " " + table["fields"][k].get("label", ""))]
-            hints = await profile_policy.model_hints(db, source, body.table, table, allowed)
+        hints = snapshot_batch(snapshot, keys)
         lease = str(uuid4())
         where = sa.and_(batches.c.id == target["id"], batches.c.lease == target["lease"], batches.c.status == target["status"])
         if not (await db.execute(batches.update().where(where).values(status="running", lease=lease, started=now))).rowcount:

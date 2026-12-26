@@ -53,7 +53,7 @@ def test_rendered_helm_extensions_config_is_writable_and_seeded(persistence_enab
     init_extensions = _named(pod_spec["initContainers"], "init-extensions")
 
     env = {item["name"]: item for item in gateway["env"]}
-    assert env["DEER_FLOW_EXTENSIONS_CONFIG_PATH"]["value"] == RUNTIME_CONFIG_PATH
+    assert env["SINOPHARM_EXTENSIONS_CONFIG_PATH"]["value"] == RUNTIME_CONFIG_PATH
 
     seed_mount = _named(init_extensions["volumeMounts"], "extensions-seed")
     assert seed_mount["mountPath"] == "/extensions-seed"

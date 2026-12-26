@@ -1,17 +1,18 @@
 import { throwGatewayApiError } from "@/core/api/errors";
-import { fetch } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayFetchRelative } from "@/core/api/gateway-relative";
 
 import type { BackgroundTask, BackgroundTaskDetail } from "./types";
 
 function threadTasksUrl(threadId: string, path = ""): string {
-  return `${getBackendBaseURL()}/api/threads/${encodeURIComponent(threadId)}/mcp-tasks${path}`;
+  return `/api/threads/${encodeURIComponent(threadId)}/mcp-tasks${path}`;
 }
 
 export async function fetchBackgroundTasks(
   threadId: string,
 ): Promise<BackgroundTask[]> {
-  const response = await fetch(`${threadTasksUrl(threadId)}?limit=20`);
+  const response = await gatewayFetchRelative(
+    `${threadTasksUrl(threadId)}?limit=20`,
+  );
   if (!response.ok) {
     await throwGatewayApiError(
       response,
@@ -25,7 +26,7 @@ export async function fetchBackgroundTask(
   threadId: string,
   taskId: string,
 ): Promise<BackgroundTaskDetail> {
-  const response = await fetch(
+  const response = await gatewayFetchRelative(
     threadTasksUrl(threadId, `/${encodeURIComponent(taskId)}`),
   );
   if (!response.ok) {
@@ -41,7 +42,7 @@ export async function cancelBackgroundTask(
   threadId: string,
   taskId: string,
 ): Promise<BackgroundTaskDetail> {
-  const response = await fetch(
+  const response = await gatewayFetchRelative(
     threadTasksUrl(threadId, `/${encodeURIComponent(taskId)}/cancel`),
     { method: "POST" },
   );

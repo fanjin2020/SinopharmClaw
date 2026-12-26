@@ -1,5 +1,7 @@
 import type { Message } from "@langchain/langgraph-sdk";
 
+import { gatewayUrl } from "@/core/api/gateway-path";
+
 import { getBackendBaseURL } from "../config";
 import { extractPresentFilesFromMessage } from "../messages/utils";
 import { isStaticWebsiteOnly } from "../static-mode";
@@ -85,7 +87,11 @@ export function urlOfArtifact({
   if (isMock) {
     return `${getBackendBaseURL()}/mock/api/threads/${encodedThreadId}/artifacts${encodedFilepath}${download ? "?download=true" : ""}`;
   }
-  return `${getBackendBaseURL()}/api/threads/${encodedThreadId}/artifacts${encodedFilepath}${download ? "?download=true" : ""}`;
+  return gatewayUrl(
+    "/api/threads/{thread_id}/artifacts/{path}",
+    { thread_id: threadId, path: filepath.replace(/^\//, "") },
+    download ? "download=true" : undefined,
+  );
 }
 
 export function urlOfArtifactArchive({
@@ -95,7 +101,10 @@ export function urlOfArtifactArchive({
   threadId: string;
   runId: string;
 }) {
-  return `${getBackendBaseURL()}/api/threads/${encodeURIComponent(threadId)}/runs/${encodeURIComponent(runId)}/artifacts/archive`;
+  return gatewayUrl(
+    "/api/threads/{thread_id}/runs/{run_id}/artifacts/archive",
+    { thread_id: threadId, run_id: runId },
+  );
 }
 
 export function extractArtifactsFromThread(thread: {
@@ -132,7 +141,7 @@ export function resolveArtifactURL(absolutePath: string, threadId: string) {
   if (isStaticWebsiteOnly()) {
     return staticDemoArtifactURL({ filepath: absolutePath, threadId });
   }
-  return `${getBackendBaseURL()}/api/threads/${encodeURIComponent(threadId)}/artifacts${encodeArtifactPath(absolutePath)}`;
+  return urlOfArtifact({ threadId, filepath: absolutePath });
 }
 
 export function resolveMarkdownArtifactURL(src: string, threadId: string) {

@@ -5,4 +5,4 @@ services:
     build:
       target: ${SC_DOCKER_GATEWAY_TARGET:-dood}
     volumes:
-      - ${DEER_FLOW_DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
+      - ${SINOPHARM_DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock

@@ -1,8 +1,7 @@
 import { z } from "zod";
 
 import { throwGatewayApiError } from "@/core/api/errors";
-import { fetch } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayFetchRelative } from "@/core/api/gateway-relative";
 
 const sourceSchema = z.object({
   id: z.string(),
@@ -60,8 +59,8 @@ export interface DatabaseConnection {
 export const DATABASE_SOURCE_QUERY_KEY = ["database-sources"] as const;
 
 async function request(path = "", init?: RequestInit): Promise<unknown> {
-  const response = await fetch(
-    `${getBackendBaseURL()}/api/v1/admin/database-sources${path}`,
+  const response = await gatewayFetchRelative(
+    `/api/v1/admin/database-sources${path}`,
     init,
   );
   if (!response.ok) {

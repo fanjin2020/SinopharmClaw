@@ -67,8 +67,8 @@ def local_provider(monkeypatch: pytest.MonkeyPatch) -> AsyncMock:
 @pytest_asyncio.fixture
 async def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, local_provider: AsyncMock) -> AsyncIterator[httpx.AsyncClient]:
     config_path, extensions_path = await asyncio.to_thread(_write_configs, tmp_path)
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(config_path))
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(extensions_path))
+    monkeypatch.setenv("SINOPHARM_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(extensions_path))
     monkeypatch.delenv("AUTH_TRUSTED_PROXIES", raising=False)
     monkeypatch.setattr(auth_router, "_SETUP_STATUS_CACHE", {})
     monkeypatch.setattr(auth_router, "_SETUP_STATUS_INFLIGHT", {})

@@ -88,7 +88,7 @@ def test_root_makefile_exposes_extension_management_commands() -> None:
     install = _make_recipe(makefile, "extension-install")
     assert "sinopharm extensions install" in install
     assert "--source-env __sinopharm_extension_source__" in install
-    assert "DEER_FLOW_EXTENSION_SOURCE" not in install
+    assert "SINOPHARM_EXTENSION_SOURCE" not in install
     assert "$(SOURCE)" not in install
     assert "uv run --frozen --no-group extensions" in install
     assert "--yes" not in install
@@ -96,7 +96,7 @@ def test_root_makefile_exposes_extension_management_commands() -> None:
     upgrade = _make_recipe(makefile, "extension-upgrade")
     assert "sinopharm extensions upgrade" in upgrade
     assert "--source-env __sinopharm_extension_source__" in upgrade
-    assert "DEER_FLOW_EXTENSION_SOURCE" not in upgrade
+    assert "SINOPHARM_EXTENSION_SOURCE" not in upgrade
     assert "$(SOURCE)" not in upgrade
     assert "uv run --frozen --no-group extensions" in upgrade
     assert "--yes" not in upgrade
@@ -261,8 +261,8 @@ def test_root_extension_shortcuts_keep_command_line_arguments_out_of_the_shell_r
     assert result.returncode == 0, result.stderr
     assert marker not in result.stdout
     assert env_option in result.stdout
-    assert "$DEER_FLOW_EXTENSION_" not in result.stdout
-    assert "%DEER_FLOW_EXTENSION_" not in result.stdout
+    assert "$SINOPHARM_EXTENSION_" not in result.stdout
+    assert "%SINOPHARM_EXTENSION_" not in result.stdout
 
 
 @pytest.mark.parametrize(
@@ -302,8 +302,8 @@ def test_root_extension_shortcuts_keep_values_out_of_the_cmd_recipe_on_windows(
     assert result.returncode == 0, result.stderr
     assert marker not in result.stdout
     assert env_option in result.stdout
-    assert "$DEER_FLOW_EXTENSION_" not in result.stdout
-    assert "%DEER_FLOW_EXTENSION_" not in result.stdout
+    assert "$SINOPHARM_EXTENSION_" not in result.stdout
+    assert "%SINOPHARM_EXTENSION_" not in result.stdout
 
 
 def test_docker_dev_entrypoint_syncs_the_lock_before_runtime() -> None:

@@ -60,11 +60,7 @@ def verify_openapi_contract(schema: dict[str, Any]) -> dict[str, int]:
                 operation_ids[key] = location
 
     registered_paths = tuple(paths.keys())
-    missing_prefixes = [
-        prefix
-        for prefix in REQUIRED_ENTERPRISE_PREFIXES
-        if not any(p == prefix or p.startswith(prefix + "/") for p in registered_paths)
-    ]
+    missing_prefixes = [prefix for prefix in REQUIRED_ENTERPRISE_PREFIXES if not any(p == prefix or p.startswith(prefix + "/") for p in registered_paths)]
     if missing_prefixes:
         raise ValueError(f"Missing required enterprise OpenAPI prefixes: {missing_prefixes}")
 
@@ -103,7 +99,27 @@ def render_typescript_contract(schema: dict[str, Any]) -> str:
             continue
         methods_literal = ", ".join(json.dumps(m) for m in methods)
         ops_literal = ", ".join(json.dumps(o) for o in op_ids)
-        lines.append(f"  {json.dumps(path)}: {{ methods: [{methods_literal}], operationIds: [{ops_literal}] }},")
+        # 与前端 80 列排版保持一致，长路径及操作编号分行，CI 可逐字核对生成结果。
+        key = f"  {json.dumps(path)}:"
+        compact = f"{key} {{ methods: [{methods_literal}], operationIds: [{ops_literal}] }},"
+        if len(compact) <= 80:
+            lines.append(compact)
+            continue
+        indent = "  "
+        if len(key) + 2 > 80:
+            indent += "  "
+            lines.extend((key, indent + "{"))
+        else:
+            lines.append(key + " {")
+        lines.append(f"{indent}  methods: [{methods_literal}],")
+        label = f"{indent}  operationIds: ["
+        if len(label) + len(ops_literal) + 2 <= 80:
+            lines.append(f"{label}{ops_literal}],")
+        else:
+            lines.append(label)
+            lines.extend(f"{indent}    {json.dumps(op_id)}," for op_id in op_ids)
+            lines.append(indent + "  ],")
+        lines.append(indent + "},")
     lines.extend(
         [
             "} as const satisfies Record<string, GatewayRouteOperation>;",
@@ -124,11 +140,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     schema = build_openapi_schema()
-    stats = (
-        verify_openapi_contract(schema)
-        if (args.verify or (args.output is None and args.ts_output is None and args.check_ts is None))
-        else {"paths": len(schema.get("paths", {})), "operations": 0}
-    )
+    stats = verify_openapi_contract(schema) if (args.verify or (args.output is None and args.ts_output is None and args.check_ts is None)) else {"paths": len(schema.get("paths", {})), "operations": 0}
     if args.output is not None:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(schema, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -136,15 +148,13 @@ def main(argv: list[str] | None = None) -> int:
         rendered_ts = render_typescript_contract(schema)
         if args.ts_output is not None:
             args.ts_output.parent.mkdir(parents=True, exist_ok=True)
-            args.ts_output.write_text(rendered_ts, encoding="utf-8")
+            args.ts_output.write_text(rendered_ts, encoding="utf-8", newline="\n")
         if args.check_ts is not None:
             if not args.check_ts.is_file():
                 raise FileNotFoundError(f"OpenAPI TypeScript contract not found: {args.check_ts}")
             existing = args.check_ts.read_text(encoding="utf-8")
             if existing != rendered_ts:
-                raise ValueError(
-                    f"OpenAPI TypeScript contract drift detected at {args.check_ts}; run `make openapi-types` to regenerate."
-                )
+                raise ValueError(f"OpenAPI TypeScript contract drift detected at {args.check_ts}; run `make openapi-types` to regenerate.")
     print(f"OPENAPI_CONTRACT_OK paths={stats['paths']} operations={stats['operations']}")
     return 0
 

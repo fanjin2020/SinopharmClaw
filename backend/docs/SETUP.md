@@ -24,7 +24,7 @@ SinopharmClaw uses a YAML configuration file that should be placed in the **proj
    export OPENAI_API_KEY="your-key-here"
 
    # 可选: 从另一个目录中运行时将工程根标定
-   export DEER_FLOW_PROJECT_ROOT="/path/to/sinopharm"
+   export SINOPHARM_PROJECT_ROOT="/path/to/sinopharm"
 
    # 备选案文B:直接编辑 config.yaml
    vim config.yaml  # 或您首选的编辑器
@@ -45,17 +45,17 @@ SinopharmClaw uses a YAML configuration file that should be placed in the **proj
 
 - **Location**: `config.yaml` should be in `sinopharm/` (project root)
 - **Git**: `config.yaml` is automatically ignored by git (contains secrets)
-- **Runtime root**: Set `DEER_FLOW_PROJECT_ROOT` if SinopharmClaw may start from outside the project root
-- **Runtime data**: State defaults to `.deer-flow` under the project root; set `DEER_FLOW_HOME` to move it
-- **Skills**: Skills default to `skills/` under the project root; set `DEER_FLOW_SKILLS_PATH` or `skills.path` to move them
+- **Runtime root**: Set `SINOPHARM_PROJECT_ROOT` if SinopharmClaw may start from outside the project root
+- **Runtime data**: State defaults to `.deer-flow` under the project root; set `SINOPHARM_HOME` to move it
+- **Skills**: Skills default to `skills/` under the project root; set `SINOPHARM_SKILLS_PATH` or `skills.path` to move them
 
 ## Configuration File Locations
 
 The backend searches for `config.yaml` in this order:
 
 1. Explicit `config_path` argument from code
-2. `DEER_FLOW_CONFIG_PATH` environment variable (if set)
-3. `config.yaml` under `DEER_FLOW_PROJECT_ROOT`, or the current working directory when `DEER_FLOW_PROJECT_ROOT` is unset
+2. `SINOPHARM_CONFIG_PATH` environment variable (if set)
+3. `config.yaml` under `SINOPHARM_PROJECT_ROOT`, or the current working directory when `SINOPHARM_PROJECT_ROOT` is unset
 4. Legacy backend/repository-root locations for monorepo compatibility
 
 **Recommended**: Place `config.yaml` in project root (`sinopharm/config.yaml`).
@@ -88,7 +88,7 @@ uv run --no-sync --project backend python -c "from sinopharm.config.app_config i
 
 If it can't find the config:
 1. Ensure you've copied `config.example.yaml` to `config.yaml`
-2. Verify you're in the project root, or set `DEER_FLOW_PROJECT_ROOT`
+2. Verify you're in the project root, or set `SINOPHARM_PROJECT_ROOT`
 3. Check the file exists: `ls -la config.yaml`
 
 ### Permission denied

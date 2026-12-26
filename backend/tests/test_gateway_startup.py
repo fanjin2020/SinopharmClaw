@@ -40,7 +40,7 @@ def _deploy_fixture(tmp_path: Path, *, docker_script: str) -> tuple[Path, dict[s
     env = os.environ.copy()
     env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
     env["BETTER_AUTH_SECRET"] = "test-better-auth-secret"
-    env["DEER_FLOW_INTERNAL_AUTH_TOKEN"] = "test-internal-auth-token"
+    env["SINOPHARM_INTERNAL_AUTH_TOKEN"] = "test-internal-auth-token"
     return worktree, env
 
 
@@ -158,7 +158,7 @@ def test_production_entry_points_parse_the_compose_project_without_env_files(tmp
     worktree, env = _deploy_fixture(tmp_path, docker_script=_READ_ONLY_COMPOSE)
     env["REAL_DOCKER"] = Path(COMPOSE_COMMAND[0]).as_posix()
     env["SC_TEST_STANDALONE"] = "1" if len(COMPOSE_COMMAND) == 1 else "0"
-    env["DEER_FLOW_HOME"] = str(tmp_path / "deer-flow-home")
+    env["SINOPHARM_HOME"] = str(tmp_path / "deer-flow-home")
     assert not (worktree / ".env").exists()
     assert not (worktree / "frontend" / ".env").exists()
 

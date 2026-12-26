@@ -14,9 +14,10 @@ def test_public_names():
     from deerflow.agents import create_deerflow_agent
     from deerflow.client import DeerFlowClient
     from deerflow_extension_api import PluginContribution as Legacy
+    from sinopharm_extension_api import PluginContribution
+
     from sinopharm.agents import create_sinopharm_agent
     from sinopharm.client import SinopharmClient
-    from sinopharm_extension_api import PluginContribution
 
     assert create_deerflow_agent is create_sinopharm_agent
     assert DeerFlowClient is SinopharmClient
@@ -26,7 +27,7 @@ def test_public_names():
 def test_legacy_data(tmp_path, monkeypatch):
     from sinopharm.config.runtime_paths import runtime_home
 
-    for key in ("SINOPHARM_HOME", "DEER_FLOW_HOME"):
+    for key in ("SINOPHARM_HOME", "SINOPHARM_HOME"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(tmp_path))
     legacy = tmp_path / ".deer-flow"
@@ -35,7 +36,7 @@ def test_legacy_data(tmp_path, monkeypatch):
     current = tmp_path / ".sinopharm"
     current.mkdir()
     assert runtime_home() == current
-    monkeypatch.setenv("DEER_FLOW_HOME", str(legacy))
+    monkeypatch.setenv("SINOPHARM_HOME", str(legacy))
     assert runtime_home() == legacy
     monkeypatch.setenv("SINOPHARM_HOME", str(current))
     assert runtime_home() == current

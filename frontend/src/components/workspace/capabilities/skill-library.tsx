@@ -14,8 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { throwGatewayApiError } from "@/core/api/errors";
-import { fetch } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayFetchRelative } from "@/core/api/gateway-relative";
 import { refreshSkillViews } from "@/core/skills/refresh";
 import type { Skill } from "@/core/skills/type";
 
@@ -34,7 +33,7 @@ async function request<T>(
   method = "GET",
   password?: string,
 ): Promise<T> {
-  const res = await fetch(getBackendBaseURL() + "/api/skills/" + path, {
+  const res = await gatewayFetchRelative("/api/skills/" + path, {
     method,
     cache: "no-store",
     ...(password !== undefined

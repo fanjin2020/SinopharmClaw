@@ -153,7 +153,7 @@ def _initialize_against(monkeypatch, config_path: Path) -> None:
     signature after loading tools; the tool load itself is stubbed so this stays
     a cache-state unit test with no real MCP servers.
     """
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(config_path))
 
     async def _fake_get_mcp_tools(**_kwargs):
         return []
@@ -225,7 +225,7 @@ def test_config_path_switch_is_stale(cache_globals, monkeypatch, tmp_path):
     older = recorded_mtime - 50
     os.utime(cfg_b, (older, older))  # a DIFFERENT 文件， mtime QQ录入
 
-    # 解析器现在点到 cfg_b e.g. DEER_FLOW_EXTENSIONS_CONFIG_PATH
+    # 解析器现在点到 cfg_b e.g. SINOPHARM_EXTENSIONS_CONFIG_PATH
     # 被重新点到，或者默认解析现在找到一个不同的文件。
     monkeypatch.setattr(
         ExtensionsConfig,
@@ -324,7 +324,7 @@ def test_config_deleted_after_init_is_not_stale(cache_globals, monkeypatch, tmp_
 def test_config_deleted_after_init_via_real_env_resolution_does_not_raise(cache_globals, monkeypatch, tmp_path):
     """End-to-end regression for the explicit-vs-search distinction raised by
     fancyboi999 [P1] on PR #4275: when the extensions config path comes from
-    ``DEER_FLOW_EXTENSIONS_CONFIG_PATH`` (exactly how Docker dev/prod point at
+    ``SINOPHARM_EXTENSIONS_CONFIG_PATH`` (exactly how Docker dev/prod point at
     it, per backend/AGENTS.md) and the file is deleted after a successful
     init, ``_is_cache_stale()`` must not raise — even though
     ``ExtensionsConfig.resolve_config_path()`` itself now (again) raises
@@ -344,7 +344,7 @@ def test_config_deleted_after_init_via_real_env_resolution_does_not_raise(cache_
     """
     cfg = tmp_path / "extensions_config.json"
     _write_extensions_config(cfg, {"srv1": _server()})
-    _initialize_against(monkeypatch, cfg)  # 套数 DEER_FLOW_EXTENSIONS_CONFIG_PATH =cfg
+    _initialize_against(monkeypatch, cfg)  # 套数 SINOPHARM_EXTENSIONS_CONFIG_PATH =cfg
     assert cache_module._config_signature is not None  # 守护: 拥有真正的签名
 
     cfg.unlink()  # 配置已删除。 env var 仍然指向现在缺失的路径
@@ -374,7 +374,7 @@ class TestCrossLoopReinitialization:
 
             cfg = tmp_path / "extensions_config.json"
             _write_extensions_config(cfg, {"srv1": _server()})
-            monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+            monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
 
             async def _fake_tools(**_kwargs):
                 return []
@@ -413,7 +413,7 @@ class TestCrossLoopReinitialization:
 
             cfg = tmp_path / "extensions_config.json"
             _write_extensions_config(cfg, {"srv1": _server()})
-            monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+            monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
 
             calls = 0
 
@@ -462,7 +462,7 @@ class TestCrossLoopReinitialization:
 
             cfg = tmp_path / "extensions_config.json"
             _write_extensions_config(cfg, {"srv1": _server()})
-            monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+            monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
 
             async def _fake_tools(**_kwargs):
                 return []
@@ -492,7 +492,7 @@ def test_config_change_during_initialization_discards_stale_tools(cache_globals,
     """A config rewrite during load must not publish tools loaded from the old config."""
     cfg = tmp_path / "extensions_config.json"
     _write_extensions_config(cfg, {"old": _server()})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
 
     calls = 0
 
@@ -562,7 +562,7 @@ def test_config_change_during_initialization_reconciles_in_place_for_same_server
 
     cfg = tmp_path / "extensions_config.json"
     _write_extensions_config(cfg, {"same": _server("npx")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
 
     calls = 0
     loaded_pools = []
@@ -625,7 +625,7 @@ def test_superseded_initializer_cannot_seed_replacement_pool(cache_globals, monk
 
     cfg = tmp_path / "extensions_config.json"
     _write_extensions_config(cfg, {"A": _server("old-cmd")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
 
     real_get_mcp_tools_by_server = tools_module.get_mcp_tools_by_server
 
@@ -693,7 +693,7 @@ def test_reset_mcp_tools_cache_does_not_wait_for_in_flight_initialization(cache_
     """Event-loop callers can reset cache state without waiting for a slow tool load."""
     cfg = tmp_path / "extensions_config.json"
     _write_extensions_config(cfg, {"srv1": _server()})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
 
     started = threading.Event()
     finish = threading.Event()
@@ -815,7 +815,7 @@ def test_cancelled_initializer_releases_generation_claim(cache_globals, monkeypa
     """Cancelling the owner task must not strand waiters on its generation claim."""
     cfg = tmp_path / "extensions_config.json"
     _write_extensions_config(cfg, {"srv1": _server()})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
 
     started = asyncio.Event()
     release = asyncio.Event()
@@ -867,7 +867,7 @@ def test_skills_only_change_keeps_tools_and_pool(cache_globals, monkeypatch, tmp
 
     cfg = tmp_path / "extensions_config.json"
     _write_extensions_config(cfg, {"srv1": _server()}, skills={"skill-a": {"enabled": True}})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
 
     sentinel_tool = object()
 
@@ -996,7 +996,7 @@ def test_shared_reset_during_initialization_discards_stale_tools(cache_globals, 
     """A remote reset fences discovery that started under the previous generation."""
     cfg = tmp_path / "extensions_config.json"
     _write_extensions_config(cfg, {"srv1": _server()})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
 
     async def _fake_tools(**_kwargs):
         _write_remote_cache_reset_marker(cfg, "changed-during-discovery")
@@ -1015,7 +1015,7 @@ def test_publish_shared_reset_changes_marker_and_resets_local_cache(cache_global
     """Each admin reset publishes a fresh durable generation before local retirement."""
     cfg = tmp_path / "extensions_config.json"
     _write_extensions_config(cfg, {"srv1": _server()})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
     local_resets: list[bool] = []
     monkeypatch.setattr(cache_module, "reset_mcp_tools_cache", lambda: local_resets.append(True))
 
@@ -1100,7 +1100,7 @@ def test_skills_only_change_during_initialization_publishes_loaded_tools(cache_g
     """A skills-only edit during tool discovery must not force a needless rebuild."""
     cfg = tmp_path / "extensions_config.json"
     _write_extensions_config(cfg, {"srv1": _server()}, skills={"skill-a": {"enabled": True}})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
 
     calls = 0
 
@@ -1124,7 +1124,7 @@ def test_refresh_during_initialization_discards_stale_publish(cache_globals, mon
     """Disabling the last server while discovery is in flight must void the result."""
     cfg = tmp_path / "extensions_config.json"
     _write_extensions_config(cfg, {"srv1": _server()})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
 
     started = threading.Event()
     release = threading.Event()
@@ -1155,7 +1155,7 @@ def test_initialization_without_a_readable_snapshot_discards_result(cache_global
     """Never publish tools that cannot be tied to a parsed MCP snapshot."""
     cfg = tmp_path / "extensions_config.json"
     _write_extensions_config(cfg, {"srv1": _server()})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
 
     async def _fake_get_mcp_tools(**_kwargs):
         return ["loaded-tools"]
@@ -1210,7 +1210,7 @@ def test_initialization_hands_the_snapshotted_config_to_discovery(cache_globals,
     """Discovery must use the exact revision the cache snapshotted, not re-read."""
     cfg = tmp_path / "extensions_config.json"
     _write_extensions_config(cfg, {"srv1": _server("npx")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
 
     from sinopharm.mcp import session_pool as session_pool_module
 
@@ -1269,7 +1269,7 @@ def test_initialization_with_unreadable_post_signature_discards_result(cache_glo
     """A resolved path with an unreadable signature must not publish an unpinned cache."""
     cfg = tmp_path / "extensions_config.json"
     _write_extensions_config(cfg, {"srv1": _server()})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
 
     async def _fake_get_mcp_tools(**_kwargs):
         return ["loaded-tools"]
@@ -1288,7 +1288,7 @@ def test_lazy_init_does_not_leak_credentials_on_malformed_config(cache_globals, 
     """Lazy init must not echo resolved secrets when the config is malformed."""
     cfg = tmp_path / "extensions_config.json"
     _write_extensions_config(cfg, {"srv1": _server()})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
     monkeypatch.setenv("MCP_SECRET", "TOPSECRET123")
 
     cfg.write_text(
@@ -1313,7 +1313,7 @@ def _assert_cache_survives_edit(monkeypatch, cfg, sentinel, rewrite):
     """Initialize with *sentinel*, apply *rewrite*, and prove nothing was retired."""
     from sinopharm.mcp.session_pool import get_session_pool, reset_session_pool
 
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
 
     async def _fake_get_mcp_tools(**_kwargs):
         return [sentinel]
@@ -1465,7 +1465,7 @@ class TestLazyInitializationFailure:
     def _install_failing_discovery(monkeypatch, tmp_path: Path) -> list[str]:
         cfg = tmp_path / "extensions_config.json"
         _write_extensions_config(cfg, {"srv1": _server()})
-        monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+        monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
         calls: list[str] = []
 
         async def _fake_tools(**_kwargs):
@@ -1516,7 +1516,7 @@ class TestLazyInitializationFailure:
         """The no-loop fallback stays intact: a worker thread with no loop set initializes via ``asyncio.run``."""
         cfg = tmp_path / "extensions_config.json"
         _write_extensions_config(cfg, {"srv1": _server()})
-        monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+        monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
         calls: list[str] = []
 
         async def _fake_tools(**_kwargs):
@@ -1552,7 +1552,7 @@ class TestLazyInitializationFailure:
         """A closed loop left as the current loop must not be driven; fall back to ``asyncio.run``."""
         cfg = tmp_path / "extensions_config.json"
         _write_extensions_config(cfg, {"srv1": _server()})
-        monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+        monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
         calls: list[str] = []
 
         async def _fake_tools(**_kwargs):
@@ -1585,7 +1585,7 @@ def test_failed_task_server_discovery_publishes_healthy_tools_once(cache_globals
             "reports": {"type": "http", "url": "http://reports.invalid/mcp", "task_toolsets": [toolset]},
         },
     )
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
     discovered: list[str] = []
 
     class FakeClient:

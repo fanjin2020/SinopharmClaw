@@ -319,9 +319,9 @@ async def test_policy_denial_before_any_provider_call(platform):
 @pytest.mark.asyncio
 async def test_http_trusted_auth_and_bounded_input(platform):
     import httpx
+    from fastapi import FastAPI
     from sinopharm_extension_knowledge_platform.router import build_router
     from sinopharm_extension_knowledge_platform.service import Platform
-    from fastapi import FastAPI
 
     store, settings, resource = platform
     app = FastAPI()
@@ -359,9 +359,9 @@ async def test_policy_storage_lock_returns_503_without_mutating(platform, monkey
     from contextlib import closing
 
     import httpx
+    from fastapi import FastAPI
     from sinopharm_extension_knowledge_platform.router import build_router
     from sinopharm_extension_knowledge_platform.service import Platform
-    from fastapi import FastAPI
 
     store, settings, resource = platform
     app = FastAPI()
@@ -390,9 +390,9 @@ async def test_policy_storage_lock_returns_503_without_mutating(platform, monkey
 @pytest.mark.asyncio
 async def test_unavailable_policy_database_returns_sanitized_503(platform):
     import httpx
+    from fastapi import FastAPI
     from sinopharm_extension_knowledge_platform.router import build_router
     from sinopharm_extension_knowledge_platform.service import Platform
-    from fastapi import FastAPI
 
     store, settings, _ = platform
     store.path.write_bytes(b"invalid SQLite database with private diagnostic content")
@@ -641,9 +641,9 @@ def test_policy_never_serializes_operator_configuration(platform):
 @pytest.mark.asyncio
 async def test_dual_namespace_authorization_is_required(platform):
     import httpx
+    from fastapi import FastAPI
     from sinopharm_extension_knowledge_platform.router import build_router
     from sinopharm_extension_knowledge_platform.service import Platform
-    from fastapi import FastAPI
 
     store, settings, resource = platform
     store.replace(ADMIN, document(resource), 0)

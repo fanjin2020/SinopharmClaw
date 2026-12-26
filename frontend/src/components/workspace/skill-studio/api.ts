@@ -1,38 +1,31 @@
+import type { StudioCall, StudioPath } from "@/core/api/business-routes";
 import { throwGatewayApiError } from "@/core/api/errors";
-import { fetch } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayFetchRelative } from "@/core/api/gateway-relative";
 
 async function send(
-  path: string,
+  path: StudioPath<"GET" | "POST">,
   body?: unknown,
   signal?: AbortSignal,
   timeoutMs = 30_000,
 ) {
   const deadline = AbortSignal.timeout(timeoutMs);
   const requestSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
-  const result = await fetch(
-    getBackendBaseURL() + "/api/v1/skill-studio" + path,
-    {
-      method: body === undefined ? "GET" : "POST",
-      cache: "no-store",
-      signal: requestSignal,
-      ...(body === undefined
-        ? {}
-        : {
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body),
-          }),
-    },
-  );
+  const result = await gatewayFetchRelative("/api/v1/skill-studio" + path, {
+    method: body === undefined ? "GET" : "POST",
+    cache: "no-store",
+    signal: requestSignal,
+    ...(body === undefined
+      ? {}
+      : {
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }),
+  });
   if (!result.ok)
     await throwGatewayApiError(result, "操作失败，请检查授权、版本和数据源。");
   return result;
 }
-export async function api<T>(
-  path: string,
-  body?: unknown,
-  signal?: AbortSignal,
-): Promise<T> {
+export async function api<T>(...[path, body, signal]: StudioCall): Promise<T> {
   return (await send(path, body, signal)).json() as Promise<T>;
 }
 
@@ -66,7 +59,9 @@ function reportFilename(
 }
 
 export async function download(
-  path: string,
+  path:
+    | `/${string}/published/${string}/${string}`
+    | `/${string}/drafts/${string}/${string}`,
   trial: Trial,
   proof: string,
   format: string,
@@ -74,7 +69,7 @@ export async function download(
 ) {
   // 导出只提交查询条件与回执，服务端复查当前账号，不接收页面拼装的正文。
   const file = await send(
-    path + "/download",
+    `${path}/download`,
     { trial, proof, format },
     signal,
     90_000,
@@ -266,7 +261,7 @@ export type Workspace = {
 };
 export type Task = (work: () => Promise<void>) => Promise<void>;
 export type Context = {
-  root: string;
+  root: `/${string}`;
   data: Workspace;
   busy: boolean;
   run: Task;

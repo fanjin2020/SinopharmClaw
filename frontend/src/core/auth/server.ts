@@ -1,5 +1,7 @@
 import { cookies } from "next/headers";
 
+import { gatewayRawFetch } from "@/core/api/gateway-request";
+
 import { isStaticWebsiteOnly } from "../static-mode";
 
 import { AUTH_DISABLED_USER, isAuthDisabledMode } from "./auth-disabled-user";
@@ -45,8 +47,9 @@ export async function getServerSideUser(): Promise<AuthResult> {
       AUTH_REQUEST_TIMEOUT_MS,
     );
     try {
-      const setupRes = await fetch(
-        `${internalGatewayUrl}/api/v1/auth/setup-status`,
+      const setupRes = await gatewayRawFetch(
+        internalGatewayUrl,
+        "/api/v1/auth/setup-status",
         {
           cache: "no-store",
           signal: setupController.signal,
@@ -70,7 +73,7 @@ export async function getServerSideUser(): Promise<AuthResult> {
   const timeout = setTimeout(() => controller.abort(), AUTH_REQUEST_TIMEOUT_MS);
 
   try {
-    const res = await fetch(`${internalGatewayUrl}/api/v1/auth/me`, {
+    const res = await gatewayRawFetch(internalGatewayUrl, "/api/v1/auth/me", {
       headers: { Cookie: `access_token=${sessionCookie.value}` },
       cache: "no-store",
       signal: controller.signal,

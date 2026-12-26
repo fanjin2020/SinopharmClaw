@@ -471,7 +471,8 @@ async def test_incomplete_shadow_is_not_mistaken_for_a_clean_observation(hr_data
     await asyncio.gather(*runtime._comparisons)
     async with sf.begin() as db:
         summary = await stats(db, dict(id="candidate", parent_id="", shadow_at=datetime.now(UTC) - timedelta(hours=1)))
-    assert summary == dict(count=1, changed=0, invalid=1)
+    assert summary["count"] == summary["timeout"] == 1 and not summary["ready"]
+    assert summary["invalid"] == summary["valid"] == summary["completed"] == 0
 
 
 def test_monitor_distinguishes_stopped_turns_invalid_plans_and_reader_failures():

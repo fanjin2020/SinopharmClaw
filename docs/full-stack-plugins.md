@@ -456,7 +456,7 @@ The example uses single-host storage, not a multi-node persistence contract.
 plus direct SVG navigation through the real Gateway asset route. Its script-execution
 control removes the sandbox header from the same SVG to verify the restriction.
 To exercise the actual Turbopack development build, start the frontend with
-`DEER_FLOW_DEV_BUNDLER=turbo pnpm dev`, then run
+`SINOPHARM_DEV_BUNDLER=turbo pnpm dev`, then run
 `PLAYWRIGHT_SKIP_WEB_SERVER=1 pnpm exec playwright test tests/e2e/bookmark-plugin.spec.ts`.
 Set `PLAYWRIGHT_BASE_URL` if the development server uses a port other than 3000.
 

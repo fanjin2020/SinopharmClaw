@@ -68,7 +68,7 @@ async def _run_until_recursion_cap(tmp_path: Path, *, with_goal: bool, with_time
     try:
         with (
             patch("sinopharm.config.paths._paths", paths),
-            patch.dict("os.environ", {"DEER_FLOW_HOME": str(tmp_path), "LANGSMITH_TRACING": "false", "LANGCHAIN_TRACING_V2": "false"}),
+            patch.dict("os.environ", {"SINOPHARM_HOME": str(tmp_path), "LANGSMITH_TRACING": "false", "LANGCHAIN_TRACING_V2": "false"}),
             patch.object(worker, "create_goal_evaluator_model", lambda **kwargs: evaluator_calls.append(kwargs)),
         ):
             record = await manager.create("recursion-cap-thread", user_id="recursion-cap-user")

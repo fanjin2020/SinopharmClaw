@@ -278,7 +278,7 @@ def _expand_launcher_variables(value: str, environment: dict[str, str]) -> str:
 def _thread_data_roots(project_root: Path) -> list[tuple[Path, str]]:
     """Resolve launcher-relative runtime paths without exporting .env secrets."""
     env_file = project_root / ".env"
-    names = ("DEER_FLOW_HOME", "DEER_FLOW_PROJECT_ROOT")
+    names = ("SINOPHARM_HOME", "SINOPHARM_PROJECT_ROOT")
     values = {name: os.environ.get(name) for name in names}
     if env_file.is_file():
         try:
@@ -306,10 +306,10 @@ def _thread_data_roots(project_root: Path) -> list[tuple[Path, str]]:
                     if binding.key in names:
                         # 即使空的.env任务也超越了继承的出口。
                         values[binding.key] = value
-    home = values["DEER_FLOW_HOME"]
-    runtime_project = values["DEER_FLOW_PROJECT_ROOT"]
+    home = values["SINOPHARM_HOME"]
+    runtime_project = values["SINOPHARM_PROJECT_ROOT"]
     if home:
-        return [((project_root / home).resolve(), "{DEER_FLOW_HOME}")]
+        return [((project_root / home).resolve(), "{SINOPHARM_HOME}")]
     if runtime_project:
         # 本地发射机将这里与项目根分开接入了这个家。
         # 保持独立的吊带位置作为第二个候选人。
@@ -317,7 +317,7 @@ def _thread_data_roots(project_root: Path) -> list[tuple[Path, str]]:
             (project_root / "backend" / ".deer-flow", ""),
             (
                 (project_root / runtime_project).resolve() / ".deer-flow",
-                "{DEER_FLOW_PROJECT_ROOT}/.deer-flow",
+                "{SINOPHARM_PROJECT_ROOT}/.deer-flow",
             ),
         ]
     return [

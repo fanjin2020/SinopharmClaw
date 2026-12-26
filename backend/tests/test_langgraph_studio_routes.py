@@ -214,7 +214,7 @@ def _running_studio_server(
                 "http": {"app": "./auth_shim.py:langgraph_app"},
                 "env": {
                     "AUTH_JWT_SECRET": "test-secret-key-for-langgraph-route-tests-min-32",
-                    "DEER_FLOW_AUTH_DISABLED": "1",
+                    "SINOPHARM_AUTH_DISABLED": "1",
                     "LANGSMITH_TRACING": "false",
                 },
             }

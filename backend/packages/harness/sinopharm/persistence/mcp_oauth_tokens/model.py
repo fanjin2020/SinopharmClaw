@@ -13,7 +13,7 @@ One row per OAuth connection that uses the ``refresh_token`` grant, keyed by
 
 The row holds only what the token endpoint returned -- the access token, its
 expiry and the latest (possibly rotated) refresh token -- as
-``DEER_FLOW_CREDENTIALS_KEY`` ciphertext. ``config_fingerprint`` identifies the
+``SINOPHARM_CREDENTIALS_KEY`` ciphertext. ``config_fingerprint`` identifies the
 configured token chain (``sinopharm.mcp.oauth_store.oauth_config_fingerprint``):
 a row written under another fingerprint is ignored, so a changed seed wins.
 ``token_request_fingerprint`` identifies how the stored access token was

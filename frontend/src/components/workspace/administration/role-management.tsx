@@ -58,7 +58,7 @@ export function RoleManagement() {
     try {
       // 汇总没有字段授权。必须读到完整的角色版本与授权后才允许编辑。
       setRole(
-        await directoryApi<Role>("directory/roles/" + encodeURIComponent(id)),
+        await directoryApi<Role>(`directory/roles/${encodeURIComponent(id)}`),
       );
     } catch (e) {
       setFailure(e instanceof Error ? e.message : "角色详情加载失败");
@@ -81,13 +81,19 @@ export function RoleManagement() {
     setFailure("");
     try {
       const { id, ...body } = r;
-      await directoryApi(
-        "directory/roles" +
-          (id ? "/" + encodeURIComponent(id) : "") +
-          (remove ? "?revision=" + String(r.revision ?? 0) : ""),
-        remove ? "DELETE" : id ? "PUT" : "POST",
-        remove ? undefined : body,
-      );
+      if (remove && id)
+        await directoryApi(
+          `directory/roles/${encodeURIComponent(id)}?revision=${r.revision ?? 0}`,
+          "DELETE",
+        );
+      else if (!remove && id)
+        await directoryApi(
+          `directory/roles/${encodeURIComponent(id)}`,
+          "PUT",
+          body,
+        );
+      else if (!remove) await directoryApi("directory/roles", "POST", body);
+      else throw new Error("缺少要删除的角色编号");
       await refreshDirectory(client, viewer);
       setRole(null);
       setSavedApp(remove ? "" : r.app_id);

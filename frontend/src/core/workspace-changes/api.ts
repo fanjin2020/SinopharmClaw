@@ -1,5 +1,4 @@
-import { fetch } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayFetch } from "@/core/api/gateway-request";
 
 import type { WorkspaceChangesResponse } from "./types";
 
@@ -18,10 +17,11 @@ export async function fetchWorkspaceChanges({
     include_files: includeFiles ? "true" : "false",
     include_diff: includeDiff ? "true" : "false",
   });
-  const response = await fetch(
-    `${getBackendBaseURL()}/api/threads/${encodeURIComponent(
-      threadId,
-    )}/runs/${encodeURIComponent(runId)}/workspace-changes?${query}`,
+  const response = await gatewayFetch(
+    "/api/threads/{thread_id}/runs/{run_id}/workspace-changes",
+    undefined,
+    { thread_id: threadId, run_id: runId },
+    `?${query}`,
   );
 
   if (!response.ok) {

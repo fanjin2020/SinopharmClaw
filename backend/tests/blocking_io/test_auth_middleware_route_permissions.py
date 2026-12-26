@@ -55,8 +55,8 @@ _RBAC = (
 def write_configs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     config_path = tmp_path / "config.yaml"
     extensions_path = tmp_path / "extensions_config.json"
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(config_path))
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(extensions_path))
+    monkeypatch.setenv("SINOPHARM_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(extensions_path))
     # 从空路提供方缓存起，然后恢复。
     monkeypatch.setattr(authz, "_route_provider_cache", {})
     monkeypatch.setattr(authz, "_route_provider_config_id", None)

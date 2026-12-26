@@ -1,9 +1,10 @@
-import { fetch as fetchWithAuth } from "@/core/api/fetcher";
+import { gatewayUrl } from "@/core/api/gateway-path";
+import { gatewayFetchRelative } from "@/core/api/gateway-relative";
+import { gatewayFetch } from "@/core/api/gateway-request";
 import {
   ARTIFACT_PREVIEW_MAX_BYTES,
   parseContentRange,
 } from "@/core/artifacts/loader";
-import { getBackendBaseURL } from "@/core/config";
 
 import type {
   AttachProjectDocumentResult,
@@ -65,12 +66,9 @@ export const PROJECTS_CONFIG_DEFAULT: ProjectsConfig = {
 
 /** 服务器配置工程限制。由编辑器和垃圾共享。 */
 export async function getProjectsConfig(): Promise<ProjectsConfig> {
-  const response = await fetchWithAuth(
-    `${getBackendBaseURL()}/api/projects/config`,
-    {
-      method: "GET",
-    },
-  );
+  const response = await gatewayFetch("/api/projects/config", {
+    method: "GET",
+  });
 
   if (!response.ok) {
     throw new Error(
@@ -97,15 +95,17 @@ async function readProjectAPIError(
 }
 
 function projectUrl(projectId: string, suffix = ""): string {
-  return `${getBackendBaseURL()}/api/projects/${encodeURIComponent(projectId)}${suffix}`;
+  return `/api/projects/${encodeURIComponent(projectId)}${suffix}`;
 }
 
 export async function listProjects(status?: ProjectStatus): Promise<Project[]> {
-  const response = await fetchWithAuth(
-    `${getBackendBaseURL()}/api/projects${status ? `?status=${encodeURIComponent(status)}` : ""}`,
+  const response = await gatewayFetch(
+    "/api/projects",
     {
       method: "GET",
     },
+    undefined,
+    status ? `?status=${encodeURIComponent(status)}` : "",
   );
 
   if (!response.ok) {
@@ -119,7 +119,7 @@ export async function listProjects(status?: ProjectStatus): Promise<Project[]> {
 }
 
 export async function getProject(projectId: string): Promise<Project> {
-  const response = await fetchWithAuth(projectUrl(projectId), {
+  const response = await gatewayFetchRelative(projectUrl(projectId), {
     method: "GET",
   });
 
@@ -135,7 +135,7 @@ export async function getProject(projectId: string): Promise<Project> {
 export async function createProject(
   input: ProjectCreateInput,
 ): Promise<Project> {
-  const response = await fetchWithAuth(`${getBackendBaseURL()}/api/projects`, {
+  const response = await gatewayFetch("/api/projects", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -160,7 +160,7 @@ export async function patchProject(
   projectId: string,
   input: ProjectPatchInput,
 ): Promise<Project> {
-  const response = await fetchWithAuth(projectUrl(projectId), {
+  const response = await gatewayFetchRelative(projectUrl(projectId), {
     method: "PATCH",
     headers: {
       "Content-Type": "application/json",
@@ -186,9 +186,12 @@ export async function patchProject(
 }
 
 export async function archiveProject(projectId: string): Promise<Project> {
-  const response = await fetchWithAuth(projectUrl(projectId, "/archive"), {
-    method: "POST",
-  });
+  const response = await gatewayFetchRelative(
+    projectUrl(projectId, "/archive"),
+    {
+      method: "POST",
+    },
+  );
 
   if (!response.ok) {
     throw new Error(
@@ -200,9 +203,12 @@ export async function archiveProject(projectId: string): Promise<Project> {
 }
 
 export async function restoreProject(projectId: string): Promise<Project> {
-  const response = await fetchWithAuth(projectUrl(projectId, "/restore"), {
-    method: "POST",
-  });
+  const response = await gatewayFetchRelative(
+    projectUrl(projectId, "/restore"),
+    {
+      method: "POST",
+    },
+  );
 
   if (!response.ok) {
     throw new Error(
@@ -214,7 +220,7 @@ export async function restoreProject(projectId: string): Promise<Project> {
 }
 
 export async function deleteProject(projectId: string): Promise<void> {
-  const response = await fetchWithAuth(projectUrl(projectId), {
+  const response = await gatewayFetchRelative(projectUrl(projectId), {
     method: "DELETE",
   });
 
@@ -237,7 +243,7 @@ export async function listProjectThreads(
     search.set("offset", String(params.offset));
   }
   const query = search.size > 0 ? `?${search.toString()}` : "";
-  const response = await fetchWithAuth(
+  const response = await gatewayFetchRelative(
     projectUrl(projectId, `/threads${query}`),
     {
       method: "GET",
@@ -265,7 +271,7 @@ export async function listProjectDocuments(
     search.set("offset", String(params.offset));
   }
   const query = search.size > 0 ? `?${search.toString()}` : "";
-  const response = await fetchWithAuth(
+  const response = await gatewayFetchRelative(
     projectUrl(projectId, `/documents${query}`),
     {
       method: "GET",
@@ -294,10 +300,13 @@ export async function uploadProjectDocument(
   if (name !== undefined) {
     formData.append("name", name);
   }
-  const response = await fetchWithAuth(projectUrl(projectId, "/documents"), {
-    method: "POST",
-    body: formData,
-  });
+  const response = await gatewayFetchRelative(
+    projectUrl(projectId, "/documents"),
+    {
+      method: "POST",
+      body: formData,
+    },
+  );
 
   if (!response.ok) {
     throw new Error(
@@ -313,7 +322,7 @@ export async function promoteThreadFile(
   projectId: string,
   input: PromoteThreadFileInput,
 ): Promise<ProjectDocumentUploadResponse> {
-  const response = await fetchWithAuth(
+  const response = await gatewayFetchRelative(
     projectUrl(projectId, "/documents/from-thread"),
     {
       method: "POST",
@@ -346,7 +355,7 @@ export async function attachProjectDocument(
   documentId: string,
   threadId: string,
 ): Promise<AttachProjectDocumentResult> {
-  const response = await fetchWithAuth(
+  const response = await gatewayFetchRelative(
     projectUrl(
       projectId,
       `/documents/${encodeURIComponent(documentId)}/attach-to-thread/${encodeURIComponent(threadId)}`,
@@ -373,7 +382,7 @@ export async function deleteProjectDocument(
   projectId: string,
   documentId: string,
 ): Promise<void> {
-  const response = await fetchWithAuth(
+  const response = await gatewayFetchRelative(
     projectUrl(projectId, `/documents/${encodeURIComponent(documentId)}`),
     {
       method: "DELETE",
@@ -396,8 +405,11 @@ export function urlOfProjectDocumentContent(
   documentId: string,
   { download = false }: { download?: boolean } = {},
 ): string {
-  const suffix = `/documents/${encodeURIComponent(documentId)}/content${download ? "?download=true" : ""}`;
-  return projectUrl(projectId, suffix);
+  return gatewayUrl(
+    "/api/projects/{project_id}/documents/{document_id}/content",
+    { project_id: projectId, document_id: documentId },
+    download ? "download=true" : undefined,
+  );
 }
 
 /**
@@ -496,8 +508,11 @@ export async function fetchProjectDocumentPreview(
   projectId: string,
   documentId: string,
 ): Promise<ProjectDocumentPreview> {
-  const response = await fetchWithAuth(
-    urlOfProjectDocumentContent(projectId, documentId),
+  const response = await gatewayFetchRelative(
+    projectUrl(
+      projectId,
+      `/documents/${encodeURIComponent(documentId)}/content`,
+    ),
     {
       headers: { Range: `bytes=0-${ARTIFACT_PREVIEW_MAX_BYTES - 1}` },
     },
@@ -593,7 +608,7 @@ export async function listProjectThreadFiles(
     search.set("file_limit", String(params.file_limit));
   }
   const query = search.size > 0 ? `?${search.toString()}` : "";
-  const response = await fetchWithAuth(
+  const response = await gatewayFetchRelative(
     projectUrl(projectId, `/thread-files${query}`),
     {
       method: "GET",

@@ -201,7 +201,7 @@ test.describe("Artifact viewer window", () => {
       );
 
     // 记录弹出弹出式的导航 * 请求 *, 而不是它承诺的 URL。 这个被
-    // 带带与 DEER_FLOW_AUTH_DISABLED 运行， 因此
+    // 带带与 SINOPHARM_AUTH_DISABLED 运行， 因此
     // `(auth)/layout` 将窗口当作一个签名的和答案 /login,
     // 服务器的重定向从未执行过 —— 请求是重定向目标唯一可见的地方。
     const navigated: string[] = [];

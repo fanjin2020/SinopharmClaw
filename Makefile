@@ -128,12 +128,12 @@ install:
 	@echo "  make setup-sandbox"
 	@echo ""
 
-extension-install: export DEER_FLOW_EXTENSION_SOURCE := $(value SOURCE)
+extension-install: export SINOPHARM_EXTENSION_SOURCE := $(value SOURCE)
 extension-install:
 	$(if $(and $(filter command line,$(origin SOURCE)),$(strip $(value SOURCE))),,$(error usage: make extension-install SOURCE=<package|git-url|dir>))
 	@cd backend && uv run --frozen --no-group extensions sinopharm extensions install --source-env __sinopharm_extension_source__
 
-extension-upgrade: export DEER_FLOW_EXTENSION_SOURCE := $(value SOURCE)
+extension-upgrade: export SINOPHARM_EXTENSION_SOURCE := $(value SOURCE)
 extension-upgrade:
 	$(if $(and $(filter command line,$(origin SOURCE)),$(strip $(value SOURCE))),,$(error usage: make extension-upgrade SOURCE=<package|git-url|dir>))
 	@cd backend && uv run --frozen --no-group extensions sinopharm extensions upgrade --source-env __sinopharm_extension_source__
@@ -141,17 +141,17 @@ extension-upgrade:
 extension-list:
 	@cd backend && uv run --frozen --no-group extensions sinopharm extensions list
 
-extension-enable: export DEER_FLOW_EXTENSION_NAME := $(value NAME)
+extension-enable: export SINOPHARM_EXTENSION_NAME := $(value NAME)
 extension-enable:
 	$(if $(and $(filter command line,$(origin NAME)),$(strip $(value NAME))),,$(error usage: make extension-enable NAME=<extension>))
 	@cd backend && uv run --frozen --no-group extensions sinopharm extensions enable --name-env __sinopharm_extension_name__
 
-extension-disable: export DEER_FLOW_EXTENSION_NAME := $(value NAME)
+extension-disable: export SINOPHARM_EXTENSION_NAME := $(value NAME)
 extension-disable:
 	$(if $(and $(filter command line,$(origin NAME)),$(strip $(value NAME))),,$(error usage: make extension-disable NAME=<extension>))
 	@cd backend && uv run --frozen --no-group extensions sinopharm extensions disable --name-env __sinopharm_extension_name__
 
-extension-remove: export DEER_FLOW_EXTENSION_NAME := $(value NAME)
+extension-remove: export SINOPHARM_EXTENSION_NAME := $(value NAME)
 extension-remove:
 	$(if $(and $(filter command line,$(origin NAME)),$(strip $(value NAME))),,$(error usage: make extension-remove NAME=<extension>))
 	@cd backend && uv run --frozen --no-group extensions sinopharm extensions remove --name-env __sinopharm_extension_name__
@@ -190,7 +190,7 @@ nginx:
 stop:
 	@$(RUN_SHELL_SCRIPT) ./scripts/serve.sh --stop
 
-# 2 网关关于共享 Postgres, Redis 和 DEER_FLOW_HOME (scripts/ dev_multi_instance.sh -- -- 帮助)
+# 2 网关关于共享 Postgres, Redis 和 SINOPHARM_HOME (scripts/ dev_multi_instance.sh -- -- 帮助)
 dev-multi:
 	@$(RUN_SHELL_SCRIPT) ./scripts/dev_multi_instance.sh up
 

@@ -122,7 +122,7 @@ class CheckpointCacheConfig(BaseModel):
     )
     redis_url: str | None = Field(
         default=None,
-        description=("Redis URL for type=redis. If omitted, DEER_FLOW_CHECKPOINT_CACHE_REDIS_URL, REDIS_URL, or redis://localhost:6379/0 is used."),
+        description=("Redis URL for type=redis. If omitted, SINOPHARM_CHECKPOINT_CACHE_REDIS_URL, REDIS_URL, or redis://localhost:6379/0 is used."),
     )
     ttl_seconds: int = Field(
         default=86400,

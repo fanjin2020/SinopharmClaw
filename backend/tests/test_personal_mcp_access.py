@@ -36,7 +36,7 @@ async def accounts(tmp_path, monkeypatch):
     # 一位管理员锁出后卫(去除唯一剩下的管理员加高).
     await repository.create_user(User(email="second-admin@example.com", system_role="admin"))
     monkeypatch.setattr(gateway_access, "get_local_provider", lambda: LocalAuthProvider(repository))
-    monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+    monkeypatch.delenv("SINOPHARM_AUTH_DISABLED", raising=False)
     monkeypatch.setattr("sinopharm.mcp.user_config.get_paths", lambda: Paths(base_dir=tmp_path))
     monkeypatch.setattr(personal_access, "_admin_checker", None)
     try:
@@ -156,8 +156,8 @@ async def test_authority_lookup_stays_on_gateway_loop_during_sync_discovery(acco
 @pytest.mark.asyncio
 @pytest.mark.parametrize("production", [False, True])
 async def test_auth_disabled_authority_only_grants_the_default_local_user(accounts, monkeypatch, production):
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "1")
-    monkeypatch.setenv("DEER_FLOW_ENV", "production" if production else "development")
+    monkeypatch.setenv("SINOPHARM_AUTH_DISABLED", "1")
+    monkeypatch.setenv("SINOPHARM_ENV", "production" if production else "development")
     monkeypatch.delenv("ENVIRONMENT", raising=False)
     async with gateway_access.personal_mcp_authority():
         assert await personal_access._is_current_admin("default") is (not production)

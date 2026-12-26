@@ -24,7 +24,7 @@ def _request(role: str):
 
 @pytest.fixture(autouse=True)
 def _environment(tmp_path, monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     monkeypatch.setattr("sinopharm.config.paths._paths", None)
     set_app_config(AppConfig(sandbox=SandboxConfig(use="sinopharm.sandbox.local:LocalSandboxProvider")))
     store = FileManagedSubagentStore()

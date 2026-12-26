@@ -183,7 +183,7 @@ def resolve_shared_config_path() -> Path | None:
     """Resolve the extensions config path for marker purposes, or ``None``.
 
     ``ExtensionsConfig.resolve_config_path()`` raises ``FileNotFoundError``
-    when an explicit path or ``DEER_FLOW_EXTENSIONS_CONFIG_PATH`` names a file
+    when an explicit path or ``SINOPHARM_EXTENSIONS_CONFIG_PATH`` names a file
     that does not exist; that is right for callers that need the config, but a
     marker reader runs on hot cache lookups and a marker writer only needs a
     directory to publish into. Both treat that failure as "no shared config

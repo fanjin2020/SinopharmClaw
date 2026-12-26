@@ -1,7 +1,5 @@
 """验证业务技能工坊智能访谈：模糊匹配、候选推荐、动态预检月与自动生成问法规则。"""
 
-import pytest
-
 from app.gateway.skill_studio import authoring
 from app.gateway.skill_studio.contracts import Step
 

@@ -1,8 +1,8 @@
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 
+import type { AdminCall } from "@/core/api/business-routes";
 import { throwGatewayApiError } from "@/core/api/errors";
-import { fetch } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayFetchRelative } from "@/core/api/gateway-relative";
 
 import { ORGANIZATION_QUERY_KEY } from "./api";
 
@@ -68,12 +68,9 @@ export type Directory = {
 };
 
 export async function directoryApi<T>(
-  path: string,
-  method = "GET",
-  body?: unknown,
-  signal?: AbortSignal,
+  ...[path, method = "GET", body, signal]: AdminCall
 ): Promise<T> {
-  const res = await fetch(getBackendBaseURL() + "/api/v1/admin/" + path, {
+  const res = await gatewayFetchRelative("/api/v1/admin/" + path, {
     method,
     signal,
     ...(body
@@ -90,7 +87,12 @@ export function useDirectory(viewerId: string, params = "") {
   return useQuery({
     queryKey: [ORGANIZATION_QUERY_KEY, viewerId, "business-directory", params],
     queryFn: ({ signal }) =>
-      directoryApi<Directory>("directory" + params, "GET", undefined, signal),
+      directoryApi<Directory>(
+        params ? `directory?${params.replace(/^\?/, "")}` : "directory",
+        "GET",
+        undefined,
+        signal,
+      ),
     enabled: !!viewerId,
     retry: false,
   });
@@ -115,7 +117,7 @@ export function useRoleResources(viewerId: string, appId: string) {
     queryKey: [ORGANIZATION_QUERY_KEY, viewerId, "role-resources", appId],
     queryFn: ({ signal }) =>
       directoryApi<NonNullable<Directory["resources"]>>(
-        "directory/role-resources?app_id=" + encodeURIComponent(appId),
+        `directory/role-resources?app_id=${encodeURIComponent(appId)}`,
         "GET",
         undefined,
         signal,

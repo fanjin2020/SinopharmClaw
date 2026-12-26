@@ -177,7 +177,7 @@ async def test_real_subagent_graph_captures_artifact_for_durable_export(env, mon
     module = importlib.util.module_from_spec(spec)
     monkeypatch.setitem(sys.modules, spec.name, module)
     spec.loader.exec_module(module)
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "graph"))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path / "graph"))
     content, messages = retrieval()
     artifact = messages[0]["artifact"]
 

@@ -57,11 +57,11 @@ def _build_fake_create_chat_model(agent_name: str):
 def isolated_sinopharm_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Stand up an isolated Sinopharm data root + config under tmp_path.
 
-    - Sets ``DEER_FLOW_HOME`` so paths land under tmp_path, not the real
+    - Sets ``SINOPHARM_HOME`` so paths land under tmp_path, not the real
       ``.deer-flow`` directory.
     - Stages a copy of the project's ``config.yaml`` (or ``config.example.yaml``
       on a fresh CI checkout where ``config.yaml`` is gitignored) and pins
-      ``DEER_FLOW_CONFIG_PATH`` to it, so lifespan boot doesn't depend on the
+      ``SINOPHARM_CONFIG_PATH`` to it, so lifespan boot doesn't depend on the
       developer's local config layout.
     - Sets a placeholder OPENAI_API_KEY because the config has
       ``$OPENAI_API_KEY`` that gets resolved at parse time; the LLM itself is
@@ -69,7 +69,7 @@ def isolated_sinopharm_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """
     home = tmp_path / "deer-flow-home"
     home.mkdir()
-    monkeypatch.setenv("DEER_FLOW_HOME", str(home))
+    monkeypatch.setenv("SINOPHARM_HOME", str(home))
     monkeypatch.setenv("OPENAI_API_KEY", "sk-fake-key-not-used-because-llm-is-mocked")
     monkeypatch.setenv("OPENAI_API_BASE", "https://example.invalid")
 
@@ -77,7 +77,7 @@ def isolated_sinopharm_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     staged_config = tmp_path / "config.yaml"
     # 在配置原文件写入临时库路径，启动过程中重读配置也不会写入本机默认数据库。
     staged_config.write_text(_MINIMAL_CONFIG_YAML.format(sqlite_dir=(home / "db").as_posix()), encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(staged_config))
+    monkeypatch.setenv("SINOPHARM_CONFIG_PATH", str(staged_config))
 
     return home
 
@@ -117,11 +117,11 @@ def _reset_process_singletons(monkeypatch: pytest.MonkeyPatch) -> None:
     This fixture stands up a full FastAPI app + sqlite DB + LangGraph runtime
     inside ``tmp_path``. To get true per-test isolation we have to invalidate
     a handful of module-level caches that production normally never resets,
-    so they pick up our test-only ``DEER_FLOW_HOME`` and sqlite path:
+    so they pick up our test-only ``SINOPHARM_HOME`` and sqlite path:
 
     - ``sinopharm.config.app_config`` caches the parsed ``config.yaml``.
     - ``sinopharm.config.paths`` caches the ``Paths`` singleton derived from
-      ``DEER_FLOW_HOME`` at first access.
+      ``SINOPHARM_HOME`` at first access.
     - ``sinopharm.persistence.engine`` caches the SQLAlchemy engine and
       session factory after the first call to ``init_engine_from_config``.
 
@@ -148,7 +148,7 @@ def _reset_process_singletons(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def isolated_app(isolated_sinopharm_home: Path, monkeypatch: pytest.MonkeyPatch):
-    """Build a fresh FastAPI app inside a clean DEER_FLOW_HOME.
+    """Build a fresh FastAPI app inside a clean SINOPHARM_HOME.
 
     Each test gets its own sqlite DB and checkpoint store under ``tmp_path``,
     with no cross-test contamination.

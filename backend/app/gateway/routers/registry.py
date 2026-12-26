@@ -182,8 +182,4 @@ def register_gateway_routers(app: FastAPI, *, github_webhooks_module: Any = defa
         app.include_router(github_webhooks_module.router)
         logger.info("GitHub webhooks route mounted at /api/webhooks/github")
     else:
-        logger.warning(
-            "GitHub webhooks route NOT mounted: GITHUB_WEBHOOK_SECRET unset and "
-            "DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS not set. /api/webhooks/github will respond 404. "
-            "Configure either env var to enable the route."
-        )
+        logger.warning("GitHub webhooks route NOT mounted: GITHUB_WEBHOOK_SECRET unset and SINOPHARM_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS not set. /api/webhooks/github will respond 404. Configure either env var to enable the route.")

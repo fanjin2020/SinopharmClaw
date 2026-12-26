@@ -1,6 +1,6 @@
 import { throwGatewayApiError } from "@/core/api/errors";
-import { fetch } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayFetchRelative } from "@/core/api/gateway-relative";
+import { gatewayFetch } from "@/core/api/gateway-request";
 
 import type {
   ScheduledTask,
@@ -11,7 +11,7 @@ import type {
 } from "./types";
 
 function scheduledTasksUrl(path: string): string {
-  return `${getBackendBaseURL()}/api/scheduled-tasks${path}`;
+  return `/api/scheduled-tasks${path}`;
 }
 
 function taskUrl(taskId: string, suffix = ""): string {
@@ -25,7 +25,7 @@ const JSON_HEADERS = { "Content-Type": "application/json" };
 // errors.ts 和核心/预定任务/ errors.ts,以备本地化的复制。
 
 export async function fetchScheduledTasks(): Promise<ScheduledTask[]> {
-  const response = await fetch(scheduledTasksUrl(""));
+  const response = await gatewayFetchRelative(scheduledTasksUrl(""));
   if (!response.ok) {
     await throwGatewayApiError(
       response,
@@ -38,7 +38,7 @@ export async function fetchScheduledTasks(): Promise<ScheduledTask[]> {
 export async function fetchScheduledTask(
   taskId: string,
 ): Promise<ScheduledTask> {
-  const response = await fetch(taskUrl(taskId));
+  const response = await gatewayFetchRelative(taskUrl(taskId));
   if (!response.ok) {
     await throwGatewayApiError(
       response,
@@ -51,8 +51,10 @@ export async function fetchScheduledTask(
 export async function fetchThreadScheduledTasks(
   threadId: string,
 ): Promise<ThreadScheduledTask[]> {
-  const response = await fetch(
-    `${getBackendBaseURL()}/api/threads/${encodeURIComponent(threadId)}/scheduled-tasks`,
+  const response = await gatewayFetch(
+    "/api/threads/{thread_id}/scheduled-tasks",
+    undefined,
+    { thread_id: threadId },
   );
   if (!response.ok) {
     await throwGatewayApiError(
@@ -69,11 +71,11 @@ export async function fetchScheduledTaskRuns(
 ): Promise<ScheduledTaskRun[]> {
   const url = taskUrl(taskId, "/runs");
   const response = page
-    ? await fetch(
+    ? await gatewayFetchRelative(
         `${url}?${new URLSearchParams({ limit: String(page.limit), offset: String(page.offset) })}`,
         { signal: page.signal },
       )
-    : await fetch(url);
+    : await gatewayFetchRelative(url);
   if (!response.ok) {
     await throwGatewayApiError(
       response,
@@ -112,7 +114,7 @@ export type ScheduledTaskUpdatePayload = Partial<ScheduledTaskPayload>;
 export async function createScheduledTask(
   payload: ScheduledTaskPayload,
 ): Promise<ScheduledTask> {
-  const response = await fetch(scheduledTasksUrl(""), {
+  const response = await gatewayFetchRelative(scheduledTasksUrl(""), {
     method: "POST",
     headers: JSON_HEADERS,
     body: JSON.stringify(payload),
@@ -130,7 +132,7 @@ export async function updateScheduledTask(
   taskId: string,
   payload: ScheduledTaskUpdatePayload,
 ): Promise<ScheduledTask> {
-  const response = await fetch(taskUrl(taskId), {
+  const response = await gatewayFetchRelative(taskUrl(taskId), {
     method: "PATCH",
     headers: JSON_HEADERS,
     body: JSON.stringify(payload),
@@ -147,7 +149,9 @@ export async function updateScheduledTask(
 export async function pauseScheduledTask(
   taskId: string,
 ): Promise<ScheduledTask> {
-  const response = await fetch(taskUrl(taskId, "/pause"), { method: "POST" });
+  const response = await gatewayFetchRelative(taskUrl(taskId, "/pause"), {
+    method: "POST",
+  });
   if (!response.ok) {
     await throwGatewayApiError(
       response,
@@ -162,7 +166,7 @@ export async function resumeScheduledTask(
   taskId: string,
   renewal?: ScheduledTaskRenewal,
 ): Promise<ScheduledTask> {
-  const response = await fetch(
+  const response = await gatewayFetchRelative(
     taskUrl(taskId, "/resume"),
     renewal
       ? {
@@ -184,7 +188,7 @@ export async function resumeScheduledTask(
 export async function triggerScheduledTask(
   taskId: string,
 ): Promise<ScheduledTaskTriggerResult> {
-  const response = await fetch(taskUrl(taskId, "/trigger"), {
+  const response = await gatewayFetchRelative(taskUrl(taskId, "/trigger"), {
     method: "POST",
   });
   if (!response.ok) {
@@ -199,7 +203,9 @@ export async function triggerScheduledTask(
 export async function deleteScheduledTask(
   taskId: string,
 ): Promise<{ id: string; deleted: boolean }> {
-  const response = await fetch(taskUrl(taskId), { method: "DELETE" });
+  const response = await gatewayFetchRelative(taskUrl(taskId), {
+    method: "DELETE",
+  });
   if (!response.ok) {
     await throwGatewayApiError(
       response,

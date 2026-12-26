@@ -279,7 +279,7 @@ async def run_live(args):
     (output / "run.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("httpcore").setLevel(logging.WARNING)
-    env = {"DEER_FLOW_HOME": str(output / "runtime"), "LANGCHAIN_TRACING_V2": "false", "LANGSMITH_TRACING": "false"}
+    env = {"SINOPHARM_HOME": str(output / "runtime"), "LANGCHAIN_TRACING_V2": "false", "LANGSMITH_TRACING": "false"}
     with patch.dict(os.environ, env):
         import sinopharm.subagents.executor as executor_module
 

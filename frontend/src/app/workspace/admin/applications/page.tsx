@@ -162,8 +162,9 @@ export default function ApplicationPage() {
         company_ids,
       } = draft;
       const saved = await directoryApi<{ id: string }>(
-        "applications" + (draft.id ? "/" + draft.id : ""),
-        draft.id ? "PUT" : "POST",
+        ...(draft.id
+          ? ([`applications/${encodeURIComponent(draft.id)}`, "PUT"] as const)
+          : (["applications", "POST"] as const)),
         {
           name,
           description,

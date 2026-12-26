@@ -120,13 +120,13 @@ async def test_production_fixture_seed_and_scheduler_launch_install_only_goal_ar
     from datetime import UTC, datetime, timedelta
 
     from app.scheduler.service import ScheduledTaskService
+    from scripts.benchmark.scheduled_tasks.runner import Rows
     from sinopharm.config.database_config import DatabaseConfig
     from sinopharm.persistence.engine import close_engine, get_session_factory, init_engine_from_config
     from sinopharm.persistence.scheduled_task_runs import ScheduledTaskRunRepository
     from sinopharm.persistence.scheduled_tasks import ScheduledTaskRepository
     from sinopharm.persistence.thread_meta.sql import ThreadMetaRepository
     from sinopharm.runtime.user_context import DEFAULT_USER_ID
-    from scripts.benchmark.scheduled_tasks.runner import Rows
 
     await init_engine_from_config(DatabaseConfig(backend="sqlite", sqlite_dir=str(tmp_path)))
     (tmp_path / ".scheduled-benchmark-disposable").write_text("synthetic test only", encoding="utf-8")

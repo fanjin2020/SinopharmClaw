@@ -84,7 +84,7 @@ exit 0
 
 
 def _reset_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path / "home"))
     monkeypatch.setattr(paths_module, "_paths", None)
 
 

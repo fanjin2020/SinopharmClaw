@@ -10,6 +10,8 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from langchain_core.messages import AIMessage, HumanMessage
+from langgraph.runtime import Runtime
 from sinopharm_extension_api import (
     EXTENSION_TASK_STORE_KEY,
     ExtensionData,
@@ -17,8 +19,6 @@ from sinopharm_extension_api import (
     SystemModelResult,
     SystemOperationKind,
 )
-from langchain_core.messages import AIMessage, HumanMessage
-from langgraph.runtime import Runtime
 
 from sinopharm.extensions.notify import (
     dispatch_system_model_observation,

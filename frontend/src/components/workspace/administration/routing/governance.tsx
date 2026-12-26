@@ -20,6 +20,9 @@ interface Metrics {
   golden_acc: number;
   dag_f1: number;
   cases_pass_rate: number;
+  quality_application_passed?: number;
+  quality_route_passed?: number;
+  quality_unverified?: number;
   regression_fix_rate: number;
   recurrence_rate: number;
   p95_ms: number;
@@ -83,7 +86,7 @@ export function ReleaseGate({
   const [report, setReport] = useState<Report | null>();
   const [error, fail] = useState("");
   const [waiting, setWaiting] = useState(false);
-  const path = "dispatch/eval-runs/" + encodeURIComponent(v.id);
+  const path = `dispatch/eval-runs/${encodeURIComponent(v.id)}` as const;
   const data = { model_id: v.id, revision: state.revision };
   const locked = waiting || busy;
   async function inspect(run: boolean) {
@@ -149,8 +152,7 @@ export function ReleaseGate({
             size="sm"
             disabled={
               locked ||
-              !v.comparison?.count ||
-              !!v.comparison.invalid ||
+              !v.comparison?.ready ||
               !v.shadow_at ||
               !v.window_complete
             }
@@ -167,7 +169,13 @@ export function ReleaseGate({
         <p>
           从 {new Date(v.shadow_at!).toLocaleString()} 起对比{" "}
           {v.comparison.count} 次，差异 {v.comparison.changed} 次，无效计划{" "}
-          {v.comparison.invalid} 次。满 24 小时后刷新并确认。
+          {v.comparison.invalid} 次。有效 {v.comparison.valid} 次，完成率{" "}
+          {percent(v.comparison.coverage)}。待处理 {v.comparison.pending}，跳过{" "}
+          {v.comparison.skipped}，超时 {v.comparison.timeout}，失败{" "}
+          {v.comparison.failed}。
+          {!v.comparison.ready &&
+            "请核对最低样本数与完成率，排查任务失败后可停止并重启旁路。"}
+          满 24 小时后刷新并确认。
         </p>
       )}
       {waiting && <p role="status">正在核验回归证据…</p>}
@@ -198,7 +206,7 @@ export function ReleaseGate({
                     "版本",
                     "准确率",
                     "计划 F1",
-                    "用例保持",
+                    "用例复核",
                     "错题修复",
                     "复发",
                     "P95",
@@ -226,9 +234,22 @@ export function ReleaseGate({
                       {r.totals.dag ? r.dag_f1.toFixed(3) : "暂无跨应用题"}
                     </td>
                     <td>
-                      {r.totals.quality
-                        ? percent(r.cases_pass_rate)
-                        : "暂无用例"}
+                      {r.totals.quality ? (
+                        r.quality_unverified === undefined ? (
+                          "旧报告，需复评"
+                        ) : (
+                          <>
+                            实测通过 {percent(r.cases_pass_rate)}
+                            <br />
+                            应用通过 {
+                              r.quality_application_passed
+                            }，目标命中 {r.quality_route_passed}，未验证{" "}
+                            {r.quality_unverified}
+                          </>
+                        )
+                      ) : (
+                        "暂无用例"
+                      )}
                     </td>
                     <td>
                       {r.totals.errors
@@ -303,10 +324,7 @@ export function Preferences({ state, busy, save }: Props) {
   useEffect(() => {
     const stop = new AbortController();
     void directoryApi<{ items: Pair[]; more: boolean }>(
-      "dispatch/dpo-pairs?offset=" +
-        offset +
-        "&failure_type=" +
-        encodeURIComponent(kind),
+      `dispatch/dpo-pairs?offset=${offset}&failure_type=${encodeURIComponent(kind)}`,
       "GET",
       undefined,
       stop.signal,
@@ -363,7 +381,7 @@ export function Preferences({ state, busy, save }: Props) {
   return (
     <section className="space-y-4">
       <p className="text-muted-foreground text-xs">
-        只重演经审核的脱敏问法。重演可能调用已配置的只读标准用例。训练资料只下载到本机。
+        只重演经审核的脱敏问法。重演将分别运行基线和候选的只读用例。可回答和数值题须有同应用、同问法的唯一审核验证题并通过已发布工坊技能复核。未验证不计通过。训练资料只下载到本机。
       </p>
       <div className="flex flex-wrap gap-2">
         <Button

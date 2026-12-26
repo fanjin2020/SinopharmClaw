@@ -148,7 +148,7 @@ Production uses image Python (`uv run --no-sync`) and `exec` for SIGTERM;
 Compose sets `init: true` (`backend/tests/test_gateway_sigterm_delivery.py`).
 `make up` waits for Gateway `/health`; failures show Compose status and Gateway logs.
 
-Docker logs/restarts resolve `DEER_FLOW_ROOT` from this checkout before Compose,
+Docker logs/restarts resolve `SINOPHARM_ROOT` from this checkout before Compose,
 as start/stop do.
 
 Full list: `make help`.

@@ -30,7 +30,7 @@ def _definition(name: str = "researcher", **changes) -> ManagedSubagentDefinitio
 
 @pytest.fixture()
 def file_store(tmp_path, monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     monkeypatch.setattr("sinopharm.config.paths._paths", None)
     return FileManagedSubagentStore()
 

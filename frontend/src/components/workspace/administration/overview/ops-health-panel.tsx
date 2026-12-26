@@ -1,7 +1,14 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Database, HardDrive, KeyRound, RefreshCw, ShieldAlert, Trash2 } from "lucide-react";
+import {
+  Database,
+  HardDrive,
+  KeyRound,
+  RefreshCw,
+  ShieldAlert,
+  Trash2,
+} from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -37,9 +44,16 @@ export function OpsHealthPanel({
   async function runFullDriftScan() {
     setScanningDrift(true);
     try {
-      const result = await directoryApi<{ queued: boolean }>("system/drift-scan", "POST");
-      await queryClient.invalidateQueries({ queryKey: ["admin-home-ops-health"] });
-      toast.success(result.queued ? "已提交全库漂移巡检" : "已有巡检任务，继续跟踪现有任务");
+      const result = await directoryApi<{ queued: boolean }>(
+        "system/drift-scan",
+        "POST",
+      );
+      await queryClient.invalidateQueries({
+        queryKey: ["admin-home-ops-health"],
+      });
+      toast.success(
+        result.queued ? "已提交全库漂移巡检" : "已有巡检任务，继续跟踪现有任务",
+      );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "全库漂移巡检失败");
     } finally {
@@ -50,15 +64,22 @@ export function OpsHealthPanel({
   async function handleClearCache() {
     setClearingCache(true);
     try {
-      const res = await directoryApi<{ cleared: number; status: string; shared: boolean }>(
-        "system/closing-cache/clear",
-        "POST",
-      );
-      await queryClient.invalidateQueries({ queryKey: ["admin-home-ops-health"] });
+      const res = await directoryApi<{
+        cleared: number;
+        status: string;
+        shared: boolean;
+      }>("system/closing-cache/clear", "POST");
+      await queryClient.invalidateQueries({
+        queryKey: ["admin-home-ops-health"],
+      });
       if (res.status !== "success") {
-        toast.error(`共享缓存失效未确认，本地清理 ${res.cleared} 条，请检查 Redis`);
+        toast.error(
+          `共享缓存失效未确认，本地清理 ${res.cleared} 条，请检查 Redis`,
+        );
       } else {
-        toast.success(`已清理本地 ${res.cleared} 条${res.shared ? "，共享缓存版本已切换" : ""}`);
+        toast.success(
+          `已清理本地 ${res.cleared} 条${res.shared ? "，共享缓存版本已切换" : ""}`,
+        );
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "清理缓存失败");
@@ -91,7 +112,10 @@ export function OpsHealthPanel({
             disabled={scanningDrift}
             onClick={() => void runFullDriftScan()}
           >
-            <RefreshCw size={14} className={scanningDrift ? "animate-spin" : ""} />
+            <RefreshCw
+              size={14}
+              className={scanningDrift ? "animate-spin" : ""}
+            />
             {scanningDrift ? "提交中…" : "提交全库漂移巡检"}
           </Button>
           <Button
@@ -141,7 +165,9 @@ export function OpsHealthPanel({
                 : ops?.backup.status === "stale"
                   ? "备份已超出有效期"
                   : ops?.backup.ok && ops.backup.last_backup_at
-                    ? new Date(ops.backup.last_backup_at).toLocaleString("zh-CN")
+                    ? new Date(ops.backup.last_backup_at).toLocaleString(
+                        "zh-CN",
+                      )
                     : "暂无可信备份记录"}
           </p>
           <p className="text-muted-foreground">
@@ -196,23 +222,34 @@ export function OpsHealthPanel({
       </div>
 
       <details className="rounded-lg border p-3 text-xs">
-        <summary className="cursor-pointer font-medium">巡检任务与告警记录（最近 10 次）</summary>
+        <summary className="cursor-pointer font-medium">
+          巡检任务与告警记录（最近 10 次）
+        </summary>
         {!ops || ops.async_jobs_status === "unavailable"
           ? "任务状态暂不可用"
           : !ops.async_jobs?.length
             ? "暂无任务"
             : ops.async_jobs.map((entry) => (
-                <div key={entry.job_id} className="mt-2 flex flex-wrap items-center gap-2 border-t pt-2">
+                <div
+                  key={entry.job_id}
+                  className="mt-2 flex flex-wrap items-center gap-2 border-t pt-2"
+                >
                   <time>{new Date(entry.submitted_at).toLocaleString()}</time>
                   <code className="break-all">{entry.job_id}</code>
                   <span>{entry.summary}</span>
                   {entry.delivery_status && (
                     <span>
-                      告警：{DELIVERY_LABELS[entry.delivery_status]} · 尝试 {entry.delivery_attempt} 次
+                      告警：{DELIVERY_LABELS[entry.delivery_status]} · 尝试{" "}
+                      {entry.delivery_attempt} 次
                     </span>
                   )}
                   {entry.delivery_status === "failed" && (
-                    <Button type="button" size="sm" variant="outline" onClick={() => void retryAlert(entry.job_id)}>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void retryAlert(entry.job_id)}
+                    >
                       重发告警
                     </Button>
                   )}

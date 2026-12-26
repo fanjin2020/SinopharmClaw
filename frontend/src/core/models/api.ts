@@ -1,7 +1,6 @@
 import { throwGatewayApiError } from "@/core/api/errors";
-import { fetch } from "@/core/api/fetcher";
+import { gatewayFetch } from "@/core/api/gateway-request";
 
-import { getBackendBaseURL } from "../config";
 import { isStaticWebsiteOnly } from "../static-mode";
 
 import type { ModelsResponse } from "./types";
@@ -16,7 +15,7 @@ export async function loadModels(): Promise<ModelsResponse> {
     return STATIC_MODELS_RESPONSE;
   }
 
-  const res = await fetch(`${getBackendBaseURL()}/api/models`);
+  const res = await gatewayFetch("/api/models", undefined);
   if (!res.ok) {
     await throwGatewayApiError(
       res,

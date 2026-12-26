@@ -16,12 +16,12 @@ from collections.abc import Awaitable, Callable, Collection
 from html import escape
 from typing import override
 
-from sinopharm_extension_api import ContentKind, provenance_kwargs
 from langchain.agents import AgentState
 from langchain.agents.middleware import AgentMiddleware
 from langchain.agents.middleware.types import ModelCallResult, ModelRequest, ModelResponse
 from langchain_core.messages import AnyMessage, HumanMessage, SystemMessage, ToolMessage
 from langgraph.runtime import Runtime
+from sinopharm_extension_api import ContentKind, provenance_kwargs
 
 from sinopharm.agents.middlewares.delegation_ledger import extract_delegations, render_delegation_ledger
 from sinopharm.agents.middlewares.message_utils import insert_after_leading_system_messages

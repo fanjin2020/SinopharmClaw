@@ -63,13 +63,13 @@ Any failure prints `extension command failed: <reason>` to stderr and exits with
 
 The manager picks one file and edits only its `plugins:` block:
 
-1. `DEER_FLOW_CONFIG_PATH`, when set.
+1. `SINOPHARM_CONFIG_PATH`, when set.
 2. Otherwise `config.yaml` at the checkout root, when it exists or when `backend/config.yaml` does not.
 3. Otherwise the legacy `backend/config.yaml`.
 
-The checkout root is `DEER_FLOW_PROJECT_ROOT` when set, otherwise the nearest ancestor of the current directory that contains `backend/pyproject.toml`.
+The checkout root is `SINOPHARM_PROJECT_ROOT` when set, otherwise the nearest ancestor of the current directory that contains `backend/pyproject.toml`.
 
-The Gateway resolves its config with the same `DEER_FLOW_CONFIG_PATH` override first. If you run the Gateway with a non-default config path, set the same variable when you run the manager, or it will edit a file the Gateway never reads.
+The Gateway resolves its config with the same `SINOPHARM_CONFIG_PATH` override first. If you run the Gateway with a non-default config path, set the same variable when you run the manager, or it will edit a file the Gateway never reads.
 
 The manager validates the file before running any `uv` command. It refuses to continue when the file is missing (`SinopharmClaw config not found: <path>`), is not valid YAML, has a non-mapping root, has a `plugins` value that is not a list, or contains `plugins:` twice at the top level.
 

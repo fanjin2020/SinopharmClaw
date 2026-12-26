@@ -16,7 +16,7 @@ services:
       SC_PRODUCTION: "1"
       GATEWAY_ENABLE_DOCS: "false"
       SC_DATA_TARGETS: "${SC_DATA_TARGETS:?请提供应用目标列表}"
-      DEER_FLOW_STREAM_BRIDGE_REDIS_URL: "redis://redis:6379/0"
+      SINOPHARM_STREAM_BRIDGE_REDIS_URL: "redis://redis:6379/0"
     user: "1000:1000"
     secrets: [sc_redis_password]
     # 只在网关启动时构造连接地址，不在渲染配置时展开密码。
@@ -27,7 +27,7 @@ services:
         password="$$(cat /run/secrets/sc_redis_password)"
         case "$$password" in *[!0-9A-Fa-f]*|'') exit 1 ;; esac
         test "$${#password}" -eq 64
-        export DEER_FLOW_STREAM_BRIDGE_REDIS_URL="redis://:$$password@redis:6379/0"
+        export SINOPHARM_STREAM_BRIDGE_REDIS_URL="redis://:$$password@redis:6379/0"
         unset password
         exec "$$@"
       - sc-gateway

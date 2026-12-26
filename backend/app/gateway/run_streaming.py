@@ -237,9 +237,7 @@ async def sse_consumer(
                     run_mgr,
                     bridge,
                 )
-                if completion_reason == _TERMINAL_STREAM_RECOVERED or (
-                    completion_reason == _TERMINAL_STREAM_PRODUCER_EXPIRED and expired_heartbeat_seen
-                ):
+                if completion_reason == _TERMINAL_STREAM_RECOVERED or (completion_reason == _TERMINAL_STREAM_PRODUCER_EXPIRED and expired_heartbeat_seen):
                     if completion_reason == _TERMINAL_STREAM_PRODUCER_EXPIRED and not await _cleanup_expired_stream_producer(
                         bridge,
                         record.run_id,
@@ -270,14 +268,7 @@ async def sse_consumer(
         raise
     finally:
         # store_only 属于跨 worker 观测记录，纯断连不应触发新的取消请求。
-        if (
-            disconnect_observed
-            and apply_on_disconnect
-            and not gap_emitted
-            and not terminal_emitted
-            and not record.store_only
-            and record.status in (RunStatus.pending, RunStatus.running)
-        ):
+        if disconnect_observed and apply_on_disconnect and not gap_emitted and not terminal_emitted and not record.store_only and record.status in (RunStatus.pending, RunStatus.running):
             if record.on_disconnect == DisconnectMode.cancel:
                 await await_drained(run_mgr.cancel(record.run_id))
 
@@ -330,9 +321,7 @@ async def wait_for_run_completion(
                         run_mgr,
                         bridge,
                     )
-                    if completion_reason == _TERMINAL_STREAM_RECOVERED or (
-                        completion_reason == _TERMINAL_STREAM_PRODUCER_EXPIRED and expired_heartbeat_seen
-                    ):
+                    if completion_reason == _TERMINAL_STREAM_RECOVERED or (completion_reason == _TERMINAL_STREAM_PRODUCER_EXPIRED and expired_heartbeat_seen):
                         if completion_reason == _TERMINAL_STREAM_PRODUCER_EXPIRED and not await _cleanup_expired_stream_producer(
                             bridge,
                             record.run_id,

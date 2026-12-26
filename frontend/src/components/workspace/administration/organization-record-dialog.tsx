@@ -197,7 +197,7 @@ function RecordForm({
           direct: number;
           added: number;
           removed: number;
-        }>("organization-impact/" + action.id + "?" + params.toString());
+        }>(`organization-impact/${action.id}?${params.toString()}`);
         if (
           !window.confirm(
             `涉及 ${impact.companies} 个部门节点、${impact.accounts} 个已绑定账号，${impact.direct} 个账号在此范围有直接授权。按上级继承路径估计，新增涉及 ${impact.added} 个账号，移除涉及 ${impact.removed} 个账号。其他授权可能重叠，确认保存？`,

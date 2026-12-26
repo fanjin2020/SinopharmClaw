@@ -33,8 +33,7 @@ export function EmployeePicker({
     enabled: !!company,
     queryFn: ({ signal }) =>
       directoryApi<Employee[]>(
-        "directory/employees?" +
-          new URLSearchParams({ company_id: company, q }).toString(),
+        `directory/employees?${new URLSearchParams({ company_id: company, q }).toString()}`,
         "GET",
         undefined,
         signal,

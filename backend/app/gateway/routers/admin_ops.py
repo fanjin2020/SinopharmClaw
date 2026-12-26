@@ -176,10 +176,7 @@ async def test_alert_webhook():
 async def notify_drift(res: dict) -> dict:
     lines = [f"巡检任务：{res['job_id']}"]
     for item in res["items"]:
-        lines.append(
-            f"- {item['source_name']}：缺表 {item['missing_tables']} / 缺列 {item['missing_columns']}，"
-            f"影响 {item['impacted_metrics']} 个指标、{item['impacted_skills']} 个技能"
-        )
+        lines.append(f"- {item['source_name']}：缺表 {item['missing_tables']} / 缺列 {item['missing_columns']}，影响 {item['impacted_metrics']} 个指标、{item['impacted_skills']} 个技能")
     return await send_ops_alert(f"外库 Schema 漂移告警（{res['drifted']} 个数据源）", "\n".join(lines))
 
 

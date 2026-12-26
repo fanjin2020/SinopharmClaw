@@ -52,13 +52,13 @@ def test_replay_write_read_file_ultra_matches_golden(tmp_path: Path, monkeypatch
 
     home = tmp_path / "home"
     home.mkdir()
-    monkeypatch.setenv("DEER_FLOW_HOME", str(home))
+    monkeypatch.setenv("SINOPHARM_HOME", str(home))
     monkeypatch.setenv("DEERFLOW_REPLAY_FIXTURE", str(fixture_path))
 
     cfg_path = tmp_path / "config.yaml"
     cfg_path.write_text(build_config_yaml(model_block=REPLAY_MODEL_BLOCK, home=home), encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(cfg_path))
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(prepare_hermetic_extras(home)))
+    monkeypatch.setenv("SINOPHARM_CONFIG_PATH", str(cfg_path))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(prepare_hermetic_extras(home)))
 
     _reset_process_singletons(monkeypatch)
     from sinopharm.config import app_config as app_config_module

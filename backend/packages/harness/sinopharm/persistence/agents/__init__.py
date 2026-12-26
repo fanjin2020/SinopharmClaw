@@ -65,7 +65,7 @@ def get_agent_store() -> AgentStore:
     Defaults to the file backend only when search mode cannot find the main app
     config — the free functions in ``agents_config`` must keep working in
     lightweight contexts (CLI, tests, tools) that never load a full
-    ``config.yaml``. A missing explicit ``DEER_FLOW_CONFIG_PATH`` or a missing
+    ``config.yaml``. A missing explicit ``SINOPHARM_CONFIG_PATH`` or a missing
     nested config is an operator error and propagates instead of falling back.
     Only an explicit ``agent_storage.backend: db`` diverges from the file
     default once configuration resolves successfully.
@@ -86,7 +86,7 @@ def get_agent_store() -> AgentStore:
     try:
         config = get_app_config()
     except FileNotFoundError:
-        if os.getenv("DEER_FLOW_CONFIG_PATH"):
+        if os.getenv("SINOPHARM_CONFIG_PATH"):
             raise
         # ``get_app_config()`` 也加载可
         # 选的嵌入式配置文件。只有在主配置本身缺失时才返回。

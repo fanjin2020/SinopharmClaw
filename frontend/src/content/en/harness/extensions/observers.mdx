@@ -249,7 +249,7 @@ This is the only **synchronous** contribution: agent construction is synchronous
 - `requested_model` is excluded because only `effective_model` reaches the provider.
 - A contributed middleware is described by the class it wraps, and its `extension` field names the contributing entry point, so two extensions' middleware never collapse into one entry.
 
-`image_digest` and `git_commit` come from the `DEER_FLOW_IMAGE_DIGEST` and `DEER_FLOW_GIT_COMMIT` environment variables and read `unknown` when unset.
+`image_digest` and `git_commit` come from the `SINOPHARM_IMAGE_DIGEST` and `SINOPHARM_GIT_COMMIT` environment variables and read `unknown` when unset.
 
 ### Declaring your middleware's policy
 

@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { SourcePath } from "@/core/api/business-routes";
 import type {
   Knowledge,
   Relation,
@@ -42,7 +43,7 @@ export function LearningReview({
   draft: Knowledge;
   update: (next: Knowledge) => void;
   table: string;
-  path: string;
+  path: SourcePath;
   visible: string[];
   review: string[];
   setBatch: (controller: AbortController | null) => void;
@@ -244,7 +245,7 @@ export function LearningReview({
             observed_rows?: number | null;
           }[];
         }>(
-          path + "/profile-benchmark",
+          `${path}/profile-benchmark`,
           "POST",
           {
             table,
@@ -288,7 +289,7 @@ export function LearningReview({
           incomplete: boolean;
           method: "bounded" | "full";
         }>(
-          path + "/profile",
+          `${path}/profile`,
           "POST",
           {
             table,
@@ -320,7 +321,7 @@ export function LearningReview({
         const result = await directoryApi<{
           semantic: boolean;
           suggestions: { key: string; reason: string }[];
-        }>(path + "/recommend", "POST", input, controller.signal);
+        }>(`${path}/recommend`, "POST", input, controller.signal);
         if (controller.signal.aborted) return;
         setProgress(
           (result.semantic ? "语义与词典" : "本地词典，语义模型未加载") +
@@ -336,17 +337,39 @@ export function LearningReview({
           status: string;
           result?: Suggestions & { usage?: { total_tokens?: number } };
         };
-        const route = path + "/learning-jobs";
-        const state = await directoryApi<{
+        const route = `${path}/learning-jobs` as const;
+        type LearningState = {
           job: string;
           plan: {
             groups: string[];
+            previous_job?: string;
             method?: string;
             review?: string[];
             metric_review?: string[];
           };
           batches: Batch[];
-        }>(route, "POST", input, controller.signal);
+        };
+        let state = await directoryApi<LearningState>(
+          route,
+          "POST",
+          input,
+          controller.signal,
+        );
+        if (controller.signal.aborted) return;
+        const previousJob = state.plan.previous_job;
+        const resume =
+          !!previousJob &&
+          !window.confirm(
+            "画像提示已变化。点确定按最新画像重学受影响的批次，点取消继续原任务和原提示。两种方式均会在调用模型前再次确认。",
+          );
+        if (resume) {
+          state = await directoryApi<LearningState>(
+            route,
+            "POST",
+            { ...input, job: previousJob, resume_snapshot: true },
+            controller.signal,
+          );
+        }
         if (controller.signal.aborted) return;
         const list = state.batches;
         const restore = () => {
@@ -408,7 +431,9 @@ export function LearningReview({
               " 批。发送所选列名和类型、学习说明、指标名及共享键 " +
               (cores.join("、") || "无") +
               (includeProfileHints
-                ? "，以及当前版本已完成的非敏感粗粒度画像提示"
+                ? resume
+                  ? "，以及原任务已冻结的非敏感粗粒度画像提示"
+                  : "，以及当前版本已完成的非敏感粗粒度画像提示"
                 : "") +
               "。建议保存在服务器，需手工采纳。确认继续？",
           )
@@ -427,6 +452,7 @@ export function LearningReview({
             {
               ...input,
               job: state.job,
+              resume_snapshot: resume,
               position: row.position,
               retry,
               consent: true,
@@ -474,7 +500,7 @@ export function LearningReview({
       for (let i = 0; i < keys.length; i += REVIEW_PAGE_SIZE) {
         const columns = keys.slice(i, i + REVIEW_PAGE_SIZE);
         const result = await directoryApi<Suggestions>(
-          path + "/advice",
+          `${path}/advice`,
           "POST",
           {
             revision: draft.revision,
@@ -529,7 +555,7 @@ export function LearningReview({
               try {
                 setTerms(
                   await directoryApi<NonNullable<typeof terms>>(
-                    path + "/concepts",
+                    `${path}/concepts`,
                   ),
                 );
               } catch {

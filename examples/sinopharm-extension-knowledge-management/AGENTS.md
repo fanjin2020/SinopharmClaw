@@ -28,7 +28,7 @@ transport for offline tests and actual HTTPX SSL initialization for blocking-I/O
 coverage. Keep simulated and real validation explicitly separate.
 
 Live acceptance lives in backend/tests/test_knowledge_management_extension_live.py.
-Require both DEER_FLOW_RUN_LIVE_TESTS and KNOWLEDGE_MANAGEMENT_ALLOW_WRITES;
+Require both SINOPHARM_RUN_LIVE_TESTS and KNOWLEDGE_MANAGEMENT_ALLOW_WRITES;
 use a dedicated synthetic base and caller-supplied session/CSRF credentials.
 Preserve native IDs for uncertain-write reconciliation; no automatic write retry
 or cleanup. Record real stage outcomes and lexical Wiki-search limitations in

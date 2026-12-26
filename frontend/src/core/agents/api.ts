@@ -1,6 +1,8 @@
 import { throwGatewayApiError } from "@/core/api/errors";
-import { fetch } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import {
+  gatewayFetch,
+  type GatewayRequestInit,
+} from "@/core/api/gateway-request";
 export { fetchAgentsApiEnabled } from "@/core/features/api";
 
 import type {
@@ -36,14 +38,14 @@ function isAgentsApiDisabledDetail(detail: string | undefined): boolean {
 }
 
 export async function listAgents(): Promise<Agent[]> {
-  const res = await fetch(`${getBackendBaseURL()}/api/agents`);
+  const res = await gatewayFetch("/api/agents", undefined);
   if (!res.ok) await throwGatewayApiError(res, "智能体列表读取失败");
   const data = (await res.json()) as { agents: Agent[] };
   return data.agents;
 }
 
 export async function listAgentToolGroups(): Promise<string[]> {
-  const res = await fetch(`${getBackendBaseURL()}/api/agent-tool-groups`);
+  const res = await gatewayFetch("/api/agent-tool-groups", undefined);
   if (!res.ok) {
     throw new Error(`Failed to load agent tool groups: ${res.statusText}`);
   }
@@ -52,13 +54,13 @@ export async function listAgentToolGroups(): Promise<string[]> {
 }
 
 export async function getAgent(name: string): Promise<Agent> {
-  const res = await fetch(`${getBackendBaseURL()}/api/agents/${name}`);
+  const res = await gatewayFetch("/api/agents/{name}", undefined, { name });
   if (!res.ok) throw new Error(`Agent '${name}' not found`);
   return res.json() as Promise<Agent>;
 }
 
 export async function createAgent(request: CreateAgentRequest): Promise<Agent> {
-  const res = await fetch(`${getBackendBaseURL()}/api/agents`, {
+  const res = await gatewayFetch("/api/agents", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),
@@ -74,9 +76,9 @@ export async function createAgent(request: CreateAgentRequest): Promise<Agent> {
 }
 
 export async function exportAgentPackage(name: string): Promise<AgentPackage> {
-  const res = await fetch(
-    `${getBackendBaseURL()}/api/agents/${encodeURIComponent(name)}/export`,
-  );
+  const res = await gatewayFetch("/api/agents/{name}/export", undefined, {
+    name,
+  });
   if (!res.ok) {
     const err = (await res.json().catch(() => ({}))) as { detail?: string };
     throw new Error(err.detail ?? `Failed to export agent: ${res.statusText}`);
@@ -89,11 +91,16 @@ export async function importAgentPackage(
   name?: string,
 ): Promise<Agent> {
   const query = name ? `?name=${encodeURIComponent(name)}` : "";
-  const res = await fetch(`${getBackendBaseURL()}/api/agents/import${query}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(agentPackage),
-  });
+  const res = await gatewayFetch(
+    "/api/agents/import",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(agentPackage),
+    },
+    undefined,
+    query,
+  );
   if (!res.ok) {
     const err = (await res.json().catch(() => null)) as {
       detail?: unknown;
@@ -125,11 +132,15 @@ export async function updateAgent(
   name: string,
   request: UpdateAgentRequest,
 ): Promise<Agent> {
-  const res = await fetch(`${getBackendBaseURL()}/api/agents/${name}`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(request),
-  });
+  const res = await gatewayFetch(
+    "/api/agents/{name}",
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(request),
+    },
+    { name },
+  );
   if (!res.ok) {
     const err = (await res.json().catch(() => ({}))) as { detail?: string };
     throw new Error(err.detail ?? `Failed to update agent: ${res.statusText}`);
@@ -138,9 +149,13 @@ export async function updateAgent(
 }
 
 export async function deleteAgent(name: string): Promise<void> {
-  const res = await fetch(`${getBackendBaseURL()}/api/agents/${name}`, {
-    method: "DELETE",
-  });
+  const res = await gatewayFetch(
+    "/api/agents/{name}",
+    {
+      method: "DELETE",
+    },
+    { name },
+  );
   if (!res.ok) throw new Error(`Failed to delete agent: ${res.statusText}`);
 }
 
@@ -151,12 +166,11 @@ export type AgentAudience = {
 };
 async function requestAgentAssignments(
   name: string,
-  init: RequestInit,
+  init: GatewayRequestInit<"/api/agents/{name}/assignments">,
 ): Promise<AgentAudience> {
-  const res = await fetch(
-    `${getBackendBaseURL()}/api/agents/${encodeURIComponent(name)}/assignments`,
-    init,
-  );
+  const res = await gatewayFetch("/api/agents/{name}/assignments", init, {
+    name,
+  });
   if (!res.ok) await throwGatewayApiError(res, "智能体分配请求失败");
   return (await res.json()) as AgentAudience;
 }
@@ -178,8 +192,11 @@ export async function checkAgentName(
 ): Promise<{ available: boolean; name: string }> {
   let res: Response;
   try {
-    res = await fetch(
-      `${getBackendBaseURL()}/api/agents/check?name=${encodeURIComponent(name)}`,
+    res = await gatewayFetch(
+      "/api/agents/check",
+      undefined,
+      undefined,
+      `?name=${encodeURIComponent(name)}`,
     );
   } catch {
     throw new AgentNameCheckError(

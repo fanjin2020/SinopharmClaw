@@ -82,8 +82,8 @@ def _model_names(config: AppConfig) -> list[str]:
 @pytest.fixture
 def isolated_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Point ambient resolution at an empty tmp project root (no config.yaml)."""
-    monkeypatch.delenv("DEER_FLOW_CONFIG_PATH", raising=False)
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(tmp_path))
+    monkeypatch.delenv("SINOPHARM_CONFIG_PATH", raising=False)
+    monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(tmp_path))
     # 避免留下的单列候选人发现离职 config.yaml.
     monkeypatch.setattr(
         app_config_module,

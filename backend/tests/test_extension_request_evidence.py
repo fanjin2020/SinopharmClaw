@@ -6,8 +6,8 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
-from sinopharm_extension_api import InvalidRunEvidenceCursor, require_run_evidence_reader, resolve_run_evidence_reader
 from fastapi import APIRouter, HTTPException, Request
+from sinopharm_extension_api import InvalidRunEvidenceCursor, require_run_evidence_reader, resolve_run_evidence_reader
 
 from sinopharm.extensions.run_evidence import StoreRunEvidenceReader, StoreRunEvidenceReaderFactory
 from sinopharm.runtime.events.store.memory import MemoryRunEventStore

@@ -84,7 +84,7 @@ function DiagnosisForm({ uid, viewer }: { uid: string; viewer: string }) {
   const [company, setCompany] = useState("");
   const [group, setGroup] = useState("");
   const [monthly, setMonthly] = useState(false);
-  const endpoint = `effective/${uid}/diagnosis`;
+  const endpoint = `effective/${uid}/diagnosis` as const;
   const applications = useQuery({
     queryKey: [endpoint, viewer, "applications"],
     gcTime: 0,
@@ -399,7 +399,7 @@ export function EffectiveAccess({
     refetchOnMount: "always",
     gcTime: 0,
     queryFn: ({ signal }) =>
-      directoryApi<Scope>("effective/" + uid, "GET", undefined, signal),
+      directoryApi<Scope>(`effective/${uid}`, "GET", undefined, signal),
   });
   const result = query.data;
   return (

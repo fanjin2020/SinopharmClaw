@@ -108,7 +108,7 @@ async def run_case(*, max_continuations: int = 1) -> dict[str, Any]:
             paths = Paths(base_dir=Path(folder))
             with (
                 patch("sinopharm.config.paths._paths", paths),
-                patch.dict(os.environ, {"DEER_FLOW_HOME": folder, "LANGSMITH_TRACING": "false", "LANGCHAIN_TRACING_V2": "false"}),
+                patch.dict(os.environ, {"SINOPHARM_HOME": folder, "LANGSMITH_TRACING": "false", "LANGCHAIN_TRACING_V2": "false"}),
                 patch.object(worker, "create_goal_evaluator_model", lambda **kwargs: UnmetEvaluator(counts)),
             ):
                 record = await manager.create(f"loop-stop-{uuid4().hex}", user_id="goal-loop-probe")

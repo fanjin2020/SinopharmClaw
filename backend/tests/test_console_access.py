@@ -95,7 +95,7 @@ async def test_console_agent_lifecycle_and_scope(hr_data, monkeypatch, tmp_path)
     users, _, sf = await setup(hr_data)
     repo = SQLiteUserRepository(sf)
     store = SqlAgentStore(f"sqlite:///{tmp_path / 'hr.db'}")
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path / "home"))
     monkeypatch.setattr("sinopharm.config.paths._paths", None)
     monkeypatch.setattr(agents, "get_agent_store", lambda: store)
     monkeypatch.setattr(management, "_require_agents_api_enabled", lambda: None)
@@ -153,7 +153,9 @@ def test_profile_parameters_are_structured(kind, dialect, monkeypatch, tmp_path)
         assert options["ssl_context"].check_hostname and options["ssl_context"].verify_mode == ssl.CERT_REQUIRED
     if kind == "mysql":
         assert options["ssl"].check_hostname and options["ssl"].verify_mode == ssl.CERT_REQUIRED
-    assert url.drivername == dialect and url.host == cfg["host"] and url.password == "a@b/c?d" and "READ ONLY" in sql
+    assert url.drivername == dialect and url.host == cfg["host"] and url.password == "a@b/c?d"
+    expected = ("SET SESSION TRANSACTION READ ONLY", "START TRANSACTION READ ONLY") if kind == "mysql" else ("SET TRANSACTION READ ONLY",)
+    assert sql == expected
 
 
 @pytest.mark.asyncio

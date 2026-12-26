@@ -17,7 +17,7 @@ pytestmark = [pytest.mark.live, pytest.mark.asyncio]
 
 
 async def test_live_management_ingestion_to_scoped_evidence(monkeypatch):
-    if os.getenv("DEER_FLOW_RUN_LIVE_TESTS") != "1" or os.getenv("KNOWLEDGE_MANAGEMENT_ALLOW_WRITES") != "1":
+    if os.getenv("SINOPHARM_RUN_LIVE_TESTS") != "1" or os.getenv("KNOWLEDGE_MANAGEMENT_ALLOW_WRITES") != "1":
         pytest.skip("management writes require two explicit opt-ins")
     required = ["KNOWLEDGE_GATEWAY_URL", "KNOWLEDGE_SESSION_COOKIE", "KNOWLEDGE_CSRF_TOKEN", "KNOWLEDGE_CONNECTION_ID", "WEKNORA_BASE_URL", "WEKNORA_TENANT_ID", "WEKNORA_KNOWLEDGE_BASE_ID", "WEKNORA_API_KEY"]
     if any(not os.getenv(key) for key in required):

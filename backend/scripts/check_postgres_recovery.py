@@ -16,7 +16,7 @@ from sinopharm.persistence import bootstrap
 SCRIPTS = Path(__file__).resolve().parent
 BASE = "0078_application_governance"
 JOBS = "0079_ops_jobs"
-HEAD = "0080_ops_delivery"
+HEAD = "0082_review_delivery"
 
 
 def rehearsal(work: Path):

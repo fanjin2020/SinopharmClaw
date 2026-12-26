@@ -53,7 +53,7 @@ _update_artifact = update_artifact.__wrapped__
 
 
 async def _seed(tmp_path: Path, monkeypatch, thread_id: str, virtual_path: str) -> Path:
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     # 重建缓存路径与tmp家相对， 使产物解决在它下面。
     import sinopharm.config.paths as paths_mod
 

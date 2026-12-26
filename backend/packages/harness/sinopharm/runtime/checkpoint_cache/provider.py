@@ -16,7 +16,7 @@ from sinopharm.utils.file_io import await_drained
 
 logger = logging.getLogger(__name__)
 
-_ENV_REDIS_URL = "DEER_FLOW_CHECKPOINT_CACHE_REDIS_URL"
+_ENV_REDIS_URL = "SINOPHARM_CHECKPOINT_CACHE_REDIS_URL"
 
 
 def _resolve_redis_url(config: Any) -> str:

@@ -23,10 +23,10 @@ from sinopharm.config.channel_connections_config import ChannelConnectionsConfig
 @pytest.fixture(autouse=True)
 def _stub_app_config(monkeypatch):
     """Keep router tests independent from a developer-local config.yaml."""
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "0")
+    monkeypatch.setenv("SINOPHARM_AUTH_DISABLED", "0")
     monkeypatch.delenv("GATEWAY_WORKERS", raising=False)
     monkeypatch.delenv("WEB_CONCURRENCY", raising=False)
-    monkeypatch.delenv("DEER_FLOW_MULTI_INSTANCE", raising=False)
+    monkeypatch.delenv("SINOPHARM_MULTI_INSTANCE", raising=False)
     set_app_config(AppConfig.model_validate({"sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"}}))
     yield
     reset_app_config()
@@ -241,8 +241,8 @@ def test_get_providers_degrades_when_persistence_is_unavailable(monkeypatch):
 def test_get_providers_reports_connected_without_binding_in_auth_disabled_mode(tmp_path, monkeypatch):
     import anyio
 
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "1")
-    monkeypatch.delenv("DEER_FLOW_ENV", raising=False)
+    monkeypatch.setenv("SINOPHARM_AUTH_DISABLED", "1")
+    monkeypatch.delenv("SINOPHARM_ENV", raising=False)
     monkeypatch.delenv("ENVIRONMENT", raising=False)
     repo = anyio.run(_make_repo, tmp_path)
     app = _make_app(_enabled_connections_config(), repo, _channels_config())
@@ -1563,7 +1563,7 @@ def test_wechat_qr_confirmation_preserves_bot_id_unless_replaced(monkeypatch, re
         # 空白 GATEWAY_WORKERS 是未设的，所以 WEB_CONCURRENCY 仍然决定。
         {"GATEWAY_WORKERS": "", "WEB_CONCURRENCY": "2"},
         # Kubernetes 复制品各经营一名工作进程，并宣布其同伴。
-        {"GATEWAY_WORKERS": "1", "DEER_FLOW_MULTI_INSTANCE": "1"},
+        {"GATEWAY_WORKERS": "1", "SINOPHARM_MULTI_INSTANCE": "1"},
     ],
 )
 @pytest.mark.parametrize("method,suffix", [("POST", ""), ("POST", "/session/poll"), ("DELETE", "/session")])

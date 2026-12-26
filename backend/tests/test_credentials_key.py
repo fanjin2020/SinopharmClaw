@@ -1,4 +1,4 @@
-"""At-rest credentials key ``DEER_FLOW_CREDENTIALS_KEY`` and the cipher built from it.
+"""At-rest credentials key ``SINOPHARM_CREDENTIALS_KEY`` and the cipher built from it.
 
 The key is env-only: one or more comma-separated urlsafe-base64 Fernet keys,
 the first encrypting and every one decrypting, so an operator rotates by
@@ -196,7 +196,7 @@ def test_a_single_instance_generates_the_key_file_once(tmp_path: Path) -> None:
 
 
 def test_a_blank_environment_value_means_unset(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Compose renders ``${DEER_FLOW_CREDENTIALS_KEY:-}`` as an empty string."""
+    """Compose renders ``${SINOPHARM_CREDENTIALS_KEY:-}`` as an empty string."""
     monkeypatch.setenv(CREDENTIALS_KEY_ENV_VAR, "  ")
 
     load_credentials_cipher(base_dir=tmp_path)

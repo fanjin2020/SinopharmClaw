@@ -879,7 +879,7 @@ Content-Type: application/json
 
 Requires an authenticated admin session. API-managed `stdio` MCP servers may
 only use allowed executable names for `command` (default: `npx`, `uvx`). Set
-`DEER_FLOW_MCP_STDIO_COMMAND_ALLOWLIST` to a comma-separated list when a
+`SINOPHARM_MCP_STDIO_COMMAND_ALLOWLIST` to a comma-separated list when a
 deployment needs additional trusted launchers.
 
 **Request Body:**
@@ -1913,7 +1913,7 @@ instance, or a disconnect whose channel fails to stop there, answers `400` and
 stores nothing (under `channels.leader_lease` a non-holder stores the save and
 the holder applies it on its next renewal tick). With a SQLite or
 PostgreSQL database the values are stored encrypted with
-`DEER_FLOW_CREDENTIALS_KEY` and shared by every Gateway instance; without a
+`SINOPHARM_CREDENTIALS_KEY` and shared by every Gateway instance; without a
 usable key a save answers `503`. See `backend/docs/IM_CHANNEL_CONNECTIONS.md`.
 
 ---
@@ -1980,12 +1980,12 @@ Note: MCP outbound connections can still use OAuth for configured HTTP/SSE MCP s
 For server-to-server integrations (e.g. a Feishu or WeCom/Enterprise WeChat bot backend), configure:
 
 ```bash
-export DEER_FLOW_INTERNAL_AUTH_TOKEN="<long-random-secret>"
+export SINOPHARM_INTERNAL_AUTH_TOKEN="<long-random-secret>"
 ```
 
 | Header | Required | Description |
 |---|---|---|
-| `X-DeerFlow-Internal-Token` | Yes | Must match `DEER_FLOW_INTERNAL_AUTH_TOKEN`; missing/invalid → `401` |
+| `X-DeerFlow-Internal-Token` | Yes | Must match `SINOPHARM_INTERNAL_AUTH_TOKEN`; missing/invalid → `401` |
 | `X-DeerFlow-Owner-User-Id` | Yes for per-user isolation | Platform user id (e.g. `feishu_ou_alice`, `wecom_user_bob`); omit → `default` bucket |
 
 Does **not** use browser cookies or CSRF tokens. Does **not** insert into `users`; sets `threads_meta.user_id` / `runs.user_id` from the owner header. SinopharmClaw validates only the platform token—not whether the owner id represents a real end user; user validity is entirely the platform's responsibility. See [AUTH_DESIGN.md — Internal Auth](AUTH_DESIGN.md#internal-auth-direct-http) for trust boundaries, persistence, and security notes.

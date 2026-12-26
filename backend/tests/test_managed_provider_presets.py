@@ -20,7 +20,7 @@ from sinopharm.models.factory import create_chat_model
 
 @pytest.fixture
 def store(tmp_path, monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     return ManagedModelStore()
 
 
@@ -342,8 +342,8 @@ async def test_preset_api_save_refresh_yaml_conflict_and_disable(store, tmp_path
     original = "sandbox:\n  use: test\nmodels:\n  - name: operator\n    model: yaml-model\n    use: langchain_openai:ChatOpenAI\n    api_key: $MANAGED_TEST_YAML_KEY\n"
     path.write_text(original, encoding="utf-8")
     monkeypatch.setenv("MANAGED_TEST_YAML_KEY", "yaml-test-key")
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(path))
-    monkeypatch.delenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", raising=False)
+    monkeypatch.setenv("SINOPHARM_CONFIG_PATH", str(path))
+    monkeypatch.delenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", raising=False)
     reset_app_config()
     app = FastAPI()
     app.include_router(router.router)

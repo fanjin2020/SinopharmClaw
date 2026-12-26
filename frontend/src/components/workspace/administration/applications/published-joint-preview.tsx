@@ -87,8 +87,12 @@ function MonthChart({ points }: { points: Point[] }) {
   );
 }
 
-export function PublishedJointPreview({ path }: { path: string }) {
-  const url = path + "/preview/monthly";
+export function PublishedJointPreview({
+  path,
+}: {
+  path: `applications/${string}/joint/${string}`;
+}) {
+  const url = `${path}/preview/monthly` as const;
   const [companies, setCompanies] = useState<Company[]>();
   const [company, setCompany] = useState("");
   const [result, setResult] = useState<Outcome>();

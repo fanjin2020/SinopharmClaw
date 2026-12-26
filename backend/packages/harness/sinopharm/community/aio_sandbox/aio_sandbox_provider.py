@@ -1119,7 +1119,7 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
         that ``Skill.get_container_path()`` category-aware paths resolve
         correctly inside the sandbox.
 
-        Mount sources use ``DEER_FLOW_HOST_BASE_DIR`` when running inside
+        Mount sources use ``SINOPHARM_HOST_BASE_DIR`` when running inside
         Docker (DooD) so the host Docker daemon can resolve the projection
         paths.
         """

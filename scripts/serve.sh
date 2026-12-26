@@ -295,9 +295,9 @@ fi
 # BIND_HOST 不得拆掉运行的堆栈网关， 前端总是绑回回回路;
 # nginx是唯一的入站，如 Docker 堆栈。
 if [ "$ACTION" != "stop" ]; then
-    GATEWAY_STARTUP_TIMEOUT="${DEER_FLOW_GATEWAY_STARTUP_TIMEOUT-30}"
+    GATEWAY_STARTUP_TIMEOUT="${SINOPHARM_GATEWAY_STARTUP_TIMEOUT-30}"
     if [[ ! "$GATEWAY_STARTUP_TIMEOUT" =~ ^[0-9]+$ ]] || ! [ "$GATEWAY_STARTUP_TIMEOUT" -gt 0 ] 2>/dev/null; then
-        echo "✗ DEER_FLOW_GATEWAY_STARTUP_TIMEOUT must be a positive integer (seconds)." >&2
+        echo "✗ SINOPHARM_GATEWAY_STARTUP_TIMEOUT must be a positive integer (seconds)." >&2
         exit 1
     fi
     NGINX_CONF="$(bash "$REPO_ROOT/scripts/nginx-local-conf.sh")" || exit 1
@@ -351,24 +351,24 @@ else
 fi
 
 # 网关从 backend 启动。未显式指定时，将运行时状态放在该目录下。
-if [ -z "$DEER_FLOW_PROJECT_ROOT" ]; then
-    export DEER_FLOW_PROJECT_ROOT="$REPO_ROOT"
+if [ -z "$SINOPHARM_PROJECT_ROOT" ]; then
+    export SINOPHARM_PROJECT_ROOT="$REPO_ROOT"
 fi
 
 BACKEND_RUNTIME_HOME="$REPO_ROOT/backend/.deer-flow"
-if [ -z "$DEER_FLOW_HOME" ]; then
-    export DEER_FLOW_HOME="$BACKEND_RUNTIME_HOME"
+if [ -z "$SINOPHARM_HOME" ]; then
+    export SINOPHARM_HOME="$BACKEND_RUNTIME_HOME"
 fi
 
 # 先创建热重载排除目录，防止新检出的项目把绝对路径误作通配符。
-mkdir -p "$DEER_FLOW_HOME" "$BACKEND_RUNTIME_HOME" "$REPO_ROOT/backend/sandbox"
-DEER_FLOW_HOME="$(cd "$DEER_FLOW_HOME" && pwd -P)"
+mkdir -p "$SINOPHARM_HOME" "$BACKEND_RUNTIME_HOME" "$REPO_ROOT/backend/sandbox"
+SINOPHARM_HOME="$(cd "$SINOPHARM_HOME" && pwd -P)"
 BACKEND_RUNTIME_HOME="$(cd "$BACKEND_RUNTIME_HOME" && pwd -P)"
-export DEER_FLOW_HOME
+export SINOPHARM_HOME
 
 # 乌维克兰的额外旗子
 if $DEV_MODE && ! $DAEMON_MODE; then
-    GATEWAY_EXTRA_FLAGS="--reload --reload-include='*.yaml' --reload-include='.env' --reload-exclude='*.pyc' --reload-exclude='__pycache__' --reload-exclude='$REPO_ROOT/backend/sandbox' --reload-exclude='$DEER_FLOW_HOME' --reload-exclude='$BACKEND_RUNTIME_HOME'"
+    GATEWAY_EXTRA_FLAGS="--reload --reload-include='*.yaml' --reload-include='.env' --reload-exclude='*.pyc' --reload-exclude='__pycache__' --reload-exclude='$REPO_ROOT/backend/sandbox' --reload-exclude='$SINOPHARM_HOME' --reload-exclude='$BACKEND_RUNTIME_HOME'"
 else
     GATEWAY_EXTRA_FLAGS=""
 fi
@@ -383,8 +383,8 @@ fi
 # 配置检查 {}
 
 if ! { \
-        [ -n "$DEER_FLOW_CONFIG_PATH" ] && [ -f "$DEER_FLOW_CONFIG_PATH" ] || \
-        [ -f "$DEER_FLOW_PROJECT_ROOT/config.yaml" ] || \
+        [ -n "$SINOPHARM_CONFIG_PATH" ] && [ -f "$SINOPHARM_CONFIG_PATH" ] || \
+        [ -f "$SINOPHARM_PROJECT_ROOT/config.yaml" ] || \
         [ -f backend/config.yaml ] || \
         [ -f config.yaml ]; \
     }; then
@@ -493,7 +493,7 @@ run_service() {
         [ -f "$logfile" ] && tail -20 "$logfile"
         if [ "$name" = "Gateway" ]; then
             echo "  Check logs/gateway.log for startup errors. If Gateway is still initializing,"
-            echo "  increase DEER_FLOW_GATEWAY_STARTUP_TIMEOUT (seconds; current: $GATEWAY_STARTUP_TIMEOUT)."
+            echo "  increase SINOPHARM_GATEWAY_STARTUP_TIMEOUT (seconds; current: $GATEWAY_STARTUP_TIMEOUT)."
         fi
         cleanup 1
     }

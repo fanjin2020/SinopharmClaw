@@ -11,10 +11,10 @@ import sys
 from types import ModuleType, SimpleNamespace
 
 import pytest
-from sinopharm_extension_api.auth import EXTENSION_PRINCIPAL_RESOLVER_KEY, ExtensionPrincipal
-from sinopharm_extension_api.plugins import BackendAction, PluginContribution
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sinopharm_extension_api.auth import EXTENSION_PRINCIPAL_RESOLVER_KEY, ExtensionPrincipal
+from sinopharm_extension_api.plugins import BackendAction, PluginContribution
 
 from app.gateway import authz as gateway_authz
 from app.gateway.auth_disabled import AUTH_SOURCE_INTERNAL, AUTH_SOURCE_SESSION

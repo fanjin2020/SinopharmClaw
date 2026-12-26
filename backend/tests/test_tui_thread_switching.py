@@ -6,7 +6,7 @@ import threading
 import pytest
 
 from sinopharm.client import StreamEvent
-from sinopharm.tui.app import SinopharmTUI, SelectScreen
+from sinopharm.tui.app import SelectScreen, SinopharmTUI
 from sinopharm.tui.cli import LaunchPlan
 from sinopharm.tui.session import Session
 from sinopharm.tui.view_state import AssistantDelta, RunEnded, RunStarted

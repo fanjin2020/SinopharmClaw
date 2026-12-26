@@ -117,7 +117,7 @@ class SandboxOwnershipConfig(BaseModel):
     )
     redis_url: str | None = Field(
         default=None,
-        description="Redis URL for the redis ownership type. If omitted, DEER_FLOW_SANDBOX_OWNERSHIP_REDIS_URL, DEER_FLOW_STREAM_BRIDGE_REDIS_URL, REDIS_URL, or redis://localhost:6379/0 is used.",
+        description="Redis URL for the redis ownership type. If omitted, SINOPHARM_SANDBOX_OWNERSHIP_REDIS_URL, SINOPHARM_STREAM_BRIDGE_REDIS_URL, REDIS_URL, or redis://localhost:6379/0 is used.",
     )
     renewal_interval_seconds: float = Field(
         default=30.0,

@@ -132,11 +132,7 @@ def _default_preview_month(steps, allowed):
 def _fuzzy_candidates(msg, options, limit=4):
     stop = {"分析", "报告", "数据", "指标", "情况", "展示", "看看", "一下", "柱状", "状图", "折线", "线图", "趋势", "势图", "表格", "饼图", "同比", "环比", "公司", "部门", "排名", "前五", "前十"}
     tokens = {t for t in re.findall(r"[\u4e00-\u9fff]{2,}|[A-Za-z0-9_]{2,}", msg) if t not in stop}
-    bigrams = {
-        msg[i : i + 2]
-        for i in range(len(msg) - 1)
-        if all("\u4e00" <= ch <= "\u9fff" for ch in msg[i : i + 2]) and msg[i : i + 2] not in stop
-    }
+    bigrams = {msg[i : i + 2] for i in range(len(msg) - 1) if all("\u4e00" <= ch <= "\u9fff" for ch in msg[i : i + 2]) and msg[i : i + 2] not in stop}
     scored = []
     for asset in options:
         name = asset.get("name", "")

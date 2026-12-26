@@ -128,29 +128,29 @@ spec:
             # (1777). --no-sync means no install/cache writes in practice.
             - name: UV_CACHE_DIR
               value: /tmp
-            - name: DEER_FLOW_PROJECT_ROOT
+            - name: SINOPHARM_PROJECT_ROOT
               value: /app
-            - name: DEER_FLOW_HOME
+            - name: SINOPHARM_HOME
               value: /app/backend/.deer-flow
-            - name: DEER_FLOW_CONFIG_PATH
+            - name: SINOPHARM_CONFIG_PATH
               value: /app/backend/config.yaml
-            - name: DEER_FLOW_EXTENSIONS_CONFIG_PATH
+            - name: SINOPHARM_EXTENSIONS_CONFIG_PATH
               value: /app/backend/.deer-flow/extensions-config/extensions_config.json
-            - name: DEER_FLOW_CHANNELS_LANGGRAPH_URL
+            - name: SINOPHARM_CHANNELS_LANGGRAPH_URL
               value: http://gateway:8001/api
-            - name: DEER_FLOW_CHANNELS_GATEWAY_URL
+            - name: SINOPHARM_CHANNELS_GATEWAY_URL
               value: http://gateway:8001
-            - name: DEER_FLOW_HOST_BASE_DIR
+            - name: SINOPHARM_HOST_BASE_DIR
               value: /app/backend/.deer-flow
             - name: GATEWAY_HOST
               value: 0.0.0.0
             - name: GATEWAY_PORT
               value: "8001"
-            - name: DEER_FLOW_INTERNAL_AUTH_TOKEN
+            - name: SINOPHARM_INTERNAL_AUTH_TOKEN
               valueFrom:
                 secretKeyRef:
                   name: {{ include "sinopharm.appSecret" . }}
-                  key: DEER_FLOW_INTERNAL_AUTH_TOKEN
+                  key: SINOPHARM_INTERNAL_AUTH_TOKEN
             # Session-cookie signing key shared by every Pod. Without it each
             # Pod runs _load_or_create_secret(), which read-then-writes
             # .jwt_secret on the home volume: concurrently booting replicas race
@@ -170,11 +170,11 @@ spec:
             # back to .credentials_key on the home volume, and the Gateway's own
             # startup gate refuses a multi-instance deployment that stores
             # credentials (channel_connections) without the key.
-            - name: DEER_FLOW_CREDENTIALS_KEY
+            - name: SINOPHARM_CREDENTIALS_KEY
               valueFrom:
                 secretKeyRef:
                   name: {{ include "sinopharm.appSecret" . }}
-                  key: DEER_FLOW_CREDENTIALS_KEY
+                  key: SINOPHARM_CREDENTIALS_KEY
                   optional: true
             {{- if .Values.provisioner.enabled }}
             # Shared gateway -> bundled-provisioner key. config.yaml references
@@ -199,7 +199,7 @@ spec:
             # gateway.replicas unless gateway.multiInstance is set explicitly:
             # kubectl scale and HPAs change the replica count without a Helm
             # upgrade, so set multiInstance: true before scaling that way.
-            - name: DEER_FLOW_MULTI_INSTANCE
+            - name: SINOPHARM_MULTI_INSTANCE
               value: {{ include "sinopharm.gatewayMultiInstance" . | quote }}
             {{- /* PostgreSQL DSN ——只有在邮递器配置(被捆绑
                   StatefulSet,外部 databaseUrl,或已有的密语)时才被安装。
@@ -218,7 +218,7 @@ spec:
                   驱动出行跨波 SSE 接送 PR 接通#3191. redis-py通过
                   生接接 TCP,因此 HTTP_PROXY / NO_PROXY 不适用。 */ -}}
             {{- if (include "sinopharm.redisConfigured" .) }}
-            - name: DEER_FLOW_STREAM_BRIDGE_REDIS_URL
+            - name: SINOPHARM_STREAM_BRIDGE_REDIS_URL
               valueFrom:
                 secretKeyRef:
                   name: {{ include "sinopharm.redisUrlSecret" . }}

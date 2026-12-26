@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
@@ -37,6 +38,28 @@ def _make_app() -> FastAPI:
     return app
 
 
+def test_web_role_enqueues_only_after_verification(monkeypatch):
+    queue = AsyncMock()
+    service = SimpleNamespace(webhook_inbox=queue, is_channel_enabled=lambda name: name == "github")
+    monkeypatch.setattr("app.channels.service.get_channel_service", lambda: service)
+    monkeypatch.setenv("GITHUB_WEBHOOK_SECRET", SECRET)
+    app = _make_app()
+    app.state.gateway_role = "web"
+    body = b'{"action":"opened"}'
+    headers = {"X-GitHub-Event": "issues", "X-GitHub-Delivery": DELIVERY_ID}
+    with TestClient(app) as web:
+        assert web.post("/api/webhooks/github", content=body, headers=headers).status_code == 401
+        queue.enqueue.assert_not_awaited()
+        headers["X-Hub-Signature-256"] = _signature(body)
+        response = web.post("/api/webhooks/github", content=body, headers=headers)
+        assert response.status_code == 200
+        assert response.json()["dispatch"] == {"queued": True}
+        queue.enqueue.assert_awaited_once_with(DELIVERY_ID, "issues", {"action": "opened"})
+        app.state.gateway_role = "worker"
+        assert web.post("/api/webhooks/github", content=body, headers=headers).status_code == 404
+        queue.enqueue.assert_awaited_once()
+
+
 @pytest.fixture
 def client() -> TestClient:
     return TestClient(_make_app())
@@ -51,7 +74,7 @@ def _set_secret(monkeypatch: pytest.MonkeyPatch) -> None:
     ``monkeypatch.setenv``.
     """
     monkeypatch.setenv("GITHUB_WEBHOOK_SECRET", SECRET)
-    monkeypatch.delenv("DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", raising=False)
+    monkeypatch.delenv("SINOPHARM_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", raising=False)
 
 
 @pytest.fixture(autouse=True)
@@ -362,7 +385,7 @@ def test_unset_secret_rejects_with_503_by_default(client: TestClient, monkeypatc
     a restart).
     """
     monkeypatch.delenv("GITHUB_WEBHOOK_SECRET", raising=False)
-    monkeypatch.delenv("DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", raising=False)
+    monkeypatch.delenv("SINOPHARM_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", raising=False)
     body = json.dumps({"zen": "ok"}).encode()
 
     with caplog.at_level("ERROR", logger="app.gateway.routers.github_webhooks"):
@@ -375,16 +398,16 @@ def test_unset_secret_rejects_with_503_by_default(client: TestClient, monkeypatc
     assert response.status_code == 503
     detail = response.json()["detail"]
     assert "GITHUB_WEBHOOK_SECRET" in detail
-    assert "DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS" in detail
+    assert "SINOPHARM_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS" in detail
     assert any("rejecting delivery" in rec.message for rec in caplog.records)
 
 
 def test_unset_secret_with_dev_optin_accepts_unverified(client: TestClient, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
-    """Explicit dev/loopback opt-in: ``DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS=1``
+    """Explicit dev/loopback opt-in: ``SINOPHARM_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS=1``
     causes the handler to accept unverified deliveries with a loud WARNING.
     """
     monkeypatch.delenv("GITHUB_WEBHOOK_SECRET", raising=False)
-    monkeypatch.setenv("DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", "1")
+    monkeypatch.setenv("SINOPHARM_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", "1")
     body = json.dumps({"zen": "ok"}).encode()
 
     with caplog.at_level("WARNING", logger="app.gateway.routers.github_webhooks"):
@@ -404,7 +427,7 @@ def test_empty_string_secret_rejects_without_optin(client: TestClient, monkeypat
     the explicit unverified opt-in is set.
     """
     monkeypatch.setenv("GITHUB_WEBHOOK_SECRET", "   ")
-    monkeypatch.delenv("DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", raising=False)
+    monkeypatch.delenv("SINOPHARM_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", raising=False)
     body = json.dumps({"zen": "ok"}).encode()
     response = client.post(
         "/api/webhooks/github",
@@ -421,7 +444,7 @@ def test_unverified_optin_falsy_values_reject(client: TestClient, monkeypatch: p
     else — including 0/false/empty — keeps the fail-closed posture.
     """
     monkeypatch.delenv("GITHUB_WEBHOOK_SECRET", raising=False)
-    monkeypatch.setenv("DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", value)
+    monkeypatch.setenv("SINOPHARM_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", value)
     body = json.dumps({"zen": "ok"}).encode()
     response = client.post(
         "/api/webhooks/github",
@@ -436,7 +459,7 @@ def test_unverified_optin_falsy_values_reject(client: TestClient, monkeypatch: p
 def test_unverified_optin_truthy_values_accept(client: TestClient, monkeypatch: pytest.MonkeyPatch, value: str) -> None:
     """Case-insensitive accepted truthy values for the dev opt-in."""
     monkeypatch.delenv("GITHUB_WEBHOOK_SECRET", raising=False)
-    monkeypatch.setenv("DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", value)
+    monkeypatch.setenv("SINOPHARM_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", value)
     body = json.dumps({"zen": "ok"}).encode()
     response = client.post(
         "/api/webhooks/github",
@@ -452,20 +475,20 @@ def test_is_route_enabled_requires_secret_or_optin(monkeypatch: pytest.MonkeyPat
     mounting the router. Fail-closed: neither var set => route NOT mounted.
     """
     monkeypatch.delenv("GITHUB_WEBHOOK_SECRET", raising=False)
-    monkeypatch.delenv("DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", raising=False)
+    monkeypatch.delenv("SINOPHARM_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", raising=False)
     assert github_webhooks.is_route_enabled() is False
 
     monkeypatch.setenv("GITHUB_WEBHOOK_SECRET", "anything")
     assert github_webhooks.is_route_enabled() is True
 
     monkeypatch.delenv("GITHUB_WEBHOOK_SECRET", raising=False)
-    monkeypatch.setenv("DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", "1")
+    monkeypatch.setenv("SINOPHARM_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", "1")
     assert github_webhooks.is_route_enabled() is True
 
     # 空/ 白空- 仅限密被作为未设置
     # 处理， 因此仅选择进入即可决定。
     monkeypatch.setenv("GITHUB_WEBHOOK_SECRET", "  ")
-    monkeypatch.delenv("DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", raising=False)
+    monkeypatch.delenv("SINOPHARM_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", raising=False)
     assert github_webhooks.is_route_enabled() is False
 
 

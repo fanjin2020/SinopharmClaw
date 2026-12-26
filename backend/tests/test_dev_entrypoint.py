@@ -70,14 +70,14 @@ def _run(
     """Invoke the entrypoint's public extras-resolution dry run."""
     env = os.environ.copy()
     env.pop("UV_EXTRAS", None)
-    env.pop("DEER_FLOW_CONFIG_PATH", None)
-    env.pop("DEER_FLOW_STREAM_BRIDGE_REDIS_URL", None)
+    env.pop("SINOPHARM_CONFIG_PATH", None)
+    env.pop("SINOPHARM_STREAM_BRIDGE_REDIS_URL", None)
     if uv_extras is not None:
         env["UV_EXTRAS"] = uv_extras
     if config_path is not None:
-        env["DEER_FLOW_CONFIG_PATH"] = str(config_path)
+        env["SINOPHARM_CONFIG_PATH"] = str(config_path)
     if stream_bridge_redis_url is not None:
-        env["DEER_FLOW_STREAM_BRIDGE_REDIS_URL"] = stream_bridge_redis_url
+        env["SINOPHARM_STREAM_BRIDGE_REDIS_URL"] = stream_bridge_redis_url
     python_shim_dir = _windows_python_shim_dir()
     if python_shim_dir is not None:
         env["PATH"] = f"{python_shim_dir}{os.pathsep}{env['PATH']}"
@@ -103,14 +103,14 @@ def test_entrypoint_script_exists_and_is_posix_sh():
 def test_entrypoint_excludes_runtime_state_from_uvicorn_reload():
     content = ENTRYPOINT.read_text(encoding="utf-8")
 
-    assert ': "${DEER_FLOW_HOME:=/app/backend/.deer-flow}"' in content
+    assert ': "${SINOPHARM_HOME:=/app/backend/.deer-flow}"' in content
     # 沙箱必须建立，而不仅仅是。.... #3459/ #3454.
-    assert 'mkdir -p "$DEER_FLOW_HOME" /app/backend/.deer-flow /app/backend/sandbox' in content
+    assert 'mkdir -p "$SINOPHARM_HOME" /app/backend/.deer-flow /app/backend/sandbox' in content
     assert "--reload-include='*.yaml .env'" not in content
     assert "--reload-include='*.yaml'" in content
     assert "--reload-include='.env'" in content
     assert "--reload-exclude=/app/backend/sandbox" in content
-    assert '--reload-exclude="$DEER_FLOW_HOME"' in content
+    assert '--reload-exclude="$SINOPHARM_HOME"' in content
     assert "--reload-exclude=/app/backend/.deer-flow" in content
 
 

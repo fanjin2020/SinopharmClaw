@@ -768,7 +768,7 @@ class LangfuseMemoryCallbacks(MemoryCallbacks):
             user_id=user_id,
             assistant_id="memory_agent",
             model_name=model_name,
-            environment=os.environ.get("DEER_FLOW_ENV") or os.environ.get("ENVIRONMENT"),
+            environment=os.environ.get("SINOPHARM_ENV") or os.environ.get("ENVIRONMENT"),
             deerflow_trace_id=trace_id,
         )
 

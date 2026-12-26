@@ -192,7 +192,7 @@ async def test_automatic_candidate_shadow_promotion_and_guard(hr_data, monkeypat
     rows = mocked_training(monkeypatch)
     token = operator.set(str(hr_data[0]["admin"].id))
     try:
-        sf, agents = await prepare(hr_data, monkeypatch, scheduled=True, train_gated=True, auto_evaluate=True, auto_release=True, auto_rollback=True)
+        sf, agents = await prepare(hr_data, monkeypatch, scheduled=True, train_gated=True, auto_evaluate=True, auto_release=True, auto_rollback=True, shadow_min_samples=1)
         async with sf.begin() as db:
             await db.execute(samples.insert(), [dict(row, fingerprint=row["id"]) for row in rows[:9]])
         assert not await manager.scheduled_training()
@@ -403,8 +403,8 @@ async def test_real_bge_sqlite_roundtrip_when_enabled(hr_data, monkeypatch):
         pytest.skip("仅在显式指定本地编码器时执行")
     from app.enterprise.router_v3 import ranker, routing
     from app.gateway.dispatching import learning
-    from sinopharm.persistence.intelligence_router import samples
     from scripts.benchmark import routing_lab
+    from sinopharm.persistence.intelligence_router import samples
 
     sf, _ = await prepare(hr_data, monkeypatch, train_gated=True)
     agents = routing_lab.directory()

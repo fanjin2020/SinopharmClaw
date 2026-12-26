@@ -9,11 +9,11 @@ from types import SimpleNamespace
 
 import pytest
 
+from scripts.benchmark.sandbox import bench_prewarm as bench
 from sinopharm.config.app_config import AppConfig
 from sinopharm.config.paths import Paths
 from sinopharm.config.sandbox_config import SandboxConfig
 from sinopharm.sandbox.sandbox_provider import SandboxProvider, reset_sandbox_provider, set_sandbox_provider
-from scripts.benchmark.sandbox import bench_prewarm as bench
 
 
 class EventProvider(SandboxProvider):
@@ -78,7 +78,7 @@ class FakeSandbox:
 @pytest.fixture
 def setup(monkeypatch, tmp_path):
     config = AppConfig(sandbox=SandboxConfig(use="sinopharm.community.aio_sandbox:AioSandboxProvider"))
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     monkeypatch.setattr("sinopharm.config.paths._paths", Paths(str(tmp_path)))
     monkeypatch.setattr("sinopharm.config.get_app_config", lambda: config)
     monkeypatch.setattr("sinopharm.config.app_config.get_app_config", lambda: config)

@@ -231,7 +231,7 @@ accepts `scope=user` or `scope=all` (deployment plus the caller's connections).
 The default API scope remains deployment for existing integrations.
 
 Personal files use the existing atomic file writer and cross-process lock. Keep
-`DEER_FLOW_HOME` on persistent storage; multiple Gateway workers must share it.
+`SINOPHARM_HOME` on persistent storage; multiple Gateway workers must share it.
 Personal values are literal and cannot read deployment environment variables.
 A missing personal connection never falls back to a same-named shared one.
 Personal tools are discovered per run, outside the process-wide platform cache.

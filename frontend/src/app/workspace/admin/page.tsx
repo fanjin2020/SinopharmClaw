@@ -59,7 +59,9 @@ export default function AdminPage() {
         signal,
       );
       if (job.status === "completed" || job.status === "failed") {
-        void queryClient.invalidateQueries({ queryKey: ["admin-home-ops-health", user?.id] });
+        void queryClient.invalidateQueries({
+          queryKey: ["admin-home-ops-health", user?.id],
+        });
       }
       return job;
     },
@@ -78,15 +80,21 @@ export default function AdminPage() {
   const totalSources = apps.reduce((n, a) => n + a.sources.length, 0);
   const dispatch = dispatchQuery.data;
   const ops = opsQuery.data;
-  const pendingSamples = dispatch?.samples.filter((s) => !s.approved).length ?? 0;
-  const totalSkills = dispatch?.agents.reduce((n, a) => n + Object.keys(a.skills).length, 0) ?? 0;
+  const pendingSamples =
+    dispatch?.samples.filter((s) => !s.approved).length ?? 0;
+  const totalSkills =
+    dispatch?.agents.reduce((n, a) => n + Object.keys(a.skills).length, 0) ?? 0;
   const driftAlerts = ops?.drift_alerts ?? [];
   const job = active ? (jobQuery.data ?? latest) : latest;
   const counts = job?.result;
 
   const scanText = (() => {
     if (opsQuery.isLoading) return "正在读取巡检状态";
-    if (opsQuery.isError || ops?.async_jobs_status === "unavailable" || (active && jobQuery.isError)) {
+    if (
+      opsQuery.isError ||
+      ops?.async_jobs_status === "unavailable" ||
+      (active && jobQuery.isError)
+    ) {
       return "巡检状态暂不可用";
     }
     if (!job) return "暂无全库巡检记录";
@@ -94,10 +102,13 @@ export default function AdminPage() {
     if (job.status === "running") return "正在巡检";
     if (job.status === "failed") return "巡检失败";
     if (!counts?.scanned) return "没有已检来源";
-    if (counts.errors) return `${counts.errors} 个来源检查异常，${counts.drifted ?? 0} 个漂移`;
+    if (counts.errors)
+      return `${counts.errors} 个来源检查异常，${counts.drifted ?? 0} 个漂移`;
     if (counts.drifted) return `${counts.drifted} 个来源存在漂移`;
     if (driftAlerts.length) return "仍有历史漂移告警待核对";
-    return counts.clean === counts.scanned ? "全部已检外库结构一致" : "结果不完整";
+    return counts.clean === counts.scanned
+      ? "全部已检外库结构一致"
+      : "结果不完整";
   })();
 
   const todos: { label: string; href: string; action: string }[] = [];
@@ -111,7 +122,10 @@ export default function AdminPage() {
   for (const alert of driftAlerts) {
     todos.push({
       label: `数据源「${alert.source_name}」检测到结构漂移（缺表 ${alert.missing_tables_count} / 缺列 ${alert.missing_columns_count}，影响 ${alert.impacted_metrics_count} 个指标、${alert.impacted_skills_count} 个技能）。`,
-      href: applicationLink("knowledge", { app: alert.app_id, source: alert.source_id }),
+      href: applicationLink("knowledge", {
+        app: alert.app_id,
+        source: alert.source_id,
+      }),
       action: "去治理修复",
     });
   }
@@ -149,7 +163,9 @@ export default function AdminPage() {
         <div className="bg-muted/40 rounded-xl border p-4">
           <p className="text-muted-foreground text-xs">可用智能体 / 绑定技能</p>
           <strong className="mt-1 block text-lg tabular-nums">
-            {dispatchQuery.isLoading ? "…" : `${dispatch?.agents.length ?? 0} / ${totalSkills}`}
+            {dispatchQuery.isLoading
+              ? "…"
+              : `${dispatch?.agents.length ?? 0} / ${totalSkills}`}
           </strong>
         </div>
         <div className="bg-muted/40 rounded-xl border p-4">
@@ -161,7 +177,11 @@ export default function AdminPage() {
         <div className="bg-muted/40 rounded-xl border p-4">
           <p className="text-muted-foreground text-xs">自动调度状态</p>
           <strong className="mt-1 block text-lg">
-            {dispatchQuery.isLoading ? "…" : dispatch?.settings.enabled ? "已开启" : "已关闭"}
+            {dispatchQuery.isLoading
+              ? "…"
+              : dispatch?.settings.enabled
+                ? "已开启"
+                : "已关闭"}
           </strong>
         </div>
       </div>
@@ -194,7 +214,10 @@ export default function AdminPage() {
                 className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-xs"
               >
                 <span>{item.label}</span>
-                <Link href={item.href} className="text-primary shrink-0 underline underline-offset-4">
+                <Link
+                  href={item.href}
+                  className="text-primary shrink-0 underline underline-offset-4"
+                >
                   {item.action} →
                 </Link>
               </li>
@@ -214,7 +237,9 @@ export default function AdminPage() {
               >
                 <span>
                   <span className="block text-sm font-medium">{label}</span>
-                  <span className="text-muted-foreground mt-1 block text-sm">{detail}</span>
+                  <span className="text-muted-foreground mt-1 block text-sm">
+                    {detail}
+                  </span>
                 </span>
                 <ArrowRight size={16} aria-hidden />
               </Link>

@@ -1,5 +1,5 @@
 import { throwGatewayApiError } from "@/core/api/errors";
-import { fetch } from "@/core/api/fetcher";
+import { gatewayFetch } from "@/core/api/gateway-request";
 import { getBackendBaseURL } from "@/core/config";
 
 export interface BrowserNavigateResult {
@@ -12,13 +12,14 @@ export async function navigateBrowser(
   threadId: string,
   url: string,
 ): Promise<BrowserNavigateResult> {
-  const response = await fetch(
-    `${getBackendBaseURL()}/api/threads/${encodeURIComponent(threadId)}/browser/navigate`,
+  const response = await gatewayFetch(
+    "/api/threads/{thread_id}/browser/navigate",
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url }),
     },
+    { thread_id: threadId },
   );
   if (!response.ok) {
     await throwGatewayApiError(

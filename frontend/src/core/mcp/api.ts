@@ -1,5 +1,5 @@
-import { fetch } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayFetchRelative } from "@/core/api/gateway-relative";
+import { gatewayFetch } from "@/core/api/gateway-request";
 
 import type { MCPConfig, MCPServerConfig } from "./types";
 
@@ -30,7 +30,7 @@ async function readErrorDetail(
 }
 
 export async function loadMCPConfig(scope: MCPScope = "deployment") {
-  const response = await fetch(`${getBackendBaseURL()}${configPath(scope)}`);
+  const response = await gatewayFetchRelative(configPath(scope));
   if (!response.ok) {
     throw new MCPConfigRequestError(
       response.status,
@@ -41,7 +41,7 @@ export async function loadMCPConfig(scope: MCPScope = "deployment") {
 }
 
 export async function updateMCPConfig(config: MCPConfig) {
-  const response = await fetch(`${getBackendBaseURL()}/api/mcp/config`, {
+  const response = await gatewayFetch("/api/mcp/config", {
     method: "PUT",
     headers: {
       "Content-Type": "application/json",
@@ -70,7 +70,7 @@ async function mutateMCPServerConfig(
     };
     request.body = JSON.stringify(body);
   }
-  const response = await fetch(`${getBackendBaseURL()}${path}`, request);
+  const response = await gatewayFetchRelative(path, request);
   if (!response.ok) {
     throw new MCPConfigRequestError(
       response.status,
@@ -122,7 +122,7 @@ export async function updateMCPServerState(
   enabled: boolean,
   scope: MCPScope = "deployment",
 ) {
-  const response = await fetch(`${getBackendBaseURL()}${configPath(scope)}`, {
+  const response = await gatewayFetchRelative(configPath(scope), {
     method: "PATCH",
     headers: {
       "Content-Type": "application/json",

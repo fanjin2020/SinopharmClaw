@@ -4,12 +4,12 @@ from collections import Counter
 import pytest
 import sqlalchemy as sa
 from alembic import command
+from deerflow.persistence import bootstrap
+from deerflow.persistence.ops_jobs import jobs
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.gateway.applications import ops_jobs, structure_remap
 from app.gateway.routers import admin_ops
-from deerflow.persistence import bootstrap
-from deerflow.persistence.ops_jobs import jobs
 
 
 @pytest.mark.asyncio
@@ -40,7 +40,7 @@ async def test_ops_jobs_migration_round_trip(tmp_path, monkeypatch):
         async with engine.connect() as conn:
             assert await conn.scalar(sa.select(jobs.c.job_id)) == job["job_id"]
         await asyncio.to_thread(bootstrap._upgrade, cfg, "head")
-        await check("0080_ops_delivery", True)
+        await check("0082_review_delivery", True)
         assert await ops_jobs.recent(job["job_id"]) == [job]
     finally:
         await engine.dispose()
@@ -174,8 +174,9 @@ async def test_paged_scan_reuses_references_and_limits_per_host(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_paged_scan_executes_keyset_and_filters_on_sqlite(tmp_path, monkeypatch):
-    from app.gateway.applications.contracts import EXTERNAL_DATABASES
     from deerflow.persistence.applications import app_sources, applications
+
+    from app.gateway.applications.contracts import EXTERNAL_DATABASES
 
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'sources.db'}")
     try:

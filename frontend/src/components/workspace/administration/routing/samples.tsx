@@ -80,23 +80,24 @@ export function SampleManager({
       if (await save("samples/import", { rows }, "POST")) set(empty);
       return;
     }
+    const payload = {
+      question: lines[0],
+      agent_id,
+      skill,
+      validation,
+      revision,
+      ...intent,
+    };
     if (
-      await save(
-        id
-          ? "samples/" + id
-          : draft.event_id
-            ? "corrections/" + encodeURIComponent(draft.event_id)
-            : "samples",
-        {
-          question: lines[0],
-          agent_id,
-          skill,
-          validation,
-          revision,
-          ...intent,
-        },
-        id ? "PUT" : "POST",
-      )
+      id
+        ? await save(`samples/${id}`, payload, "PUT")
+        : await save(
+            draft.event_id
+              ? `corrections/${encodeURIComponent(draft.event_id)}`
+              : "samples",
+            payload,
+            "POST",
+          )
     )
       set(empty);
   }
@@ -315,7 +316,7 @@ export function SampleManager({
                   size="sm"
                   disabled={busy}
                   onClick={() =>
-                    void save("samples/" + s.id + "/approve", {
+                    void save(`samples/${s.id}/approve`, {
                       revision: s.revision,
                     })
                   }
@@ -341,7 +342,7 @@ export function SampleManager({
                       "确认删除样本？已发布的模型要重新训练并切换版本后才会变化。",
                     )
                   )
-                    void save("samples/" + s.id + "/remove", {
+                    void save(`samples/${s.id}/remove`, {
                       revision: s.revision,
                     });
                 }}

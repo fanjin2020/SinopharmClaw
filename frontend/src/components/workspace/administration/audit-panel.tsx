@@ -73,8 +73,7 @@ export function AuditPanel({ viewer }: { viewer: string }) {
     gcTime: 0,
     queryFn: ({ signal }) =>
       directoryApi<Event[]>(
-        "audit?" +
-          new URLSearchParams({ q, offset: String(offset) }).toString(),
+        `audit?${new URLSearchParams({ q, offset: String(offset) }).toString()}`,
         "GET",
         undefined,
         signal,

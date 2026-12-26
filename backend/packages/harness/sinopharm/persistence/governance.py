@@ -101,7 +101,22 @@ calls = sa.Table(
     sa.Column("cache_tokens", sa.BigInteger, nullable=False),
 )
 
-TABLES = (audit_events, versions, policies, results, fields, prices, statements, calls)
+# 核账与访问权限独立。费用分摊不回写历史运行和账号的组织授权。
+billing_reviews = sa.Table(
+    "sc_billing_reviews",
+    Base.metadata,
+    sa.Column("month", sa.String(7), primary_key=True),
+    sa.Column("kind", sa.String(16), primary_key=True),
+    sa.Column("subject", sa.String(64), primary_key=True),
+    sa.Column("company_id", sa.String(36)),
+    sa.Column("company_name", sa.String(1000)),
+    sa.Column("reference", sa.String(80), nullable=False),
+    sa.Column("actor", sa.String(64), nullable=False),
+    sa.Column("revision", sa.Integer, nullable=False),
+    sa.Column("reviewed_at", sa.DateTime(timezone=True), nullable=False),
+)
+
+TABLES = (audit_events, versions, policies, results, fields, prices, statements, calls, billing_reviews)
 
 
 async def store_calls(rows):

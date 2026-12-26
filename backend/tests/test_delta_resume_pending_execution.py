@@ -38,7 +38,7 @@ def anyio_backend():
 
 @pytest.fixture(autouse=True)
 def offline_config(monkeypatch, tmp_path):
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     set_app_config(AppConfig.model_validate({"sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"}}))
     yield
     reset_app_config()

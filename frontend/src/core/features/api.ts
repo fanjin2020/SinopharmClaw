@@ -1,5 +1,4 @@
-import { fetch } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayFetch } from "@/core/api/gateway-request";
 
 export interface FeaturesResponse {
   agents_api: { enabled: boolean };
@@ -81,7 +80,7 @@ export interface SubagentBatchesCapability {
 }
 
 export async function fetchFeatures(): Promise<FeaturesResponse> {
-  const res = await fetch(`${getBackendBaseURL()}/api/features`);
+  const res = await gatewayFetch("/api/features", undefined);
   if (!res.ok) {
     throw new Error(`Failed to load features: ${res.statusText}`);
   }

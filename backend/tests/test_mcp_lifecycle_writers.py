@@ -46,7 +46,7 @@ def test_state_disable_and_reenable_advance_the_generation(
     """Raw in-place mutation must not hide the enabled -> disabled transition."""
     cfg = tmp_path / "extensions_config.json"
     _write(cfg, {"A": _stdio("npx")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
     baseline = _legacy(cfg, "A")
 
     mcp_router._apply_mcp_server_state_update(McpServerStateUpdateRequest(server_name="A", enabled=False))
@@ -66,7 +66,7 @@ def test_delete_then_identical_readd_advance_the_generation(
     """Delete tombstones the token and an identical re-add must rotate it again."""
     cfg = tmp_path / "extensions_config.json"
     _write(cfg, {"A": _stdio("npx")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
 
     mcp_router._apply_mcp_server_delete("A")
     tombstone = _ledger(cfg).servers["A"]
@@ -107,7 +107,7 @@ def test_bulk_update_rotates_only_the_changed_server_token(
         ),
         encoding="utf-8",
     )
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
     monkeypatch.setenv("PE_VAR", "secret-value")
     baseline_a = _legacy(cfg, "A")
 
@@ -186,7 +186,7 @@ def test_skills_writer_preserves_the_lifecycle_ledger(
         ),
         encoding="utf-8",
     )
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
     monkeypatch.setattr("app.gateway.routers.skills.reload_extensions_config", lambda *a, **k: None)
 
     skills_router._write_extensions_skill_state(MagicMock(_app_config=None), "demo", False, rebuild_public_projection=False)
@@ -208,7 +208,7 @@ def test_removed_servers_drop_their_stored_oauth_tokens_and_disabled_ones_keep_t
 
     cfg = tmp_path / "extensions_config.json"
     _write(cfg, {"A": _stdio("npx"), "B": _stdio("uvx")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
     store = MagicMock()
     store.forget_unconfigured.return_value = 0
     previous = set_mcp_oauth_token_store(store)

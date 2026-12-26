@@ -2,10 +2,10 @@ import asyncio
 import copy
 
 import pytest
-from sinopharm_extension_api import ExtensionData
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.checkpoint.base import empty_checkpoint, uuid6
 from langgraph.checkpoint.memory import InMemorySaver
+from sinopharm_extension_api import ExtensionData
 
 from sinopharm.extensions.registry import ExtensionRegistry
 from sinopharm.runtime.checkpoint_state import CheckpointStateAccessor, build_state_mutation_graph

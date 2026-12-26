@@ -122,7 +122,7 @@ export default function TokenUsage() {
         summary: Totals;
         items: Entry[] | UsageGroup[];
         total: number;
-      }>("token-usage?" + params.toString(), "GET", undefined, signal);
+      }>(`token-usage?${params.toString()}`, "GET", undefined, signal);
     },
     retry: false,
     refetchOnWindowFocus: "always",

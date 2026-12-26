@@ -1,6 +1,6 @@
 """有效权限、变更审计和费用结算。仅挂载在管理后台的管理员会话路由下。"""
 
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 import sqlalchemy as sa
@@ -172,6 +172,13 @@ async def set_price(body: billing.Tariff, repo: SQLiteUserRepository = Depends(g
     return {"success": True}
 
 
+@router.post("/billing/review", dependencies=system)
+async def review_charge(body: billing.Review, repo: SQLiteUserRepository = Depends(get_user_repository)):
+    async with repo.session_factory.begin() as db:
+        await repo._serialize_account_role_mutation(db)
+        return await billing.review(db, body, operator.get())
+
+
 @router.post("/billing/close", dependencies=system)
 async def settle(month: str = Query(pattern=billing.MONTH), repo: SQLiteUserRepository = Depends(get_user_repository)):
     async with repo.session_factory.begin() as db:
@@ -179,3 +186,34 @@ async def settle(month: str = Query(pattern=billing.MONTH), repo: SQLiteUserRepo
         report = await billing.close_month(db, month, operator.get())
         await audit(db, "月度关账", month, total_amount=report["total"], run_count=report["records"])
         return report
+
+
+@router.get("/channel-deliveries", dependencies=system)
+async def deliveries():
+    from app.channels.service import get_channel_service
+
+    service = get_channel_service()
+    enabled = bool(service and service.is_channel_enabled("github"))
+    result = dict(service_running=bool(service and service.get_status()["service_running"]), enabled=enabled, writable=False)
+    if not service or service.webhook_inbox is None:
+        return result
+    try:
+        await service.webhook_inbox.check_storage()
+        return dict(result, writable=True, **await service.webhook_inbox.overview())
+    except sa.exc.SQLAlchemyError:
+        return result
+
+
+@router.post("/channel-deliveries", dependencies=system)
+async def resolve_delivery(
+    delivery_id: str = Body(..., min_length=1, max_length=128), action: Literal["retry", "isolate", "clear"] = Body(...), confirmation: str = Body("", max_length=128), repo: SQLiteUserRepository = Depends(get_user_repository)
+):
+    from sinopharm.persistence.channel_webhook_inbox import ChannelWebhookInbox
+
+    if action == "clear" and confirmation != delivery_id:
+        raise HTTPException(422, "清理前请再次输入完整交付编号。")
+    async with repo.session_factory.begin() as db:
+        if not await ChannelWebhookInbox.resolve(db, delivery_id, action):
+            raise HTTPException(409, "回调不存在、正在处理或状态已变化，请刷新。")
+        await audit(db, "回调处置", delivery_id, operation=action)
+    return {"ok": True}

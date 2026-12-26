@@ -196,7 +196,7 @@ async def test_start_channel_resolves_seen_store_path_off_the_loop(tmp_path: Pat
     # 本测试的离线双人( :``test_service_wiring_injects_persistent_store_path``
     # 替换 ``get_paths`` 有个树枝
     # ``base_dir`` 是一个平坦的字符串，所以它完全看不到音节。这里是真实的
-    # ``Paths`` 对象保持原地并被隔离通过 ``DEER_FLOW_HOME`` 换成是
+    # ``Paths`` 对象保持原地并被隔离通过 ``SINOPHARM_HOME`` 换成是
     captured: dict[str, object] = {}
 
     class StubChannel:
@@ -207,7 +207,7 @@ async def test_start_channel_resolves_seen_store_path_off_the_loop(tmp_path: Pat
         async def start(self):
             pass
 
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     monkeypatch.setattr("sinopharm.config.paths._paths", None)
     monkeypatch.setattr("sinopharm.reflection.resolve_class", lambda _path, base_class=None: StubChannel)
 

@@ -5,7 +5,7 @@ implementation through the same fixture, so the memory and redis backends cannot
 drift apart on the semantics the provider depends on.
 
 Redis coverage is opt-in and self-skipping, mirroring the stream-bridge
-integration tier: point at a server with ``DEER_FLOW_TEST_REDIS_URL`` (defaults
+integration tier: point at a server with ``SINOPHARM_TEST_REDIS_URL`` (defaults
 to redis://localhost:6379/15 — DB 15 to avoid clobbering real data). There is no
 fake-redis tier on purpose — the redis backend's exclusion lives in Lua scripts
 that a hand-rolled fake would not execute, so a fake would pin the mock rather
@@ -35,7 +35,7 @@ from sinopharm.community.aio_sandbox.ownership import (
 from sinopharm.config.sandbox_config import SandboxOwnershipConfig
 from sinopharm.config.stream_bridge_config import StreamBridgeConfig
 
-REDIS_TEST_URL = os.environ.get("DEER_FLOW_TEST_REDIS_URL", "redis://localhost:6379/15")
+REDIS_TEST_URL = os.environ.get("SINOPHARM_TEST_REDIS_URL", "redis://localhost:6379/15")
 
 
 def _redis_available() -> bool:
@@ -462,7 +462,7 @@ def test_stream_bridge_redis_env_implies_redis_ownership(monkeypatch):
     Defaulting it to memory ownership would leave #4206 open on exactly the
     deployments that hit it.
     """
-    monkeypatch.setenv("DEER_FLOW_STREAM_BRIDGE_REDIS_URL", "redis://somewhere:6379/0")
+    monkeypatch.setenv("SINOPHARM_STREAM_BRIDGE_REDIS_URL", "redis://somewhere:6379/0")
     resolved = resolve_ownership_config(None)
     assert resolved.type == "redis"
     assert resolved.redis_url == "redis://somewhere:6379/0"
@@ -476,8 +476,8 @@ def test_stream_bridge_redis_in_config_yaml_implies_redis_ownership(monkeypatch)
     configures the bridge in config.yaml — i.e. exactly the multi-instance
     deployments this inference exists for.
     """
-    monkeypatch.delenv("DEER_FLOW_STREAM_BRIDGE_REDIS_URL", raising=False)
-    monkeypatch.delenv("DEER_FLOW_SANDBOX_OWNERSHIP_REDIS_URL", raising=False)
+    monkeypatch.delenv("SINOPHARM_STREAM_BRIDGE_REDIS_URL", raising=False)
+    monkeypatch.delenv("SINOPHARM_SANDBOX_OWNERSHIP_REDIS_URL", raising=False)
 
     resolved = resolve_ownership_config(None, stream_bridge=StreamBridgeConfig(type="redis", redis_url="redis://in-yaml:6379/0"))
 
@@ -487,8 +487,8 @@ def test_stream_bridge_redis_in_config_yaml_implies_redis_ownership(monkeypatch)
 
 def test_memory_stream_bridge_does_not_imply_redis_ownership(monkeypatch):
     """The other direction: a single-process bridge must not force redis."""
-    monkeypatch.delenv("DEER_FLOW_STREAM_BRIDGE_REDIS_URL", raising=False)
-    monkeypatch.delenv("DEER_FLOW_SANDBOX_OWNERSHIP_REDIS_URL", raising=False)
+    monkeypatch.delenv("SINOPHARM_STREAM_BRIDGE_REDIS_URL", raising=False)
+    monkeypatch.delenv("SINOPHARM_SANDBOX_OWNERSHIP_REDIS_URL", raising=False)
 
     resolved = resolve_ownership_config(None, stream_bridge=StreamBridgeConfig(type="memory"))
 
@@ -496,14 +496,14 @@ def test_memory_stream_bridge_does_not_imply_redis_ownership(monkeypatch):
 
 
 def test_explicit_config_wins_over_env(monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_STREAM_BRIDGE_REDIS_URL", "redis://somewhere:6379/0")
+    monkeypatch.setenv("SINOPHARM_STREAM_BRIDGE_REDIS_URL", "redis://somewhere:6379/0")
     resolved = resolve_ownership_config(SandboxOwnershipConfig(type="memory"))
     assert resolved.type == "memory"
 
 
 def test_no_env_defaults_to_memory(monkeypatch):
-    monkeypatch.delenv("DEER_FLOW_STREAM_BRIDGE_REDIS_URL", raising=False)
-    monkeypatch.delenv("DEER_FLOW_SANDBOX_OWNERSHIP_REDIS_URL", raising=False)
+    monkeypatch.delenv("SINOPHARM_STREAM_BRIDGE_REDIS_URL", raising=False)
+    monkeypatch.delenv("SINOPHARM_SANDBOX_OWNERSHIP_REDIS_URL", raising=False)
     assert resolve_ownership_config(None).type == "memory"
 
 

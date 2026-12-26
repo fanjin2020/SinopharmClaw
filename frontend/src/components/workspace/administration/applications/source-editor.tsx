@@ -152,12 +152,7 @@ export function SourceEditor({
       ) {
         const overview = source.published
           ? await directoryApi<Impact>(
-              "applications/" +
-                app.id +
-                "/sources/" +
-                source.id +
-                "/impact?revision=" +
-                source.revision,
+              `applications/${app.id}/sources/${source.id}/impact?revision=${source.revision}`,
             )
           : undefined;
         if (
@@ -170,8 +165,15 @@ export function SourceEditor({
         stamp = overview?.stamp;
       }
       const saved = await directoryApi<{ id: string }>(
-        "applications/" + app.id + "/sources" + (source ? "/" + source.id : ""),
-        source ? "PUT" : "POST",
+        ...(source
+          ? ([
+              `applications/${encodeURIComponent(app.id)}/sources/${encodeURIComponent(source.id)}`,
+              "PUT",
+            ] as const)
+          : ([
+              `applications/${encodeURIComponent(app.id)}/sources`,
+              "POST",
+            ] as const)),
         stamp ? { ...record, impact_stamp: stamp } : record,
       );
       let note = "已保存数据源";
@@ -189,7 +191,7 @@ export function SourceEditor({
       if (kind === "database" && record.enabled && saved?.id && mayVerify) {
         try {
           const checked = await directoryApi<{ message: string }>(
-            "applications/" + app.id + "/sources/" + saved.id + "/verify",
+            `applications/${encodeURIComponent(app.id)}/sources/${encodeURIComponent(saved.id)}/verify`,
             "POST",
           );
           note = "连接已保存。" + checked.message;

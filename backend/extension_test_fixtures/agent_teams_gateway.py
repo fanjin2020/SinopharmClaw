@@ -12,10 +12,6 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
 import uvicorn
-from sinopharm_extension_api import AgentRun, AgentRunError
-from sinopharm_extension_api.agent_runs import AGENT_RUNS_RESOLVER_KEY
-from sinopharm_extension_api.auth import EXTENSION_PRINCIPAL_RESOLVER_KEY, ExtensionPrincipal
-from sinopharm_extension_api.plugins import ToolContext
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse
 from langchain.agents import create_agent
@@ -23,6 +19,10 @@ from langchain_core.language_models.fake_chat_models import FakeMessagesListChat
 from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langgraph.checkpoint.memory import InMemorySaver
+from sinopharm_extension_api import AgentRun, AgentRunError
+from sinopharm_extension_api.agent_runs import AGENT_RUNS_RESOLVER_KEY
+from sinopharm_extension_api.auth import EXTENSION_PRINCIPAL_RESOLVER_KEY, ExtensionPrincipal
+from sinopharm_extension_api.plugins import ToolContext
 
 from app.gateway.routers.plugins import router
 from sinopharm.agents.middlewares.clarification_middleware import ClarificationMiddleware

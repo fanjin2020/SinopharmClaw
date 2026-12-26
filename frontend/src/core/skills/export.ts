@@ -1,5 +1,4 @@
-import { fetch } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayFetch } from "@/core/api/gateway-request";
 
 export interface SkillExportNotice {
   code: string;
@@ -38,12 +37,18 @@ export class SkillExportRequestError extends Error {
   }
 }
 async function exportRequest(
-  path: string,
+  path:
+    | "/api/skills/custom/{skill_name}/export"
+    | "/api/skills/custom/{skill_name}/export-manifest",
+  name: string,
   signal: AbortSignal,
+  query?: URLSearchParams,
 ): Promise<Response> {
-  const response = await fetch(
-    `${getBackendBaseURL()}/api/skills/custom/${path}`,
+  const response = await gatewayFetch(
+    path,
     { signal, cache: "no-store" },
+    { skill_name: name },
+    query,
   );
   if (!response.ok) {
     const data = (await response.json().catch(() => ({}))) as {
@@ -67,7 +72,8 @@ export async function loadSkillExportManifest(
   signal: AbortSignal,
 ): Promise<SkillExportManifest> {
   const response = await exportRequest(
-    `${encodeURIComponent(name)}/export-manifest`,
+    "/api/skills/custom/{skill_name}/export-manifest",
+    name,
     signal,
   );
   return response.json() as Promise<SkillExportManifest>;
@@ -78,8 +84,10 @@ export async function downloadSkillExport(
   signal: AbortSignal,
 ): Promise<Blob> {
   const response = await exportRequest(
-    `${encodeURIComponent(name)}/export?expected_revision=${encodeURIComponent(revision)}`,
+    "/api/skills/custom/{skill_name}/export",
+    name,
     signal,
+    new URLSearchParams({ expected_revision: revision }),
   );
   if (
     response.headers.get("content-type")?.split(";")[0] !== "application/zip"

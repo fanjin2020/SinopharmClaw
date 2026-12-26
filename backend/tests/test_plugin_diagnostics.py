@@ -20,7 +20,7 @@ SECRET = "fixture-private-key"
 
 @pytest.fixture
 def diagnostics_client(monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "")
+    monkeypatch.setenv("SINOPHARM_AUTH_DISABLED", "")
     monkeypatch.setattr("app.gateway.authz._get_route_authorization_config", lambda: AuthorizationConfig())
     monkeypatch.setattr("sinopharm.extensions._runtime_diagnostics", [])
     users = {role: SimpleNamespace(id=role, system_role=role, needs_setup=False, token_version=0) for role in ("admin", "user")}
@@ -183,8 +183,8 @@ def test_unknown_level_is_not_returned_as_free_form_text(diagnostics_client):
 
 def test_auth_disabled_mode_keeps_the_existing_synthetic_admin_policy(diagnostics_client, monkeypatch):
     client, _ = diagnostics_client
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "1")
-    monkeypatch.setenv("DEER_FLOW_ENV", "test")
+    monkeypatch.setenv("SINOPHARM_AUTH_DISABLED", "1")
+    monkeypatch.setenv("SINOPHARM_ENV", "test")
     monkeypatch.setenv("ENVIRONMENT", "test")
     response = client.get(URL)
     assert response.status_code == 200

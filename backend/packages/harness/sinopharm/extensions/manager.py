@@ -1098,7 +1098,7 @@ def _detect_extra_flags(project_root: Path, config_path: Path) -> list[str]:
     if not detector.is_file():
         return []
     environment = _controlled_uv_environment()
-    environment["DEER_FLOW_CONFIG_PATH"] = str(config_path)
+    environment["SINOPHARM_CONFIG_PATH"] = str(config_path)
     completed = subprocess.run(
         [sys.executable, str(detector)],
         cwd=project_root,

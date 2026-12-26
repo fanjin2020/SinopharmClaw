@@ -8,10 +8,10 @@ from pathlib import Path
 from typing import override
 from uuid import uuid4
 
-from sinopharm_extension_api import ContentKind, provenance_kwargs
 from langchain.agents.middleware import AgentMiddleware
 from langchain.agents.middleware.types import ModelCallResult, ModelRequest, ModelResponse
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMessage
+from sinopharm_extension_api import ContentKind, provenance_kwargs
 
 from sinopharm.agents.thread_state import ThreadState
 from sinopharm.sandbox.download import MAX_IMAGE_BYTES as _MAX_IMAGE_BYTES

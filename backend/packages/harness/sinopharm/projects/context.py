@@ -17,8 +17,8 @@ import logging
 from collections.abc import Mapping
 from typing import Any
 
-from sinopharm_extension_api import ContentKind, provenance_kwargs, read_provenance
 from langchain_core.messages import HumanMessage, SystemMessage
+from sinopharm_extension_api import ContentKind, provenance_kwargs, read_provenance
 
 from sinopharm.agents.middlewares.input_sanitization_middleware import neutralize_untrusted_tags
 from sinopharm.agents.middlewares.message_utils import is_genuine_user_message

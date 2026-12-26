@@ -9,7 +9,7 @@ per provider and overlaid on the ``channels.*`` blocks by
 - :class:`SqlChannelRuntimeConfigStore` keeps them in the
   ``channel_runtime_configs`` table of the application database (SQLite or
   PostgreSQL), so every Gateway instance reads the same rows. Each provider's
-  config is stored as ``DEER_FLOW_CREDENTIALS_KEY`` ciphertext
+  config is stored as ``SINOPHARM_CREDENTIALS_KEY`` ciphertext
   (``sinopharm.config.credentials_key``); a disconnect is a plaintext tombstone
   with no secret. Every save bumps the provider's ``version``, which the leader
   lease supervisor in ``ChannelService`` polls to apply a save made on a peer.
@@ -86,7 +86,7 @@ def _runtime_config_file_lock(path: Path) -> Iterator[None]:
     """Exclude read-modify-write cycles of this file in other Gateway processes.
 
     The lock is an advisory sidecar next to the store file, so it covers every
-    worker and embedded client that resolves the same ``DEER_FLOW_HOME``. The
+    worker and embedded client that resolves the same ``SINOPHARM_HOME``. The
     path is normalized first, as in ``extensions_config_file_lock``, so a
     symlinked spelling of the file shares the lock of the file it points to.
     """
@@ -353,7 +353,7 @@ class SqlChannelRuntimeConfigStore:
 
     def _encrypt(self, config: dict[str, Any]) -> str:
         if self._cipher is None:
-            raise ChannelRuntimeConfigEncryptionUnavailable("channel credentials cannot be stored: the DEER_FLOW_CREDENTIALS_KEY credentials key is unavailable")
+            raise ChannelRuntimeConfigEncryptionUnavailable("channel credentials cannot be stored: the SINOPHARM_CREDENTIALS_KEY credentials key is unavailable")
         return self._cipher.encrypt_text(json.dumps(config, ensure_ascii=False))
 
     def _decode(self, row: StoredChannelRuntimeConfig) -> dict[str, Any] | None:
@@ -362,7 +362,7 @@ class SqlChannelRuntimeConfigStore:
         if row.config_ciphertext is None:
             return None
         if self._cipher is None:
-            self._report(row, "Channel runtime config for %s is stored encrypted but no DEER_FLOW_CREDENTIALS_KEY credentials key is available; treating the provider as not configured")
+            self._report(row, "Channel runtime config for %s is stored encrypted but no SINOPHARM_CREDENTIALS_KEY credentials key is available; treating the provider as not configured")
             return None
         from sinopharm.config.credentials_key import CredentialsDecryptError
 
@@ -370,7 +370,7 @@ class SqlChannelRuntimeConfigStore:
             value = json.loads(self._cipher.decrypt_text(row.config_ciphertext))
         except (CredentialsDecryptError, json.JSONDecodeError):
             self._report(
-                row, "Channel runtime config for %s cannot be decrypted with the configured DEER_FLOW_CREDENTIALS_KEY; treating the provider as not configured until the key that wrote it is restored or its credentials are saved again"
+                row, "Channel runtime config for %s cannot be decrypted with the configured SINOPHARM_CREDENTIALS_KEY; treating the provider as not configured until the key that wrote it is restored or its credentials are saved again"
             )
             return None
         return dict(value) if isinstance(value, dict) else None

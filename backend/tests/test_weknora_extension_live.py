@@ -10,7 +10,7 @@ import pytest
 @pytest.mark.live
 @pytest.mark.asyncio
 async def test_weknora_live_selected_document_evidence(monkeypatch):
-    if os.getenv("DEER_FLOW_RUN_LIVE_TESTS") != "1":
+    if os.getenv("SINOPHARM_RUN_LIVE_TESTS") != "1":
         pytest.skip("live knowledge checks are opt-in")
     names = ["WEKNORA_BASE_URL", "WEKNORA_TENANT_ID", "WEKNORA_KNOWLEDGE_BASE_ID", "WEKNORA_DOCUMENT_ID", "WEKNORA_EVIDENCE_QUERY", "WEKNORA_API_KEY"]
     if any(not os.getenv(name) for name in names):

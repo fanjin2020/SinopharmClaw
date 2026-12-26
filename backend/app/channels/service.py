@@ -20,6 +20,7 @@ from app.channels.reply_locale import ReplyLocaleResolver, supported_locale
 from app.channels.runtime_config_store import RuntimeConfigStore, SqlChannelRuntimeConfigStore, merge_runtime_channel_configs, overlay_runtime_channel_configs, resolve_runtime_config_store, runtime_channel_disconnected
 from app.channels.store import ChannelStore, SqlChannelStore, resolve_channel_store
 from sinopharm.config.channel_leader_lease_config import CHANNEL_LEADER_LEASE_FIELD, CHANNEL_LEADER_LEASE_KEY, ChannelLeaderLeaseConfig, channel_leader_lease_config
+from sinopharm.persistence.channel_webhook_inbox import ChannelWebhookInbox
 from sinopharm.utils.file_io import await_drained
 
 logger = logging.getLogger(__name__)
@@ -65,8 +66,8 @@ _UNARBITRATED_PROVIDERS = frozenset({"github"})
 # 试退站的上限(坏凭据，平台出站).
 _LEASE_START_BACKOFF_MAX_SECONDS = 300.0
 
-_CHANNELS_LANGGRAPH_URL_ENV = "DEER_FLOW_CHANNELS_LANGGRAPH_URL"
-_CHANNELS_GATEWAY_URL_ENV = "DEER_FLOW_CHANNELS_GATEWAY_URL"
+_CHANNELS_LANGGRAPH_URL_ENV = "SINOPHARM_CHANNELS_LANGGRAPH_URL"
+_CHANNELS_GATEWAY_URL_ENV = "SINOPHARM_CHANNELS_GATEWAY_URL"
 
 
 def _channel_has_credentials(name: str, channel_config: dict[str, Any]) -> bool:
@@ -219,7 +220,12 @@ class ChannelService:
         leadership: ChannelLeadership | None = None,
         runtime_config_store: RuntimeConfigStore | None = None,
         credentials_cipher: Any | None = None,
+        run_transports: bool = True,
+        webhook_inbox: ChannelWebhookInbox | None = None,
     ) -> None:
+        self._run_transports = run_transports
+        self.webhook_inbox = webhook_inbox
+        self._webhook_task: asyncio.Task | None = None
         config = dict(channels_config or {})
         # ``channels.leader_lease`` 是一个设置块，
         # 而不是提供方:在下方和 ensure_ready_channels
@@ -299,6 +305,7 @@ class ChannelService:
         credentials_cipher: Any | None = None,
         multi_process: bool = False,
         lease_owner_id: str | None = None,
+        run_transports: bool = True,
     ) -> ChannelService:
         """Create a ChannelService from the application config.
 
@@ -306,7 +313,7 @@ class ChannelService:
         ``ChannelManager`` (see its docstring); it is optional so direct
         callers (including most tests) that don't need follow-up-buffer
         auto-draining can omit it. ``credentials_cipher`` is the Gateway's
-        ``DEER_FLOW_CREDENTIALS_KEY`` cipher for per-connection credentials;
+        ``SINOPHARM_CREDENTIALS_KEY`` cipher for per-connection credentials;
         without it stored credentials stay unavailable. ``multi_process`` is
         the Gateway's multi-process signal, which ``channels.leader_lease:
         auto`` follows; ``lease_owner_id`` names this instance in the lease
@@ -327,7 +334,12 @@ class ChannelService:
         require_bound_identity = bool(connections_enabled and getattr(connection_config, "require_bound_identity", True))
         lease_config = channel_leader_lease_config(channels_config)
         leadership = _make_leadership(lease_config, owner_id=lease_owner_id) if lease_config.resolve(multi_process=multi_process) else None
+        from sinopharm.persistence.engine import get_session_factory
+
+        session_factory = get_session_factory()
         return cls(
+            run_transports=run_transports,
+            webhook_inbox=ChannelWebhookInbox(session_factory) if session_factory is not None else None,
             channels_config=channels_config,
             connection_repo=_make_connection_repo(connection_config, credentials_cipher=credentials_cipher),
             require_bound_identity=require_bound_identity,
@@ -349,6 +361,10 @@ class ChannelService:
         async with self._manager_start_lock:
             if generation != self._shutdown_generation or self._running:
                 return
+            if not self._run_transports:
+                # Web 只负责回调入队和读取通道配置。
+                self._running = True
+                return
             if isinstance(self.store, SqlChannelStore):
                 # 一次性将一个预置数据库
                 # ``channels/store.json`` 移动到共享表格幂
@@ -368,6 +384,10 @@ class ChannelService:
             self._running = True
 
         ready_status = await self.ensure_ready_channels(attempts=2)
+        if self.webhook_inbox is not None and self.is_channel_enabled("github") and self._running and generation == self._shutdown_generation:
+            from app.gateway.github.inbox_worker import consume_webhooks
+
+            self._webhook_task = asyncio.create_task(consume_webhooks(self, self.webhook_inbox), name="github-webhook-inbox")
         ready_count = sum(1 for ready in ready_status.values() if ready)
         if self._leadership is None:
             logger.info("ChannelService started with %d/%d ready channels", ready_count, len(ready_status))
@@ -424,6 +444,11 @@ class ChannelService:
         if not self._running:
             logger.warning("ChannelService is not running; cannot ensure channel readiness")
             return False
+
+        if not self._run_transports:
+            # 浏览器连接流程读取持有者状态，连接的恢复由 Worker 处理。
+            await self.refresh_peer_status()
+            return bool(self._arbitrated(name) and self._leadership.peer_transport_running(name))
 
         epoch = self._config_epochs.get(name, 0)
         async with self._channel_lock(name):
@@ -490,8 +515,13 @@ class ChannelService:
         # 主管自行开始和停止运输。在关闭前
         # 必须先离开，然后才能立即停止运输。
         await self._stop_supervisor()
+        if self._webhook_task is not None:
+            self._webhook_task.cancel()
+            await asyncio.gather(self._webhook_task, return_exceptions=True)
+            self._webhook_task = None
         # 拒绝新工作提供方，现有工作进程在 manager.stop 期间持续排水，而且渠道运输仍然活到排水完成，这样已经发售的“努力解决”仍然能得到最后更新。
-        await self.manager.stop()
+        if self._run_transports:
+            await self.manager.stop()
         stop_errors: list[Exception] = []
         for name, channel in list(self._channels.items()):
             try:
@@ -586,6 +616,9 @@ class ChannelService:
         Under the leader lease a restart on an instance that does not hold the
         provider's lease returns False; :meth:`leader_of` names the holder.
         """
+        if not self._run_transports:
+            await self.refresh_peer_status()
+            return False
         async with self._channel_lock(name):
             return await self._restart_channel_locked(name, reload_config=reload_config)
 
@@ -652,7 +685,7 @@ class ChannelService:
             self._bump_config_epoch(name)
             try:
                 self._config[name] = dict(config)
-                if not self._running:
+                if not self._running or not self._run_transports:
                     return True
                 # 调用方刚刚提供了权威配置 e.g. 凭据输入浏览器中，从未写入 config.yaml —— 一个文件在这里重载会用被打碎的盘上条目来拼接。
                 return await self._restart_channel_locked(name, reload_config=False, accept_peer_leader=True)
@@ -727,7 +760,7 @@ class ChannelService:
 
     async def _start_channel(self, name: str, config: dict[str, Any]) -> bool:
         """Instantiate and start a single channel."""
-        if self._stopping or not self._running:
+        if self._stopping or not self._running or not self._run_transports:
             logger.warning("Refusing to start %s while ChannelService is stopped or stopping", name)
             return False
 
@@ -835,6 +868,8 @@ class ChannelService:
 
     async def _claim_transport(self, name: str) -> bool:
         """True when this instance may start ``name``'s transport, taking its lease if it is free."""
+        if not self._run_transports:
+            return False
         if not self._arbitrated(name):
             return True
         return await self._leadership.acquire(name)
@@ -1086,6 +1121,18 @@ class ChannelService:
         self._lease_start_backoff[name] = (failures, self._leadership.now() + delay)
         logger.warning("The %s transport did not start on its leader; retrying in %.0fs (attempt %d)", name, delay, failures)
 
+    async def refresh_peer_status(self) -> None:
+        if not self._run_transports and self._leadership is not None:
+            try:
+                await self._leadership.observe_all()
+            except Exception:
+                logger.warning("读取 Worker 通道状态失败", exc_info=True)
+
+    @property
+    def runs_transports(self) -> bool:
+        """Web 仅接收入站回调，传输连接由 Worker 或单进程实例持有。"""
+        return self._run_transports
+
     def get_status(self) -> dict[str, Any]:
         """Return status information for all channels.
 
@@ -1168,6 +1215,7 @@ async def start_channel_service(
     credentials_cipher: Any | None = None,
     multi_process: bool = False,
     lease_owner_id: str | None = None,
+    run_transports: bool = True,
 ) -> ChannelService:
     """Create and start the global ChannelService from app config.
 
@@ -1192,6 +1240,7 @@ async def start_channel_service(
         credentials_cipher=credentials_cipher,
         multi_process=multi_process,
         lease_owner_id=lease_owner_id,
+        run_transports=run_transports,
     )
     _channel_service = service
 

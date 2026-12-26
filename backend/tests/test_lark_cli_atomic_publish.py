@@ -127,9 +127,9 @@ def test_truncating_write_would_have_destroyed_it(tmp_path):
 def test_the_install_path_uses_the_atomic_publish():
     import inspect
 
-    from sinopharm.integrations import lark_cli
+    from sinopharm.integrations import lark_cli_assets
 
-    source = inspect.getsource(lark_cli)
+    source = inspect.getsource(lark_cli_assets._extract_lark_cli_runtime_binary)
 
     assert "destination.write_bytes(" not in source
     assert "_publish_bytes_atomically(destination" in source

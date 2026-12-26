@@ -140,8 +140,8 @@ def test_env_substitution_reaches_request_admission_from_config_file(monkeypatch
     """``config.example.yaml`` promises ``$VAR`` for every field; the two strict integers must honor it end to end."""
     from sinopharm.config.app_config import AppConfig
 
-    monkeypatch.setenv("DEER_FLOW_TEST_RPM", "60")
-    monkeypatch.setenv("DEER_FLOW_TEST_QUEUE", "512")
+    monkeypatch.setenv("SINOPHARM_TEST_RPM", "60")
+    monkeypatch.setenv("SINOPHARM_TEST_QUEUE", "512")
     path = tmp_path / "config.yaml"
     path.write_text(
         yaml.safe_dump(
@@ -152,7 +152,7 @@ def test_env_substitution_reaches_request_admission_from_config_file(monkeypatch
                         "name": "paced",
                         "use": "langchain_openai:ChatOpenAI",
                         "model": "gpt-test",
-                        "request_admission": {"requests_per_minute": "$DEER_FLOW_TEST_RPM", "max_queue_size": "$DEER_FLOW_TEST_QUEUE"},
+                        "request_admission": {"requests_per_minute": "$SINOPHARM_TEST_RPM", "max_queue_size": "$SINOPHARM_TEST_QUEUE"},
                     }
                 ],
             }

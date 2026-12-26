@@ -93,7 +93,7 @@ def _as_user(user_id: str) -> dict[str, str]:
 def _isolate(tmp_path, monkeypatch):
     import sinopharm.config.paths as paths_mod
 
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path / "home"))
     monkeypatch.setattr(paths_mod, "_paths", None)
     yield
     anyio.run(close_engine)

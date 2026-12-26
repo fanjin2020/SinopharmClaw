@@ -277,7 +277,7 @@ export function KnowledgeEditor({
       let stamp: string | undefined;
       if (!saveOnly && source.published) {
         const info = await directoryApi<Impact>(
-          path + "/impact",
+          `${path}/impact`,
           "POST",
           payload,
         );
@@ -291,7 +291,7 @@ export function KnowledgeEditor({
         stamp = info.stamp;
       }
       const next = await directoryApi<Knowledge>(
-        path + (saveOnly ? "/draft" : "/knowledge"),
+        `${path}${saveOnly ? "/draft" : "/knowledge"}`,
         "PUT",
         {
           ...payload,
@@ -330,7 +330,7 @@ export function KnowledgeEditor({
       setError(e instanceof Error ? e.message : "提交失败，请重试");
       if (e instanceof Error && "status" in e && e.status === 409) {
         try {
-          const latest = await directoryApi<Knowledge>(path + "/knowledge");
+          const latest = await directoryApi<Knowledge>(`${path}/knowledge`);
           const changed = Object.keys({
             ...draft.tables,
             ...latest.tables,

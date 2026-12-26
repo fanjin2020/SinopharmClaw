@@ -21,7 +21,7 @@ SinopharmClaw Harness 不仅仅是一个独立应用程序——它是一个可�
 ```python
 from sinopharm.client import SinopharmClient
 
-# 客户端在构造时加载配置（读取 config.yaml 或 DEER_FLOW_CONFIG_PATH）
+# 客户端在构造时加载配置（读取 config.yaml 或 SINOPHARM_CONFIG_PATH）
 client = SinopharmClient()
 ```
 
@@ -139,13 +139,13 @@ async def chat(thread_id: str, body: dict):
 
 ```python
 import os
-os.environ["DEER_FLOW_CONFIG_PATH"] = "/path/to/my-sinopharm-config.yaml"
+os.environ["SINOPHARM_CONFIG_PATH"] = "/path/to/my-sinopharm-config.yaml"
 
 from sinopharm.client import SinopharmClient
 client = SinopharmClient()
 ```
 
-在创建客户端前设置 `DEER_FLOW_CONFIG_PATH`，并在后续调用期间保留该设置，因为客户端运行时会再次解析配置路径。
+在创建客户端前设置 `SINOPHARM_CONFIG_PATH`，并在后续调用期间保留该设置，因为客户端运行时会再次解析配置路径。
 
 <Cards num={2}>
   <Cards.Card title="自定义与扩展" href="/docs/harness/customization" />

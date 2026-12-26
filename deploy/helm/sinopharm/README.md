@@ -10,13 +10,15 @@ helm template sinopharmclaw ./deploy/helm/sinopharm -f /path/to/values.yaml
 helm upgrade --install sinopharmclaw ./deploy/helm/sinopharm -f /path/to/values.yaml
 ```
 
+已有发布使用同一发布名和命名空间升级。环境变量改名前请先按[迁移步骤](../../../README.md#环境变量前缀迁移)核对现有 Secret、卷和回退配置。
+
 安装后依次检查 Pod 就绪、认证回调、模型请求和沙箱创建回收。
 
 ## 多副本和凭据
 
-网关默认运行一个副本。增加 `gateway.replicas` 前，确认 PostgreSQL 业务库及检查点、数据库运行事件、运行心跳、Redis 流桥和共享用户数据卷均可用。Chart 根据副本数设置 `DEER_FLOW_MULTI_INSTANCE`。如果使用 HPA 或集群命令扩容，请提前设置 `gateway.multiInstance` 为真，以便启动检查按多实例执行。
+网关默认运行一个副本。增加 `gateway.replicas` 前，确认 PostgreSQL 业务库及检查点、数据库运行事件、运行心跳、Redis 流桥和共享用户数据卷均可用。Chart 根据副本数设置 `SINOPHARM_MULTI_INSTANCE`。如果使用 HPA 或集群命令扩容，请提前设置 `gateway.multiInstance` 为真，以便启动检查按多实例执行。
 
-所有副本共用会话签名密钥 `AUTH_JWT_SECRET` 和凭据加密密钥 `DEER_FLOW_CREDENTIALS_KEY`。从单机迁入时，先通过受控的密钥管理渠道保留原 `.jwt_secret` 与 `.credentials_key` 对应的值。配置 `existingAppSecret` 时，核对该 Secret 同时包含前端和内部通信所需的密钥。丢失凭据加密密钥会使已存凭据无法解密。
+所有副本共用会话签名密钥 `AUTH_JWT_SECRET` 和凭据加密密钥 `SINOPHARM_CREDENTIALS_KEY`。从单机迁入时，先通过受控的密钥管理渠道保留原 `.jwt_secret` 与 `.credentials_key` 对应的值。配置 `existingAppSecret` 时，核对该 Secret 同时包含前端和内部通信所需的密钥。丢失凭据加密密钥会使已存凭据无法解密。
 
 内置沙箱供给服务和网关使用同一个 `PROVISIONER_API_KEY`。可以独立调整 `provisioner.replicas`。并发创建同一资源时，Kubernetes 可能返回 HTTP 409，服务按已有对象处理。多副本部署还应核对 PodDisruptionBudget，确保维护期间有可用副本。
 

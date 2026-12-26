@@ -94,7 +94,7 @@ async def test_user_scoped_install_skill_archive_does_not_block_event_loop(tmp_p
         return SimpleNamespace(decision="allow", reason="anchor stub")
 
     monkeypatch.setattr("sinopharm.skills.installer.scan_skill_content", _allow_scan)
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     monkeypatch.setattr(paths_mod, "_paths", None)
 
     # 构造器解决每个用户路径。卸下后，所以

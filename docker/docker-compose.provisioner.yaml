@@ -22,13 +22,13 @@ services:
       - LARK_CLI_INIT_IMAGE=${LARK_CLI_INIT_IMAGE:-}
       # 代理容器持有凭据。配置它时优先使用代理模式。
       - LARK_CLI_BROKER_IMAGE=${LARK_CLI_BROKER_IMAGE:-}
-      - THREADS_HOST_PATH=${DEER_FLOW_HOME}/threads
-      - DEER_FLOW_HOST_BASE_DIR=${DEER_FLOW_HOME}
+      - THREADS_HOST_PATH=${SINOPHARM_HOME}/threads
+      - SINOPHARM_HOST_BASE_DIR=${SINOPHARM_HOME}
       - KUBECONFIG_PATH=/run/sc/kubeconfig
       - NODE_HOST=host.docker.internal
       - K8S_API_SERVER=https://host.docker.internal:26443
     env_file:
-      - path: ${DEER_FLOW_COMPOSE_ENV_FILE:-../.env}
+      - path: ${SINOPHARM_COMPOSE_ENV_FILE:-../.env}
         required: false
     extra_hosts:
       - "host.docker.internal:host-gateway"

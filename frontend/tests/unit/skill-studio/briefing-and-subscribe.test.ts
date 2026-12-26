@@ -1,6 +1,9 @@
 import { describe, expect, test } from "@rstest/core";
 
-import type { Published, Result } from "@/components/workspace/skill-studio/api";
+import type {
+  Published,
+  Result,
+} from "@/components/workspace/skill-studio/api";
 import { buildExecutiveBriefingHtml } from "@/components/workspace/skill-studio/briefing-export";
 import { buildSubscriptionPrompt } from "@/components/workspace/skill-studio/subscribe-dialog";
 
@@ -18,7 +21,11 @@ describe("业务技能工坊第二批：定时订阅与带水印经营简报导�
   };
 
   test("定时订阅提示词准确包含技能名、期间策略与对比方式", () => {
-    const prompt = buildSubscriptionPrompt(sampleSkill, "latest_closed", "同比");
+    const prompt = buildSubscriptionPrompt(
+      sampleSkill,
+      "latest_closed",
+      "同比",
+    );
     expect(prompt).toContain("月度营收与利润趋势简报");
     expect(prompt).toContain("studio-fin-rev");
     expect(prompt).toContain("最新已关账月份");
@@ -81,7 +88,9 @@ describe("业务技能工坊第二批：定时订阅与带水印经营简报导�
         perspective: "self",
       },
       result,
-      chartSvgs: ['<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10"/></svg>'],
+      chartSvgs: [
+        '<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10"/></svg>',
+      ],
       exportedAt: new Date("2026-12-24T09:30:00Z"),
     });
 

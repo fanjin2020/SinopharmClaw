@@ -2,6 +2,7 @@
 
 import { AdministrationHeading } from "@/components/workspace/administration/administration-heading";
 import { AuditPanel } from "@/components/workspace/administration/audit-panel";
+import { DeliveryPanel } from "@/components/workspace/administration/delivery-panel";
 import { useAuth } from "@/core/auth/AuthProvider";
 import { useI18n } from "@/core/i18n/hooks";
 
@@ -16,6 +17,7 @@ export default function AuditPage() {
         title={nav.audit}
         description={nav.auditDescription}
       />
+      <DeliveryPanel viewer={user.id} />
       <AuditPanel viewer={user.id} />
     </>
   );

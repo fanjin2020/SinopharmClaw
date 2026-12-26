@@ -6,6 +6,7 @@ import type { FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import type { SourcePath } from "@/core/api/business-routes";
 import { directoryApi } from "@/core/organization/directory";
 
 const fieldLabels = {
@@ -74,7 +75,7 @@ interface Review {
 }
 
 interface Props {
-  path: string;
+  path: SourcePath;
   sourceRevision: number;
   kind: string;
 }
@@ -111,11 +112,11 @@ function Panel({ path, kind }: Pick<Props, "path" | "kind">) {
   const [notice, setNotice] = useState("");
   const [editing, setEditing] = useState(false);
   const [page, setPage] = useState(0);
-  const url = path + "/closing";
+  const url = `${path}/closing` as const;
   const config = data?.contract;
 
   async function action(
-    suffix = "",
+    suffix: "" | "/probe" | "/confirm" = "",
     method: "GET" | "PUT" | "POST" = "GET",
     body?: unknown,
   ) {
@@ -123,7 +124,17 @@ function Panel({ path, kind }: Pick<Props, "path" | "kind">) {
     setError("");
     setNotice("");
     try {
-      const next = await directoryApi<Review>(url + suffix, method, body);
+      if (method === "POST" && !suffix) throw new Error("请选择核对或确认操作");
+      const next =
+        method === "GET"
+          ? await directoryApi<Review>(url)
+          : method === "PUT"
+            ? await directoryApi<Review>(url, "PUT", body)
+            : await directoryApi<Review>(
+                suffix === "/probe" ? `${url}/probe` : `${url}/confirm`,
+                "POST",
+                body,
+              );
       setData(next);
       setPage(0);
       if (method === "PUT") {

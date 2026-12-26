@@ -73,22 +73,22 @@ def _run_launcher(tmp_path: Path, *, timeout: str | None, ready_at: int = 145, a
     (scripts / "cleanup-containers.sh").write_text('printf "cleanup\\n" >> "$TEST_CLEANUP"\n', encoding="utf-8", newline="\n")
     (checkout / "config.yaml").write_text("models: []\n", encoding="utf-8", newline="\n")
     bash = require_script_bash()
-    env = {key: value for key, value in os.environ.items() if key not in {"BASH_ENV", "ENV", "DEER_FLOW_GATEWAY_STARTUP_TIMEOUT", "DEER_FLOW_ENV_FILE"}}
+    env = {key: value for key, value in os.environ.items() if key not in {"BASH_ENV", "ENV", "SINOPHARM_GATEWAY_STARTUP_TIMEOUT", "SINOPHARM_ENV_FILE"}}
     env.update(
         TEST_BASH=bash,
         TEST_PYTHON=Path(sys.executable).as_posix(),
         TEST_STARTED=(tmp_path / "started").as_posix(),
         TEST_CLEANUP=(tmp_path / "cleanup").as_posix(),
         TEST_READY_AT=str(ready_at),
-        DEER_FLOW_HOME=(tmp_path / "runtime").as_posix(),
-        DEER_FLOW_PROJECT_ROOT=checkout.as_posix(),
-        DEER_FLOW_CONFIG_PATH=(checkout / "config.yaml").as_posix(),
+        SINOPHARM_HOME=(tmp_path / "runtime").as_posix(),
+        SINOPHARM_PROJECT_ROOT=checkout.as_posix(),
+        SINOPHARM_CONFIG_PATH=(checkout / "config.yaml").as_posix(),
     )
     if timeout is not None:
         if dotenv:
-            (checkout / ".env").write_text(f"DEER_FLOW_GATEWAY_STARTUP_TIMEOUT={timeout}\n", encoding="utf-8", newline="\n")
+            (checkout / ".env").write_text(f"SINOPHARM_GATEWAY_STARTUP_TIMEOUT={timeout}\n", encoding="utf-8", newline="\n")
         else:
-            env["DEER_FLOW_GATEWAY_STARTUP_TIMEOUT"] = timeout
+            env["SINOPHARM_GATEWAY_STARTUP_TIMEOUT"] = timeout
     return subprocess.run(
         [bash, "-c", _PRELUDE, "startup-timeout-test", (scripts / "serve.sh").as_posix(), "--skip-install", *args],
         cwd=checkout,
@@ -123,7 +123,7 @@ def test_default_gateway_timeout_remains_bounded(tmp_path: Path) -> None:
     assert result.returncode == 1, result.stdout + result.stderr
     assert "after 30s" in result.stdout
     assert "Gateway is still initializing" in result.stdout
-    assert "DEER_FLOW_GATEWAY_STARTUP_TIMEOUT" in result.stdout
+    assert "SINOPHARM_GATEWAY_STARTUP_TIMEOUT" in result.stdout
     assert (tmp_path / "cleanup").read_text(encoding="utf-8").splitlines() == ["cleanup", "cleanup"]
 
 
@@ -139,7 +139,7 @@ def test_configured_gateway_timeout_still_times_out_and_cleans_up(tmp_path: Path
 def test_invalid_gateway_timeout_does_not_stop_services(tmp_path: Path, value: str, action: str) -> None:
     result = _run_launcher(tmp_path, timeout=value, args=(action,))
     assert result.returncode == 1, result.stdout + result.stderr
-    assert "DEER_FLOW_GATEWAY_STARTUP_TIMEOUT must be a positive integer" in result.stdout + result.stderr
+    assert "SINOPHARM_GATEWAY_STARTUP_TIMEOUT must be a positive integer" in result.stdout + result.stderr
     assert not (tmp_path / "cleanup").exists()
     assert not (tmp_path / "started").exists()
 

@@ -18,7 +18,7 @@ Gateway 日志中的每条扩展诊断都以 `Extension <use>:` 开头，其中 
 只要 `plugins:` 里至少有一个条目，Gateway 就会在 INFO 级别记录 `Extensions loaded: N/M (...)`。没有这一行说明 Gateway 没读到任何 `plugins:` 列表：
 
 - **Gateway 没有重启。** 扩展只在启动时加载。
-- **Gateway 读的是另一个 `config.yaml`。** 管理器和 Gateway 都遵循 `DEER_FLOW_CONFIG_PATH`；如果一个进程设置了而另一个没有，它们用的就是不同的文件。见[运维扩展](/docs/harness/extensions/operations)。
+- **Gateway 读的是另一个 `config.yaml`。** 管理器和 Gateway 都遵循 `SINOPHARM_CONFIG_PATH`；如果一个进程设置了而另一个没有，它们用的就是不同的文件。见[运维扩展](/docs/harness/extensions/operations)。
 - **记录被写进了 `extensions_config.json`。** `plugins:` 只从 `config.yaml` 读取。
 
 ### `Extensions loaded: 0/1 (none)`
@@ -102,7 +102,7 @@ Gateway 的环境里没有安装这个模块。请通过管理器安装，而不
 | `configured extension '<name>' has no managed package metadata`                                            | 没有 `package` 的手写记录；请自己从 `config.yaml` 中删除                                                          |
 | `multiple configured plugins conflict with extension '<name>'`                                             | 另一条记录已使用这个 `name` 或 `package`，但 `use` 不同。删除过时的记录。在 `upgrade` 期间出现，也意味着新版本改了入口点目标：请移除后重新安装 |
 | `config.yaml contains duplicate top-level plugins keys`                                                    | 合并两个 `plugins:` 段                                                                                           |
-| `SinopharmClaw config not found: <path>`                                                                         | 运行 `make config`，或让 `DEER_FLOW_CONFIG_PATH` 指向正确的文件                                                   |
+| `SinopharmClaw config not found: <path>`                                                                         | 运行 `make config`，或让 `SINOPHARM_CONFIG_PATH` 指向正确的文件                                                   |
 | `extension installation recovery preserved a concurrent dependency-file edit`（或 `removal`、`config edit`） | 操作期间有人修改了这些文件。检查 `git diff` 后重试                                                               |
 | `extension operation failed and the restored environment could not be synchronized; original failure: ...` | 回滚恢复了文件，但 `uv sync` 失败。运行 `cd backend && uv sync --locked --all-packages`                          |
 

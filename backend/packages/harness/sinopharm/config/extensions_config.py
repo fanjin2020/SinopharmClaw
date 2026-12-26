@@ -445,7 +445,7 @@ class ExtensionsConfig(BaseModel):
 
         Priority:
         1. If provided `config_path` argument, use it.
-        2. If provided `DEER_FLOW_EXTENSIONS_CONFIG_PATH` environment variable, use it.
+        2. If provided `SINOPHARM_EXTENSIONS_CONFIG_PATH` environment variable, use it.
         3. Otherwise, search the caller project root for `extensions_config.json`, then `mcp_config.json`.
         4. For backward compatibility, also search legacy backend/repository-root defaults.
         5. If not found via search, return None (extensions are optional).
@@ -455,7 +455,7 @@ class ExtensionsConfig(BaseModel):
 
         Resolution order:
             1. If provided `config_path` argument, use it.
-            2. If provided `DEER_FLOW_EXTENSIONS_CONFIG_PATH` environment variable, use it.
+            2. If provided `SINOPHARM_EXTENSIONS_CONFIG_PATH` environment variable, use it.
             3. Otherwise, search the caller project root for
                `extensions_config.json`, then legacy `mcp_config.json`.
             4. Finally, search backend/repository-root defaults for monorepo compatibility.
@@ -465,7 +465,7 @@ class ExtensionsConfig(BaseModel):
             order above.
 
             An explicit `config_path` argument or a set
-            `DEER_FLOW_EXTENSIONS_CONFIG_PATH` is an operator assertion that
+            `SINOPHARM_EXTENSIONS_CONFIG_PATH` is an operator assertion that
             one particular file must be used, so a missing file in either of
             those two modes raises ``FileNotFoundError`` (see Raises below)
             instead of degrading to "no config" — a bad Docker mount, typo,
@@ -482,7 +482,7 @@ class ExtensionsConfig(BaseModel):
 
         Raises:
             FileNotFoundError: If `config_path` is given, or
-                `DEER_FLOW_EXTENSIONS_CONFIG_PATH` is set, and the resolved
+                `SINOPHARM_EXTENSIONS_CONFIG_PATH` is set, and the resolved
                 path does not exist.
         """
         if config_path:
@@ -490,10 +490,10 @@ class ExtensionsConfig(BaseModel):
             if not path.exists():
                 raise FileNotFoundError(f"Extensions config file specified by param `config_path` not found at {path}")
             return path
-        elif env_path := os.getenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH"):
+        elif env_path := os.getenv("SINOPHARM_EXTENSIONS_CONFIG_PATH"):
             path = Path(env_path)
             if not path.exists():
-                raise FileNotFoundError(f"Extensions config file specified by environment variable `DEER_FLOW_EXTENSIONS_CONFIG_PATH` not found at {path}")
+                raise FileNotFoundError(f"Extensions config file specified by environment variable `SINOPHARM_EXTENSIONS_CONFIG_PATH` not found at {path}")
             return path
         else:
             project_config = existing_project_file(("extensions_config.json", "mcp_config.json"))
@@ -818,7 +818,7 @@ def _probe_extensions_config_state() -> tuple[Path | None, ConfigSignature | Non
 
     Only used once a configuration has been loaded. The explicit path the
     cache was reloaded from, if any, takes precedence over default
-    resolution. An explicit path or ``DEER_FLOW_EXTENSIONS_CONFIG_PATH`` that
+    resolution. An explicit path or ``SINOPHARM_EXTENSIONS_CONFIG_PATH`` that
     no longer exists makes
     ``resolve_config_path`` raise; for a loaded cache that means "no usable
     file right now" and is reported as ``(None, None)`` so the caller keeps

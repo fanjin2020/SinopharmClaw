@@ -78,7 +78,7 @@ else:
 """
     result = subprocess.run(
         [sys.executable, "-c", source, str(config), owner, action],
-        env={**os.environ, "DEER_FLOW_CONFIG_PATH": str(config), "DEER_FLOW_HOME": str(tmp_path / "home"), "DEER_FLOW_EXTENSIONS_CONFIG_PATH": str(tmp_path / "extensions.json")},
+        env={**os.environ, "SINOPHARM_CONFIG_PATH": str(config), "SINOPHARM_HOME": str(tmp_path / "home"), "SINOPHARM_EXTENSIONS_CONFIG_PATH": str(tmp_path / "extensions.json")},
         text=True,
         capture_output=True,
         timeout=30,

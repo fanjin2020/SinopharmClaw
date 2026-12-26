@@ -1,7 +1,7 @@
-import pytest
-
 import json
 from decimal import Decimal
+
+import pytest
 
 from app.gateway.applications import closing_cache, structure_remap
 from app.gateway.routers import admin_ops
@@ -81,14 +81,16 @@ def test_drift_impact_lineage_cascades_to_formula_metrics_and_skills():
 def test_admin_ops_backup_status_reads_metadata_without_secrets(tmp_path, monkeypatch):
     meta = tmp_path / "latest_backup.json"
     meta.write_text(
-        json.dumps({
-            "ok": True,
-            "timestamp": admin_ops.datetime.now(admin_ops.UTC).isoformat(),
-            "filename": "sinopharm_20261224_030000.dump",
-            "size_bytes": 2048576,
-            "verified_tables": 111,
-            "retention_days": 7,
-        }),
+        json.dumps(
+            {
+                "ok": True,
+                "timestamp": admin_ops.datetime.now(admin_ops.UTC).isoformat(),
+                "filename": "sinopharm_20261224_030000.dump",
+                "size_bytes": 2048576,
+                "verified_tables": 111,
+                "retention_days": 7,
+            }
+        ),
         encoding="utf-8",
     )
     monkeypatch.setenv("SC_BACKUP_STATUS_PATH", str(meta))

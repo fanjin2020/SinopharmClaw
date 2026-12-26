@@ -5,8 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { reportFormats, type ReportFormat } from "@/core/agents/types";
-import { fetch as fetchWithAuth } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayFetch } from "@/core/api/gateway-request";
 import { useI18n } from "@/core/i18n/hooks";
 
 // 网关会再次核对来源和权限。受限答复在页面上也不提供预览与下载入口。
@@ -45,9 +44,11 @@ export function AnswerExportActions({
     try {
       // 只发送会话和消息标识。下载时由网关复核权限并从可见历史中取原文。
       const params = new URLSearchParams({ message_id: messageId, format });
-      const response = await fetchWithAuth(
-        `${getBackendBaseURL()}/api/threads/${encodeURIComponent(threadId)}/report?${params.toString()}`,
+      const response = await gatewayFetch(
+        "/api/threads/{thread_id}/report",
         { cache: "no-store" },
+        { thread_id: threadId },
+        `?${params.toString()}`,
       );
       if (
         !response.ok ||

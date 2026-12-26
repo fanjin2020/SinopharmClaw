@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from app.channels.message_bus import InboundMessage, InboundMessageType, MessageBus
@@ -192,6 +193,7 @@ async def fanout_event(
     payload: dict[str, Any],
     *,
     operator_default_mention_login: str | None = None,
+    publish_inbound: Callable[[InboundMessage], Awaitable[None]] | None = None,
 ) -> dict[str, Any]:
     """Translate one webhook delivery into N inbound messages.
 
@@ -435,7 +437,7 @@ async def fanout_event(
             event,
             reason,
         )
-        await bus.publish_inbound(msg)
+        await (publish_inbound or bus.publish_inbound)(msg)
         fired.append(agent.name)
 
     return {

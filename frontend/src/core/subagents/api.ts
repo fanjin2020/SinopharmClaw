@@ -1,5 +1,4 @@
-import { fetch } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayFetch } from "@/core/api/gateway-request";
 
 import type {
   CreateManagedSubagentRequest,
@@ -24,7 +23,7 @@ async function errorDetail(res: Response, fallback: string): Promise<string> {
 }
 
 export async function listSubagents(): Promise<Subagent[]> {
-  const res = await fetch(`${getBackendBaseURL()}/api/subagents`);
+  const res = await gatewayFetch("/api/subagents", undefined);
   if (!res.ok)
     throw new Error(await errorDetail(res, "Failed to load subagents"));
   const body = (await res.json()) as { subagents: Subagent[] };
@@ -34,7 +33,7 @@ export async function listSubagents(): Promise<Subagent[]> {
 export async function createManagedSubagent(
   request: CreateManagedSubagentRequest,
 ): Promise<Subagent> {
-  const res = await fetch(`${getBackendBaseURL()}/api/subagents`, {
+  const res = await gatewayFetch("/api/subagents", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),
@@ -48,13 +47,14 @@ export async function updateManagedSubagent(
   name: string,
   request: UpdateManagedSubagentRequest,
 ): Promise<Subagent> {
-  const res = await fetch(
-    `${getBackendBaseURL()}/api/subagents/${encodeURIComponent(name)}`,
+  const res = await gatewayFetch(
+    "/api/subagents/{name}",
     {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(request),
     },
+    { name },
   );
   if (!res.ok)
     throw new Error(await errorDetail(res, "Failed to update subagent"));
@@ -62,9 +62,10 @@ export async function updateManagedSubagent(
 }
 
 export async function deleteManagedSubagent(name: string): Promise<void> {
-  const res = await fetch(
-    `${getBackendBaseURL()}/api/subagents/${encodeURIComponent(name)}`,
+  const res = await gatewayFetch(
+    "/api/subagents/{name}",
     { method: "DELETE" },
+    { name },
   );
   if (!res.ok)
     throw new Error(await errorDetail(res, "Failed to delete subagent"));

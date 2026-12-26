@@ -80,8 +80,8 @@ sys.path[:0] = [
 ]
 case_dir = args.output / args.case
 case_dir.mkdir(exist_ok=True)
-os.environ["DEER_FLOW_HOME"] = str(case_dir / "home")
-os.environ["DEER_FLOW_CONFIG_PATH"] = str(case_dir / "config.yaml")
+os.environ["SINOPHARM_HOME"] = str(case_dir / "home")
+os.environ["SINOPHARM_CONFIG_PATH"] = str(case_dir / "config.yaml")
 (case_dir / ".env").write_text("", encoding="utf-8")
 os.chdir(case_dir)
 

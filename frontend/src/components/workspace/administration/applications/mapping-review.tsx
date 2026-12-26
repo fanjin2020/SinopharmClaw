@@ -40,7 +40,7 @@ function MappingCheck({ appId, sourceId, table, revision, disabled }: Scope) {
     setFailed(false);
     try {
       const result = await directoryApi<{ state: string; message: string }>(
-        sourcePath(appId, sourceId) + "/mapping-check",
+        `${sourcePath(appId, sourceId)}/mapping-check`,
         "POST",
         { table, revision, company_code: code.trim() },
       );

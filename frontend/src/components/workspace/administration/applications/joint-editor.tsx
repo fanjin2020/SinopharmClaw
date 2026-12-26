@@ -35,7 +35,7 @@ export function JointEditor({
   catalog,
   run,
   busy,
-}: DeskProps & { base: string }) {
+}: DeskProps & { base: `applications/${string}/` }) {
   const [draft, set] = useState(initial);
   const [editing, edit] = useState<{ id: string; revision: number }>();
   const [proposal, setProposal] = useState("");
@@ -54,12 +54,14 @@ export function JointEditor({
   async function save() {
     if (
       await run(
-        editing
-          ? "joint/" + editing.id
-          : proposal
-            ? "joint/proposals/" + proposal + "/draft"
-            : "joint",
-        editing ? "PUT" : "POST",
+        ...(editing
+          ? ([`joint/${editing.id}`, "PUT"] as const)
+          : ([
+              proposal
+                ? (`joint/proposals/${proposal}/draft` as const)
+                : "joint",
+              "POST",
+            ] as const)),
         { ...draft, revision: editing?.revision ?? 0 },
       )
     )
@@ -173,7 +175,7 @@ export function JointEditor({
                       "已核对各来源的口径、单位和入口角色，确认发布此版本？",
                     )
                   )
-                    void run("joint/" + r.id + "/publish", "POST", {
+                    void run(`joint/${r.id}/publish`, "POST", {
                       revision: r.revision,
                     });
                 }}
@@ -194,7 +196,7 @@ export function JointEditor({
                   )
                 )
                   void run(
-                    "joint/" + r.id + (r.active ? "/disable" : "/remove"),
+                    `joint/${r.id}/${r.active ? "disable" : "remove"}`,
                     "POST",
                     { revision: r.revision },
                   );
@@ -206,7 +208,7 @@ export function JointEditor({
           {r.active && !r.stale && (
             <PublishedJointPreview
               key={r.id + "/" + r.revision}
-              path={base + "joint/" + encodeURIComponent(r.id)}
+              path={`${base}joint/${encodeURIComponent(r.id)}`}
             />
           )}
         </article>

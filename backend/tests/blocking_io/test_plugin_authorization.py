@@ -20,12 +20,12 @@ from types import ModuleType, SimpleNamespace
 from uuid import uuid4
 
 import pytest
+from fastapi import HTTPException
 from sinopharm_extension_api.auth import (
     EXTENSION_PRINCIPAL_RESOLVER_KEY,
     ExtensionPrincipal,
 )
 from sinopharm_extension_api.plugins import BackendAction, PluginContribution
-from fastapi import HTTPException
 from starlette.requests import Request
 
 from app.gateway import authz as gateway_authz

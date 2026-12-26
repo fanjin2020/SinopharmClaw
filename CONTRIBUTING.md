@@ -48,26 +48,26 @@ Docker provides a consistent, isolated environment with all dependencies pre-con
    `make docker-start` reads `config.yaml` and starts `provisioner` only for provisioner/Kubernetes sandbox mode.
 
    Prefer this wrapper over invoking Compose yourself: it checks your Compose
-   version, creates the missing `.env` files, and exports `DEER_FLOW_ROOT`.
+   version, creates the missing `.env` files, and exports `SINOPHARM_ROOT`.
 
    If you do run Compose directly, run it **from the repository root** and set
-   `DEER_FLOW_ROOT` to the absolute path of your checkout. The default command
+   `SINOPHARM_ROOT` to the absolute path of your checkout. The default command
    starts the local/AIO development stack without Kubernetes; add
    `--profile provisioner` only when you need provisioner/Kubernetes sandbox
-   mode. Compose interpolates `DEER_FLOW_ROOT` into host-side paths
-   (`DEER_FLOW_HOST_BASE_DIR`, `THREADS_HOST_PATH`) that the AIO and provisioner
+   mode. Compose interpolates `SINOPHARM_ROOT` into host-side paths
+   (`SINOPHARM_HOST_BASE_DIR`, `THREADS_HOST_PATH`) that the AIO and provisioner
    sandbox modes bind-mount; leaving it unset renders them as
    `/backend/.deer-flow`, so those mounts silently miss your checkout instead of
    failing:
 
    ```bash
    # macOS / Linux 数据
-   DEER_FLOW_ROOT="$PWD" docker compose -f docker/docker-compose-dev.yaml up --build
+   SINOPHARM_ROOT="$PWD" docker compose -f docker/docker-compose-dev.yaml up --build
    ```
 
    ```powershell
    # Windows PowerShell
-   $env:DEER_FLOW_ROOT = (Get-Location).Path
+   $env:SINOPHARM_ROOT = (Get-Location).Path
    docker compose -f docker/docker-compose-dev.yaml up --build
    ```
 
@@ -373,7 +373,7 @@ changing the host's uv settings or the normal config upgrade command.
 `make test-live` calls real external APIs and may incur API costs or create
 local sandboxes, artifacts, and files. It is never run by the default backend
 test command or CI. Direct pytest invocations of `tests/test_client_live.py`
-must also set `DEER_FLOW_RUN_LIVE_TESTS=1`.
+must also set `SINOPHARM_RUN_LIVE_TESTS=1`.
 
 ### PR Regression Checks
 

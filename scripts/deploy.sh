@@ -42,7 +42,12 @@ esac
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
-ENV_FILE="${DEER_FLOW_COMPOSE_ENV_FILE:-$REPO_ROOT/.env}"
+ENV_FILE="${SINOPHARM_COMPOSE_ENV_FILE:-$REPO_ROOT/.env}"
+# 在创建目录和生成密钥之前检查迁移状态，防止旧配置被误当作空配置。
+if [ "$CMD" != "down" ] && compgen -e 'DEER_FLOW_' >/dev/null; then
+    echo '请将已导出的 DEER_FLOW_* 变量改为 SINOPHARM_*，保留原值后重新部署。' >&2
+    exit 1
+fi
 # Docker Compose'interplation 文件和服务
 # env_file 必须在此检查中根植相对选择器， 而不是 docker/。
 if command -v cygpath >/dev/null 2>&1; then
@@ -50,11 +55,16 @@ if command -v cygpath >/dev/null 2>&1; then
 elif [[ "$ENV_FILE" != /* ]]; then
     ENV_FILE="$REPO_ROOT/$ENV_FILE"
 fi
-if [ -n "${DEER_FLOW_COMPOSE_ENV_FILE:-}" ] && [ "$CMD" != "down" ] && { [ ! -f "$ENV_FILE" ] || [ ! -r "$ENV_FILE" ]; }; then
-    echo "DEER_FLOW_COMPOSE_ENV_FILE must name a readable file: $ENV_FILE" >&2
+if [ -n "${SINOPHARM_COMPOSE_ENV_FILE:-}" ] && [ "$CMD" != "down" ] && { [ ! -f "$ENV_FILE" ] || [ ! -r "$ENV_FILE" ]; }; then
+    echo "SINOPHARM_COMPOSE_ENV_FILE must name a readable file: $ENV_FILE" >&2
     exit 1
 fi
-export DEER_FLOW_COMPOSE_ENV_FILE="$ENV_FILE"
+if [ "$CMD" != "down" ] && [ -f "$ENV_FILE" ] &&
+    LC_ALL=C grep -Eq "^("$'\xef\xbb\xbf'")?[[:space:]]*(export[[:space:]]+)?DEER_FLOW_[A-Z0-9_]+[[:space:]]*([=:]|$)" "$ENV_FILE"; then
+    echo '请将 dotenv 中的 DEER_FLOW_* 变量改为 SINOPHARM_*，保留原值后重新部署。' >&2
+    exit 1
+fi
+export SINOPHARM_COMPOSE_ENV_FILE="$ENV_FILE"
 DOCKER_DIR="$REPO_ROOT/docker"
 COMPOSE_ENV_FILE_ARGS=()
 if [ -f "$ENV_FILE" ]; then
@@ -124,15 +134,15 @@ YELLOW='\033[1;33m'
 RED='\033[0;31m'
 NC='\033[0m'
 
-# ── DEER_FLOW_HOME ────────────────────────────────────────────────────────────
+# ── SINOPHARM_HOME ────────────────────────────────────────────────────────────
 
-if [ -z "$DEER_FLOW_HOME" ]; then
-    export DEER_FLOW_HOME="$REPO_ROOT/backend/.deer-flow"
+if [ -z "$SINOPHARM_HOME" ]; then
+    export SINOPHARM_HOME="$REPO_ROOT/backend/.deer-flow"
 fi
-echo -e "${BLUE}DEER_FLOW_HOME=$DEER_FLOW_HOME${NC}"
-mkdir -p "$DEER_FLOW_HOME"
+echo -e "${BLUE}SINOPHARM_HOME=$SINOPHARM_HOME${NC}"
+mkdir -p "$SINOPHARM_HOME"
 
-# ── DEER_FLOW_HOME 飞行前的可写性
+# ── SINOPHARM_HOME 飞行前的可写性
 
 # `make docker-start` 将主机目录
 # `backend/` 绑入网关容器，其过程作为根运
@@ -143,31 +153,31 @@ mkdir -p "$DEER_FLOW_HOME"
 fail_home_permission() {
     echo -e "${RED}✗ $1 is not $2 by '$(id -un)'.${NC}" >&2
     echo -e "${RED}  This usually happens when the dev stack (make docker-start) created it as root.${NC}" >&2
-    echo -e "${YELLOW}  Recover with: sudo chown -R $(id -u):$(id -g) '$DEER_FLOW_HOME'${NC}" >&2
+    echo -e "${YELLOW}  Recover with: sudo chown -R $(id -u):$(id -g) '$SINOPHARM_HOME'${NC}" >&2
     exit 1
 }
 
-if [ "$CMD" != "down" ] && [ ! -w "$DEER_FLOW_HOME" ]; then
-    fail_home_permission "$DEER_FLOW_HOME" writable
+if [ "$CMD" != "down" ] && [ ! -w "$SINOPHARM_HOME" ]; then
+    fail_home_permission "$SINOPHARM_HOME" writable
 fi
 
-# _______________ DEER_FLOW_REPO_ROOT (关于杜奥D中的技能主机路径)________________________
+# _______________ SINOPHARM_REPO_ROOT (关于杜奥D中的技能主机路径)________________________
 
-export DEER_FLOW_REPO_ROOT="$REPO_ROOT"
+export SINOPHARM_REPO_ROOT="$REPO_ROOT"
 
 # ── config.yaml ───────────────────────────────────────────────────────────────
 
-if [ -z "$DEER_FLOW_CONFIG_PATH" ]; then
-    export DEER_FLOW_CONFIG_PATH="$REPO_ROOT/config.yaml"
+if [ -z "$SINOPHARM_CONFIG_PATH" ]; then
+    export SINOPHARM_CONFIG_PATH="$REPO_ROOT/config.yaml"
 fi
 
-if  [ "$CMD" != "down" ] && [ ! -f "$DEER_FLOW_CONFIG_PATH" ]; then
+if  [ "$CMD" != "down" ] && [ ! -f "$SINOPHARM_CONFIG_PATH" ]; then
     # 尝试从仓库 config.example.yaml 种子是犬科的模板
     if [ -f "$REPO_ROOT/config.example.yaml" ]; then
-        cp "$REPO_ROOT/config.example.yaml" "$DEER_FLOW_CONFIG_PATH"
-        echo -e "${GREEN}✓ Seeded config.example.yaml → $DEER_FLOW_CONFIG_PATH${NC}"
+        cp "$REPO_ROOT/config.example.yaml" "$SINOPHARM_CONFIG_PATH"
+        echo -e "${GREEN}✓ Seeded config.example.yaml → $SINOPHARM_CONFIG_PATH${NC}"
         echo -e "${YELLOW}⚠ config.yaml was seeded from the example template.${NC}"
-        echo "  Run 'make setup' to generate a minimal config, or edit $DEER_FLOW_CONFIG_PATH manually before use."
+        echo "  Run 'make setup' to generate a minimal config, or edit $SINOPHARM_CONFIG_PATH manually before use."
     else
         echo -e "${RED}✗ No config.yaml found.${NC}"
         echo "  Run 'make setup' from the repo root (recommended),"
@@ -175,31 +185,31 @@ if  [ "$CMD" != "down" ] && [ ! -f "$DEER_FLOW_CONFIG_PATH" ]; then
         exit 1
     fi
 else
-    echo -e "${GREEN}✓ config.yaml: $DEER_FLOW_CONFIG_PATH${NC}"
+    echo -e "${GREEN}✓ config.yaml: $SINOPHARM_CONFIG_PATH${NC}"
 fi
 
 # ── extensions_config.json ───────────────────────────────────────────────────
 
-if [ -z "$DEER_FLOW_EXTENSIONS_CONFIG_PATH" ]; then
-    export DEER_FLOW_EXTENSIONS_CONFIG_PATH="$REPO_ROOT/extensions_config.json"
+if [ -z "$SINOPHARM_EXTENSIONS_CONFIG_PATH" ]; then
+    export SINOPHARM_EXTENSIONS_CONFIG_PATH="$REPO_ROOT/extensions_config.json"
 fi
 
-if [ ! -f "$DEER_FLOW_EXTENSIONS_CONFIG_PATH" ]; then
+if [ ! -f "$SINOPHARM_EXTENSIONS_CONFIG_PATH" ]; then
     if [ -f "$REPO_ROOT/extensions_config.json" ]; then
-        cp "$REPO_ROOT/extensions_config.json" "$DEER_FLOW_EXTENSIONS_CONFIG_PATH"
-        echo -e "${GREEN}✓ Seeded extensions_config.json → $DEER_FLOW_EXTENSIONS_CONFIG_PATH${NC}"
+        cp "$REPO_ROOT/extensions_config.json" "$SINOPHARM_EXTENSIONS_CONFIG_PATH"
+        echo -e "${GREEN}✓ Seeded extensions_config.json → $SINOPHARM_EXTENSIONS_CONFIG_PATH${NC}"
     else
         # 创建最小空配置， 以使网关启动时不会失败
-        echo '{"mcpServers":{},"skills":{}}' > "$DEER_FLOW_EXTENSIONS_CONFIG_PATH"
-        echo -e "${YELLOW}⚠ extensions_config.json not found, created empty config at $DEER_FLOW_EXTENSIONS_CONFIG_PATH${NC}"
+        echo '{"mcpServers":{},"skills":{}}' > "$SINOPHARM_EXTENSIONS_CONFIG_PATH"
+        echo -e "${YELLOW}⚠ extensions_config.json not found, created empty config at $SINOPHARM_EXTENSIONS_CONFIG_PATH${NC}"
     fi
 else
-    echo -e "${GREEN}✓ extensions_config.json: $DEER_FLOW_EXTENSIONS_CONFIG_PATH${NC}"
+    echo -e "${GREEN}✓ extensions_config.json: $SINOPHARM_EXTENSIONS_CONFIG_PATH${NC}"
 fi
 
 
 # Compose 首先从外壳环境 ${BETTER_AUTH_SECRET}
-# 和 ${DEER_FLOW_INTERNAL_AUTH_TOKEN}
+# 和 ${SINOPHARM_INTERNAL_AUTH_TOKEN}
 # 中插出--env-file,因此操作员写给 $ENV_FILE 的一个秘密
 # 只到达了堆栈，而这个脚本不输出相竞值:在这里生成或重新装入一个将默默地取
 # 而代之。留下一个dotenv提供的秘密，不出口 Compose 将其描述为
@@ -218,13 +228,13 @@ fi
 compose_interpolated_value() {
     local key="$1"
     local rendered=""
-    if ! rendered="$(printf 'services:\n  probe:\n    image: scratch\n    environment:\n      DEER_FLOW_PROBE_VALUE: ${%s}\n' "$key" \
+    if ! rendered="$(printf 'services:\n  probe:\n    image: scratch\n    environment:\n      SINOPHARM_PROBE_VALUE: ${%s}\n' "$key" \
         | docker compose "${COMPOSE_ENV_FILE_ARGS[@]}" --project-directory "$DOCKER_DIR" -f - config 2>&1)"; then
         echo -e "${RED}✗ docker compose could not resolve $key from the environment and $ENV_FILE:${NC}" >&2
         printf '%s\n' "$rendered" >&2
         exit 1
     fi
-    printf '%s\n' "$rendered" | sed -n 's/^[[:space:]]*DEER_FLOW_PROBE_VALUE: //p' | head -n 1
+    printf '%s\n' "$rendered" | sed -n 's/^[[:space:]]*SINOPHARM_PROBE_VALUE: //p' | head -n 1
 }
 
 dotenv_provides_secret() {
@@ -238,7 +248,7 @@ dotenv_provides_secret() {
 # 生产需要 Next.js。 生成一次并持续
 # 进行， 这样验证会话在容器重启后仍然有效。
 
-_secret_file="$DEER_FLOW_HOME/.better-auth-secret"
+_secret_file="$SINOPHARM_HOME/.better-auth-secret"
 if [ "$CMD" != "down" ] && [ -z "$BETTER_AUTH_SECRET" ] && dotenv_provides_secret BETTER_AUTH_SECRET; then
     echo -e "${GREEN}✓ BETTER_AUTH_SECRET loaded from $ENV_FILE${NC}"
 elif [ "$CMD" != "down" ] && [ -z "$BETTER_AUTH_SECRET" ]; then
@@ -273,55 +283,55 @@ elif [ "$CMD" != "down" ] && [ -z "$BETTER_AUTH_SECRET" ]; then
     fi
 fi
 
-# ── DEER_FLOW_INTERNAL_AUTH_TOKEN ────────────────────────────────────────────
+# ── SINOPHARM_INTERNAL_AUTH_TOKEN ────────────────────────────────────────────
 # 共有网关工人，因此，即使请求是由不同的乌维克纳
 # 工人处理的，信道工人也可以拨打内部网关API。
 
-_internal_auth_token_file="$DEER_FLOW_HOME/.internal-auth-token"
-if [ "$CMD" != "down" ] && [ -z "$DEER_FLOW_INTERNAL_AUTH_TOKEN" ] && dotenv_provides_secret DEER_FLOW_INTERNAL_AUTH_TOKEN; then
-    echo -e "${GREEN}✓ DEER_FLOW_INTERNAL_AUTH_TOKEN loaded from $ENV_FILE${NC}"
-elif [ "$CMD" != "down" ] && [ -z "$DEER_FLOW_INTERNAL_AUTH_TOKEN" ]; then
+_internal_auth_token_file="$SINOPHARM_HOME/.internal-auth-token"
+if [ "$CMD" != "down" ] && [ -z "$SINOPHARM_INTERNAL_AUTH_TOKEN" ] && dotenv_provides_secret SINOPHARM_INTERNAL_AUTH_TOKEN; then
+    echo -e "${GREEN}✓ SINOPHARM_INTERNAL_AUTH_TOKEN loaded from $ENV_FILE${NC}"
+elif [ "$CMD" != "down" ] && [ -z "$SINOPHARM_INTERNAL_AUTH_TOKEN" ]; then
     if [ -f "$_internal_auth_token_file" ]; then
         if [ ! -r "$_internal_auth_token_file" ]; then
             fail_home_permission "$_internal_auth_token_file" readable
         fi
-        export DEER_FLOW_INTERNAL_AUTH_TOKEN
-        DEER_FLOW_INTERNAL_AUTH_TOKEN="$(cat "$_internal_auth_token_file")"
-        echo -e "${GREEN}✓ DEER_FLOW_INTERNAL_AUTH_TOKEN loaded from $_internal_auth_token_file${NC}"
+        export SINOPHARM_INTERNAL_AUTH_TOKEN
+        SINOPHARM_INTERNAL_AUTH_TOKEN="$(cat "$_internal_auth_token_file")"
+        echo -e "${GREEN}✓ SINOPHARM_INTERNAL_AUTH_TOKEN loaded from $_internal_auth_token_file${NC}"
     else
-        export DEER_FLOW_INTERNAL_AUTH_TOKEN
+        export SINOPHARM_INTERNAL_AUTH_TOKEN
         if command -v python3 > /dev/null 2>&1 && \
-            DEER_FLOW_INTERNAL_AUTH_TOKEN="$(python3 -c 'import sys; sys.version_info >= (3, 6) or sys.exit(1); import secrets; print(secrets.token_urlsafe(32))' 2>/dev/null)"; then
+            SINOPHARM_INTERNAL_AUTH_TOKEN="$(python3 -c 'import sys; sys.version_info >= (3, 6) or sys.exit(1); import secrets; print(secrets.token_urlsafe(32))' 2>/dev/null)"; then
             true
         elif command -v python > /dev/null 2>&1 && \
-            DEER_FLOW_INTERNAL_AUTH_TOKEN="$(python -c 'import sys; sys.version_info >= (3, 6) or sys.exit(1); import secrets; print(secrets.token_urlsafe(32))' 2>/dev/null)"; then
+            SINOPHARM_INTERNAL_AUTH_TOKEN="$(python -c 'import sys; sys.version_info >= (3, 6) or sys.exit(1); import secrets; print(secrets.token_urlsafe(32))' 2>/dev/null)"; then
             true
         elif command -v openssl > /dev/null 2>&1 && \
-            DEER_FLOW_INTERNAL_AUTH_TOKEN="$(openssl rand -hex 32)"; then
+            SINOPHARM_INTERNAL_AUTH_TOKEN="$(openssl rand -hex 32)"; then
             true
         else
-            echo -e "${RED}✗ Cannot generate DEER_FLOW_INTERNAL_AUTH_TOKEN: python3, python, and openssl are all unavailable.${NC}" >&2
-            echo -e "${RED}  Set DEER_FLOW_INTERNAL_AUTH_TOKEN manually before running make up.${NC}" >&2
+            echo -e "${RED}✗ Cannot generate SINOPHARM_INTERNAL_AUTH_TOKEN: python3, python, and openssl are all unavailable.${NC}" >&2
+            echo -e "${RED}  Set SINOPHARM_INTERNAL_AUTH_TOKEN manually before running make up.${NC}" >&2
             exit 1
         fi
-        echo "$DEER_FLOW_INTERNAL_AUTH_TOKEN" > "$_internal_auth_token_file"
+        echo "$SINOPHARM_INTERNAL_AUTH_TOKEN" > "$_internal_auth_token_file"
         chmod 600 "$_internal_auth_token_file"
-        echo -e "${GREEN}✓ DEER_FLOW_INTERNAL_AUTH_TOKEN generated → $_internal_auth_token_file${NC}"
+        echo -e "${GREEN}✓ SINOPHARM_INTERNAL_AUTH_TOKEN generated → $_internal_auth_token_file${NC}"
     fi
 fi
 
-# ── DEER_FLOW_CREDENTIALS_KEY ────────────────────────────────────────────────
+# ── SINOPHARM_CREDENTIALS_KEY ────────────────────────────────────────────────
 # 收起费内的钥匙网关存储加密凭据失去它，就让这些凭据无法读取，
 # 请将文件备份。 它以 $ name 继续使用 $。 网
-# 关生成于运行时家庭(租户) $DEER_FLOW_HOME
+# 关生成于运行时家庭(租户) $SINOPHARM_HOME
 # 绑住上载),所以先创建的一面键是两边所保存的一面。
 # noclobber 将重定向变为独有( 由 :O_EXCL)
 # 创建: 当同时运行胜出时， 它的键会被读回而不是我们。
 
-_credentials_key_file="$DEER_FLOW_HOME/.credentials_key"
-if [ "$CMD" != "down" ] && [ -z "$DEER_FLOW_CREDENTIALS_KEY" ] && dotenv_provides_secret DEER_FLOW_CREDENTIALS_KEY; then
-    echo -e "${GREEN}✓ DEER_FLOW_CREDENTIALS_KEY loaded from $ENV_FILE${NC}"
-elif [ "$CMD" != "down" ] && [ -z "$DEER_FLOW_CREDENTIALS_KEY" ]; then
+_credentials_key_file="$SINOPHARM_HOME/.credentials_key"
+if [ "$CMD" != "down" ] && [ -z "$SINOPHARM_CREDENTIALS_KEY" ] && dotenv_provides_secret SINOPHARM_CREDENTIALS_KEY; then
+    echo -e "${GREEN}✓ SINOPHARM_CREDENTIALS_KEY loaded from $ENV_FILE${NC}"
+elif [ "$CMD" != "down" ] && [ -z "$SINOPHARM_CREDENTIALS_KEY" ]; then
     _generated_credentials_key=""
     if [ ! -f "$_credentials_key_file" ]; then
         # 32个随机字节的urlasefect base64,即费内键格式。
@@ -335,8 +345,8 @@ elif [ "$CMD" != "down" ] && [ -z "$DEER_FLOW_CREDENTIALS_KEY" ]; then
             _generated_credentials_key="$(openssl rand -base64 32 | tr '+/' '-_')"; then
             true
         else
-            echo -e "${RED}✗ Cannot generate DEER_FLOW_CREDENTIALS_KEY: python3, python, and openssl are all unavailable.${NC}" >&2
-            echo -e "${RED}  Set DEER_FLOW_CREDENTIALS_KEY manually before running make up.${NC}" >&2
+            echo -e "${RED}✗ Cannot generate SINOPHARM_CREDENTIALS_KEY: python3, python, and openssl are all unavailable.${NC}" >&2
+            echo -e "${RED}  Set SINOPHARM_CREDENTIALS_KEY manually before running make up.${NC}" >&2
             exit 1
         fi
         if ! ( umask 077; set -o noclobber; printf '%s\n' "$_generated_credentials_key" > "$_credentials_key_file" ) 2>/dev/null; then
@@ -344,15 +354,15 @@ elif [ "$CMD" != "down" ] && [ -z "$DEER_FLOW_CREDENTIALS_KEY" ]; then
         fi
     fi
     if [ -n "$_generated_credentials_key" ]; then
-        export DEER_FLOW_CREDENTIALS_KEY="$_generated_credentials_key"
-        echo -e "${GREEN}✓ DEER_FLOW_CREDENTIALS_KEY generated → $_credentials_key_file (back it up)${NC}"
+        export SINOPHARM_CREDENTIALS_KEY="$_generated_credentials_key"
+        echo -e "${GREEN}✓ SINOPHARM_CREDENTIALS_KEY generated → $_credentials_key_file (back it up)${NC}"
     else
         if [ ! -r "$_credentials_key_file" ]; then
             fail_home_permission "$_credentials_key_file" readable
         fi
-        export DEER_FLOW_CREDENTIALS_KEY
-        DEER_FLOW_CREDENTIALS_KEY="$(cat "$_credentials_key_file")"
-        echo -e "${GREEN}✓ DEER_FLOW_CREDENTIALS_KEY loaded from $_credentials_key_file${NC}"
+        export SINOPHARM_CREDENTIALS_KEY
+        SINOPHARM_CREDENTIALS_KEY="$(cat "$_credentials_key_file")"
+        echo -e "${GREEN}✓ SINOPHARM_CREDENTIALS_KEY loaded from $_credentials_key_file${NC}"
     fi
     unset _generated_credentials_key
 fi
@@ -398,18 +408,18 @@ fi
 # ── detect_sandbox_mode ───────────────────────────────────────────────────────
 
 detect_sandbox_mode() {
-    bash "$REPO_ROOT/scripts/sandbox-mode.sh" "$DEER_FLOW_CONFIG_PATH"
+    bash "$REPO_ROOT/scripts/sandbox-mode.sh" "$SINOPHARM_CONFIG_PATH"
 }
 
 # 停止时也包含可选服务，兼容运行期间切换过沙箱模式的部署。
 if [ "$CMD" = "down" ]; then
     COMPOSE_CMD+=(-f "$DOCKER_DIR/docker-compose.provisioner.yaml")
-    export DEER_FLOW_HOME="${DEER_FLOW_HOME:-$REPO_ROOT/backend/.deer-flow}"
-    export DEER_FLOW_CONFIG_PATH="${DEER_FLOW_CONFIG_PATH:-$DEER_FLOW_HOME/config.yaml}"
-    export DEER_FLOW_EXTENSIONS_CONFIG_PATH="${DEER_FLOW_EXTENSIONS_CONFIG_PATH:-$DEER_FLOW_HOME/extensions_config.json}"
-    export DEER_FLOW_REPO_ROOT="${DEER_FLOW_REPO_ROOT:-$REPO_ROOT}"
+    export SINOPHARM_HOME="${SINOPHARM_HOME:-$REPO_ROOT/backend/.deer-flow}"
+    export SINOPHARM_CONFIG_PATH="${SINOPHARM_CONFIG_PATH:-$SINOPHARM_HOME/config.yaml}"
+    export SINOPHARM_EXTENSIONS_CONFIG_PATH="${SINOPHARM_EXTENSIONS_CONFIG_PATH:-$SINOPHARM_HOME/extensions_config.json}"
+    export SINOPHARM_REPO_ROOT="${SINOPHARM_REPO_ROOT:-$REPO_ROOT}"
     export BETTER_AUTH_SECRET="${BETTER_AUTH_SECRET:-placeholder}"
-    export DEER_FLOW_INTERNAL_AUTH_TOKEN="${DEER_FLOW_INTERNAL_AUTH_TOKEN:-placeholder}"
+    export SINOPHARM_INTERNAL_AUTH_TOKEN="${SINOPHARM_INTERNAL_AUTH_TOKEN:-placeholder}"
     "${COMPOSE_CMD[@]}" down
     exit 0
 fi
@@ -445,7 +455,7 @@ if [ "$sandbox_mode" = "provisioner" ]; then
 fi
 
 # 只有使用宿主 Docker 的沙箱需要验证套接字。挂载后容器能控制宿主机。
-docker_socket="$(read_dotenv_value DEER_FLOW_DOCKER_SOCKET)"
+docker_socket="$(read_dotenv_value SINOPHARM_DOCKER_SOCKET)"
 docker_socket="${docker_socket:-/var/run/docker.sock}"
 
 if [ "$sandbox_mode" = "aio" ]; then
@@ -463,9 +473,9 @@ if [ "$sandbox_mode" = "aio" ]; then
     # 在Windows(Git Bash / MSYS )上，导出 /var/run/docker.sock 导
     # 致 MSYS 文件\Git\var\run\ docker.sock 在引用本地多克 Compose 时将其
     # 转换为 C:\Program 文件，触发mkdir错误。 解开默认允许 Compose 评价自己的默认字回
-    # 退 ${DEER_FLOW_DOCKER_SOCKET:- /var/run/docker.sock }).
-    if [[ "$(uname -s)" =~ ^(MINGW|MSYS|CYGWIN) ]] && [ "$DEER_FLOW_DOCKER_SOCKET" = "/var/run/docker.sock" ]; then
-        unset DEER_FLOW_DOCKER_SOCKET
+    # 退 ${SINOPHARM_DOCKER_SOCKET:- /var/run/docker.sock }).
+    if [[ "$(uname -s)" =~ ^(MINGW|MSYS|CYGWIN) ]] && [ "$SINOPHARM_DOCKER_SOCKET" = "/var/run/docker.sock" ]; then
+        unset SINOPHARM_DOCKER_SOCKET
     fi
     echo -e "${GREEN}✓ Docker socket: $docker_socket${NC}"
     echo -e "${YELLOW}  Mounting host Docker socket into gateway (DooD = host root-equivalent). See SECURITY.md.${NC}"

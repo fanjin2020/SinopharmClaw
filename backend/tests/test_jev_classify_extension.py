@@ -7,11 +7,11 @@ from pathlib import Path
 
 import httpx
 import pytest
-from sinopharm_extension_api.auth import ExtensionPrincipal
-from sinopharm_extension_api.plugins import ActionContext, ToolContext
 from langchain_core.messages import AIMessage
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode
+from sinopharm_extension_api.auth import ExtensionPrincipal
+from sinopharm_extension_api.plugins import ActionContext, ToolContext
 
 from sinopharm.extensions.loader import ExtensionSpec, load_extensions
 from sinopharm.extensions.plugin_tools import build_plugin_tools, plugin_tool_name

@@ -1235,7 +1235,7 @@ class TestHttpInboundFileReader:
     def test_aborts_when_stream_exceeds_the_cap(self, monkeypatch):
         from app.channels import manager
 
-        monkeypatch.setattr(manager, "MAX_INBOUND_URL_FILE_BYTES", 5)
+        monkeypatch.setattr("app.channels.inbound_readers.MAX_INBOUND_URL_FILE_BYTES", 5)
         client = _FakeStreamingClient([b"abc", b"def"])  # 6 字节共对5字节的盖
 
         result = _run(manager._read_http_inbound_file({"url": "https://cdn.example/x?token=1", "filename": "x.bin"}, client))  # type: ignore[arg-type]
@@ -1415,7 +1415,7 @@ class TestWecomMediaUrlGate:
 
         from app.channels import manager
 
-        monkeypatch.setattr(manager, "MAX_INBOUND_URL_FILE_BYTES", 4)
+        monkeypatch.setattr("app.channels.inbound_readers.MAX_INBOUND_URL_FILE_BYTES", 4)
         url = "https://ww-aibot-img-1258476243.cos.ap-guangzhou.myqcloud.com/private/BearerSecret?token=QuerySecret"
         client = _FakeStreamingClient([b"abcdef"])
 

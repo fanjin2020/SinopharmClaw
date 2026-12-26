@@ -1,10 +1,10 @@
 "use client";
+
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { fetch as fetchWithAuth } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayFetch } from "@/core/api/gateway-request";
 
 export function AnalysisFeedback({ context }: { context: unknown }) {
   const [show, open] = useState(false);
@@ -32,10 +32,8 @@ export function AnalysisFeedback({ context }: { context: unknown }) {
     set("pending");
     try {
       // 仅发送本人主动填写的建议，不附带上下文、答案或来源数据。
-      const res = await fetchWithAuth(
-        getBackendBaseURL() +
-          "/api/v1/analysis/feedback/" +
-          encodeURIComponent(id),
+      const res = await gatewayFetch(
+        "/api/v1/analysis/feedback/{key}",
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -44,6 +42,7 @@ export function AnalysisFeedback({ context }: { context: unknown }) {
             suggestion: rating === "good" ? "" : text.trim(),
           }),
         },
+        { key: id },
       );
       set(res.ok ? "done" : "error");
     } catch {

@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
+from langchain_core.messages import AIMessage
 from sinopharm_extension_api import (
     ExtensionRuntimeDeps,
     ModelInvocationFailed,
@@ -14,7 +15,6 @@ from sinopharm_extension_api import (
     ModelMessage,
     ModelOutputValidationError,
 )
-from langchain_core.messages import AIMessage
 
 from sinopharm.extensions.gateway import start_services, stop_services
 from sinopharm.extensions.loader import ExtensionSpec, load_extensions

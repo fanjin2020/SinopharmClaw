@@ -88,7 +88,7 @@ export function DatabaseRow({
       if (action === "remove" || (action === "full" && hasDraft)) {
         if (source.published)
           overview = await directoryApi<Impact>(
-            path + "/impact?revision=" + source.revision,
+            `${path}/impact?revision=${source.revision}`,
           );
         const warning =
           action === "remove"
@@ -103,13 +103,13 @@ export function DatabaseRow({
       }
       if (action === "verify") {
         const result = await directoryApi<{ message: string }>(
-          path + "/verify",
+          `${path}/verify`,
           "POST",
         );
         await refresh();
         toast.success(result.message);
       } else if (action === "remove") {
-        await directoryApi(path + "/remove", "POST", {
+        await directoryApi(`${path}/remove`, "POST", {
           ...(overview ? { impact_stamp: overview.stamp } : {}),
           revision: source.revision,
         });
@@ -117,7 +117,7 @@ export function DatabaseRow({
         toast.success("来源已移除");
       } else if (action === "full" || action === "incremental") {
         const draft = await directoryApi<Knowledge>(
-          path + "/learn?mode=" + action + "&revision=" + source.revision,
+          `${path}/learn?mode=${action}&revision=${source.revision}`,
           "POST",
         );
         await refresh();
@@ -128,7 +128,7 @@ export function DatabaseRow({
         );
         manage(draft, "fields");
       } else {
-        manage(await directoryApi<Knowledge>(path + "/knowledge"), action);
+        manage(await directoryApi<Knowledge>(`${path}/knowledge`), action);
       }
     } catch (e) {
       if (action === "verify") await refresh().catch(() => undefined);

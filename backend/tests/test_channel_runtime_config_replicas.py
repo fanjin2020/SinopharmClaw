@@ -44,8 +44,8 @@ CIPHER = CredentialsCipher.from_keys([Fernet.generate_key()])
 
 @pytest.fixture(autouse=True)
 def _app_config(monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "0")
-    monkeypatch.delenv("DEER_FLOW_MULTI_INSTANCE", raising=False)
+    monkeypatch.setenv("SINOPHARM_AUTH_DISABLED", "0")
+    monkeypatch.delenv("SINOPHARM_MULTI_INSTANCE", raising=False)
     set_app_config(
         AppConfig.model_validate(
             {
@@ -134,7 +134,7 @@ def test_saving_credentials_without_an_encryption_key_is_refused(tmp_path, runti
         response = client.post("/api/channels/slack/runtime-config", json={"values": {"bot_token": "xoxb-ui", "app_token": "xapp-ui"}})
 
     assert response.status_code == 503
-    assert "DEER_FLOW_CREDENTIALS_KEY" in response.json()["detail"]
+    assert "SINOPHARM_CREDENTIALS_KEY" in response.json()["detail"]
     assert _runtime_store(runtime_sessions).load_all() == {}
     anyio.run(connection_repo.close)
 
@@ -374,7 +374,7 @@ def test_startup_imports_the_legacy_file_before_overlaying_runtime_config(runtim
     from sinopharm.config import paths as paths_module
     from sinopharm.config.channel_connections_config import ChannelConnectionsConfig
 
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     monkeypatch.setattr(paths_module, "_paths", None)
     legacy = tmp_path / "channels" / "runtime-config.json"
     legacy.parent.mkdir(parents=True, exist_ok=True)

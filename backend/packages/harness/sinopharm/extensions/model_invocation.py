@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from sinopharm_extension_api import (
     ModelInvocationError,
     ModelInvocationFailed,
@@ -24,7 +25,6 @@ from sinopharm_extension_api import (
     ModelOutputValidationError,
     ModelUsage,
 )
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 from sinopharm.models import create_chat_model
 

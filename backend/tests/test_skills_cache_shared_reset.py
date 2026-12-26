@@ -75,7 +75,7 @@ def shared_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     config_path = tmp_path / "shared" / "extensions_config.json"
     config_path.parent.mkdir()
     config_path.write_text(json.dumps({"mcpServers": {}, "skills": {}}), encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(config_path))
     reset_extensions_config()
     clock = _Clock()
     monkeypatch.setattr(prompt_module, "_skills_cache_reset_tracker", SharedResetMarkerTracker(prompt_module.SKILLS_CACHE_RESET_MARKER, clock=clock))

@@ -20,7 +20,7 @@ fi
 # 升级 config.yaml 编号网关装入。 询问绑带解析器而不是复制其
 # 顺序: 使用“ 检查出局”/config.yaml 后端/ 后端
 # config.yaml 现时。 `make dev` 读取退出副本。导入负载为
-# .env。 网关实际。 DEER_FLOW_PROJECT_ROOT
+# .env。 网关实际。 SINOPHARM_PROJECT_ROOT
 # 然后默认退出， 如 serve.sh。当还没有配置时，则不打印任何字。
 # 传过去请求数据打开 stdin 改为 `python -c`: 在 Windows 设置中
 # python/uv resolve through pyenv-win shim layers, arguments cross a cmd.exe
@@ -32,12 +32,12 @@ import sys
 
 from sinopharm.env import load_selected_env_file
 
-# Honor an explicit DEER_FLOW_ENV_FILE selection first: values loaded here
+# Honor an explicit SINOPHARM_ENV_FILE selection first: values loaded here
 # keep precedence over anything app_config's import-time load discovers,
 # matching the Gateway. Only with no selector do we load the checkout .env
 # explicitly, so the probe does not depend on dotenv's frame-based discovery
 # anchoring inside the harness package. Bonus: loading before the import
-# below lets DEER_FLOW_PROJECT_ROOT in the checkout .env win over the
+# below lets SINOPHARM_PROJECT_ROOT in the checkout .env win over the
 # setdefault, as it does for the Gateway.
 if not load_selected_env_file():
     from dotenv import load_dotenv
@@ -46,13 +46,13 @@ if not load_selected_env_file():
 
 from sinopharm.config.app_config import AppConfig
 
-os.environ.setdefault('DEER_FLOW_PROJECT_ROOT', os.environ['REPO_ROOT_WIN_PATH'])
+os.environ.setdefault('SINOPHARM_PROJECT_ROOT', os.environ['REPO_ROOT_WIN_PATH'])
 try:
     sys.stdout.write(str(AppConfig.resolve_config_path()))
 except FileNotFoundError as exc:
-    # An explicit DEER_FLOW_CONFIG_PATH that does not exist stops the Gateway
+    # An explicit SINOPHARM_CONFIG_PATH that does not exist stops the Gateway
     # too; never upgrade a fallback file in its place.
-    if os.environ.get('DEER_FLOW_CONFIG_PATH'):
+    if os.environ.get('SINOPHARM_CONFIG_PATH'):
         sys.exit(f'ERROR {exc}')
 except ValueError as exc:
     sys.exit(f'ERROR {exc}')

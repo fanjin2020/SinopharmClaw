@@ -71,7 +71,7 @@ export function Monitor() {
   useEffect(() => {
     const stop = new AbortController();
     void directoryApi<Snapshot>(
-      "dispatch/metrics?hours=" + hours,
+      `dispatch/metrics?hours=${hours}`,
       "GET",
       undefined,
       stop.signal,

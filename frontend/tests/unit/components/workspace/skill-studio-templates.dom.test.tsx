@@ -56,7 +56,7 @@ test("工坊模板仅用本应用的有效版本创建并打开可编辑草稿",
   mock
     .mockResolvedValueOnce({ admin: false, apps: [{ id: "hr", name: "人力" }] })
     .mockResolvedValueOnce(workspace)
-    .mockImplementationOnce(async (_path, body) => ({
+    .mockImplementationOnce(async (...[_path, body]) => ({
       id: "new-draft",
       revision: 1,
       body: (body as { body: Blueprint }).body,

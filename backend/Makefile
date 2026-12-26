@@ -1,20 +1,20 @@
-DEER_FLOW_HOME ?= $(CURDIR)/.deer-flow
-DEER_FLOW_HOME := $(abspath $(DEER_FLOW_HOME))
+SINOPHARM_HOME ?= $(CURDIR)/.deer-flow
+SINOPHARM_HOME := $(abspath $(SINOPHARM_HOME))
 BACKEND_SANDBOX_HOME := $(abspath $(CURDIR)/sandbox)
 
 install:
 	uv sync --locked
 
 dev:
-	mkdir -p "$(DEER_FLOW_HOME)" "$(BACKEND_SANDBOX_HOME)"
-	PYTHONPATH=. PYTHONIOENCODING=utf-8 PYTHONUTF8=1 DEER_FLOW_HOME="$(DEER_FLOW_HOME)" uv run --locked uvicorn app.gateway.app:app --host 127.0.0.1 --port 8001 --no-proxy-headers \
+	mkdir -p "$(SINOPHARM_HOME)" "$(BACKEND_SANDBOX_HOME)"
+	PYTHONPATH=. PYTHONIOENCODING=utf-8 PYTHONUTF8=1 SINOPHARM_HOME="$(SINOPHARM_HOME)" uv run --locked uvicorn app.gateway.app:app --host 127.0.0.1 --port 8001 --no-proxy-headers \
 		--reload \
 		--reload-include='*.yaml' \
 		--reload-include='.env' \
 		--reload-exclude='*.pyc' \
 		--reload-exclude='__pycache__' \
 		--reload-exclude="$(BACKEND_SANDBOX_HOME)" \
-		--reload-exclude="$(DEER_FLOW_HOME)"
+		--reload-exclude="$(SINOPHARM_HOME)"
 
 gateway:
 	PYTHONPATH=. PYTHONIOENCODING=utf-8 PYTHONUTF8=1 uv run --locked uvicorn app.gateway.app:app --host 127.0.0.1 --port 8001 --no-proxy-headers
@@ -30,7 +30,7 @@ $(TEST_SHARD_TARGETS):
 	$(MAKE) --no-print-directory test-shard SPLITS=4 GROUP=$(patsubst test-shard-%,%,$@)
 
 test-live:
-	DEER_FLOW_RUN_LIVE_TESTS=1 PYTHONPATH=. PYTHONIOENCODING=utf-8 PYTHONUTF8=1 uv run pytest -m live tests/ -v -s
+	SINOPHARM_RUN_LIVE_TESTS=1 PYTHONPATH=. PYTHONIOENCODING=utf-8 PYTHONUTF8=1 uv run pytest -m live tests/ -v -s
 
 test-blocking-io:
 	PYTHONPATH=. PYTHONIOENCODING=utf-8 PYTHONUTF8=1 uv run pytest tests/blocking_io -q --tb=short

@@ -133,7 +133,7 @@ def test_user_scoped_skill_states_store_lf_bytes(user_storage, tmp_path: Path, m
 
 
 def test_agent_store_soul_keeps_lf_bytes(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     monkeypatch.setattr("sinopharm.config.paths._paths", None)
     soul = "# Persona\nAnswer briefly.\n"
     with _windows_text_writes(monkeypatch):
@@ -144,7 +144,7 @@ def test_agent_store_soul_keeps_lf_bytes(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_managed_subagent_file_store_keeps_lf_bytes(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     monkeypatch.setattr("sinopharm.config.paths._paths", None)
     definition = ManagedSubagentDefinition(
         name="lf-researcher",
@@ -171,7 +171,7 @@ async def test_user_profile_update_keeps_lf_bytes(tmp_path: Path, monkeypatch) -
     from app.gateway.routers.agents import UserProfileUpdateRequest, update_user_profile
     from sinopharm.config.agents_api_config import load_agents_api_config_from_dict
 
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     monkeypatch.setattr("sinopharm.config.paths._paths", None)
     load_agents_api_config_from_dict({"enabled": True})
     try:

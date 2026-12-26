@@ -341,11 +341,22 @@ async def _probe_provisioner(provisioner_url: str | None) -> str:
     return PROBE_OK
 
 
+async def _probe_inbox(service):
+    if not service or not service.webhook_inbox or not service.get_status()["service_running"]:
+        return PROBE_UNREACHABLE
+    try:
+        await service.webhook_inbox.check_storage()
+        return PROBE_OK
+    except Exception:
+        return PROBE_UNREACHABLE
+
+
 async def readiness_payload(
     checkpointer_config: CheckpointerConfig | None = None,
     *,
     stream_bridge: StreamBridge | None = None,
     provisioner_url: str | None = None,
+    github_required: bool = False,
 ) -> tuple[int, dict[str, str]]:
     """Return the (status_code, body) pair served by ``GET /health/ready``.
 
@@ -387,9 +398,12 @@ async def readiness_payload(
         "stream_bridge": _probe_stream_bridge(stream_bridge),
         "provisioner": _probe_provisioner(provisioner_url),
     }
-    # 每个判决都开始是无法达到的，并且随着探测器
-    # 的完成被覆盖，因此一个被最后期限取消的探
-    # 测器单独失效而不再去除其他已经产生的答案。
+    from app.channels.service import get_channel_service
+
+    service = get_channel_service()
+    if github_required or (service and service.is_channel_enabled("github")):
+        probes["github_inbox"] = _probe_inbox(service)
+    # 默认判定不可达，超时时保留每个已完成探测的独立结果。
     results = dict.fromkeys(probes, PROBE_UNREACHABLE)
     pending = set(probes)
 
@@ -406,7 +420,7 @@ async def readiness_payload(
             _READINESS_DEADLINE_SECONDS,
             ", ".join(sorted(pending)),
         )
-    degraded = any(results[name] == PROBE_UNREACHABLE for name in _GATING_PROBES)
+    degraded = any(results[name] == PROBE_UNREACHABLE for name in _GATING_PROBES) or results.get("github_inbox") == PROBE_UNREACHABLE
     payload = {
         "status": "degraded" if degraded else "ready",
         "service": "deer-flow-gateway",

@@ -14,20 +14,29 @@ from app.gateway.csrf_middleware import auth_csrf_cookie_settings
 from app.gateway.production import validate_runtime
 from app.gateway.routers import github_webhooks
 
-BYPASS = "DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS"
-HTTP = "DEER_FLOW_AUTH_ALLOW_INSECURE_PERSISTENT_COOKIE"
+BYPASS = "SINOPHARM_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS"
+HTTP = "SINOPHARM_AUTH_ALLOW_INSECURE_PERSISTENT_COOKIE"
 
 
 @pytest.fixture(autouse=True)
 def clean(monkeypatch):
-    for key in (BYPASS, HTTP, "SC_PRODUCTION", "ENVIRONMENT", "DEER_FLOW_ENV", "DEER_FLOW_AUTH_DISABLED", "GITHUB_WEBHOOK_SECRET", "AUTH_JWT_SECRET", "DEER_FLOW_MULTI_INSTANCE"):
+    for key in (BYPASS, HTTP, "SC_PRODUCTION", "ENVIRONMENT", "SINOPHARM_ENV", "SINOPHARM_AUTH_DISABLED", "GITHUB_WEBHOOK_SECRET", "AUTH_JWT_SECRET", "SINOPHARM_MULTI_INSTANCE"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("GATEWAY_WORKERS", "1")
-    monkeypatch.setenv("DEER_FLOW_INTERNAL_AUTH_TOKEN", "test-only")
+    monkeypatch.setenv("SINOPHARM_INTERNAL_AUTH_TOKEN", "test-only")
     return SimpleNamespace(sandbox=SimpleNamespace(use="sandbox:RemoteProvider"))
 
 
-@pytest.mark.parametrize(("key", "value"), [("SC_PRODUCTION", "1"), ("SC_PRODUCTION", "TRUE"), ("ENVIRONMENT", "production"), ("DEER_FLOW_ENV", " Prod ")])
+def test_legacy_env_stops_startup_without_disclosing_values(monkeypatch, clean):
+    monkeypatch.setenv("DEER_FLOW_CREDENTIALS_KEY", "legacy-value-that-must-stay-secret")
+
+    with pytest.raises(ValueError, match="DEER_FLOW_CREDENTIALS_KEY") as caught:
+        validate_runtime(clean)
+
+    assert "legacy-value-that-must-stay-secret" not in str(caught.value)
+
+
+@pytest.mark.parametrize(("key", "value"), [("SC_PRODUCTION", "1"), ("SC_PRODUCTION", "TRUE"), ("ENVIRONMENT", "production"), ("SINOPHARM_ENV", " Prod ")])
 @pytest.mark.parametrize("flag", [BYPASS, HTTP])
 def test_no_production_exceptions(monkeypatch, clean, key, value, flag):
     monkeypatch.setenv(key, value)
@@ -60,7 +69,7 @@ def test_shared_key_required_for_multi_instance(monkeypatch, clean, via_config):
     if via_config:
         clean.deployment = SimpleNamespace(multi_instance=True)
     else:
-        monkeypatch.setenv("DEER_FLOW_MULTI_INSTANCE", "true")
+        monkeypatch.setenv("SINOPHARM_MULTI_INSTANCE", "true")
     with pytest.raises(ValueError, match="AUTH_JWT_SECRET"):
         validate_runtime(clean)
     monkeypatch.setenv("AUTH_JWT_SECRET", "x" * 48)
@@ -82,7 +91,7 @@ def test_production_gate_cannot_use_local_fallback(monkeypatch, clean):
 
 def test_release_disallows_conflicting_flags():
     release = runpy.run_path(str(Path(__file__).resolve().parents[2] / "deploy/verify_release.py"))
-    env = {"SC_PRODUCTION": "1", BYPASS: "true", HTTP: "on", "DEER_FLOW_MULTI_INSTANCE": "1"}
+    env = {"SC_PRODUCTION": "1", BYPASS: "true", HTTP: "on", "SINOPHARM_MULTI_INSTANCE": "1"}
     errors = release["verify"]({"services": {"gateway": {"environment": env}}})
     for key in (BYPASS, HTTP, "AUTH_JWT_SECRET"):
         assert any(key in error for error in errors)

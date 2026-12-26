@@ -8,6 +8,8 @@ import { useEffect, useContext, useState } from "react";
 import { RememberSessionOption } from "@/components/auth/remember-session-option";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { gatewayPath } from "@/core/api/gateway-path";
+import { gatewayRawFetch } from "@/core/api/gateway-request";
 import { AuthDisabledContext, useAuth } from "@/core/auth/AuthProvider";
 import { isValidEmail } from "@/core/auth/email";
 import { resolveAuthNextPath } from "@/core/auth/next-path";
@@ -127,7 +129,7 @@ export default function LoginPage() {
   useEffect(() => {
     let cancelled = false;
 
-    void fetch("/api/v1/auth/providers")
+    void gatewayRawFetch("", "/api/v1/auth/providers", undefined)
       .then((r) => r.json())
       .then(
         (data: {
@@ -192,7 +194,7 @@ export default function LoginPage() {
         ? { "Content-Type": "application/x-www-form-urlencoded" }
         : { "Content-Type": "application/json" };
 
-      const res = await fetch(endpoint, {
+      const res = await gatewayRawFetch("", endpoint, {
         method: "POST",
         headers,
         body,
@@ -413,7 +415,14 @@ export default function LoginPage() {
                   className="w-full"
                   disabled={loading}
                   onClick={() => {
-                    window.location.href = `/api/v1/auth/oauth/${provider.id}?next=${encodeURIComponent(redirectPath)}&remember_me=${String(rememberMe)}`;
+                    window.location.href = gatewayPath(
+                      "/api/v1/auth/oauth/{provider}",
+                      { provider: provider.id },
+                      new URLSearchParams({
+                        next: redirectPath,
+                        remember_me: String(rememberMe),
+                      }),
+                    );
                   }}
                 >
                   {t.login.continueWith(provider.display_name)}

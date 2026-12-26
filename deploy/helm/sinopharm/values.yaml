@@ -39,7 +39,7 @@ gateway:
   # `database` + `checkpointer`, `run_events.backend: db`,
   # `run_ownership.heartbeat_enabled: true`
   # 和 Redis 流桥沙箱。 ) 从中推断出所有权租赁。
-  # 图表还显示出口 DEER_FLOW_MULTI_INSTANCE=true
+  # 图表还显示出口 SINOPHARM_MULTI_INSTANCE=true
   # 当复制 > 1 时， 网关启动门执行这些先决条件，而不是呆呆(工人只看到
   # 一个Pod)。 IM 频道随行 `channels.leader_lease`
   # 内 `config` (默认) `auto`,并带有 > 1的复制品:
@@ -60,7 +60,7 @@ gateway:
   # 明确多事件声明( 布尔)。 留置未设定( )null)从 `replicas`
   # 上方。设置 `true` 缩放前网关与 `kubectl scale`
   # 或一种 HPA:这些修改复制品的计数，没有 Helm 升级，因此
-  # DEER_FLOW_MULTI_INSTANCE,该 PodDisruptionBudget
+  # SINOPHARM_MULTI_INSTANCE,该 PodDisruptionBudget
   # 和所需共享资源 AUTH_JWT_SECRET 否则，将保留他们的
   # 注意 PodDisruptionBudget
   # minAvailable:1)一旦 true,即会立即提供:除非扩
@@ -278,7 +278,7 @@ postgresql:
 #    活泼运行事件到达连接到任意的客户端网关舱( 交叉波德) SSE 交付+重联重放，
 #    PR #3191。 组合模式( 默认) 部署单倍重置 StatefulSet;
 #    设置 `enabled: false` 用于使用外部管理 Redis。该词网
-#    关读取 DEER_FLOW_STREAM_BRIDGE_REDIS_URL 从
+#    关读取 SINOPHARM_STREAM_BRIDGE_REDIS_URL 从
 #    解析后的秘密。 config.yaml 's stream_bridge.type是 `redis` 默认的。
 redis:
   # -- 部署捆绑的 redis StatefulSet。 禁用外部 Redis。
@@ -349,14 +349,16 @@ secrets: {}
 existingSecret: ""
 # - 使用现有的机密来获取应用程序机密，而不是生成 `<release>-app`.
 #    它必须持有 BETTER_AUTH_SECRET (前端)、
-#    DEER_FLOW_INTERNAL_AUTH_TOKEN、 PROVISIONER_API_KEY
+#    SINOPHARM_INTERNAL_AUTH_TOKEN、 PROVISIONER_API_KEY
 #    (共享网关->沙盒-提供商密钥，同时需要 `provisioner.enabled`
 #    ),并且不止一个网关实例， AUTH_JWT_SECRET (会话-曲奇)
 #    签名密钥， 每张纸必须共享。 它也应该持有
-#    DEER_FLOW_CREDENTIALS_KEY (存储的倒置
+#    SINOPHARM_CREDENTIALS_KEY (存储的倒置
 #    键) 凭据，一个 Fernet 键。一个多功能网关与
 #    channel_connections 启用后拒绝启动。
 existingAppSecret: ""
+# 确认旧版本已退出且回退窗口结束后，关闭此项以移除托管 Secret 中的旧键。
+retainLegacyAppSecretKeys: true
 
 # -- 在nginx前(2026港)出入口入内。 nginx保留了所有内部通路。
 ingress:
@@ -437,7 +439,7 @@ config: |
   # Stream bridge: `redis` (default) stores per-run SSE events in Redis Streams
   # so live run events reach a client on any gateway pod (cross-pod SSE delivery
   # + reconnect replay, PR #3191). The URL is read from the
-  # DEER_FLOW_STREAM_BRIDGE_REDIS_URL env var injected from the redis Secret.
+  # SINOPHARM_STREAM_BRIDGE_REDIS_URL env var injected from the redis Secret.
   # Set `type: memory` (and disable the redis chart) for single-pod-only mode.
   stream_bridge:
     type: redis

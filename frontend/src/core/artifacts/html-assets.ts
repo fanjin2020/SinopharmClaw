@@ -1,3 +1,5 @@
+import { gatewayRawFetch } from "@/core/api/gateway-request";
+
 import { appendHtmlPreviewBaseHref } from "./preview";
 
 const MAX_RESOURCES = 32;
@@ -136,12 +138,13 @@ export async function prepareHtmlPreview(
   };
   if (!artifactUrl) return unchanged;
   const source = new URL(artifactUrl, window.location.href);
-  const route = /^(.*\/api\/threads\/[^/]+\/artifacts\/)/.exec(
+  const match = /^(.*)\/api\/threads\/([^/]+)\/artifacts\//.exec(
     source.pathname,
-  )?.[1];
+  );
   // 公共演示和非线性文档预览保留了它们现有的路径。
-  if (!route || !["http:", "https:"].includes(source.protocol))
+  if (!match || !["http:", "https:"].includes(source.protocol))
     return unchanged;
+  const [route, prefix, encodedThreadId] = match;
 
   const controller = new AbortController();
   const abort = () => controller.abort(signal?.reason);
@@ -166,13 +169,13 @@ export async function prepareHtmlPreview(
   function localUrl(value: string, base: string) {
     if (!value || value.startsWith("#")) return null;
     const target = new URL(value, base);
-    if (target.origin !== source.origin || !target.pathname.startsWith(route!))
+    if (target.origin !== source.origin || !target.pathname.startsWith(route))
       return null;
     if (target.username || target.password) return null;
     try {
       if (
         target.pathname
-          .slice(route!.length)
+          .slice(route.length)
           .split("/")
           .some((segment) => /[/\\\u0000]/.test(decodeURIComponent(segment)))
       )
@@ -225,12 +228,25 @@ export async function prepareHtmlPreview(
       controller.signal.throwIfAborted();
       // 失败的可选资产不能触发客户端的 API 全页
       // 登录重定向。 顶级文档负载保留了此认证策略。
-      const response = await globalThis.fetch(target.href, {
-        credentials: "include",
-        signal: controller.signal,
-        redirect: "error",
-        ...(integrity ? { integrity } : {}),
-      });
+      const response = await gatewayRawFetch(
+        source.origin + prefix,
+        "/api/threads/{thread_id}/artifacts/{path}",
+        {
+          credentials: "include",
+          signal: controller.signal,
+          redirect: "error",
+          ...(integrity ? { integrity } : {}),
+        },
+        {
+          thread_id: decodeURIComponent(encodedThreadId!),
+          path: target.pathname
+            .slice(route.length)
+            .split("/")
+            .map(decodeURIComponent)
+            .join("/"),
+        },
+        target.search,
+      );
       if (!response.ok || !response.body)
         throw new Error("Artifact resource unavailable");
       const reader = response.body.getReader();

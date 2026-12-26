@@ -57,7 +57,7 @@ docker compose -f docker/docker-compose.yaml -f docker/docker-compose.production
 
 启动、查看日志和停止时使用与验证时相同的文件组合。源码构建入口 `scripts/deploy.sh` 根据配置选择本地、Kubernetes 或 DooD 模式。切换模式时应重新构建，避免继续使用上一次的镜像。DooD 通过单独的覆盖文件选择含 Docker 客户端的镜像阶段，开发脚本指定 dev。宿主套接字具备控制宿主机的能力，生产发布校验继续拒绝该挂载。
 
-前端镜像运行 `node server.js`。构建时通过 `DEER_FLOW_INTERNAL_GATEWAY_BASE_URL` 指定容器网络中的网关，默认值为 `http://gateway:8001`。容器内检查登录、工作区、静态资源、中文文档和搜索索引，确保 `.next/static` 和包含 `_pagefind` 的 `public` 随独立运行包交付。原生部署继续使用原有启动命令。
+前端镜像运行 `node server.js`。构建时通过 `SINOPHARM_INTERNAL_GATEWAY_BASE_URL` 指定容器网络中的网关，默认值为 `http://gateway:8001`。容器内检查登录、工作区、静态资源、中文文档和搜索索引，确保 `.next/static` 和包含 `_pagefind` 的 `public` 随独立运行包交付。原生部署继续使用原有启动命令。
 
 ## 审计条目对照
 
@@ -120,4 +120,4 @@ docker compose -f docker/docker-compose.yaml -f docker/docker-compose.production
 
 部署 Kubernetes 沙箱时追加 `SC_WITH_PROVISIONER=1`。启用达梦时追加 `SC_WITH_DM=1`，填写宿主机 `SC_DM_CERT_DIR` 并完成加密验收。Compose 将证书目录只读挂载至 `/run/sc/dm-certs`。原生部署使用绝对路径 `SC_DM_SSL_PATH`。驱动启动前的目录检查和确认开关不能判断证书真伪，须在隔离环境分别验证正确证书成功、错误服务身份和不可信证书失败，并由数据库端确认会话加密。请参考[达梦异步接口](https://eco.dameng.com/document/dm/zh-cn/pm/dmasync-package.html)和[证书路径说明](https://eco.dameng.com/document/dm/zh-cn/pm/dmpython-interface.html)。
 
-使用 PostgreSQL 多实例前核对实际副本数，跨主机按 `DEER_FLOW_MULTI_INSTANCE=1` 显式声明。启动检查继续验证运行事件持久化、心跳、Redis 流桥等共享状态。单机 SQLite 备份定时计划和异地恢复仍由部署环境安排。
+使用 PostgreSQL 多实例前核对实际副本数，跨主机按 `SINOPHARM_MULTI_INSTANCE=1` 显式声明。启动检查继续验证运行事件持久化、心跳、Redis 流桥等共享状态。单机 SQLite 备份定时计划和异地恢复仍由部署环境安排。

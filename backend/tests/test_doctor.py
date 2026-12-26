@@ -160,11 +160,11 @@ class TestCheckConfigExists:
 def runtime_path_env(monkeypatch):
     """Clear the runtime path variables and restore them after the test.
 
-    ``main()`` defaults ``DEER_FLOW_PROJECT_ROOT`` in ``os.environ`` the way
+    ``main()`` defaults ``SINOPHARM_PROJECT_ROOT`` in ``os.environ`` the way
     ``make dev`` does. ``monkeypatch.delenv`` records nothing for an unset
     variable, so set each one first to make teardown remove what main() adds.
     """
-    for name in ("DEER_FLOW_CONFIG_PATH", "DEER_FLOW_PROJECT_ROOT"):
+    for name in ("SINOPHARM_CONFIG_PATH", "SINOPHARM_PROJECT_ROOT"):
         monkeypatch.setenv(name, "")
         monkeypatch.delenv(name)
     return monkeypatch
@@ -174,49 +174,49 @@ class TestResolveConfigPath:
     def test_uses_config_path_env(self, tmp_path, runtime_path_env):
         cfg = tmp_path / "elsewhere.yaml"
         cfg.write_text("config_version: 5\n")
-        runtime_path_env.setenv("DEER_FLOW_CONFIG_PATH", str(cfg))
-        runtime_path_env.setenv("DEER_FLOW_PROJECT_ROOT", str(tmp_path / "root"))
+        runtime_path_env.setenv("SINOPHARM_CONFIG_PATH", str(cfg))
+        runtime_path_env.setenv("SINOPHARM_PROJECT_ROOT", str(tmp_path / "root"))
 
         assert doctor.resolve_config_path() == (cfg, None)
 
     def test_missing_config_path_env_fails(self, tmp_path, runtime_path_env):
         (tmp_path / "config.yaml").write_text("config_version: 5\n")
         missing = tmp_path / "missing.yaml"
-        runtime_path_env.setenv("DEER_FLOW_CONFIG_PATH", str(missing))
-        runtime_path_env.setenv("DEER_FLOW_PROJECT_ROOT", str(tmp_path))
+        runtime_path_env.setenv("SINOPHARM_CONFIG_PATH", str(missing))
+        runtime_path_env.setenv("SINOPHARM_PROJECT_ROOT", str(tmp_path))
 
         path, failure = doctor.resolve_config_path()
 
         assert path == missing
         assert failure is not None
         assert failure.status == "fail"
-        assert "DEER_FLOW_CONFIG_PATH" in failure.detail
-        assert "DEER_FLOW_CONFIG_PATH" in failure.fix
+        assert "SINOPHARM_CONFIG_PATH" in failure.detail
+        assert "SINOPHARM_CONFIG_PATH" in failure.fix
 
     def test_uses_config_under_project_root_env(self, tmp_path, runtime_path_env):
         cfg = tmp_path / "config.yaml"
         cfg.write_text("config_version: 5\n")
-        runtime_path_env.setenv("DEER_FLOW_PROJECT_ROOT", str(tmp_path))
+        runtime_path_env.setenv("SINOPHARM_PROJECT_ROOT", str(tmp_path))
 
         assert doctor.resolve_config_path() == (cfg, None)
 
     def test_missing_project_root_env_fails(self, tmp_path, runtime_path_env):
         missing_root = tmp_path / "missing-root"
-        runtime_path_env.setenv("DEER_FLOW_PROJECT_ROOT", str(missing_root))
+        runtime_path_env.setenv("SINOPHARM_PROJECT_ROOT", str(missing_root))
 
         path, failure = doctor.resolve_config_path()
 
         assert not path.exists()
         assert failure is not None
         assert failure.status == "fail"
-        assert "DEER_FLOW_PROJECT_ROOT" in failure.detail
-        assert "DEER_FLOW_PROJECT_ROOT" in failure.fix
+        assert "SINOPHARM_PROJECT_ROOT" in failure.detail
+        assert "SINOPHARM_PROJECT_ROOT" in failure.fix
 
     def test_no_config_anywhere_is_a_plain_missing_config(self, tmp_path, runtime_path_env):
         from sinopharm.config import app_config
 
         runtime_path_env.setattr(app_config, "_legacy_config_candidates", lambda: ())
-        runtime_path_env.setenv("DEER_FLOW_PROJECT_ROOT", str(tmp_path))
+        runtime_path_env.setenv("SINOPHARM_PROJECT_ROOT", str(tmp_path))
 
         path, failure = doctor.resolve_config_path()
 
@@ -236,7 +236,7 @@ class TestResolveConfigPath:
             return real_import(name, *args, **kwargs)
 
         runtime_path_env.setattr(builtins, "__import__", broken_import)
-        runtime_path_env.setenv("DEER_FLOW_PROJECT_ROOT", str(tmp_path))
+        runtime_path_env.setenv("SINOPHARM_PROJECT_ROOT", str(tmp_path))
 
         path, failure = doctor.resolve_config_path()
 
@@ -551,7 +551,9 @@ class TestCheckWebSearch:
     def test_ddg_always_ok(self, tmp_path):
         cfg = tmp_path / "config.yaml"
         cfg.write_text(
-            "config_version: 5\nmodels:\n  - name: default\n    use: langchain_openai:ChatOpenAI\n    model: gpt-4o\n    api_key: $OPENAI_API_KEY\ntools:\n  - name: web_search\n    use: sinopharm.community.ddg_search.tools:web_search_tool\n"
+            "config_version: 5\nmodels:\n  - name: default\n    use: langchain_openai:ChatOpenAI\n"
+            "    model: gpt-4o\n    api_key: $OPENAI_API_KEY\ntools:\n  - name: web_search\n"
+            "    use: sinopharm.community.ddg_search.tools:web_search_tool\n"
         )
         result = doctor.check_web_search(cfg)
         assert result.status == "ok"
@@ -1209,14 +1211,14 @@ class TestMainConfigResolution:
     def test_missing_config_path_env_fails_even_with_a_checkout_config(self, tmp_path, runtime_path_env, capsys):
         repo_root = _fake_checkout(tmp_path, runtime_path_env)
         (repo_root / "config.yaml").write_text("config_version: 5\nmodels: []\n")
-        runtime_path_env.setenv("DEER_FLOW_CONFIG_PATH", str(tmp_path / "missing.yaml"))
+        runtime_path_env.setenv("SINOPHARM_CONFIG_PATH", str(tmp_path / "missing.yaml"))
 
         exit_code = doctor.main()
 
         output = capsys.readouterr().out
         assert exit_code == 1
         assert "✗ config.yaml found" in output
-        assert "DEER_FLOW_CONFIG_PATH" in output
+        assert "SINOPHARM_CONFIG_PATH" in output
         # 结账的 config.yaml
         # 不是网关读的，所以没有报道。
         assert "— config.yaml loadable" in output
@@ -1226,7 +1228,7 @@ class TestMainConfigResolution:
         _fake_checkout(tmp_path, runtime_path_env)
         cfg = tmp_path / "custom.yaml"
         cfg.write_text("config_version: 5\nmodels: []\n")
-        runtime_path_env.setenv("DEER_FLOW_CONFIG_PATH", str(cfg))
+        runtime_path_env.setenv("SINOPHARM_CONFIG_PATH", str(cfg))
 
         doctor.main()
 
@@ -1242,7 +1244,7 @@ class TestMainConfigResolution:
         # /config.yaml 而不愿留下后端/ config.yaml.
         # 从cwd中解析会取出后端副本取出。
         if project_root_env is not None:
-            runtime_path_env.setenv("DEER_FLOW_PROJECT_ROOT", project_root_env)
+            runtime_path_env.setenv("SINOPHARM_PROJECT_ROOT", project_root_env)
         backend_dir = repo_root / "backend"
         backend_dir.mkdir()
         runtime_path_env.chdir(backend_dir)
@@ -1258,14 +1260,14 @@ class TestMainConfigResolution:
     def test_missing_project_root_env_fails(self, tmp_path, runtime_path_env, capsys):
         repo_root = _fake_checkout(tmp_path, runtime_path_env)
         (repo_root / "config.yaml").write_text("config_version: 5\nmodels: []\n")
-        runtime_path_env.setenv("DEER_FLOW_PROJECT_ROOT", str(tmp_path / "missing-root"))
+        runtime_path_env.setenv("SINOPHARM_PROJECT_ROOT", str(tmp_path / "missing-root"))
 
         exit_code = doctor.main()
 
         output = capsys.readouterr().out
         assert exit_code == 1
         assert "✗ config.yaml found" in output
-        assert "DEER_FLOW_PROJECT_ROOT" in output
+        assert "SINOPHARM_PROJECT_ROOT" in output
 
     def test_dotenv_config_path_overrides_the_shell_like_make_dev(self, tmp_path, runtime_path_env, capsys):
         # serve.sh 来源于.env在外壳上，所以网关即
@@ -1273,8 +1275,8 @@ class TestMainConfigResolution:
         repo_root = _fake_checkout(tmp_path, runtime_path_env)
         cfg = tmp_path / "from-dotenv.yaml"
         cfg.write_text("config_version: 5\nmodels:\n  - name: dotenv-model\n")
-        (repo_root / ".env").write_text(f"DEER_FLOW_CONFIG_PATH={cfg}\n")
-        runtime_path_env.setenv("DEER_FLOW_CONFIG_PATH", str(tmp_path / "missing.yaml"))
+        (repo_root / ".env").write_text(f"SINOPHARM_CONFIG_PATH={cfg}\n")
+        runtime_path_env.setenv("SINOPHARM_CONFIG_PATH", str(tmp_path / "missing.yaml"))
 
         doctor.main()
 
@@ -1285,8 +1287,8 @@ class TestMainConfigResolution:
     def test_dotenv_project_root_overrides_the_shell_like_make_dev(self, tmp_path, runtime_path_env, capsys):
         repo_root = _fake_checkout(tmp_path, runtime_path_env)
         (repo_root / "config.yaml").write_text("config_version: 5\nmodels:\n  - name: checkout-model\n")
-        (repo_root / ".env").write_text(f"DEER_FLOW_PROJECT_ROOT={repo_root}\n")
-        runtime_path_env.setenv("DEER_FLOW_PROJECT_ROOT", str(tmp_path / "missing-root"))
+        (repo_root / ".env").write_text(f"SINOPHARM_PROJECT_ROOT={repo_root}\n")
+        runtime_path_env.setenv("SINOPHARM_PROJECT_ROOT", str(tmp_path / "missing-root"))
 
         doctor.main()
 
@@ -1295,12 +1297,12 @@ class TestMainConfigResolution:
         assert "✓ models configured  (1 model(s))" in output
 
     def test_empty_dotenv_config_path_clears_the_shell_value_like_make_dev(self, tmp_path, runtime_path_env, capsys):
-        # 索克通 `DEER_FLOW_CONFIG_PATH=` 输出出一空
+        # 索克通 `SINOPHARM_CONFIG_PATH=` 输出出一空
         # 值，解克通会跳过，所以网关倒回"检查出" /config.yaml.
         repo_root = _fake_checkout(tmp_path, runtime_path_env)
         (repo_root / "config.yaml").write_text("config_version: 5\nmodels:\n  - name: checkout-model\n")
-        (repo_root / ".env").write_text("DEER_FLOW_CONFIG_PATH=\n")
-        runtime_path_env.setenv("DEER_FLOW_CONFIG_PATH", str(tmp_path / "missing.yaml"))
+        (repo_root / ".env").write_text("SINOPHARM_CONFIG_PATH=\n")
+        runtime_path_env.setenv("SINOPHARM_CONFIG_PATH", str(tmp_path / "missing.yaml"))
 
         doctor.main()
 
@@ -1311,10 +1313,10 @@ class TestMainConfigResolution:
     @pytest.mark.parametrize(
         ("name", "value", "found"),
         [
-            ("DEER_FLOW_CONFIG_PATH", "~/cfg.yaml", True),
-            ("DEER_FLOW_PROJECT_ROOT", "~/repo", True),
+            ("SINOPHARM_CONFIG_PATH", "~/cfg.yaml", True),
+            ("SINOPHARM_PROJECT_ROOT", "~/repo", True),
             # 击打留下了引用的平面文字，所以网关也失败了。
-            ("DEER_FLOW_CONFIG_PATH", '"~/cfg.yaml"', False),
+            ("SINOPHARM_CONFIG_PATH", '"~/cfg.yaml"', False),
         ],
         ids=["config-path", "project-root", "quoted-config-path"],
     )

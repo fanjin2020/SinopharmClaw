@@ -219,6 +219,12 @@ async def _load_channels_config(request: Request, config: ChannelConnectionsConf
     channels_config = extra.get("channels")
     result = dict(channels_config) if isinstance(channels_config, dict) else {}
     await asyncio.to_thread(merge_runtime_channel_configs, result, config, store=await _get_runtime_config_store(request))
+    if getattr(request.app.state, "gateway_role", "all") == "web":
+        from app.channels.service import get_channel_service
+
+        service = get_channel_service()
+        if service is not None:
+            await service.refresh_peer_status()
     return result
 
 
@@ -231,7 +237,7 @@ def _get_repository(request: Request, config: ChannelConnectionsConfig) -> Chann
     if sf is None:
         raise HTTPException(status_code=503, detail="Channel connection persistence is not available")
 
-    # 在网关启动阶段（lifespan）从环境变量加载 DEER_FLOW_CREDENTIALS_KEY。
+    # 在网关启动阶段（lifespan）从环境变量加载 SINOPHARM_CREDENTIALS_KEY。
     # 此处只复用已初始化的凭据加密器。
     repo = ChannelConnectionRepository(sf, cipher=getattr(request.app.state, "credentials_cipher", None))
     request.app.state.channel_connection_repo = repo
@@ -762,7 +768,7 @@ async def _apply_runtime_channel_config(request: Request, config: ChannelConnect
     if not (await _get_runtime_config_store(request)).can_store_credentials:
         raise HTTPException(
             status_code=503,
-            detail="Channel credentials cannot be stored: the credentials encryption key (DEER_FLOW_CREDENTIALS_KEY) is unavailable. Check the Gateway logs, or configure the channel in config.yaml.",
+            detail="Channel credentials cannot be stored: the credentials encryption key (SINOPHARM_CREDENTIALS_KEY) is unavailable. Check the Gateway logs, or configure the channel in config.yaml.",
         )
     started = await _restart_runtime_channel_if_available(provider, runtime_config)
     if started is False:
@@ -800,7 +806,7 @@ async def _require_wechat_qr_login(request: Request) -> ChannelConnectionsConfig
             status_code=503,
             detail=(
                 "WeChat QR login requires a single Gateway worker. Set GATEWAY_WORKERS=1 (or WEB_CONCURRENCY=1 when using Uvicorn directly), "
-                "run one Gateway instance without deployment.multi_instance / DEER_FLOW_MULTI_INSTANCE, or enter a bot token manually."
+                "run one Gateway instance without deployment.multi_instance / SINOPHARM_MULTI_INSTANCE, or enter a bot token manually."
             ),
         )
     return config

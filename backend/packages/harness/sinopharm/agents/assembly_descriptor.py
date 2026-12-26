@@ -348,8 +348,8 @@ def _build_identity() -> dict[str, str]:
         package_version = "unknown"
     return {
         "package_version": package_version,
-        "image_digest": os.environ.get("DEER_FLOW_IMAGE_DIGEST", "unknown"),
-        "git_commit": os.environ.get("DEER_FLOW_GIT_COMMIT", "unknown"),
+        "image_digest": os.environ.get("SINOPHARM_IMAGE_DIGEST", "unknown"),
+        "git_commit": os.environ.get("SINOPHARM_GIT_COMMIT", "unknown"),
     }
 
 

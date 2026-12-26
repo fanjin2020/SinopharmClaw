@@ -21,11 +21,7 @@ const rehypePlugins = [
   rehypeSlug,
 ];
 
-function HandbookLink({
-  href,
-  children,
-  ...props
-}: ComponentProps<"a">) {
+function HandbookLink({ href, children, ...props }: ComponentProps<"a">) {
   if (!href) {
     return <a {...props}>{children}</a>;
   }
@@ -53,12 +49,7 @@ function HandbookLink({
     );
   }
   return (
-    <a
-      {...props}
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-    >
+    <a {...props} href={href} target="_blank" rel="noopener noreferrer">
       {children}
     </a>
   );

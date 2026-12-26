@@ -67,7 +67,7 @@ Docker Compose runs all services in containers. Use this for a more production-l
 
 ```bash
 # 设置您的鹿流的绝对路径仓库根
-export DEER_FLOW_ROOT=/path/to/sinopharm
+export SINOPHARM_ROOT=/path/to/sinopharm
 
 docker compose -f docker/docker-compose-dev.yaml up --build
 ```
@@ -83,7 +83,7 @@ Create a `.env` file in the repo root for secrets and runtime configuration:
 ```bash
 # .env
 OPENAI_API_KEY=sk-...
-DEER_FLOW_ROOT=/absolute/path/to/sinopharm
+SINOPHARM_ROOT=/absolute/path/to/sinopharm
 BETTER_AUTH_SECRET=your-secret-here-min-32-chars
 ```
 
@@ -101,7 +101,7 @@ Thread data is stored in `backend/.deer-flow/threads/`. In Docker deployments, t
 
 To avoid data loss when containers are recreated:
 
-1. Set `DEER_FLOW_ROOT` to the absolute repo root path (or a stable host path).
+1. Set `SINOPHARM_ROOT` to the absolute repo root path (or a stable host path).
 2. Verify the `threads/` and `skills/` directories are mounted correctly.
 
 For production, use a named volume or a Persistent Volume Claim (PVC) instead of a host bind-mount.
@@ -154,7 +154,7 @@ The Helm chart ships `gateway.replicas: 1`. Raising it is supported for the web 
 - `run_ownership.heartbeat_enabled: true`, so a starting Pod only reclaims runs whose owner is really gone
 - `stream_bridge.type: redis`, so SSE streams and reconnects work from any Pod (sandbox ownership leases are inferred from it)
 
-The chart exports `DEER_FLOW_MULTI_INSTANCE=true` when `gateway.replicas > 1`, and the Gateway refuses to start if any of these is missing. If you scale with `kubectl scale` or an HPA instead of `gateway.replicas`, set `gateway.multiInstance: true` first so the declaration, the PodDisruptionBudget and the required shared `AUTH_JWT_SECRET` do not keep their single-replica rendering (the PodDisruptionBudget then blocks node drains of the single Pod until the scale-up happens; disable it with `gateway.podDisruptionBudget.enabled: false` for that interim if needed). On multi-node clusters also set `persistence.home.accessMode: ReadWriteMany` (uploads, outputs, memory and `extensions_config.json` live on that volume; MCP and skill changes made through one Pod are then visible to the others on their next request) and `agent_storage.backend: db` so custom agents are visible on every Pod.
+The chart exports `SINOPHARM_MULTI_INSTANCE=true` when `gateway.replicas > 1`, and the Gateway refuses to start if any of these is missing. If you scale with `kubectl scale` or an HPA instead of `gateway.replicas`, set `gateway.multiInstance: true` first so the declaration, the PodDisruptionBudget and the required shared `AUTH_JWT_SECRET` do not keep their single-replica rendering (the PodDisruptionBudget then blocks node drains of the single Pod until the scale-up happens; disable it with `gateway.podDisruptionBudget.enabled: false` for that interim if needed). On multi-node clusters also set `persistence.home.accessMode: ReadWriteMany` (uploads, outputs, memory and `extensions_config.json` live on that volume; MCP and skill changes made through one Pod are then visible to the others on their next request) and `agent_storage.backend: db` so custom agents are visible on every Pod.
 
 IM channels work on several replicas through `channels.leader_lease` in `config` (default `auto`): one Pod holds each platform connection, and when it dies another Pod takes over within `lease_seconds + grace_seconds` plus one renewal interval (50 seconds by default). The startup gate refuses `enabled: false` while channels are enabled. Channel credentials saved from the web UI on any Pod are stored encrypted in the database and reach the Pod holding that platform within one renewal interval; a takeover loses the IM replies the old Pod was still delivering, although the runs themselves finish and their threads stay readable in the web UI. Still single-instance: the WeChat QR login and browser tools. Keep one replica while those are enabled.
 
@@ -171,7 +171,7 @@ Set required environment variables in your `.env` or compose override:
 ```bash
 K8S_NAMESPACE=sinopharm
 SANDBOX_IMAGE=enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest
-DEER_FLOW_ROOT=/absolute/path/to/sinopharm
+SINOPHARM_ROOT=/absolute/path/to/sinopharm
 ```
 
 #### Configure the sandbox provider

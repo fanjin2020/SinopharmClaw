@@ -221,7 +221,7 @@ def test_global_toggle_aba_invalidates_same_named_custom_asset(assets, monkeypat
     storage, runtime, _ = assets
     config_file = tmp_path / "extensions.json"
     config_file.write_text('{"skills": {}}', encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(config_file))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(config_file))
     reload_extensions_config()
     first = runtime.read_revision(storage, "example")
     _write_extensions_skill_state(storage, "example", False, rebuild_public_projection=False)
@@ -244,7 +244,7 @@ def test_global_toggle_does_not_lock_unrelated_owner(assets, monkeypatch, tmp_pa
     runtime.owners = frozenset({"owner", "unrelated"})
     config_file = tmp_path / "extensions.json"
     config_file.write_text('{"skills": {}}', encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(config_file))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(config_file))
     reload_extensions_config()
 
     @contextmanager
@@ -301,7 +301,7 @@ def test_gateway_global_toggle_enters_managed_write_before_projection(assets, mo
     storage, _runtime, _repository = assets
     config_file = tmp_path / "extensions.json"
     config_file.write_text('{"skills": {}}', encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(config_file))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(config_file))
     reload_extensions_config()
     events = []
 
@@ -345,7 +345,7 @@ def test_global_toggle_serializes_same_name_creation(assets, monkeypatch, tmp_pa
     other = UserScopedSkillStorage("new-owner", host_path=str(storage.get_skills_root_path()))
     config_file = tmp_path / "extensions.json"
     config_file.write_text('{"skills": {}}', encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(config_file))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(config_file))
     reload_extensions_config()
 
     entered, release, writer_done = threading.Event(), threading.Event(), threading.Event()

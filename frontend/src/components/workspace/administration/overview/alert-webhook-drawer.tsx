@@ -15,7 +15,9 @@ export function AlertWebhookDrawer({ info }: { info?: AlertWebhookInfo }) {
   const queryClient = useQueryClient();
   const [savingWebhook, setSavingWebhook] = useState(false);
   const [testingWebhook, setTestingWebhook] = useState(false);
-  const [channelDraft, setChannelDraft] = useState<"feishu" | "wecom" | "generic">();
+  const [channelDraft, setChannelDraft] = useState<
+    "feishu" | "wecom" | "generic"
+  >();
   const [webhookUrl, setWebhookUrl] = useState("");
   const [enabledDraft, setEnabledDraft] = useState<boolean>();
 

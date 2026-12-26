@@ -590,7 +590,7 @@ class TestCardClickEndToEndRouting:
         from sinopharm.persistence.channel_connections import ChannelConnectionRepository, ChannelCredentialCipher
         from sinopharm.persistence.engine import close_engine, get_session_factory, init_engine
 
-        monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+        monkeypatch.delenv("SINOPHARM_AUTH_DISABLED", raising=False)
 
         async def go():
             await init_engine("sqlite", url=f"sqlite+aiosqlite:///{tmp_path / 'channel-connections.db'}", sqlite_dir=str(tmp_path))
@@ -682,7 +682,7 @@ class TestCardClickEndToEndRouting:
         from sinopharm.persistence.channel_connections import ChannelConnectionRepository, ChannelCredentialCipher
         from sinopharm.persistence.engine import close_engine, get_session_factory, init_engine
 
-        monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+        monkeypatch.delenv("SINOPHARM_AUTH_DISABLED", raising=False)
 
         async def go():
             await init_engine("sqlite", url=f"sqlite+aiosqlite:///{tmp_path / 'cc.db'}", sqlite_dir=str(tmp_path))

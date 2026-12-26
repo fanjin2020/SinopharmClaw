@@ -279,7 +279,7 @@ def discovery_cache(tmp_path, monkeypatch):
     cache_module._cache_generation = 0
     session_pool_module.reset_session_pool()
     cfg = tmp_path / "extensions_config.json"
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
     try:
         yield cfg
     finally:

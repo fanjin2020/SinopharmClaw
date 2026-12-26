@@ -55,7 +55,7 @@ def test_production_sandbox_and_workers(monkeypatch):
     cfg.sandbox.use = "sinopharm.community.aio_sandbox:AioSandboxProvider"
     validate_runtime(cfg)
     monkeypatch.setenv("GATEWAY_WORKERS", "2")
-    monkeypatch.delenv("DEER_FLOW_INTERNAL_AUTH_TOKEN", raising=False)
+    monkeypatch.delenv("SINOPHARM_INTERNAL_AUTH_TOKEN", raising=False)
     with pytest.raises(ValueError, match="内部"):
         validate_runtime(cfg)
 
@@ -167,7 +167,7 @@ async def test_disabled_skill_blocks_old_export(hr_data, monkeypatch):
     assert error.value.status_code == 403
 
 
-@pytest.mark.parametrize(("name", "value"), [("SC_PRODUCTION", "1"), ("DEER_FLOW_ENV", "production"), ("ENVIRONMENT", "prod")])
+@pytest.mark.parametrize(("name", "value"), [("SC_PRODUCTION", "1"), ("SINOPHARM_ENV", "production"), ("ENVIRONMENT", "prod")])
 def test_production_flags_apply_to_all_guards(monkeypatch, name, value):
     from app.gateway.auth_disabled import is_auth_disabled
     from app.gateway.production import validate_runtime
@@ -175,15 +175,15 @@ def test_production_flags_apply_to_all_guards(monkeypatch, name, value):
 
     cfg = SimpleNamespace(sandbox=SimpleNamespace(use="sinopharm.community.aio_sandbox:AioSandboxProvider"))
     monkeypatch.setenv(name, value)
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "1")
+    monkeypatch.setenv("SINOPHARM_AUTH_DISABLED", "1")
     assert not is_auth_disabled()
     assert not _local_registration_enabled()
     with pytest.raises(ValueError, match="身份验证"):
         validate_runtime(cfg)
-    monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED")
+    monkeypatch.delenv("SINOPHARM_AUTH_DISABLED")
     monkeypatch.delenv("GATEWAY_WORKERS", raising=False)
     monkeypatch.setenv("WEB_CONCURRENCY", "2")
-    monkeypatch.delenv("DEER_FLOW_INTERNAL_AUTH_TOKEN", raising=False)
+    monkeypatch.delenv("SINOPHARM_INTERNAL_AUTH_TOKEN", raising=False)
     with pytest.raises(ValueError, match="内部"):
         validate_runtime(cfg)
     monkeypatch.setenv("SC_PAYROLL_DATASET", "test-data")

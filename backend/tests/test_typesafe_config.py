@@ -118,7 +118,7 @@ class TestPrecedence:
             ),
             encoding="utf-8",
         )
-        monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(extensions_path))
+        monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(extensions_path))
 
         block = AppConfig.from_file(str(config_path)).typesafe
         # AppConfig 加载会将这个块发布到进程单通。
@@ -321,7 +321,7 @@ class TestStrictBlockValues:
             ),
             encoding="utf-8",
         )
-        monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(extensions_path))
+        monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(extensions_path))
 
         with pytest.raises(ValidationError):
             AppConfig.from_file(str(config_path))

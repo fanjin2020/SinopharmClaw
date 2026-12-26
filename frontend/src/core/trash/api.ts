@@ -1,5 +1,4 @@
-import { fetch as fetchWithAuth } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayFetchRelative } from "@/core/api/gateway-relative";
 
 import type {
   EmptyTrashResult,
@@ -61,7 +60,7 @@ async function readTrashAPIError(
 }
 
 function trashUrl(suffix = ""): string {
-  return `${getBackendBaseURL()}/api/trash${suffix}`;
+  return `/api/trash${suffix}`;
 }
 
 export async function listTrashDocuments(
@@ -75,7 +74,7 @@ export async function listTrashDocuments(
     search.set("offset", String(params.offset));
   }
   const query = search.size > 0 ? `?${search.toString()}` : "";
-  const response = await fetchWithAuth(trashUrl(`/documents${query}`), {
+  const response = await gatewayFetchRelative(trashUrl(`/documents${query}`), {
     method: "GET",
   });
 
@@ -100,7 +99,7 @@ export async function restoreTrashDocument(
   documentId: string,
   { projectId }: { projectId?: string } = {},
 ): Promise<RestoreDocumentResult> {
-  const response = await fetchWithAuth(
+  const response = await gatewayFetchRelative(
     trashUrl(`/documents/${encodeURIComponent(documentId)}/restore`),
     {
       method: "POST",
@@ -132,7 +131,7 @@ export async function restoreTrashDocument(
 
 /** 永久清除一被倒置的文档(204;无法被撤销,§8.3). */
 export async function purgeTrashDocument(documentId: string): Promise<void> {
-  const response = await fetchWithAuth(
+  const response = await gatewayFetchRelative(
     trashUrl(`/documents/${encodeURIComponent(documentId)}/purge`),
     {
       method: "POST",
@@ -155,7 +154,7 @@ export async function purgeTrashDocument(documentId: string): Promise<void> {
  * (spec §8.3).
  */
 export async function emptyTrash(): Promise<EmptyTrashResult> {
-  const response = await fetchWithAuth(trashUrl("/purge"), {
+  const response = await gatewayFetchRelative(trashUrl("/purge"), {
     method: "POST",
   });
 

@@ -81,8 +81,8 @@ def test_validation_warns_on_file_under_multiworker_postgres(monkeypatch, caplog
 
 @pytest.fixture()
 def file_home(tmp_path, monkeypatch):
-    """Root file stores at a temp DEER_FLOW_HOME with seeded definitions."""
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    """Root file stores at a temp SINOPHARM_HOME with seeded definitions."""
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     from sinopharm.config import paths as paths_module
 
     monkeypatch.setattr(paths_module, "_paths", None)
@@ -166,10 +166,10 @@ def test_importer_dry_run_writes_nothing(file_home, monkeypatch):
 @pytest.mark.parametrize("surface", ["http", "tool"])
 def test_legacy_source_only_blocks_file_backed_updates(tmp_path, monkeypatch, backend, memory_only, surface):
     """Retained migration sources must not override the active SQL store (#6743)."""
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     monkeypatch.setattr("sinopharm.config.paths._paths", None)
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "1")
-    monkeypatch.setenv("DEER_FLOW_ENV", "test")
+    monkeypatch.setenv("SINOPHARM_AUTH_DISABLED", "1")
+    monkeypatch.setenv("SINOPHARM_ENV", "test")
     monkeypatch.setenv("ENVIRONMENT", "test")
     legacy = tmp_path / "agents" / "reviewer"
     legacy.mkdir(parents=True)
@@ -233,7 +233,7 @@ def test_legacy_source_only_blocks_file_backed_updates(tmp_path, monkeypatch, ba
 
 
 def test_importer_runs_when_only_managed_subagents_exist(tmp_path, monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     from sinopharm.config import paths as paths_module
 
     monkeypatch.setattr(paths_module, "_paths", None)
@@ -288,7 +288,7 @@ def test_file_create_race_maps_file_exists_to_agent_exists(tmp_path, monkeypatch
 
     from sinopharm.persistence.agents.base import AgentExistsError
 
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     from sinopharm.config import paths as paths_module
 
     monkeypatch.setattr(paths_module, "_paths", None)
@@ -333,7 +333,7 @@ def test_get_agent_store_resolves_db_backend_from_on_disk_config(tmp_path, monke
     """
     cfg_path = tmp_path / "config.yaml"
     _write_min_config(cfg_path, {"agent_storage": {"backend": "db"}, "database": {"backend": "sqlite", "sqlite_dir": str(tmp_path / "db")}})
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(cfg_path))
+    monkeypatch.setenv("SINOPHARM_CONFIG_PATH", str(cfg_path))
     try:
         reset_app_config()  # 强制从磁盘上的文件读取新内容
         assert isinstance(get_agent_store(), SqlAgentStore)
@@ -345,8 +345,8 @@ def test_get_agent_store_falls_back_to_file_without_config(tmp_path, monkeypatch
     """The ``except -> file`` fallback is for genuinely unresolvable config only
     (CLI/tests); it must not fire when a config exists — that asymmetry is what
     keeps a misconfigured graph process from silently downgrading db to file."""
-    monkeypatch.delenv("DEER_FLOW_CONFIG_PATH", raising=False)
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(tmp_path))
+    monkeypatch.delenv("SINOPHARM_CONFIG_PATH", raising=False)
+    monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(tmp_path))
     from sinopharm.config import app_config
 
     monkeypatch.setattr(app_config, "_legacy_config_candidates", lambda: ())
@@ -359,10 +359,10 @@ def test_get_agent_store_falls_back_to_file_without_config(tmp_path, monkeypatch
 
 def test_get_agent_store_does_not_fallback_when_explicit_config_is_missing(tmp_path, monkeypatch):
     """An explicit config path is an operator assertion and must fail closed."""
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(tmp_path / "does-not-exist.yaml"))
+    monkeypatch.setenv("SINOPHARM_CONFIG_PATH", str(tmp_path / "does-not-exist.yaml"))
     try:
         reset_app_config()
-        with pytest.raises(FileNotFoundError, match="DEER_FLOW_CONFIG_PATH"):
+        with pytest.raises(FileNotFoundError, match="SINOPHARM_CONFIG_PATH"):
             get_agent_store()
     finally:
         reset_app_config()
@@ -384,7 +384,7 @@ def test_get_agent_store_propagates_invalid_on_disk_config(tmp_path, monkeypatch
     """A present config with an invalid backend must fail instead of falling back."""
     cfg_path = tmp_path / "config.yaml"
     _write_min_config(cfg_path, {"agent_storage": {"backend": "invalid"}})
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(cfg_path))
+    monkeypatch.setenv("SINOPHARM_CONFIG_PATH", str(cfg_path))
     try:
         reset_app_config()
         with pytest.raises(ValueError, match="agent_storage.backend"):
@@ -397,7 +397,7 @@ def test_get_agent_store_propagates_malformed_yaml(tmp_path, monkeypatch):
     """An unparseable config.yaml must surface the parse error, not fall back to file."""
     cfg_path = tmp_path / "config.yaml"
     cfg_path.write_text("agent_storage: [oops\n", encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(cfg_path))
+    monkeypatch.setenv("SINOPHARM_CONFIG_PATH", str(cfg_path))
     try:
         reset_app_config()
         with pytest.raises(yaml.YAMLError):  # ParserError / ScannerError,以前吞咽。
@@ -416,8 +416,8 @@ def test_get_agent_store_does_not_fallback_when_extensions_config_is_missing(tmp
             "database": {"backend": "sqlite", "sqlite_dir": str(tmp_path / "db")},
         },
     )
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(cfg_path))
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(tmp_path / "missing-extensions.json"))
+    monkeypatch.setenv("SINOPHARM_CONFIG_PATH", str(cfg_path))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(tmp_path / "missing-extensions.json"))
     try:
         reset_app_config()
         # 启动方案:一个已经装入的扩展单通在文件

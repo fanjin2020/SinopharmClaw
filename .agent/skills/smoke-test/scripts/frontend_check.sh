@@ -9,7 +9,7 @@ echo ""
 BASE_URL="${BASE_URL:-http://localhost:2026}"
 DOC_PATH="${DOC_PATH:-/en/docs}"
 
-# 当网关启用认证 DEER_FLOW_AUTH_DISABLED!=1),
+# 当网关启用认证 SINOPHARM_AUTH_DISABLED!=1),
 # 保护 /workspace/ * 路线将匿名请求重新定向到 /login.
 # 我们检测到认证， 在测试烟雾的用户中注册 / 登录， 并将会话 cookie
 # 传递给所有卷曲的调用， 这样真实的页面会被验证， 而不是登录表。

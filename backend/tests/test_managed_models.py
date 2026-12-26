@@ -19,7 +19,7 @@ def profile(**kwargs):
 
 @pytest.fixture
 def store(tmp_path, monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     return ManagedModelStore()
 
 
@@ -219,8 +219,8 @@ def test_config_loader_sees_changes_without_yaml_write(store, tmp_path, monkeypa
     path = tmp_path / "config.yaml"
     original = "sandbox:\n  use: test\nmodels: []\n"
     path.write_text(original, encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(path))
-    monkeypatch.delenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", raising=False)
+    monkeypatch.setenv("SINOPHARM_CONFIG_PATH", str(path))
+    monkeypatch.delenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", raising=False)
     reset_app_config()
     try:
         assert not get_app_config().models

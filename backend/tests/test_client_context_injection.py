@@ -12,13 +12,13 @@ from types import SimpleNamespace
 from unittest import mock
 
 import pytest
-from sinopharm_extension_api import ContentKind, read_provenance
 from langchain.agents import create_agent
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import Field
+from sinopharm_extension_api import ContentKind, read_provenance
 
 from sinopharm.agents.lead_agent import prompt as prompt_module
 from sinopharm.agents.middlewares.dynamic_context_middleware import _DYNAMIC_CONTEXT_REMINDER_KEY, DynamicContextMiddleware

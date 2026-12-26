@@ -17,9 +17,9 @@ pytestmark = [pytest.mark.asyncio, pytest.mark.skipif(not os.getenv("DEERFLOW_TE
 @pytest_asyncio.fixture
 async def cluster(plugin):
     import psycopg
-    from sinopharm_extension_workflows.service import Workflows
     from psycopg import sql
     from psycopg.conninfo import make_conninfo
+    from sinopharm_extension_workflows.service import Workflows
 
     dsn = os.environ["DEERFLOW_TEST_WORKFLOW_POSTGRES"]
     schema = "workflow_test_" + uuid.uuid4().hex

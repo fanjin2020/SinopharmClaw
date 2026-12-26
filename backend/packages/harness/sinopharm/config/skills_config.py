@@ -54,7 +54,7 @@ class SkillsConfig(BaseModel):
 
         Resolution order:
             1. Explicit ``path`` field
-            2. ``DEER_FLOW_SKILLS_PATH`` environment variable
+            2. ``SINOPHARM_SKILLS_PATH`` environment variable
             3. ``skills`` under the caller project root (``project_root()``)
             4. Legacy repo-root candidates for monorepo compatibility (``_legacy_skills_candidates``)
 
@@ -64,7 +64,7 @@ class SkillsConfig(BaseModel):
         if self.path:
             # 使用配置路径( 可以是绝对的， 也可以相对项目根)
             return resolve_path(self.path)
-        if env_path := os.getenv("DEER_FLOW_SKILLS_PATH"):
+        if env_path := os.getenv("SINOPHARM_SKILLS_PATH"):
             return resolve_path(env_path)
 
         project_default = project_root() / "skills"

@@ -50,7 +50,7 @@ mcp.run(transport="stdio")
         ),
         encoding="utf-8",
     )
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(config_path))
     monkeypatch.setenv("TEST_MCP_CWD", str(server_dir))
     monkeypatch.setattr(mcp_tools, "get_paths", lambda: Paths(tmp_path / "sinopharm"))
     pool = MCPSessionPool()
@@ -99,7 +99,7 @@ mcp.run(transport="stdio")
         json.dumps({"mcpServers": {"local": {"command": sys.executable, "args": [str(server_path)], **cwd_config}}}),
         encoding="utf-8",
     )
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(config_path))
     paths = Paths(tmp_path / "sinopharm")
     monkeypatch.setattr(mcp_tools, "get_paths", lambda: paths)
     pool = MCPSessionPool()

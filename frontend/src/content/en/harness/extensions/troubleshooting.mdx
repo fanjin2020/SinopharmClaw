@@ -18,7 +18,7 @@ Manager commands report failures on stderr as `extension command failed: <reason
 The Gateway logs `Extensions loaded: N/M (...)` at INFO whenever `plugins:` has at least one entry. Without that line the Gateway read no `plugins:` list:
 
 - **The Gateway was not restarted.** Extensions load only at startup.
-- **The Gateway reads a different `config.yaml`.** The manager and the Gateway both honor `DEER_FLOW_CONFIG_PATH`; if one process has it set and the other does not, they use different files. See [Operating Extensions](/docs/harness/extensions/operations).
+- **The Gateway reads a different `config.yaml`.** The manager and the Gateway both honor `SINOPHARM_CONFIG_PATH`; if one process has it set and the other does not, they use different files. See [Operating Extensions](/docs/harness/extensions/operations).
 - **The record was put in `extensions_config.json`.** `plugins:` is read only from `config.yaml`.
 
 ### `Extensions loaded: 0/1 (none)`
@@ -102,7 +102,7 @@ For example `Extra inputs are not permitted` or `String should have at least 1 c
 | `configured extension '<name>' has no managed package metadata`                                            | A hand-written record without `package`; delete it from `config.yaml` yourself                                   |
 | `multiple configured plugins conflict with extension '<name>'`                                             | Another record already uses this `name` or `package` with a different `use`. Remove the stale record. During `upgrade`, this also means the new version changed its entry-point target: remove and reinstall |
 | `config.yaml contains duplicate top-level plugins keys`                                                    | Merge the two `plugins:` blocks                                                                                 |
-| `SinopharmClaw config not found: <path>`                                                                         | Run `make config`, or point `DEER_FLOW_CONFIG_PATH` at the right file                                           |
+| `SinopharmClaw config not found: <path>`                                                                         | Run `make config`, or point `SINOPHARM_CONFIG_PATH` at the right file                                           |
 | `extension installation recovery preserved a concurrent dependency-file edit` (or `removal`, `config edit`) | Someone else changed the files mid-operation. Review `git diff` and retry                                       |
 | `extension operation failed and the restored environment could not be synchronized; original failure: ...` | The rollback restored the files but `uv sync` failed. Run `cd backend && uv sync --locked --all-packages`         |
 

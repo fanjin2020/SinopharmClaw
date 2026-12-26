@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { SourcePath } from "@/core/api/business-routes";
 import {
   knowledgePayload,
   type GlossaryWarning,
@@ -35,7 +36,7 @@ export function RuleCheck({
 }: {
   draft: Knowledge;
   update: (d: Knowledge) => void;
-  path: string;
+  path: SourcePath;
   published: boolean;
 }) {
   const [samples, fill] = useState<Record<string, string>>({});
@@ -52,14 +53,14 @@ export function RuleCheck({
     try {
       if (trial) {
         const result = await directoryApi<{ answer: string }>(
-          path + "/trial",
+          `${path}/trial`,
           "POST",
           { revision: draft.revision, question },
         );
         respond(result.answer);
       } else {
         show(
-          await directoryApi<Inspection>(path + "/inspect", "POST", {
+          await directoryApi<Inspection>(`${path}/inspect`, "POST", {
             ...knowledgePayload(draft),
             samples: Object.fromEntries(
               Object.entries(samples).filter(([, v]) => v.trim()),

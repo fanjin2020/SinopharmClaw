@@ -1,4 +1,4 @@
-"""从标准输入校验合并后的 Compose JSON，只输出组件名，不记录配置或环境变量。"""
+"""从标准输入校验合并后的 Compose JSON，报告违规项并保护配置值。"""
 
 import json
 import re
@@ -10,7 +10,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
 from app.data_targets import target_policy
-from app.production_policy import violations
+from app.production_policy import LEGACY_ENV_PREFIX, violations
 
 
 def _production_services(name, service, env):
@@ -50,10 +50,10 @@ def _production_services(name, service, env):
         entrypoint = str(service.get("entrypoint", ""))
         if (
             "/run/secrets/sc_redis_password" not in entrypoint
-            or "DEER_FLOW_STREAM_BRIDGE_REDIS_URL" not in entrypoint
+            or "SINOPHARM_STREAM_BRIDGE_REDIS_URL" not in entrypoint
         ):
             yield "生产网关必须通过密钥文件配置 Redis 连接"
-        if env.get("DEER_FLOW_STREAM_BRIDGE_REDIS_URL") != "redis://redis:6379/0":
+        if env.get("SINOPHARM_STREAM_BRIDGE_REDIS_URL") != "redis://redis:6379/0":
             yield "生产组合必须使用内部缓存地址，凭据由启动脚本读取"
         # 网关自身按加载后的真实配置验证 PostgreSQL、事务和事件存储。部署侧补查副本声明。
         replicas = (service.get("deploy") or {}).get(
@@ -64,8 +64,8 @@ def _production_services(name, service, env):
         except (TypeError, ValueError):
             yield "网关副本数无效"
         else:
-            if multi and env.get("DEER_FLOW_MULTI_INSTANCE") != "1":
-                yield "多个网关副本必须声明 DEER_FLOW_MULTI_INSTANCE=1"
+            if multi and env.get("SINOPHARM_MULTI_INSTANCE") != "1":
+                yield "多个网关副本必须声明 SINOPHARM_MULTI_INSTANCE=1"
     if name == "nginx":
         if not _readonly_mount(service, "/etc/nginx/sc-boundary/production.conf"):
             yield "生产代理未挂载只读入口限制规则"
@@ -130,7 +130,7 @@ def verify(config):
             errors.extend(violations(env))
             if (
                 str(env.get("GATEWAY_ENABLE_DOCS", "false")).lower() != "false"
-                or env.get("DEER_FLOW_AUTH_DISABLED") == "1"
+                or env.get("SINOPHARM_AUTH_DISABLED") == "1"
                 or env.get("SC_ALLOW_DEV_TARGETS") == "1"
             ):
                 errors.append("生产网关禁止开启接口文档、关闭认证或放宽目标检查")
@@ -145,6 +145,8 @@ def verify(config):
                 target_policy(env.get("SC_DATA_TARGETS", ""))
             except (ValueError, TypeError):
                 errors.append("网关生产开关或数据连接目标配置错误")
+        elif any(key.startswith(LEGACY_ENV_PREFIX) for key in env):
+            errors.append(name + " 包含未迁移的环境变量，请使用 SINOPHARM_ 前缀")
     return errors
 
 

@@ -672,7 +672,7 @@ changes only the REST API host; test-account/group membership is controlled
 separately in the QQ console.
 
 For an opt-in transport check, supply the two QQ credential environment
-variables, set `DEER_FLOW_RUN_LIVE_TESTS=1`, and run
+variables, set `SINOPHARM_RUN_LIVE_TESTS=1`, and run
 `uv run pytest -m live tests/test_qq_channel_live.py` from `backend/`.
 It checks READY, two heartbeat acknowledgements and shutdown; it does not send
 chat messages or establish end-to-end agent or group-message compatibility.
@@ -691,7 +691,7 @@ Connection records live in SQL tables under `sinopharm.persistence.channel_conne
 - `channel_connections`: owner user, provider identity, workspace/guild/team, status, metadata.
 - `channel_oauth_states`: one-time connect codes and Telegram deep-link state.
 - `channel_conversations`: connection-scoped IM conversation to SinopharmClaw thread mapping.
-- `channel_credentials`: per-connection provider tokens for future provider-token flows, encrypted with `DEER_FLOW_CREDENTIALS_KEY` (see [CONFIGURATION.md](CONFIGURATION.md#credentials-encryption-key-sinopharm_credentials_key)); not written by the local/private binding flow.
+- `channel_credentials`: per-connection provider tokens for future provider-token flows, encrypted with `SINOPHARM_CREDENTIALS_KEY` (see [CONFIGURATION.md](CONFIGURATION.md#credentials-encryption-key-sinopharm_credentials_key)); not written by the local/private binding flow.
 
 Incoming messages that resolve to a connection carry `connection_id`, `owner_user_id`, and `workspace_id`. `ChannelManager` uses `owner_user_id` as the SinopharmClaw run user id and preserves the raw platform user id as `channel_user_id`.
 
@@ -702,13 +702,13 @@ from the browser runtime setup flow (`POST` / `DELETE
 deployments can configure bots without editing YAML. With a `sqlite` or
 `postgres` database the flow stores one row per provider in
 `channel_runtime_configs`: the provider's config block encrypted with
-`DEER_FLOW_CREDENTIALS_KEY`, a plaintext disconnect flag (a disconnect keeps
+`SINOPHARM_CREDENTIALS_KEY`, a plaintext disconnect flag (a disconnect keeps
 suppressing the provider's `config.yaml` block, key or no key), and a
 `version` bumped on every save. Every request re-reads the table, so all
 Gateway instances serve the same providers. Without a usable key, saving
 credentials answers `503` rather than storing plaintext, and rows the key
 cannot decrypt read as not configured. The first start after the upgrade
-imports an existing `{DEER_FLOW_HOME}/channels/runtime-config.json` (a
+imports an existing `{SINOPHARM_HOME}/channels/runtime-config.json` (a
 provider already in the table keeps its row) and then deletes the plaintext
 file, so a downgrade to a build without the table must re-enter UI-configured
 bots. With `database.backend: memory` that file (mode `0600`, saves under an
@@ -781,8 +781,8 @@ but lost the claim adopts the winner's thread and deletes its own, empty one;
   responses mask password fields, and mutating runtime/channel-worker APIs
   require an admin user.
 - Stored per-connection credentials use the `channel_credentials` encryption
-  path, keyed by `DEER_FLOW_CREDENTIALS_KEY` (or the generated
-  `{DEER_FLOW_HOME}/.credentials_key` on a single instance). If stored
+  path, keyed by `SINOPHARM_CREDENTIALS_KEY` (or the generated
+  `{SINOPHARM_HOME}/.credentials_key` on a single instance). If stored
   credential material cannot be decrypted — a lost or changed key — SinopharmClaw
   treats it as unavailable instead of using corrupt secrets. A declared
   multi-instance deployment with channel connections enabled must set the key.
@@ -802,7 +802,7 @@ The shared outbox sends scheduled result/lifecycle notices to bound private
 identities on WeCom, Feishu/Lark, WeChat and QQ. **Settings → Notifications → IM
 notifications** lists connected, push-capable apps with the same per-provider
 control. The setting is durable and owner-scoped, and also works in local
-`DEER_FLOW_AUTH_DISABLED=1` mode. It does not disable chatting, disconnect an
+`SINOPHARM_AUTH_DISABLED=1` mode. It does not disable chatting, disconnect an
 account or stop a scheduled task. Browser notifications have a separate switch.
 
 Opting out stops new enqueueing and permanently closes pending/retrying notices

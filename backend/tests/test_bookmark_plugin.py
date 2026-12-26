@@ -5,11 +5,11 @@ import json
 from pathlib import Path
 
 import pytest
-from sinopharm_extension_api.auth import ExtensionPrincipal
-from sinopharm_extension_api.plugins import ActionContext
 from langchain_core.messages import AIMessage
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode
+from sinopharm_extension_api.auth import ExtensionPrincipal
+from sinopharm_extension_api.plugins import ActionContext
 
 from sinopharm.extensions.loader import ExtensionSpec, load_extensions
 from sinopharm.extensions.plugin_tools import build_plugin_tools

@@ -23,7 +23,7 @@ def _write_skill(root, name):
 
 @pytest.fixture
 def skill_search(tmp_path, monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path / "home"))
     monkeypatch.setattr(paths_module, "_paths", None)
     source = tmp_path / "skills"
     for name in ("alpha", "beta", "disabled"):

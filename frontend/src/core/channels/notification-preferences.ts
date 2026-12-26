@@ -1,8 +1,7 @@
 import { z } from "zod";
 
 import { throwGatewayApiError } from "@/core/api/errors";
-import { fetch } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayFetch } from "@/core/api/gateway-request";
 
 export const notificationProviderIds = [
   "feishu",
@@ -38,8 +37,8 @@ async function requestPreferences(
   signal: AbortSignal,
   patch?: Partial<ChannelNotificationPreferences>,
 ): Promise<ChannelNotificationPreferences> {
-  const response = await fetch(
-    `${getBackendBaseURL()}/api/channels/notification-preferences`,
+  const response = await gatewayFetch(
+    "/api/channels/notification-preferences",
     {
       method: patch ? "PATCH" : "GET",
       headers: {

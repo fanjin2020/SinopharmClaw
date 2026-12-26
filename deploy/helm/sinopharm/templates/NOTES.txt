@@ -73,11 +73,11 @@ Provisioner / sandbox notes:
 
 Generated secrets (persisted across upgrades):
 
-  • BETTER_AUTH_SECRET, DEER_FLOW_INTERNAL_AUTH_TOKEN, AUTH_JWT_SECRET (the
+  • BETTER_AUTH_SECRET, SINOPHARM_INTERNAL_AUTH_TOKEN, AUTH_JWT_SECRET (the
     session-cookie signing key shared by every gateway Pod),
     PROVISIONER_API_KEY (the key the gateway presents to the sandbox
     provisioner, which answers 401 to every /api/* request without it) and
-    DEER_FLOW_CREDENTIALS_KEY (the at-rest key for stored credentials; back it
+    SINOPHARM_CREDENTIALS_KEY (the at-rest key for stored credentials; back it
     up, losing it makes them unreadable) are stored in the Secret
     `{{ include "sinopharm.appSecret" . }}`.
 
@@ -106,14 +106,14 @@ Redis stream bridge ({{ if .Values.redis.enabled }}bundled redis{{ else if (incl
   • A redis StatefulSet (`{{ include "sinopharm.redisFullname" . }}`) is deployed
     in this namespace. The gateway connects via the in-cluster Service
     `{{ include "sinopharm.redisFullname" . }}:6379`.
-  • DEER_FLOW_STREAM_BRIDGE_REDIS_URL is in Secret
+  • SINOPHARM_STREAM_BRIDGE_REDIS_URL is in Secret
     `{{ include "sinopharm.redisUrlSecret" . }}` (key `redis-url`).
   • Per-run SSE events are stored in Redis Streams so a client connected to any
     gateway pod receives live events; reconnect resumes from Last-Event-ID.
   • To use a managed Redis, disable this (`redis.enabled: false`) and point at it
     via `redis.external`.
 {{- else if (include "sinopharm.redisConfigured" .) }}
-  • The gateway reads DEER_FLOW_STREAM_BRIDGE_REDIS_URL from Secret
+  • The gateway reads SINOPHARM_STREAM_BRIDGE_REDIS_URL from Secret
     `{{ include "sinopharm.redisUrlSecret" . }}` (key `redis-url`). Ensure that
     Secret exists and contains your managed-Redis URL.
 {{- else }}

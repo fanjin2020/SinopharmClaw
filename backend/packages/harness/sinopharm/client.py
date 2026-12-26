@@ -241,7 +241,7 @@ class SinopharmClient:
             environment: Deployment environment label that ends up in
                 ``langfuse_tags`` (e.g. ``"production"`` / ``"staging"``).
                 When ``None`` the worker/client falls back to the
-                ``DEER_FLOW_ENV`` or ``ENVIRONMENT`` env vars. Pass an
+                ``SINOPHARM_ENV`` or ``ENVIRONMENT`` env vars. Pass an
                 explicit value for programmatic callers that do not want
                 env-var coupling.
         """
@@ -1049,7 +1049,7 @@ class SinopharmClient:
             user_id=effective_user_id,
             assistant_id=self._agent_name or "lead-agent",
             model_name=effective_model_name or configurable.get("model_name") or self._model_name,
-            environment=self._environment or os.environ.get("DEER_FLOW_ENV") or os.environ.get("ENVIRONMENT"),
+            environment=self._environment or os.environ.get("SINOPHARM_ENV") or os.environ.get("ENVIRONMENT"),
             deerflow_trace_id=deerflow_trace_id,
         )
 
@@ -1464,7 +1464,7 @@ class SinopharmClient:
 
         config_path = ExtensionsConfig.resolve_config_path()
         if config_path is None:
-            raise FileNotFoundError("Cannot locate extensions_config.json. Set DEER_FLOW_EXTENSIONS_CONFIG_PATH or ensure it exists in the project root.")
+            raise FileNotFoundError("Cannot locate extensions_config.json. Set SINOPHARM_EXTENSIONS_CONFIG_PATH or ensure it exists in the project root.")
 
         pending = None
         committed_failure = None
@@ -1559,7 +1559,7 @@ class SinopharmClient:
         if skill.category == SkillCategory.PUBLIC:
             config_path = ExtensionsConfig.resolve_config_path()
             if config_path is None:
-                raise FileNotFoundError("Cannot locate extensions_config.json. Set DEER_FLOW_EXTENSIONS_CONFIG_PATH or ensure it exists in the project root.")
+                raise FileNotFoundError("Cannot locate extensions_config.json. Set SINOPHARM_EXTENSIONS_CONFIG_PATH or ensure it exists in the project root.")
 
             from sinopharm.skills.mutations.guard import managed_global_state_write
             from sinopharm.skills.projection import skill_projection_mutation
@@ -1582,7 +1582,7 @@ class SinopharmClient:
 
                 config_path = ExtensionsConfig.resolve_config_path()
                 if config_path is None:
-                    raise FileNotFoundError("Cannot locate extensions_config.json. Set DEER_FLOW_EXTENSIONS_CONFIG_PATH or ensure it exists in the project root.")
+                    raise FileNotFoundError("Cannot locate extensions_config.json. Set SINOPHARM_EXTENSIONS_CONFIG_PATH or ensure it exists in the project root.")
                 with managed_global_state_write(storage, name), extensions_config_write_lock, extensions_config_file_lock(config_path):
                     self._write_skill_enabled_state(config_path, name, enabled)
 

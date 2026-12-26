@@ -81,8 +81,8 @@ Runtime-callback cleanup tests keep DEBUG capture enabled and implement graph
 checkpoint reads. Fixture-only exception tracebacks can retain the journal;
 preserve the strict weak-reference assertion rather than clearing captured logs.
 
-Config-upgrade checkout fixtures clear inherited `DEER_FLOW_CONFIG_PATH`,
-`DEER_FLOW_PROJECT_ROOT` and `DEER_FLOW_ENV_FILE` before applying explicit test
+Config-upgrade checkout fixtures clear inherited `SINOPHARM_CONFIG_PATH`,
+`SINOPHARM_PROJECT_ROOT` and `SINOPHARM_ENV_FILE` before applying explicit test
 overrides. Exercise selector leaks through the real script with temporary
 configs; assert that the simulated developer config and its backup stay untouched.
 
@@ -399,7 +399,7 @@ Stress/soak testing, AnyIO worker instrumentation, Uvicorn multi-process behavio
 `test_managed_deepseek.py` exercises real SDK request serialization and SSE parsing
 with an HTTP double; do not replace the provider classes with successful stubs.
 `test_managed_deepseek_live.py` uses the same production probe/model configuration
-against DeepSeek only with `DEER_FLOW_RUN_LIVE_TESTS=1` and
+against DeepSeek only with `SINOPHARM_RUN_LIVE_TESTS=1` and
 `DEEPSEEK_TEST_API_KEY`, never in CI. Keep credentials and provider payloads out of
 committed evidence. A passing connectivity probe does not establish full agent
 compatibility; distinguish protocol assertions from observed live behavior.

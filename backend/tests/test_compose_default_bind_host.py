@@ -90,7 +90,7 @@ def test_dev_frontend_allows_default_loopback_origins():
     compose = yaml.safe_load(COMPOSE_PATHS["dev"].read_text(encoding="utf-8"))
     environment = compose["services"]["frontend"]["environment"]
 
-    assert "DEER_FLOW_DEV_ALLOWED_ORIGINS=${DEER_FLOW_DEV_ALLOWED_ORIGINS:-127.0.0.1,::1}" in environment
+    assert "SINOPHARM_DEV_ALLOWED_ORIGINS=${SINOPHARM_DEV_ALLOWED_ORIGINS:-127.0.0.1,::1}" in environment
 
 
 def _bind_address(mapping: str) -> str | None:
@@ -147,7 +147,7 @@ def test_compose_env_files_are_optional(variant: str):
         compose["services"].update(yaml.safe_load(optional.read_text(encoding="utf-8"))["services"])
     for service_name, path in EXPECTED_ENV_FILES.items():
         if variant == "prod" and service_name in {"gateway", "provisioner"}:
-            path = "${DEER_FLOW_COMPOSE_ENV_FILE:-../.env}"
+            path = "${SINOPHARM_COMPOSE_ENV_FILE:-../.env}"
         entries = compose["services"][service_name]["env_file"]
         assert entries == [{"path": path, "required": False}], f"{variant} {service_name} env_file must be optional; got: {entries!r}"
 
@@ -160,16 +160,16 @@ def _render(tmp_path: Path, variant: str) -> subprocess.CompletedProcess[str]:
     docker_dir = tmp_path / "docker"
     shutil.copytree(REPO_ROOT / "docker", docker_dir)
     (tmp_path / "frontend").mkdir(exist_ok=True)
-    env = {key: value for key, value in os.environ.items() if not key.startswith(("SINOPHARM_", "DEER_FLOW_", "COMPOSE_"))}
+    env = {key: value for key, value in os.environ.items() if not key.startswith(("SINOPHARM_", "SINOPHARM_", "COMPOSE_"))}
     # 提供部署脚本在调用 Compose 前设置的挂载路径和内部凭据占位值。
     env.update(
-        DEER_FLOW_ROOT=str(tmp_path),
-        DEER_FLOW_HOME=str(tmp_path / "home"),
-        DEER_FLOW_REPO_ROOT=str(tmp_path),
-        DEER_FLOW_CONFIG_PATH=str(tmp_path / "config.yaml"),
-        DEER_FLOW_EXTENSIONS_CONFIG_PATH=str(tmp_path / "extensions_config.json"),
+        SINOPHARM_ROOT=str(tmp_path),
+        SINOPHARM_HOME=str(tmp_path / "home"),
+        SINOPHARM_REPO_ROOT=str(tmp_path),
+        SINOPHARM_CONFIG_PATH=str(tmp_path / "config.yaml"),
+        SINOPHARM_EXTENSIONS_CONFIG_PATH=str(tmp_path / "extensions_config.json"),
         BETTER_AUTH_SECRET="test-secret",
-        DEER_FLOW_INTERNAL_AUTH_TOKEN="test-token",
+        SINOPHARM_INTERNAL_AUTH_TOKEN="test-token",
     )
     # 验证所有可选服务的环境文件。开发环境启用 profile，生产环境显式叠加调度服务。
     files = ["-f", str(docker_dir / COMPOSE_PATHS[variant].name)]

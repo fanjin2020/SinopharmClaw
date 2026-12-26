@@ -100,7 +100,7 @@ def test_review_skill_package_rejects_unsafe_local_path():
 
 @pytest.fixture
 def deployment(tmp_path, monkeypatch):
-    """Mirror documented deployments: DEER_FLOW_HOME and the skills root sit under the Gateway cwd."""
+    """Mirror documented deployments: SINOPHARM_HOME and the skills root sit under the Gateway cwd."""
     monkeypatch.chdir(tmp_path)
     paths = Paths(tmp_path / ".deer-flow")
     storage = LocalSkillStorage(host_path=str(tmp_path / "skills"), container_path="/mnt/skills")

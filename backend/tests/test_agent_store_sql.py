@@ -239,7 +239,7 @@ def test_delete_preserves_memory_only_dir_when_no_row(store, tmp_path, monkeypat
     # 行),光碟上目录只持有内存/事实数据(以db模式
     # 在行中配置活活口),所以删除必须保存并报告"非客
     # 户代理",而不是Rmtree-ing用户的记忆。
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     from sinopharm.config import paths as paths_module
 
     monkeypatch.setattr(paths_module, "_paths", None)
@@ -258,7 +258,7 @@ def test_delete_preserves_memory_only_dir_when_no_row(store, tmp_path, monkeypat
 def test_delete_removes_memory_dir_when_row_exists(store, tmp_path, monkeypatch):
     # 补:当智能体行存在时，其同
     # 地盘上记忆与行一起被清理。
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     from sinopharm.config import paths as paths_module
 
     monkeypatch.setattr(paths_module, "_paths", None)

@@ -5,6 +5,7 @@ An observer cannot reconstruct this after the fact: by the time a message
 reaches the model-call boundary, its producer is no longer recoverable.
 """
 
+from langchain_core.messages import HumanMessage, SystemMessage
 from sinopharm_extension_api import (
     MESSAGE_CONTENT_KIND_KEY,
     MESSAGE_PRODUCER_ENTITY_ID_KEY,
@@ -14,7 +15,6 @@ from sinopharm_extension_api import (
     provenance_kwargs,
     read_provenance,
 )
-from langchain_core.messages import HumanMessage, SystemMessage
 
 from sinopharm.utils.messages import UNTRUSTED_INPUT_KEY
 

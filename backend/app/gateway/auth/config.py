@@ -48,7 +48,7 @@ def _load_or_create_secret() -> str:
     try:
         return read_or_create_secret_file(secret_file, lambda: secrets.token_urlsafe(32))
     except OSError as exc:
-        raise RuntimeError(f"Failed to read or persist the JWT secret at {secret_file}. Set AUTH_JWT_SECRET explicitly or fix DEER_FLOW_HOME/base directory permissions so SinopharmClaw can keep a stable auth secret.") from exc
+        raise RuntimeError(f"Failed to read or persist the JWT secret at {secret_file}. Set AUTH_JWT_SECRET explicitly or fix SINOPHARM_HOME/base directory permissions so SinopharmClaw can keep a stable auth secret.") from exc
 
 
 def validate_shared_key() -> None:
@@ -80,7 +80,7 @@ def get_auth_config() -> AuthConfig:
                 "⚠ AUTH_JWT_SECRET is not set — using an auto-generated secret "
                 "persisted to .jwt_secret. Sessions will survive restarts. "
                 "For production, add AUTH_JWT_SECRET to your dotenv file "
-                "(the DEER_FLOW_ENV_FILE target, or .env by default): "
+                "(the SINOPHARM_ENV_FILE target, or .env by default): "
                 'python -c "import secrets; print(secrets.token_urlsafe(32))"'
             )
         _auth_config = AuthConfig(jwt_secret=jwt_secret)

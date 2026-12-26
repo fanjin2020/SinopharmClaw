@@ -209,7 +209,7 @@ async def catalog(request, lock="", questions=()):
             for name in cfg.skills:
                 if name not in descriptions:
                     continue
-                if any((name == k or name.startswith(k + "-v")) and (aid != "hr" or not rights.get(k)) for k in ("payroll-report", "hr-organization-personnel-report")):
+                if any((engine.family(name) == k or name.startswith(k + "-v")) and (aid != "hr" or not rights.get(k)) for k in ("payroll-report", "hr-organization-personnel-report")):
                     continue
                 skills[name] = descriptions[name]
         stamps = []
@@ -284,7 +284,7 @@ async def plan(request, text, *, thread="", lock="", preview=False, previous_que
     if previous and not any(a.id == previous.get("agent") and a.app == previous.get("app") and (not previous.get("skill") or previous["skill"] in a.skills) for a in agents):
         previous = None
     # 无薪资角色时不推荐薪酬技能。明确的工资问题仍交给获授权的人力应用，由查询层返回缺少权限的提示。
-    if not lock and operation.kind not in {"cancel", "general"} and SALARY.search(effective) and not any("payroll-report" in a.skills for a in agents):
+    if not lock and operation.kind not in {"cancel", "general"} and SALARY.search(effective) and not any(engine.family(skill) == "payroll-report" for a in agents for skill in a.skills):
         hr = [a for a in agents if a.app == "hr"]
         if len(hr) == len(agents) == 1:
             lock = hr[0].reference
@@ -428,7 +428,7 @@ async def record(choice, run_id):
                     plan_json=choice.plan_json,
                     # 先记录抽中的样本。超时、队列已满或中途重启均不能把缺失的对比当成通过。
                     shadow_version=choice.shadow_version,
-                    shadow_plan_json={"invalid": True, "changed": False} if choice.shadow_version else None,
+                    shadow_plan_json={"status": "pending"} if choice.shadow_version else None,
                     routing_tier=choice.routing_tier,
                     l0_retries=choice.l0_retries,
                     elapsed_ms=choice.elapsed_ms,
@@ -439,10 +439,13 @@ async def record(choice, run_id):
             from .behavior import observe
 
             await observe(choice, run_id)
-        if choice.shadow and len(_comparisons) < 8:
-            task = asyncio.create_task(_compare(choice, run_id, choice.shadow))
-            _comparisons.add(task)
-            task.add_done_callback(_comparisons.discard)
+        if choice.shadow_version:
+            if choice.shadow and len(_comparisons) < 8:
+                task = asyncio.create_task(_compare(choice, run_id, choice.shadow))
+                _comparisons.add(task)
+                task.add_done_callback(_comparisons.discard)
+            else:
+                await _save_comparison(choice, run_id, {"status": "skipped"})
     except (sa.exc.SQLAlchemyError, database.DatabaseSourceError) as exc:
         logger.warning("未写入本轮调度结果，类型=%s", type(exc).__name__)
     finally:
@@ -453,14 +456,24 @@ async def record(choice, run_id):
 _comparisons = set()
 
 
+async def _save_comparison(choice, run_id, plan):
+    async with database.require_session_factory().begin() as db:
+        await db.execute(traces.update().where(traces.c.id == run_id, traces.c.user_id == choice.user, traces.c.version == choice.version, traces.c.shadow_version == choice.shadow_version).values(shadow_plan_json=plan))
+
+
 async def _compare(choice, run_id, compare):
+    plan = {"status": "failed"}
     try:
         async with asyncio.timeout(5):
             outcome = await compare()
-            if not outcome:
-                return
-            key, plan = outcome
-            async with database.require_session_factory().begin() as db:
-                await db.execute(traces.update().where(traces.c.id == run_id, traces.c.user_id == choice.user, traces.c.version == choice.version, traces.c.shadow_version == key).values(shadow_plan_json=plan))
+            if outcome and outcome[0] == choice.shadow_version:
+                plan = dict(outcome[1], status="complete")
+    except TimeoutError:
+        plan = {"status": "timeout"}
     except Exception as exc:
         logger.warning("旁路对比失败，类型=%s", type(exc).__name__)
+    try:
+        async with asyncio.timeout(5):
+            await _save_comparison(choice, run_id, plan)
+    except (sa.exc.SQLAlchemyError, database.DatabaseSourceError, TimeoutError) as exc:
+        logger.warning("旁路结果未能落库，保留待处理状态，类型=%s", type(exc).__name__)

@@ -126,7 +126,7 @@ Older versions read the global skill catalog only. Since #4356 skills load under
 
 ### A subagent does not know today's date, or is a day off
 
-Subagents receive a `current_date` reminder from `SubagentDateContextMiddleware` (#4797). The date is formatted in the server timezone, and containers default to UTC; set the `DEER_FLOW_DATE_TIMEZONE` environment variable to an IANA zone such as `Asia/Shanghai` (#5154).
+Subagents receive a `current_date` reminder from `SubagentDateContextMiddleware` (#4797). The date is formatted in the server timezone, and containers default to UTC; set the `SINOPHARM_DATE_TIMEZONE` environment variable to an IANA zone such as `Asia/Shanghai` (#5154).
 
 ### A subagent cannot find a file I uploaded earlier
 

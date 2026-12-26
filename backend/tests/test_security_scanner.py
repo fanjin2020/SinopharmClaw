@@ -60,7 +60,7 @@ def _enable_langfuse_env(monkeypatch):
     monkeypatch.setenv("LANGFUSE_TRACING", "true")
     monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-test")
     monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-test")
-    monkeypatch.setenv("DEER_FLOW_ENV", "production")
+    monkeypatch.setenv("SINOPHARM_ENV", "production")
 
 
 SKILL_CONTENT = "---\nname: demo-skill\ndescription: demo\n---\n"

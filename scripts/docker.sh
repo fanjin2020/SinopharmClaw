@@ -122,13 +122,13 @@ require_compose_version() {
     exit 1
 }
 
-# Compose 插值 ${DEER_FLOW_ROOT} 输入主机侧路径( E)
-# DEER_FLOW_HOST_BASE_DIR, THREADS_HOST_PATH),
+# Compose 插值 ${SINOPHARM_ROOT} 输入主机侧路径( E)
+# SINOPHARM_HOST_BASE_DIR, THREADS_HOST_PATH),
 # 该 AIO/ 备注沙箱模式绑定挂载。未设置，那些渲染为 /backend/.deer-flow
 # —— 一条看似是非的绝对路径，在错误的根上，所以默默地挂起，错过了结账。
 ensure_sinopharm_root() {
-    if [ -z "$DEER_FLOW_ROOT" ]; then
-        export DEER_FLOW_ROOT="$PROJECT_ROOT"
+    if [ -z "$SINOPHARM_ROOT" ]; then
+        export SINOPHARM_ROOT="$PROJECT_ROOT"
     fi
 }
 
@@ -151,7 +151,7 @@ ensure_env_files() {
 # docker-compose-dev.yaml sees the shell only, never the checkout .env. Export
 # 内插所消耗的.env值。 已经设置在外壳(甚至空)中的值获胜，如同
 # 它对于 Compose. AUTH_TRUSTED_PROXIES
-# 和 DEER_FLOW_CREDENTIALS_KEY 一样，因为
+# 和 SINOPHARM_CREDENTIALS_KEY 一样，因为
 # 网关's `environment:` 's(默认为nginx和空)
 # 条目的分数超过所装入的同键 env_file,并将取代操作者的值。
 load_proxy_env_from_dotenv() {
@@ -164,7 +164,7 @@ load_proxy_env_from_dotenv() {
         return
     fi
 
-    for var in HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy AUTH_TRUSTED_PROXIES DEER_FLOW_CREDENTIALS_KEY; do
+    for var in HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy AUTH_TRUSTED_PROXIES SINOPHARM_CREDENTIALS_KEY; do
         if [ -z "${!var+x}" ]; then
             line="$(grep -E "^[[:space:]]*${var}=" "$env_file" | tail -n 1 || true)"
             if [ -n "$line" ]; then
@@ -303,7 +303,7 @@ start() {
     # 挂载它，所以默认(局部)和提供模式永远不暴露主机守护进程。
     # 正在挂载套接字 = root等同主机控件。见 SECURITY.md.
     if [ "$sandbox_mode" = "aio" ]; then
-        local docker_socket="${DEER_FLOW_DOCKER_SOCKET:-/var/run/docker.sock}"
+        local docker_socket="${SINOPHARM_DOCKER_SOCKET:-/var/run/docker.sock}"
         if [ ! -S "$docker_socket" ]; then
             # 在 Windows (Git Bash / MSYS ), Docker 桌面挂载默认
             # /var/run/docker.sock into containers even though no host socket file exists.
@@ -331,7 +331,7 @@ start() {
     
     # 由上方 compose_preflight 设定。
     # 显示是因为提供方将其变为主机侧绑定挂载路径。
-    echo -e "${BLUE}Using DEER_FLOW_ROOT=$DEER_FLOW_ROOT${NC}"
+    echo -e "${BLUE}Using SINOPHARM_ROOT=$SINOPHARM_ROOT${NC}"
     echo ""
 
     # 确保 config.yaml 在开始前存在。
@@ -423,12 +423,12 @@ logs() {
         # deploy.sh 在每次引用 Compose 之前都出口这些，因
         # 此 docker-compose.yaml 中量的分解插入。没有它
         # 们 `logs`,甚至无法在不使用.env的情况下解析出账的文件。
-        export DEER_FLOW_HOME="${DEER_FLOW_HOME:-$PROJECT_ROOT/backend/.deer-flow}"
-        export DEER_FLOW_CONFIG_PATH="${DEER_FLOW_CONFIG_PATH:-$DEER_FLOW_HOME/config.yaml}"
-        export DEER_FLOW_EXTENSIONS_CONFIG_PATH="${DEER_FLOW_EXTENSIONS_CONFIG_PATH:-$DEER_FLOW_HOME/extensions_config.json}"
-        export DEER_FLOW_REPO_ROOT="${DEER_FLOW_REPO_ROOT:-$PROJECT_ROOT}"
+        export SINOPHARM_HOME="${SINOPHARM_HOME:-$PROJECT_ROOT/backend/.deer-flow}"
+        export SINOPHARM_CONFIG_PATH="${SINOPHARM_CONFIG_PATH:-$SINOPHARM_HOME/config.yaml}"
+        export SINOPHARM_EXTENSIONS_CONFIG_PATH="${SINOPHARM_EXTENSIONS_CONFIG_PATH:-$SINOPHARM_HOME/extensions_config.json}"
+        export SINOPHARM_REPO_ROOT="${SINOPHARM_REPO_ROOT:-$PROJECT_ROOT}"
         export BETTER_AUTH_SECRET="${BETTER_AUTH_SECRET:-placeholder}"
-        export DEER_FLOW_INTERNAL_AUTH_TOKEN="${DEER_FLOW_INTERNAL_AUTH_TOKEN:-placeholder}"
+        export SINOPHARM_INTERNAL_AUTH_TOKEN="${SINOPHARM_INTERNAL_AUTH_TOKEN:-placeholder}"
     elif [ -z "$service" ]; then
         # dev和生产堆栈使用不同的 Compose 项目，因此
         # `make up` 之后的 `make docker-logs` 将空出;
@@ -443,7 +443,7 @@ logs() {
 
     # 预检会重建命令，之后再按环境选择调度服务的日志。
     if [ "$is_prod" = 1 ]; then
-        if [ "$service" = "provisioner" ] || { [ -z "$service" ] && [ "$(bash "$PROJECT_ROOT/scripts/sandbox-mode.sh" "$DEER_FLOW_CONFIG_PATH")" = "provisioner" ]; }; then
+        if [ "$service" = "provisioner" ] || { [ -z "$service" ] && [ "$(bash "$PROJECT_ROOT/scripts/sandbox-mode.sh" "$SINOPHARM_CONFIG_PATH")" = "provisioner" ]; }; then
             COMPOSE_CMD="$COMPOSE_CMD -f docker-compose.provisioner.yaml"
         fi
     elif [ "$service" = "provisioner" ] || { [ -z "$service" ] && [ "$(detect_sandbox_mode)" = "provisioner" ]; }; then

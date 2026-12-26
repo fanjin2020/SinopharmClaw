@@ -2,6 +2,7 @@
 
 import { useContext, useEffect, useRef } from "react";
 
+import { gatewayRawFetch } from "@/core/api/gateway-request";
 import { useAuth } from "@/core/auth/AuthProvider";
 import { AuthQueryScopeContext } from "@/core/auth/query-scope";
 import { userSchema, type User } from "@/core/auth/types";
@@ -53,7 +54,7 @@ export function GatewayOfflineBanner({
       let errored = false;
       let parsedUser: User | null = null;
       try {
-        res = await fetch("/api/v1/auth/me", {
+        res = await gatewayRawFetch("", "/api/v1/auth/me", {
           credentials: "include",
           cache: "no-store",
         });

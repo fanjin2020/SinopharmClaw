@@ -1,5 +1,4 @@
-import { fetch } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayFetch } from "@/core/api/gateway-request";
 
 export const DEFAULT_MAX_SUGGESTIONS = 3;
 
@@ -9,7 +8,7 @@ export interface SuggestionsConfigResponse {
 }
 
 export async function loadSuggestionsConfig(): Promise<SuggestionsConfigResponse> {
-  const response = await fetch(`${getBackendBaseURL()}/api/suggestions/config`);
+  const response = await gatewayFetch("/api/suggestions/config", undefined);
   if (!response.ok) {
     if (response.status === 404) {
       // 回退至 true 如果后端更老

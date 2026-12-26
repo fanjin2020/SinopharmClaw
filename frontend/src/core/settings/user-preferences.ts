@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 
-import { fetch as apiFetch } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayFetch } from "@/core/api/gateway-request";
 import type { Locale } from "@/core/i18n/locale";
 
 import { safeLocalStorage, type LocalSettings } from "./local";
@@ -70,19 +69,16 @@ export function startUserPreferences(userId: string) {
   let retryMs = 1000;
   let flushing = false;
   const request = async (method: "GET" | "PATCH", value?: Preferences) => {
-    const response = await apiFetch(
-      `${getBackendBaseURL()}/api/v1/auth/preferences`,
-      {
-        method,
-        headers: {
-          "Content-Type": "application/json",
-          "X-Expected-User-Id": userId,
-        },
-        body: value ? JSON.stringify(value) : undefined,
-        signal: AbortSignal.any([abort.signal, AbortSignal.timeout(15000)]),
-        cache: "no-store",
+    const response = await gatewayFetch("/api/v1/auth/preferences", {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        "X-Expected-User-Id": userId,
       },
-    );
+      body: value ? JSON.stringify(value) : undefined,
+      signal: AbortSignal.any([abort.signal, AbortSignal.timeout(15000)]),
+      cache: "no-store",
+    });
     if (response.status === 409 || response.status === 403) {
       // 饼干可以在 useAuth 更新前在另一个分页中切换账户。
       // 保留这个账户的发包箱， 但从来没有在新身份下重新尝试它。

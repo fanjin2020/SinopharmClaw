@@ -10,9 +10,6 @@ from pathlib import Path
 
 import httpx
 import pytest
-from sinopharm_extension_api import AgentBuildContext, AgentScope
-from sinopharm_extension_api.auth import ExtensionPrincipal
-from sinopharm_extension_api.plugins import ActionContext
 from langchain.agents import create_agent
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage, get_buffer_string
@@ -20,6 +17,9 @@ from langchain_core.messages.utils import count_tokens_approximately
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import PrivateAttr, ValidationError
+from sinopharm_extension_api import AgentBuildContext, AgentScope
+from sinopharm_extension_api.auth import ExtensionPrincipal
+from sinopharm_extension_api.plugins import ActionContext
 
 from sinopharm.agents.middlewares.llm_error_handling_middleware import LLMErrorHandlingMiddleware
 from sinopharm.agents.middlewares.summarization_middleware import SinopharmSummarizationMiddleware

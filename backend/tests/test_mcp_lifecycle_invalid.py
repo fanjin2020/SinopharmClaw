@@ -31,7 +31,7 @@ _INVALID_PROGRAM = textwrap.dedent(
     from sinopharm.mcp import cache as cache_module
     from sinopharm.mcp import session_pool as session_pool_module
 
-    cfg = Path(os.environ["DEER_FLOW_EXTENSIONS_CONFIG_PATH"])
+    cfg = Path(os.environ["SINOPHARM_EXTENSIONS_CONFIG_PATH"])
     pool = session_pool_module.get_session_pool()
     pool.ensure_binding("A", "durable-fp", domain="deployment")
 
@@ -73,7 +73,7 @@ _RECOVERY_PROGRAM = textwrap.dedent(
     import sinopharm.mcp.tools as tools_module
     from sinopharm.mcp import cache as cache_module
 
-    cfg = Path(os.environ["DEER_FLOW_EXTENSIONS_CONFIG_PATH"])
+    cfg = Path(os.environ["SINOPHARM_EXTENSIONS_CONFIG_PATH"])
     calls = {"n": 0}
 
     from sinopharm.mcp.client import build_servers_config
@@ -95,7 +95,7 @@ _RECOVERY_PROGRAM = textwrap.dedent(
     first = cache_module.get_cached_mcp_tools()
     first_calls = calls["n"]
 
-    cfg.write_text(os.environ["DEER_FLOW_VALID_CONFIG"], encoding="utf-8")
+    cfg.write_text(os.environ["SINOPHARM_VALID_CONFIG"], encoding="utf-8")
     second = cache_module.get_cached_mcp_tools()
 
     print(json.dumps({
@@ -110,8 +110,8 @@ _RECOVERY_PROGRAM = textwrap.dedent(
 
 def _run_program(program: str, cfg: Path) -> dict:
     env = os.environ.copy()
-    env["DEER_FLOW_EXTENSIONS_CONFIG_PATH"] = str(cfg)
-    env["DEER_FLOW_VALID_CONFIG"] = json.dumps(_CONFIG)
+    env["SINOPHARM_EXTENSIONS_CONFIG_PATH"] = str(cfg)
+    env["SINOPHARM_VALID_CONFIG"] = json.dumps(_CONFIG)
     try:
         completed = subprocess.run(
             [sys.executable, "-c", program],

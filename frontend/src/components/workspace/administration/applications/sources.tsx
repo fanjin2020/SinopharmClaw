@@ -112,7 +112,7 @@ export function Sources({
     retry: false,
     queryFn: ({ signal }) =>
       directoryApi<Knowledge>(
-        sourcePath(app.id, locator!) + "/knowledge",
+        `${sourcePath(app.id, locator!)}/knowledge`,
         "GET",
         undefined,
         signal,
@@ -174,17 +174,20 @@ export function Sources({
       return;
     setBusy(source.id);
     setError(undefined);
-    const path = sourcePath(app.id, source.id) + "/" + kind;
+    const path = sourcePath(app.id, source.id);
     try {
       if (kind === "learn" || kind === "knowledge") {
-        const initial = await directoryApi<Knowledge>(
-          path,
-          kind === "learn" ? "POST" : "GET",
-        );
+        const initial =
+          kind === "learn"
+            ? await directoryApi<Knowledge>(`${path}/learn`, "POST")
+            : await directoryApi<Knowledge>(`${path}/knowledge`);
         if (kind === "learn") await refresh();
         openKnowledge(source, initial);
       } else if (kind === "verify") {
-        const result = await directoryApi<{ message: string }>(path, "POST");
+        const result = await directoryApi<{ message: string }>(
+          `${path}/verify`,
+          "POST",
+        );
         if (source.kind === "api")
           setVerified((current) => ({
             ...current,
@@ -192,7 +195,9 @@ export function Sources({
           }));
         toast.success(result.message);
       } else {
-        await directoryApi(path, "POST", { revision: source.revision });
+        await directoryApi(`${path}/remove`, "POST", {
+          revision: source.revision,
+        });
         await refresh();
         toast.success("来源已移除");
       }
@@ -296,7 +301,12 @@ export function Sources({
         >
           字典和指标已发布
           <Button size="sm" variant="outline" asChild>
-            <Link href={withAdminScope(ADMIN_PAGES.roles, { app: app.id, source: published.id })}>
+            <Link
+              href={withAdminScope(ADMIN_PAGES.roles, {
+                app: app.id,
+                source: published.id,
+              })}
+            >
               核对角色权限
             </Link>
           </Button>
@@ -323,11 +333,19 @@ export function Sources({
           aid={app.id}
           onOpen={(target) => {
             if (target === "quality") {
-              document.getElementById("application-quality-cases")?.scrollIntoView();
+              document
+                .getElementById("application-quality-cases")
+                ?.scrollIntoView();
             } else if (target === "roles") {
-              window.location.assign(withAdminScope(ADMIN_PAGES.roles, { app: app.id }));
+              window.location.assign(
+                withAdminScope(ADMIN_PAGES.roles, { app: app.id }),
+              );
             } else {
-              window.history.pushState(null, "", applicationLink(target, { app: app.id }));
+              window.history.pushState(
+                null,
+                "",
+                applicationLink(target, { app: app.id }),
+              );
             }
           }}
         />

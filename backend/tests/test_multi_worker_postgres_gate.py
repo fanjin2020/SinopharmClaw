@@ -84,7 +84,7 @@ def isolated_worker_env(monkeypatch):
     monkeypatch.delenv("GATEWAY_WORKERS", raising=False)
     monkeypatch.delenv("WEB_CONCURRENCY", raising=False)
     monkeypatch.delenv(MULTI_INSTANCE_ENV_VAR, raising=False)
-    monkeypatch.delenv("DEER_FLOW_STREAM_BRIDGE_REDIS_URL", raising=False)
+    monkeypatch.delenv("SINOPHARM_STREAM_BRIDGE_REDIS_URL", raising=False)
     monkeypatch.delenv(CREDENTIALS_KEY_ENV_VAR, raising=False)
 
 
@@ -504,9 +504,9 @@ def test_multi_worker_requires_a_cross_process_stream_bridge(monkeypatch):
 
 
 def test_multi_worker_accepts_the_env_redis_stream_bridge(monkeypatch):
-    """docker-compose and the Helm chart inject DEER_FLOW_STREAM_BRIDGE_REDIS_URL instead of a config section."""
+    """docker-compose and the Helm chart inject SINOPHARM_STREAM_BRIDGE_REDIS_URL instead of a config section."""
     monkeypatch.setenv("GATEWAY_WORKERS", "2")
-    monkeypatch.setenv("DEER_FLOW_STREAM_BRIDGE_REDIS_URL", "redis://redis:6379/0")
+    monkeypatch.setenv("SINOPHARM_STREAM_BRIDGE_REDIS_URL", "redis://redis:6379/0")
     _enforce_postgres_for_multi_worker(_config_with_backend("postgres", heartbeat_enabled=True))
 
 
@@ -561,7 +561,7 @@ def test_declared_multi_instance_requires_a_redis_stream_bridge():
 
 
 def test_declared_multi_instance_accepts_the_env_redis_stream_bridge(monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_STREAM_BRIDGE_REDIS_URL", "redis://redis:6379/0")
+    monkeypatch.setenv("SINOPHARM_STREAM_BRIDGE_REDIS_URL", "redis://redis:6379/0")
     _enforce_postgres_for_multi_worker(_cluster_ready(deployment_multi_instance=True, stream_bridge_type=None))
 
 
@@ -599,7 +599,7 @@ def test_declared_multi_instance_rejects_process_local_browser():
 
 @pytest.mark.parametrize("value", ["1", "true", "True", "yes", "on", "replicas"])
 def test_env_declaration_is_gated(monkeypatch, value):
-    """DEER_FLOW_MULTI_INSTANCE is what deploy tooling sets from the replica count.
+    """SINOPHARM_MULTI_INSTANCE is what deploy tooling sets from the replica count.
 
     Any spelling that is not an explicit "off" counts: a typo must fail closed
     (run the gate) rather than silently disable it.
@@ -614,7 +614,7 @@ def test_env_declaration_is_gated(monkeypatch, value):
 
 @pytest.mark.parametrize("value", ["", "0", "false", "False", "no", "off", "  "])
 def test_falsy_env_declaration_stays_inert(monkeypatch, value):
-    """A templated DEER_FLOW_MULTI_INSTANCE=false (one replica) must not trip the gate."""
+    """A templated SINOPHARM_MULTI_INSTANCE=false (one replica) must not trip the gate."""
     monkeypatch.setenv(MULTI_INSTANCE_ENV_VAR, value)
     _enforce_postgres_for_multi_worker(_config_with_backend("sqlite", scheduler_enabled=True))
 
@@ -812,7 +812,7 @@ def test_declared_multi_instance_warns_when_a_relative_index_path_stays_below_st
 
 def test_declared_multi_instance_defaults_the_memory_root_to_runtime_home(monkeypatch, caplog, tmp_path):
     """An empty storage_path means the host injects runtime_home(), which is the shared home volume."""
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     config = _cluster_ready(deployment_multi_instance=True)
     config.memory = _memory_config()
     with caplog.at_level("WARNING"):
@@ -859,7 +859,7 @@ def test_retrieval_index_warning_only_covers_the_bundled_fts5_index(caplog, memo
 
 
 # ---------------------------------------------------------------------------
-# 恢复凭据键 DEER_FLOW_CREDENTIALS_KEY
+# 恢复凭据键 SINOPHARM_CREDENTIALS_KEY
 # ---------------------------------------------------------------------------
 
 _VALID_KEY = "QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUE="

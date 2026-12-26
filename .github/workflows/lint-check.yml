@@ -120,6 +120,12 @@ jobs:
           cd frontend
           pnpm typecheck
 
+      - name: Check frontend gateway contract usage
+        working-directory: frontend
+        run: |
+          node scripts/check-gateway-calls.mjs
+          node --test scripts/check-gateway-calls.test.mjs
+
       - name: Build frontend
         run: |
           cd frontend

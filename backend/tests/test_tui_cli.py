@@ -142,7 +142,7 @@ def test_force_tui_even_without_tty():
 
 
 def test_env_var_forces_tui():
-    p = plan([], stdin_tty=False, stdout_tty=False, env={"DEER_FLOW_TUI": "1"})
+    p = plan([], stdin_tty=False, stdout_tty=False, env={"SINOPHARM_TUI": "1"})
     assert p.mode == "tui"
 
 
@@ -153,7 +153,7 @@ def test_transparent_flag_is_carried_to_tui_plan():
 
 
 def test_transparent_env_is_carried_to_tui_plan():
-    p = plan([], env={"DEER_FLOW_TUI_TRANSPARENT": "yes"})
+    p = plan([], env={"SINOPHARM_TUI_TRANSPARENT": "yes"})
     assert p.mode == "tui"
     assert p.transparent is True
 

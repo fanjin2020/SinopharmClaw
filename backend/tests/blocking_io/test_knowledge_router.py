@@ -43,9 +43,9 @@ _AGENT = "kb-agent"
 
 @pytest.fixture(autouse=True)
 def _isolate_agent_store_config(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.delenv("DEER_FLOW_CONFIG_PATH", raising=False)
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(tmp_path))
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.delenv("SINOPHARM_CONFIG_PATH", raising=False)
+    monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     monkeypatch.setattr("sinopharm.config.app_config._legacy_config_candidates", lambda: ())
     monkeypatch.setattr("sinopharm.config.paths._paths", None)
 

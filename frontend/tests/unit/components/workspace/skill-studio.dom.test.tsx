@@ -191,7 +191,7 @@ test("从应用直达工坊，保存并试跑复用首次修订和回归月份",
       admin: false,
     })
     .mockResolvedValueOnce(workspace)
-    .mockImplementationOnce(async (_url, data) => ({
+    .mockImplementationOnce(async (...[_url, data]) => ({
       id: "abc",
       revision: 1,
       body: (data as { body: unknown }).body,

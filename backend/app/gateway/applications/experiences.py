@@ -176,11 +176,7 @@ async def add_case(uid, aid, body):
 
 async def case_basis(db, aid):
     """只记录线上口径的摘要。编辑草稿不会把已验收的用例标旧。"""
-    rule_rows = await db.execute(
-        sa.select(joint_rules.c.id, joint_rules.c.published)
-        .where(joint_rules.c.app_id == aid, joint_rules.c.published.is_not(None))
-        .order_by(joint_rules.c.id)
-    )
+    rule_rows = await db.execute(sa.select(joint_rules.c.id, joint_rules.c.published).where(joint_rules.c.app_id == aid, joint_rules.c.published.is_not(None)).order_by(joint_rules.c.id))
     rules = [(key, rule) for key, rule in rule_rows if rule]
     dependencies = {sid for _, rule in rules for sid in rule.get("snapshots", {})}
     query = (
@@ -194,10 +190,7 @@ async def case_basis(db, aid):
         )
         .order_by(app_sources.c.id)
     )
-    sources = [
-        federation.published_stamp(row) for row in (await db.execute(query)).mappings()
-        if row["kind"] != "web" and row["published"]
-    ]
+    sources = [federation.published_stamp(row) for row in (await db.execute(query)).mappings() if row["kind"] != "web" and row["published"]]
     return digest([sources, rules])
 
 
@@ -247,9 +240,7 @@ async def dashboard(uid, aid):
         words = [{**t, "active": metrics.get(t["source_id"]) == t["signature"]} for t in (await db.execute(sa.select(terms).where(terms.c.app_id == aid))).mappings()]
         checks = []
         if await db.scalar(member_apps(uid).where(applications.c.id == aid)):
-            owned = (
-                await db.execute(sa.select(cases).where(cases.c.owner == uid, cases.c.app_id == aid).order_by(cases.c.created_at.desc()))
-            ).mappings().all()
+            owned = (await db.execute(sa.select(cases).where(cases.c.owner == uid, cases.c.app_id == aid).order_by(cases.c.created_at.desc()))).mappings().all()
             basis = await case_basis(db, aid) if any(case["last_result"] for case in owned) else None
             for case in owned:
                 item = dict(case)

@@ -197,18 +197,18 @@ def _build_fake_setup_agent_model(agent_name: str):
 def isolated_sinopharm_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     home = tmp_path / "deer-flow-home"
     home.mkdir()
-    monkeypatch.setenv("DEER_FLOW_HOME", str(home))
+    monkeypatch.setenv("SINOPHARM_HOME", str(home))
     monkeypatch.setenv("OPENAI_API_KEY", "sk-fake-key-not-used")
     monkeypatch.setenv("OPENAI_API_BASE", "https://example.invalid")
 
     staged_config = tmp_path / "config.yaml"
     # 在配置原文件写入临时库路径，启动过程中重读配置也不会写入本机默认数据库。
     staged_config.write_text(_MINIMAL_CONFIG_YAML.format(sqlite_dir=(home / "db").as_posix()), encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(staged_config))
+    monkeypatch.setenv("SINOPHARM_CONFIG_PATH", str(staged_config))
 
     staged_extensions_config = tmp_path / "extensions_config.json"
     staged_extensions_config.write_text('{"mcpServers": {}, "skills": {}}', encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(staged_extensions_config))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(staged_extensions_config))
     return home
 
 
@@ -217,11 +217,11 @@ def _reset_process_singletons(monkeypatch: pytest.MonkeyPatch) -> None:
 
     The Gateway app/lifespan path reads process-wide caches before wiring
     request-scoped dependencies. These E2E tests stage a temporary
-    ``config.yaml``/``extensions_config.json`` and ``DEER_FLOW_HOME``, so the
+    ``config.yaml``/``extensions_config.json`` and ``SINOPHARM_HOME``, so the
     caches below must be reset before app creation:
 
     - app_config / extensions_config: parsed config file caches.
-    - paths: ``DEER_FLOW_HOME``-derived filesystem paths.
+    - paths: ``SINOPHARM_HOME``-derived filesystem paths.
     - persistence.engine: SQLAlchemy engine/session factory for the sqlite dir.
     - app.gateway.deps: cached local auth provider/repository.
 
@@ -318,7 +318,7 @@ def test_lifespan_uses_sqlite_store_from_database_config(isolated_app):
 def isolated_app_with_title(isolated_sinopharm_home: Path, monkeypatch: pytest.MonkeyPatch):
     config_path = isolated_sinopharm_home.parent / "config-title-enabled.yaml"
     config_path.write_text(_MINIMAL_CONFIG_YAML.format(sqlite_dir=(isolated_sinopharm_home / "db").as_posix()).replace("title:\n  enabled: false", "title:\n  enabled: true"), encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("SINOPHARM_CONFIG_PATH", str(config_path))
 
     _preserve_process_config_singletons(monkeypatch)
     _reset_process_singletons(monkeypatch)

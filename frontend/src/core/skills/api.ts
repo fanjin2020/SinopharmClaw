@@ -1,5 +1,4 @@
-import { fetch } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayFetch } from "@/core/api/gateway-request";
 
 import type { Skill, SkillLoadDiagnostic } from "./type";
 
@@ -124,10 +123,10 @@ async function readErrorDetail(response: Response): Promise<SkillErrorDetail> {
 export async function loadSkillDiagnostics(
   signal?: AbortSignal,
 ): Promise<SkillLoadDiagnostic[]> {
-  const response = await fetch(
-    `${getBackendBaseURL()}/api/skills/diagnostics/custom`,
-    { signal, cache: "no-store" },
-  );
+  const response = await gatewayFetch("/api/skills/diagnostics/custom", {
+    signal,
+    cache: "no-store",
+  });
   if (!response.ok) {
     const detail = await readErrorDetail(response);
     throw new SkillRequestError(response.status, detail.message, detail);
@@ -139,7 +138,7 @@ export async function loadSkillDiagnostics(
 }
 
 export async function reloadSkills(): Promise<void> {
-  const response = await fetch(`${getBackendBaseURL()}/api/skills/reload`, {
+  const response = await gatewayFetch("/api/skills/reload", {
     method: "POST",
   });
   if (!response.ok) {
@@ -149,9 +148,10 @@ export async function reloadSkills(): Promise<void> {
 }
 
 export async function deleteCustomSkill(name: string): Promise<void> {
-  const response = await fetch(
-    `${getBackendBaseURL()}/api/skills/custom/${encodeURIComponent(name)}`,
+  const response = await gatewayFetch(
+    "/api/skills/custom/{skill_name}",
     { method: "DELETE" },
+    { skill_name: name },
   );
   if (!response.ok) {
     const detail = await readErrorDetail(response);
@@ -163,7 +163,7 @@ export async function deleteCustomSkill(name: string): Promise<void> {
 }
 
 export async function loadSkills() {
-  const skills = await fetch(`${getBackendBaseURL()}/api/skills`);
+  const skills = await gatewayFetch("/api/skills", undefined);
   if (!skills.ok) {
     const detail = await readErrorDetail(skills);
     throw new SkillRequestError(skills.status, detail.message, detail);
@@ -173,8 +173,8 @@ export async function loadSkills() {
 }
 
 export async function enableSkill(skillName: string, enabled: boolean) {
-  const response = await fetch(
-    `${getBackendBaseURL()}/api/skills/${skillName}`,
+  const response = await gatewayFetch(
+    "/api/skills/{skill_name}",
     {
       method: "PUT",
       headers: {
@@ -184,6 +184,7 @@ export async function enableSkill(skillName: string, enabled: boolean) {
         enabled,
       }),
     },
+    { skill_name: skillName },
   );
   if (!response.ok) {
     const detail = await readErrorDetail(response);
@@ -206,7 +207,7 @@ export interface InstallSkillResponse {
 export async function installSkill(
   request: InstallSkillRequest,
 ): Promise<InstallSkillResponse> {
-  const response = await fetch(`${getBackendBaseURL()}/api/skills/install`, {
+  const response = await gatewayFetch("/api/skills/install", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -237,13 +238,10 @@ export async function uploadSkillArchive(
   const formData = new FormData();
   formData.append("archive", archive);
 
-  const response = await fetch(
-    `${getBackendBaseURL()}/api/skills/install/upload`,
-    {
-      method: "POST",
-      body: formData,
-    },
-  );
+  const response = await gatewayFetch("/api/skills/install/upload", {
+    method: "POST",
+    body: formData,
+  });
 
   if (!response.ok) {
     const detail = await readErrorDetail(response);

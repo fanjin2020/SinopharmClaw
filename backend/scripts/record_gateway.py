@@ -107,10 +107,10 @@ def main() -> int:
     cfg = home / "config.yaml"
     cfg.write_text(build_config_yaml(model_block=real_model_block(model), home=home), encoding="utf-8")
     # 覆接(不是设置默认):记录器必须是有致密性的，所以外接
-    # DEER_FLOW_HOME 不能被漏出并转移出即时影响路径/技能。
-    os.environ["DEER_FLOW_HOME"] = str(home)
-    os.environ["DEER_FLOW_CONFIG_PATH"] = str(cfg)
-    os.environ["DEER_FLOW_EXTENSIONS_CONFIG_PATH"] = str(prepare_hermetic_extras(home))
+    # SINOPHARM_HOME 不能被漏出并转移出即时影响路径/技能。
+    os.environ["SINOPHARM_HOME"] = str(home)
+    os.environ["SINOPHARM_CONFIG_PATH"] = str(cfg)
+    os.environ["SINOPHARM_EXTENSIONS_CONFIG_PATH"] = str(prepare_hermetic_extras(home))
     os.environ.setdefault("AUTH_JWT_SECRET", "record-secret")
     os.environ["PYTHONPATH"] = os.pathsep.join(p for p in (str(_BACKEND), str(_BACKEND / "tests"), os.environ.get("PYTHONPATH", "")) if p)
 

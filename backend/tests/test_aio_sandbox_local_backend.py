@@ -672,16 +672,16 @@ def _capture_start_container_command(monkeypatch, backend: LocalContainerBackend
 
 
 def test_resolve_docker_bind_host_defaults_loopback_for_localhost(monkeypatch):
-    monkeypatch.delenv("DEER_FLOW_SANDBOX_BIND_HOST", raising=False)
-    monkeypatch.delenv("DEER_FLOW_SANDBOX_HOST", raising=False)
+    monkeypatch.delenv("SINOPHARM_SANDBOX_BIND_HOST", raising=False)
+    monkeypatch.delenv("SINOPHARM_SANDBOX_HOST", raising=False)
 
     assert _resolve_docker_bind_host() == "127.0.0.1"
 
 
 def test_resolve_docker_bind_host_follows_host_gateway_mapping_for_dood(monkeypatch):
     """The bind follows what host.docker.internal actually resolves to."""
-    monkeypatch.delenv("DEER_FLOW_SANDBOX_BIND_HOST", raising=False)
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_HOST", "host.docker.internal")
+    monkeypatch.delenv("SINOPHARM_SANDBOX_BIND_HOST", raising=False)
+    monkeypatch.setenv("SINOPHARM_SANDBOX_HOST", "host.docker.internal")
     monkeypatch.setattr(
         "sinopharm.community.aio_sandbox.local_backend._docker_server_is_desktop",
         lambda: False,
@@ -706,8 +706,8 @@ def test_resolve_docker_bind_host_follows_host_gateway_mapping_for_dood(monkeypa
 )
 def test_resolve_docker_bind_host_uses_loopback_on_docker_desktop(monkeypatch, sandbox_host):
     """Docker Desktop cannot bind to internal VM gateway IPs, so default to 127.0.0.1."""
-    monkeypatch.delenv("DEER_FLOW_SANDBOX_BIND_HOST", raising=False)
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_HOST", sandbox_host)
+    monkeypatch.delenv("SINOPHARM_SANDBOX_BIND_HOST", raising=False)
+    monkeypatch.setenv("SINOPHARM_SANDBOX_HOST", sandbox_host)
     monkeypatch.setattr(
         "sinopharm.community.aio_sandbox.local_backend._docker_server_is_desktop",
         lambda: True,
@@ -722,8 +722,8 @@ def test_resolve_docker_bind_host_uses_loopback_on_docker_desktop(monkeypatch, s
 
 def test_resolve_docker_bind_host_preserves_custom_host_on_docker_desktop(monkeypatch):
     """Custom non-loopback sandbox host on Docker Desktop binds the resolved address."""
-    monkeypatch.delenv("DEER_FLOW_SANDBOX_BIND_HOST", raising=False)
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_HOST", "desktop-box")
+    monkeypatch.delenv("SINOPHARM_SANDBOX_BIND_HOST", raising=False)
+    monkeypatch.setenv("SINOPHARM_SANDBOX_HOST", "desktop-box")
     monkeypatch.setattr(
         "sinopharm.community.aio_sandbox.local_backend._docker_server_is_desktop",
         lambda: True,
@@ -737,9 +737,9 @@ def test_resolve_docker_bind_host_preserves_custom_host_on_docker_desktop(monkey
 
 
 def test_resolve_docker_bind_host_explicit_override_precedes_desktop_detection(monkeypatch):
-    """Explicit DEER_FLOW_SANDBOX_BIND_HOST takes precedence even on Docker Desktop."""
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_BIND_HOST", "192.0.2.10")
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_HOST", "host.docker.internal")
+    """Explicit SINOPHARM_SANDBOX_BIND_HOST takes precedence even on Docker Desktop."""
+    monkeypatch.setenv("SINOPHARM_SANDBOX_BIND_HOST", "192.0.2.10")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_HOST", "host.docker.internal")
     monkeypatch.setattr(
         "sinopharm.community.aio_sandbox.local_backend._docker_server_is_desktop",
         lambda: True,
@@ -750,8 +750,8 @@ def test_resolve_docker_bind_host_explicit_override_precedes_desktop_detection(m
 
 def test_resolve_docker_bind_host_brackets_ipv6_host_gateway(monkeypatch):
     """An IPv6 host-gateway mapping binds the bracketed IPv6 address."""
-    monkeypatch.delenv("DEER_FLOW_SANDBOX_BIND_HOST", raising=False)
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_HOST", "host.docker.internal")
+    monkeypatch.delenv("SINOPHARM_SANDBOX_BIND_HOST", raising=False)
+    monkeypatch.setenv("SINOPHARM_SANDBOX_HOST", "host.docker.internal")
     monkeypatch.setattr(
         "sinopharm.community.aio_sandbox.local_backend._docker_server_is_desktop",
         lambda: False,
@@ -771,23 +771,23 @@ def test_resolve_docker_bind_host_brackets_bare_ipv6_override(monkeypatch):
     (``[fd00::1]:port:8080``); operators writing the escape hatch naturally
     give the bare address, so it must be normalized before use.
     """
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_BIND_HOST", "fd00::1")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_BIND_HOST", "fd00::1")
     assert _resolve_docker_bind_host() == "[fd00::1]"
 
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_BIND_HOST", "[fd00::1]")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_BIND_HOST", "[fd00::1]")
     assert _resolve_docker_bind_host() == "[fd00::1]"
 
     # IPv4字形经过不变。
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_BIND_HOST", "192.168.64.1")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_BIND_HOST", "192.168.64.1")
     assert _resolve_docker_bind_host() == "192.168.64.1"
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_BIND_HOST", "0.0.0.0")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_BIND_HOST", "0.0.0.0")
     assert _resolve_docker_bind_host() == "0.0.0.0"
 
 
 def test_resolve_docker_bind_host_resolves_hostname_override(monkeypatch):
     """-p requires an IP literal as the host part, so a hostname override
     resolves to the address the daemon actually maps before use."""
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_BIND_HOST", "host.docker.internal")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_BIND_HOST", "host.docker.internal")
     monkeypatch.setattr(
         "sinopharm.community.aio_sandbox.local_backend._resolve_sandbox_host_address",
         lambda host: "192.168.64.1" if host == "host.docker.internal" else None,
@@ -796,18 +796,18 @@ def test_resolve_docker_bind_host_resolves_hostname_override(monkeypatch):
 
 
 def test_resolve_docker_bind_host_rejects_unresolvable_hostname_override(monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_BIND_HOST", "not-a-resolvable-host.invalid")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_BIND_HOST", "not-a-resolvable-host.invalid")
     monkeypatch.setattr(
         "sinopharm.community.aio_sandbox.local_backend._resolve_sandbox_host_address",
         lambda host: None,
     )
-    with pytest.raises(RuntimeError, match="DEER_FLOW_SANDBOX_BIND_HOST"):
+    with pytest.raises(RuntimeError, match="SINOPHARM_SANDBOX_BIND_HOST"):
         _resolve_docker_bind_host()
 
 
 def test_resolve_docker_bind_host_uses_discovered_bridge_gateway_when_resolution_fails(monkeypatch):
-    monkeypatch.delenv("DEER_FLOW_SANDBOX_BIND_HOST", raising=False)
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_HOST", "host.docker.internal")
+    monkeypatch.delenv("SINOPHARM_SANDBOX_BIND_HOST", raising=False)
+    monkeypatch.setenv("SINOPHARM_SANDBOX_HOST", "host.docker.internal")
     monkeypatch.setattr(
         "sinopharm.community.aio_sandbox.local_backend._docker_server_is_desktop",
         lambda: False,
@@ -825,8 +825,8 @@ def test_resolve_docker_bind_host_uses_discovered_bridge_gateway_when_resolution
 
 
 def test_resolve_docker_bind_host_falls_back_to_static_bridge_gateway(monkeypatch):
-    monkeypatch.delenv("DEER_FLOW_SANDBOX_BIND_HOST", raising=False)
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_HOST", "host.docker.internal")
+    monkeypatch.delenv("SINOPHARM_SANDBOX_BIND_HOST", raising=False)
+    monkeypatch.setenv("SINOPHARM_SANDBOX_HOST", "host.docker.internal")
     monkeypatch.setattr(
         "sinopharm.community.aio_sandbox.local_backend._docker_server_is_desktop",
         lambda: False,
@@ -844,8 +844,8 @@ def test_resolve_docker_bind_host_falls_back_to_static_bridge_gateway(monkeypatc
 
 
 def test_resolve_docker_bind_host_uses_ipv6_loopback_for_ipv6_sandbox_host(monkeypatch):
-    monkeypatch.delenv("DEER_FLOW_SANDBOX_BIND_HOST", raising=False)
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_HOST", "[::1]")
+    monkeypatch.delenv("SINOPHARM_SANDBOX_BIND_HOST", raising=False)
+    monkeypatch.setenv("SINOPHARM_SANDBOX_HOST", "[::1]")
 
     assert _resolve_docker_bind_host() == "[::1]"
 
@@ -859,32 +859,32 @@ def test_resolve_docker_bind_host_logs_selected_bind_reason(caplog):
 
 
 def test_resolve_docker_bind_host_allows_explicit_override(monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_HOST", "localhost")
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_BIND_HOST", "192.0.2.10")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_HOST", "localhost")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_BIND_HOST", "192.0.2.10")
 
     assert _resolve_docker_bind_host() == "192.0.2.10"
 
 
 def test_resolve_docker_bind_host_allows_restoring_legacy_broad_bind(monkeypatch):
-    """DEER_FLOW_SANDBOX_BIND_HOST=0.0.0.0 restores the pre-hardening bind."""
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_HOST", "host.docker.internal")
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_BIND_HOST", "0.0.0.0")
+    """SINOPHARM_SANDBOX_BIND_HOST=0.0.0.0 restores the pre-hardening bind."""
+    monkeypatch.setenv("SINOPHARM_SANDBOX_HOST", "host.docker.internal")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_BIND_HOST", "0.0.0.0")
 
     assert _resolve_docker_bind_host() == "0.0.0.0"
 
 
 def _clear_hardening_env(monkeypatch):
     for var in (
-        "DEER_FLOW_SANDBOX_HOST",
-        "DEER_FLOW_SANDBOX_BIND_HOST",
-        "DEER_FLOW_SANDBOX_SECCOMP_UNCONFINED",
-        "DEER_FLOW_SANDBOX_SECCOMP_PROFILE",
-        "DEER_FLOW_SANDBOX_MEMORY",
-        "DEER_FLOW_SANDBOX_CPUS",
-        "DEER_FLOW_SANDBOX_PIDS_LIMIT",
-        "DEER_FLOW_SANDBOX_CONTAINER_USER",
-        "DEER_FLOW_SANDBOX_NETWORK",
-        "DEER_FLOW_SANDBOX_IMAGE_STARTUP_CAPS",
+        "SINOPHARM_SANDBOX_HOST",
+        "SINOPHARM_SANDBOX_BIND_HOST",
+        "SINOPHARM_SANDBOX_SECCOMP_UNCONFINED",
+        "SINOPHARM_SANDBOX_SECCOMP_PROFILE",
+        "SINOPHARM_SANDBOX_MEMORY",
+        "SINOPHARM_SANDBOX_CPUS",
+        "SINOPHARM_SANDBOX_PIDS_LIMIT",
+        "SINOPHARM_SANDBOX_CONTAINER_USER",
+        "SINOPHARM_SANDBOX_NETWORK",
+        "SINOPHARM_SANDBOX_IMAGE_STARTUP_CAPS",
     ):
         monkeypatch.delenv(var, raising=False)
 
@@ -897,8 +897,8 @@ def test_start_container_binds_local_docker_port_to_loopback_by_default(monkeypa
         config_mounts=[],
         environment={},
     )
-    monkeypatch.delenv("DEER_FLOW_SANDBOX_HOST", raising=False)
-    monkeypatch.delenv("DEER_FLOW_SANDBOX_BIND_HOST", raising=False)
+    monkeypatch.delenv("SINOPHARM_SANDBOX_HOST", raising=False)
+    monkeypatch.delenv("SINOPHARM_SANDBOX_BIND_HOST", raising=False)
 
     captured_cmd = _capture_start_container_command(monkeypatch, backend)
 
@@ -914,8 +914,8 @@ def test_start_container_brackets_bare_ipv6_bind_override(monkeypatch):
         config_mounts=[],
         environment={},
     )
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_HOST", "host.docker.internal")
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_BIND_HOST", "fd00::1")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_HOST", "host.docker.internal")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_BIND_HOST", "fd00::1")
 
     captured_cmd = _capture_start_container_command(monkeypatch, backend)
 
@@ -931,8 +931,8 @@ def test_start_container_binds_dood_port_to_bridge_gateway(monkeypatch):
         config_mounts=[],
         environment={},
     )
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_HOST", "host.docker.internal")
-    monkeypatch.delenv("DEER_FLOW_SANDBOX_BIND_HOST", raising=False)
+    monkeypatch.setenv("SINOPHARM_SANDBOX_HOST", "host.docker.internal")
+    monkeypatch.delenv("SINOPHARM_SANDBOX_BIND_HOST", raising=False)
     monkeypatch.setattr(
         "sinopharm.community.aio_sandbox.local_backend._resolve_sandbox_host_address",
         lambda host: None,
@@ -955,8 +955,8 @@ def test_start_container_binds_ipv6_sandbox_host_to_ipv6_loopback(monkeypatch):
         config_mounts=[],
         environment={},
     )
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_HOST", "[::1]")
-    monkeypatch.delenv("DEER_FLOW_SANDBOX_BIND_HOST", raising=False)
+    monkeypatch.setenv("SINOPHARM_SANDBOX_HOST", "[::1]")
+    monkeypatch.delenv("SINOPHARM_SANDBOX_BIND_HOST", raising=False)
 
     captured_cmd = _capture_start_container_command(monkeypatch, backend)
 
@@ -971,7 +971,7 @@ def test_start_container_keeps_apple_container_port_format(monkeypatch):
         config_mounts=[],
         environment={},
     )
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_BIND_HOST", "127.0.0.1")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_BIND_HOST", "127.0.0.1")
 
     captured_cmd = _capture_start_container_command(monkeypatch, backend, runtime="container")
 
@@ -1022,7 +1022,7 @@ def test_start_container_seccomp_can_opt_out_to_default_profile(monkeypatch):
         environment={},
     )
     _clear_hardening_env(monkeypatch)
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_SECCOMP_UNCONFINED", "0")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_SECCOMP_UNCONFINED", "0")
 
     captured_cmd = _capture_start_container_command(monkeypatch, backend)
 
@@ -1043,7 +1043,7 @@ def test_start_container_seccomp_profile_env_selects_custom_profile(monkeypatch)
         environment={},
     )
     _clear_hardening_env(monkeypatch)
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_SECCOMP_PROFILE", "/etc/docker/chromium-seccomp.json")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_SECCOMP_PROFILE", "/etc/docker/chromium-seccomp.json")
 
     captured_cmd = _capture_start_container_command(monkeypatch, backend)
 
@@ -1086,9 +1086,9 @@ def test_start_container_resource_limits_env_override(monkeypatch):
         environment={},
     )
     _clear_hardening_env(monkeypatch)
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_MEMORY", "4g")
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_CPUS", "4")
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_PIDS_LIMIT", "1024")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_MEMORY", "4g")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_CPUS", "4")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_PIDS_LIMIT", "1024")
 
     captured_cmd = _capture_start_container_command(monkeypatch, backend)
 
@@ -1106,9 +1106,9 @@ def test_start_container_resource_limits_can_be_disabled(monkeypatch):
         environment={},
     )
     _clear_hardening_env(monkeypatch)
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_MEMORY", "0")
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_CPUS", "none")
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_PIDS_LIMIT", "0")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_MEMORY", "0")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_CPUS", "none")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_PIDS_LIMIT", "0")
 
     captured_cmd = _capture_start_container_command(monkeypatch, backend)
 
@@ -1126,8 +1126,8 @@ def test_start_container_passes_through_user_and_network(monkeypatch):
         environment={},
     )
     _clear_hardening_env(monkeypatch)
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_CONTAINER_USER", "1000:1000")
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_NETWORK", "deer-flow-sandbox-egress")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_CONTAINER_USER", "1000:1000")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_NETWORK", "deer-flow-sandbox-egress")
 
     captured_cmd = _capture_start_container_command(monkeypatch, backend)
 
@@ -1146,9 +1146,9 @@ def test_start_container_rejects_host_networking(monkeypatch):
         environment={},
     )
     _clear_hardening_env(monkeypatch)
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_NETWORK", "host")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_NETWORK", "host")
 
-    with pytest.raises(RuntimeError, match="DEER_FLOW_SANDBOX_NETWORK"):
+    with pytest.raises(RuntimeError, match="SINOPHARM_SANDBOX_NETWORK"):
         _capture_start_container_command(monkeypatch, backend)
 
 
@@ -1161,9 +1161,9 @@ def test_start_container_rejects_shared_container_network_namespace(monkeypatch)
         environment={},
     )
     _clear_hardening_env(monkeypatch)
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_NETWORK", "container:gateway")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_NETWORK", "container:gateway")
 
-    with pytest.raises(RuntimeError, match="DEER_FLOW_SANDBOX_NETWORK"):
+    with pytest.raises(RuntimeError, match="SINOPHARM_SANDBOX_NETWORK"):
         _capture_start_container_command(monkeypatch, backend)
 
 
@@ -1179,7 +1179,7 @@ def test_start_container_rejects_none_network(monkeypatch):
         environment={},
     )
     _clear_hardening_env(monkeypatch)
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_NETWORK", "none")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_NETWORK", "none")
 
     with pytest.raises(RuntimeError, match="loopback-only"):
         _capture_start_container_command(monkeypatch, backend)
@@ -1195,7 +1195,7 @@ def test_start_container_does_not_add_docker_hardening_to_apple_container(monkey
         environment={},
     )
     _clear_hardening_env(monkeypatch)
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_BIND_HOST", "127.0.0.1")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_BIND_HOST", "127.0.0.1")
 
     captured_cmd = _capture_start_container_command(monkeypatch, backend, runtime="container")
 
@@ -2683,16 +2683,16 @@ def test_start_container_rejects_extended_network_syntax_host(monkeypatch):
     the raw string must not dodge the rejection."""
     backend = _backend_for_inspect_tests()
     _clear_hardening_env(monkeypatch)
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_NETWORK", "name=host")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_NETWORK", "name=host")
 
-    with pytest.raises(RuntimeError, match="DEER_FLOW_SANDBOX_NETWORK"):
+    with pytest.raises(RuntimeError, match="SINOPHARM_SANDBOX_NETWORK"):
         _capture_start_container_command(monkeypatch, backend)
 
 
 def test_start_container_rejects_extended_network_syntax_none(monkeypatch):
     backend = _backend_for_inspect_tests()
     _clear_hardening_env(monkeypatch)
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_NETWORK", "name=none")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_NETWORK", "name=none")
 
     with pytest.raises(RuntimeError, match="loopback-only"):
         _capture_start_container_command(monkeypatch, backend)
@@ -2701,9 +2701,9 @@ def test_start_container_rejects_extended_network_syntax_none(monkeypatch):
 def test_start_container_rejects_extended_network_syntax_container(monkeypatch):
     backend = _backend_for_inspect_tests()
     _clear_hardening_env(monkeypatch)
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_NETWORK", "name=container:gateway")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_NETWORK", "name=container:gateway")
 
-    with pytest.raises(RuntimeError, match="DEER_FLOW_SANDBOX_NETWORK"):
+    with pytest.raises(RuntimeError, match="SINOPHARM_SANDBOX_NETWORK"):
         _capture_start_container_command(monkeypatch, backend)
 
 
@@ -2711,7 +2711,7 @@ def test_start_container_passes_extended_network_syntax_for_custom_networks(monk
     """The legit name=<custom-net> long form (and network IDs) keep working."""
     backend = _backend_for_inspect_tests()
     _clear_hardening_env(monkeypatch)
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_NETWORK", "name=deer-flow-sandbox-egress")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_NETWORK", "name=deer-flow-sandbox-egress")
 
     captured_cmd = _capture_start_container_command(monkeypatch, backend)
 
@@ -2723,7 +2723,7 @@ def test_discover_brackets_ipv6_sandbox_host_for_url(monkeypatch, sandbox_host):
     """Both IPv6 input forms must yield the same bracketed URL authority:
     the bare form used to produce the malformed http://fd00::1:<port>."""
     backend = _backend_for_inspect_tests()
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_HOST", sandbox_host)
+    monkeypatch.setenv("SINOPHARM_SANDBOX_HOST", sandbox_host)
     monkeypatch.setattr(backend, "_is_container_running", lambda name: True)
     monkeypatch.setattr(
         backend,
@@ -2756,7 +2756,7 @@ def test_discover_brackets_ipv6_sandbox_host_for_url(monkeypatch, sandbox_host):
 @pytest.mark.parametrize("sandbox_host", ["fd00::1", "[fd00::1]"])
 def test_create_brackets_ipv6_sandbox_host_for_url(monkeypatch, sandbox_host):
     backend = _backend_for_inspect_tests()
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_HOST", sandbox_host)
+    monkeypatch.setenv("SINOPHARM_SANDBOX_HOST", sandbox_host)
     monkeypatch.setattr(
         backend,
         "_start_container",
@@ -2801,16 +2801,16 @@ def test_start_container_rejects_host_with_additional_long_syntax_fields(monkeyp
     select the host network and must not dodge the rejection."""
     backend = _backend_for_inspect_tests()
     _clear_hardening_env(monkeypatch)
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_NETWORK", network)
+    monkeypatch.setenv("SINOPHARM_SANDBOX_NETWORK", network)
 
-    with pytest.raises(RuntimeError, match="DEER_FLOW_SANDBOX_NETWORK"):
+    with pytest.raises(RuntimeError, match="SINOPHARM_SANDBOX_NETWORK"):
         _capture_start_container_command(monkeypatch, backend)
 
 
 def test_start_container_rejects_none_with_additional_long_syntax_fields(monkeypatch):
     backend = _backend_for_inspect_tests()
     _clear_hardening_env(monkeypatch)
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_NETWORK", "gw-priority=0,name=none")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_NETWORK", "gw-priority=0,name=none")
 
     with pytest.raises(RuntimeError, match="loopback-only"):
         _capture_start_container_command(monkeypatch, backend)
@@ -2819,9 +2819,9 @@ def test_start_container_rejects_none_with_additional_long_syntax_fields(monkeyp
 def test_start_container_rejects_container_mode_with_additional_long_syntax_fields(monkeypatch):
     backend = _backend_for_inspect_tests()
     _clear_hardening_env(monkeypatch)
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_NETWORK", "name=container:gateway,gw-priority=0")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_NETWORK", "name=container:gateway,gw-priority=0")
 
-    with pytest.raises(RuntimeError, match="DEER_FLOW_SANDBOX_NETWORK"):
+    with pytest.raises(RuntimeError, match="SINOPHARM_SANDBOX_NETWORK"):
         _capture_start_container_command(monkeypatch, backend)
 
 
@@ -2829,7 +2829,7 @@ def test_start_container_passes_long_syntax_custom_network_with_fields(monkeypat
     """A legit long-syntax value with extra fields keeps passing through verbatim."""
     backend = _backend_for_inspect_tests()
     _clear_hardening_env(monkeypatch)
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_NETWORK", "name=egressnet,gw-priority=1")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_NETWORK", "name=egressnet,gw-priority=1")
 
     captured_cmd = _capture_start_container_command(monkeypatch, backend)
 
@@ -2937,7 +2937,7 @@ def test_default_image_starts_under_hardened_capabilities(monkeypatch):
     """
     _assert_image_starts_under_hardened_capabilities(
         monkeypatch,
-        image=os.environ.get("DEER_FLOW_SANDBOX_SMOKE_IMAGE", _DEFAULT_AIO_IMAGE),
+        image=os.environ.get("SINOPHARM_SANDBOX_SMOKE_IMAGE", _DEFAULT_AIO_IMAGE),
         sandbox_id="caps-smoke-default",
         failure_label="configured/default image",
     )
@@ -2953,7 +2953,7 @@ def test_aio_1_11_image_starts_with_fowner_capability(monkeypatch):
     """
     _assert_image_starts_under_hardened_capabilities(
         monkeypatch,
-        image=os.environ.get("DEER_FLOW_SANDBOX_FOWNER_SMOKE_IMAGE", _FOWNER_REGRESSION_AIO_IMAGE),
+        image=os.environ.get("SINOPHARM_SANDBOX_FOWNER_SMOKE_IMAGE", _FOWNER_REGRESSION_AIO_IMAGE),
         sandbox_id="caps-smoke-fowner-1-11",
         failure_label="AIO 1.11.0 FOWNER regression image",
     )
@@ -2965,7 +2965,7 @@ def test_restricted_network_proxy_enforces_and_approves_real_traffic(monkeypatch
     if not _docker_daemon_available():
         pytest.skip("requires a running Docker daemon")
 
-    image = os.environ.get("DEER_FLOW_SANDBOX_NETWORK_SMOKE_IMAGE", "python:3.12-alpine")
+    image = os.environ.get("SINOPHARM_SANDBOX_NETWORK_SMOKE_IMAGE", "python:3.12-alpine")
     backend = LocalContainerBackend(
         image=image,
         base_port=18310,
@@ -2980,7 +2980,7 @@ def test_restricted_network_proxy_enforces_and_approves_real_traffic(monkeypatch
             "proxy_image": image,
         },
     )
-    monkeypatch.delenv("DEER_FLOW_SANDBOX_BIND_HOST", raising=False)
+    monkeypatch.delenv("SINOPHARM_SANDBOX_BIND_HOST", raising=False)
     sandbox_id = "network-live"
     container_name = f"sandbox-policy-smoke-{sandbox_id}"
     proxy_name, network_name = backend._resource_names(sandbox_id)
@@ -3127,7 +3127,7 @@ def test_start_container_preinitialized_image_can_drop_startup_caps(monkeypatch)
     """A custom, pre-initialized non-root image never runs the root handoff,
     so CHOWN/FOWNER/SETUID/SETGID/DAC_OVERRIDE must not stay available for
     the container's lifetime (chown/chmod on bind mounts, UID/GID
-    impersonation). Opting out with DEER_FLOW_SANDBOX_IMAGE_STARTUP_CAPS=0
+    impersonation). Opting out with SINOPHARM_SANDBOX_IMAGE_STARTUP_CAPS=0
     drops every capability."""
     backend = LocalContainerBackend(
         image="my-preinitialized-sandbox:latest",
@@ -3137,7 +3137,7 @@ def test_start_container_preinitialized_image_can_drop_startup_caps(monkeypatch)
         environment={},
     )
     _clear_hardening_env(monkeypatch)
-    monkeypatch.setenv("DEER_FLOW_SANDBOX_IMAGE_STARTUP_CAPS", "0")
+    monkeypatch.setenv("SINOPHARM_SANDBOX_IMAGE_STARTUP_CAPS", "0")
 
     captured_cmd = _capture_start_container_command(monkeypatch, backend)
 

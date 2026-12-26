@@ -3,8 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
 import { throwGatewayApiError } from "@/core/api/errors";
-import { fetch } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayFetch } from "@/core/api/gateway-request";
 import { useScheduledTasksFeature } from "@/core/features/hooks";
 import type { Translations } from "@/core/i18n/locales/types";
 import { getMessageRunId } from "@/core/messages/run-duration";
@@ -83,8 +82,11 @@ const SCHEDULED_TASK_EVENTS_LIMIT = 200;
 export async function fetchThreadScheduledTaskEvents(
   threadId: string,
 ): Promise<ScheduledTaskEvent[]> {
-  const response = await fetch(
-    `${getBackendBaseURL()}/api/threads/${encodeURIComponent(threadId)}/scheduled-task-events?limit=${SCHEDULED_TASK_EVENTS_LIMIT}`,
+  const response = await gatewayFetch(
+    "/api/threads/{thread_id}/scheduled-task-events",
+    undefined,
+    { thread_id: threadId },
+    `?limit=${SCHEDULED_TASK_EVENTS_LIMIT}`,
   );
   if (!response.ok) {
     await throwGatewayApiError(

@@ -8,7 +8,7 @@ They are skipped in CI and default test runs and must be run explicitly:
 
 For direct pytest invocation, set the explicit opt-in flag:
 
-    DEER_FLOW_RUN_LIVE_TESTS=1 PYTHONPATH=. uv run pytest tests/test_client_live.py -v -s
+    SINOPHARM_RUN_LIVE_TESTS=1 PYTHONPATH=. uv run pytest tests/test_client_live.py -v -s
 """
 
 import json
@@ -23,7 +23,7 @@ from sinopharm.uploads.manager import PathTraversalError
 
 pytestmark = pytest.mark.live
 
-_LIVE_TEST_OPT_IN = "DEER_FLOW_RUN_LIVE_TESTS"
+_LIVE_TEST_OPT_IN = "SINOPHARM_RUN_LIVE_TESTS"
 
 # 除非每个测试前题都满足否则整个模块都跳过
 _skip_reason = None

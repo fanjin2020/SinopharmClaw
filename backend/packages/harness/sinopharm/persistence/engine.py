@@ -115,10 +115,10 @@ async def _auto_create_postgres_db(url: str) -> None:
     ``AUTOCOMMIT`` isolation (CREATE DATABASE cannot run inside a
     transaction).
     """
+    import re
+
     from sqlalchemy import text
     from sqlalchemy.engine.url import make_url
-
-    import re
 
     parsed = make_url(url)
     db_name = parsed.database
@@ -313,16 +313,8 @@ async def init_engine_from_config(config) -> None:
         await init_engine("memory")
         return
     pool_size = int(os.environ["SC_DB_POOL_SIZE"]) if os.environ.get("SC_DB_POOL_SIZE", "").strip() else config.pool_size
-    max_overflow = (
-        int(os.environ["SC_DB_MAX_OVERFLOW"])
-        if os.environ.get("SC_DB_MAX_OVERFLOW", "").strip()
-        else getattr(config, "max_overflow", POSTGRES_MAX_OVERFLOW_DEFAULT)
-    )
-    pool_timeout = (
-        float(os.environ["SC_DB_POOL_TIMEOUT"])
-        if os.environ.get("SC_DB_POOL_TIMEOUT", "").strip()
-        else getattr(config, "pool_timeout", POSTGRES_POOL_TIMEOUT_SECONDS)
-    )
+    max_overflow = int(os.environ["SC_DB_MAX_OVERFLOW"]) if os.environ.get("SC_DB_MAX_OVERFLOW", "").strip() else getattr(config, "max_overflow", POSTGRES_MAX_OVERFLOW_DEFAULT)
+    pool_timeout = float(os.environ["SC_DB_POOL_TIMEOUT"]) if os.environ.get("SC_DB_POOL_TIMEOUT", "").strip() else getattr(config, "pool_timeout", POSTGRES_POOL_TIMEOUT_SECONDS)
     await init_engine(
         backend=config.backend,
         url=config.app_sqlalchemy_url,

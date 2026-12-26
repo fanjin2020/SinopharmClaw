@@ -39,7 +39,7 @@ def test_agent_config_validates_and_preserves_knowledge_default():
 
 @pytest.fixture
 def agent_home(tmp_path, monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     monkeypatch.setattr("sinopharm.config.paths._paths", None)
     load_agents_api_config_from_dict({"enabled": True})
     yield

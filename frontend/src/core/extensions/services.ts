@@ -1,6 +1,5 @@
 import { getAPIClient } from "@/core/api";
-import { fetch } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayFetch } from "@/core/api/gateway-request";
 import { formatThreadAsJSON } from "@/core/threads/export";
 import type { AgentThreadState } from "@/core/threads/types";
 import { pathOfThread } from "@/core/threads/utils";
@@ -24,8 +23,8 @@ export function bindFrontendServices(
     async callBackend(action, payload) {
       if (!entry.backend_actions?.includes(action))
         throw new Error("Backend action not declared by this plugin");
-      const response = await fetch(
-        `${getBackendBaseURL()}/api/plugins/${encodeURIComponent(entry.namespace)}/actions/${encodeURIComponent(action)}`,
+      const response = await gatewayFetch(
+        "/api/plugins/{namespace}/actions/{action_name}",
         {
           method: "POST",
           headers: {
@@ -37,6 +36,7 @@ export function bindFrontendServices(
           body: JSON.stringify(payload),
           ...(signal ? { signal } : {}),
         },
+        { namespace: entry.namespace, action_name: action },
       );
       if (!response.ok)
         throw new Error(`Plugin action unavailable (${response.status})`);

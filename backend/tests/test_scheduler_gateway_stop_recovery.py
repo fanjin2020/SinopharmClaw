@@ -48,9 +48,9 @@ def _config(database_dir: Path, skills_dir: Path) -> AppConfig:
 
 @pytest.mark.no_auto_user
 def test_fresh_gateway_boot_recovers_self_stop_once_after_running_snapshot(tmp_path, monkeypatch):
-    monkeypatch.setenv("DEER_FLOW_AUTH_DISABLED", "1")
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path / "home"))
-    monkeypatch.delenv("DEER_FLOW_ENV", raising=False)
+    monkeypatch.setenv("SINOPHARM_AUTH_DISABLED", "1")
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path / "home"))
+    monkeypatch.delenv("SINOPHARM_ENV", raising=False)
     monkeypatch.delenv("ENVIRONMENT", raising=False)
     monkeypatch.setattr(ExtensionsConfig, "from_file", lambda *args, **kwargs: ExtensionsConfig())
     live_dir, recovery_dir = tmp_path / "live", tmp_path / "recovered"

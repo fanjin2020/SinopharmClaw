@@ -1,5 +1,4 @@
-import { fetch as fetchWithAuth } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayFetch } from "@/core/api/gateway-request";
 
 import type { AgentThread, ThreadTokenUsageResponse } from "./types";
 
@@ -65,11 +64,12 @@ async function readThreadAPIError(
 export async function fetchThreadTokenUsage(
   threadId: string,
 ): Promise<ThreadTokenUsageResponse | null> {
-  const response = await fetchWithAuth(
-    `${getBackendBaseURL()}/api/threads/${encodeURIComponent(threadId)}/token-usage`,
+  const response = await gatewayFetch(
+    "/api/threads/{thread_id}/token-usage",
     {
       method: "GET",
     },
+    { thread_id: threadId },
   );
 
   if (!response.ok) {
@@ -86,8 +86,8 @@ export async function branchThreadFromTurn(
   threadId: string,
   input: BranchThreadFromTurnInput,
 ): Promise<ThreadBranchResponse> {
-  const response = await fetchWithAuth(
-    `${getBackendBaseURL()}/api/threads/${encodeURIComponent(threadId)}/branches`,
+  const response = await gatewayFetch(
+    "/api/threads/{thread_id}/branches",
     {
       method: "POST",
       headers: {
@@ -99,6 +99,7 @@ export async function branchThreadFromTurn(
         ...(input.title ? { title: input.title } : {}),
       }),
     },
+    { thread_id: threadId },
   );
 
   if (!response.ok) {
@@ -114,8 +115,8 @@ export async function patchThreadMetadata(
   threadId: string,
   metadata: ThreadMetadataPatch,
 ): Promise<ThreadMetadataPatchResponse> {
-  const response = await fetchWithAuth(
-    `${getBackendBaseURL()}/api/threads/${encodeURIComponent(threadId)}`,
+  const response = await gatewayFetch(
+    "/api/threads/{thread_id}",
     {
       method: "PATCH",
       headers: {
@@ -123,6 +124,7 @@ export async function patchThreadMetadata(
       },
       body: JSON.stringify({ metadata }),
     },
+    { thread_id: threadId },
   );
 
   if (!response.ok) {
@@ -138,7 +140,7 @@ export async function createThread(
   threadId: string,
   projectId?: string,
 ): Promise<AgentThread> {
-  const response = await fetchWithAuth(`${getBackendBaseURL()}/api/threads`, {
+  const response = await gatewayFetch("/api/threads", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -162,8 +164,8 @@ export async function moveThreadToProject(
   threadId: string,
   projectId: string | null,
 ): Promise<ThreadMetadataPatchResponse> {
-  const response = await fetchWithAuth(
-    `${getBackendBaseURL()}/api/threads/${encodeURIComponent(threadId)}/move`,
+  const response = await gatewayFetch(
+    "/api/threads/{thread_id}/move",
     {
       method: "POST",
       headers: {
@@ -171,6 +173,7 @@ export async function moveThreadToProject(
       },
       body: JSON.stringify({ project_id: projectId }),
     },
+    { thread_id: threadId },
   );
 
   if (!response.ok) {
@@ -186,8 +189,8 @@ export async function compactThreadContext(
   threadId: string,
   options: CompactThreadContextOptions = {},
 ): Promise<ThreadCompactResponse> {
-  const response = await fetchWithAuth(
-    `${getBackendBaseURL()}/api/threads/${encodeURIComponent(threadId)}/compact`,
+  const response = await gatewayFetch(
+    "/api/threads/{thread_id}/compact",
     {
       method: "POST",
       headers: {
@@ -200,6 +203,7 @@ export async function compactThreadContext(
       }),
       signal: options.signal,
     },
+    { thread_id: threadId },
   );
 
   if (!response.ok) {
@@ -225,14 +229,11 @@ export async function searchThreadsByArchive({
   limit: number;
   offset: number;
 }): Promise<AgentThread[]> {
-  const response = await fetchWithAuth(
-    `${getBackendBaseURL()}/api/threads/search`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ archived, metadata, status, limit, offset }),
-    },
-  );
+  const response = await gatewayFetch("/api/threads/search", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ archived, metadata, status, limit, offset }),
+  });
   if (!response.ok) {
     throw new Error(
       await readThreadAPIError(response, "Failed to load conversations."),

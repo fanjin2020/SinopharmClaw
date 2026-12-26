@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { SourcePath } from "@/core/api/business-routes";
 import type { Source } from "@/core/organization/applications";
 import { directoryApi } from "@/core/organization/directory";
 
@@ -11,7 +12,7 @@ interface Endpoint {
   title: string;
   route: string;
   method: "POST" | "GET";
-  path: string;
+  path: SourcePath;
   company_field: string;
   value_field: string;
   parameters: string[];

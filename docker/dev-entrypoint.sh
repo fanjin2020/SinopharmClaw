@@ -70,12 +70,12 @@ if [ -n "${UV_EXTRAS:-}" ]; then
 fi
 
 # Docker dev将主机的出票点挂在 /app/project 上。而
-# DEER_FLOW_PROJECT_ROOT 则将 /app 出票点挂
+# SINOPHARM_PROJECT_ROOT 则将 /app 出票点挂
 # 在运行时路径翻译上。 偏好两个位置，然后是直接引用时使用的出票相对路径。
 ENTRYPOINT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 DETECTOR_PATH=""
 for candidate in \
-    "${DEER_FLOW_PROJECT_ROOT:+$DEER_FLOW_PROJECT_ROOT/scripts/detect_uv_extras.py}" \
+    "${SINOPHARM_PROJECT_ROOT:+$SINOPHARM_PROJECT_ROOT/scripts/detect_uv_extras.py}" \
     /app/project/scripts/detect_uv_extras.py \
     "$ENTRYPOINT_DIR/../scripts/detect_uv_extras.py"
 do
@@ -126,9 +126,9 @@ fi
 
 # 提前创建运行目录，便于 Uvicorn 将它们识别为热重载排除目录。
 # 缺失的绝对路径可能被当成通配符，导致 Python 3.12 启动失败。
-: "${DEER_FLOW_HOME:=/app/backend/.deer-flow}"
-export DEER_FLOW_HOME
-mkdir -p "$DEER_FLOW_HOME" /app/backend/.deer-flow /app/backend/sandbox
+: "${SINOPHARM_HOME:=/app/backend/.deer-flow}"
+export SINOPHARM_HOME
+mkdir -p "$SINOPHARM_HOME" /app/backend/.deer-flow /app/backend/sandbox
 
 # 按锁文件同步工作区依赖，首次失败时重建环境并重试一次。
 
@@ -157,5 +157,5 @@ PYTHONPATH=. exec uv run --no-sync uvicorn app.gateway.app:app \
     --reload-include='*.yaml' \
     --reload-include='.env' \
     --reload-exclude=/app/backend/sandbox \
-    --reload-exclude="$DEER_FLOW_HOME" \
+    --reload-exclude="$SINOPHARM_HOME" \
     --reload-exclude=/app/backend/.deer-flow

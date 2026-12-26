@@ -112,7 +112,9 @@ function FieldRules({
           <input
             type="checkbox"
             checked={x.breakdown ?? false}
-            disabled={!x.enabled || Boolean(x.sensitive) || (x.minimum ?? 1) > 1}
+            disabled={
+              !x.enabled || Boolean(x.sensitive) || (x.minimum ?? 1) > 1
+            }
             onChange={(e) => patch({ breakdown: e.target.checked })}
           />{" "}
           批准此字段与公司交叉分组

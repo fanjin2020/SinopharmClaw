@@ -12,14 +12,14 @@ export const AUTH_DISABLED_USER: User = {
 const PRODUCTION_ENV_VALUES = new Set(["prod", "production"]);
 
 function isExplicitProductionEnvironment() {
-  return ["DEER_FLOW_ENV", "ENVIRONMENT"].some((name) =>
+  return ["SINOPHARM_ENV", "ENVIRONMENT"].some((name) =>
     PRODUCTION_ENV_VALUES.has((process.env[name] ?? "").trim().toLowerCase()),
   );
 }
 
 export function isAuthDisabledMode() {
   return (
-    process.env.DEER_FLOW_AUTH_DISABLED === "1" &&
+    process.env.SINOPHARM_AUTH_DISABLED === "1" &&
     !isExplicitProductionEnvironment()
   );
 }

@@ -1,6 +1,6 @@
 import { throwGatewayApiError } from "@/core/api/errors";
-import { fetch } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayUrl } from "@/core/api/gateway-path";
+import { gatewayFetchRelative } from "@/core/api/gateway-relative";
 
 import type {
   SubagentBatch,
@@ -9,7 +9,7 @@ import type {
 } from "./types";
 
 function batchUrl(threadId: string, path = ""): string {
-  return `${getBackendBaseURL()}/api/threads/${encodeURIComponent(threadId)}/subagent-batches${path}`;
+  return `/api/threads/${encodeURIComponent(threadId)}/subagent-batches${path}`;
 }
 
 async function json<T>(response: Response, fallback: string): Promise<T> {
@@ -21,7 +21,7 @@ export async function fetchSubagentBatches(
   threadId: string,
 ): Promise<SubagentBatch[]> {
   return json(
-    await fetch(`${batchUrl(threadId)}?limit=20`),
+    await gatewayFetchRelative(`${batchUrl(threadId)}?limit=20`),
     "Failed to load subagent batches",
   );
 }
@@ -41,7 +41,7 @@ export async function fetchSubagentBatchItems(
   });
   if (options.status) params.set("status", options.status);
   return json(
-    await fetch(
+    await gatewayFetchRelative(
       batchUrl(threadId, `/${encodeURIComponent(batchId)}/items?${params}`),
     ),
     "Failed to load batch items",
@@ -54,7 +54,7 @@ export async function fetchSubagentBatchItemDetail(
   position: number,
 ): Promise<SubagentBatchItemDetail> {
   return json(
-    await fetch(
+    await gatewayFetchRelative(
       batchUrl(
         threadId,
         `/${encodeURIComponent(batchId)}/items/${encodeURIComponent(String(position))}`,
@@ -70,7 +70,7 @@ export async function controlSubagentBatch(
   action: "pause" | "resume" | "cancel",
 ): Promise<SubagentBatch> {
   return json(
-    await fetch(
+    await gatewayFetchRelative(
       batchUrl(threadId, `/${encodeURIComponent(batchId)}/${action}`),
       { method: "POST" },
     ),
@@ -84,7 +84,7 @@ export async function retrySubagentBatchItem(
   itemId: string,
 ): Promise<SubagentBatchItem> {
   return json(
-    await fetch(
+    await gatewayFetchRelative(
       batchUrl(
         threadId,
         `/${encodeURIComponent(batchId)}/items/${encodeURIComponent(itemId)}/retry`,
@@ -99,5 +99,8 @@ export function subagentBatchResultsUrl(
   threadId: string,
   batchId: string,
 ): string {
-  return batchUrl(threadId, `/${encodeURIComponent(batchId)}/results.jsonl`);
+  return gatewayUrl(
+    "/api/threads/{thread_id}/subagent-batches/{batch_id}/results.jsonl",
+    { thread_id: threadId, batch_id: batchId },
+  );
 }

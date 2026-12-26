@@ -40,8 +40,7 @@ export function DispatchReadinessBanner({
     <details className="rounded-xl border px-4 py-2.5 text-xs">
       <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2">
         <span>
-          自动调度与全自动放量就绪度：<strong>{readyCount} / 8</strong>{" "}
-          项已开启
+          自动调度与全自动放量就绪度：<strong>{readyCount} / 8</strong> 项已开启
         </span>
         <span className="text-muted-foreground">
           {readyCount === 8 ? "全自动闭环已就绪" : "展开查看未开启项"}
@@ -171,8 +170,7 @@ export function DispatchEventsPanel({
             <span>
               {tierName(e.routing_tier)} · {statusNames[e.state]} ·{" "}
               {percent(e.score)}
-              {e.reward_score != null &&
-                " · 评分 " + e.reward_score.toFixed(2)}
+              {e.reward_score != null && " · 评分 " + e.reward_score.toFixed(2)}
               {e.inherited && " · 继承上文"}
               {e.elapsed_ms != null && " · " + e.elapsed_ms + " ms"}
               {e.signal && " · " + (signalNames[e.signal] ?? "待复核")}

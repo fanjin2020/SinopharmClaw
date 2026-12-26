@@ -31,7 +31,7 @@ from app.gateway.run_origin import resolve_request_origin
 from sinopharm.persistence.base import Base
 from sinopharm.persistence.run import RunRepository
 from sinopharm.persistence.run.model import RunChangeClockRow, RunRow
-from sinopharm.runtime.run_origin import SINOPHARM_ORIGIN_KEY, ORIGIN_KINDS, admit_origin, make_origin, origin_kind_of
+from sinopharm.runtime.run_origin import ORIGIN_KINDS, SINOPHARM_ORIGIN_KEY, admit_origin, make_origin, origin_kind_of
 
 CONTRACT = json.loads((Path(__file__).resolve().parents[2] / "contracts" / "thread_origin_contract.json").read_text())
 
@@ -158,7 +158,7 @@ async def gateway(monkeypatch, tmp_path):
     state.run_manager = RunManager(store=state.run_store)
     state.run_event_store = MemoryRunEventStore()
     state.stream_bridge = MemoryStreamBridge()
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     set_app_config(AppConfig.model_validate({"sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"}}))
 
     def factory(*, config):

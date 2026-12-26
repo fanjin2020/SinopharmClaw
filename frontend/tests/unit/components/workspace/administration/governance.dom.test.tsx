@@ -76,7 +76,7 @@ test("权限诊断只提交所选计划，结果变化后清除旧的授权判�
     joints: [],
     skills: [],
   };
-  rs.mocked(directoryApi).mockImplementation(async (path, method) => {
+  rs.mocked(directoryApi).mockImplementation(async (...[path, method]) => {
     if (method === "POST") {
       return { executable: true, outcome: "plan_ready", export_allowed: false };
     }

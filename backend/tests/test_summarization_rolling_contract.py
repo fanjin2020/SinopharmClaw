@@ -10,11 +10,11 @@ from typing import Any
 from unittest.mock import Mock
 
 import pytest
-from sinopharm_extension_api import SystemOperationKind
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, get_buffer_string
 from langchain_core.outputs import ChatGeneration, ChatResult
 from pydantic import Field
+from sinopharm_extension_api import SystemOperationKind
 
 from sinopharm.agents.middlewares.pii_redaction_middleware import redact_text
 from sinopharm.agents.middlewares.summarization_middleware import SinopharmSummarizationMiddleware

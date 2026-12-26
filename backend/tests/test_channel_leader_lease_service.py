@@ -32,7 +32,7 @@ def test_malformed_block_raises_the_config_error():
 
 
 def test_from_app_config_strips_the_block(monkeypatch, tmp_path):
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     app_config = SimpleNamespace(model_extra={"channels": {"leader_lease": {"enabled": "auto"}, "telegram": {"enabled": False}}})
 
     service = ChannelService.from_app_config(app_config)

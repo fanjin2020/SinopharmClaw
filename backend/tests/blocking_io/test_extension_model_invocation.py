@@ -6,8 +6,8 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
-from sinopharm_extension_api import ModelInvocationRequest, ModelMessage
 from langchain_core.messages import AIMessage
+from sinopharm_extension_api import ModelInvocationRequest, ModelMessage
 
 from sinopharm.extensions import model_invocation
 from sinopharm.extensions.model_access import ModelInvocationBudget, ModelInvocationGrant

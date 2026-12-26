@@ -4,11 +4,11 @@ from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 from sinopharm_extension_api.auth import EXTENSION_PRINCIPAL_RESOLVER_KEY, ExtensionPrincipal
 from sinopharm_extension_api.plugins import BackendAction, BrowserModule, PluginContribution
 from sinopharm_extension_api.settings import SettingsField
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
 
 from app.gateway.routers.plugins import router
 from sinopharm.extensions.registry import ExtensionRegistry

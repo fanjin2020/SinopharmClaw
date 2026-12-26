@@ -13,7 +13,6 @@ from dataclasses import dataclass
 from time import monotonic
 from typing import Any, Protocol, override, runtime_checkable
 
-from sinopharm_extension_api import CompactionEvent, canonical_hash
 from langchain.agents import AgentState
 from langchain.agents.middleware import SummarizationMiddleware
 from langchain_core.messages import AnyMessage, HumanMessage, RemoveMessage, SystemMessage, get_buffer_string
@@ -21,6 +20,7 @@ from langgraph.config import get_config
 from langgraph.constants import TAG_NOSTREAM
 from langgraph.graph.message import REMOVE_ALL_MESSAGES
 from langgraph.runtime import Runtime
+from sinopharm_extension_api import CompactionEvent, canonical_hash
 
 from sinopharm.agents.middlewares.dynamic_context_middleware import is_dynamic_context_reminder
 from sinopharm.agents.middlewares.message_utils import is_genuine_user_message

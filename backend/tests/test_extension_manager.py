@@ -346,7 +346,7 @@ def test_sinopharm_extensions_upgrade_exposes_the_local_replace_flow(
     source.mkdir()
     _write_host_project(root)
     _write_local_extension(source)
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
+    monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(root))
     assert sinopharm_main(["extensions", "install", str(source), "--yes"]) == 0
     capsys.readouterr()
 
@@ -670,7 +670,7 @@ def test_cli_install_exposes_the_required_opt_in(tmp_path: Path, monkeypatch, ca
     source.mkdir()
     _write_host_project(root)
     _write_local_extension(source)
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
+    monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(root))
 
     assert sinopharm_main(["extensions", "install", str(source), "--yes", "--required"]) == 0
 
@@ -740,7 +740,7 @@ def test_sinopharm_extensions_install_exposes_the_local_install_flow(
     source.mkdir()
     _write_host_project(root)
     _write_local_extension(source)
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
+    monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(root))
 
     exit_code = sinopharm_main(["extensions", "install", str(source), "--yes"])
 
@@ -760,8 +760,8 @@ def test_hidden_source_env_option_reads_the_install_source_outside_the_shell_rec
     source.mkdir()
     _write_host_project(root)
     _write_local_extension(source)
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
-    monkeypatch.setenv("DEER_FLOW_EXTENSION_SOURCE", str(source))
+    monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(root))
+    monkeypatch.setenv("SINOPHARM_EXTENSION_SOURCE", str(source))
 
     exit_code = sinopharm_main(
         [
@@ -782,10 +782,10 @@ def test_explicit_invalid_project_root_does_not_fall_back_to_current_checkout(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(tmp_path / "not-a-checkout"))
+    monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(tmp_path / "not-a-checkout"))
     monkeypatch.chdir(Path(__file__).resolve().parents[2])
 
-    with pytest.raises(FileNotFoundError, match="DEER_FLOW_PROJECT_ROOT"):
+    with pytest.raises(FileNotFoundError, match="SINOPHARM_PROJECT_ROOT"):
         find_project_root()
 
 
@@ -1259,7 +1259,7 @@ plugins:
 """,
         encoding="utf-8",
     )
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
+    monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(root))
 
     exit_code = sinopharm_main(["extensions", "disable", "demo"])
 
@@ -1291,8 +1291,8 @@ def test_hidden_name_env_option_reads_the_extension_name_outside_the_shell_recip
         "plugins:\n  - name: demo\n    package: sinopharm-extension-demo\n    use: demo_extension:install\n    enabled: true\n",
         encoding="utf-8",
     )
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
-    monkeypatch.setenv("DEER_FLOW_EXTENSION_NAME", "demo")
+    monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(root))
+    monkeypatch.setenv("SINOPHARM_EXTENSION_NAME", "demo")
 
     exit_code = sinopharm_main(
         [
@@ -1329,7 +1329,7 @@ plugins:
 """,
         encoding="utf-8",
     )
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
+    monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(root))
 
     exit_code = sinopharm_main(["extensions", "enable", "demo"])
 
@@ -1375,7 +1375,7 @@ plugins:
 """,
         encoding="utf-8",
     )
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
+    monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(root))
 
     exit_code = sinopharm_main(["extensions", "list"])
 
@@ -1396,7 +1396,7 @@ def test_cli_reports_invalid_config_without_a_traceback(
     root.mkdir()
     _write_host_project(root)
     (root / "config.yaml").write_text("plugins: [\n", encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
+    monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(root))
 
     exit_code = sinopharm_main(["extensions", "list"])
 
@@ -1424,7 +1424,7 @@ def test_sinopharm_extensions_list_rejects_entries_the_runtime_schema_rejects(
         yaml.safe_dump({"config_version": 1, "plugins": [malformed_plugin]}, sort_keys=False),
         encoding="utf-8",
     )
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
+    monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(root))
 
     exit_code = sinopharm_main(["extensions", "list"])
 
@@ -1447,7 +1447,7 @@ def test_sinopharm_extensions_remove_uninstalls_dependency_source_and_activation
     _write_host_project(root)
     _write_local_extension(source)
     ExtensionManager(root).install(str(source), yes=True)
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
+    monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(root))
 
     exit_code = sinopharm_main(["extensions", "remove", "demo"])
 
@@ -1510,7 +1510,7 @@ def test_install_prompts_for_trust_when_yes_is_not_supplied(
     source.mkdir()
     _write_host_project(root)
     _write_local_extension(source)
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
+    monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(root))
     monkeypatch.setattr("builtins.input", lambda _prompt: "yes")
 
     exit_code = sinopharm_main(["extensions", "install", str(source)])
@@ -2000,8 +2000,8 @@ def test_cli_install_updates_the_runtime_selected_config_file(
     root_config = root / "config.yaml"
     original_root_config = root_config.read_bytes()
     runtime_config.write_text("config_version: 1\n", encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(runtime_config))
+    monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(root))
+    monkeypatch.setenv("SINOPHARM_CONFIG_PATH", str(runtime_config))
 
     assert sinopharm_main(["extensions", "install", str(source), "--yes"]) == 0
 
@@ -2187,7 +2187,7 @@ def test_cli_reports_uv_install_failure_without_traceback_or_partial_state(
     pyproject_path = root / "backend" / "pyproject.toml"
     config_path = root / "config.yaml"
     original = (pyproject_path.read_bytes(), config_path.read_bytes())
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
+    monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(root))
 
     exit_code = sinopharm_main(["extensions", "install", "not a valid @ requirement @@", "--yes"])
 
@@ -2327,7 +2327,7 @@ def test_cli_rejects_git_ssh_without_traceback_or_partial_state(
     _write_host_project(root)
     pyproject_path = root / "backend" / "pyproject.toml"
     original = pyproject_path.read_bytes()
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
+    monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(root))
 
     exit_code = sinopharm_main(
         [
@@ -2378,7 +2378,7 @@ def test_cli_never_echoes_rejected_source_credentials(
     root = tmp_path / "sinopharm"
     root.mkdir()
     _write_host_project(root)
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(root))
+    monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(root))
     source = "https://operator:super-secret@example.com/extension.whl"
 
     assert sinopharm_main(["extensions", "install", source, "--yes"]) == 1
@@ -2728,8 +2728,8 @@ def test_dependency_sync_uses_the_same_configured_optional_extras_as_startup(
         encoding="utf-8",
     )
     monkeypatch.delenv("UV_EXTRAS", raising=False)
-    monkeypatch.delenv("DEER_FLOW_STREAM_BRIDGE_REDIS_URL", raising=False)
-    monkeypatch.delenv("DEER_FLOW_SANDBOX_OWNERSHIP_REDIS_URL", raising=False)
+    monkeypatch.delenv("SINOPHARM_STREAM_BRIDGE_REDIS_URL", raising=False)
+    monkeypatch.delenv("SINOPHARM_SANDBOX_OWNERSHIP_REDIS_URL", raising=False)
 
     assert _detect_extra_flags(repository_root, config_path) == [
         "--extra",

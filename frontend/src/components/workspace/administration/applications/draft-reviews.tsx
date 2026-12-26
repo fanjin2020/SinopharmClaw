@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import type { SourcePath } from "@/core/api/business-routes";
 import {
   type Knowledge,
   type knowledgePayload,
@@ -55,7 +56,7 @@ export function ShadowRegression({
   disabled,
   onAccept,
 }: {
-  path: string;
+  path: SourcePath;
   payload: Payload;
   disabled: boolean;
   onAccept: (id: string, payload: Payload) => void;
@@ -72,7 +73,7 @@ export function ShadowRegression({
   useEffect(() => {
     const controller = new AbortController();
     void directoryApi<CaseList>(
-      path + "/shadow-cases",
+      `${path}/shadow-cases`,
       "GET",
       undefined,
       controller.signal,
@@ -101,7 +102,7 @@ export function ShadowRegression({
     setBusy(true);
     try {
       const result = await directoryApi<Shadow>(
-        path + "/shadow-regression",
+        `${path}/shadow-regression`,
         "POST",
         { knowledge: payload, case_id: selected },
       );
@@ -119,7 +120,7 @@ export function ShadowRegression({
     setBusy(true);
     try {
       const result = await directoryApi<BatchShadow>(
-        path + "/shadow-regression/batch",
+        `${path}/shadow-regression/batch`,
         "POST",
         { knowledge: payload },
       );
@@ -316,7 +317,7 @@ export function StructureRemap({
   onApplied,
   onBusy,
 }: {
-  path: string;
+  path: SourcePath;
   revision: number;
   disabled: boolean;
   onApplied: (draft: Knowledge) => void;
@@ -335,7 +336,7 @@ export function StructureRemap({
     try {
       if (action === "list") {
         setChoices(
-          await directoryApi<Remaps>(path + "/remap?revision=" + revision),
+          await directoryApi<Remaps>(`${path}/remap?revision=${revision}`),
         );
         setMapping([]);
         setPreview(undefined);
@@ -352,7 +353,7 @@ export function StructureRemap({
             : {}),
         };
         const result = await directoryApi<Preview>(
-          path + "/remap/" + action,
+          `${path}/remap/${action}`,
           "POST",
           payload,
         );

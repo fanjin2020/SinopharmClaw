@@ -2283,7 +2283,7 @@ async def test_memory_subscribe_replays_gap_when_buffer_empty_and_cursor_behind_
 async def test_make_stream_bridge_uses_docker_redis_env(monkeypatch):
     """Docker can enable Redis bridge without editing config.yaml."""
     set_stream_bridge_config(None)
-    monkeypatch.setenv("DEER_FLOW_STREAM_BRIDGE_REDIS_URL", "redis://redis:6379/0")
+    monkeypatch.setenv("SINOPHARM_STREAM_BRIDGE_REDIS_URL", "redis://redis:6379/0")
     try:
         async with make_stream_bridge() as bridge:
             assert isinstance(bridge, RedisStreamBridge)
@@ -2334,14 +2334,14 @@ async def test_make_stream_bridge_passes_redis_options(monkeypatch):
 # ---------------------------------------------------------------------------
 #
 # 接入和自拍:无时 Redis 已可达到这些被跳过， 所以 `make test` 保
-# 持绿色，没有 Redis。指向服务器 DEER_FLOW_TEST_REDIS_URL
+# 持绿色，没有 Redis。指向服务器 SINOPHARM_TEST_REDIS_URL
 # ( 默认重新编号 ://localhost:6379/15 — DB 15,避
 # 免对真实数据进行打乱),并选择与 `pytest -m integration`。
 # 它们覆盖什么 _FakeRedis 仅约数: 真实 XADD/XREAD 语义，活尾
 # 重联错误的 Last-Event - ID 值，服务器 <
 # ms>- <seq> ID 格式，和 MAXLEN 剪切。
 
-REDIS_TEST_URL = os.environ.get("DEER_FLOW_TEST_REDIS_URL", "redis://localhost:6379/15")
+REDIS_TEST_URL = os.environ.get("SINOPHARM_TEST_REDIS_URL", "redis://localhost:6379/15")
 
 
 def _redis_available() -> bool:

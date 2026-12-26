@@ -46,7 +46,7 @@ async def test_reload_skills_publishes_shared_marker_off_the_loop(tmp_path: Path
     storage = await asyncio.to_thread(LocalSkillStorage, host_path=str(tmp_path))
     config_path = tmp_path / "extensions_config.json"
     await asyncio.to_thread(config_path.write_text, '{"mcpServers": {}, "skills": {}}', encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(config_path))
 
     async def _noop_admin(_request, **_kwargs) -> None:
         return None

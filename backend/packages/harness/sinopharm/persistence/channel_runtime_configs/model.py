@@ -6,7 +6,7 @@ instance using the application database. It replaces the per-host
 
 - ``config_ciphertext`` is the provider's whole runtime config block (bot
   tokens, app secrets, ``enabled``, the Telegram deep-link username) as JSON,
-  encrypted with the deployment credentials key (``DEER_FLOW_CREDENTIALS_KEY``,
+  encrypted with the deployment credentials key (``SINOPHARM_CREDENTIALS_KEY``,
   ``sinopharm.config.credentials_key``). It is NULL for a disconnect.
 - ``disconnected`` marks a disconnect from the web UI: a tombstone that keeps
   overriding a ``config.yaml`` block for the provider. It carries no secret, so

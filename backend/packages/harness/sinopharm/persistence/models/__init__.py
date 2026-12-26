@@ -26,6 +26,7 @@ from sinopharm.persistence.channel_connections.model import (
 from sinopharm.persistence.channel_leases.model import ChannelLeaseRow
 from sinopharm.persistence.channel_runtime_configs.model import ChannelRuntimeConfigRow
 from sinopharm.persistence.channel_thread_bindings.model import ChannelThreadBindingRow
+from sinopharm.persistence.channel_webhook_inbox import inbox as channel_webhook_inbox  # noqa: F401
 from sinopharm.persistence.closing import TABLES as closing_tables
 from sinopharm.persistence.evolution import TABLES as evolution_tables
 from sinopharm.persistence.extension_leases.model import ExtensionExecutionLeaseRow

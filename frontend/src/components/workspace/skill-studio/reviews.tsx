@@ -65,11 +65,14 @@ function Card({
   }
   const act = (action: string) =>
     run(async () => {
-      const r = await api<{ conflicts: number }>(root + "/reviews/" + item.id, {
-        action,
-        reason,
-        epoch: item.epoch,
-      });
+      const r = await api<{ conflicts: number }>(
+        `${root}/reviews/${encodeURIComponent(item.id)}`,
+        {
+          action,
+          reason,
+          epoch: item.epoch,
+        },
+      );
       setReason("");
       setNotice(
         r.conflicts

@@ -44,7 +44,7 @@ spec:
           env:
             - name: NODE_ENV
               value: production
-            - name: DEER_FLOW_INTERNAL_GATEWAY_BASE_URL
+            - name: SINOPHARM_INTERNAL_GATEWAY_BASE_URL
               value: http://gateway:8001
             - name: BETTER_AUTH_SECRET
               valueFrom:

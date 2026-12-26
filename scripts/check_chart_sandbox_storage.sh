@@ -2,9 +2,9 @@
 # 显示 Helm 图表保存网关和提供者在同一逻辑上
 # Sinopharm 共享主机时状态根 PVC 背对沙箱投影挂载。
 #
-# 提供方网关发送了基于 DEER_FLOW_HOST_BASE_DIR
+# 提供方网关发送了基于 SINOPHARM_HOST_BASE_DIR
 # 的提供方 extra_mount 主机路径。在 USERDATA_PVC
-# 模式中，提供方根据自己的 DEER_FLOW_HOST_BASE_DIR
+# 模式中，提供方根据自己的 SINOPHARM_HOST_BASE_DIR
 # 验证这些路径，然后将相对后缀转换为鹿流/后缀 PVC
 # subPath。网关必须在逻辑状态根上挂起同样的 PVC 子树。
 # 或拒绝以 HTTP )400为有效山峰，或以错误的树为首。
@@ -70,19 +70,19 @@ check() {
   fi
 }
 
-gateway_root="$(env_value DEER_FLOW_HOST_BASE_DIR "$TMP/gateway.yaml")"
-provisioner_root="$(env_value DEER_FLOW_HOST_BASE_DIR "$TMP/provisioner.yaml")"
+gateway_root="$(env_value SINOPHARM_HOST_BASE_DIR "$TMP/gateway.yaml")"
+provisioner_root="$(env_value SINOPHARM_HOST_BASE_DIR "$TMP/provisioner.yaml")"
 
 echo "## Shared home PVC render"
-[ -n "$gateway_root" ]; check $? "Gateway DEER_FLOW_HOST_BASE_DIR is present"
-[ -n "$provisioner_root" ]; check $? "Provisioner DEER_FLOW_HOST_BASE_DIR is present"
+[ -n "$gateway_root" ]; check $? "Gateway SINOPHARM_HOST_BASE_DIR is present"
+[ -n "$provisioner_root" ]; check $? "Provisioner SINOPHARM_HOST_BASE_DIR is present"
 [ "$gateway_root" = "$provisioner_root" ]; check $? "Gateway and provisioner state roots match"
 [ "$gateway_root" = "/app/backend/.deer-flow" ]; check $? "Shared logical state root is /app/backend/.deer-flow"
 has_env USERDATA_PVC_NAME "$TMP/provisioner.yaml"; check $? "Provisioner USERDATA_PVC_NAME is present"
 has_gateway_home_mount_contract "$TMP/gateway.yaml"; check $? "Gateway home mount keeps subPath sinopharm at the shared logical root"
 
 echo "## persistence.home.enabled=false render"
-if has_env DEER_FLOW_HOST_BASE_DIR "$TMP/provisioner-ephemeral.yaml"; then
+if has_env SINOPHARM_HOST_BASE_DIR "$TMP/provisioner-ephemeral.yaml"; then
   check 1 "Provisioner state root stays unset without the shared home PVC"
 else
   check 0 "Provisioner state root stays unset without the shared home PVC"

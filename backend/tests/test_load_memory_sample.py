@@ -160,7 +160,7 @@ def test_load_sample_for_all_users_uses_runtime_config_resolution(monkeypatch, t
         config_arguments.append(config_path)
         return SimpleNamespace(database=SimpleNamespace(backend="memory"))
 
-    monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(tmp_path / "review-config.yaml"))
+    monkeypatch.setenv("SINOPHARM_CONFIG_PATH", str(tmp_path / "review-config.yaml"))
     monkeypatch.setattr(app_config.AppConfig, "from_file", from_file)
 
     with pytest.raises(SystemExit, match="sqlite or postgres"):

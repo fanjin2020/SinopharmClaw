@@ -1,6 +1,6 @@
 # GitHub Event-Driven Agents
 
-GitHub is a **webhook-push** channel: there is no long-polling worker. Every GitHub App / repository delivery lands at `POST /api/webhooks/github`, where it is HMAC-verified, fan-out'd to one `InboundMessage` per matching custom-agent binding, and shipped to the rest of SinopharmClaw through the same `ChannelManager` that handles Feishu/Slack/Telegram. For the high-level orientation, see [AGENTS.md](../AGENTS.md) → "GitHub event-driven agents".
+GitHub is a **webhook-push** channel. `POST /api/webhooks/github` verifies HMAC on each GitHub App or repository delivery. The dispatcher produces one `InboundMessage` per matching custom-agent binding and uses the same `ChannelManager` that handles Feishu, Slack, and Telegram. For the high-level orientation, see [AGENTS.md](../AGENTS.md) → "GitHub event-driven agents".
 
 This document covers the **architecture** of that pipeline:
 
@@ -12,6 +12,19 @@ This document covers the **architecture** of that pipeline:
 - `ConflictError` (HTTP 409) thread-create race recovery
 - Why **outbound is log-only** (agents post via `gh` from their sandbox)
 - Follow-up buffering while busy (issue #4121): buffer → watch → drain, and the single-process scope limit
+
+## 网关进程角色
+
+默认 `SC_GATEWAY_ROLE=all` 保留单进程 Webhook 和直接分发。拆分部署为
+`web` 与 `worker` 时，两类进程使用同一个 SQL 数据库和一致的通道配置。
+对外地址指向 Web。Web 验签后按 GitHub delivery ID 提交收件箱并返回
+`dispatch.queued: true`，数据库不可用时返回 503。Worker 处理持久回调、
+常驻 IM 传输和通知投递。应在多实例部署中启用已有的多实例配置，保持
+`channels.leader_lease.enabled` 为 `auto` 或 `true`。
+
+Worker 在 Gateway 接纳运行后确认回调，并清除已处理载荷。处理进程中断后，
+未确认的回调在租约到期后可以重试，同一智能体保留相同的运行幂等键。
+会话繁忙时继续等待收件箱重试。已处理回调的 delivery ID 至少保留七天。
 
 ## Overview
 

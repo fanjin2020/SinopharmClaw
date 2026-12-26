@@ -80,22 +80,25 @@ export function Lab() {
         setTerm("");
         setStats(
           await directoryApi<Metrics>(
-            "dispatch/" + path,
+            `dispatch/${path}`,
             "POST",
             question.trim() ? { question } : {},
           ),
         );
       } else {
         if (close)
-          await directoryApi("dispatch/diagnostics/review/" + path, "POST", {});
+          await directoryApi(`dispatch/diagnostics/review/${path}`, "POST", {});
         const build = path === "queue";
         setData(
-          await directoryApi<Status>(
-            "dispatch/diagnostics" +
-              (build ? "/queue" : "?run_id=" + encodeURIComponent(run)),
-            build ? "POST" : "GET",
-            build ? {} : undefined,
-          ),
+          build
+            ? await directoryApi<Status>(
+                "dispatch/diagnostics/queue",
+                "POST",
+                {},
+              )
+            : await directoryApi<Status>(
+                `dispatch/diagnostics?run_id=${encodeURIComponent(run)}`,
+              ),
         );
       }
     } catch (e) {

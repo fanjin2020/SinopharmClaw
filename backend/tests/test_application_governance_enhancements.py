@@ -1,6 +1,5 @@
 """验证来源级 UI 治理配置、同量纲单位归一化与批量影子回归。"""
 
-import asyncio
 from decimal import Decimal
 from uuid import uuid4
 

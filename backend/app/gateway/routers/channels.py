@@ -34,6 +34,9 @@ async def get_channels_status() -> ChannelStatusResponse:
     service = get_channel_service()
     if service is None:
         return ChannelStatusResponse(service_running=False, channels={})
+    refresh = getattr(service, "refresh_peer_status", None)
+    if refresh is not None:
+        await refresh()
     status = service.get_status()
     return ChannelStatusResponse(**status)
 
@@ -49,14 +52,15 @@ async def restart_channel(name: str, request: Request) -> ChannelRestartResponse
     if service is None:
         raise HTTPException(status_code=503, detail="Channel service is not running")
 
+    if getattr(service, "runs_transports", True) is False:
+        return ChannelRestartResponse(success=False, message="当前 Web 实例只接收请求，尚不支持远程重启通道。请在持有连接的 Worker 上重启。")
     success = await service.restart_channel(name)
     if success:
         logger.info("Channel %s restarted successfully", name)
         return ChannelRestartResponse(success=True, message=f"Channel {name} restarted successfully")
     leader = service.leader_of(name) if hasattr(service, "leader_of") else None
     if isinstance(leader, str) and leader != getattr(service, "lease_owner_id", None):
-        # channels.leader_lease:只有持有提
-        # 供方租约的法院才负责运输，而这一要求又达到了另一个情况。
+        # 请求到达了其他实例，只有持有该通道租约的进程才能重启连接。
         logger.info("Channel %s restart declined: Gateway instance %s holds its leader lease", name, leader)
         return ChannelRestartResponse(success=False, message=f"Channel {name} is connected by another Gateway instance ({leader}); it can only be restarted there")
     logger.warning("Failed to restart channel %s", name)

@@ -18,11 +18,11 @@ from sinopharm.skills.storage import get_or_new_skill_storage
 
 def _clear_path_env(monkeypatch):
     for name in (
-        "DEER_FLOW_CONFIG_PATH",
-        "DEER_FLOW_EXTENSIONS_CONFIG_PATH",
-        "DEER_FLOW_HOME",
-        "DEER_FLOW_PROJECT_ROOT",
-        "DEER_FLOW_SKILLS_PATH",
+        "SINOPHARM_CONFIG_PATH",
+        "SINOPHARM_EXTENSIONS_CONFIG_PATH",
+        "SINOPHARM_HOME",
+        "SINOPHARM_PROJECT_ROOT",
+        "SINOPHARM_SKILLS_PATH",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -52,7 +52,7 @@ def test_sinopharm_project_root_overrides_current_directory(tmp_path: Path, monk
     project_root.mkdir()
     other_cwd.mkdir()
     monkeypatch.chdir(other_cwd)
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(project_root))
+    monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(project_root))
 
     (project_root / "config.yaml").write_text(
         yaml.safe_dump({"sandbox": {"use": "sinopharm.sandbox.local:LocalSandboxProvider"}}),
@@ -69,7 +69,7 @@ def test_sinopharm_project_root_overrides_current_directory(tmp_path: Path, monk
 def test_sinopharm_skills_path_overrides_project_default(tmp_path: Path, monkeypatch):
     _clear_path_env(monkeypatch)
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("DEER_FLOW_SKILLS_PATH", "team-skills")
+    monkeypatch.setenv("SINOPHARM_SKILLS_PATH", "team-skills")
 
     assert SkillsConfig().get_skills_path() == tmp_path / "team-skills"
     assert get_or_new_skill_storage(skills_path=SkillsConfig().get_skills_path()).get_skills_root_path() == tmp_path / "team-skills"
@@ -78,7 +78,7 @@ def test_sinopharm_skills_path_overrides_project_default(tmp_path: Path, monkeyp
 def test_sinopharm_project_root_must_exist(tmp_path: Path, monkeypatch):
     _clear_path_env(monkeypatch)
     missing_root = tmp_path / "missing"
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(missing_root))
+    monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(missing_root))
 
     with pytest.raises(ValueError, match="does not exist"):
         project_root()
@@ -88,14 +88,14 @@ def test_sinopharm_project_root_must_be_directory(tmp_path: Path, monkeypatch):
     _clear_path_env(monkeypatch)
     project_root_file = tmp_path / "project-root"
     project_root_file.write_text("", encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(project_root_file))
+    monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(project_root_file))
 
     with pytest.raises(ValueError, match="not a directory"):
         project_root()
 
 
 def test_app_config_falls_back_to_legacy_when_project_root_lacks_config(tmp_path: Path, monkeypatch):
-    """When DEER_FLOW_PROJECT_ROOT is unset and cwd has no config.yaml, the
+    """When SINOPHARM_PROJECT_ROOT is unset and cwd has no config.yaml, the
     legacy backend/repo-root candidates must be used for monorepo compatibility."""
     _clear_path_env(monkeypatch)
     cwd = tmp_path / "cwd"
@@ -124,7 +124,7 @@ def test_app_config_falls_back_to_legacy_when_project_root_lacks_config(tmp_path
 
 
 def test_skills_config_falls_back_to_legacy_when_project_root_lacks_skills(tmp_path: Path, monkeypatch):
-    """When DEER_FLOW_PROJECT_ROOT is unset and cwd has no `skills/`, the legacy
+    """When SINOPHARM_PROJECT_ROOT is unset and cwd has no `skills/`, the legacy
     repo-root candidate must be used so monorepo runs (cwd=backend/) keep finding
     `<repo>/skills` instead of `<repo>/backend/skills` (regression test for #2694)."""
     _clear_path_env(monkeypatch)
@@ -189,7 +189,7 @@ def test_extensions_config_default_path_is_the_first_search_location(tmp_path: P
     project.mkdir()
     cwd = tmp_path / "runtime" / "backend"
     cwd.mkdir(parents=True)
-    monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(project))
+    monkeypatch.setenv("SINOPHARM_PROJECT_ROOT", str(project))
     monkeypatch.chdir(cwd)
 
     fake_paths_module_file = tmp_path / "fake-backend-empty" / "packages" / "harness" / "sinopharm" / "config" / "extensions_config.py"
@@ -231,13 +231,13 @@ def test_extensions_config_explicit_path_missing_file_raises(tmp_path: Path, mon
 
 
 def test_extensions_config_env_var_missing_file_raises(tmp_path: Path, monkeypatch):
-    """``DEER_FLOW_EXTENSIONS_CONFIG_PATH`` pointing at a file that has since
+    """``SINOPHARM_EXTENSIONS_CONFIG_PATH`` pointing at a file that has since
     been deleted must raise ``FileNotFoundError`` identifying the environment
     variable as the culprit, not silently return ``None``.
 
     This is the exact resolution mode Docker dev/prod uses (see
-    backend/AGENTS.md: "Docker development ... points `DEER_FLOW_CONFIG_PATH`
-    / `DEER_FLOW_EXTENSIONS_CONFIG_PATH`" at the mounted config directory), so
+    backend/AGENTS.md: "Docker development ... points `SINOPHARM_CONFIG_PATH`
+    / `SINOPHARM_EXTENSIONS_CONFIG_PATH`" at the mounted config directory), so
     a bad mount or deleted file at this explicit, operator-configured path is
     a real misconfiguration that must surface loudly (PR #4275 review,
     fancyboi999 [P1]) instead of silently starting with every MCP server and
@@ -255,26 +255,26 @@ def test_extensions_config_env_var_missing_file_raises(tmp_path: Path, monkeypat
     _clear_path_env(monkeypatch)
     cfg = tmp_path / "extensions_config.json"
     cfg.write_text('{"mcpServers": {}, "skills": {}}', encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
 
     assert ExtensionsConfig.resolve_config_path() == cfg  # 理智: 存在时的解析
 
     cfg.unlink()
 
-    with pytest.raises(FileNotFoundError, match="DEER_FLOW_EXTENSIONS_CONFIG_PATH"):
+    with pytest.raises(FileNotFoundError, match="SINOPHARM_EXTENSIONS_CONFIG_PATH"):
         ExtensionsConfig.resolve_config_path()
 
 
 def test_extensions_config_search_finds_nothing_returns_none(tmp_path: Path, monkeypatch):
     """The fallback *search* mode (no explicit ``config_path``, no
-    ``DEER_FLOW_EXTENSIONS_CONFIG_PATH``) must still return ``None`` — not
+    ``SINOPHARM_EXTENSIONS_CONFIG_PATH``) must still return ``None`` — not
     raise — when none of the search locations (project root, legacy
     backend/repo-root) have an extensions config file.
 
     This is the one resolution mode where "not found" is the expected,
     non-error case (extensions are entirely optional throughout the
     application), so it must keep its pre-existing ``None`` contract even
-    though the explicit `config_path`/`DEER_FLOW_EXTENSIONS_CONFIG_PATH`
+    though the explicit `config_path`/`SINOPHARM_EXTENSIONS_CONFIG_PATH`
     branches now raise ``FileNotFoundError`` for the analogous "missing file"
     condition (see ``test_extensions_config_explicit_path_missing_file_raises``
     and ``test_extensions_config_env_var_missing_file_raises`` above).

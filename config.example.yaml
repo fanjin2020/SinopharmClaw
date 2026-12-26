@@ -3,11 +3,11 @@
 # Guidelines:
 # - 复制此文件到 `config.yaml` 并自定义它为您的环境
 # - 此配置文件的默认路径为 `config.yaml` 在工程根中。
-#   您可以设置 `DEER_FLOW_PROJECT_ROOT` 来定义该根，或
-#   者使用 `DEER_FLOW_CONFIG_PATH` 来指向特定的配置文件。
+#   您可以设置 `SINOPHARM_PROJECT_ROOT` 来定义该根，或
+#   者使用 `SINOPHARM_CONFIG_PATH` 来指向特定的配置文件。
 # - 运行时状态默认为 `.deer-flow` 工程根下。 当您需要不同
-#   的可写入数据目录时， 将它覆盖到 `DEER_FLOW_HOME`。
-# - 设置 `DEER_FLOW_DATE_TIMEZONE` 改为:
+#   的可写入数据目录时， 将它覆盖到 `SINOPHARM_HOME`。
+# - 设置 `SINOPHARM_DATE_TIMEZONE` 改为:
 #   IANA 时区名称( E)e.g. `Asia/Shanghai`
 #   当对话日期注入智能体中，该选项应当跟随服务器本地时区以外的区
 #   域。 运行时以日期-文本中间软件(不是配置-schema字段)来
@@ -1857,7 +1857,7 @@ sandbox:
 #   # MULTIPLE 网关例/工人共用一个容器后端#(负载平衡部署，
 #   Docker Compose ) MUST 套型: redis.
 #   Docker # Compose 已经设置了
-#   DEER_FLOW_STREAM_BRIDGE_REDIS_URL, 被取为#
+#   SINOPHARM_STREAM_BRIDGE_REDIS_URL, 被取为#
 #   证明部署是多层的， 因此如果省略了这一节，甚至可以推断回分所有权。
 #   #
 #   # redis 所有权商店需要可选的 `redis`
@@ -2145,9 +2145,9 @@ verification:
 
 skills:
   # 技能源根由网关读取(包含公众/和遗产习惯/).
-  # 绝对，或相对 DEER_FLOW_PROJECT_ROOT (未设置时的cwd)。
+  # 绝对，或相对 SINOPHARM_PROJECT_ROOT (未设置时的cwd)。
   # 默认: 根下的技能， 并带有出自检查回退到仓库技能/.
-  # 替换为 DEER_FLOW_SKILLS_PATH, 省略此字段时。
+  # 替换为 SINOPHARM_SKILLS_PATH, 省略此字段时。
   # 在 Docker 中，使用一个可被忽略的通道，例如被捆绑的 /app/skills 挂载。
   # 原生窗口 : 'D:/sinopharm/skills'; WSL: /mnt/d/sinopharm/skills.
   # 地图绘制请参见后端/docs/ CONFIGURATION.md #技能-和-桑德巴克-路径。
@@ -2757,7 +2757,7 @@ database:
   # checkpoint_cache:
   #   type: memory            # memory | redis (redis is Gateway/async only)
   #   max_entries: 128        # 0 禁用缓存
-  #   redis_url: null         # 或 DEER_FLOW_CHECKPOINT_CACHE_REDIS_URL / REDIS_URL (中文(简体) ).
+  #   redis_url: null         # 或 SINOPHARM_CHECKPOINT_CACHE_REDIS_URL / REDIS_URL (中文(简体) ).
   #   ttl_seconds: 86400      # redis 泄漏安全网。 如果 # 线程删除后清
   #                           洗失败， 则将剩余副本绑定( 清洗本身是即时的)。
   #                           # 0 明确禁用过期( 只重置最大纪念)
@@ -2909,7 +2909,7 @@ mcp_tasks:
 # 动孤儿调节则写着其他波德的无租赁运行在每次滚动更新时都坠毁。
 #
 # 与 multi_instance: true (或环境变量)
-# DEER_FLOW_MULTI_INSTANCE=1, which deploy tooling such as a Helm chart can
+# SINOPHARM_MULTI_INSTANCE=1, which deploy tooling such as a Helm chart can
 # 设定从其复制数中)启动需要 database.backend:后格， run_events.后端:db,
 # run_ownership.heartbeat_enabled: true and a Redis stream bridge, and refuses
 # 明确 sandbox.ownership.type:记忆，进程本地浏览器工具,
@@ -2953,7 +2953,7 @@ run_ownership:
 # 流桥配置
 # ============================================================================
 # 溪桥自网关工人到 SSE 客户端的活地智能体事件 Docker, Compose
-# 自动设置 DEER_FLOW_STREAM_BRIDGE_REDIS_URL,
+# 自动设置 SINOPHARM_STREAM_BRIDGE_REDIS_URL,
 # 因此 Docker 部署使用 Redis 溪流即使省略了这一节。
 #
 # Redis桥需要可选 `redis` 的额外功能，它从此段自动探测到
@@ -3099,7 +3099,7 @@ run_ownership:
 #   leader_lease:
 #     # 自动 (默认): 当网关看到多进程信号 # GATEWAY_WORKERS /
 #     WEB_CONCURRENCY > 1, deployment.multi_instance: true
-#     # 或 DEER_FLOW_MULTI_INSTANCE =1) 时， 一次关闭 true:
+#     # 或 SINOPHARM_MULTI_INSTANCE =1) 时， 一次关闭 true:
 #     总是 # (需要 database.backend sqlite 或 postgres)。
 #     false: 永远 -- -- 一个 # 多进程部署， 并启用了 GitHub 以外的信道 IM。
 #     # 然后拒绝开始。
@@ -3112,7 +3112,7 @@ run_ownership:
 #   集装箱的名称取而代之 localhost,例如:
 #   # langgraph_url: http://gateway:8001/api
 #   # gateway_url: http://gateway:8001
-#   # 您也可以设置 DEER_FLOW_CHANNELS_LANGGRAPH_URL / DEER_FLOW_CHANNELS_GATEWAY_URL.
+#   # 您也可以设置 SINOPHARM_CHANNELS_LANGGRAPH_URL / SINOPHARM_CHANNELS_GATEWAY_URL.
 #
 #   # 可选: 默认的移动/ 会话设置 IM 频道
 #   session:

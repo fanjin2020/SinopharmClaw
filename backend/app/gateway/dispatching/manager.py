@@ -40,6 +40,8 @@ class Policy(Strict):
     chat_choices: bool = True
     train_gated: bool = False
     auto_release: bool = False
+    shadow_min_samples: int = Field(20, ge=1, le=1000000)
+    shadow_min_coverage: float = Field(0.95, ge=0.01, le=1)
     history_limit: int = Field(12, ge=0, le=500)
     history_hours: int = Field(6, ge=1, le=168)
 
@@ -361,15 +363,14 @@ async def train(agents, *, automatic=False):
     if gated:
         fingerprint = digest([fingerprint, ranker.VERSION, stamp, encoder])
     async with database.require_session_factory()() as db:
-        existing = (await db.execute(sa.select(models.c.id, models.c.parent_id, models.c.status).where(models.c.fingerprint == fingerprint))).first()
-        if existing:
-            if not cfg.router_v3 or existing.id == active or existing.parent_id == active and existing.status in {"candidate", "shadow"}:
+        # 每一代派生指纹都需复核状态，回滚多少次都不能复活旧的门禁结论。
+        while True:
+            existing = (await db.execute(sa.select(models.c.id, models.c.parent_id, models.c.status).where(models.c.fingerprint == fingerprint))).first()
+            if not existing:
+                break
+            if (existing.id == active and existing.status == "active") or (existing.parent_id == active and existing.status in {"candidate", "shadow"}):
                 return {"id": existing.id, "reused": True}
-            # 旧候选的基线不同或已经回滚，不复用它的门禁结论。
             fingerprint = digest([fingerprint, active, existing.id])
-            reused = await db.scalar(sa.select(models.c.id).where(models.c.fingerprint == fingerprint))
-            if reused:
-                return {"id": reused, "reused": True}
     weights, brief = await asyncio.to_thread(build, rows, agents, cfg, hard)
     key = str(uuid4())
     async with database.require_session_factory().begin() as db:
@@ -385,7 +386,11 @@ async def train(agents, *, automatic=False):
             if used_ids:
                 await db.execute(dpo_pairs.update().where(dpo_pairs.c.id.in_(used_ids), dpo_pairs.c.approved, dpo_pairs.c.used_in_model_id == "").values(used_in_model_id=key))
         engine_type = "sc_router_bge" if gated else "sc_router_2_5" if cfg.router_v3 else "sc_router_2"
-        await db.execute(models.insert().values(id=key, parent_id=active, engine_type=engine_type, weights=weights, summary=brief, fingerprint=fingerprint))
+        try:
+            await db.execute(models.insert().values(id=key, parent_id=active, engine_type=engine_type, weights=weights, summary=brief, fingerprint=fingerprint))
+        except sa.exc.IntegrityError as exc:
+            # 并发训练由唯一索引裁决，抛出异常让本事务连同错题占用一起回滚。
+            raise HTTPException(409, "训练记录冲突，请刷新后重试。") from exc
         await audit(db, "训练调度模型", key, 数量=brief["size"], 定时=automatic)
     return dict(id=key, summary=brief)
 
@@ -422,7 +427,7 @@ async def dashboard(agents):
         versions = [dict(r) for r in versions]
         for row in versions:
             if row["status"] == "shadow":
-                row["comparison"] = await rollout.stats(db, row)
+                row["comparison"] = await rollout.stats(db, row, cfg)
                 row["window_complete"] = bool(row["shadow_at"] and row["shadow_at"].replace(tzinfo=UTC) <= datetime.now(UTC) - timedelta(hours=24))
                 if row["shadow_at"]:
                     row["shadow_at"] = row["shadow_at"].replace(tzinfo=UTC)

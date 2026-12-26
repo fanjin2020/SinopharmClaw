@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { SourcePath } from "@/core/api/business-routes";
 import { directoryApi } from "@/core/organization/directory";
 
 interface OrgNode {
@@ -37,8 +38,8 @@ interface Results {
 
 const selector = "bg-background block w-full rounded border p-2";
 
-export function BreakdownPreview({ path }: { path: string }) {
-  const url = path + "/breakdowns";
+export function BreakdownPreview({ path }: { path: SourcePath }) {
+  const url = `${path}/breakdowns` as const;
   const [options, setOptions] = useState<Options>();
   const [companies, setCompanies] = useState<string[]>([]);
   const [dimension, setDimension] = useState("month");
@@ -66,14 +67,11 @@ export function BreakdownPreview({ path }: { path: string }) {
     setDepartments(undefined);
     setSelectedDept("");
     return request(async () => {
-      const qs =
-        "?company=" +
-        encodeURIComponent(company) +
-        (parent ? "&parent=" + encodeURIComponent(parent) : "");
+      const qs: `?${string}` = `?company=${encodeURIComponent(company)}${parent ? "&parent=" + encodeURIComponent(parent) : ""}`;
       const data = await directoryApi<{
         departments: OrgNode[];
         tree_mode?: boolean;
-      }>(url + qs);
+      }>(`${url}${qs}`);
       setDepartments(data.departments);
       setTreeMode(!!data.tree_mode);
       if (!parent) setDeptTrail([]);
@@ -142,9 +140,8 @@ export function BreakdownPreview({ path }: { path: string }) {
             event.preventDefault();
             void run(
               event.currentTarget,
-              event.nativeEvent.submitter?.getAttribute(
-                "data-purpose",
-              ) === "export",
+              event.nativeEvent.submitter?.getAttribute("data-purpose") ===
+                "export",
             );
           }}
         >
@@ -214,7 +211,8 @@ export function BreakdownPreview({ path }: { path: string }) {
             {dimension === "department" && (
               <div className="space-y-1">
                 <label className="block">
-                  部门（限一家公司的当前授权{treeMode ? " · 组织树逐级展开" : ""}）
+                  部门（限一家公司的当前授权
+                  {treeMode ? " · 组织树逐级展开" : ""}）
                   <select
                     name="department"
                     className={selector}

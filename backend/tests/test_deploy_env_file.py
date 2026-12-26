@@ -28,8 +28,8 @@ def test_deploy_selects_one_env_file_for_build_and_secret_probe(tmp_path, select
     _, _, args, config_args, _, _ = _run_deploy_build(
         tmp_path,
         worktree,
-        shell_env={"DEER_FLOW_COMPOSE_ENV_FILE": selector},
-        compose_environment={"BETTER_AUTH_SECRET": "test-auth", "DEER_FLOW_INTERNAL_AUTH_TOKEN": "test-internal"},
+        shell_env={"SINOPHARM_COMPOSE_ENV_FILE": selector},
+        compose_environment={"BETTER_AUTH_SECRET": "test-auth", "SINOPHARM_INTERNAL_AUTH_TOKEN": "test-internal"},
     )
 
     assert "--env-file" in args
@@ -67,8 +67,8 @@ def test_deploy_rejects_invalid_explicit_env_file_before_docker(tmp_path, invali
         result, _, args, config_args, _, _ = _run_deploy_build(
             tmp_path,
             worktree,
-            shell_env={"DEER_FLOW_COMPOSE_ENV_FILE": str(selected)},
-            compose_environment={"BETTER_AUTH_SECRET": "test-auth", "DEER_FLOW_INTERNAL_AUTH_TOKEN": "test-internal"},
+            shell_env={"SINOPHARM_COMPOSE_ENV_FILE": str(selected)},
+            compose_environment={"BETTER_AUTH_SECRET": "test-auth", "SINOPHARM_INTERNAL_AUTH_TOKEN": "test-internal"},
             check=False,
         )
     finally:
@@ -76,7 +76,7 @@ def test_deploy_rejects_invalid_explicit_env_file_before_docker(tmp_path, invali
             selected.chmod(original_mode)
 
     assert result.returncode != 0
-    assert "DEER_FLOW_COMPOSE_ENV_FILE" in result.stderr
+    assert "SINOPHARM_COMPOSE_ENV_FILE" in result.stderr
     assert not args
     assert not config_args
 
@@ -98,10 +98,10 @@ def test_deploy_reads_uv_extras_from_selected_env_file(tmp_path):
     env.pop("UV_EXTRAS", None)
     env.update(
         PATH=f"{docker.parent}{os.pathsep}{env['PATH']}",
-        DEER_FLOW_COMPOSE_ENV_FILE=str(selected),
-        DEER_FLOW_HOME=str(tmp_path / "home"),
+        SINOPHARM_COMPOSE_ENV_FILE=str(selected),
+        SINOPHARM_HOME=str(tmp_path / "home"),
         BETTER_AUTH_SECRET="test-auth",
-        DEER_FLOW_INTERNAL_AUTH_TOKEN="test-internal",
+        SINOPHARM_INTERNAL_AUTH_TOKEN="test-internal",
         CAPTURE_EXTRAS=str(capture),
     )
 
@@ -132,17 +132,17 @@ def test_compose_uses_selected_env_for_gateway_and_provisioner(tmp_path, use_sel
     selected = worktree / "stage.env"
     selected.write_text("DEERFLOW_ENV_SELECTION_TEST=stage\n", encoding="utf-8")
     env = os.environ.copy()
-    env.pop("DEER_FLOW_COMPOSE_ENV_FILE", None)
+    env.pop("SINOPHARM_COMPOSE_ENV_FILE", None)
     if use_selector == "":
-        env["DEER_FLOW_COMPOSE_ENV_FILE"] = ""
+        env["SINOPHARM_COMPOSE_ENV_FILE"] = ""
     elif use_selector:
-        env["DEER_FLOW_COMPOSE_ENV_FILE"] = str(selected)
+        env["SINOPHARM_COMPOSE_ENV_FILE"] = str(selected)
     env.update(
-        DEER_FLOW_HOME=str(tmp_path / "home"),
-        DEER_FLOW_CONFIG_PATH=str(worktree / "config.yaml"),
-        DEER_FLOW_EXTENSIONS_CONFIG_PATH=str(worktree / "extensions_config.json"),
+        SINOPHARM_HOME=str(tmp_path / "home"),
+        SINOPHARM_CONFIG_PATH=str(worktree / "config.yaml"),
+        SINOPHARM_EXTENSIONS_CONFIG_PATH=str(worktree / "extensions_config.json"),
         BETTER_AUTH_SECRET="test-auth",
-        DEER_FLOW_INTERNAL_AUTH_TOKEN="test-internal",
+        SINOPHARM_INTERNAL_AUTH_TOKEN="test-internal",
     )
     result = subprocess.run(
         [
@@ -173,9 +173,9 @@ def test_compose_uses_selected_env_for_gateway_and_provisioner(tmp_path, use_sel
 
 def test_deploy_down_still_works_when_selected_env_file_was_removed(deploy_fixture):
     worktree, env, home, capture = deploy_fixture
-    env["DEER_FLOW_COMPOSE_ENV_FILE"] = str(worktree / "profiles/missing.env")
+    env["SINOPHARM_COMPOSE_ENV_FILE"] = str(worktree / "profiles/missing.env")
     env.pop("BETTER_AUTH_SECRET")
-    env.pop("DEER_FLOW_INTERNAL_AUTH_TOKEN")
+    env.pop("SINOPHARM_INTERNAL_AUTH_TOKEN")
 
     result = _run_deploy(deploy_fixture, "down")
 
@@ -196,7 +196,7 @@ def test_deploy_env_file_reaches_containers_through_real_compose(tmp_path, monke
     (worktree / ".env").write_text("NOT_A_SECRET=default\n", encoding="utf-8")
     selected = worktree / "profiles with spaces" / "stage env"
     selected.parent.mkdir()
-    selected.write_text("BETTER_AUTH_SECRET=test-auth\nDEER_FLOW_INTERNAL_AUTH_TOKEN=test-internal\nDEERFLOW_ENV_SELECTION_TEST=stage\n", encoding="utf-8")
+    selected.write_text("BETTER_AUTH_SECRET=test-auth\nSINOPHARM_INTERNAL_AUTH_TOKEN=test-internal\nDEERFLOW_ENV_SELECTION_TEST=stage\n", encoding="utf-8")
 
     # 显式使用 Kubernetes 模式，核对分步构建也加载调度服务的环境文件。
     (worktree / "config.yaml").write_text("sandbox:\n  use: sinopharm.community.aio_sandbox:AioSandboxProvider\n  provisioner_url: http://provisioner:8002\n", encoding="utf-8")
@@ -220,7 +220,7 @@ exit 0
     _, observed, _, _, _, home = _run_deploy_build(
         tmp_path,
         worktree,
-        shell_env={"DEER_FLOW_COMPOSE_ENV_FILE": str(selected), "CAPTURE_RENDERED_PROJECT": str(rendered)},
+        shell_env={"SINOPHARM_COMPOSE_ENV_FILE": str(selected), "CAPTURE_RENDERED_PROJECT": str(rendered)},
         real_docker=docker,
     )
     project = json.loads(rendered.read_text(encoding="utf-8"))
@@ -228,8 +228,8 @@ exit 0
         assert project["services"][service]["environment"]["DEERFLOW_ENV_SELECTION_TEST"] == "stage"
 
     assert observed["BETTER_AUTH_SECRET"] == ""
-    assert observed["DEER_FLOW_INTERNAL_AUTH_TOKEN"] == ""
+    assert observed["SINOPHARM_INTERNAL_AUTH_TOKEN"] == ""
     assert project["services"]["frontend"]["environment"]["BETTER_AUTH_SECRET"] == "test-auth"
-    assert project["services"]["gateway"]["environment"]["DEER_FLOW_INTERNAL_AUTH_TOKEN"] == "test-internal"
-    for key in ("BETTER_AUTH_SECRET", "DEER_FLOW_INTERNAL_AUTH_TOKEN"):
+    assert project["services"]["gateway"]["environment"]["SINOPHARM_INTERNAL_AUTH_TOKEN"] == "test-internal"
+    for key in ("BETTER_AUTH_SECRET", "SINOPHARM_INTERNAL_AUTH_TOKEN"):
         assert not (home / deploy_secret_tests.PERSISTED_FILE[key]).exists(), f"Selected dotenv {key} must not be replaced with a generated secret"

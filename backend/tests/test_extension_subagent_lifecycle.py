@@ -7,8 +7,8 @@ from types import ModuleType, SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
-from sinopharm_extension_api import EXTENSION_TASK_STORE_KEY, ExtensionData, TaskInfo, TaskOutcome
 from langchain_core.messages import AIMessage
+from sinopharm_extension_api import EXTENSION_TASK_STORE_KEY, ExtensionData, TaskInfo, TaskOutcome
 
 from sinopharm.extensions import reset_loaded_extensions, set_loaded_extensions
 from sinopharm.extensions.registry import ExtensionRegistry

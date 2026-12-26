@@ -7,9 +7,9 @@ from types import ModuleType, SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from sinopharm_extension_api import EXTENSION_TASK_STORE_KEY, ExtensionData
 from langchain_core.messages import AIMessage
 from langgraph.checkpoint.memory import InMemorySaver
+from sinopharm_extension_api import EXTENSION_TASK_STORE_KEY, ExtensionData
 
 from sinopharm.extensions import (
     EXTENSION_SNAPSHOT_CONTEXT_KEY,

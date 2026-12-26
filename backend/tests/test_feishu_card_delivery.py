@@ -166,7 +166,7 @@ async def test_consecutive_card_answers_resume_the_same_thread(card_channel, tmp
     from sinopharm.persistence.channel_connections import ChannelConnectionRepository, ChannelCredentialCipher
     from sinopharm.persistence.engine import close_engine, get_session_factory, init_engine
 
-    monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+    monkeypatch.delenv("SINOPHARM_AUTH_DISABLED", raising=False)
     store = JsonChannelStore(path=tmp_path / "routing.json")
     card_channel.config["channel_store"] = store
     message = clarification_outbound(topic_id=topic_id)
@@ -463,7 +463,7 @@ async def test_ordinary_text_uses_current_conversation(card_channel, tmp_path, m
     from sinopharm.persistence.channel_connections import ChannelConnectionRepository, ChannelCredentialCipher
     from sinopharm.persistence.engine import close_engine, get_session_factory, init_engine
 
-    monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
+    monkeypatch.delenv("SINOPHARM_AUTH_DISABLED", raising=False)
     store = card_channel.config["channel_store"]
     message = clarification_outbound(topic_id=topic_id)
     repo = None

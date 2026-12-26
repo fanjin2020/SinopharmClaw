@@ -40,12 +40,13 @@ async def evidence(db, agents, cfg):
     prior = [r for r in (await db.execute(sa.select(cases).where(cases.c.owner == operator.get()).order_by(cases.c.id))).mappings() if (r["last_result"] or {}).get("passed")]
     signature = digest(
         [
+            "case-target-replay-v2",
             operator.get(),
             cfg.model_dump(),
             sorted((a.id, a.app, a.description, a.name, a.signatures, a.skills, a.joints) for a in agents),
             [(r["id"], r["revision"]) for r in rows],
             [p["id"] for p in pairs],
-            [(r["id"], r["last_result"]) for r in prior],
+            [(r["id"], r["app_id"], r["question"], r["expected"], r["tolerance"], r["last_result"]) for r in prior],
         ]
     )
     return signature, checks, pairs, prior
@@ -70,13 +71,21 @@ async def evaluate(key, agents):
         base = (await model(db, active))["weights"] if active else None
         old = await latest(db, active) if active else None
         fixed = set(old["report_json"].get("candidate", {}).get("fixed", [])) if old else set()
-    quality = []
-    for r in prior:
-        # 只重跑管理员本人有权执行的标准用例，保留上次通过记录，防止失败一次后被排除。
-        result = await experiences.run_case(r["owner"], r["app_id"], r["id"], persist=False)
-        quality.append((r, result["passed"]))
-    baseline = await regression_gate.measure(cfg, agents, base, checks, pairs, quality, fixed)
-    candidate = await regression_gate.measure(cfg, agents, row["weights"], checks, pairs, quality, fixed)
+
+    async def measure(weights):
+        quality = []
+        for case in prior:
+            # 基线与候选分别实测，保留原验收记录。权限变化或服务不可用时不放行。
+            try:
+                result = await experiences.run_case(case["owner"], case["app_id"], case["id"], persist=False)
+                ok = result["passed"]
+            except (HTTPException, TimeoutError):
+                ok = None
+            quality.append((case, ok))
+        return await regression_gate.measure(cfg, agents, weights, checks, pairs, quality, fixed)
+
+    baseline = await measure(base)
+    candidate = await measure(row["weights"])
     verdict = regression_gate.check(candidate, baseline)
     names = {"golden": "独立验证题", "dag": "跨应用验证题", "quality": "已通过的本人标准用例", "errors": "独立错题"}
     missing = [name for k, name in names.items() if not candidate["totals"][k]]
@@ -146,25 +155,42 @@ async def start(key, agents, revision):
         return await manager.change_policy(db, cfg, active, current)
 
 
-async def stats(db, row):
-    if not row["shadow_at"]:
-        return dict(count=0, changed=0, invalid=0)
-    query = sa.select(traces.c.shadow_plan_json).where(traces.c.shadow_version == row["id"], traces.c.version == row["parent_id"], traces.c.created_at >= row["shadow_at"])
-    counts = dict(count=0, changed=0, invalid=0)
-    for item in await db.scalars(query):
+def comparison_stats(items, cfg):
+    counts = dict(count=0, changed=0, invalid=0, valid=0, completed=0, skipped=0, pending=0, timeout=0, failed=0)
+    for item in items:
         counts["count"] += 1
-        counts["changed"] += int(isinstance(item, dict) and item.get("changed") is True)
-        counts["invalid"] += int(not isinstance(item, dict) or item.get("invalid") is not False)
-    return counts
+        item = item if isinstance(item, dict) else {}
+        status = item.get("status")
+        if status in ("skipped", "pending", "timeout", "failed"):
+            counts[status] += 1
+            continue
+        # 旧版仅有 invalid=True 的占位记录无法证明模型已经执行。
+        if status != "complete" and not (status is None and "plan" in item):
+            counts["failed"] += 1
+            continue
+        counts["completed"] += 1
+        counts["changed"] += int(item.get("changed") is True)
+        counts["valid" if item.get("invalid") is False else "invalid"] += 1
+    coverage = counts["completed"] / max(1, counts["count"])
+    return dict(**counts, coverage=coverage, ready=not counts["invalid"] and counts["valid"] >= cfg.shadow_min_samples and coverage >= cfg.shadow_min_coverage)
+
+
+async def stats(db, row, cfg=None):
+    if cfg is None:
+        cfg = (await manager.policy(db))[0]
+    if not row["shadow_at"]:
+        return comparison_stats([], cfg)
+    query = sa.select(traces.c.shadow_plan_json).where(traces.c.shadow_version == row["id"], traces.c.version == row["parent_id"], traces.c.created_at >= row["shadow_at"])
+    return comparison_stats(await db.scalars(query), cfg)
 
 
 async def promote(db, row, agents, cfg, active):
     if row["status"] != "shadow" or not row["shadow_at"] or as_utc(row["shadow_at"]) > datetime.now(UTC) - timedelta(hours=24):
         raise ValueError("候选必须通过门禁并完成至少 24 小时旁路对比")
     await require_gate(db, row, agents, cfg, active)
-    summary = await stats(db, row)
-    if not summary["count"] or summary["invalid"]:
-        raise ValueError("没有有效旁路样本或存在无效计划，请重新评估")
+    summary = await stats(db, row, cfg)
+    if not summary["ready"]:
+        raise ValueError("旁路有效样本或覆盖率不足，或存在无效计划。请检查对比任务，必要时重新开始旁路。")
     await audit(db, "确认调度候选上线", row["id"], 对比=summary)
 
 

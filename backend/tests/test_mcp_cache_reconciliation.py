@@ -303,7 +303,7 @@ def _entry(pool: MCPSessionPool, name: str, scope: str = "u:t", domain: str = "d
 
 async def _initialize(monkeypatch, cfg: Path, servers: dict, log: dict, **kwargs) -> list:
     _write_config(cfg, servers, **{k: v for k, v in kwargs.items() if k in {"skills", "interceptors"}})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
     _record_sessions(monkeypatch, log)
     hooks: dict = {}
     _install_discovery(monkeypatch, hooks=hooks)
@@ -604,7 +604,7 @@ async def test_path_switch_with_equivalent_config_keeps_bindings(reconciler, mon
     _write_config(cfg_b, {"A": _stdio("cmd-A")}, skills={"other": {"enabled": True}})
 
     binding_a = _binding(pool, "A")
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg_b))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg_b))
 
     assert cache_module.refresh_mcp_cache_if_active() is False
     assert _binding(pool, "A") is binding_a
@@ -625,7 +625,7 @@ async def test_path_switch_with_changed_connection_retires_changed_server(reconc
     _write_config(cfg_b, {"A": _stdio("cmd-A2"), "B": _stdio("cmd-B")})
 
     binding_b = _binding(pool, "B")
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg_b))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg_b))
 
     assert cache_module.refresh_mcp_cache_if_active() is True
     assert session_pool_module.get_session_pool() is pool
@@ -1161,7 +1161,7 @@ async def test_failed_first_discovery_leaves_a_reconcilable_residual(reconciler,
     session_pool_module._pool = pool
     log = _session_log()
     _write_config(cfg, {"A": _stdio("cmd-A1")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
     _record_sessions(monkeypatch, log)
     _install_discovery(monkeypatch, fail_after_bindings=True)
 
@@ -1193,7 +1193,7 @@ async def test_removed_server_without_published_tools_gets_a_tombstone(reconcile
     session_pool_module._pool = pool
     log = _session_log()
     _write_config(cfg, {"A": _stdio("cmd-A1")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
     _record_sessions(monkeypatch, log)
     _install_discovery(monkeypatch, fail_after_bindings=True)
 
@@ -1293,7 +1293,7 @@ async def test_superseded_discovery_result_is_fenced_during_flight(reconciler, m
     log = _session_log()
     _record_sessions(monkeypatch, log)
     _write_config(cfg, {"A": _stdio("cmd-A1")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
 
     entered = asyncio.Event()
     release = asyncio.Event()
@@ -1334,7 +1334,7 @@ async def test_late_binding_seed_cannot_resurrect_a_superseded_revision(reconcil
     log = _session_log()
     _record_sessions(monkeypatch, log)
     _write_config(cfg, {"A": _stdio("cmd-A1")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
 
     entered = asyncio.Event()
     release = asyncio.Event()
@@ -1375,7 +1375,7 @@ async def test_repeated_supersession_never_regresses_the_applied_state(reconcile
     log = _session_log()
     _record_sessions(monkeypatch, log)
     _write_config(cfg, {"A": _stdio("cmd-A1")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
 
     entered = asyncio.Event()
     release = asyncio.Event()
@@ -1525,7 +1525,7 @@ async def test_cancelled_initializer_keeps_its_baseline_for_the_successor(reconc
     log = _session_log()
     _record_sessions(monkeypatch, log)
     _write_config(cfg, {"A": _stdio("cmd-A1")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
 
     started = asyncio.Event()
     release = asyncio.Event()
@@ -1701,7 +1701,7 @@ async def test_discovery_failure_does_not_lock_the_generation_claim(reconciler, 
     session_pool_module._pool = pool
     log = _session_log()
     _write_config(cfg, {"A": _stdio("cmd-A1")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
 
     async def _boom(**_kwargs):
         raise RuntimeError("discovery failed")
@@ -1728,7 +1728,7 @@ async def test_stale_binding_error_without_supersession_is_not_swallowed(reconci
     pool = MCPSessionPool()
     session_pool_module._pool = pool
     _write_config(cfg, {"A": _stdio("cmd-A1")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
 
     async def _conflict(**_kwargs):
         raise StaleMCPBindingError("A")
@@ -1797,7 +1797,7 @@ async def test_claimed_revision_reconciles_a_preexisting_stale_binding(reconcile
     assert log["created"]["cmd-A1"] == 1
 
     _write_config(cfg, {"A": _stdio("cmd-A2")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
     _install_discovery(monkeypatch)
 
     published = await asyncio.wait_for(cache_module.initialize_mcp_tools(), 5)
@@ -1831,7 +1831,7 @@ async def test_unpublished_deployment_cache_never_retires_personal_sessions(reco
     )
 
     _write_config(cfg, {"A": _stdio("cmd-A1")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
 
     # 没有部署缓存、没有应用基线和发现:部
     # 署配置变化根本不是触摸共享池的理由。
@@ -1973,7 +1973,7 @@ async def test_first_claim_tombstones_a_deployment_binding_the_config_dropped(re
 
     # 第一次修订程序是宣布B而不是A。
     _write_config(cfg, {"B": _stdio("cmd-B1")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
     _install_discovery(monkeypatch)
 
     assert cache_module._applied_mcp_revision is None
@@ -2012,7 +2012,7 @@ async def test_shared_reset_retires_a_durable_only_deployment_session(reconciler
     assert cache_module._applied_mcp_revision is None
 
     _write_config(cfg, {"A": _stdio("cmd-A1")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
     marker_path = _write_remote_marker(cfg, "reset-before-first-claim")
     _install_discovery(monkeypatch)
 
@@ -2049,7 +2049,7 @@ async def test_shared_reset_with_only_personal_state_is_adopted_without_a_reset(
     )
 
     _write_config(cfg, {"A": _stdio("cmd-A1")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
     marker_path = _write_remote_marker(cfg, "reset-with-personal-only-state")
     _install_discovery(monkeypatch)
 
@@ -2108,7 +2108,7 @@ async def test_first_claim_atomically_tombstones_a_concurrently_retained_server(
 
     monkeypatch.setattr(pool, "reconcile_bindings", _reconcile_with_racing_retainer)
     _write_config(cfg, {"B": _stdio("cmd-B1")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
     _install_discovery(monkeypatch)
 
     published = await asyncio.wait_for(cache_module.initialize_mcp_tools(), 5)
@@ -2184,7 +2184,7 @@ async def test_rejected_revision_installs_no_epoch_and_no_tombstone(reconciler, 
     )
     for revised in revisions:
         _write_config(cfg, revised)
-        monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+        monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
         _install_discovery(monkeypatch)
 
         with pytest.raises(McpTaskConfigurationError):
@@ -2272,7 +2272,7 @@ async def test_rejected_revision_still_tears_down_the_pool_a_shared_reset_retire
     # 共享重置让池子退役，修改后被被被
     # 冻结的任务快照所拒绝，立即被加载。
     _write_config(cfg, {"A": _task_server("cmd-A2")})
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
     marker_path = _write_remote_marker(cfg, "reset-then-rejected-revision")
     _install_discovery(monkeypatch)
 
@@ -2321,7 +2321,7 @@ async def test_reader_waiting_for_discovery_still_cleans_a_retired_pool(reconcil
     _record_sessions(monkeypatch, log)
     servers = {"A": _stdio("cmd-A1")}
     _write_config(cfg, servers)
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
 
     # 发现前建立持续会议
     connection = build_servers_config(ExtensionsConfig.model_validate({"mcpServers": servers}))["A"]
@@ -2520,7 +2520,7 @@ def _lifecycle_raw(servers: dict, tokens: dict) -> dict:
 async def _initialize_with_ledger(monkeypatch, cfg, servers: dict, log: dict, tokens: dict):
     """Initialize against a config that already carries an explicit lifecycle ledger."""
     cfg.write_text(json.dumps(_lifecycle_raw(servers, tokens)), encoding="utf-8")
-    monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
+    monkeypatch.setenv("SINOPHARM_EXTENSIONS_CONFIG_PATH", str(cfg))
     _record_sessions(monkeypatch, log)
     _install_discovery(monkeypatch, hooks={})
     return await cache_module.initialize_mcp_tools()

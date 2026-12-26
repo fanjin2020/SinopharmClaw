@@ -125,10 +125,7 @@ export function GlossaryReference({
   );
   const from = fields.find(([key]) => key === column);
   const path =
-    "enterprise-glossary/sources/" +
-    encodeURIComponent(appId) +
-    "/" +
-    encodeURIComponent(sourceId);
+    `enterprise-glossary/sources/${encodeURIComponent(appId)}/${encodeURIComponent(sourceId)}` as const;
   function apply(term: EnterpriseTerm, reference: GlossaryRef, copy: boolean) {
     // 等待版本确认期间，草稿或字段可能已经切换。
     if (
@@ -169,10 +166,7 @@ export function GlossaryReference({
   async function applyReference(reference: GlossaryRef) {
     try {
       const term = await directoryApi<EnterpriseTerm>(
-        "enterprise-glossary/" +
-          reference.term_id +
-          "/versions/" +
-          reference.version,
+        `enterprise-glossary/${reference.term_id}/versions/${reference.version}`,
       );
       apply(term, reference, false);
     } catch (error) {
@@ -191,7 +185,7 @@ export function GlossaryReference({
       };
       if (action === "suggest") {
         const result = await directoryApi<ColdStart>(
-          path + "/suggest",
+          `${path}/suggest`,
           "POST",
           body,
         );
@@ -202,7 +196,7 @@ export function GlossaryReference({
           setCold({ draft, column, value: result });
       } else {
         const result = await directoryApi<Alignment>(
-          path + "/alignment",
+          `${path}/alignment`,
           "POST",
           body,
         );
@@ -233,7 +227,7 @@ export function GlossaryReference({
     setExplanation(undefined);
     try {
       const result = await directoryApi<{ explanation: string }>(
-        path + "/explain",
+        `${path}/explain`,
         "POST",
         {
           revision: draft.revision,
@@ -245,7 +239,11 @@ export function GlossaryReference({
         },
       );
       if (current.current?.draft === draft && current.current.column === column)
-        setExplanation({ draft, column, value: result.explanation || "模型未返回释义，保留人工审核。" });
+        setExplanation({
+          draft,
+          column,
+          value: result.explanation || "模型未返回释义，保留人工审核。",
+        });
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "模型释义暂不可用。",

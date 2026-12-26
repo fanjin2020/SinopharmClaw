@@ -339,10 +339,10 @@ async def test_public_state_rejects_invalid_reads_without_mutation(plugin, extra
 
 @pytest.mark.asyncio
 async def test_public_state_real_tool_node_publication_query_and_revision_update(plugin):
-    from sinopharm_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
     from langchain_core.messages import AIMessage
     from langgraph.graph import END, START, MessagesState, StateGraph
     from langgraph.prebuilt import ToolNode
+    from sinopharm_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
 
     from sinopharm.extensions.plugin_tools import build_plugin_tools
 
@@ -466,8 +466,8 @@ async def test_peer_handoff_delivers_result_and_cannot_impersonate_member(plugin
 
 @pytest.mark.asyncio
 async def test_native_mentions_route_once_and_reject_foreign_access(plugin):
-    from sinopharm_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
     from langchain_core.messages import HumanMessage
+    from sinopharm_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
 
     _, actions, service = plugin
     runs = Runs()
@@ -673,10 +673,10 @@ async def test_service_lock_prevents_two_workers_and_releases_on_shutdown(plugin
 
 @pytest.mark.asyncio
 async def test_real_tool_node_enforces_team_owner_and_current_thread(plugin):
-    from sinopharm_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
     from langchain_core.messages import AIMessage
     from langgraph.graph import END, START, MessagesState, StateGraph
     from langgraph.prebuilt import ToolNode
+    from sinopharm_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
 
     from sinopharm.extensions.plugin_tools import build_plugin_tools
 
@@ -700,11 +700,11 @@ async def test_real_tool_node_enforces_team_owner_and_current_thread(plugin):
 
 @pytest.mark.asyncio
 async def test_mention_middleware_runs_in_real_lead_pipeline(plugin, monkeypatch, tmp_path):
-    from sinopharm_extension_api import EXTENSION_TASK_STORE_KEY, ExtensionData
-    from sinopharm_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
     from langchain.agents import create_agent
     from langchain_core.language_models.fake_chat_models import FakeListChatModel
     from langchain_core.messages import HumanMessage
+    from sinopharm_extension_api import EXTENSION_TASK_STORE_KEY, ExtensionData
+    from sinopharm_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
 
     from sinopharm.agents.lead_agent.agent import build_middlewares
     from sinopharm.agents.thread_state import ThreadState
@@ -716,7 +716,7 @@ async def test_mention_middleware_runs_in_real_lead_pipeline(plugin, monkeypatch
     runs = Runs()
     team = await create(actions, runs)
     await runs.create_thread(assistant_id="lead_agent", thread_id="source", metadata={})
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     monkeypatch.setattr("sinopharm.config.paths._paths", Paths(str(tmp_path)))
     config = AppConfig(sandbox=SandboxConfig(use="sinopharm.sandbox.local:LocalSandboxProvider"))
     config.title.enabled = config.memory.enabled = config.summarization.enabled = False
@@ -775,8 +775,8 @@ async def test_host_dynamic_context_id_rewrite_preserves_result_attribution(plug
 
 @pytest.mark.asyncio
 async def test_shared_thread_access_does_not_grant_foreign_team_access(plugin):
-    from sinopharm_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
     from langchain_core.messages import HumanMessage
+    from sinopharm_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
 
     _, actions, service = plugin
     runs = Runs()
@@ -1005,11 +1005,11 @@ async def test_request_capacity_reserves_all_receipts_and_keeps_retries_idempote
 @pytest.mark.parametrize("source_kind", ["peer", "mention", "receipt"])
 @pytest.mark.parametrize("rounds", [1, 2])
 async def test_real_clarification_waits_and_continues_with_human_messages(plugin, monkeypatch, source_kind, rounds):
-    from sinopharm_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
     from langchain.agents import create_agent
     from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
     from langchain_core.messages import AIMessage, HumanMessage
     from langgraph.checkpoint.memory import InMemorySaver
+    from sinopharm_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
 
     from sinopharm.agents.middlewares.clarification_middleware import ClarificationMiddleware
     from sinopharm.tools.builtins.clarification_tool import ask_clarification_tool
@@ -2139,10 +2139,10 @@ async def test_history_result_search_pages_filter_jobs_and_exclude_delivery_rece
 
 @pytest.mark.asyncio
 async def test_history_tools_dispatch_through_real_tool_node_and_continue_a_peer_handoff(plugin):
-    from sinopharm_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
     from langchain_core.messages import AIMessage
     from langgraph.graph import END, START, MessagesState, StateGraph
     from langgraph.prebuilt import ToolNode
+    from sinopharm_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
 
     from sinopharm.extensions.plugin_tools import build_plugin_tools
 

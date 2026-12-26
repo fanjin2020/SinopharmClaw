@@ -37,7 +37,7 @@ Upload capture, filename claims and publication: [guide](../packages/harness/sin
 
 **Tests**: `tests/test_client.py` is offline, including `TestGatewayConformance`.
 `tests/test_client_live.py` requires root `config.yaml`, valid API credentials,
-and opt-in via `make test-live` or `DEER_FLOW_RUN_LIVE_TESTS=1`. It calls real
+and opt-in via `make test-live` or `SINOPHARM_RUN_LIVE_TESTS=1`. It calls real
 APIs (possible costs) and may create local sandboxes, artifacts, and files.
 Marked `live`, it is excluded from `make test` and skipped in default CI.
 

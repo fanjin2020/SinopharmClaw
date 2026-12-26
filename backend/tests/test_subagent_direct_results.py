@@ -6,11 +6,11 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
-from sinopharm_extension_api import AgentScope, MiddlewarePlacement, Placement, extension
 from langchain.agents.middleware import AgentMiddleware
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.tools import StructuredTool
+from sinopharm_extension_api import AgentScope, MiddlewarePlacement, Placement, extension
 
 from sinopharm.config.app_config import AppConfig
 from sinopharm.extensions.loader import ExtensionSpec, load_extensions
@@ -27,7 +27,7 @@ def executor_module(monkeypatch, tmp_path):
     module = importlib.util.module_from_spec(spec)
     monkeypatch.setitem(sys.modules, spec.name, module)
     spec.loader.exec_module(module)
-    monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
+    monkeypatch.setenv("SINOPHARM_HOME", str(tmp_path))
     yield module
     module._shutdown_isolated_subagent_loop()
 

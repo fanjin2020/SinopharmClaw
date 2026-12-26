@@ -30,11 +30,11 @@ every backend benefits from a single fix instead of per-provider patches.
 from collections.abc import Awaitable, Callable
 from typing import override
 
-from sinopharm_extension_api import ContentKind, provenance_kwargs
 from langchain.agents import AgentState
 from langchain.agents.middleware import AgentMiddleware
 from langchain.agents.middleware.types import ModelCallResult, ModelRequest, ModelResponse
 from langchain_core.messages import SystemMessage
+from sinopharm_extension_api import ContentKind, provenance_kwargs
 
 from sinopharm.agents.middlewares.dynamic_context_middleware import is_dynamic_context_reminder
 

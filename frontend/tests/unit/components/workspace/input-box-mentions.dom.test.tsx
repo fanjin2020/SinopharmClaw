@@ -163,6 +163,11 @@ const polish = rs.fn();
 rs.mock("@/core/input-polish/api", () => ({
   polishInputDraft: (...args: unknown[]) => polish(...args),
 }));
+rs.mock("@/core/suggestions/hooks", () => ({
+  useSuggestionsConfig: () => ({
+    data: { enabled: false, max_suggestions: 0 },
+  }),
+}));
 rs.mock("@/core/features/hooks", () => ({
   useConversationReferencesCapability: () => capability,
 }));

@@ -23,7 +23,7 @@ The primary integration point is `SinopharmClient`. It wraps the LangGraph runti
 from sinopharm.client import SinopharmClient
 
 # 客户端在构造上加载配置(读取 config.yaml )
-# or DEER_FLOW_CONFIG_PATH)
+# or SINOPHARM_CONFIG_PATH)
 client = SinopharmClient()
 ```
 
@@ -154,13 +154,13 @@ When embedded in another application, set the config path explicitly to avoid am
 
 ```python
 import os
-os.environ["DEER_FLOW_CONFIG_PATH"] = "/path/to/my-sinopharm-config.yaml"
+os.environ["SINOPHARM_CONFIG_PATH"] = "/path/to/my-sinopharm-config.yaml"
 
 from sinopharm.client import SinopharmClient
 client = SinopharmClient()
 ```
 
-Set `DEER_FLOW_CONFIG_PATH` before constructing the client and keep it set for subsequent calls, since configuration is resolved again when the client runs.
+Set `SINOPHARM_CONFIG_PATH` before constructing the client and keep it set for subsequent calls, since configuration is resolved again when the client runs.
 
 ## MCP server integration
 

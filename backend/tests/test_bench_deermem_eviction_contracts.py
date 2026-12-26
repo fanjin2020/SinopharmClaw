@@ -66,8 +66,8 @@ def test_cli_contract_validation_is_offline(capsys) -> None:
 def test_required_policy_version_is_checked_against_production() -> None:
     import pytest
 
-    from sinopharm.agents.memory.backends.deermem.deermem.core.eviction import EVICTION_POLICY_HYBRID_V1
     from scripts.benchmark.deermem_eviction.policy import require_production_policy
+    from sinopharm.agents.memory.backends.deermem.deermem.core.eviction import EVICTION_POLICY_HYBRID_V1
 
     config = load_evaluation_config(EVAL_ROOT / "configs" / "pr4789-reproduction-v1.yaml")
     assert config.required_policy_version == EVICTION_POLICY_HYBRID_V1

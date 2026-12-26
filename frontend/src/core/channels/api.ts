@@ -1,6 +1,5 @@
 import { throwGatewayApiError } from "@/core/api/errors";
-import { fetch } from "@/core/api/fetcher";
-import { getBackendBaseURL } from "@/core/config";
+import { gatewayFetchRelative } from "@/core/api/gateway-relative";
 
 import type {
   WechatQRLoginSession,
@@ -14,7 +13,7 @@ import type {
 } from "./types";
 
 function channelsUrl(path: string): string {
-  return `${getBackendBaseURL()}/api/channels${path}`;
+  return `/api/channels${path}`;
 }
 
 export async function listChannelProviders(options?: {
@@ -22,8 +21,8 @@ export async function listChannelProviders(options?: {
 }): Promise<ChannelProvidersResponse> {
   const signal = options?.signal;
   const response = signal
-    ? await fetch(channelsUrl("/providers"), { signal })
-    : await fetch(channelsUrl("/providers"));
+    ? await gatewayFetchRelative(channelsUrl("/providers"), { signal })
+    : await gatewayFetchRelative(channelsUrl("/providers"));
   if (!response.ok) {
     await throwGatewayApiError(
       response,
@@ -34,7 +33,7 @@ export async function listChannelProviders(options?: {
 }
 
 export async function listChannelConnections(): Promise<ChannelConnection[]> {
-  const response = await fetch(channelsUrl("/connections"));
+  const response = await gatewayFetchRelative(channelsUrl("/connections"));
   if (!response.ok) {
     await throwGatewayApiError(
       response,
@@ -49,7 +48,7 @@ export async function connectChannelProvider(
   provider: ChannelProviderId,
   options?: { groupName?: string },
 ): Promise<ChannelConnectResponse> {
-  const response = await fetch(
+  const response = await gatewayFetchRelative(
     channelsUrl(`/${encodeURIComponent(provider)}/connect`),
     options?.groupName
       ? {
@@ -72,7 +71,7 @@ export async function configureChannelProvider(
   provider: ChannelProviderId,
   values: ChannelRuntimeConfigValues,
 ): Promise<ChannelProvider> {
-  const response = await fetch(
+  const response = await gatewayFetchRelative(
     channelsUrl(`/${encodeURIComponent(provider)}/runtime-config`),
     {
       method: "POST",
@@ -92,7 +91,7 @@ export async function configureChannelProvider(
 export async function disconnectChannelConnection(
   connectionId: string,
 ): Promise<void> {
-  const response = await fetch(
+  const response = await gatewayFetchRelative(
     channelsUrl(`/connections/${encodeURIComponent(connectionId)}`),
     { method: "DELETE" },
   );
@@ -107,7 +106,7 @@ export async function disconnectChannelConnection(
 export async function disconnectChannelProvider(
   provider: ChannelProviderId,
 ): Promise<ChannelProvider> {
-  const response = await fetch(
+  const response = await gatewayFetchRelative(
     channelsUrl(`/${encodeURIComponent(provider)}/runtime-config`),
     { method: "DELETE" },
   );
@@ -121,7 +120,7 @@ export async function disconnectChannelProvider(
 }
 
 export async function startWechatQRLogin(): Promise<WechatQRLoginSession> {
-  const response = await fetch(channelsUrl("/wechat/qr-login"), {
+  const response = await gatewayFetchRelative(channelsUrl("/wechat/qr-login"), {
     method: "POST",
   });
   if (!response.ok)
@@ -134,7 +133,7 @@ export async function pollWechatQRLogin(
   signal?: AbortSignal,
   verifyCode?: string,
 ): Promise<WechatQRLoginSession> {
-  const response = await fetch(
+  const response = await gatewayFetchRelative(
     channelsUrl(`/wechat/qr-login/${encodeURIComponent(id)}/poll`),
     {
       method: "POST",
@@ -153,7 +152,7 @@ export async function pollWechatQRLogin(
 }
 
 export async function cancelWechatQRLogin(id: string): Promise<void> {
-  const response = await fetch(
+  const response = await gatewayFetchRelative(
     channelsUrl(`/wechat/qr-login/${encodeURIComponent(id)}`),
     { method: "DELETE" },
   );

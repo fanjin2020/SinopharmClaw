@@ -64,7 +64,7 @@ def _is_invalid_grant(response: Any) -> bool:
 def _reauthorization_message(server_name: str, *, stored_chain_unreadable: bool) -> str:
     message = f"The OAuth provider rejected the refresh token for MCP server '{server_name}' (invalid_grant). Re-authorize this connection by configuring a new refresh token for it."
     if stored_chain_unreadable:
-        message += " This Gateway instance could not decrypt the token chain another instance stored, so every instance needs the same DEER_FLOW_CREDENTIALS_KEY; ask the operator to set it."
+        message += " This Gateway instance could not decrypt the token chain another instance stored, so every instance needs the same SINOPHARM_CREDENTIALS_KEY; ask the operator to set it."
     return message
 
 
