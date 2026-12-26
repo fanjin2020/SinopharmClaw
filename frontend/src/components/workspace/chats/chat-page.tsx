@@ -117,6 +117,8 @@ export default function ChatPage() {
     isNewThread,
     isNewThread,
   );
+  // 首次插入项目文件时，新会话已由服务端创建。读取空历史期间允许继续键入。
+  const [fileHandoff, setFileHandoff] = useScopedState(threadId, false);
   const queryClient = useQueryClient();
   const [settings, setSettings] = useThreadSettings(threadId);
   const modelControl = useModelControl(
@@ -240,6 +242,8 @@ export default function ChatPage() {
   const hasThreadMessages = thread.messages.length > 0;
   // A schedule_task 结果同时刷新了头键和牌。
   useScheduleToolResultRefresh(isMock ? null : threadId, thread.messages);
+
+  if (fileHandoff && !isNewThread && !isHistoryLoading) setFileHandoff(false);
 
   useEffect(() => {
     if (
@@ -799,7 +803,7 @@ export default function ChatPage() {
                         env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY === "true" ||
                         isUploading ||
                         modelControl.busy ||
-                        (!isNewThread && isHistoryLoading)
+                        (!isNewThread && isHistoryLoading && !fileHandoff)
                       }
                       onContextChange={(context, options) => {
                         if (options?.automatic)
@@ -810,6 +814,7 @@ export default function ChatPage() {
                       onPrepareThread={ensureProjectThread}
                       onReferenceFileAttached={() => {
                         if (!isNewThread) return;
+                        setFileHandoff(true);
                         history.replaceState(
                           null,
                           "",

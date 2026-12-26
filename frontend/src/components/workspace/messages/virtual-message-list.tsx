@@ -34,6 +34,7 @@ type ScrollToGroupOptions = {
 
 type VirtualMessageListProps = {
   groups: readonly MessageGroup[];
+  instantInitial?: boolean;
   isLoading: boolean;
   renderGroup: (group: MessageGroup, index: number) => ReactNode;
   /**
@@ -56,16 +57,77 @@ function groupKey(group: MessageGroup | undefined, index: number): Key {
   );
 }
 
+// 与底部跟随组件保留的一个像素余量一致，防止连续两次微调。
+function bottomOffset(viewport: HTMLElement) {
+  return Math.max(0, viewport.scrollHeight - viewport.clientHeight - 1);
+}
+
+// 初次渲染时，滚动容器挂载和动态行高测量可能分属不同帧。只在开头校准，
+// 连续三帧高度稳定后结束，用户开始操作或跳转目录时立即让出定位权。
+function settleInitialWindow(
+  getViewport: () => HTMLElement | null,
+  controller: AbortController,
+) {
+  const cancel = () => controller.abort();
+  const { signal } = controller;
+  let viewport: HTMLElement | null = null;
+  let remaining = 12;
+  let stableFrames = 0;
+  let previousHeight = 0;
+  const align = () => {
+    if (signal.aborted) return;
+    const current = getViewport();
+    if (current && current !== viewport) {
+      viewport = current;
+      for (const event of ["wheel", "pointerdown", "keydown", "touchstart"]) {
+        viewport.addEventListener(event, cancel, { passive: true, signal });
+      }
+    }
+    if (viewport && viewport.clientHeight > 0) {
+      const height = viewport.scrollHeight;
+      const end = bottomOffset(viewport);
+      if (Math.abs(end - viewport.scrollTop) > 1) {
+        viewport.scrollTop = end;
+        stableFrames = 0;
+      } else if (height === previousHeight) {
+        stableFrames++;
+      } else {
+        stableFrames = 0;
+      }
+      previousHeight = height;
+    }
+    if (--remaining && stableFrames < 3) requestAnimationFrame(align);
+    else cancel();
+  };
+  align();
+}
+
 export const VirtualMessageList = forwardRef<
   VirtualMessageListHandle,
   VirtualMessageListProps
 >(function VirtualMessageList(
-  { groups, isLoading, renderGroup, renderAfterGroup, onActiveGroupChange },
+  {
+    groups,
+    instantInitial,
+    isLoading,
+    renderGroup,
+    renderAfterGroup,
+    onActiveGroupChange,
+  },
   ref,
 ) {
   const { isAtBottom, scrollRef, scrollToBottom, stopScroll } =
     useStickToBottomContext();
   const listRef = useRef<HTMLDivElement | null>(null);
+  // 子列表首次布局可能早于父容器绑定滚动引用。直接从已挂载的列表查找同一个容器，
+  // 避免首屏没有订阅尺寸和滚动事件，直到下一次重新渲染才出现历史消息。
+  const getViewport = useCallback(
+    () =>
+      scrollRef.current ??
+      listRef.current?.closest<HTMLElement>(".sc-message-viewport") ??
+      null,
+    [scrollRef],
+  );
   const activeIndex = isLoading ? groups.length - 1 : -1;
   const getItemKey = useCallback(
     (index: number) => groupKey(groups[index], index),
@@ -86,7 +148,7 @@ export const VirtualMessageList = forwardRef<
     count: groups.length,
     estimateSize: () => ESTIMATED_ROW_HEIGHT,
     getItemKey,
-    getScrollElement: () => scrollRef.current,
+    getScrollElement: getViewport,
     overscan: 8,
     rangeExtractor,
   });
@@ -94,7 +156,7 @@ export const VirtualMessageList = forwardRef<
   const shouldVirtualize = groups.length >= VIRTUALIZATION_THRESHOLD;
   const firstVirtualIndex = virtualItems[0]?.index ?? -1;
   const lastVirtualIndex = virtualItems.at(-1)?.index ?? -1;
-  const positionedInitialVirtualWindowRef = useRef(false);
+  const initialWindow = useRef<AbortController | null>(null);
   const previousCountRef = useRef(groups.length);
   const previousFirstKeyRef = useRef<Key | undefined>(undefined);
   const previousActiveGroupRef = useRef(-1);
@@ -138,6 +200,7 @@ export const VirtualMessageList = forwardRef<
         if (groupIndex < 0 || groupIndex >= groups.length) {
           return;
         }
+        initialWindow.current?.abort();
         stopScroll();
         const behavior = options?.behavior ?? "auto";
         const align = options?.align ?? "start";
@@ -229,40 +292,48 @@ export const VirtualMessageList = forwardRef<
   ]);
 
   useLayoutEffect(() => {
-    let settleFrame: number | undefined;
+    return () => {
+      initialWindow.current?.abort();
+      initialWindow.current = null;
+    };
+  }, [shouldVirtualize]);
+
+  useLayoutEffect(() => {
     if (
-      shouldVirtualize &&
-      isAtBottom &&
-      !positionedInitialVirtualWindowRef.current
+      !initialWindow.current &&
+      groups.length &&
+      (shouldVirtualize || instantInitial)
     ) {
-      positionedInitialVirtualWindowRef.current = true;
-      const scrollToLatest = () => {
-        virtualizer.scrollToIndex(groups.length - 1, { align: "end" });
-      };
-      scrollToLatest();
-      // 动态行测量在第一次布局后会改变总数。
-      // 一次重锚者有测量大小，所以长时间恢
-      // 复的对话不能在估计的中点左右着陆。
-      settleFrame = requestAnimationFrame(scrollToLatest);
-    } else if (!shouldVirtualize) {
-      positionedInitialVirtualWindowRef.current = false;
+      initialWindow.current = new AbortController();
+      if (isAtBottom) {
+        if (shouldVirtualize)
+          settleInitialWindow(getViewport, initialWindow.current);
+        else {
+          // 再次打开缓存会话时，父面板在子列表之后确定宽度。等本次布局提交完毕，
+          // 在绘制前按最终行高定位，避免使用窄面板的旧高度产生二次跳动。
+          const controller = initialWindow.current;
+          queueMicrotask(() => {
+            if (controller.signal.aborted) return;
+            const viewport = getViewport();
+            if (viewport) viewport.scrollTop = bottomOffset(viewport);
+          });
+        }
+      }
     }
-    if (groups.length > previousCountRef.current && isAtBottom) {
+    if (isAtBottom && groups.length > previousCountRef.current) {
       void scrollToBottom({
         animation: "instant",
         preserveScrollPosition: true,
       });
     }
     previousCountRef.current = groups.length;
-    return () => {
-      if (settleFrame !== undefined) cancelAnimationFrame(settleFrame);
-    };
   }, [
+    getViewport,
     groups.length,
+    instantInitial,
     isAtBottom,
     scrollToBottom,
     shouldVirtualize,
-    virtualizer,
   ]);
 
   useLayoutEffect(() => {

@@ -1698,7 +1698,6 @@ class _RunAdmission:
 
     def __post_init__(self) -> None:
         """先校验请求能力、元数据和模型白名单，禁止非法请求进入创建流程。"""
-        require_cancel_permission_if(self.request, self.body.multitask_strategy != "reject")
         if self.scheduled_task_runtime is not None and getattr(self.request.state, "auth_source", None) != AUTH_SOURCE_INTERNAL:
             raise HTTPException(status_code=403, detail="Scheduled runtime authority requires an internal launcher")
 
@@ -2229,6 +2228,8 @@ async def start_run(
         Trusted Python entry-point provenance, never copied from request data.
         Internal launches without an explicit origin remain unknown.
     """
+    # 所有创建路径都先检查取消权限，再构造准入状态，避免低权限调用中断其他运行。
+    require_cancel_permission_if(request, body.multitask_strategy != "reject")
     return await _RunAdmission(
         body=body, thread_id=thread_id, request=request, idempotency_key=idempotency_key, require_existing_thread=require_existing_thread, evidence_origin=evidence_origin, scheduled_task_runtime=scheduled_task_runtime
     ).execute()

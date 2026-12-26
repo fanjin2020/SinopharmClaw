@@ -89,7 +89,6 @@ function createThreadViewport(
         getItemKey: (index) => items[index]?.thread_id ?? index,
         getScrollElement: parent,
         scrollMargin,
-        enabled: items.length >= VIRTUALIZATION_THRESHOLD,
       });
       view._willUpdate();
       publish(view);
@@ -166,12 +165,10 @@ export function VirtualThreadList<T extends ThreadListRow>({
     );
   }
 
+  // 首次跨过虚拟化阈值时，布局测量尚未完成。预留新增行高度，避免浏览器重置滚动位置。
+  const height = snapshot.height || items.length * estimateSize;
   return (
-    <div
-      ref={rootRef}
-      className="relative w-full"
-      style={{ height: `${snapshot.height}px` }}
-    >
+    <div ref={rootRef} className="relative w-full" style={{ height }}>
       {snapshot.rows.map((virtualRow) => {
         const thread = items[virtualRow.index];
         if (!thread) return null;

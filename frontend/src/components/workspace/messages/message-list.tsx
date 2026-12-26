@@ -1276,7 +1276,10 @@ export function MessageList({
         initial={initialScroll}
         resize={resizeScroll}
       >
-        <ConversationContent className="mx-auto w-full max-w-(--container-width-md) gap-8 pt-8">
+        <ConversationContent
+          scrollClassName="sc-message-viewport overflow-auto"
+          className="mx-auto w-full max-w-(--container-width-md) gap-8 pt-8"
+        >
           <LoadMoreHistoryIndicator
             isLoading={isHistoryLoading}
             hasMore={hasMoreHistory}
@@ -1284,6 +1287,7 @@ export function MessageList({
           />
           <VirtualMessageList
             ref={virtualMessageListRef}
+            instantInitial={initialScroll === "instant"}
             groups={groupedMessages}
             isLoading={thread.isLoading}
             onActiveGroupChange={

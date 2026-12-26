@@ -715,7 +715,6 @@ export function InputBox({
     composerLifetimeRef.current += 1;
     promptHistoryIndexRef.current = null;
     promptHistoryDraftRef.current = "";
-    setTextInput("");
     conversationReferenceCache.current.clear();
     mentionInFlight.current = false;
     mentionEpoch.current += 1;
@@ -728,7 +727,7 @@ export function InputBox({
       mentionEpoch.current += 1;
       flushLatestDraft(draftKey);
     };
-  }, [draftKey, flushLatestDraft, invalidateDraftSaveTimer, setTextInput]);
+  }, [draftKey, flushLatestDraft, invalidateDraftSaveTimer]);
 
   useLayoutEffect(() => {
     const handlePageHide = () => flushLatestDraft();
@@ -803,9 +802,9 @@ export function InputBox({
   }
   const hydratedDraftKey = applied === restoration ? applied?.key : null;
   useLayoutEffect(() => {
-    if (restoration?.key === draftKey && restoration !== applied)
-      setTextInput(restoration.text);
-  }, [restoration, applied, draftKey, setTextInput]);
+    // 新建会话绑定首个附件时，输入框可能已包含移交后的正文。切换草稿只写入一次最终值。
+    setTextInput(restoration?.key === draftKey ? restoration.text : "");
+  }, [restoration, draftKey, setTextInput]);
 
   useEffect(() => {
     if (hydratedDraftKey !== draftKey) {
