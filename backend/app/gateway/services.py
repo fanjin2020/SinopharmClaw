@@ -17,7 +17,7 @@ import threading
 import uuid
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from types import SimpleNamespace
 from typing import Any
 
@@ -1527,6 +1527,94 @@ def _admit_scheduler_metadata(value: object, *, trusted: bool) -> dict[str, Any]
     return result
 
 
+async def _await_thread_metadata(record: RunRecord, run_ctx, *, owner_user_id, require_existing_thread: bool, thread_id: str, run_mgr) -> dict[str, Any] | None:
+    """等待元数据或取消，始终取走已完成任务的异常。超时与取消不能留下后台等待者。"""
+    metadata_task = asyncio.create_task(
+        _ensure_thread_metadata(
+            run_ctx,
+            record,
+            owner_user_id=owner_user_id,
+            require_existing_thread=require_existing_thread,
+        )
+    )
+    abort_task = asyncio.create_task(record.abort_event.wait())
+    metadata_failure: Exception | None = None
+    metadata_record: dict[str, Any] | None = None
+    try:
+        done, _ = await asyncio.wait(
+            (metadata_task, abort_task),
+            timeout=_THREAD_METADATA_SETUP_TIMEOUT_SECONDS,
+            return_when=asyncio.FIRST_COMPLETED,
+        )
+
+        if metadata_task not in done and abort_task not in done:
+            logger.warning(
+                "Timed out ensuring thread_meta for %s after %.1fs",
+                sanitize_log_param(thread_id),
+                _THREAD_METADATA_SETUP_TIMEOUT_SECONDS,
+            )
+            if require_existing_thread:
+                metadata_failure = TimeoutError("Timed out verifying existing thread metadata")
+    finally:
+        if metadata_task.done():
+            try:
+                metadata_record = metadata_task.result()
+            except asyncio.CancelledError:
+                pass
+            except Exception as exc:
+                metadata_failure = exc
+                logger.warning(
+                    "Failed to ensure thread_meta for %s%s",
+                    sanitize_log_param(thread_id),
+                    "" if require_existing_thread else " (non-fatal)",
+                    exc_info=True,
+                )
+        else:
+            metadata_task.cancel()
+            metadata_task.add_done_callback(
+                lambda task: _log_thread_metadata_task_result(
+                    task,
+                    thread_id=thread_id,
+                )
+            )
+        if not abort_task.done():
+            abort_task.cancel()
+            abort_task.add_done_callback(_consume_task_result)
+    if metadata_failure is not None and require_existing_thread:
+        await run_mgr.fail_start_if_pending(
+            record.run_id,
+            error=str(metadata_failure),
+        )
+    return metadata_record
+
+
+def _thread_incarnation_options(record: RunRecord, thread_id: str, metadata_record: dict[str, Any] | None) -> dict[str, str | None]:
+    """仅传递校验通过的会话实例标识，缺失或格式异常时保持 MCP 默认拒绝。"""
+    incarnation_kwargs: dict[str, str | None] = {}
+    if metadata_record is None:
+        if not record.abort_event.is_set():
+            logger.warning(
+                "Thread metadata for %s is unavailable; MCP access will fail closed",
+                sanitize_log_param(thread_id),
+            )
+    else:
+        if "incarnation" not in metadata_record:
+            logger.warning(
+                "Thread metadata for %s has no incarnation; MCP access will fail closed",
+                sanitize_log_param(thread_id),
+            )
+        else:
+            incarnation = metadata_record["incarnation"]
+            if is_valid_thread_incarnation(incarnation):
+                incarnation_kwargs["thread_incarnation"] = incarnation
+            else:
+                logger.warning(
+                    "Thread metadata for %s has an invalid incarnation; MCP access will fail closed",
+                    sanitize_log_param(thread_id),
+                )
+    return incarnation_kwargs
+
+
 async def _start_after_metadata(
     record: RunRecord,
     *,
@@ -1550,101 +1638,8 @@ async def _start_after_metadata(
     admitted_knowledge_scope,
 ) -> None:
     """等待线程元数据或取消信号。启动前再次检查线程归属，失败路径交由运行器统一收尾。"""
-    metadata_task = asyncio.create_task(
-        _ensure_thread_metadata(
-            run_ctx,
-            record,
-            owner_user_id=owner_user_id,
-            require_existing_thread=require_existing_thread,
-        )
-    )
-    abort_task = asyncio.create_task(record.abort_event.wait())
-    metadata_failure_logged = False
-    metadata_failure: Exception | None = None
-    metadata_record: dict[str, Any] | None = None
-    try:
-        done, _ = await asyncio.wait(
-            (metadata_task, abort_task),
-            timeout=_THREAD_METADATA_SETUP_TIMEOUT_SECONDS,
-            return_when=asyncio.FIRST_COMPLETED,
-        )
-        if metadata_task in done:
-            try:
-                metadata_record = metadata_task.result()
-            except asyncio.CancelledError:
-                pass
-            except Exception as exc:
-                metadata_failure_logged = True
-                metadata_failure = exc
-                logger.warning(
-                    "Failed to ensure thread_meta for %s%s",
-                    sanitize_log_param(thread_id),
-                    "" if require_existing_thread else " (non-fatal)",
-                    exc_info=True,
-                )
-        elif abort_task not in done:
-            logger.warning(
-                "Timed out ensuring thread_meta for %s after %.1fs",
-                sanitize_log_param(thread_id),
-                _THREAD_METADATA_SETUP_TIMEOUT_SECONDS,
-            )
-            if require_existing_thread:
-                metadata_failure = TimeoutError("Timed out verifying existing thread metadata")
-    finally:
-        if metadata_task.done():
-            if metadata_record is None and not metadata_failure_logged:
-                try:
-                    metadata_record = metadata_task.result()
-                except asyncio.CancelledError:
-                    pass
-                except Exception as exc:
-                    metadata_failure_logged = True
-                    metadata_failure = exc
-                    logger.warning(
-                        "Failed to ensure thread_meta for %s%s",
-                        sanitize_log_param(thread_id),
-                        "" if require_existing_thread else " (non-fatal)",
-                        exc_info=True,
-                    )
-        else:
-            metadata_task.cancel()
-            metadata_task.add_done_callback(
-                lambda task: _log_thread_metadata_task_result(
-                    task,
-                    thread_id=thread_id,
-                )
-            )
-        if not abort_task.done():
-            abort_task.cancel()
-            abort_task.add_done_callback(_consume_task_result)
-    if metadata_failure is not None and require_existing_thread:
-        await run_mgr.fail_start_if_pending(
-            record.run_id,
-            error=str(metadata_failure),
-        )
-    # 即使元数据检查失败，仍交给运行器处理已取消的启动请求并发出结束信号。
-    incarnation_kwargs: dict[str, str | None] = {}
-    if metadata_record is None:
-        if not record.abort_event.is_set():
-            logger.warning(
-                "Thread metadata for %s is unavailable; MCP access will fail closed",
-                sanitize_log_param(thread_id),
-            )
-    else:
-        if "incarnation" not in metadata_record:
-            logger.warning(
-                "Thread metadata for %s has no incarnation; MCP access will fail closed",
-                sanitize_log_param(thread_id),
-            )
-        else:
-            incarnation = metadata_record["incarnation"]
-            if is_valid_thread_incarnation(incarnation):
-                incarnation_kwargs["thread_incarnation"] = incarnation
-            else:
-                logger.warning(
-                    "Thread metadata for %s has an invalid incarnation; MCP access will fail closed",
-                    sanitize_log_param(thread_id),
-                )
+    metadata_record = await _await_thread_metadata(record, run_ctx, owner_user_id=owner_user_id, require_existing_thread=require_existing_thread, thread_id=thread_id, run_mgr=run_mgr)
+    incarnation_kwargs = _thread_incarnation_options(record, thread_id, metadata_record)
     from app.gateway.scheduled_task_access import prepare_scheduler_capability
 
     human_text = ""
@@ -1689,6 +1684,524 @@ async def _start_after_metadata(
     )
 
 
+@dataclass(kw_only=True, repr=False, eq=False)
+class _RunAdmission:
+    """单次请求的准入状态。身份、授权和幂等条件仅在本次准入过程中传递。"""
+
+    body: RunCreateRequest
+    thread_id: str
+    request: Request
+    idempotency_key: str | None
+    require_existing_thread: bool
+    evidence_origin: str | None
+    scheduled_task_runtime: Mapping[str, Any] | None
+
+    def __post_init__(self) -> None:
+        """先校验请求能力、元数据和模型白名单，禁止非法请求进入创建流程。"""
+        require_cancel_permission_if(self.request, self.body.multitask_strategy != "reject")
+        if self.scheduled_task_runtime is not None and getattr(self.request.state, "auth_source", None) != AUTH_SOURCE_INTERNAL:
+            raise HTTPException(status_code=403, detail="Scheduled runtime authority requires an internal launcher")
+
+        try:
+            validate_thread_id(self.thread_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        body_config = getattr(self.body, "config", None)
+        config_metadata = body_config.get("metadata") if isinstance(body_config, dict) else None
+        try:
+            validate_run_metadata_secrets(getattr(self.body, "metadata", None))
+            validate_run_metadata_secrets(config_metadata)
+        except LegacyRunMetadataSecretError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        self.request_identity = _run_idempotency_request(self.body)
+        self.idempotency_request = self.request_identity if self.idempotency_key and self.request_identity["kind"] == "resume" else None
+
+        self.stream_modes = normalize_stream_modes(self.body.stream_mode)
+        self.bridge = get_stream_bridge(self.request)
+        self.run_mgr = get_run_manager(self.request)
+        self.run_ctx = get_run_context(self.request)
+        self.admission_run_id: str | None = None
+        self.producer_lease_started = False
+        self.producer_lease_handed_off = False
+
+        self.disconnect = DisconnectMode.cancel if self.body.on_disconnect == "cancel" else DisconnectMode.continue_
+
+        body_context = getattr(self.body, "context", None) or {}
+        self.model_name = body_context.get("model_name")
+        if self.model_name is not None and not isinstance(self.model_name, str):
+            self.model_name = str(self.model_name)
+
+        if self.model_name:
+            app_config = get_app_config()
+            resolved = app_config.get_model_config(self.model_name)
+            if resolved is None:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Model {self.model_name!r} is not in the configured model allowlist",
+                )
+
+        self.owner_user_id = get_trusted_internal_owner_user_id(self.request)
+        self.user = getattr(self.request.state, "user", None)
+
+    async def thread_access_allowed(self) -> bool:
+        """同时校验线程可见性与可信的内部代办身份。"""
+        if self.user is None:
+            if not self.require_existing_thread:
+                return True
+            return await self.run_ctx.thread_store.get(self.thread_id) is not None
+        allowed = await self.run_ctx.thread_store.check_access(
+            self.thread_id,
+            str(self.user.id),
+            require_existing=self.require_existing_thread,
+        )
+        if not allowed and self.owner_user_id and getattr(self.user, "system_role", None) == INTERNAL_SYSTEM_ROLE:
+            allowed = await self.run_ctx.thread_store.check_access(
+                self.thread_id,
+                self.owner_user_id,
+                require_existing=self.require_existing_thread,
+            )
+        return allowed
+
+    async def execute(self) -> RunRecord:
+        """访问检查先于运行创建，所有提前退出路径都归还用户上下文和未转交的流租约。"""
+        if not await self.thread_access_allowed():
+            raise HTTPException(status_code=404, detail=f"Thread {self.thread_id} not found")
+
+        owner_context_token = set_current_user(SimpleNamespace(id=self.owner_user_id)) if self.owner_user_id else None
+
+        try:
+            await self._prepare_input()
+            await self._recover_scope()
+            await self._admit_dispatch()
+            await self._bind_identity()
+            await self._bind_references()
+            await self._bind_project()
+            return await self._launch()
+        finally:
+            try:
+                await self._release_unused_lease()
+            finally:
+                if owner_context_token is not None:
+                    reset_current_user(owner_context_token)
+
+    async def _prepare_input(self) -> None:
+        """规范化请求与恢复命令，保留幂等比较所需的原始参数。"""
+        is_internal_caller = getattr(getattr(self.request, "state", None), "auth_source", None) == AUTH_SOURCE_INTERNAL
+        normalized_input = normalize_input(self.body.input, trusted_internal=is_internal_caller)
+        self.agent_factory = await run_assembly(resolve_agent_factory, self.body.assistant_id)
+        self.admitted_origin = self.evidence_origin or ("unknown" if is_internal_caller else "interactive")
+        if self.admitted_origin not in EVIDENCE_ORIGINS:
+            raise ValueError("Unsupported host evidence origin")
+        command = getattr(self.body, "command", None)
+        if command and command.get("resume") is not None:
+            self.graph_input = Command(resume=command["resume"])
+        else:
+            self.graph_input = normalized_input if self.body.input is not None else None
+        self.request_input = _canonical_run_record_input(self.body.input, self.graph_input) if self.idempotency_key else None
+        self.knowledge_default_request_hash = hashlib.sha256(json.dumps(self.request_input, sort_keys=True, ensure_ascii=False).encode()).hexdigest() if self.idempotency_key else None
+        if isinstance(self.graph_input, dict):
+            self.graph_input = _assign_missing_run_input_message_ids(self.graph_input, thread_id=self.thread_id, idempotency_key=self.idempotency_key)
+        origin = resolve_request_origin(self.request, self.body.metadata)
+        self.run_metadata = _admit_scheduler_metadata(self.body.metadata, trusted=self.scheduled_task_runtime is not None)
+        self.run_metadata.pop(SINOPHARM_ORIGIN_KEY, None)
+        if origin is not None:
+            self.run_metadata[SINOPHARM_ORIGIN_KEY] = origin
+        self.run_metadata[SINOPHARM_TRACE_METADATA_KEY] = ensure_trace_id()
+
+        try:
+            self.config = build_run_config(self.thread_id, self.body.config, self.run_metadata, assistant_id=self.body.assistant_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        if isinstance(self.config.get("metadata"), dict):
+            self.config["metadata"] = _admit_scheduler_metadata(self.config["metadata"], trusted=self.scheduled_task_runtime is not None)
+            self.config["metadata"].pop(SINOPHARM_ORIGIN_KEY, None)
+            if origin is not None:
+                self.config["metadata"][SINOPHARM_ORIGIN_KEY] = origin
+        await apply_checkpoint_to_run_config(self.config, body=self.body, thread_id=self.thread_id, request=self.request)
+
+        merge_run_context_overrides(self.config, getattr(self.body, "context", None), internal=is_internal_caller)
+        if not is_internal_caller:
+            strip_internal_context_keys(self.config)
+
+    async def _recover_scope(self) -> None:
+        """追问、重放和恢复请求按对应检查点恢复知识范围。"""
+        replay_kind = self.run_metadata.get("replay_kind")
+        self.target_message_id = self.run_metadata.get("regenerate_from_message_id")
+        self.scope_graph_input = self.graph_input if isinstance(self.graph_input, dict) else {"messages": []}
+        self.current_human_message = _current_human_message(self.graph_input)
+        self.current_message_has_scope = self.current_human_message is not None and KNOWLEDGE_SCOPE_KEY in self.current_human_message.additional_kwargs
+        replay_requires_scope_recovery = (
+            self.graph_input is None or isinstance(self.graph_input, Command) or (isinstance(self.target_message_id, str) and bool(self.target_message_id) and (replay_kind != "edit" or not self.current_message_has_scope))
+        )
+        self.is_human_input_response = self.current_human_message is not None and "human_input_response" in self.current_human_message.additional_kwargs
+        self.is_scope_recovery = replay_requires_scope_recovery or (self.is_human_input_response and not self.current_message_has_scope)
+        recovery_checkpoint: dict[str, Any] = {}
+        if self.graph_input is None:
+            configurable = self.config.get("configurable") or {}
+            recovery_checkpoint = {key: configurable[key] for key in ("checkpoint_id", "checkpoint_ns") if configurable.get(key)}
+        self.recovery_scope = (
+            await _recover_run_knowledge_scope(
+                self.request,
+                thread_id=self.thread_id,
+                target_message_id=(self.target_message_id if isinstance(self.target_message_id, str) else None),
+                **recovery_checkpoint,
+            )
+            if self.is_scope_recovery
+            else None
+        )
+        self.scope_runtime_config = dict(self.config.get("configurable") or {})
+        if isinstance(self.config.get("context"), dict):
+            self.scope_runtime_config.update(self.config["context"])
+        self.scope_assistant_id = self.scope_runtime_config.get("agent_name") or _DEFAULT_ASSISTANT_ID
+
+    async def _admit_dispatch(self) -> None:
+        """只接受授权目录内的调度选择和知识范围，保留调用方锁定的智能体。"""
+        self.preferences = await _load_browser_run_preferences(self.request, self.user)
+        self.dispatch_choice = None
+        self.skill_plan = None
+        if (
+            self.user is not None
+            and getattr(self.request.state, "auth_source", None) == AUTH_SOURCE_SESSION
+            and not self.scope_runtime_config.get("is_bootstrap")
+            and not self.is_scope_recovery
+            and not self.target_message_id
+            and not self.is_human_input_response
+            and not self.scheduled_task_runtime
+            and not getattr(self.body, "conversation_references", None)
+            and self.current_human_message is not None
+        ):
+            from app.gateway.dispatching.runtime import admit
+
+            locked = self.scope_assistant_id if self.scope_assistant_id != _DEFAULT_ASSISTANT_ID else ""
+            self.dispatch_choice = await admit(self.request, self.current_human_message, self.thread_id, locked, preferences=self.preferences)
+            if self.dispatch_choice and (self.dispatch_choice.skill or "").startswith("studio-"):
+                from app.gateway.skill_studio.execution import prepare as prepare_studio
+
+                if self.dispatch_choice.compose or self.dispatch_choice.state != "skill":
+                    raise HTTPException(409, "业务技能需要单独执行，请在工坊中确认目标。")
+                self.skill_plan = await prepare_studio(self.dispatch_choice, str(self.user.id), self.thread_id, self.current_human_message)
+            if self.dispatch_choice and self.dispatch_choice.compose and self.preferences is not None and self.body.assistant_id in (None, _DEFAULT_ASSISTANT_ID):
+                from app.gateway.dispatching.composition import prepare
+
+                try:
+                    async with asyncio.timeout(8):
+                        self.skill_plan = await prepare(self.dispatch_choice, str(self.user.id), self.thread_id, self.preferences)
+                    self.dispatch_choice.reference = self.skill_plan.bindings[0][0]
+                except (ValueError, PermissionError, HTTPException, TimeoutError, OSError):
+                    self.dispatch_choice.compose = False
+            if self.skill_plan is None and self.preferences is not None and self.dispatch_choice and self.dispatch_choice.state in {"ambiguous", "multi_task", "skill_ambiguous", "cancelled", "clarify"}:
+                from sinopharm.config.browser_run_preferences import DispatchPreferences
+
+                self.preferences = DispatchPreferences(**self.preferences.model_dump(), clarify=self.dispatch_choice.state)
+            if self.dispatch_choice and self.dispatch_choice.reference and not locked and self.body.assistant_id in (None, _DEFAULT_ASSISTANT_ID):
+                self.scope_assistant_id = self.dispatch_choice.reference
+                for container in ("configurable", "context"):
+                    self.config.setdefault(container, {})["agent_name"] = self.scope_assistant_id
+                self.scope_runtime_config["agent_name"] = self.scope_assistant_id
+        requested_assignment = assigned_agent_id(custom_agent_name(self.body.assistant_id))
+        if requested_assignment and requested_assignment != assigned_agent_id(self.scope_assistant_id):
+            raise HTTPException(status_code=422, detail="分配的智能体与会话配置不一致")
+        if self.scope_runtime_config.get("is_bootstrap") and assigned_agent_id(self.scope_assistant_id):
+            raise HTTPException(status_code=422, detail="已分配的智能体应通过正常会话启动")
+        self.agent_config = (
+            await _load_scope_agent_config(
+                assistant_id=self.scope_assistant_id,
+                user_id=self.owner_user_id or (str(self.user.id) if self.user is not None else None),
+            )
+            if not self.scope_runtime_config.get("is_bootstrap")
+            else None
+        )
+        self.accepts_knowledge_default = not self.is_scope_recovery and not self.current_message_has_scope and self.knowledge_default_request_hash is not None
+        self.admitted_knowledge_scope = admit_message_knowledge_scope(
+            self.scope_graph_input,
+            assistant_id=self.scope_assistant_id,
+            app_config=self.run_ctx.app_config or get_app_config(),
+            agent_config=self.agent_config,
+            recovery_scope=self.recovery_scope,
+            recovery=self.is_scope_recovery,
+            extensions=getattr(self.request.app.state, "extensions", None),
+        )
+        if self.admitted_knowledge_scope is not None:
+            await _validate_scope_thread_binding(
+                self.run_ctx,
+                thread_id=self.thread_id,
+                assistant_id=self.body.assistant_id,
+            )
+        self.run_record_input = _canonical_run_record_input(self.body.input, self.graph_input)
+
+    async def _bind_identity(self) -> None:
+        """在创建运行前核对操作者，注入受信的执行身份和数据访问能力。"""
+        self.internal_owner_user = await resolve_trusted_internal_owner_for_attribution(self.request, self.owner_user_id)
+        if self.internal_owner_user is None and self.owner_user_id == AUTH_DISABLED_USER_ID and is_auth_disabled():
+            self.internal_owner_user = get_auth_disabled_user()
+        if getattr(self.internal_owner_user, "disabled", False):
+            from app.gateway.auth.errors import AuthErrorCode, AuthErrorResponse
+
+            raise HTTPException(
+                status_code=401,
+                detail=AuthErrorResponse(code=AuthErrorCode.ACCOUNT_DISABLED, message="Account disabled").model_dump(),
+            )
+        inject_authenticated_user_context(
+            self.config,
+            self.request,
+            internal_owner_user=self.internal_owner_user,
+            request_context=getattr(self.body, "context", None),
+        )
+
+        if self.preferences is not None:
+            if self.preferences.run_max_steps is not None:
+                self.config["recursion_limit"] = min(self.preferences.run_max_steps, _resolve_max_recursion_limit())
+            self.run_ctx = replace(self.run_ctx, browser_preferences=self.preferences)
+
+        self.guarded_actor = None
+        data_actor = self.internal_owner_user or self.user
+        if data_actor is not None and str(data_actor.id) != AUTH_DISABLED_USER_ID:
+            from app.gateway.organization.result_scope import authorize_history
+
+            await authorize_history(self.thread_id, str(data_actor.id))
+            if self.skill_plan is not None or getattr(self.agent_config, "database_source_ids", None) and getattr(getattr(self.agent_config, "database_capabilities", None), "data_query", True):
+                self.guarded_actor = str(data_actor.id)
+                reader = _prepare_hr_database_reader(self.scope_assistant_id, self.guarded_actor, self.thread_id)
+                if self.skill_plan is not None:
+                    if not self.agent_config or self.skill_plan.bindings[0][0] != self.scope_assistant_id or getattr(self.agent_config, "_application_id", None) != self.skill_plan.bindings[0][1]:
+                        raise HTTPException(409, "组合计划的主应用已变化，请重新提问")
+                    reader.skill_plan = self.skill_plan
+                if self.dispatch_choice and self.dispatch_choice.agent:
+                    if self.dispatch_choice.app != getattr(self.agent_config, "_application_id", None):
+                        raise HTTPException(409, "智能体所属应用发生变化，请重新提问")
+                    reader.dispatch_selection = self.dispatch_choice
+                self.run_ctx = replace(self.run_ctx, hr_database_reader=reader)
+
+        if self.scheduled_task_runtime is not None:
+            self.run_ctx = replace(self.run_ctx, scheduled_task_runtime=dict(self.scheduled_task_runtime))
+
+    async def _bind_references(self) -> None:
+        """受引用会话需逐个授权，定时任务读取时再次校验执行人。"""
+        self.conversation_references = list(getattr(self.body, "conversation_references", None) or [])
+        if self.conversation_references:
+            from app.gateway.conversation_access import prepare_conversation_reader
+
+            prepared = prepare_conversation_reader(
+                self.conversation_references,
+                request=self.request,
+                user_id=self.owner_user_id or (str(self.user.id) if self.user is not None else None),
+                run_context=self.run_ctx,
+                run_manager=self.run_mgr,
+                app_config=get_app_config(),
+            )
+            reader, source_ids = prepared
+            self.run_ctx = replace(self.run_ctx, conversation_reader=reader)
+            if isinstance(self.graph_input, dict):
+                raw_messages = (self.body.input or {}).get("messages")
+                if raw_messages is not None and not isinstance(raw_messages, list):
+                    raise HTTPException(status_code=422, detail="input.messages must be a list")
+                reference_messages = self.graph_input.get("messages")
+                if reference_messages is None:
+                    reference_messages = []
+                self.graph_input = {
+                    **self.graph_input,
+                    "messages": [
+                        *reference_messages,
+                        HumanMessage(
+                            content="Read-only conversation references for this run: " + json.dumps(source_ids),
+                            additional_kwargs={"hide_from_ui": True},
+                        ),
+                    ],
+                }
+        elif self.scheduled_task_runtime is not None and isinstance(self.run_metadata.get("scheduled_previous_thread_id"), str):
+            from app.gateway.conversation_access import prepare_scheduled_conversation_reader
+
+            owner = self.internal_owner_user
+            if owner is not None and "runs:read" in await resolve_route_permissions(owner, is_internal=False):
+                prepared = prepare_scheduled_conversation_reader(
+                    [self.run_metadata["scheduled_previous_thread_id"]], owner_user_id=str(owner.id), run_context=self.run_ctx, run_manager=self.run_mgr, app_config=self.run_ctx.app_config or get_app_config()
+                )
+                if prepared is not None:
+                    reader, source_ids = prepared
+
+                    async def scheduled_reader(*args, **kwargs):
+                        current_owner = get_auth_disabled_user() if str(owner.id) == AUTH_DISABLED_USER_ID and is_auth_disabled() else await get_local_provider().get_user(str(owner.id))
+                        if current_owner is None or "runs:read" not in await resolve_route_permissions(current_owner, is_internal=False):
+                            return json.dumps({"status": "unavailable", "messages": [], "next_cursor": None, "has_more": False})
+                        return await reader(*args, **kwargs)
+
+                    self.run_ctx = replace(self.run_ctx, conversation_reader=scheduled_reader)
+                    if isinstance(self.graph_input, dict):
+                        self.graph_input = {
+                            **self.graph_input,
+                            "messages": [*(self.graph_input.get("messages") or []), HumanMessage(content="Read-only conversation references for this run: " + json.dumps(source_ids), additional_kwargs={"hide_from_ui": True})],
+                        }
+
+    async def _bind_project(self) -> None:
+        """将本次运行固定到已核对的项目上下文。"""
+        project_context = await resolve_project_context(
+            self.run_ctx.thread_store,
+            getattr(self.request.app.state, "project_repo", None),
+            self.thread_id,
+            getattr(self.request.app.state, "project_document_repo", None),
+        )
+        if project_context is not None:
+            self.config["context"][PROJECT_CONTEXT_KEY] = project_context
+
+    async def _launch(self) -> RunRecord:
+        """在同一个目标锁内完成二次授权、幂等判断和任务交接。"""
+        try:
+            async with goal_thread_lock(self.thread_id):
+                await self._reserve_run()
+                if self.record.idempotency_reused:
+                    self._verify_reuse()
+                else:
+                    await self._attach_worker()
+                return self.record
+        except ConflictError as exc:
+            raise BusyThreadConflict(str(exc)) from exc
+        except UnsupportedStrategyError as exc:
+            raise HTTPException(status_code=501, detail=str(exc)) from exc
+
+    async def _reserve_run(self) -> None:
+        """获取流生产者租约后尝试创建运行，冲突不会启动后台任务。"""
+        await ensure_checkpoint_history_seeded(
+            self.request,
+            thread_id=self.thread_id,
+            assistant_id=self.body.assistant_id,
+        )
+        if self.require_existing_thread and not await self.thread_access_allowed():
+            raise HTTPException(status_code=404, detail=f"Thread {self.thread_id} not found")
+        self.admission_run_id = str(uuid.uuid4())
+        start_producer_lease = _declared_bridge_method(
+            self.bridge,
+            "start_producer_lease",
+        )
+        if start_producer_lease is not None:
+            self.producer_lease_started = await start_producer_lease(self.admission_run_id)
+            if not self.producer_lease_started and getattr(self.bridge, "supports_cross_process", False) is True:
+                logger.warning(
+                    "Stream producer tracking unavailable for run %s; admitting it with untracked (conservative) stream recovery",
+                    sanitize_log_param(self.admission_run_id),
+                )
+        try:
+            self.record = await self.run_mgr.create_or_reject(
+                self.thread_id,
+                self.body.assistant_id,
+                on_disconnect=self.disconnect,
+                metadata=self.run_metadata,
+                kwargs={
+                    "input": self.run_record_input,
+                    **({"knowledge_default_request_hash": self.knowledge_default_request_hash} if self.accepts_knowledge_default else {}),
+                    "config": redact_config_secrets(self.body.config),
+                    **({"conversation_references": self.conversation_references} if self.conversation_references else {}),
+                },
+                idempotency_request=self.idempotency_request,
+                multitask_strategy=self.body.multitask_strategy,
+                model_name=self.model_name,
+                user_id=self.owner_user_id,
+                idempotency_key=self.idempotency_key,
+                evidence_origin=self.admitted_origin,
+                evidence_agent_id=(None if self.scope_runtime_config.get("is_bootstrap") else (_DEFAULT_ASSISTANT_ID if self.scope_assistant_id == _DEFAULT_ASSISTANT_ID else getattr(self.agent_config, "name", None))),
+                run_id=self.admission_run_id,
+                **({"execution_fence": self.request.state.extension_execution_fence} if getattr(self.request.state, "extension_execution_fence", None) is not None else {}),
+            )
+        except RunIdempotencyUnsupported as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except RunIdempotencyKeyMismatch as exc:
+            raise HTTPException(status_code=409, detail="Idempotency-Key already used with a different request") from exc
+
+    def _verify_reuse(self) -> None:
+        """只有输入、智能体及会话引用全部匹配才允许复用已有运行。"""
+        stored = self.record.kwargs or {}
+        stored_input = stored.get("input")
+        stored_idempotency_request = self.record.idempotency_request or _legacy_stored_idempotency_request(stored)
+        if self.request_identity["kind"] == "resume":
+            matches_idempotency_request = stored_idempotency_request == self.idempotency_request
+            matches_input = True
+        else:
+            matches_idempotency_request = stored_idempotency_request is None
+            matches_default_request = self.knowledge_default_request_hash is not None and stored.get("knowledge_default_request_hash") == self.knowledge_default_request_hash
+            matches_legacy_default_request = self.accepts_knowledge_default and "knowledge_default_request_hash" not in stored and stored_input == self.request_input
+            matches_input = matches_default_request or matches_legacy_default_request or stored_input == self.body.input or stored_input == self.request_input or stored_input == self.run_record_input
+        if not matches_idempotency_request or not matches_input or self.record.assistant_id != self.body.assistant_id or stored.get("conversation_references", []) != self.conversation_references:
+            raise HTTPException(
+                status_code=409,
+                detail="Idempotency-Key already used with a different request",
+            )
+
+    async def _attach_worker(self) -> None:
+        """冻结权限快照并转交租约，交接失败时关闭未运行的协程。"""
+        worker = _start_after_metadata(
+            self.record,
+            run_ctx=self.run_ctx,
+            owner_user_id=self.owner_user_id,
+            require_existing_thread=self.require_existing_thread,
+            thread_id=self.thread_id,
+            run_mgr=self.run_mgr,
+            current_human_message=self.current_human_message,
+            body=self.body,
+            request=self.request,
+            internal_owner_user=self.internal_owner_user,
+            user=self.user,
+            scope_assistant_id=self.scope_assistant_id,
+            config=self.config,
+            scheduled_task_runtime=self.scheduled_task_runtime,
+            bridge=self.bridge,
+            agent_factory=self.agent_factory,
+            graph_input=self.graph_input,
+            stream_modes=self.stream_modes,
+            admitted_knowledge_scope=self.admitted_knowledge_scope,
+        )
+        try:
+            if self.guarded_actor:
+                from app.gateway.organization.result_scope import freeze
+
+                await freeze(
+                    self.record.run_id,
+                    self.thread_id,
+                    self.guarded_actor,
+                    self.scope_assistant_id,
+                    getattr(self.agent_config, "_application_id", None),
+                    config=self.agent_config,
+                    skill=self.skill_plan.bindings[0][2] if self.skill_plan else getattr(self.dispatch_choice, "skill", None),
+                    bindings=self.skill_plan.bindings[1:] if self.skill_plan else (),
+                    studio=getattr(self.skill_plan, "studio", None),
+                )
+                self.run_ctx.hr_database_reader.run_id = self.record.run_id
+            if self.dispatch_choice and self.dispatch_choice.tracked:
+                from app.gateway.dispatching.runtime import record as record_dispatch
+
+                await record_dispatch(self.dispatch_choice, self.record.run_id)
+            self.record.task = asyncio.create_task(worker)
+            if self.producer_lease_started:
+                transfer_producer_lease = _declared_bridge_method(
+                    self.bridge,
+                    "transfer_producer_lease",
+                )
+                if transfer_producer_lease is not None:
+                    transfer_producer_lease(
+                        self.record.run_id,
+                        self.record.task,
+                    )
+                self.producer_lease_handed_off = True
+        except Exception as exc:
+            worker.close()
+            await self.run_mgr.fail_start_if_pending(
+                self.record.run_id,
+                error=f"Failed to attach run worker: {exc}",
+            )
+            raise
+
+    async def _release_unused_lease(self) -> None:
+        """对已取得但未移交的生产者租约执行可等待的清理。"""
+        if self.producer_lease_started and not self.producer_lease_handed_off and self.admission_run_id is not None:
+            try:
+                await await_drained(self.bridge.abort_producer_lease(self.admission_run_id))
+            except Exception:
+                logger.warning(
+                    "Failed to release unused stream producer lease for run %s",
+                    sanitize_log_param(self.admission_run_id),
+                    exc_info=True,
+                )
+
+
 async def start_run(
     body: RunCreateRequest,
     thread_id: str,
@@ -1716,529 +2229,9 @@ async def start_run(
         Trusted Python entry-point provenance, never copied from request data.
         Internal launches without an explicit origin remain unknown.
     """
-    # 取消能力门。 中断/ 倒转策略终止了已经运行的运行
-    # —— 运行: 取消能力， 而不是运行: 创建 ——
-    # 所以只创建 PAT 绝不能到达它们。 在此执行， 每个
-    # 运行创建路径流经 HTTP 路线和内部发射装置的单个
-    # 阻塞点， 因此没有切入点可以绕过它。 重生发射通过。
-    # multitask_strategy ="拒绝"且未受影响。
-    # 请求没有加盖标记的认证上下文(内部/测试组成) 跳过闸口。
-    require_cancel_permission_if(request, body.multitask_strategy != "reject")
-    if scheduled_task_runtime is not None and getattr(request.state, "auth_source", None) != AUTH_SOURCE_INTERNAL:
-        raise HTTPException(status_code=403, detail="Scheduled runtime authority requires an internal launcher")
-
-    try:
-        validate_thread_id(thread_id)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-
-    body_config = getattr(body, "config", None)
-    config_metadata = body_config.get("metadata") if isinstance(body_config, dict) else None
-    try:
-        validate_run_metadata_secrets(getattr(body, "metadata", None))
-        validate_run_metadata_secrets(config_metadata)
-    except LegacyRunMetadataSecretError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    request_identity = _run_idempotency_request(body)
-    idempotency_request = request_identity if idempotency_key and request_identity["kind"] == "resume" else None
-
-    stream_modes = normalize_stream_modes(body.stream_mode)
-    bridge = get_stream_bridge(request)
-    run_mgr = get_run_manager(request)
-    run_ctx = get_run_context(request)
-    admission_run_id: str | None = None
-    producer_lease_started = False
-    producer_lease_handed_off = False
-
-    disconnect = DisconnectMode.cancel if body.on_disconnect == "cancel" else DisconnectMode.continue_
-
-    body_context = getattr(body, "context", None) or {}
-    model_name = body_context.get("model_name")
-    # 切换前的 Corce 非字符串 model_name 值为字符串。
-    if model_name is not None and not isinstance(model_name, str):
-        model_name = str(model_name)
-
-    # 提供 model_name 时对照许可清单验证模型。
-    if model_name:
-        app_config = get_app_config()
-        resolved = app_config.get_model_config(model_name)
-        if resolved is None:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Model {model_name!r} is not in the configured model allowlist",
-            )
-
-    owner_user_id = get_trusted_internal_owner_user_id(request)
-    # 无国籍的跑出终点在请求中 thread_id,所以
-    # @require_permission(owner_check=True) decorator -- which resolves ownership
-    # 在创建运行记录前校验会话归属，覆盖不经过会话路径参数校验的入口。
-    # 无权访问的会话同样返回 404，避免泄露其是否存在。
-    user = getattr(request.state, "user", None)
-
-    async def thread_access_allowed() -> bool:
-        if user is None:
-            if not require_existing_thread:
-                return True
-            return await run_ctx.thread_store.get(thread_id) is not None
-        allowed = await run_ctx.thread_store.check_access(
-            thread_id,
-            str(user.id),
-            require_existing=require_existing_thread,
-        )
-        if not allowed and owner_user_id and getattr(user, "system_role", None) == INTERNAL_SYSTEM_ROLE:
-            # 已认证的通道服务可以使用可信请求头中标记的连接所有者身份。
-            allowed = await run_ctx.thread_store.check_access(
-                thread_id,
-                owner_user_id,
-                require_existing=require_existing_thread,
-            )
-        return allowed
-
-    if not await thread_access_allowed():
-        raise HTTPException(status_code=404, detail=f"Thread {thread_id} not found")
-
-    owner_context_token = set_current_user(SimpleNamespace(id=owner_user_id)) if owner_user_id else None
-    try:
-        is_internal_caller = getattr(getattr(request, "state", None), "auth_source", None) == AUTH_SOURCE_INTERNAL
-        # 即使恢复命令优先，也要验证同时提交的输入，防止无效内容进入审计记录。
-        normalized_input = normalize_input(body.input, trusted_internal=is_internal_caller)
-        # 首次解析工厂会加载主智能体及其依赖。交给专用线程池处理，以免导入锁阻塞其他请求。
-        # 先解析工厂再创建运行记录，避免导入失败时留下无法执行的任务。
-        agent_factory = await run_assembly(resolve_agent_factory, body.assistant_id)
-        admitted_origin = evidence_origin or ("unknown" if is_internal_caller else "interactive")
-        if admitted_origin not in EVIDENCE_ORIGINS:
-            raise ValueError("Unsupported host evidence origin")
-        command = getattr(body, "command", None)
-        if command and command.get("resume") is not None:
-            graph_input = Command(resume=command["resume"])
-        else:
-            # 传入 None 表示让 LangGraph 继续待处理的工作。空字典会开启一次新输入。
-            graph_input = normalized_input if body.input is not None else None
-        # 在网关补齐消息 ID 前计算幂等标识，使同一请求的重试能匹配已保存的运行记录。
-        request_input = _canonical_run_record_input(body.input, graph_input) if idempotency_key else None
-        knowledge_default_request_hash = hashlib.sha256(json.dumps(request_input, sort_keys=True, ensure_ascii=False).encode()).hexdigest() if idempotency_key else None
-        if isinstance(graph_input, dict):
-            graph_input = _assign_missing_run_input_message_ids(graph_input, thread_id=thread_id, idempotency_key=idempotency_key)
-        # 跟踪标识由服务端生成。运行配置和持久化记录都从这里读取元数据，必须在分流前替换客户端提供的同名字段。
-        # 这样响应头、日志和检查点引用同一标识。其余业务元数据仍然保留。
-        # 运行来源仅接受服务端标记或可信内部通道。构建配置后还要清除客户端在嵌套元数据中填写的来源。
-        origin = resolve_request_origin(request, body.metadata)
-        run_metadata = _admit_scheduler_metadata(body.metadata, trusted=scheduled_task_runtime is not None)
-        run_metadata.pop(SINOPHARM_ORIGIN_KEY, None)
-        if origin is not None:
-            run_metadata[SINOPHARM_ORIGIN_KEY] = origin
-        run_metadata[SINOPHARM_TRACE_METADATA_KEY] = ensure_trace_id()
-
-        try:
-            config = build_run_config(thread_id, body.config, run_metadata, assistant_id=body.assistant_id)
-        except ValueError as exc:
-            # 此处只把调用方提交的配置或智能体标识错误转换为请求错误。
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
-        if isinstance(config.get("metadata"), dict):
-            config["metadata"] = _admit_scheduler_metadata(config["metadata"], trusted=scheduled_task_runtime is not None)
-            config["metadata"].pop(SINOPHARM_ORIGIN_KEY, None)
-            if origin is not None:
-                config["metadata"][SINOPHARM_ORIGIN_KEY] = origin
-        await apply_checkpoint_to_run_config(config, body=body, thread_id=thread_id, request=request)
-
-        # 将兼容接口中的智能体选项同步到 configurable 和 context。
-        # 请求中的 context 用来传递本次运行的智能体选项，例如思考模式。
-        # 只转发允许的选项，忽略客户端传入的 thread_id 等内部字段。
-        merge_run_context_overrides(config, getattr(body, "context", None), internal=is_internal_caller)
-        if not is_internal_caller:
-            # 调用方可以自由填写 body.config，进入运行前必须再次剔除保留字段。
-            strip_internal_context_keys(config)
-
-        replay_kind = run_metadata.get("replay_kind")
-        target_message_id = run_metadata.get("regenerate_from_message_id")
-        scope_graph_input = graph_input if isinstance(graph_input, dict) else {"messages": []}
-        current_human_message = _current_human_message(graph_input)
-        current_message_has_scope = current_human_message is not None and KNOWLEDGE_SCOPE_KEY in current_human_message.additional_kwargs
-        replay_requires_scope_recovery = graph_input is None or isinstance(graph_input, Command) or (isinstance(target_message_id, str) and bool(target_message_id) and (replay_kind != "edit" or not current_message_has_scope))
-        is_human_input_response = current_human_message is not None and "human_input_response" in current_human_message.additional_kwargs
-        # 澄清或编辑重放时允许明确指定新的知识范围。未指定时才按保存的检查点恢复。
-        is_scope_recovery = replay_requires_scope_recovery or (is_human_input_response and not current_message_has_scope)
-        recovery_checkpoint: dict[str, Any] = {}
-        if graph_input is None:
-            configurable = config.get("configurable") or {}
-            recovery_checkpoint = {key: configurable[key] for key in ("checkpoint_id", "checkpoint_ns") if configurable.get(key)}
-        recovery_scope = (
-            await _recover_run_knowledge_scope(
-                request,
-                thread_id=thread_id,
-                target_message_id=(target_message_id if isinstance(target_message_id, str) else None),
-                **recovery_checkpoint,
-            )
-            if is_scope_recovery
-            else None
-        )
-        # 与主智能体组装时的优先级保持一致，context 中的同名值覆盖 configurable。
-        # 旧版接口和消息通道可能仍以 lead_agent 为入口，在上下文中单独指定智能体。
-        scope_runtime_config = dict(config.get("configurable") or {})
-        if isinstance(config.get("context"), dict):
-            scope_runtime_config.update(config["context"])
-        scope_assistant_id = scope_runtime_config.get("agent_name") or _DEFAULT_ASSISTANT_ID
-        # 在知识范围、数据库读取器和历史权限快照确定前，统一决定本轮使用的智能体。
-        preferences = await _load_browser_run_preferences(request, user)
-        dispatch_choice = None
-        skill_plan = None
-        if (
-            user is not None
-            and getattr(request.state, "auth_source", None) == AUTH_SOURCE_SESSION
-            and not scope_runtime_config.get("is_bootstrap")
-            and not is_scope_recovery
-            and not target_message_id
-            and not is_human_input_response
-            and not scheduled_task_runtime
-            and not getattr(body, "conversation_references", None)
-            and current_human_message is not None
-        ):
-            from app.gateway.dispatching.runtime import admit
-
-            locked = scope_assistant_id if scope_assistant_id != _DEFAULT_ASSISTANT_ID else ""
-            dispatch_choice = await admit(request, current_human_message, thread_id, locked, preferences=preferences)
-            if dispatch_choice and (dispatch_choice.skill or "").startswith("studio-"):
-                from app.gateway.skill_studio.execution import prepare as prepare_studio
-
-                if dispatch_choice.compose or dispatch_choice.state != "skill":
-                    raise HTTPException(409, "业务技能需要单独执行，请在工坊中确认目标。")
-                skill_plan = await prepare_studio(dispatch_choice, str(user.id), thread_id, current_human_message)
-            if dispatch_choice and dispatch_choice.compose and preferences is not None and body.assistant_id in (None, _DEFAULT_ASSISTANT_ID):
-                from app.gateway.dispatching.composition import prepare
-
-                try:
-                    async with asyncio.timeout(8):
-                        skill_plan = await prepare(dispatch_choice, str(user.id), thread_id, preferences)
-                    dispatch_choice.reference = skill_plan.bindings[0][0]
-                except (ValueError, PermissionError, HTTPException, TimeoutError, OSError):
-                    # 任何一个步骤不可用，都保留澄清流程，不退化成单一应用的部分查询。
-                    dispatch_choice.compose = False
-            if skill_plan is None and preferences is not None and dispatch_choice and dispatch_choice.state in {"ambiguous", "multi_task", "skill_ambiguous", "cancelled", "clarify"}:
-                from sinopharm.config.browser_run_preferences import DispatchPreferences
-
-                preferences = DispatchPreferences(**preferences.model_dump(), clarify=dispatch_choice.state)
-            if dispatch_choice and dispatch_choice.reference and not locked and body.assistant_id in (None, _DEFAULT_ASSISTANT_ID):
-                scope_assistant_id = dispatch_choice.reference
-                for container in ("configurable", "context"):
-                    config.setdefault(container, {})["agent_name"] = scope_assistant_id
-                scope_runtime_config["agent_name"] = scope_assistant_id
-        requested_assignment = assigned_agent_id(custom_agent_name(body.assistant_id))
-        if requested_assignment and requested_assignment != assigned_agent_id(scope_assistant_id):
-            raise HTTPException(status_code=422, detail="分配的智能体与会话配置不一致")
-        if scope_runtime_config.get("is_bootstrap") and assigned_agent_id(scope_assistant_id):
-            raise HTTPException(status_code=422, detail="已分配的智能体应通过正常会话启动")
-        # 新智能体在初始化阶段可能尚未创建，等 setup_agent 写入定义后再读取配置。
-        agent_config = (
-            await _load_scope_agent_config(
-                assistant_id=scope_assistant_id,
-                user_id=owner_user_id or (str(user.id) if user is not None else None),
-            )
-            if not scope_runtime_config.get("is_bootstrap")
-            else None
-        )
-        # 先保存套用默认值之前的请求标识。后续修改智能体默认知识范围时，已受理的相同请求仍可幂等重试。
-        # 持久化输入仍保留请求受理时实际采用的知识范围。
-        accepts_knowledge_default = not is_scope_recovery and not current_message_has_scope and knowledge_default_request_hash is not None
-        admitted_knowledge_scope = admit_message_knowledge_scope(
-            scope_graph_input,
-            assistant_id=scope_assistant_id,
-            app_config=run_ctx.app_config or get_app_config(),
-            agent_config=agent_config,
-            recovery_scope=recovery_scope,
-            recovery=is_scope_recovery,
-            extensions=getattr(request.app.state, "extensions", None),
-        )
-        if admitted_knowledge_scope is not None:
-            await _validate_scope_thread_binding(
-                run_ctx,
-                thread_id=thread_id,
-                assistant_id=body.assistant_id,
-            )
-        run_record_input = _canonical_run_record_input(body.input, graph_input)
-
-        internal_owner_user = await resolve_trusted_internal_owner_for_attribution(request, owner_user_id)
-        if internal_owner_user is None and owner_user_id == AUTH_DISABLED_USER_ID and is_auth_disabled():
-            internal_owner_user = get_auth_disabled_user()
-        if getattr(internal_owner_user, "disabled", False):
-            # 定时任务和 MCP 事件可在进程内直接启动运行，绕过常规认证中间件。这里再次检查所属账号，已禁用时停止执行。
-            # 调度器会把拒绝原因记录为本次任务未能启动的原因。
-            from app.gateway.auth.errors import AuthErrorCode, AuthErrorResponse
-
-            raise HTTPException(
-                status_code=401,
-                detail=AuthErrorResponse(code=AuthErrorCode.ACCOUNT_DISABLED, message="Account disabled").model_dump(),
-            )
-        inject_authenticated_user_context(
-            config,
-            request,
-            internal_owner_user=internal_owner_user,
-            request_context=getattr(body, "context", None),
-        )
-
-        if preferences is not None:
-            if preferences.run_max_steps is not None:
-                config["recursion_limit"] = min(preferences.run_max_steps, _resolve_max_recursion_limit())
-            run_ctx = replace(run_ctx, browser_preferences=preferences)
-
-        guarded_actor = None
-        data_actor = internal_owner_user or user
-        if data_actor is not None and str(data_actor.id) != AUTH_DISABLED_USER_ID:
-            from app.gateway.organization.result_scope import authorize_history
-
-            # 关闭查询工具后仍须核对旧业务会话，防止历史上下文被继续利用。
-            await authorize_history(thread_id, str(data_actor.id))
-            if skill_plan is not None or getattr(agent_config, "database_source_ids", None) and getattr(getattr(agent_config, "database_capabilities", None), "data_query", True):
-                guarded_actor = str(data_actor.id)
-                reader = _prepare_hr_database_reader(scope_assistant_id, guarded_actor, thread_id)
-                if skill_plan is not None:
-                    if not agent_config or skill_plan.bindings[0][0] != scope_assistant_id or getattr(agent_config, "_application_id", None) != skill_plan.bindings[0][1]:
-                        raise HTTPException(409, "组合计划的主应用已变化，请重新提问")
-                    reader.skill_plan = skill_plan
-                if dispatch_choice and dispatch_choice.agent:
-                    if dispatch_choice.app != getattr(agent_config, "_application_id", None):
-                        raise HTTPException(409, "智能体所属应用发生变化，请重新提问")
-                    # 调度结果只随本次服务端读取器传入，客户端无法通过上下文伪造技能授权。
-                    reader.dispatch_selection = dispatch_choice
-                run_ctx = replace(run_ctx, hr_database_reader=reader)
-
-        if scheduled_task_runtime is not None:
-            run_ctx = replace(run_ctx, scheduled_task_runtime=dict(scheduled_task_runtime))
-        conversation_references = list(getattr(body, "conversation_references", None) or [])
-        if conversation_references:
-            from app.gateway.conversation_access import prepare_conversation_reader
-
-            prepared = prepare_conversation_reader(
-                conversation_references,
-                request=request,
-                user_id=owner_user_id or (str(user.id) if user is not None else None),
-                run_context=run_ctx,
-                run_manager=run_mgr,
-                app_config=get_app_config(),
-            )
-            reader, source_ids = prepared
-            run_ctx = replace(run_ctx, conversation_reader=reader)
-            if isinstance(graph_input, dict):
-                # 保留这个端点的只列出单线合约，
-                # 尽管消息收录语能将单信息短手化。
-                raw_messages = (body.input or {}).get("messages")
-                if raw_messages is not None and not isinstance(raw_messages, list):
-                    raise HTTPException(status_code=422, detail="input.messages must be a list")
-                reference_messages = graph_input.get("messages")
-                if reference_messages is None:
-                    reference_messages = []
-                # ``normalize_input`` 在这里保证列
-                # 表。 上面的原始输入检查是权威的列表唯一的线性验证。
-                # 引用ID 是用户选择的数据。 让他们迅速
-                # 退出系统， 并且不从这个持续提示中授权。
-                graph_input = {
-                    **graph_input,
-                    "messages": [
-                        *reference_messages,
-                        HumanMessage(
-                            content="Read-only conversation references for this run: " + json.dumps(source_ids),
-                            additional_kwargs={"hide_from_ui": True},
-                        ),
-                    ],
-                }
-        elif scheduled_task_runtime is not None and isinstance(run_metadata.get("scheduled_previous_thread_id"), str):
-            from app.gateway.conversation_access import prepare_scheduled_conversation_reader
-
-            owner = internal_owner_user
-            if owner is not None and "runs:read" in await resolve_route_permissions(owner, is_internal=False):
-                prepared = prepare_scheduled_conversation_reader([run_metadata["scheduled_previous_thread_id"]], owner_user_id=str(owner.id), run_context=run_ctx, run_manager=run_mgr, app_config=run_ctx.app_config or get_app_config())
-                if prepared is not None:
-                    reader, source_ids = prepared
-
-                    async def scheduled_reader(*args, **kwargs):
-                        current_owner = get_auth_disabled_user() if str(owner.id) == AUTH_DISABLED_USER_ID and is_auth_disabled() else await get_local_provider().get_user(str(owner.id))
-                        if current_owner is None or "runs:read" not in await resolve_route_permissions(current_owner, is_internal=False):
-                            return json.dumps({"status": "unavailable", "messages": [], "next_cursor": None, "has_more": False})
-                        return await reader(*args, **kwargs)
-
-                    run_ctx = replace(run_ctx, conversation_reader=scheduled_reader)
-                    if isinstance(graph_input, dict):
-                        graph_input = {
-                            **graph_input,
-                            "messages": [*(graph_input.get("messages") or []), HumanMessage(content="Read-only conversation references for this run: " + json.dumps(source_ids), additional_kwargs={"hide_from_ui": True})],
-                        }
-        # 解决并固定会话的项目上下文，每次运行(Spec
-        # `7.1):中间的软件和工具只读这个服务器拥
-        # 有的快照——没有重新解决成员中跑问题，而接纳从来
-        # 不写成员(`10.7)。 解答失败会降为未分配，
-        # 并在解答者内部发出警告。它永远不会失败运行。
-        project_context = await resolve_project_context(
-            run_ctx.thread_store,
-            getattr(request.app.state, "project_repo", None),
-            thread_id,
-            getattr(request.app.state, "project_document_repo", None),
-        )
-        if project_context is not None:
-            config["context"][PROJECT_CONTEXT_KEY] = project_context
-
-        try:
-            async with goal_thread_lock(thread_id):
-                await ensure_checkpoint_history_seeded(
-                    request,
-                    thread_id=thread_id,
-                    assistant_id=body.assistant_id,
-                )
-                # 严格调用方可能在同时删除之前会话， 并同时删除它检查点。 在永久接纳前立即重新检查。 删除路径持有持久线程操作保留， 因此在此之后， 运行或删除获胜。 它们
-                # 不同网关进程也必须互斥，防止并发请求同时通过检查。
-                if require_existing_thread and not await thread_access_allowed():
-                    raise HTTPException(status_code=404, detail=f"Thread {thread_id} not found")
-                admission_run_id = str(uuid.uuid4())
-                start_producer_lease = _declared_bridge_method(
-                    bridge,
-                    "start_producer_lease",
-                )
-                if start_producer_lease is not None:
-                    producer_lease_started = await start_producer_lease(admission_run_id)
-                    if not producer_lease_started and getattr(bridge, "supports_cross_process", False) is True:
-                        # 生产者租约登记失败并已回滚时，仍允许本次运行。
-                        # 流恢复时等待真实结束事件或保留期届满，避免提前合成结束事件。
-                        logger.warning(
-                            "Stream producer tracking unavailable for run %s; admitting it with untracked (conservative) stream recovery",
-                            sanitize_log_param(admission_run_id),
-                        )
-                try:
-                    record = await run_mgr.create_or_reject(
-                        thread_id,
-                        body.assistant_id,
-                        on_disconnect=disconnect,
-                        metadata=run_metadata,
-                        # 坚持由编辑后复制的配置:运行记录被写到 runs.kwargs_json 并被运行 API 所回放， 因此请求范围的密钥#3861或客户提示不得随行。
-                        # 本轮执行仍使用上面构造的完整配置。
-                        kwargs={
-                            "input": run_record_input,
-                            **({"knowledge_default_request_hash": knowledge_default_request_hash} if accepts_knowledge_default else {}),
-                            "config": redact_config_secrets(body.config),
-                            **({"conversation_references": conversation_references} if conversation_references else {}),
-                        },
-                        idempotency_request=idempotency_request,
-                        multitask_strategy=body.multitask_strategy,
-                        model_name=model_name,
-                        user_id=owner_user_id,
-                        idempotency_key=idempotency_key,
-                        evidence_origin=admitted_origin,
-                        # 使用智能体的规范标识，显示名称或路由别名不能作为授权依据。
-                        # 初始化中的智能体和无法确认身份的旧记录只允许读取。
-                        evidence_agent_id=(None if scope_runtime_config.get("is_bootstrap") else (_DEFAULT_ASSISTANT_ID if scope_assistant_id == _DEFAULT_ASSISTANT_ID else getattr(agent_config, "name", None))),
-                        run_id=admission_run_id,
-                        **({"execution_fence": request.state.extension_execution_fence} if getattr(request.state, "extension_execution_fence", None) is not None else {}),
-                    )
-                except RunIdempotencyUnsupported as exc:
-                    raise HTTPException(status_code=503, detail=str(exc)) from exc
-                except RunIdempotencyKeyMismatch as exc:
-                    # 可信内部调用的幂等键按账号隔离，重试时还需核对原请求关联的会话。
-                    raise HTTPException(status_code=409, detail="Idempotency-Key already used with a different request") from exc
-
-                if record.idempotency_reused:
-                    stored = record.kwargs or {}
-                    stored_input = stored.get("input")
-                    stored_idempotency_request = record.idempotency_request or _legacy_stored_idempotency_request(stored)
-                    if request_identity["kind"] == "resume":
-                        matches_idempotency_request = stored_idempotency_request == idempotency_request
-                        matches_input = True
-                    else:
-                        matches_idempotency_request = stored_idempotency_request is None
-                        # 新记录保存通过校验的规范消息快照，让历史展示采用当时确认的知识范围。
-                        matches_default_request = knowledge_default_request_hash is not None and stored.get("knowledge_default_request_hash") == knowledge_default_request_hash
-                        # 旧记录可能只保存了规范化消息。兼容比较时要保留早期没有知识范围字段的情况。
-                        matches_legacy_default_request = accepts_knowledge_default and "knowledge_default_request_hash" not in stored and stored_input == request_input
-                        matches_input = matches_default_request or matches_legacy_default_request or stored_input == body.input or stored_input == request_input or stored_input == run_record_input
-                    if not matches_idempotency_request or not matches_input or record.assistant_id != body.assistant_id or stored.get("conversation_references", []) != conversation_references:
-                        raise HTTPException(
-                            status_code=409,
-                            detail="Idempotency-Key already used with a different request",
-                        )
-                    return record
-
-                worker = _start_after_metadata(
-                    record,
-                    run_ctx=run_ctx,
-                    owner_user_id=owner_user_id,
-                    require_existing_thread=require_existing_thread,
-                    thread_id=thread_id,
-                    run_mgr=run_mgr,
-                    current_human_message=current_human_message,
-                    body=body,
-                    request=request,
-                    internal_owner_user=internal_owner_user,
-                    user=user,
-                    scope_assistant_id=scope_assistant_id,
-                    config=config,
-                    scheduled_task_runtime=scheduled_task_runtime,
-                    bridge=bridge,
-                    agent_factory=agent_factory,
-                    graph_input=graph_input,
-                    stream_modes=stream_modes,
-                    admitted_knowledge_scope=admitted_knowledge_scope,
-                )
-                try:
-                    if guarded_actor:
-                        from app.gateway.organization.result_scope import freeze
-
-                        await freeze(
-                            record.run_id,
-                            thread_id,
-                            guarded_actor,
-                            scope_assistant_id,
-                            getattr(agent_config, "_application_id", None),
-                            config=agent_config,
-                            skill=skill_plan.bindings[0][2] if skill_plan else getattr(dispatch_choice, "skill", None),
-                            bindings=skill_plan.bindings[1:] if skill_plan else (),
-                            studio=getattr(skill_plan, "studio", None),
-                        )
-                        # 仅在授权快照成功写入后绑定本轮编号，避免并发会话串用客户端上下文。
-                        run_ctx.hr_database_reader.run_id = record.run_id
-                    if dispatch_choice and dispatch_choice.tracked:
-                        from app.gateway.dispatching.runtime import record as record_dispatch
-
-                        await record_dispatch(dispatch_choice, record.run_id)
-                    # 运行记录已创建，先启动工作任务，再移交事件流租约。
-                    record.task = asyncio.create_task(worker)
-                    if producer_lease_started:
-                        transfer_producer_lease = _declared_bridge_method(
-                            bridge,
-                            "transfer_producer_lease",
-                        )
-                        if transfer_producer_lease is not None:
-                            transfer_producer_lease(
-                                record.run_id,
-                                record.task,
-                            )
-                        producer_lease_handed_off = True
-                except Exception as exc:
-                    worker.close()
-                    await run_mgr.fail_start_if_pending(
-                        record.run_id,
-                        error=f"Failed to attach run worker: {exc}",
-                    )
-                    raise
-        except ConflictError as exc:
-            raise BusyThreadConflict(str(exc)) from exc
-        except UnsupportedStrategyError as exc:
-            raise HTTPException(status_code=501, detail=str(exc)) from exc
-
-        # 标题同步由 worker.py 最后块处理，该块从检查
-        # 点和 thread_store 的调用中读取标题。
-        # update_display_name 在运行完成后。
-
-        return record
-    finally:
-        try:
-            if producer_lease_started and not producer_lease_handed_off and admission_run_id is not None:
-                try:
-                    await await_drained(bridge.abort_producer_lease(admission_run_id))
-                except Exception:
-                    logger.warning(
-                        "Failed to release unused stream producer lease for run %s",
-                        sanitize_log_param(admission_run_id),
-                        exc_info=True,
-                    )
-        finally:
-            if owner_context_token is not None:
-                reset_current_user(owner_context_token)
+    return await _RunAdmission(
+        body=body, thread_id=thread_id, request=request, idempotency_key=idempotency_key, require_existing_thread=require_existing_thread, evidence_origin=evidence_origin, scheduled_task_runtime=scheduled_task_runtime
+    ).execute()
 
 
 async def launch_scheduled_thread_run(

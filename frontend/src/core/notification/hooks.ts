@@ -1,4 +1,6 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useCallback, useRef } from "react";
+
+import { useHydrated } from "@/core/use-committed-value";
 
 import { useLocalSettings } from "../settings";
 
@@ -20,19 +22,12 @@ interface UseNotificationReturn {
 }
 
 export function useNotification(): UseNotificationReturn {
-  const [permission, setPermission] =
-    useState<NotificationPermission>("default");
-  const [isSupported, setIsSupported] = useState(false);
-
+  const hydrated = useHydrated();
+  const isSupported = hydrated && typeof Notification !== "undefined";
+  const [override, setPermission] = useState<NotificationPermission>();
+  const permission: NotificationPermission =
+    override ?? (isSupported ? Notification.permission : "default");
   const lastNotificationTime = useRef<number | null>(null);
-
-  useEffect(() => {
-    // 检查浏览器是否支持通知 API
-    if ("Notification" in window) {
-      setIsSupported(true);
-      setPermission(Notification.permission);
-    }
-  }, []);
 
   const requestPermission =
     useCallback(async (): Promise<NotificationPermission> => {

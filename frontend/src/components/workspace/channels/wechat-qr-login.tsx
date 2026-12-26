@@ -23,6 +23,7 @@ import type {
   WechatQRLoginSession,
 } from "@/core/channels/types";
 import { useI18n } from "@/core/i18n/hooks";
+import { useScopedState } from "@/core/use-scoped-state";
 
 export function WechatQRLogin({
   onConfigured,
@@ -32,10 +33,13 @@ export function WechatQRLogin({
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const [attempt, setAttempt] = useState(0);
-  const [session, setSession] = useState<WechatQRLoginSession | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [verifyCode, setVerifyCode] = useState("");
-  const [verifying, setVerifying] = useState(false);
+  const [session, setSession] = useScopedState<WechatQRLoginSession | null>(
+    attempt,
+    null,
+  );
+  const [error, setError] = useScopedState<string | null>(attempt, null);
+  const [verifyCode, setVerifyCode] = useScopedState(attempt, "");
+  const [verifying, setVerifying] = useScopedState(attempt, false);
   const submitCodeRef = useRef<(code: string) => void>(() => undefined);
   const onConfiguredRef = useRef(onConfigured);
   useEffect(() => {
@@ -49,10 +53,6 @@ export function WechatQRLogin({
     let timer: ReturnType<typeof setTimeout> | undefined;
     let expiryTimer: ReturnType<typeof setTimeout> | undefined;
     const controller = new AbortController();
-    setSession(null);
-    setError(null);
-    setVerifyCode("");
-    setVerifying(false);
 
     const cancel = (id: string) => {
       void cancelWechatQRLogin(id).catch(() => undefined);
@@ -148,7 +148,7 @@ export function WechatQRLogin({
       submitCodeRef.current = () => undefined;
       if (sessionId) cancel(sessionId);
     };
-  }, [attempt, queryClient]);
+  }, [attempt, queryClient, setError, setSession, setVerifyCode, setVerifying]);
 
   const verificationRequired = session?.status === "verification_required";
   const ended =

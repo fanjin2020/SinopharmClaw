@@ -1,14 +1,9 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 
 import { useCommittedRef } from "@/core/use-committed-value";
+import { useScopedState } from "@/core/use-scoped-state";
 
 import { browserStreamURL } from "./api";
 import { LatestBrowserFrameBuffer } from "./frame-buffer";
@@ -68,21 +63,31 @@ export function useBrowserStream(
     message: string | undefined,
   ) => void,
 ) {
-  const [status, setStatus] = useState<BrowserStreamStatus>("idle");
+  const scope = enabled ? threadId : null;
+  const [reconnectGeneration, setReconnectGeneration] = useScopedState(
+    scope,
+    0,
+  );
+  const [status, setStatus] = useScopedState<BrowserStreamStatus>(
+    JSON.stringify([scope, reconnectGeneration]),
+    enabled ? "connecting" : "idle",
+  );
   const [closedReason, setClosedReason] =
-    useState<BrowserStreamClosedReason | null>(null);
-  const [frameBuffer] = useState(() => new LatestBrowserFrameBuffer());
+    useScopedState<BrowserStreamClosedReason | null>(scope, null);
+  const [frameBuffer] = useScopedState(
+    scope,
+    () => new LatestBrowserFrameBuffer(),
+  );
   const frameUrl = useSyncExternalStore(
     frameBuffer.subscribe,
     frameBuffer.getSnapshot,
     () => null,
   );
-  const [liveUrl, setLiveUrl] = useState<string | null>(null);
-  const [tabs, setTabs] = useState<BrowserTab[]>([]);
+  const [liveUrl, setLiveUrl] = useScopedState<string | null>(scope, null);
+  const [tabs, setTabs] = useScopedState<BrowserTab[]>(scope, []);
   // 此状态只是一个生命周期生成信号。 实际连
   // 续重联的计算在一个 ref中存在， 成功打
   // 开后不会重现 WebSocket 效果。
-  const [reconnectGeneration, setReconnectGeneration] = useState(0);
   const reconnectAttemptRef = useRef(0);
   const socketRef = useRef<WebSocket | null>(null);
   const pendingNavigateRef = useRef<Extract<
@@ -112,7 +117,7 @@ export function useBrowserStream(
 
   useEffect(() => {
     pendingNavigateRef.current = null;
-    setClosedReason(null);
+    reconnectAttemptRef.current = 0;
   }, [threadId]);
 
   useEffect(() => {
@@ -120,17 +125,12 @@ export function useBrowserStream(
       return;
     }
     reconnectAttemptRef.current = 0;
-    setReconnectGeneration(0);
     frameBuffer.dispose();
-    setLiveUrl(null);
-    setTabs([]);
     liveUrlRef.current = null;
   }, [enabled, frameBuffer, threadId]);
 
   useEffect(() => {
     if (!enabled) {
-      setStatus("idle");
-      setClosedReason(null);
       liveUrlRef.current = null;
       return;
     }
@@ -139,7 +139,6 @@ export function useBrowserStream(
     let attemptClosed = false;
     let handshakeTimer: number | null = null;
     let reconnectTimer: number | null = null;
-    setStatus("connecting");
     // browserStreamURL 将空出/ 未定义种子完全处
     // 理( 没有种子参数), 因此原始的 ref值在这里是好的。
     // 乐观地记录种子， 这样下面的“ 向种子转移” 效果不会在打
@@ -291,6 +290,11 @@ export function useBrowserStream(
     threadId,
     onNavRejectedRef,
     seedRef,
+    setReconnectGeneration,
+    setClosedReason,
+    setStatus,
+    setLiveUrl,
+    setTabs,
   ]);
 
   // 引导已打开的流向已改变的种子在波段内而

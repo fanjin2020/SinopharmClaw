@@ -20,6 +20,7 @@ import {
 } from "@/core/auth/setup";
 import { parseAuthError } from "@/core/auth/types";
 import { useI18n } from "@/core/i18n/hooks";
+import { useScopedState } from "@/core/use-scoped-state";
 
 type SetupMode = "loading" | "init_admin" | "change_password" | "unavailable";
 
@@ -28,7 +29,12 @@ export default function SetupPage() {
   const { user, isAuthenticated } = useAuth();
   const { theme, resolvedTheme } = useTheme();
   const { t } = useI18n();
-  const [mode, setMode] = useState<SetupMode>("loading");
+  const [setupMode, setMode] = useScopedState<SetupMode>(
+    isAuthenticated,
+    "loading",
+  );
+  const mode =
+    isAuthenticated && user?.needs_setup ? "change_password" : setupMode;
   const [setupStatusAttempt, setSetupStatusAttempt] = useState(0);
 
   // - 共享状态 - -
@@ -47,12 +53,7 @@ export default function SetupPage() {
   useEffect(() => {
     let cancelled = false;
 
-    if (isAuthenticated && user?.needs_setup) {
-      setMode("change_password");
-    } else if (!isAuthenticated) {
-      // 检查系统是否还没有用户。 慢速网关绝不能将设置
-      // 页面置于无限的加载状态， 或默默地向外方向移动。
-      setMode("loading");
+    if (!isAuthenticated) {
       void fetchSetupStatus()
         .then((data: { needs_setup?: boolean }) => {
           if (cancelled) return;
@@ -66,15 +67,14 @@ export default function SetupPage() {
         .catch(() => {
           if (!cancelled) setMode("unavailable");
         });
-    } else {
-      // 已经认证，但 needs_setup 是 false ——已经建立
+    } else if (!user?.needs_setup) {
       router.replace("/workspace");
     }
 
     return () => {
       cancelled = true;
     };
-  }, [isAuthenticated, user, router, setupStatusAttempt]);
+  }, [isAuthenticated, user, router, setupStatusAttempt, setMode]);
 
   // ── 管理员初始化处理器 ──
   const handleInitAdmin = async (e: React.SubmitEvent) => {

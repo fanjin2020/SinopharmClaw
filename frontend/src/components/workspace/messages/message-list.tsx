@@ -599,7 +599,6 @@ export function MessageList({
   >(null);
   const [pendingHumanInputRequestIds, setPendingHumanInputRequestIds] =
     useState<Set<string>>(() => new Set());
-  const previousHumanInputThreadError = useRef<unknown>(thread.error);
   const [branchingMessageId, setBranchingMessageId] = useState<string | null>(
     null,
   );
@@ -660,24 +659,16 @@ export function MessageList({
     () => getSkillUsageByGroupIndex(groupedMessages),
     [groupedMessages],
   );
-  useEffect(() => {
-    setClientDurationsByGroupId((current) => {
-      let next: Map<string, number> | undefined;
-      runDurationDisplaysByGroupIndex.forEach((displays, groupIndex) => {
-        const groupId = groupedMessages[groupIndex]?.id;
-        if (displays.length === 0 || !groupId) {
-          return;
-        }
-        const key = `${threadId}:${groupId}`;
-        if (!current.has(key)) {
-          return;
-        }
-        next ??= new Map(current);
-        next.delete(key);
-      });
-      return next ?? current;
+  // 服务端耗时到达后，移除同一组的临时计时，避免重新加载后覆盖权威值。
+  if (clientDurationsByGroupId.size) {
+    const next = new Map(clientDurationsByGroupId);
+    runDurationDisplaysByGroupIndex.forEach((displays, index) => {
+      const id = groupedMessages[index]?.id;
+      if (id && displays.length) next.delete(`${threadId}:${id}`);
     });
-  }, [groupedMessages, runDurationDisplaysByGroupIndex, threadId]);
+    if (next.size !== clientDurationsByGroupId.size)
+      setClientDurationsByGroupId(next);
+  }
   const tokenDebugSteps = useMemo(
     () =>
       tokenUsageInlineMode === "step_debug"
@@ -723,24 +714,21 @@ export function MessageList({
   );
   const [settledStreamMetadataState, setSettledStreamMetadataState] =
     useState<SettledStreamMetadataState>();
-  useEffect(() => {
-    if (thread.isLoading) {
-      return;
-    }
+  if (!thread.isLoading) {
     const snapshot = getStreamMetadataSnapshot(
       messages,
       thread.getMessagesMetadata,
     );
-    setSettledStreamMetadataState((previous) => {
-      if (
-        previous?.threadId === threadId &&
-        areStreamMetadataSnapshotsEqual(previous.snapshot, snapshot)
-      ) {
-        return previous;
-      }
-      return { threadId, snapshot };
-    });
-  }, [messages, thread.getMessagesMetadata, thread.isLoading, threadId]);
+    if (
+      settledStreamMetadataState?.threadId !== threadId ||
+      !areStreamMetadataSnapshotsEqual(
+        settledStreamMetadataState.snapshot,
+        snapshot,
+      )
+    ) {
+      setSettledStreamMetadataState({ threadId, snapshot });
+    }
+  }
   const settledStreamMetadata =
     settledStreamMetadataState?.threadId === threadId
       ? settledStreamMetadataState.snapshot
@@ -770,40 +758,28 @@ export function MessageList({
     [messages],
   );
 
-  useEffect(() => {
-    if (pendingHumanInputRequestIds.size === 0) {
-      return;
-    }
-    setPendingHumanInputRequestIds((previous) => {
-      const next = new Set(previous);
-      for (const requestId of previous) {
-        if (humanInputState.answeredResponses.has(requestId)) {
-          next.delete(requestId);
-        }
-      }
-      return next.size === previous.size ? previous : next;
-    });
-  }, [humanInputState.answeredResponses, pendingHumanInputRequestIds.size]);
-
-  useEffect(() => {
-    const previousError = previousHumanInputThreadError.current;
-    previousHumanInputThreadError.current = thread.error;
-
-    if (
-      !shouldClearPendingHumanInputOnThreadError({
-        currentError: thread.error,
-        pendingRequestCount: pendingHumanInputRequestIds.size,
-        previousError,
-      })
-    ) {
-      return;
-    }
-
-    // `sendMessage` 在发出后可以返回，而 SDK 流后
-    // 来报告通过 `thread.error` 的Aync错误。在
-    // 这种情况下，隐藏的人类回复从未达到历史，所以解锁卡片进行重试。
+  const [previousError, setPreviousError] = useState<unknown>(
+    () => thread.error,
+  );
+  if (!Object.is(previousError, thread.error))
+    setPreviousError(() => thread.error);
+  if (
+    shouldClearPendingHumanInputOnThreadError({
+      currentError: thread.error,
+      pendingRequestCount: pendingHumanInputRequestIds.size,
+      previousError,
+    })
+  ) {
     setPendingHumanInputRequestIds(new Set());
-  }, [pendingHumanInputRequestIds.size, thread.error]);
+  } else if (pendingHumanInputRequestIds.size) {
+    const remaining = new Set(
+      [...pendingHumanInputRequestIds].filter(
+        (id) => !humanInputState.answeredResponses.has(id),
+      ),
+    );
+    if (remaining.size !== pendingHumanInputRequestIds.size)
+      setPendingHumanInputRequestIds(remaining);
+  }
 
   const clearPendingHumanInput = useCallback((requestId: string) => {
     setPendingHumanInputRequestIds((previous) => {

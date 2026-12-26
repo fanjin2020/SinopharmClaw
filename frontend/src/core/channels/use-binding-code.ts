@@ -1,6 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
+import { useScopedState } from "@/core/use-scoped-state";
+
 import {
   connectChannelProvider,
   listChannelConnections,
@@ -44,27 +46,32 @@ export function useBindingCode({
   bindingToResume?: PendingBindingCode | null;
 }) {
   const queryClient = useQueryClient();
-  const [stage, setStage] = useState<BindingCodeStage>(
+  const [attempt, setAttempt] = useState(0);
+  const scope = JSON.stringify([
+    provider,
+    alreadyConnected,
+    bindingToResume,
+    attempt,
+  ]);
+  const [stage, setStage] = useScopedState<BindingCodeStage>(
+    scope,
     alreadyConnected ? "connected" : "loading",
   );
-  const [attempt, setAttempt] = useState(0);
-  const [binding, setBinding] = useState<PendingBindingCode | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  const [copied, setCopied] = useState(false);
-  const [copyFailed, setCopyFailed] = useState(false);
+  const [binding, setBinding] = useScopedState<PendingBindingCode | null>(
+    scope,
+    null,
+  );
+  const [error, setError] = useScopedState<unknown>(scope, null);
+  const [copied, setCopied] = useScopedState(scope, false);
+  const [copyFailed, setCopyFailed] = useScopedState(scope, false);
 
   useEffect(() => {
     if (alreadyConnected) {
-      setStage("connected");
       return;
     }
     let stopped = false;
     let poller: ConnectPollHandle | undefined;
     let expiry: ReturnType<typeof setTimeout> | undefined;
-    setStage("loading");
-    setError(null);
-    setCopied(false);
-    setCopyFailed(false);
     const connected = () => {
       if (stopped) return;
       clearTimeout(expiry);
@@ -145,7 +152,16 @@ export function useBindingCode({
       clearTimeout(expiry);
       poller?.cancel();
     };
-  }, [alreadyConnected, attempt, bindingToResume, provider, queryClient]);
+  }, [
+    alreadyConnected,
+    attempt,
+    bindingToResume,
+    provider,
+    queryClient,
+    setBinding,
+    setError,
+    setStage,
+  ]);
 
   return {
     stage,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { gatewayRawFetch } from "@/core/api/gateway-request";
 import { resolveAuthNextPath } from "@/core/auth/next-path";
@@ -12,36 +12,30 @@ export default function AuthCallbackPage() {
   const [status, setStatus] = useState<"loading" | "success" | "error">(
     "loading",
   );
-  const calledRef = useRef(false);
-
-  const doAuthCheck = useCallback(async () => {
-    if (calledRef.current) return;
-    calledRef.current = true;
-
-    const next = resolveAuthNextPath(searchParams.get("next"));
-
-    try {
-      const res = await gatewayRawFetch("", "/api/v1/auth/me", {
-        credentials: "include",
-      });
-
-      if (res.ok) {
-        setStatus("success");
-        // 稍有延迟， 用户可以看到成功的消息
-        setTimeout(() => router.replace(next), 300);
-      } else {
-        setStatus("error");
-        setTimeout(() => router.replace("/login?error=sso_failed"), 1500);
-      }
-    } catch {
-      setStatus("error");
-      setTimeout(() => router.replace("/login?error=sso_failed"), 1500);
-    }
-  }, [searchParams, router]);
-
+  const next = resolveAuthNextPath(searchParams.get("next"));
   useEffect(() => {
-    void doAuthCheck();
-  }, [doAuthCheck]);
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const finish = (ok: boolean) => {
+      if (controller.signal.aborted) return;
+      setStatus(ok ? "success" : "error");
+      timer = setTimeout(
+        () => router.replace(ok ? next : "/login?error=sso_failed"),
+        ok ? 300 : 1500,
+      );
+    };
+    void gatewayRawFetch("", "/api/v1/auth/me", {
+      credentials: "include",
+      signal: controller.signal,
+    }).then(
+      (res) => finish(res.ok),
+      () => finish(false),
+    );
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [next, router]);
 
   return (
     <div className="bg-background relative flex min-h-screen items-center justify-center">

@@ -68,6 +68,7 @@ import {
   pathOfThread,
   titleOfThread,
 } from "@/core/threads/utils";
+import { useScopedState } from "@/core/use-scoped-state";
 import { formatTimeAgo } from "@/core/utils/datetime";
 import { getFileIcon } from "@/core/utils/files";
 import { env } from "@/env";
@@ -500,16 +501,20 @@ function DocumentPreviewDialog({
   onClose: () => void;
 }) {
   const { t } = useI18n();
-  const [preview, setPreview] = useState<ProjectDocumentPreview | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [preview, setPreview] = useScopedState<ProjectDocumentPreview | null>(
+    JSON.stringify([project.id, document?.id]),
+    null,
+  );
+  const [failed, setFailed] = useScopedState(
+    JSON.stringify([project.id, document?.id]),
+    false,
+  );
 
   useEffect(() => {
     if (!document) {
       return;
     }
     let cancelled = false;
-    setPreview(null);
-    setFailed(false);
     fetchProjectDocumentPreview(project.id, document.id)
       .then((result) => {
         if (!cancelled) {
@@ -528,7 +533,7 @@ function DocumentPreviewDialog({
     return () => {
       cancelled = true;
     };
-  }, [project.id, document]);
+  }, [project.id, document, setPreview, setFailed]);
 
   const language = document
     ? (resolveStoredArtifactLanguage(document.name) ?? "text")

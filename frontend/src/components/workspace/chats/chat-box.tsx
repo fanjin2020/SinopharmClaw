@@ -141,7 +141,7 @@ const ChatBoxContent: React.FC<ChatBoxProps> = ({
   const browserView = useMaybeBrowserView();
   const browserViewOpen = browserEnabled && (browserView?.open ?? false);
 
-  const [autoSelectFirstArtifact, setAutoSelectFirstArtifact] = useState(true);
+  const autoSelectFirstArtifact = useRef(true);
   // 重新开放的会话价值为 `artifacts` (见 collectThreadArtifactPaths );从 present_files 调用中收回。
   const stateArtifacts = thread.values.artifacts;
   const threadArtifactPaths = useMemo(
@@ -178,17 +178,16 @@ const ChatBoxContent: React.FC<ChatBoxProps> = ({
 
     if (
       env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY === "true" &&
-      autoSelectFirstArtifact
+      autoSelectFirstArtifact.current
     ) {
       if (threadArtifacts && threadArtifacts.length > 0) {
-        setAutoSelectFirstArtifact(false);
+        autoSelectFirstArtifact.current = false;
         selectArtifact(threadArtifacts[0]!);
       }
     }
   }, [
     threadId,
     artifacts,
-    autoSelectFirstArtifact,
     deselect,
     selectArtifact,
     selectedArtifact,
@@ -323,11 +322,12 @@ const ChatBoxContent: React.FC<ChatBoxProps> = ({
     };
   }, [rightPanelOpen, sidePanelRef]);
 
+  // 收起时保留上次内容，等动画完成后再卸载。
+  if (activeRightPanel && renderedRightPanel !== activeRightPanel) {
+    setRenderedRightPanel(activeRightPanel);
+  }
   useEffect(() => {
-    if (activeRightPanel) {
-      setRenderedRightPanel(activeRightPanel);
-      return;
-    }
+    if (activeRightPanel) return;
 
     const timeout = window.setTimeout(() => {
       setRenderedRightPanel(null);

@@ -1,11 +1,18 @@
 "use client";
 
-import { useVirtualizer } from "@tanstack/react-virtual";
+import {
+  Virtualizer,
+  elementScroll,
+  observeElementOffset,
+  observeElementRect,
+  type VirtualItem,
+} from "@tanstack/react-virtual";
 import {
   useCallback,
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 
@@ -23,6 +30,71 @@ export function calculateScrollMargin(
   scrollTop: number,
 ) {
   return Math.max(0, rootTop - scrollParentTop + scrollTop);
+}
+
+// 视口只在布局提交后更新。React 读取独立快照，滚动时不会复用过期的行坐标。
+function createThreadViewport(
+  getScrollElement: () => HTMLElement | null,
+  estimate: number,
+) {
+  let state: { height: number; rows: VirtualItem[] } = { height: 0, rows: [] };
+  const listeners = new Set<() => void>();
+  function publish(instance: Virtualizer<HTMLElement, HTMLDivElement>) {
+    const height = instance.getTotalSize();
+    const rows = instance.getVirtualItems();
+    if (
+      height === state.height &&
+      rows.length === state.rows.length &&
+      rows.every(
+        (row, i) =>
+          row.key === state.rows[i]?.key &&
+          row.index === state.rows[i]?.index &&
+          row.start === state.rows[i]?.start,
+      )
+    )
+      return;
+    state = { height, rows: rows.map((row) => ({ ...row })) };
+    listeners.forEach((notify) => notify());
+  }
+  const view = new Virtualizer<HTMLElement, HTMLDivElement>({
+    count: 0,
+    estimateSize: () => estimate,
+    getScrollElement,
+    overscan: 8,
+    observeElementRect,
+    observeElementOffset,
+    scrollToFn: elementScroll,
+    onChange: publish,
+  });
+  return {
+    mount: () => view._didMount(),
+    measure: view.measureElement,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    snapshot: () => state,
+    update(
+      items: readonly ThreadListRow[],
+      size: number,
+      parent: typeof getScrollElement,
+      scrollMargin: number,
+    ) {
+      view.setOptions({
+        ...view.options,
+        count: items.length,
+        estimateSize: () => size,
+        getItemKey: (index) => items[index]?.thread_id ?? index,
+        getScrollElement: parent,
+        scrollMargin,
+        enabled: items.length >= VIRTUALIZATION_THRESHOLD,
+      });
+      view._willUpdate();
+      publish(view);
+    },
+  };
 }
 
 export function VirtualThreadList<T extends ThreadListRow>({
@@ -69,14 +141,18 @@ export function VirtualThreadList<T extends ThreadListRow>({
     }
     return () => observer.disconnect();
   }, [getScrollElement, items.length]);
-  const virtualizer = useVirtualizer({
-    count: items.length,
-    estimateSize: () => estimateSize,
-    getItemKey: (index) => items[index]?.thread_id ?? index,
-    getScrollElement,
-    overscan: 8,
-    scrollMargin,
-  });
+  const [viewport] = useState(() =>
+    createThreadViewport(() => null, estimateSize),
+  );
+  const snapshot = useSyncExternalStore(
+    viewport.subscribe,
+    viewport.snapshot,
+    viewport.snapshot,
+  );
+  useLayoutEffect(() => viewport.mount(), [viewport]);
+  useLayoutEffect(() => {
+    viewport.update(items, estimateSize, getScrollElement, scrollMargin);
+  }, [viewport, items, estimateSize, getScrollElement, scrollMargin]);
 
   if (items.length < VIRTUALIZATION_THRESHOLD) {
     return (
@@ -94,15 +170,15 @@ export function VirtualThreadList<T extends ThreadListRow>({
     <div
       ref={rootRef}
       className="relative w-full"
-      style={{ height: `${virtualizer.getTotalSize()}px` }}
+      style={{ height: `${snapshot.height}px` }}
     >
-      {virtualizer.getVirtualItems().map((virtualRow) => {
+      {snapshot.rows.map((virtualRow) => {
         const thread = items[virtualRow.index];
         if (!thread) return null;
         return (
           <div
             key={virtualRow.key}
-            ref={virtualizer.measureElement}
+            ref={viewport.measure}
             data-index={virtualRow.index}
             className="absolute top-0 left-0 w-full"
             style={{

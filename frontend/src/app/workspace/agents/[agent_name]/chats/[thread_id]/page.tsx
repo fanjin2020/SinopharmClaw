@@ -86,6 +86,7 @@ import {
   threadTokenUsageToTokenUsage,
 } from "@/core/threads/token-usage";
 import { projectIdOfThread, textOfMessage } from "@/core/threads/utils";
+import { useScopedState } from "@/core/use-scoped-state";
 import { env } from "@/env";
 import { cn } from "@/lib/utils";
 
@@ -113,10 +114,11 @@ export default function AgentChatPage() {
 
   const { threadId, setThreadId, isNewThread, setIsNewThread, isMock } =
     useThreadChat();
-  // `isNewThread` 出入口历史/托肯-usage取取取
-  // 直到后端创建会话。 `isWelcomeMode` 只控制了中受
-  // 欢迎的布局，因此在提交时可以立即翻转而不会触发急切的历史负载。
-  const [isWelcomeMode, setIsWelcomeMode] = useState(isNewThread);
+  // 提交时立即收起欢迎页，只有后端确认创建会话后才加载历史。
+  const [isWelcomeMode, setIsWelcomeMode] = useScopedState(
+    isNewThread,
+    isNewThread,
+  );
   const [settings, setSettings] = useThreadSettings(threadId);
   const modelControl = useModelControl(
     `${user?.id ?? "anonymous"}:${agent_name}:${threadId}`,
@@ -198,10 +200,6 @@ export default function AgentChatPage() {
         : null,
     [agentKnowledgeEnabled, knowledgeScope, selectorVisible],
   );
-
-  useEffect(() => {
-    setIsWelcomeMode(isNewThread);
-  }, [isNewThread]);
 
   const {
     thread,

@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import type { PromptInputMessage } from "@/components/ai-elements/prompt-input";
 import { gatewayFetch } from "@/core/api/gateway-request";
 import { useCommittedRef } from "@/core/use-committed-value";
+import { useScopedState } from "@/core/use-scoped-state";
 
 import { getAPIClient } from "../api";
 import { useI18n } from "../i18n/hooks";
@@ -228,22 +229,51 @@ export function useThreadStream({
   const [liveMessagesThreadId, setLiveMessagesThreadId] = useState<
     string | null
   >(null);
-  const [pendingSupersededRunIds, setPendingSupersededRunIds] = useState<
+  const [pendingSupersededRunIds, setPendingSupersededRunIds] = useScopedState<
     ReadonlySet<string>
-  >(() => new Set());
+  >(threadId, () => new Set());
   const [pendingSupersededMessageIds, setPendingSupersededMessageIds] =
-    useState<ReadonlySet<string>>(() => new Set());
+    useScopedState<ReadonlySet<string>>(threadId, () => new Set());
   const [isUploading, setIsUploading] = useState(false);
   // 跟踪会话 ID 正在流出处理会话流出时的变化
-  const [onStreamThreadId, setOnStreamThreadId] = useState(() => threadId);
+  const [onStreamThreadId, setOnStreamThreadId] = useScopedState<
+    string | null | undefined
+  >(threadId, threadId);
   // 参考跟踪电流会话 ID 跨音调回，而不会引起再调回，并
   // 允许访问电流会话 id in onUpdateEvent
   const threadIdRef = useRef<string | null>(threadId ?? null);
   const startedRef = useRef(false);
-  const pendingUsageBaselineMessageIdsRef = useRef<Set<string>>(new Set());
+  const [usageBaseline, setUsageBaseline] = useScopedState<Set<string>>(
+    threadId,
+    () => new Set(),
+  );
+  // 路由首次拿到正式编号时，显示会话不变，保留当前提交的消息锚点。
+  const [anchor, setAnchor] = useScopedState<LocalTurnAnchor | null>(
+    currentViewThreadId,
+    null,
+  );
+  const [bridge, setBridge] = useScopedState<{
+    threadId: string | null;
+    previous: readonly string[];
+    order: readonly string[];
+    messages: Message[];
+  } | null>(threadId, null);
+  const bridgeRef = useCommittedRef(bridge);
   const pendingPreparedReplayRef = useRef<PendingPreparedReplayMask | null>(
     null,
   );
+  const messagesRef = useRef<Message[]>([]);
+  // 事件回调使用最近一次已提交的快照。渲染只读取不可变的状态。
+
+  const renderedMessageSnapshotRef = useRef<{
+    threadId: string | null;
+    messages: Message[];
+    order: readonly string[];
+  }>({
+    threadId: null,
+    messages: EMPTY_MESSAGES,
+    order: EMPTY_MESSAGE_IDENTITIES,
+  });
   const listeners = useRef({
     onSend,
     onStart,
@@ -285,16 +315,9 @@ export function useThreadStream({
     listeners.current = { onSend, onStart, onFinish };
   }, [onSend, onStart, onFinish]);
 
-  useEffect(() => {
-    const normalizedThreadId = threadId ?? null;
-    if (!normalizedThreadId) {
-      // 重置后 UI 再回一款全新的未保存会话。
-      startedRef.current = false;
-      setOnStreamThreadId(normalizedThreadId);
-    } else {
-      setOnStreamThreadId(normalizedThreadId);
-    }
-    threadIdRef.current = normalizedThreadId;
+  useLayoutEffect(() => {
+    if (!threadId) startedRef.current = false;
+    threadIdRef.current = threadId ?? null;
   }, [threadId]);
 
   const handleStreamStart = useCallback(
@@ -328,7 +351,7 @@ export function useThreadStream({
       }
       setOnStreamThreadId(_threadId);
     },
-    [currentViewThreadIdRef],
+    [currentViewThreadIdRef, setOnStreamThreadId],
   );
 
   const queryClient = useQueryClient();
@@ -406,7 +429,7 @@ export function useThreadStream({
         pendingPreparedReplayRef.current = null;
       }
     },
-    [],
+    [setPendingSupersededMessageIds, setPendingSupersededRunIds],
   );
 
   const thread = useStream<AgentThreadState>({
@@ -483,15 +506,22 @@ export function useThreadStream({
             ? renderedMessageSnapshotRef.current.messages
             : EMPTY_MESSAGES,
         );
-        transientHistoryOrderRef.current = mergeTransientHistoryBridgeOrder(
-          transientHistoryOrderRef.current,
-          transientMessages,
-        );
-        transientHistoryBridgeRef.current = mergeTransientHistoryBridge(
-          transientHistoryBridgeRef.current,
-          transientMessages,
-        );
-        transientHistoryThreadIdRef.current = threadIdRef.current;
+        const id = threadIdRef.current;
+        const snapshot = renderedMessageSnapshotRef.current;
+        const previous =
+          id === snapshot.threadId ? snapshot.order : EMPTY_MESSAGE_IDENTITIES;
+        setBridge((current) => ({
+          threadId: id,
+          previous,
+          order: mergeTransientHistoryBridgeOrder(
+            current?.order ?? EMPTY_MESSAGE_IDENTITIES,
+            transientMessages,
+          ),
+          messages: mergeTransientHistoryBridge(
+            current?.messages ?? EMPTY_MESSAGES,
+            transientMessages,
+          ),
+        }));
         messagesRef.current = [];
       }
 
@@ -521,12 +551,10 @@ export function useThreadStream({
         setPendingSupersededRunIds(new Set());
         setPendingSupersededMessageIds(new Set());
         messagesRef.current = [];
-        transientHistoryBridgeRef.current = [];
-        transientHistoryOrderRef.current = [];
-        transientHistoryThreadIdRef.current = null;
+        setBridge(null);
         summarizedRef.current = new Set<string>();
-        pendingUsageBaselineMessageIdsRef.current = new Set();
-        localTurnAnchorRef.current = null;
+        setUsageBaseline(new Set());
+        setAnchor(null);
         tasksRef.current = {};
         setTasks({});
         invalidateStoppedThreadCaches(queryClient, threadIdRef.current, isMock);
@@ -571,10 +599,10 @@ export function useThreadStream({
       setPendingSupersededRunIds(new Set());
       setPendingSupersededMessageIds(new Set());
       toast.error(getStreamErrorMessage(error));
-      pendingUsageBaselineMessageIdsRef.current = new Set(
-        messagesRef.current
-          .map(messageIdentity)
-          .filter((id): id is string => Boolean(id)),
+      setUsageBaseline(
+        new Set(
+          messagesRef.current.map(messageIdentity).filter(isNonEmptyString),
+        ),
       );
       if (threadIdRef.current && !isMock) {
         void queryClient.invalidateQueries({
@@ -592,10 +620,10 @@ export function useThreadStream({
       settleActiveRunRejoin();
       listeners.current.onFinish?.(state.values);
       pendingPreparedReplayRef.current = null;
-      pendingUsageBaselineMessageIdsRef.current = new Set(
-        messagesRef.current
-          .map(messageIdentity)
-          .filter((id): id is string => Boolean(id)),
+      setUsageBaseline(
+        new Set(
+          messagesRef.current.map(messageIdentity).filter(isNonEmptyString),
+        ),
       );
       invalidateStoppedThreadCaches(queryClient, threadIdRef.current, isMock);
     },
@@ -643,8 +671,11 @@ export function useThreadStream({
       return;
     }
 
-    rejoin.attempts += 1;
-    rejoin.inFlight = true;
+    activeRunRejoinRef.current = {
+      ...rejoin,
+      attempts: rejoin.attempts + 1,
+      inFlight: true,
+    };
     rememberReconnectRun(resolvedThreadId, resolvedRunId);
     void joinStream(resolvedRunId);
   }, [
@@ -727,136 +758,63 @@ export function useThreadStream({
   const humanMessageCount = renderMessages.filter(
     (m) => m.type === "human",
   ).length;
-  const latestMessageCountsRef = useRef({ humanMessageCount });
   const sendInFlightRef = useRef(false);
-  const messagesRef = useRef<Message[]>([]);
-  // 只有在挂载客户端提交转折后才能取消。 完成/ 停止
-  // / 错误后保留它， 因为 SDK 可以在固定的框
-  // 架中保留其瞬态事件顺序。 下一次本地提交将替换它，
-  // 并重放会话切换或重放空隙来清除它。 空集对新会
-  // 话有意义， 并且不能与没有本地转折锚的重联相混淆。
-  const localTurnAnchorRef = useRef<LocalTurnAnchor | null>(null);
-  // 用于从该平台删除信息的现有流生命周期桥检查点尾巴在犬科运行事件页面 retract 之前观察到日记写回。 它从未被附加到 useThreadHistory坚持了几页。
-  const transientHistoryBridgeRef = useRef<Message[]>([]);
-  // 每一个被捕获检查点的完整身份顺序。 确认的桥
-  // 口条目被从消息缓冲被刷出，但作为不降锚留在此
-  // 处，这样可以将更古老的救援放在最新的第一页。
-  const transientHistoryOrderRef = useRef<readonly string[]>([]);
-  const transientHistoryThreadIdRef = useRef<string | null>(null);
-  // 运行扫描的显示分类账在压缩器
-  // React 或若干滚动检查点窗口之间
-  // 通过时会提供消息对象。 合并的指
-  // 令会根据犬科历史分别锁定这些对象。
-  const renderedMessageSnapshotRef = useRef<{
-    threadId: string | null;
-    messages: Message[];
-    order: readonly string[];
-  }>({
-    threadId: null,
-    messages: EMPTY_MESSAGES,
-    order: EMPTY_MESSAGE_IDENTITIES,
-  });
   const summarizedRef = useRef(new Set<string>());
-  // 服务端确认用户消息后才能撤下本地占位，不能仅凭首条模型增量判断。
-  const prevHumanMsgCountRef = useRef(humanMessageCount);
-  useLayoutEffect(() => {
-    latestMessageCountsRef.current = { humanMessageCount };
-  }, [humanMessageCount]);
 
   // 切换会话时同步清空临时消息、去重记录和提交状态。
   useEffect(() => {
     startedRef.current = false;
     sendInFlightRef.current = false;
-    messagesRef.current = [];
-    transientHistoryBridgeRef.current = [];
-    transientHistoryOrderRef.current = [];
-    transientHistoryThreadIdRef.current = null;
-    renderedMessageSnapshotRef.current = {
-      threadId: null,
-      messages: EMPTY_MESSAGES,
-      order: EMPTY_MESSAGE_IDENTITIES,
-    };
     summarizedRef.current = new Set<string>();
-    pendingUsageBaselineMessageIdsRef.current = new Set();
     pendingPreparedReplayRef.current = null;
-    setPendingSupersededRunIds(new Set());
-    setPendingSupersededMessageIds(new Set());
-    prevHumanMsgCountRef.current =
-      latestMessageCountsRef.current.humanMessageCount;
   }, [threadId]);
 
-  // 新会话拿到正式编号时保留当前轮次，仅在切换视图时清空本地锚点。
-  useEffect(() => {
-    localTurnAnchorRef.current = null;
-  }, [currentViewThreadId]);
-
-  // 持久化历史确认后移除对应的临时消息，避免短暂的写入延迟造成内容闪烁。
-  useEffect(() => {
-    transientHistoryBridgeRef.current = pruneConfirmedTransientMessages(
-      transientHistoryBridgeRef.current,
+  // 服务器确认的消息从过渡列表移除。只在列表确实变化时替换快照。
+  if (bridge) {
+    const messages = pruneConfirmedTransientMessages(
+      bridge.messages,
       visibleHistory,
     );
-    if (transientHistoryBridgeRef.current.length === 0) {
-      transientHistoryOrderRef.current = [];
-      transientHistoryThreadIdRef.current = null;
-    }
-  }, [visibleHistory]);
-
-  useEffect(() => {
-    if (optimisticThreadId && optimisticThreadId !== currentViewThreadId) {
-      setOptimisticMessages([]);
-      setOptimisticThreadId(null);
-    }
-    if (liveMessagesThreadId && liveMessagesThreadId !== currentViewThreadId) {
-      setLiveMessagesThreadId(null);
-    }
-  }, [currentViewThreadId, liveMessagesThreadId, optimisticThreadId]);
-
-  // 当流出开始时没有基线 e.g. 重接，从另一个客
-  // 户端开始运行，或者在中流重新装入页面时，快取当前消
-  // 息，这样只有*新*消息才被视为"待发"表示使用。
-  useEffect(() => {
-    if (
-      thread.isLoading &&
-      pendingUsageBaselineMessageIdsRef.current.size === 0
-    ) {
-      pendingUsageBaselineMessageIdsRef.current = new Set(
-        persistedMessages
-          .map(messageIdentity)
-          .filter((id): id is string => Boolean(id)),
-      );
-    }
-  }, [persistedMessages, thread.isLoading]);
-
-  // 服务器消息到时清晰乐观。
-  // 对于带有人类乐观信息的信息，请等待服务器的人
-  // 类信息到达 RENDER SNAPSHOT —
-  // —身份匹配第一，给定帧的人数增长为回退运行时
-  // 再按键先转动——从不在未按键的每平方阵列中，它
-  // 会撤回本地输入的一连串间隔，然后用户才能看到
-  // 其确认副本。
-  const optimisticMessageCount = optimisticMessages.length;
-  const hasHumanOptimistic = optimisticMessages.some((m) => m.type === "human");
-  useEffect(() => {
-    if (optimisticMessageCount === 0) return;
-
-    const newHumanMsgArrived = humanMessageCount > prevHumanMsgCountRef.current;
-
-    if (!hasHumanOptimistic || newHumanMsgArrived) {
-      setOptimisticMessages([]);
-      setOptimisticThreadId(null);
-    }
-  }, [hasHumanOptimistic, humanMessageCount, optimisticMessageCount]);
-
-  useEffect(() => {
-    if (
-      optimisticMessageCount > 0 &&
-      areOptimisticMessagesConfirmed(optimisticMessages, renderMessages)
-    ) {
-      setOptimisticMessages([]);
-      setOptimisticThreadId(null);
-    }
-  }, [optimisticMessageCount, optimisticMessages, renderMessages]);
+    const order = mergeTransientHistoryBridgeOrder(
+      bridge.order,
+      persistedMessages,
+    );
+    if (messages.length === 0) setBridge(null);
+    else if (
+      messages.length !== bridge.messages.length ||
+      order.length !== bridge.order.length ||
+      order.some((id, index) => id !== bridge.order[index])
+    )
+      setBridge({ ...bridge, messages, order });
+  }
+  if (liveMessagesThreadId && liveMessagesThreadId !== currentViewThreadId) {
+    setLiveMessagesThreadId(null);
+  }
+  // 断线重连时将已经显示的消息排除在本轮新增用量之外。
+  if (
+    thread.isLoading &&
+    usageBaseline.size === 0 &&
+    persistedMessages.length
+  ) {
+    const baseline = new Set(
+      persistedMessages.map(messageIdentity).filter(isNonEmptyString),
+    );
+    if (baseline.size) setUsageBaseline(baseline);
+  }
+  const [humanBaseline, setHumanBaseline] = useScopedState(
+    threadId,
+    humanMessageCount,
+  );
+  if (
+    (optimisticThreadId && optimisticThreadId !== currentViewThreadId) ||
+    (optimisticMessages.length > 0 &&
+      (!optimisticMessages.some((message) => message.type === "human") ||
+        humanMessageCount > humanBaseline ||
+        areOptimisticMessagesConfirmed(optimisticMessages, renderMessages)))
+  ) {
+    setOptimisticMessages([]);
+    setOptimisticThreadId(null);
+  }
 
   const sendMessage = useCallback(
     async (
@@ -874,8 +832,8 @@ export function useThreadStream({
 
       // 在显示乐观消息之前抓取当前人类消息数，
       // 这样我们就可以等待服务器的用户输入副本。
-      prevHumanMsgCountRef.current = humanMessageCount;
-      pendingUsageBaselineMessageIdsRef.current = new Set(
+      setHumanBaseline(humanMessageCount);
+      const baseline = new Set(
         persistedMessages
           .map(messageIdentity)
           .filter((id): id is string => Boolean(id)),
@@ -888,16 +846,17 @@ export function useThreadStream({
       // 转弯的锚。
       const hideFromUI = options?.additionalKwargs?.hide_from_ui === true;
       const humanMessageId = `local-human-${uuid()}`;
-      localTurnAnchorRef.current = {
+      setUsageBaseline(baseline);
+      setAnchor({
         threadId,
         humanIdentity: hideFromUI ? null : `message:${humanMessageId}`,
-        baselineIdentities: new Set(pendingUsageBaselineMessageIdsRef.current),
+        baselineIdentities: baseline,
         preSubmitHistoryIdentities: new Set(
           visibleHistory.map(messageIdentity).filter(isNonEmptyString),
         ),
         preSubmitBridgeIdentities: new Set(
-          transientHistoryThreadIdRef.current === threadId
-            ? transientHistoryBridgeRef.current
+          bridgeRef.current?.threadId === threadId
+            ? bridgeRef.current.messages
                 .map(messageIdentity)
                 .filter(isNonEmptyString)
             : EMPTY_MESSAGE_IDENTITIES,
@@ -906,7 +865,7 @@ export function useThreadStream({
           ...visibleHistory,
           ...persistedMessages,
         ]),
-      };
+      });
 
       // 建立带有上传状态的乐观文件列表
       const optimisticFiles: FileInMessage[] = (message.files ?? []).map(
@@ -1055,21 +1014,25 @@ export function useThreadStream({
         setOptimisticThreadId(null);
         setLiveMessagesThreadId(null);
         setIsUploading(false);
-        localTurnAnchorRef.current = null;
+        setAnchor(null);
         throw error;
       } finally {
         sendInFlightRef.current = false;
       }
     },
     [
-      thread,
-      t.uploads.uploadingFiles,
-      locale,
-      context,
-      queryClient,
+      setHumanBaseline,
       humanMessageCount,
       persistedMessages,
+      setUsageBaseline,
+      setAnchor,
       visibleHistory,
+      bridgeRef,
+      t.uploads.uploadingFiles,
+      thread,
+      context,
+      locale,
+      queryClient,
     ],
   );
 
@@ -1089,24 +1052,25 @@ export function useThreadStream({
         return false;
       }
       sendInFlightRef.current = true;
-      prevHumanMsgCountRef.current = humanMessageCount;
-      pendingUsageBaselineMessageIdsRef.current = new Set(
+      setHumanBaseline(humanMessageCount);
+      const baseline = new Set(
         persistedMessages
           .map(messageIdentity)
           .filter((id): id is string => Boolean(id)),
       );
-      localTurnAnchorRef.current = {
+      setUsageBaseline(baseline);
+      setAnchor({
         threadId,
         // 重放转弯不会提交新的可见人。一旦在下方
         // 降落，编辑回放会采用准备反应的替换身份。
         humanIdentity: null,
-        baselineIdentities: new Set(pendingUsageBaselineMessageIdsRef.current),
+        baselineIdentities: baseline,
         preSubmitHistoryIdentities: new Set(
           visibleHistory.map(messageIdentity).filter(isNonEmptyString),
         ),
         preSubmitBridgeIdentities: new Set(
-          transientHistoryThreadIdRef.current === threadId
-            ? transientHistoryBridgeRef.current
+          bridgeRef.current?.threadId === threadId
+            ? bridgeRef.current.messages
                 .map(messageIdentity)
                 .filter(isNonEmptyString)
             : EMPTY_MESSAGE_IDENTITIES,
@@ -1115,7 +1079,7 @@ export function useThreadStream({
           ...visibleHistory,
           ...persistedMessages,
         ]),
-      };
+      });
       setLiveMessagesThreadId(threadId);
       listeners.current.onSend?.(threadId);
       let preparedSupersededRunId: string | null = null;
@@ -1125,23 +1089,26 @@ export function useThreadStream({
         const prepared = await prepare();
         preparedSupersededRunId = prepared.target_run_id;
         preparedSupersededMessageIds = getSupersededMessageIds(prepared);
-        prevHumanMsgCountRef.current = countHumanMessagesExcludingSuperseded(
-          persistedMessages,
-          preparedSupersededMessageIds,
+        setHumanBaseline(
+          countHumanMessagesExcludingSuperseded(
+            persistedMessages,
+            preparedSupersededMessageIds,
+          ),
         );
         const replacementHumanMessageId =
           "replacement_human_message_id" in prepared &&
           typeof prepared.replacement_human_message_id === "string"
             ? prepared.replacement_human_message_id
             : undefined;
-        const replayAnchor = localTurnAnchorRef.current;
-        if (replayAnchor?.threadId === threadId && replacementHumanMessageId) {
-          // 编辑重放服务器准备的替换身份;
-          // 替换语义保留在准备响应中。
-          localTurnAnchorRef.current = {
-            ...replayAnchor,
-            humanIdentity: `message:${replacementHumanMessageId}`,
-          };
+        if (replacementHumanMessageId) {
+          setAnchor((current) =>
+            current?.threadId === threadId
+              ? {
+                  ...current,
+                  humanIdentity: `message:${replacementHumanMessageId}`,
+                }
+              : current,
+          );
         }
         const pendingReplay: PendingPreparedReplayMask = {
           kind: replacementHumanMessageId ? "edit" : "regenerate",
@@ -1199,7 +1166,7 @@ export function useThreadStream({
         setOptimisticMessages([]);
         setOptimisticThreadId(null);
         setLiveMessagesThreadId(null);
-        localTurnAnchorRef.current = null;
+        setAnchor(null);
         if (preparedSupersededRunId) {
           const supersededRunId = preparedSupersededRunId;
           pendingPreparedReplayRef.current = null;
@@ -1217,13 +1184,19 @@ export function useThreadStream({
       }
     },
     [
-      context,
-      locale,
+      setHumanBaseline,
       humanMessageCount,
       persistedMessages,
-      queryClient,
-      thread,
+      setUsageBaseline,
+      setAnchor,
       visibleHistory,
+      bridgeRef,
+      setPendingSupersededRunIds,
+      setPendingSupersededMessageIds,
+      thread,
+      context,
+      locale,
+      queryClient,
     ],
   );
 
@@ -1321,15 +1294,20 @@ export function useThreadStream({
   );
 
   // 只缓存已经提交的界面。历史回填不完整时，事件处理器仍可读取上次完整的消息列表。
+  const snapshotThread = useRef(threadId);
   useLayoutEffect(() => {
-    if (persistedMessages.length >= messagesRef.current.length) {
+    if (
+      snapshotThread.current !== threadId ||
+      persistedMessages.length >= messagesRef.current.length
+    ) {
+      snapshotThread.current = threadId;
       messagesRef.current = persistedMessages;
     }
-  }, [persistedMessages]);
+  }, [persistedMessages, threadId]);
 
   const rawVisibleOptimisticMessages = getVisibleOptimisticMessages(
     optimisticThreadId === currentViewThreadId ? optimisticMessages : [],
-    prevHumanMsgCountRef.current,
+    humanBaseline,
     humanMessageCount,
   );
   const visibleOptimisticMessages =
@@ -1337,41 +1315,17 @@ export function useThreadStream({
       ? EMPTY_MESSAGES
       : rawVisibleOptimisticMessages;
 
-  const transientHistoryOrder =
-    transientHistoryBridgeRef.current.length > 0 &&
-    transientHistoryThreadIdRef.current === threadId
-      ? mergeTransientHistoryBridgeOrder(
-          transientHistoryOrderRef.current,
-          persistedMessages,
-        )
-      : transientHistoryOrderRef.current;
-  const previouslyRenderedOrder =
-    renderedMessageSnapshotRef.current.threadId === threadId
-      ? renderedMessageSnapshotRef.current.order
-      : EMPTY_MESSAGE_IDENTITIES;
-
-  // 提交后更新临时消息顺序，避免被中断的渲染改写下一轮的顺序。
-  useEffect(() => {
-    if (
-      transientHistoryBridgeRef.current.length > 0 &&
-      transientHistoryThreadIdRef.current === threadId
-    ) {
-      transientHistoryOrderRef.current = mergeTransientHistoryBridgeOrder(
-        transientHistoryOrderRef.current,
-        persistedMessages,
-      );
-    }
-  }, [persistedMessages, threadId]);
-
-  // 瞬间桥回想在锁起的路口中随这些道口已经捕捉到的溪
-  // 流/历史更新而突变，
-  // resolveTransientHistoryBridge 是幂等入道犬史所
-  // 吸收，因此在相接快照上回忆不能把一通悬索桥钉住。
+  const transientHistoryOrder = bridge
+    ? bridge.order
+    : EMPTY_MESSAGE_IDENTITIES;
+  const previouslyRenderedOrder = bridge
+    ? bridge.previous
+    : EMPTY_MESSAGE_IDENTITIES;
   const mergedMessages = useMemo(() => {
     const effectiveHistory = resolveThreadTransientHistoryBridge(
       visibleHistory,
-      transientHistoryBridgeRef.current,
-      transientHistoryThreadIdRef.current,
+      bridge?.messages ?? EMPTY_MESSAGES,
+      bridge?.threadId ?? null,
       threadId,
       transientHistoryOrder,
       previouslyRenderedOrder,
@@ -1382,9 +1336,7 @@ export function useThreadStream({
       visibleOptimisticMessages,
     );
     const localTurnAnchor =
-      localTurnAnchorRef.current?.threadId === currentViewThreadId
-        ? localTurnAnchorRef.current
-        : null;
+      anchor?.threadId === currentViewThreadId ? anchor : null;
     const canonicalHistoryIdentities = new Set(
       visibleHistory.map(messageIdentity).filter(isNonEmptyString),
     );
@@ -1435,6 +1387,8 @@ export function useThreadStream({
         );
   }, [
     currentViewThreadId,
+    anchor,
+    bridge,
     previouslyRenderedOrder,
     renderMessages,
     threadId,
@@ -1491,10 +1445,7 @@ export function useThreadStream({
     threadId,
   ]);
   const pendingUsageMessages = thread.isLoading
-    ? getMessagesAfterBaseline(
-        persistedMessages,
-        pendingUsageBaselineMessageIdsRef.current,
-      )
+    ? getMessagesAfterBaseline(persistedMessages, usageBaseline)
     : [];
 
   // 合并历史、活流和显示的乐观信息可能与 thread.messages

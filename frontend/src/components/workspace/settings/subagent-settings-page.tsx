@@ -1,7 +1,7 @@
 "use client";
 
 import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -41,6 +41,7 @@ import {
   useUpdateManagedSubagent,
 } from "@/core/subagents";
 import type { Subagent } from "@/core/subagents";
+import { useScopedState } from "@/core/use-scoped-state";
 
 import { SettingsSection } from "./settings-section";
 import {
@@ -256,11 +257,9 @@ function SubagentEditor({
   const { models } = useModels();
   const create = useCreateManagedSubagent();
   const update = useUpdateManagedSubagent();
-  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
-
-  useEffect(() => {
-    setDraft(value && value !== "new" ? draftFrom(value) : EMPTY_DRAFT);
-  }, [value]);
+  const [draft, setDraft] = useScopedState<Draft>(JSON.stringify(value), () =>
+    value && value !== "new" ? draftFrom(value) : EMPTY_DRAFT,
+  );
 
   const isNew = value === "new";
   const pending = create.isPending || update.isPending;

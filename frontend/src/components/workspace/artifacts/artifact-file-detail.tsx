@@ -59,6 +59,7 @@ import { writeTextToClipboard } from "@/core/clipboard";
 import { useI18n } from "@/core/i18n/hooks";
 import { findToolCallResult } from "@/core/messages/utils";
 import { installSkill, SkillRequestError } from "@/core/skills/api";
+import { useScopedState } from "@/core/use-scoped-state";
 import {
   canBrowserPreviewFile,
   checkCodeFile,
@@ -125,17 +126,13 @@ export function ArtifactFileDetail({
     }
     return [filepath];
   });
-  useEffect(() => {
-    if (isWriteFile || artifacts.includes(filepath)) {
-      return;
-    }
-    setOpenedPresentedFilepaths((current) => {
-      if (current.includes(filepath)) {
-        return current;
-      }
-      return [...current, filepath];
-    });
-  }, [artifacts, filepath, isWriteFile]);
+  if (
+    !isWriteFile &&
+    !artifacts.includes(filepath) &&
+    !openedPresentedFilepaths.includes(filepath)
+  ) {
+    setOpenedPresentedFilepaths([...openedPresentedFilepaths, filepath]);
+  }
   const artifactOptions = useMemo(() => {
     if (isWriteFile) {
       return artifacts;
@@ -263,16 +260,14 @@ export function ArtifactFileDetail({
     });
   }, [content, filepath, isWriteFile, setDrafts, sha256, truncated]);
 
-  const [viewMode, setViewMode] = useState<"code" | "preview">(
+  const [viewMode, setViewMode] = useScopedState<"code" | "preview">(
+    JSON.stringify([filepathFromProps, artifactViewState.initialViewMode]),
     artifactViewState.initialViewMode,
   );
   const [isInstalling, setIsInstalling] = useState(false);
   const isLoadingFullContent = fullContentRequested && isLoading;
   const effectiveViewMode =
     truncated && language === "html" ? "code" : viewMode;
-  useEffect(() => {
-    setViewMode(artifactViewState.initialViewMode);
-  }, [artifactViewState.initialViewMode, filepathFromProps]);
 
   const confirmDiscard = useCallback(() => {
     return !isDirty || window.confirm(t.artifactEditing.discardChanges);
@@ -393,6 +388,7 @@ export function ArtifactFileDetail({
     isDirty,
     isMock,
     isSaving,
+    setIsSaving,
     queryClient,
     setDrafts,
     t.artifactEditing,
@@ -780,68 +776,24 @@ function useThrottledValue(
   intervalMs: number,
   resetKey: string,
 ) {
-  const [snapshot, setSnapshot] = useState({ value, resetKey });
-  const latestValueRef = useRef(value);
-  const lastFlushAtRef = useRef(0);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const resetKeyRef = useRef(resetKey);
-
+  const [snapshot, setSnapshot] = useScopedState(resetKey, value);
+  const lastFlush = useRef<{ key: string; time: number } | null>(null);
   useEffect(() => {
-    latestValueRef.current = value;
-
-    if (resetKeyRef.current !== resetKey) {
-      resetKeyRef.current = resetKey;
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-        timeoutRef.current = null;
-      }
-      lastFlushAtRef.current = Date.now();
-      setSnapshot({ value, resetKey });
+    if (intervalMs <= 0 || lastFlush.current?.key !== resetKey) {
+      lastFlush.current = { key: resetKey, time: Date.now() };
       return;
     }
-
-    if (intervalMs <= 0) {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-        timeoutRef.current = null;
-      }
-      lastFlushAtRef.current = Date.now();
-      setSnapshot({ value, resetKey });
-      return;
-    }
-
-    const now = Date.now();
-    const elapsed = now - lastFlushAtRef.current;
-    if (lastFlushAtRef.current === 0 || elapsed >= intervalMs) {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-        timeoutRef.current = null;
-      }
-      lastFlushAtRef.current = now;
-      setSnapshot({ value, resetKey });
-      return;
-    }
-
-    if (timeoutRef.current) {
-      return;
-    }
-
-    timeoutRef.current = setTimeout(() => {
-      timeoutRef.current = null;
-      lastFlushAtRef.current = Date.now();
-      setSnapshot({ value: latestValueRef.current, resetKey });
-    }, intervalMs - elapsed);
-  }, [intervalMs, resetKey, value]);
-
-  useEffect(() => {
-    return () => {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-      }
-    };
-  }, []);
-
-  return intervalMs <= 0 || snapshot.resetKey !== resetKey
-    ? value
-    : snapshot.value;
+    if (snapshot === value) return;
+    // 以最后一次刷新为起点，连续输入只替换待展示值，不延长窗口。
+    const remaining = Math.max(
+      0,
+      intervalMs - (Date.now() - lastFlush.current.time),
+    );
+    const timer = setTimeout(() => {
+      lastFlush.current = { key: resetKey, time: Date.now() };
+      setSnapshot(value);
+    }, remaining);
+    return () => clearTimeout(timer);
+  }, [intervalMs, resetKey, setSnapshot, snapshot, value]);
+  return intervalMs <= 0 ? value : snapshot;
 }

@@ -5,8 +5,6 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useRef,
-  useState,
   type ReactNode,
   type SetStateAction,
 } from "react";
@@ -15,6 +13,8 @@ import { useSidebar } from "@/components/ui/sidebar";
 import { useArtifactDrafts } from "@/core/artifacts/draft-context";
 import type { ArtifactDraftState } from "@/core/artifacts/editing";
 import { useAuth } from "@/core/auth/AuthProvider";
+import { useHydrated } from "@/core/use-committed-value";
+import { useScopedState } from "@/core/use-scoped-state";
 import { env } from "@/env";
 
 export interface ArtifactsContextType {
@@ -85,40 +85,41 @@ interface ArtifactsProviderProps {
 }
 
 export function ArtifactsProvider({ children }: ArtifactsProviderProps) {
-  const [artifacts, setArtifacts] = useState<string[]>([]);
-  const [selectedArtifact, setSelectedArtifact] = useState<string | null>(null);
-  const [autoSelect, setAutoSelect] = useState(true);
-  const [open, setOpen] = useState(
-    env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY === "true",
-  );
-  const [autoOpen, setAutoOpen] = useState(true);
-  const [editingPath, setEditingPath] = useState<string | null>(null);
   const { setOpen: setSidebarOpen } = useSidebar();
   const pathname = usePathname();
   const { user } = useAuth();
+  const hydrated = useHydrated();
+  const scope = hydrated ? pathname : null;
+  const [persisted] = useScopedState(scope, () =>
+    scope ? readPersistedState(scope) : null,
+  );
+  const [artifacts, setArtifacts] = useScopedState<string[]>(
+    scope,
+    persisted?.artifacts ?? [],
+  );
+  const [selectedArtifact, setSelectedArtifact] = useScopedState<string | null>(
+    scope,
+    persisted?.selectedArtifact ?? null,
+  );
+  const [autoSelect, setAutoSelect] = useScopedState(
+    scope,
+    !persisted?.selectedArtifact,
+  );
+  const [open, setOpen] = useScopedState(
+    scope,
+    persisted?.open ?? env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY === "true",
+  );
+  const [autoOpen, setAutoOpen] = useScopedState(scope, true);
+  const [editingPath, setEditingPath] = useScopedState<string | null>(
+    scope,
+    null,
+  );
   const { drafts, setDrafts } = useArtifactDrafts(
     pathname ?? "",
     user?.id ?? null,
   );
-  const hydratedPathRef = useRef<string | null>(null);
-
   useEffect(() => {
-    if (!pathname) {
-      return;
-    }
-
-    const persisted = readPersistedState(pathname);
-    setArtifacts(persisted?.artifacts ?? []);
-    setSelectedArtifact(persisted?.selectedArtifact ?? null);
-    setOpen(persisted?.open ?? env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY === "true");
-    setAutoOpen(true);
-    setAutoSelect(!persisted?.selectedArtifact);
-    setEditingPath(null);
-    hydratedPathRef.current = pathname;
-  }, [pathname]);
-
-  useEffect(() => {
-    if (!pathname || hydratedPathRef.current !== pathname) {
+    if (!pathname || !hydrated) {
       return;
     }
     try {
@@ -129,7 +130,7 @@ export function ArtifactsProvider({ children }: ArtifactsProviderProps) {
     } catch {
       // 浏览器存储器可以被禁用或被完全关闭。面板状态必须持续工作。
     }
-  }, [artifacts, open, pathname, selectedArtifact]);
+  }, [artifacts, hydrated, open, pathname, selectedArtifact]);
 
   const select = useCallback(
     (artifact: string, autoSelect = false) => {
@@ -148,7 +149,7 @@ export function ArtifactsProvider({ children }: ArtifactsProviderProps) {
     setSelectedArtifact(null);
     setAutoSelect(true);
     setOpen(false);
-  }, []);
+  }, [setAutoSelect, setOpen, setSelectedArtifact]);
 
   const value: ArtifactsContextType = {
     artifacts,

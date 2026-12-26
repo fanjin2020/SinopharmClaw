@@ -105,17 +105,13 @@ export default function ScheduledTasksPage() {
     document.title = `${t.sidebar.scheduledTasks} - ${t.pages.appName}`;
   }, [t.pages.appName, t.sidebar.scheduledTasks]);
 
-  // 深链接 `?task_id=` 到当前标签或搜索隐藏的任务中，
-  // 无论如何显示它: 切换到"All" 并清除搜索， 一次每个链接。
-  const appliedLink = useRef<string | null>(null);
-  useEffect(() => {
-    if (!taskIdParam || appliedLink.current === taskIdParam) return;
-    const target = tasks.find((task) => task.id === taskIdParam);
-    if (!target) return;
-    appliedLink.current = taskIdParam;
-    if (!inTab(target, tab)) setTab("all");
-    if (!matchesScheduledTaskQuery(target, search)) setSearch("");
-  }, [search, tab, taskIdParam, tasks]);
+  // 只在链接对应的任务首次可用时调整筛选，之后尊重用户的手动选择。
+  const [appliedLink, setAppliedLink] = useState<string | null>(null);
+  if (taskIdParam && pinnedTask && appliedLink !== taskIdParam) {
+    setAppliedLink(taskIdParam);
+    if (!inTab(pinnedTask, tab)) setTab("all");
+    if (!matchesScheduledTaskQuery(pinnedTask, search)) setSearch("");
+  }
 
   const replaceQuery = useCallback(
     (taskId: string | null, { keepThread = true } = {}) => {
@@ -147,7 +143,7 @@ export default function ScheduledTasksPage() {
   };
 
   const selectTask = (taskId: string) => {
-    appliedLink.current = taskId;
+    setAppliedLink(taskId);
     replaceQuery(taskId);
     // 下面 `lg` 细节坐落于列表下:将其取入视野。
     if (
@@ -391,7 +387,7 @@ export default function ScheduledTasksPage() {
         }}
         onSaved={(task, mode) => {
           if (mode !== "edit") {
-            appliedLink.current = null;
+            setAppliedLink(null);
             // 聊天中不包含的新任务(默认的新线索模式
             // 没有聊天)不在聊天列表中: 放下过滤器。
             const ownedByChat =

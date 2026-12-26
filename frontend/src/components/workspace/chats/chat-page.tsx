@@ -85,6 +85,7 @@ import {
 } from "@/core/threads/token-usage";
 import { projectIdOfThread, textOfMessage } from "@/core/threads/utils";
 import { useHydrated } from "@/core/use-committed-value";
+import { useScopedState } from "@/core/use-scoped-state";
 import { env } from "@/env";
 import { cn } from "@/lib/utils";
 
@@ -111,12 +112,11 @@ export default function ChatPage() {
   // );一旦实现 URL,则被会话路线所取代，
   // 并失去参数。无效的ID通过后端的录入而放弃。
   const projectParam = isNewThread ? searchParams.get("project") : null;
-  // `isNewThread` 追踪后端是否还有会话- 打开 SDK
-  // 历史取来(参见问题#2746) `isWelcomeMode`
-  // 是视觉欢迎的布局(以输入为中心，英雄为主，动作快);我们翻到
-  // false,即用户立即提交 UI 动画的那一刻，尽管
-  // `isNewThread` 仍然会停留 true 到后端实际创建会话。
-  const [isWelcomeMode, setIsWelcomeMode] = useState(isNewThread);
+  // 提交时立即收起欢迎页，只有后端确认创建会话后才加载历史。
+  const [isWelcomeMode, setIsWelcomeMode] = useScopedState(
+    isNewThread,
+    isNewThread,
+  );
   const queryClient = useQueryClient();
   const [settings, setSettings] = useThreadSettings(threadId);
   const modelControl = useModelControl(
@@ -124,8 +124,10 @@ export default function ChatPage() {
     locale,
   );
   const prepareModelControl = modelControl.prepare;
-  const [modelChoiceSummary, setModelChoiceSummary] = useState("");
-  useEffect(() => setModelChoiceSummary(""), [threadId, user?.id]);
+  const [modelChoiceSummary, setModelChoiceSummary] = useScopedState(
+    JSON.stringify([user?.id, threadId]),
+    "",
+  );
   const [localSettings, setLocalSettings] = useLocalSettings();
   const { enabled: browserControlEnabled } = useBrowserControlEnabled();
   const { tokenUsageEnabled } = useModels();
@@ -157,42 +159,33 @@ export default function ChatPage() {
   const mounted = useHydrated();
   useSpecificChatMode();
 
-  // 在会话之间的导航时保持受欢迎的布局同步(边栏点击,"新聊天"按钮).
-  // Sontinent in /chats/new 通过下方的
-  // onSend - `isNewThread` 会将布局翻转- true
-  // 会一直停留到 onStart,因此在提交过渡期间这种效果是无害的。
-  useEffect(() => {
-    setIsWelcomeMode(isNewThread);
-  }, [isNewThread]);
-
   const { showNotification } = useNotification();
   const { scopeSelectionEnabled } = useKnowledgeBaseEnabled();
   const selectorVisible =
     scopeSelectionEnabled && env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY !== "true";
+  // 新会话首次得到正式编号时保留选择，切换到另一段对话时恢复默认范围。
+  const [conversation, setConversation] = useState({
+    threadId,
+    isNewThread,
+    selectorVisible,
+  });
   const [knowledgeScope, setKnowledgeScope] =
-    useState<KnowledgeScopeSelection | null>(null);
-  const previousConversationRef = useRef({ threadId, isNewThread });
-
-  useEffect(() => {
-    setKnowledgeScope((current) => {
-      if (!selectorVisible) return null;
-      return current ?? ALL_KNOWLEDGE_SCOPE;
-    });
-  }, [selectorVisible]);
-
-  useEffect(() => {
-    const previous = previousConversationRef.current;
+    useState<KnowledgeScopeSelection | null>(
+      selectorVisible ? ALL_KNOWLEDGE_SCOPE : null,
+    );
+  if (
+    conversation.threadId !== threadId ||
+    conversation.isNewThread !== isNewThread ||
+    conversation.selectorVisible !== selectorVisible
+  ) {
+    setConversation({ threadId, isNewThread, selectorVisible });
     if (
-      previous.threadId !== threadId ||
-      previous.isNewThread !== isNewThread
+      conversation.selectorVisible !== selectorVisible ||
+      !(conversation.isNewThread && !isNewThread)
     ) {
-      const isNewThreadRouteReplacement = previous.isNewThread && !isNewThread;
-      if (!isNewThreadRouteReplacement) {
-        setKnowledgeScope(selectorVisible ? ALL_KNOWLEDGE_SCOPE : null);
-      }
+      setKnowledgeScope(selectorVisible ? ALL_KNOWLEDGE_SCOPE : null);
     }
-    previousConversationRef.current = { threadId, isNewThread };
-  }, [isNewThread, selectorVisible, threadId]);
+  }
 
   const currentKnowledgeScopeSnapshot = useMemo(
     () =>
@@ -452,15 +445,16 @@ export default function ChatPage() {
       void sendPromise;
     },
     [
+      setModelChoiceSummary,
+      prepareModelControl,
+      ensureProjectThread,
+      isNewThread,
+      projectParam,
       currentKnowledgeScopeSnapshot,
       sendMessage,
       threadId,
-      ensureProjectThread,
-      prepareModelControl,
       settings.context.mode,
       locale,
-      isNewThread,
-      projectParam,
       setThreadId,
       setIsNewThread,
     ],

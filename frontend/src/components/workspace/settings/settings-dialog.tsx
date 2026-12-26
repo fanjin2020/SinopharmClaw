@@ -11,7 +11,6 @@ import {
   TimerIcon,
 } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
 
 import {
   Dialog,
@@ -22,6 +21,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useAuth } from "@/core/auth/AuthProvider";
 import { useI18n } from "@/core/i18n/hooks";
+import { useScopedState } from "@/core/use-scoped-state";
 import { cn } from "@/lib/utils";
 
 import { SettingsSection as SettingsPageSection } from "./settings-section";
@@ -111,16 +111,10 @@ export function SettingsDialog(props: SettingsDialogProps) {
       ? "appearance"
       : requested;
   const { t } = useI18n();
-  const [activeSection, setActiveSection] =
-    useState<SettingsSection>(defaultSection);
-
-  useEffect(() => {
-    // 打开对话框时， 确保活动部分遵循调用方的意向。
-    // 这样可以让像"About"这样的触发器直接打开该页面上的对话。
-    if (dialogProps.open) {
-      setActiveSection(defaultSection);
-    }
-  }, [defaultSection, dialogProps.open]);
+  const [activeSection, setActiveSection] = useScopedState<SettingsSection>(
+    JSON.stringify([dialogProps.open, defaultSection]),
+    defaultSection,
+  );
 
   const sections: {
     id: SettingsSection;

@@ -39,7 +39,7 @@ async function loadNotificationHook({
   rs.doMock("react", () => ({
     useCallback: <T extends (...args: never[]) => unknown>(callback: T) =>
       callback,
-    useEffect: () => undefined,
+    useSyncExternalStore: (_subscribe: unknown, read: () => boolean) => read(),
     useRef: <T>(initialValue: T) => ({ current: initialValue }),
     useState: <T>(initialValue: T) => {
       if (initialValue === "default") {

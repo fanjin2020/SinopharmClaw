@@ -2,9 +2,10 @@
 
 import CodeMirror from "@uiw/react-codemirror";
 import { useTheme } from "next-themes";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
 import { Textarea } from "@/components/ui/textarea";
+import { useScopedState } from "@/core/use-scoped-state";
 import { cn } from "@/lib/utils";
 
 import { loadCodeEditorExtensions } from "./code-editor-extensions";
@@ -37,13 +38,12 @@ export function CodeEditor({
     thread: { isLoading },
   } = useThread();
   const { resolvedTheme } = useTheme();
-  const [loaded, setLoaded] = useState<
+  const [loaded, setLoaded] = useScopedState<
     Awaited<ReturnType<typeof loadCodeEditorExtensions>> | undefined
-  >();
+  >(JSON.stringify([language, resolvedTheme]), undefined);
 
   useEffect(() => {
     let cancelled = false;
-    setLoaded(undefined);
     void loadCodeEditorExtensions(
       language,
       resolvedTheme === "dark" ? "dark" : "light",
@@ -53,7 +53,7 @@ export function CodeEditor({
     return () => {
       cancelled = true;
     };
-  }, [language, resolvedTheme]);
+  }, [language, resolvedTheme, setLoaded]);
 
   return (
     <div

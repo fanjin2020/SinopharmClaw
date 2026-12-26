@@ -23,6 +23,8 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           version: "0.11.1"
+      - name: 检查图片处理依赖的使用范围
+        run: python3 backend/scripts/check_image_imports.py
       - name: 校验网关和备份脚本
         working-directory: backend
         run: |

@@ -551,11 +551,13 @@ function LarkIntegrationCard() {
   ) => {
     clearAuthRetryTimer();
     if (!isActiveFlow(generation)) return;
-    if (Date.now() >= authDeadlineRef.current) {
-      toast.info(t.settings.integrations.lark.authorizationStillPending);
-      return;
-    }
     authRetryTimeoutRef.current = setTimeout(() => {
+      // 等待期间授权可能已过期，发起下一次请求前再次核对。
+      if (!isActiveFlow(generation)) return;
+      if (Date.now() >= authDeadlineRef.current) {
+        toast.info(t.settings.integrations.lark.authorizationStillPending);
+        return;
+      }
       completeAuthorization(deviceCode, serverGeneration, {
         automatic: true,
         attemptId,

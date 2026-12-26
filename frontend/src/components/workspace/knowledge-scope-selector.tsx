@@ -7,7 +7,7 @@ import {
   Loader2Icon,
   SearchIcon,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -32,6 +32,7 @@ import {
   type KnowledgeScopeSelection,
   type RetrievalCatalogItem,
 } from "@/core/knowledge";
+import { useScopedState } from "@/core/use-scoped-state";
 import { cn } from "@/lib/utils";
 
 import { Tooltip } from "./tooltip";
@@ -256,8 +257,9 @@ export function KnowledgeScopeSelector({
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState(() =>
-    cloneKnowledgeScopeSelection(selection),
+  const [draft, setDraft] = useScopedState(
+    JSON.stringify([open, selection]),
+    () => cloneKnowledgeScopeSelection(selection),
   );
   const [expandedDatasetId, setExpandedDatasetId] = useState<string | null>(
     null,
@@ -304,10 +306,6 @@ export function KnowledgeScopeSelector({
       !unavailableReason,
     retry: false,
   });
-
-  useEffect(() => {
-    if (open) setDraft(cloneKnowledgeScopeSelection(selection));
-  }, [open, selection]);
 
   const counts = countKnowledgeScopeSelection(selection);
   const label =

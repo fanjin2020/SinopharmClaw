@@ -14,3 +14,11 @@
 - `POST /api/scheduled-tasks/preview-cron` requires authenticated `threads:read`. Bounded cron previews call the shared scheduler calculator in `asyncio.to_thread`, preserving its DST semantics. Capture the optional aware reference once; return UTC and offset-bearing local occurrences without acquiring task/thread/run stores or dispatching work. This advisory API does not reserve execution.
 - Gateway MCP/skill updates write `extensions_config.json` at runtime. Production Compose mounts it read-write (`config.yaml` stays `:ro`); Helm seeds a writable home-volume copy. Hold both `extensions_config_write_lock` and the sidecar advisory `extensions_config_file_lock` during read-modify-write to prevent lost updates across workers. `atomic_write_extensions_config` uses temp-file replacement; only mount-point `EBUSY` permits a non-atomic in-place overwrite (crashes can truncate). Warn about this fallback once per target; propagate other errors. `get_extensions_config()` revalidates reads by file signature; see [config caching](../packages/harness/sinopharm/config/AGENTS.md). Tests: `tests/test_compose_extensions_config_writable.py`, `tests/test_extensions_config_atomic_write.py`, `tests/test_helm_extensions_config_writable.py`.
 - MCP cache reset scope and discovery fencing: [MCP guide](../packages/harness/sinopharm/mcp/AGENTS.md).
+
+## 单次运行的状态边界
+
+网关的 `start_run` 将本次请求交给 `_RunAdmission`。读取操作者权限前校验请求，在线程目标锁内再次授权并判定是否可以复用请求。只有新运行接收工作协程，未交接的流租约在退出时回收，可信代办身份最后复位。
+
+运行器的 `run_agent` 为每个任务创建 `_RunExecution`。领取失败也要执行收尾。成功领取后，保存恢复点和工作区快照，构造运行上下文，再进入流式循环。每轮 `_GoalContinuation` 仅读取当前目标和当前检查点的证据。评价格式异常最多重试一次。中断、缺少回执、仍需人工确认或目标更换时不得发起自动续跑。
+
+运行收尾由独立任务负责，先确认进度与最终状态，再通知调用方并封存证据。失去运行所有权时禁止提交终态。清理任务即使收到宿主取消信号也要归还日志、流租约及沙箱资源。详见[回归方法](../../docs/review24-followup-20261226.md)。

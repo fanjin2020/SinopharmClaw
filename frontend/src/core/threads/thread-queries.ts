@@ -330,14 +330,12 @@ export function useThreadHistory(
     [currentMessageRows, isAuthoritativeComplete, previousRows],
   );
 
-  useEffect(() => {
-    setRetainedHistory((current) => {
-      if (current.threadId === threadId && current.rows === messageRows) {
-        return current;
-      }
-      return { threadId, rows: messageRows };
-    });
-  }, [messageRows, threadId]);
+  if (
+    retainedHistory.threadId !== threadId ||
+    retainedHistory.rows !== messageRows
+  ) {
+    setRetainedHistory({ threadId, rows: messageRows });
+  }
 
   const messages = useMemo(() => {
     return buildVisibleHistoryMessages(

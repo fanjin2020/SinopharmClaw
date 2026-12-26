@@ -21,6 +21,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useTransition,
   type ChangeEvent,
   type ComponentProps,
   type ClipboardEvent,
@@ -101,6 +102,8 @@ import {
   validateUploadLimits,
   type UploadLimitViolation,
 } from "@/core/uploads";
+import { useHydrated } from "@/core/use-committed-value";
+import { useScopedState } from "@/core/use-scoped-state";
 import { isCompositionConfirmEnter, isIMEComposing } from "@/lib/ime";
 import { cn } from "@/lib/utils";
 
@@ -283,6 +286,22 @@ export function InputBox({
     string | undefined
   >();
   const conversationCapability = useConversationReferencesCapability();
+  const { user } = useAuth();
+  const draftKey = useMemo(
+    () =>
+      buildComposerDraftKey({
+        userId: user?.id ?? "anonymous",
+        agentName:
+          draftAgentName ??
+          (typeof context.agent_name === "string" ? context.agent_name : null),
+        threadId: draftThreadId,
+      }),
+    [context.agent_name, draftAgentName, draftThreadId, user?.id],
+  );
+  const [activeDraftKey, setActiveDraftKey] = useState(draftKey);
+  const mentionScope = JSON.stringify([threadId, projectId, draftKey]);
+  const [previousMentionScope, setPreviousMentionScope] =
+    useState(mentionScope);
   const [mentionQuery, setMentionQuery] = useState<MentionQuery | null>(null);
   const [mentionButtonOpen, setMentionButtonOpen] = useState(false);
   const [mentionBusy, setMentionBusy] = useState(false);
@@ -294,7 +313,6 @@ export function InputBox({
   const mentionEpoch = useRef(0);
   const mentionInFlight = useRef(false);
   const dismissedMention = useRef<string | null>(null);
-  const { user } = useAuth();
   const { thread, isMock, assignedSkills } = useThread();
   const { attachments, textInput } = usePromptInputController();
   const setTextInput = textInput.setInput;
@@ -308,10 +326,6 @@ export function InputBox({
   useLayoutEffect(() => {
     mentionEpoch.current += 1;
     mentionInFlight.current = false;
-    setMentionBusy(false);
-    setMentionQuery(null);
-    setMentionButtonOpen(false);
-    setMentionError(null);
     return () => {
       mentionEpoch.current += 1;
     };
@@ -372,7 +386,10 @@ export function InputBox({
     if (reconciledConversations.text !== textInput.value)
       setTextInput(reconciledConversations.text);
   }, [reconciledConversations.text, textInput.value, setTextInput]);
-  const [inlineEditorActive, setInlineEditorActive] = useState(false);
+  const [inlineEditorActive, setInlineEditorActive] = useScopedState(
+    JSON.stringify([threadId, user?.id]),
+    false,
+  );
   const projectReferenceCache = useRef(
     new Map<string, (typeof projectAttachments)[number]>(),
   );
@@ -381,7 +398,6 @@ export function InputBox({
   );
   useLayoutEffect(() => {
     projectReferenceCache.current.clear();
-    setInlineEditorActive(false);
   }, [threadId, user?.id]);
   useLayoutEffect(() => {
     for (const attachment of projectAttachments) {
@@ -436,15 +452,25 @@ export function InputBox({
   const maxFollowupSuggestions =
     suggestionsConfig?.max_suggestions ?? DEFAULT_MAX_SUGGESTIONS;
   const [followupsHidden, setFollowupsHidden] = useState(false);
-  const [followupsLoading, setFollowupsLoading] = useState(false);
+  const [followupsLoading, generateFollowups] = useTransition();
   const [polishingInput, setPolishingInput] = useState(false);
   const [inputPolishUndo, setInputPolishUndo] = useState<{
     originalText: string;
     rewrittenText: string;
   } | null>(null);
+  if (activeDraftKey !== draftKey) {
+    setActiveDraftKey(draftKey);
+    setConversationReferences([]);
+    setInputPolishUndo(null);
+  }
+  if (previousMentionScope !== mentionScope) {
+    setPreviousMentionScope(mentionScope);
+    setMentionQuery(null);
+    setMentionButtonOpen(false);
+    setMentionError(null);
+    setMentionBusy(false);
+  }
   const [textareaFocused, setTextareaFocused] = useState(false);
-  const [commandSuggestionIndex, setCommandSuggestionIndex] = useState(0);
-  const [hydratedDraftKey, setHydratedDraftKey] = useState<string | null>(null);
   const [dismissedCommandSuggestionValue, setDismissedCommandSuggestionValue] =
     useState<string | null>(null);
   const lastGeneratedForAiIdRef = useRef<string | null>(null);
@@ -542,17 +568,6 @@ export function InputBox({
   });
   const { resolvedModelName, selectedModel } = modelSelection;
 
-  const draftKey = useMemo(
-    () =>
-      buildComposerDraftKey({
-        userId: user?.id ?? "anonymous",
-        agentName:
-          draftAgentName ??
-          (typeof context.agent_name === "string" ? context.agent_name : null),
-        threadId: draftThreadId,
-      }),
-    [context.agent_name, draftAgentName, draftThreadId, user?.id],
-  );
   const agentScopedSkills = useMemo(
     () =>
       agentSkillsLoading
@@ -702,15 +717,8 @@ export function InputBox({
     promptHistoryDraftRef.current = "";
     setTextInput("");
     conversationReferenceCache.current.clear();
-    setConversationReferences([]);
-    setMentionQuery(null);
-    setMentionButtonOpen(false);
-    setMentionError(null);
-    setMentionBusy(false);
     mentionInFlight.current = false;
     mentionEpoch.current += 1;
-    setInputPolishUndo(null);
-    setHydratedDraftKey(null);
     pendingDraftSubmissionRef.current = null;
     acceptedDraftRef.current = null;
     latestDraftRef.current = null;
@@ -728,63 +736,76 @@ export function InputBox({
     return () => window.removeEventListener("pagehide", handlePageHide);
   }, [flushLatestDraft]);
 
-  useEffect(() => {
-    if (skillsLoading || agentSkillsLoading || hydratedDraftKey === draftKey) {
-      return;
-    }
-
+  // 先恢复同一份草稿的引用和正文，正文交给外层输入控制器同步。
+  const hydrated = useHydrated();
+  const [restoration, setRestoration] = useState<{
+    key: string;
+    text: string;
+  } | null>(null);
+  if (
+    hydrated &&
+    !skillsLoading &&
+    !agentSkillsLoading &&
+    restoration?.key !== draftKey
+  ) {
     const savedDraft = readComposerDraft(
       getSessionComposerDraftStorage(),
       draftKey,
     );
     if (!savedDraft) {
-      if (!textInput.value && initialValue) {
-        setTextInput(initialValue);
-      }
-      setHydratedDraftKey(draftKey);
-      return;
-    }
-
-    const resolvedDraft = resolveComposerDraft(savedDraft, enabledSkillNames);
-    const restoredText =
-      resolvedDraft.skillName &&
-      !inlineReferences(resolvedDraft.text).some(
-        (ref) => ref.kind === "skill" && ref.id === resolvedDraft.skillName,
-      )
-        ? referenceToken(
-            "skill",
-            resolvedDraft.skillName,
-            resolvedDraft.skillName,
-          ) + (resolvedDraft.text ? ` ${resolvedDraft.text}` : "")
-        : resolvedDraft.text;
-    setConversationReferences(savedDraft.conversationReferences ?? []);
-    const existingReferences = inlineReferences(restoredText);
-    const legacyReferences = (savedDraft.conversationReferences ?? []).filter(
-      (ref) =>
-        !existingReferences.some(
-          (item) => item.kind === "conversation" && item.id === ref.threadId,
-        ),
-    );
-    setTextInput(
-      legacyReferences
-        .map(
-          (ref) =>
-            referenceToken("conversation", ref.threadId, ref.title) + " ",
+      setRestoration({
+        key: draftKey,
+        text:
+          activeDraftKey === draftKey && textInput.value
+            ? textInput.value
+            : (initialValue ?? ""),
+      });
+    } else {
+      const resolvedDraft = resolveComposerDraft(savedDraft, enabledSkillNames);
+      const restoredText =
+        resolvedDraft.skillName &&
+        !inlineReferences(resolvedDraft.text).some(
+          (ref) => ref.kind === "skill" && ref.id === resolvedDraft.skillName,
         )
-        .join("") + restoredText,
-    );
-    setHydratedDraftKey(draftKey);
-  }, [
-    draftKey,
-    enabledSkillNames,
-    hydratedDraftKey,
-    initialValue,
-    setTextInput,
-    agentScopedSkills,
-    agentSkillsLoading,
-    skillsLoading,
-    textInput.value,
-  ]);
+          ? referenceToken(
+              "skill",
+              resolvedDraft.skillName,
+              resolvedDraft.skillName,
+            ) + (resolvedDraft.text ? ` ${resolvedDraft.text}` : "")
+          : resolvedDraft.text;
+      setConversationReferences(savedDraft.conversationReferences ?? []);
+      const existingReferences = inlineReferences(restoredText);
+      const legacyReferences = (savedDraft.conversationReferences ?? []).filter(
+        (ref) =>
+          !existingReferences.some(
+            (item) => item.kind === "conversation" && item.id === ref.threadId,
+          ),
+      );
+      setRestoration({
+        key: draftKey,
+        text:
+          legacyReferences
+            .map(
+              (ref) =>
+                referenceToken("conversation", ref.threadId, ref.title) + " ",
+            )
+            .join("") + restoredText,
+      });
+    }
+  }
+  const [applied, setApplied] = useState<typeof restoration>(null);
+  if (
+    restoration?.key === draftKey &&
+    restoration !== applied &&
+    restoration.text === (textInput.value ?? "")
+  ) {
+    setApplied(restoration);
+  }
+  const hydratedDraftKey = applied === restoration ? applied?.key : null;
+  useLayoutEffect(() => {
+    if (restoration?.key === draftKey && restoration !== applied)
+      setTextInput(restoration.text);
+  }, [restoration, applied, draftKey, setTextInput]);
 
   useEffect(() => {
     if (hydratedDraftKey !== draftKey) {
@@ -1004,7 +1025,6 @@ export function InputBox({
       promptHistoryDraftRef.current = "";
       setFollowups([]);
       setFollowupsHidden(false);
-      setFollowupsLoading(false);
 
       void queryClient.invalidateQueries({ queryKey: ["thread", threadId] });
       void queryClient.invalidateQueries({
@@ -1071,7 +1091,7 @@ export function InputBox({
       setInputPolishUndo(null);
       setFollowups([]);
       setFollowupsHidden(false);
-      setFollowupsLoading(false);
+
       const quotes = sidecar?.conversationQuotes ?? [];
       const quoteIds = quotes.map((quote) => quote.id);
       const quoteContexts = quotes.map((quote) => quote.context);
@@ -1269,7 +1289,7 @@ export function InputBox({
     stoppedByUserRef.current = true;
     setFollowups([]);
     setFollowupsHidden(true);
-    setFollowupsLoading(false);
+
     onStop?.();
   }, [canStopStreaming, onStop]);
 
@@ -1364,7 +1384,7 @@ export function InputBox({
         promptHistoryDraftRef.current = "";
         setFollowups([]);
         setFollowupsHidden(false);
-        setFollowupsLoading(false);
+
         const result = await handleGoalCommand(submitAction.command);
         if (result !== "saved") {
           // 拒绝如此 PromptInput 让作曲家独自
@@ -1795,9 +1815,10 @@ export function InputBox({
         slashCommandQuery !== null ||
         !canPolishInput(textInput.value ?? "")));
 
-  useEffect(() => {
-    setCommandSuggestionIndex(0);
-  }, [slashCommandQuery, commandSuggestions.length]);
+  const [commandSuggestionIndex, setCommandSuggestionIndex] = useScopedState(
+    JSON.stringify([slashCommandQuery, commandSuggestions.length]),
+    0,
+  );
 
   const applyCommandSuggestion = useCallback(
     (suggestion: SlashCommandSuggestion) => {
@@ -1859,10 +1880,11 @@ export function InputBox({
       }
     },
     [
-      applyCommandSuggestion,
       showCommandSuggestions,
-      commandSuggestionIndex,
+      setCommandSuggestionIndex,
       commandSuggestions,
+      commandSuggestionIndex,
+      applyCommandSuggestion,
       textInput.value,
     ],
   );
@@ -2140,8 +2162,14 @@ export function InputBox({
     ],
   );
 
+  if (
+    hasInlineReferences &&
+    !inlineEditorActive &&
+    hydratedDraftKey === draftKey
+  ) {
+    setInlineEditorActive(true);
+  }
   useLayoutEffect(() => {
-    if (hasInlineReferences) setInlineEditorActive(true);
     const element = inlineSkillTextRef.current;
     if (element && !inlineSkillComposingRef.current)
       renderReferenceEditor(element, textInput.value);
@@ -2253,9 +2281,7 @@ export function InputBox({
     !showCommandSuggestions &&
     !showMentions &&
     !followupsHidden &&
-    // 在转弯时永远不要显示 stale 后续芯片:
-    // 在前一个响应完成之前发送的消息，否则会
-    // 让旧芯片(和孤的近关按钮)与输入框相重叠。
+    suggestionsEnabled === true &&
     status !== "streaming" &&
     (followupsLoading || followups.length > 0);
 
@@ -2271,6 +2297,15 @@ export function InputBox({
     messagesRef.current = thread.messages;
   }, [thread.messages]);
 
+  // 新一轮回答开始时清掉旧建议，避免慢请求覆盖下一轮的内容。
+  const [followupStatus, setFollowupStatus] = useState(status);
+  if (followupStatus !== status) {
+    setFollowupStatus(status);
+    if (status === "streaming") {
+      setFollowups([]);
+      setFollowupsHidden(false);
+    }
+  }
   useEffect(() => {
     const streaming = status === "streaming";
     const wasStreaming = wasStreamingRef.current;
@@ -2317,49 +2352,41 @@ export function InputBox({
       return;
     }
 
-    if (!suggestionsEnabled) {
-      setFollowups([]);
-      return;
-    }
-
+    if (!suggestionsEnabled) return;
     const controller = new AbortController();
-    setFollowupsHidden(false);
-    setFollowupsLoading(true);
-    setFollowups([]);
 
-    gatewayFetch(
-      "/api/threads/{thread_id}/suggestions",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          messages: recent,
-          n: maxFollowupSuggestions,
-          model_name: context.model_name ?? undefined,
-        }),
-        signal: controller.signal,
-      },
-      { thread_id: threadId },
-    )
-      .then(async (res) => {
-        if (!res.ok) {
-          return { suggestions: [] as string[] };
-        }
-        return (await res.json()) as { suggestions?: string[] };
-      })
-      .then((data) => {
-        const suggestions = (data.suggestions ?? [])
-          .map((s) => (typeof s === "string" ? s.trim() : ""))
-          .filter((s) => s.length > 0)
-          .slice(0, maxFollowupSuggestions);
-        setFollowups(suggestions);
-      })
-      .catch(() => {
-        setFollowups([]);
-      })
-      .finally(() => {
-        setFollowupsLoading(false);
-      });
+    generateFollowups(async () => {
+      await gatewayFetch(
+        "/api/threads/{thread_id}/suggestions",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            messages: recent,
+            n: maxFollowupSuggestions,
+            model_name: context.model_name ?? undefined,
+          }),
+          signal: controller.signal,
+        },
+        { thread_id: threadId },
+      )
+        .then(async (res) => {
+          if (!res.ok) {
+            return { suggestions: [] as string[] };
+          }
+          return (await res.json()) as { suggestions?: string[] };
+        })
+        .then((data) => {
+          const suggestions = (data.suggestions ?? [])
+            .map((s) => (typeof s === "string" ? s.trim() : ""))
+            .filter((s) => s.length > 0)
+            .slice(0, maxFollowupSuggestions);
+          if (!controller.signal.aborted) setFollowups(suggestions);
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setFollowups([]);
+        });
+    });
 
     return () => controller.abort();
   }, [

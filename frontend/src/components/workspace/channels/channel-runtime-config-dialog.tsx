@@ -12,7 +12,6 @@ import {
   useEffect,
   useMemo,
   useRef,
-  useState,
 } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -32,6 +31,7 @@ import type {
   ChannelRuntimeConfigValues,
 } from "@/core/channels/types";
 import { useI18n } from "@/core/i18n/hooks";
+import { useScopedState } from "@/core/use-scoped-state";
 import { cn } from "@/lib/utils";
 
 import { ChannelProviderIcon } from "./channel-provider-icon";
@@ -68,23 +68,22 @@ export function ChannelRuntimeConfigDialog({
 }: ChannelRuntimeConfigDialogProps) {
   const { t } = useI18n();
   const submissionGeneration = useRef(0);
-  const [step, setStep] = useState<"setup" | null>(null);
+  const scope = JSON.stringify([open, provider?.provider, initialStep]);
+  const [step, setStep] = useScopedState<"setup" | null>(scope, null);
   const [configuredProvider, setConfiguredProvider] =
-    useState<ChannelProvider | null>(null);
+    useScopedState<ChannelProvider | null>(scope, null);
   const [pendingBinding, setPendingBinding] =
-    useState<PendingWechatBinding | null>(null);
-  const [method, setMethod] = useState<"qr" | "token" | null>(null);
+    useScopedState<PendingWechatBinding | null>(scope, null);
+  const [method, setMethod] = useScopedState<"qr" | "token" | null>(
+    scope,
+    null,
+  );
   useEffect(() => {
     submissionGeneration.current += 1;
-    setStep(null);
-    setMethod(null);
-    setConfiguredProvider(null);
-    setPendingBinding(null);
     return () => {
       submissionGeneration.current += 1;
     };
   }, [open, provider?.provider, initialStep]);
-  const [values, setValues] = useState<ChannelRuntimeConfigValues>({});
   const fields = useMemo(
     () => provider?.credential_fields ?? [],
     [provider?.credential_fields],
@@ -94,17 +93,22 @@ export function ChannelRuntimeConfigDialog({
     [provider?.credential_values],
   );
 
-  useEffect(() => {
-    if (!open || !provider) {
-      setValues({});
-      return;
-    }
-    setValues(
-      Object.fromEntries(
-        fields.map((field) => [field.name, credentialValues[field.name] ?? ""]),
-      ) as ChannelRuntimeConfigValues,
-    );
-  }, [credentialValues, fields, open, provider]);
+  const [values, setValues] = useScopedState<ChannelRuntimeConfigValues>(
+    JSON.stringify([
+      scope,
+      fields.map((field) => field.name),
+      credentialValues,
+    ]),
+    () =>
+      !open || !provider
+        ? {}
+        : (Object.fromEntries(
+            fields.map((field) => [
+              field.name,
+              credentialValues[field.name] ?? "",
+            ]),
+          ) as ChannelRuntimeConfigValues),
+  );
 
   if (!provider) return null;
   const isEditing = provider.configured;

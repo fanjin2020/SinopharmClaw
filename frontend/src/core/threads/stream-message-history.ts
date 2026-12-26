@@ -1,9 +1,10 @@
 // 协调已确认历史、流式事件与本地消息的显示顺序。
 
 import type { Message } from "@langchain/langgraph-sdk";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 import { useCommittedRef } from "@/core/use-committed-value";
+import { useScopedState } from "@/core/use-scoped-state";
 
 import { getMessageRunId } from "../messages/run-duration";
 import {
@@ -1125,7 +1126,10 @@ export function useCoalescedStreamMessages(
 ): Message[] {
   // `null` 表示"没有快照属于当前流":活的阵列被还原到最前沿的写回地，所以从更早流留下的快照永远无法被刷取。 这个悬钩活会话开关(聊天页故意避免再挂载，参见其 `onStart`
   // 评论),所以保留快照否则会是另一个会话的信息。
-  const [snapshot, setSnapshot] = useState<Message[] | null>(null);
+  const [snapshot, setSnapshot] = useScopedState<Message[] | null>(
+    isStreaming,
+    isStreaming ? messages : null,
+  );
   const latestRef = useCommittedRef(messages);
   // 钟表:一时钟步(NTP, 睡眠/ 醒悟) 之间， 否则会被添加到所剩的间隔中， 并拖住跳跃长度的写回。 - 无穷表示"从未被写回", 因此溪流的第一次更新总是取出前锋。
   const lastFlushRef = useRef(Number.NEGATIVE_INFINITY);
@@ -1140,7 +1144,7 @@ export function useCoalescedStreamMessages(
         ? previous
         : latestRef.current,
     );
-  }, [latestRef]);
+  }, [latestRef, setSnapshot]);
 
   const clearPendingFlush = useCallback(() => {
     if (timerRef.current !== null) {
@@ -1154,7 +1158,7 @@ export function useCoalescedStreamMessages(
       clearPendingFlush();
       // 放下写回基线， 使主边线是每条流而不是每条钩子实例: 在前一条线的间隔内开始的跑不能推迟。 丢出快照会花费每条流尾一个渲染， 如果快照被同步而无内容读取， 则每条闲置消息会改变一条。
       lastFlushRef.current = Number.NEGATIVE_INFINITY;
-      setSnapshot((previous) => (previous === null ? previous : null));
+
       return;
     }
     const now = performance.now();

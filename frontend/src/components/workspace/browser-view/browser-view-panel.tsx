@@ -39,7 +39,7 @@ export function BrowserViewPanel({
     ? resolveArtifactURL(frame.screenshot, threadId)
     : null;
 
-  const [urlInput, setUrlInput] = useState("");
+  const [urlInput, setUrlInput] = useState(frame?.url ?? "");
   const [navigating, setNavigating] = useState(false);
   const [live, setLive] = useState(true);
   const [lastLiveUrl, setLastLiveUrl] = useState<string | null>(null);
@@ -64,10 +64,8 @@ export function BrowserViewPanel({
   const panelRef = useRef<HTMLDivElement | null>(null);
   const surfaceRef = useRef<HTMLImageElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const staticScreenshotRef = useRef<string | null>(null);
   // True,而用户正在积极编辑 URL 栏，所以背景活-
-  // URL 报告没有给用户提供半打的地址来拼接，用户尚未提交。
-  const urlEditingRef = useRef(false);
+  const [urlEditing, setUrlEditing] = useState(false);
   // 处理活式自旋器超时，以便可以在倒地后被清除出
   // 出出舱/再导航 setState 而不再开火。
   const navSpinnerTimerRef = useRef<number | null>(null);
@@ -80,58 +78,64 @@ export function BrowserViewPanel({
     };
   }, []);
 
-  useEffect(() => {
-    setLastLiveUrl(null);
-  }, [threadId]);
-
-  useEffect(() => {
-    if (frame?.url && !urlInput && !liveUrl) {
-      setUrlInput(frame.url);
-    }
-  }, [frame?.url, liveUrl, urlInput]);
-
-  // 在不活时保持 URL 栏与最新的可见浏览器状态同
-  // 步。 如果用户离开 Live 模式， 最后流出
-  // 的框架会成为静态基线， 而不是倒回旧的产物截图。
-  useEffect(() => {
-    if (!live) {
-      const url = liveFallback?.url ?? frame?.url;
-      if (url) {
-        setUrlInput(url);
-      }
-    }
-  }, [frame?.url, live, liveFallback?.url]);
-
-  useEffect(() => {
-    const screenshot = frame?.screenshot ?? null;
-    if (screenshot && screenshot !== staticScreenshotRef.current) {
-      staticScreenshotRef.current = screenshot;
-      setLiveFallback(null);
-    }
-  }, [frame?.screenshot]);
-
-  useEffect(() => {
-    if (frameUrl) {
-      setLiveFallback((prev) => ({
+  // 仅当流或截图实际变化时同步地址，避免新帧覆盖正在编辑的文本。
+  const [previous, setPrevious] = useState({
+    threadId,
+    frameUrl: null as string | null,
+    liveUrl: null as string | null,
+    live,
+    screenshot: frame?.screenshot,
+    url: frame?.url,
+  });
+  if (
+    previous.threadId !== threadId ||
+    previous.frameUrl !== frameUrl ||
+    previous.liveUrl !== liveUrl ||
+    previous.live !== live ||
+    previous.screenshot !== frame?.screenshot ||
+    previous.url !== frame?.url
+  ) {
+    setPrevious({
+      threadId,
+      frameUrl,
+      liveUrl,
+      live,
+      screenshot: frame?.screenshot,
+      url: frame?.url,
+    });
+    const changed = previous.threadId !== threadId;
+    const newScreenshot =
+      frame?.screenshot && previous.screenshot !== frame.screenshot;
+    const fallback = changed || newScreenshot ? null : liveFallback;
+    const fresh = frameUrl && (changed || previous.frameUrl !== frameUrl);
+    if (fresh) {
+      setLiveFallback({
         frameUrl,
-        url: liveUrl ?? prev?.url ?? (urlInput || frame?.url),
-      }));
-    }
-  }, [frame?.url, frameUrl, liveUrl, urlInput]);
-
-  // 在直播模式下，服务器报告页面真实性 URL (在重定向和历史
-  // 移动后). Reconcording the 地址栏+设备-
-  // 壳标签+坚持帧，这样顶部 URL 在导航后就永远不会被扭曲。
-  useEffect(() => {
-    if (live && liveUrl) {
-      setLastLiveUrl(liveUrl);
-      if (!urlEditingRef.current) {
-        setUrlInput(liveUrl === "about:blank" ? "" : liveUrl);
-      }
+        url:
+          liveUrl ??
+          fallback?.url ??
+          (changed ? frame?.url : urlInput || frame?.url),
+      });
+    } else if (fallback && live && liveUrl && liveUrl !== fallback.url) {
+      setLiveFallback({ ...fallback, url: liveUrl });
+    } else if (!fallback) setLiveFallback(null);
+    if (changed) {
+      setLastLiveUrl(null);
+      setUrlEditing(false);
+      setUrlInput(frame?.url ?? "");
       setNavigating(false);
-      setLiveFallback((prev) => (prev ? { ...prev, url: liveUrl } : prev));
+    } else if (
+      live &&
+      liveUrl &&
+      (liveUrl !== previous.liveUrl || !previous.live)
+    ) {
+      setLastLiveUrl(liveUrl);
+      if (!urlEditing) setUrlInput(liveUrl === "about:blank" ? "" : liveUrl);
+      setNavigating(false);
+    } else if (!urlEditing && (!live || (!liveUrl && !urlInput))) {
+      setUrlInput(fallback?.url ?? frame?.url ?? "");
     }
-  }, [liveUrl, live]);
+  }
 
   const handleNavigate = async () => {
     const target = urlInput.trim();
@@ -150,7 +154,7 @@ export function BrowserViewPanel({
     if (live) {
       sendInput({ type: "navigate", url: normalized });
       setUrlInput(normalized);
-      urlEditingRef.current = false;
+      setUrlEditing(false);
       setLiveFallback((prev) => (prev ? { ...prev, url: normalized } : prev));
       setNavigating(true);
       if (navSpinnerTimerRef.current !== null) {
@@ -379,15 +383,15 @@ export function BrowserViewPanel({
           <Input
             value={urlInput}
             onChange={(event) => {
-              urlEditingRef.current = true;
+              setUrlEditing(true);
               setUrlInput(event.target.value);
             }}
             onFocus={(event) => {
-              urlEditingRef.current = true;
+              setUrlEditing(true);
               event.currentTarget.select();
             }}
             onBlur={() => {
-              urlEditingRef.current = false;
+              setUrlEditing(false);
             }}
             onKeyDown={(event) => {
               // 保持浏览器选择-全/复制/剪接/粘贴在 URL

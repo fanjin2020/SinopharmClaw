@@ -24,6 +24,8 @@ import {
 } from "@/core/auth/setup";
 import { parseAuthError } from "@/core/auth/types";
 import { useI18n } from "@/core/i18n/hooks";
+import { useHydrated } from "@/core/use-committed-value";
+import { useScopedState } from "@/core/use-scoped-state";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -31,9 +33,15 @@ export default function LoginPage() {
   const { isAuthenticated } = useAuth();
   const { t } = useI18n();
 
-  const [email, setEmail] = useState("");
+  const hydrated = useHydrated();
+  const [preference] = useScopedState(hydrated, () =>
+    hydrated ? loadRememberLoginPreference() : { rememberMe: true, email: "" },
+  );
+  const [emailInput, setEmail] = useState<string>();
+  const email = emailInput ?? preference.email ?? "";
   const [password, setPassword] = useState("");
-  const [rememberMe, setRememberMe] = useState(true);
+  const [rememberOverride, setRememberMe] = useState<boolean>();
+  const rememberMe = rememberOverride ?? preference.rememberMe;
   const [isLogin, setIsLogin] = useState(true);
   const [ssoProviders, setSsoProviders] = useState<
     { id: string; display_name: string; type: string }[]
@@ -89,19 +97,9 @@ export default function LoginPage() {
     }
   }, [isAuthenticated, redirectPath, router]);
 
-  useEffect(() => {
-    const preference = loadRememberLoginPreference();
-    setRememberMe(preference.rememberMe);
-    if (preference.email) {
-      setEmail(preference.email);
-    }
-  }, []);
-
-  // 独立获取设置状态， 因此重试一个慢网关，
-  // 也无法重刻不相关的 auth 提供器配置。
+  // 设置探测仅在初次加载和主动重试时执行，重试按钮负责切回检查状态。
   useEffect(() => {
     let cancelled = false;
-    setSetupStatusPhase("checking");
 
     void fetchSetupStatus()
       .then((data) => {

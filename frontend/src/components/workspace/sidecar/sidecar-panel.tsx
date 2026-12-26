@@ -12,6 +12,7 @@ import {
   XIcon,
   ZapIcon,
 } from "lucide-react";
+import { useRef } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -142,10 +143,11 @@ export function SidecarPanel({ className }: { className?: string }) {
   const [queuedSubmit, setQueuedSubmit] = useState<{
     message: PromptInputMessage;
     references: SidecarReference[];
-    // 解决作曲家的提交与队列发送的结果。
+    // 将延迟发送的结果返回给输入框。
     resolve: () => void;
     reject: (error: unknown) => void;
   } | null>(null);
+  const sendingRef = useRef<typeof queuedSubmit>(null);
   const { data: uploadLimits } = useUploadLimits(
     sidecar.sidecarThreadId ?? sidecar.parentThreadId,
   );
@@ -399,19 +401,24 @@ export function SidecarPanel({ className }: { className?: string }) {
     }
 
     const nextSubmit = queuedSubmit;
-    setQueuedSubmit(null);
+    if (sendingRef.current === nextSubmit) return;
+    sendingRef.current = nextSubmit;
     void submitToSidecarThread(
       sidecar.sidecarThreadId,
       nextSubmit.message,
       nextSubmit.references,
-      // 只有在发送真正开始时，才明确参考。飞行中警
-      // 卫投放的投放使它们失去联系而不是失去它们。
+      // 只有真正开始发送时才清除引用。
       () => {
         if (nextSubmit.references.length > 0) {
           sidecar.clearActiveReferences();
         }
       },
-    ).then(nextSubmit.resolve, nextSubmit.reject);
+    )
+      .then(nextSubmit.resolve, nextSubmit.reject)
+      .finally(() => {
+        sendingRef.current = null;
+        setQueuedSubmit((current) => (current === nextSubmit ? null : current));
+      });
   }, [
     queuedSubmit,
     sidecar,

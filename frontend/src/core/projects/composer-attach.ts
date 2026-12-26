@@ -1,5 +1,8 @@
 import type { SetStateAction } from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback } from "react";
+
+import { useCommittedRef } from "@/core/use-committed-value";
+import { useScopedState } from "@/core/use-scoped-state";
 
 import type { AttachProjectDocumentResult } from "./types";
 
@@ -131,29 +134,12 @@ export function retireProjectAttachments(
   }
 }
 
-/**
- * 由挂载作曲家所持有的会话"待取附件".
- *
- * 列表从挂载和每会话个变化上被载入，每个变
- * 换都立即被回写，因此卸载(导航到项目页面，
- * 再装入)永远不会丢失一个待发芯片。 严格
- * 模式效应重放重放同一列表，并重新应用同一
- * 状态——没有再有消耗步骤可以错误地重放。
- *
- * 返回的设置器接受与 ``useState``
- * 相同的值或更新器形状，并且每会话稳定。
- */
+// 附件只归属于当前会话，切换后在子组件读取前恢复暂存的草稿。
 export function useStagedProjectAttachments(threadId: string) {
-  const [attachments, setAttachmentsState] = useState<
-    AttachProjectDocumentResult[]
-  >([]);
-  const pendingRef = useRef<AttachProjectDocumentResult[]>([]);
-
-  useEffect(() => {
-    const pending = readProjectAttachments(threadId);
-    pendingRef.current = pending;
-    setAttachmentsState(pending);
-  }, [threadId]);
+  const [attachments, setAttachmentsState] = useScopedState(threadId, () =>
+    readProjectAttachments(threadId),
+  );
+  const pendingRef = useCommittedRef(attachments);
 
   const setAttachments = useCallback(
     (value: SetStateAction<AttachProjectDocumentResult[]>) => {
@@ -170,7 +156,7 @@ export function useStagedProjectAttachments(threadId: string) {
       }
       setAttachmentsState(next);
     },
-    [threadId],
+    [pendingRef, setAttachmentsState, threadId],
   );
 
   return [attachments, setAttachments] as const;
