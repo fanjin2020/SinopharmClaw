@@ -21,6 +21,14 @@ from sinopharm.persistence.organization.role_scope import assigned_roles
 
 hr_data = fixtures.hr_data
 
+# 用长整型标记未授权公司的订单数。四位数字容易与微秒时间戳及随机编号重合。
+PRIVATE_ORDERS = 900_483_721
+
+
+def assert_orders_hidden(result):
+    text = str(result)
+    assert str(PRIVATE_ORDERS) not in text and f"{PRIVATE_ORDERS:,}" not in text
+
 
 def test_openapi_local_reference_and_pagination_contract():
     doc = {
@@ -62,14 +70,14 @@ async def prepare(data, monkeypatch):
         role = await db.scalar(assigned_roles(uid, home))
     aid = (await service.save_app(Application(name="营销平台", user_ids=[uid])))["id"]
     sid = (await service.save_source(aid, Source(kind="api", name="订单接口", keywords=["订单查询"], url="https://example.invalid/sales", company_field="org", path="items", company_map={"61003": "A1"})))["id"]
-    records = [{"org": "A1", "period": 202601, "orders": 4}, {"org": "A1", "period": 202501, "orders": 2}, {"org": "A2", "period": 202601, "orders": 9000}]
+    records = [{"org": "A1", "period": 202601, "orders": 4}, {"org": "A1", "period": 202501, "orders": 2}, {"org": "A2", "period": 202601, "orders": PRIVATE_ORDERS}]
 
     async def fake(row, **kw):
         return json.dumps({"total": len(records), "items": records})
 
     monkeypatch.setattr(execute, "_fetch", fake)
     draft = await service.learn(aid, sid)
-    assert "9000" not in json.dumps(draft)
+    assert_orders_hidden(json.dumps(draft))
     t = draft["tables"]["rows"]
     t["enabled"] = True
     for f in t["fields"].values():
@@ -90,7 +98,8 @@ async def test_joint_approval_and_revocation(hr_data, monkeypatch):
         return await runtime.dispatch(uid, home, q, "data", context=ctx)
 
     answer = await runtime.dispatch(uid, other, "202601有效单量同比", "data")
-    assert "4单" in answer["answer"] and "100%" in answer["answer"] and "9000" not in str(answer)
+    assert "4单" in answer["answer"] and "100%" in answer["answer"]
+    assert_orders_hidden(answer)
     pending = await federation.save(home, rule)
     assert "20元" not in str(await ask("202601每单营业额"))
     await federation.publish(home, pending["id"], pending["revision"])
@@ -132,7 +141,8 @@ async def test_review_and_regression(hr_data, monkeypatch):
     async with sf.begin() as db:
         events = (await db.execute(sa.select(observations))).mappings().all()
         assert len(events) >= 2  # 未匹配且未发起查询时不记录已执行事件。
-        assert "9000" not in str(events) and "202601有效单量" not in str(events)
+        assert_orders_hidden(events)
+        assert "202601有效单量" not in str(events)
     records[0]["orders"] = "bad"
     error = await runtime.dispatch(uid, other, "202601有效单量", "data")
     assert "7单" not in str(error)
@@ -284,7 +294,8 @@ async def test_admin_workflow_and_personal_feedback_routes(hr_data, monkeypatch)
         assert (await client.post(endpoint, json=item, headers=member)).status_code == 404
         response = await client.get(quality, headers=admin)
         assert "no-store" in response.headers["cache-control"]
-        assert "202601" not in response.text and "9000" not in response.text
+        assert "202601" not in response.text
+        assert_orders_hidden(response.text)
         pending = response.json()
         assert pending["feedback"]["suggest"] == 1
         assert pending["pending"][0]["frequency"] == 1

@@ -21,7 +21,7 @@ async def test_preview_comparison_and_authorized_range(hr_data, monkeypatch):
     result = await trial(request, app, sid, Preview(metric="有效单量", start=202601, end=202601, mode="同比"))
     assert "4单" in result["answer"]
     assert "100%" in result["answer"]
-    assert "9000" not in result["answer"]
+    fixtures.assert_orders_hidden(result["answer"])
     with pytest.raises(HTTPException) as failure:
         await trial(request, app, sid, Preview(metric="有效单量", start=202601, end=202601, company_code="61004"))
     assert failure.value.status_code == 403
@@ -55,5 +55,6 @@ async def test_rolling_preview_uses_application_calendar_and_approved_watermark(
     monkeypatch.setattr(closing, "read_watermark", approved)
     result = await trial(request, app, sid, Preview(metric="有效单量", end=202601, mode="LTM", closed_only=True, monthly=True))
     assert "202502—202601" in result["answer"] and "已关账" in result["answer"] and "财年起始月 4" in result["answer"]
-    assert "4单" in result["answer"] and "9000" not in result["answer"]
+    assert "4单" in result["answer"]
+    fixtures.assert_orders_hidden(result["answer"])
     assert calls == [(["61003"], 202502, 202601)] * 2

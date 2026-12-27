@@ -49,6 +49,7 @@ def _records():
 async def test_full_year_matches_individual_months(monkeypatch, kind):
     row, plans, records, scope = _source(kind), _year(), _records(), {"u": "甲"}
     requests = []
+    statements = []
     engine = create_async_engine("sqlite+aiosqlite://")
 
     async def page(row, *, params):
@@ -63,6 +64,7 @@ async def test_full_year_matches_individual_months(monkeypatch, kind):
 
     def counted(*args):
         requests.append("sql")
+        statements.append(args[2])
 
     monkeypatch.setattr(catalog, "connection", connect)
     monkeypatch.setattr(execute, "_fetch", page)
@@ -84,6 +86,15 @@ async def test_full_year_matches_individual_months(monkeypatch, kind):
         assert actual[16][(202506, 202507)]["均值"] == {"甲": Decimal("2.5")}
         assert requests == (["sql"] * 3 if kind == "database" else [1, 2])
         assert measured.requests == len(requests)
+        if kind == "database":
+            assert all("UNION ALL" not in sql and "CASE" in sql for sql in statements[-3:])
+            # 非连续、逆序及跨年月份只读指定切片。按公司或不分组都须保留本月的人数阈值。
+            for group in ("公司", ""):
+                selected = [replace(plans[i], group=group) for i in (69, 3, 0, 15)]
+                expected = [await analysis.collect(row, plan, scope) for plan in selected]
+                assert await analysis.collect_batch(row, selected, scope) == expected
+            with pytest.raises(ValueError, match="分组超过"):
+                await analysis.collect_batch({**row, "_breakdown_limit": 0}, selected, scope)
         assert measured.p95_ms >= 0
     finally:
         await engine.dispose()

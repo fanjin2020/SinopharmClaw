@@ -14,7 +14,7 @@ from app.gateway.data_sources.system_dictionary import ALLOWED_AGGREGATES, HISTO
 OPS = {"=": operator.eq, "!=": operator.ne, ">": operator.gt, "<": operator.lt, ">=": operator.ge, "<=": operator.le}
 
 
-def statement(row, m, period, group, dim, scope, schema, *, driver=None):
+def statement(row, m, period, group, dim, scope, schema, *, driver=None, month_slices=()):
     pub = row["published"]
     tables = pub["tables"]
     fields = tables[m.table]["fields"]
@@ -27,7 +27,14 @@ def statement(row, m, period, group, dim, scope, schema, *, driver=None):
     system = row["config"]["connection"] == "system-hr"
     policy = amount_policy(m.table, system)
     salary = policy is not None
-    if period.start and not snapshot:
+    slice_key = None
+    if month_slices:
+        # 仅普通外部年月数值列共用扫描。按原来的左闭右开区间逐段筛选，跳过没有请求的月份。
+        date = main.c[m.time_key]
+        ranges = [sa.and_(date >= item.start, date < item.end) for item in month_slices]
+        conditions.append(sa.or_(*ranges))
+        slice_key = sa.case(*((condition, index) for index, condition in enumerate(ranges)))
+    elif period.start and not snapshot:
         date = main.c[m.time_key]
         field = fields[m.time_key]
         if m.time_mode == "年月" or (m.time_mode == "自动" and field["numeric"]):
@@ -77,7 +84,12 @@ def statement(row, m, period, group, dim, scope, schema, *, driver=None):
     columns = [dimension, metric] if dimension is not None else [metric]
     if salary and op == "平均值":
         columns.append(sa.func.count(key))
+    if slice_key is not None:
+        columns.insert(0, slice_key)
     stmt = sa.select(*columns).select_from(expr).where(*conditions)
+    if slice_key is not None:
+        # 首列为月份序号。先分月再计算人数和披露门槛，不能把多个月的人数合并。
+        stmt = stmt.group_by(sa.literal_column("1"))
     if dimension is not None:
         # 按首个选择列归组，SQL 中的 CASE 只绑定一次。这里的列序号是编译器常量。
         stmt = stmt.group_by(sa.literal_column("1") if dim and len(dim) == 4 else dimension)
@@ -94,15 +106,9 @@ def statement(row, m, period, group, dim, scope, schema, *, driver=None):
         stmt = stmt.having(sa.func.count(sa.case((valid, 1))) == sa.func.count())
         sample = sa.func.count(sa.distinct(person if op == "记录数" else sa.case((key.is_not(None), person))))
     minimum = disclosure.minimum(row, used, salary=salary)
-    disclosure.check_publication(
-        minimum,
-        m,
-        period,
-        group,
-        len(scope),
-        partial=bool(row.get("_partial_companies", set()).intersection(scope)),
-        salary=salary,
-    )
+    partial = bool(row.get("_partial_companies", set()).intersection(scope))
+    for item in month_slices or (period,):
+        disclosure.check_publication(minimum, m, item, group, len(scope), partial=partial, salary=salary)
     if minimum > 1 and not (person_key or system and "personnel_records" in metadata.tables):
         raise ValueError("缺少可核验的人员去重键")
     if minimum > 1 and not person_key:
@@ -117,7 +123,8 @@ def statement(row, m, period, group, dim, scope, schema, *, driver=None):
             stmt = stmt.having(sa.or_(n == 0, n >= minimum))
     stmt = stmt.having(sample >= minimum)
     scale = metric_units.scale(policy["output"]) / metric_units.scale(policy["storage"]) if policy and op in ("合计", "平均值") else None
-    return stmt.limit(row.get("_breakdown_limit", 10000) + 1), scale
+    # 每月单独执行 _groups 的分组上限检查，多取一行以识别截断。
+    return stmt.limit(row.get("_breakdown_limit", 10000) * max(1, len(month_slices)) + 1), scale
 
 
 async def aggregate(conn, schema, row, m, period, group, dim, scope):
@@ -153,12 +160,40 @@ def _groups(result, row, m, group, dim, scope, scale):
     return out
 
 
+def _binding_count(conn, stmt):
+    compiled = stmt.compile(dialect=conn.dialect, compile_kwargs={"render_postcompile": True})
+    return len(compiled.positiontup or compiled.params)
+
+
+def _shared_scan(conn, row, metric, months, group, dim):
+    """只合并时间边界以外语义完全一致的月份。时点、事件及人力库仍独立编译。"""
+    if conn.dialect.name not in ("sqlite", "postgresql") or row["config"]["connection"] == "system-hr":
+        return False
+    if len(months) > 24 or dim or group not in ("", "公司") or not metric.time_key or metric.time_mode not in ("年月", "自动"):
+        return False
+    field = row["published"]["tables"][metric.table]["fields"][metric.time_key]
+    return field["numeric"] and len({month.start for month in months}) == len(months) and all(month.end == periods.shift(month.start, 1) for month in months)
+
+
+def _unpack_months(result, scales, row, metric, group, dim, scope):
+    parts = [[] for _ in scales]
+    for record in result:
+        parts[record[0]].append(record[1:])
+    return [_groups(records, row, metric, group, dim, scope, scale) for records, scale in zip(parts, scales, strict=True)]
+
+
 async def _aggregate_months(conn, schema, row, metric, months, group, dim, scope):
     """只合并同一基础指标的同粒度月切片，避免 UNION 隐式转换不同金额精度或分组类型。"""
     from app.gateway.applications.query_budget import execute_metric
 
     if len(months) == 1:
         return [await aggregate(conn, schema, row, metric, months[0], group, dim, scope)]
+
+    if _shared_scan(conn, row, metric, months, group, dim):
+        stmt, scale = statement(row, metric, months[0], group, dim, scope, schema, driver=conn.dialect.name, month_slices=months)
+        if _binding_count(conn, stmt) <= 900:
+            result = await execute_metric(conn, row, stmt)
+            return _unpack_months(result, [scale] * len(months), row, metric, group, dim, scope)
 
     def branch(index, period):
         # 逐月独立编译公司、部门、时点、人数阈值及分组上限，外层序号只用于还原所属切片。
@@ -168,8 +203,7 @@ async def _aggregate_months(conn, schema, row, metric, months, group, dim, scope
 
     # 同一指标、相同授权的每月绑定数量一致。展开 IN 后估计单分支参数量，大范围保留单月执行。
     sample, _ = branch(0, months[0])
-    compiled = sample.compile(dialect=conn.dialect, compile_kwargs={"render_postcompile": True})
-    bindings = len(compiled.positiontup or compiled.params)
+    bindings = _binding_count(conn, sample)
     size = min(24, max(1, 900 // max(bindings, 1)))
     output = []
     for chunk in batched(months, size):
@@ -178,10 +212,7 @@ async def _aggregate_months(conn, schema, row, metric, months, group, dim, scope
             continue
         branches = [branch(index, period) for index, period in enumerate(chunk)]
         result = await execute_metric(conn, row, sa.union_all(*(stmt for stmt, _ in branches)))
-        parts = [[] for _ in chunk]
-        for record in result:
-            parts[record[0]].append(record[1:])
-        output.extend(_groups(records, row, metric, group, dim, scope, scale) for records, (_, scale) in zip(parts, branches, strict=True))
+        output.extend(_unpack_months(result, [scale for _, scale in branches], row, metric, group, dim, scope))
     return output
 
 

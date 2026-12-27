@@ -15,9 +15,7 @@ permissions:
 
 jobs:
   default-install-collection:
-    # 主工作安装--extra后置。此工作证明了有文件记载的贡
-    # 献者路径(uv synd --groupdev,没有额
-    # 外)仍然收集整个套房，因此可选的依赖性进口必须保持懒惰。
+    # 使用文档中的默认安装方式收集全量测试，防止可选驱动变成导入时的硬依赖。
     if: github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -34,7 +32,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v7
         with:
-          # 必须与后端/ Dockerfile 的 UV_IMAGE 标签相匹配。 由后端/ 测试/ test_ci_uv_version_pin.py 粘接
+          # 与 backend/Dockerfile 中的 UV_IMAGE 版本一致，由 test_ci_uv_version_pin.py 校验。
           version: "0.11.1"
 
       - name: Install backend dependencies (documented default)
@@ -48,13 +46,10 @@ jobs:
   backend-unit-tests:
     if: github.event.pull_request.draft == false
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 单组包含环境准备和上万条测试，保留足够时间收集慢速执行器上的完整结果。
+    timeout-minutes: 25
     strategy:
-      # 时间- 意识分拆 : `make test-shard`
-      # 以后端/ 实际的墙点成本来平衡硬盘。
-      # test_durations (只读任何测试都得进行一次
-      # 失败的快感已经消失所以失败的硬性
-      # 报告它的测试，而不取消它的同龄人。
+      # 按历史测试用时分为四组。单组失败后其余组继续执行，保留完整结果。
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
@@ -98,7 +93,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v7
         with:
-          # 必须与后端/ Dockerfile 的 UV_IMAGE 标签相匹配。 由后端/ 测试/ test_ci_uv_version_pin.py 粘接
+          # 与 backend/Dockerfile 中的 UV_IMAGE 版本一致，由 test_ci_uv_version_pin.py 校验。
           version: "0.11.1"
 
       - name: Install backend dependencies
@@ -108,10 +103,7 @@ jobs:
       - name: Run unit tests of backend (shard ${{ matrix.shard }} of 4)
         working-directory: backend
         env:
-          # 将岗位的Postgres服务向跨波多德(英语:Postgres)
-          # 的调试(issue #4120)进行曝光，该测试为
-          # DEDUPE_TEST_POSTGRES_URL,没有这
-          # 一图，这些测试就默默跳过，标题能力在 CI 中从未行使过。
+          # 工作流和去重集成测试读取各自的连接变量，必须同时指向本任务的临时 PostgreSQL。
           DEERFLOW_TEST_WORKFLOW_POSTGRES: ${{ env.TEST_POSTGRES_URI }}
           DEDUPE_TEST_POSTGRES_URL: ${{ env.TEST_POSTGRES_URI }}
         run: make test-shard SPLITS=4 GROUP=${{ matrix.shard }}

@@ -58,7 +58,7 @@ async def test_preview_preserves_months_zero_and_missing_and_rechecks_other_appl
     assert compared["baseline_month"] == 202501 and compared["baseline_value"] is None and compared["change_pct"] is None
     assert all(point["value"] is None for point in result["points"][1:])
     assert len(result["evidence"]) == 2 and not result["export_allowed"]
-    assert "9000" not in str(result)
+    intelligence.assert_orders_hidden(result)
     records[0]["orders"] = 0
     assert (await joint_preview.read(uid, aid, item["id"], query))["points"][0]["value"] is None
     records[0]["orders"] = 4

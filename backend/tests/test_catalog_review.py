@@ -28,7 +28,7 @@ async def test_joint_dependency_publish_and_revoke(hr_data, monkeypatch):
     async def ask():
         return await runtime.dispatch(uid, home, "202601按公司统计每单营业额", "data")
 
-    # 基准来自可见公司 80 元、5 单，另一个公司的 9000 单不能计入。
+    # 基准来自可见公司 80 元、5 单，未授权公司的订单不能计入。
     assert "16元" in (await ask())["answer"]
     async with sf() as db:
         original = await service.source_row(db, aid, sid)
