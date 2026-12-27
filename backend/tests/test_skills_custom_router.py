@@ -72,7 +72,14 @@ def _make_test_app(config, *, user_factory=None, bind_current_user: bool = False
     # bind_current_user = True 是使路由
     # 真实 get_effective_user_id 解决了分站
     # 用户，因此一个测试可以将两个请求作为两个不同的用户来驱动。
-    app = make_authed_test_app(user_factory=user_factory or _make_admin_user, bind_current_user=bind_current_user)
+    app = make_authed_test_app(user_factory=user_factory or (lambda: _make_admin_user().model_copy(update={"id": "default"})), bind_current_user=bind_current_user)
+
+    # 本组夹具将个人目录固定为 default，会话账号必须与该目录对应。
+    @app.middleware("http")
+    async def admin_session(request, call_next):
+        request.state.auth_source = "session"
+        return await call_next(request)
+
     app.state.config = config  # 用于任何启动样式的读取
     app.dependency_overrides[get_config] = lambda: config
     app.include_router(skills_router.router)
@@ -514,9 +521,21 @@ def test_custom_skills_router_lifecycle(monkeypatch, tmp_path):
         assert history_response.status_code == 200
         assert history_response.json()["history"][-1]["action"] == "human_edit"
 
-        rollback_response = client.post("/api/skills/custom/demo-skill/rollback", json={"history_index": -1})
+        snapshot = history_response.json()
+        assert "no-store" in history_response.headers["cache-control"]
+        assert snapshot["current_content"] == _skill_content("demo-skill", "Edited skill")
+        choice = {"history_index": 0, "expected_revision": snapshot["revision"]}
+        rollback_response = client.post("/api/skills/custom/demo-skill/rollback", json=choice)
         assert rollback_response.status_code == 200
         assert rollback_response.json()["description"] == "Demo skill"
+        assert "no-store" in rollback_response.headers["cache-control"]
+        restored = client.get("/api/skills/custom/demo-skill/history").json()
+        assert restored["current_content"] == _skill_content("demo-skill")
+        assert restored["history"][1]["prev_content"] == snapshot["current_content"]
+        assert restored["history"][1]["new_content"] == restored["current_content"]
+        assert restored["history"][1]["scanner"]["decision"] == "allow"
+        assert restored["history"][1]["rollback_from_ts"] == snapshot["history"][0]["ts"]
+        assert client.post("/api/skills/custom/demo-skill/rollback", json=choice).status_code == 409
         assert stat.S_IMODE((custom_dir / "SKILL.md").stat().st_mode) & 0o044 == 0o044
         assert refresh_calls == [("refresh", "default"), ("refresh", "default")]
 
@@ -618,6 +637,38 @@ def test_custom_skill_update_rejects_blank_description_before_write(monkeypatch,
     assert scan_calls == []
     assert refresh_calls == []
     assert (custom_dir / "SKILL.md").read_text(encoding="utf-8") == original_content
+
+
+@pytest.mark.parametrize("failure", ["during_scan", "write_audit"])
+def test_custom_skill_restore_preserves_newer_or_unaudited_content(monkeypatch, tmp_path, failure):
+    config = _patch_demo_custom_skill_config(monkeypatch, tmp_path)
+    storage = UserScopedSkillStorage("default", host_path=str(tmp_path / "skills"))
+    path = storage.get_custom_skill_file("demo-skill")
+    current = _skill_content("demo-skill", "Current").replace("\n", "\r\n")
+    newer = _skill_content("demo-skill", "Newer")
+    path.write_bytes(current.encode())
+    storage.append_history("demo-skill", {"action": "human_edit", "file_path": "SKILL.md", "prev_content": _skill_content("demo-skill")})
+    storage.append_history("demo-skill", {"action": "edit", "file_path": "notes.md", "prev_content": _skill_content("demo-skill", "Attachment")})
+
+    async def scan(*args, **kwargs):
+        if failure == "during_scan":
+            path.write_bytes(newer.encode())
+        return await _async_scan("allow", "ok")
+
+    def fail_append(*args, **kwargs):
+        raise OSError("audit unavailable")
+
+    monkeypatch.setattr(skills_router, "scan_skill_content", scan)
+    monkeypatch.setattr(skills_router, "_get_user_skill_storage", lambda cfg: storage)
+    monkeypatch.setattr(storage, "append_history", fail_append)
+    with TestClient(_make_test_app(config)) as client:
+        base = "/api/skills/custom/demo-skill"
+        preview = client.get(base + "/history").json()
+        assert "prev_content" not in preview["history"][1]
+        assert client.post(base + "/rollback", json={"history_index": 1}).status_code == 400
+        result = client.post(base + "/rollback", json={"history_index": 0, "expected_revision": preview["revision"]})
+        assert result.status_code == (409 if failure == "during_scan" else 500)
+        assert path.read_bytes() == (newer if failure == "during_scan" else current).encode()
 
 
 def test_custom_skill_rollback_blocked_by_scanner(monkeypatch, tmp_path):

@@ -117,6 +117,7 @@ function shiftMonth(ym: string, delta: number): string {
 
 export function TrialPanel({
   context,
+  restored,
   record,
   published,
   steps,
@@ -127,6 +128,7 @@ export function TrialPanel({
   cases = [],
 }: {
   context: Context;
+  restored?: { trial: Trial; result: Result };
   record?: Draft;
   published?: Published;
   steps: Step[];
@@ -137,32 +139,33 @@ export function TrialPanel({
   };
   cases?: Case[];
   onPassed?: (passed: boolean) => void;
-  onAddCase?: (month: string, expected: Case["expected"]) => void;
+  onAddCase?: (candidate: Case) => void;
 }) {
   const { root, data, busy, run } = context;
-  const [period, setPeriod] = useState(month);
+  const [period, setPeriod] = useState(() => restored?.trial.month ?? month());
   const evidencePrefix = useId();
-  const [end, setEnd] = useState("");
-  const [localComparison, setLocalComparison] =
-    useState<NonNullable<Trial["comparison"]>>("");
+  const [end, setEnd] = useState(restored?.trial.end_month ?? "");
+  const [localComparison, setLocalComparison] = useState<
+    NonNullable<Trial["comparison"]>
+  >(restored?.trial.comparison ?? "");
   const comparison = comparisonControl?.value ?? localComparison;
   const setComparison = comparisonControl?.onChange ?? setLocalComparison;
-  const [codes, setCodes] = useState<string[]>([]);
+  const [codes, setCodes] = useState<string[]>(restored?.trial.companies ?? []);
   const [term, setTerm] = useState("");
   const [perspective, setPerspective] = useState("self");
-  const [replyData, setResult] = useState<Result>();
-  const [executed, setExecuted] = useState("");
+  const [replyData, setResult] = useState<Result | undefined>(restored?.result);
   const [baselines, setBaselines] = useState<Baseline[]>([]);
   const months = cases.length ? cases.map((c) => c.month) : [period];
   const targets = data.assets.filter((a) =>
     steps.some((s) => s.asset_id === a.id && s.version === a.version),
   );
-  const [request, setRequest] = useState<Trial>();
+  const [request, setRequest] = useState<Trial | undefined>(restored?.trial);
   const path = published
     ? (`${root}/published/${published.agent_id}/${published.id}` as const)
     : record
       ? (`${root}/drafts/${record.id}/${record.revision}` as const)
       : "";
+  const [executed, setExecuted] = useState<string>(restored ? path : "");
   const result =
     path && path === executed && (request?.comparison ?? "") === comparison
       ? replyData
@@ -178,6 +181,7 @@ export function TrialPanel({
       month?: string;
       end_month?: string;
       comparison?: NonNullable<Trial["comparison"]>;
+      regression?: boolean;
     },
   ) =>
     run(async () => {
@@ -196,7 +200,7 @@ export function TrialPanel({
         month: targetMonth,
         ...(targetEnd ? { end_month: targetEnd } : {}),
         ...(targetComp ? { comparison: targetComp } : {}),
-        companies: mode === "live" ? codes : [],
+        companies: mode === "live" && !overrides?.regression ? codes : [],
         perspective: mode === "live" ? "self" : perspective,
       };
       // 保存与试跑共用服务端返回的修订号。失败后保留已保存的草稿，重试不再生成相同版本。
@@ -212,15 +216,29 @@ export function TrialPanel({
         published
           ? `${root}/published/${published.agent_id}/${published.id}/execute`
           : `${root}/drafts/${encodeURIComponent((saved ?? record)!.id)}/${(saved ?? record)!.revision}/test`,
-        !published && mode === "live" && baselines.length
-          ? { ...query, baselines }
+        !published && mode === "live"
+          ? {
+              ...query,
+              ...(baselines.length ? { baselines } : {}),
+              ...(overrides?.regression ? { regression: true } : {}),
+            }
           : query,
       );
       setExecuted(actual);
       setResult(reply);
       setRequest(query);
-      onPassed?.(!!reply.checks?.length && reply.checks.every((c) => c.passed));
+      onPassed?.(
+        !reply.unverified_assets?.length &&
+          !!reply.checks?.length &&
+          reply.checks.every((c) => c.passed),
+      );
     });
+  // 只采纳服务端按回归口径生成的预期。筛选、区间和排名预览本身不能作为依据。
+  const candidate =
+    result?.case_candidate && result.case_candidate.month === request?.month
+      ? result.case_candidate
+      : undefined;
+  const existingCase = cases.some((c) => c.month === request?.month);
   const closedMonths = targets
     .map((a) => a.closed_through)
     .filter(
@@ -431,7 +449,10 @@ export function TrialPanel({
         />
       )}
       {saveForTrial && !cases.length && (
-        <p>首次试跑会将所选月加入回归，预期为有数据。可在案例中修改。</p>
+        <p>
+          首次试跑默认核对 {period}{" "}
+          单月、全部授权公司的整体结果是否有值，不比较、不截断排名。试跑后可改为逐组核对。
+        </p>
       )}
       <Button disabled={disabled} onClick={() => void execute("live")}>
         {published
@@ -474,26 +495,68 @@ export function TrialPanel({
               </p>
               {!published &&
                 onAddCase &&
-                cases.length < 5 &&
-                !cases.some((c) => c.month === request.month) && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() =>
-                      onAddCase(
-                        request.month,
-                        result.cells.some((c) => c.value !== null)
-                          ? "available"
-                          : "empty",
-                      )
-                    }
-                  >
-                    将 {request.month} 存为回归用例
-                  </Button>
+                (existingCase || cases.length < 5) && (
+                  <div className="bg-muted/40 w-full space-y-2 rounded-lg p-3">
+                    <p>
+                      回归范围为 {request.month}{" "}
+                      单月、全部授权公司，不比较、不截断排名。
+                    </p>
+                    {candidate ? (
+                      <>
+                        <p>
+                          预期为{status[candidate.expected]}，按指标和分组核对{" "}
+                          {candidate.states?.length ?? 0}{" "}
+                          格。金额和单位仍需独立基准核验。
+                        </p>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => onAddCase(candidate)}
+                        >
+                          {existingCase
+                            ? `更新 ${request.month} 回归用例`
+                            : `将 ${request.month} 存为回归用例`}
+                        </Button>
+                      </>
+                    ) : (
+                      <p>当前预览不能直接保存。重新试算会切换到上述范围。</p>
+                    )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => {
+                        setPeriod(request.month);
+                        setEnd("");
+                        setComparison("");
+                        setCodes([]);
+                        void execute("live", {
+                          month: request.month,
+                          end_month: "",
+                          comparison: "",
+                          regression: true,
+                        });
+                      }}
+                    >
+                      按回归口径重新试算
+                    </Button>
+                  </div>
                 )}
             </div>
+          )}
+          {result.mode === "live" && (
+            <p className="text-muted-foreground text-xs">
+              {result.title ?? published?.title ?? record?.body.title} ·
+              报告期间 {request.month}
+              {request.end_month &&
+                request.end_month !== request.month &&
+                "至" + request.end_month}
+              {" · 技能版本 V"}
+              {result.revision ?? published?.revision ?? record?.revision}
+            </p>
           )}
           {result.status === "partial_available" && (
             <p className="rounded-lg bg-amber-500/10 p-3">
@@ -541,11 +604,13 @@ export function TrialPanel({
                     <td className="p-3">{c.id}</td>
                     <td className="p-3">{c.period}</td>
                     <td className="p-3">{c.label}</td>
-                    <td className="p-3">{c.group || "授权汇总"}</td>
+                    <td className="p-3">
+                      {c.group?.length ? c.group : "授权汇总"}
+                    </td>
                     <td className="p-3 tabular-nums">
-                      {c.value === null
-                        ? status[c.state]
-                        : c.value + " " + c.unit}
+                      {c.value ?? status[c.state] ?? "无可披露数据"} {c.unit}
+                      {c.state === "pending" &&
+                        `（${c.pending_reason ?? "本期关账尚未完成"}）`}
                     </td>
                     <td className="p-3">V{c.version}</td>
                   </tr>
@@ -553,10 +618,28 @@ export function TrialPanel({
               </tbody>
             </table>
           </div>
+          {result.cells.map((cell) =>
+            cell.evidence?.length || cell.diagnostic_note ? (
+              <p key={cell.id} className="text-muted-foreground text-xs">
+                <a href={"#" + evidencePrefix + cell.id}>{cell.id}</a>{" "}
+                {cell.diagnostic_note}
+                {cell.evidence?.length ? (
+                  <>
+                    {cell.method} · 引用 {cell.evidence.join("、")}。
+                    {cell.threshold &&
+                      `同期间 ${cell.sample_size} 组，中位数 ${cell.median}，绝对中位差 ${cell.mad}，阈值 ${cell.threshold}。偏离仅供复核。`}
+                    {cell.net &&
+                      `同期间全部可比公司净变化为 ${cell.net}。比例可能为负或超过 100%。`}
+                  </>
+                ) : null}
+              </p>
+            ) : null,
+          )}
           {result.checks?.map((check) => (
             <p key={check.month}>
               {check.month} · {status[check.actual]} ·{" "}
               {check.passed ? "回归通过" : "回归未通过"} ·{" "}
+              {check.states_matched === false && "预期状态或分组不符 · "}
               {check.compared || check.missing
                 ? "数字相符 " +
                   (check.matched ?? 0) +
@@ -569,6 +652,14 @@ export function TrialPanel({
                 : "仅核对状态，未核对数值"}
             </p>
           ))}
+          {!!result.unverified_assets?.length && (
+            <p role="status">
+              以下必核指标仍需至少一个有数据的回归月份和相符的独立基准，暂不能共享：
+              {result.unverified_assets
+                .map((id) => targets.find((a) => a.id === id)?.name ?? id)
+                .join("、")}
+            </p>
+          )}
           {result.citations.map((c) => (
             <p key={c.title}>
               制度依据　{c.title} {c.page ? "第 " + c.page + " 页" : ""}
@@ -658,23 +749,31 @@ export function TrialPanel({
               </Button>
             </div>
           )}
-          {result.export_allowed && request && path ? (
+          {result.mode === "live" && result.export_allowed && path ? (
             <div className="flex flex-wrap gap-2">
-              {["pdf", "docx", "xlsx", "html"].map((kind) => (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  key={kind}
-                  onClick={() =>
-                    void run(() => download(path, request, result.proof, kind))
-                  }
-                >
-                  {kind === "html"
-                    ? "下载经营简报（可打印）"
-                    : `导出 ${kind.toUpperCase()}`}
-                </Button>
-              ))}
+              {["pdf", "docx", "xlsx", "html"]
+                .filter(
+                  (kind) =>
+                    result.export_formats === undefined ||
+                    result.export_formats.includes(kind),
+                )
+                .map((kind) => (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    key={kind}
+                    onClick={() =>
+                      void run(() =>
+                        download(path, request, result.proof, kind),
+                      )
+                    }
+                  >
+                    {kind === "html"
+                      ? "下载经营简报（可打印）"
+                      : `导出 ${kind.toUpperCase()}`}
+                  </Button>
+                ))}
             </div>
           ) : null}
         </div>

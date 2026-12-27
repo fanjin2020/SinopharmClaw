@@ -172,6 +172,11 @@ test("能力中心仅在自定义技能卡片和详情提供删除入口", async
     dialog.querySelector('button[aria-label="删除 test-hr"]'),
   ).toBeTruthy();
   expect(api.fetch).not.toHaveBeenCalled();
+  // 先由正文接口确认查看权限，再给管理员展示历史入口。
+  expect(screen.queryByText("版本历史")).toBeNull();
+  api.fetch.mockResolvedValueOnce(Response.json({ content: "我的正文" }));
+  fireEvent.click(screen.getByText("查看 SKILL.md"));
+  expect(await screen.findByText("版本历史")).toBeTruthy();
 });
 
 function galleryClient() {

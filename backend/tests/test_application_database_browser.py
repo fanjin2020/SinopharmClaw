@@ -92,9 +92,13 @@ async def test_database_workflow(hr_data, monkeypatch):
         draft = {k: full[k] for k in ("tables", "revision", "relations")}
         saved = await client.put(path + "/draft", json=draft)
         assert saved.status_code == 200, saved.text
-        inc = (await client.post(path + "/learn?mode=incremental&revision=5")).json()
+        saved_revision = saved.json()["revision"]
+        assert saved_revision == 5
+        inc = (await client.post(path + f"/learn?mode=incremental&revision={saved_revision}")).json()
+        assert inc["revision"] == saved_revision
         assert inc["tables"]["业务表"]["fields"]["名称"]["label"] == "人工名称"
-        fresh = (await client.post(path + "/learn?mode=full&revision=6")).json()
+        fresh = (await client.post(path + f"/learn?mode=full&revision={inc['revision']}")).json()
+        assert fresh["revision"] == inc["revision"] + 1
         assert fresh["tables"]["业务表"]["fields"]["名称"]["label"] == "名称"
         listing = await client.get(root)
         assert listing.status_code == 200, listing.text

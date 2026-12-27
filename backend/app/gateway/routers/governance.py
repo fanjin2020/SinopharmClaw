@@ -12,12 +12,15 @@ from app.gateway.deps import get_user_repository
 from app.gateway.organization import access_diagnosis, billing
 from app.gateway.organization.controls import audit, operator
 from app.gateway.organization.management import check_account, managed_companies, regional
+from app.gateway.routers.access_reviews import admin as review_router
 from app.gateway.routers.business_roles import _role_guard
+from app.gateway.routers.vendor_billing import router as vendor_billing_router
+from sinopharm.persistence.access_reviews import audit_readers
 from sinopharm.persistence.agents.access_model import agent_account_grants
 from sinopharm.persistence.agents.model import AgentRow
 from sinopharm.persistence.applications import agent_departments, app_agents, app_departments, app_users, applications, member_apps
 from sinopharm.persistence.governance import audit_events, calls, prices, statements
-from sinopharm.persistence.organization.access import department_ids
+from sinopharm.persistence.organization.access import department_ids, organization_user_grants
 from sinopharm.persistence.organization.business import business_roles
 from sinopharm.persistence.organization.employment import employment_ok
 from sinopharm.persistence.organization.model import OrganizationUnitRow as Unit
@@ -25,7 +28,9 @@ from sinopharm.persistence.organization.role_scope import assigned_roles
 from sinopharm.persistence.user.model import UserRow
 
 router = APIRouter()
+router.include_router(review_router)
 system = [Depends(_role_guard)]
+router.include_router(vendor_billing_router, dependencies=system)
 
 
 @router.get("/organization-impact/{unit_id}", dependencies=system)
@@ -108,7 +113,15 @@ async def effective(user_id: UUID, request: Request, repo: SQLiteUserRepository 
                 items.append(
                     dict(app=name, metrics=metrics, source="直接与部门继承" if direct and inherited else "直接授权" if direct else "部门继承", roles=roles, agents=[cfg.get("display_name") or key for key, cfg in await db.execute(agents)])
                 )
-        return dict(active=active, companies=companies if active else [], applications=items, partial=bool(manager))
+        result = dict(active=active, companies=companies if active else [], applications=items, partial=bool(manager))
+        reader = manager or uid
+        result["audit_reader"] = bool(await db.scalar(sa.select(audit_readers.c.user_id).where(audit_readers.c.user_id == reader)))
+        if not manager:
+            result["regional_admin"] = row.system_role == "regional_admin"
+            grant = organization_user_grants.c
+            periods = sa.select(Unit.name, Unit.code, grant.include_descendants, grant.valid_until).join(organization_user_grants, grant.department_unit_id == Unit.id).where(grant.user_id == uid)
+            result["grants"] = (await db.execute(periods.order_by(Unit.name))).mappings().all()
+        return result
 
 
 @router.get("/effective/{user_id}/diagnosis-options", dependencies=system)

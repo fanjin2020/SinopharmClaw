@@ -27,7 +27,7 @@ describe("admin user management client", () => {
     globalThis.fetch = originalFetch;
   });
 
-  test("授权选择器保留下一页账号，显式分页只读取当前页", async () => {
+  test("默认与显式分页都只读取当前页", async () => {
     const rows = Array.from({ length: 201 }, (_, i) => ({
       id: String(i),
       email: "u" + i + "@example.com",
@@ -41,9 +41,9 @@ describe("admin user management client", () => {
       ),
     );
     globalThis.fetch = mock as unknown as typeof globalThis.fetch;
-    expect(await loadAdminUsers()).toHaveLength(201);
+    expect(await loadAdminUsers()).toHaveLength(200);
     expect(await loadAdminUsers(undefined, "?limit=200")).toHaveLength(200);
-    expect(mock).toHaveBeenCalledTimes(3);
+    expect(mock).toHaveBeenCalledTimes(2);
   });
 
   test("loadAdminUsers requests the admin list endpoint", async () => {

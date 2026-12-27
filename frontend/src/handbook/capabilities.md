@@ -47,3 +47,12 @@
   - 必看：[指标与联合分析中心](/workspace/handbook/metrics) → [业务技能工坊与 8 大复杂案例](/workspace/handbook/studio) → [知识库与制度管理](/workspace/handbook/learning)
 - **如果你是平台管理员 / IT 实施运维（负责从零部署、接库、管权限、调优调度）**：
   - 按顺序通读：[快速上手](/workspace/handbook/start) → [组织架构](/workspace/handbook/organization) → [角色与权限](/workspace/handbook/permissions) → [应用与数据源](/workspace/handbook/applications) → [智能体与调度](/workspace/handbook/agents-routing) → [运营监控与生产运维](/workspace/handbook/operations)
+
+## 对比和恢复自定义技能正文
+
+1. 用有权管理该技能的账号进入能力中心，打开本人自定义技能详情，查看正文。若已加密，先按原有流程验证本人身份。
+2. 点「版本历史」，选择一次修改，先核对本次修改前的内容和当前内容。长文可以左右对照。
+3. 确定要恢复后点「恢复此版本」。系统重新检查管理权限、版本和内容。其他人或另一窗口已保存新版本时，刷新并再次比较。
+4. 恢复后重新打开正文，检查需要的段落，再用一个不含真实业务数据的例子试用。恢复只影响 SKILL.md，不会还原附件或切换启用状态。
+
+例如修改月报说明后遗漏了金额单位要求，选中删除该段的变更，检查恢复预览包含单位说明后再操作。只有共享使用权的账号不能据此读取受限正文。业务技能工坊的审批和发布版本仍由工坊管理。

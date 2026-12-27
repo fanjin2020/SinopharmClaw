@@ -12,6 +12,7 @@ from sinopharm.config.agents_config import ASSIGNED_AGENT_PREFIX
 from sinopharm.persistence.agents.model import AgentRow
 from sinopharm.persistence.studio import bindings
 from sinopharm.tools.skill_plan import STUDIO_CHAT_CELL_LIMIT, render_studio_report
+from sinopharm.tools.studio_report import period_label
 
 from . import assets, delivery, release
 from .access import deny, log, session
@@ -69,6 +70,10 @@ async def execute(uid, app, agent, key, trial, *, export=False, stamp=None, auto
         if item["stamp"] != fresh["stamp"]:
             deny()
         data["proof"] = result_scope.digest([item["stamp"], data["proof"]])
+        data["revision"] = item["revision"]
+        data["title"] = item["body"]["title"]
+        data["export_formats"] = [fmt for fmt in item["export_formats"] if fmt in fresh["export_formats"]] if data["export_allowed"] else []
+        data["export_allowed"] = bool(data["export_formats"])
         async with session().begin() as db:
             await log(db, uid, app, "execute", key, revision=item["revision"], cells=len(data["cells"]), agent=agent, automatic=automatic)
         return data
@@ -95,10 +100,14 @@ class StudioRun:
     release_epoch: int
     receipt: str = ""
     run_id: str = ""
+    scheduled_report: dict | None = None
 
     @property
     def studio(self):
-        return dict(key=self.key, agent=self.agent, stamp=self.stamp, month=self.trial.month, end_month=self.trial.end_month, review_id=self.review_id, release_epoch=self.release_epoch)
+        snapshot = dict(key=self.key, agent=self.agent, stamp=self.stamp, month=self.trial.month, end_month=self.trial.end_month, review_id=self.review_id, release_epoch=self.release_epoch)
+        if self.scheduled_report:
+            snapshot["report"] = self.scheduled_report
+        return snapshot
 
     async def verify(self, content):
         if not self.receipt or self.receipt != content:
@@ -119,33 +128,40 @@ class StudioRun:
             data = await execute(self.uid, self.app, self.agent, self.key, self.trial, stamp=self.stamp, automatic=self.automatic)
             if not data["cells"]:
                 return failed
+            if self.scheduled_report:
+                from .subscriptions import verified
+
+                await verified(self, data)
             if len(data["cells"]) > STUDIO_CHAT_CELL_LIMIT:
-                # 大结果只返回转往工坊的提示。工坊依当前授权与查询条件重新读取。
-                self.receipt = json.dumps({"overflow": {"app": self.app, "agent": self.agent, "skill": self.key}})
+                from .handoff import save
+
+                # 回执不携带业务条件、组织或单元格。交接存储不可用时停止，不能退回默认范围。
+                try:
+                    token = await save(self, data)
+                except sa.exc.SQLAlchemyError:
+                    return failed
+                self.receipt = json.dumps({"overflow": {"handoff": token}})
                 if await self.verify(self.receipt):
                     return self.receipt
                 self.receipt = ""
                 return failed
+            # 保持聊天回执的证据字段白名单，不能把取数计划、来源或权限信息带入正文。
+            visible_fields = ("id", "label", "group", "period", "unit", "value", "state", "version", "kind", "evidence", "method", "diagnostic_note", "net", "median", "mad", "threshold", "sample_size", "pending_reason")
             blocks = [
                 {
                     "step_id": s.step_id,
-                    "data": {
-                        "cells": [
-                            {k: c[k] for k in ("id", "label", "group", "period", "unit", "value", "state", "version", "kind", "evidence", "method", "diagnostic_note", "net", "median", "mad", "threshold", "sample_size") if k in c}
-                            for c in data["cells"]
-                            if c["id"].startswith(s.step_id + ".")
-                        ]
-                    },
+                    "data": {"cells": [{k: c[k] for k in visible_fields if k in c} for c in data["cells"] if c["id"].startswith(s.step_id + ".")]},
                 }
                 for s in self.plan.steps
             ]
             answer = {"blocks": blocks, "references": data["citations"], "charts": data.get("charts", []), "verification_id": data["proof"][:16]}
+            answer.update(title=data["title"], revision=data["revision"], period=period_label(data["cells"]), export_formats=[fmt for fmt in data["export_formats"] if fmt != "html"])
             self.receipt = json.dumps(answer, ensure_ascii=False)
             if await self.verify(self.receipt):
                 from .followup import remember
 
                 try:
-                    if data.get("export_allowed") is True and (report := render_studio_report(answer, [s.step_id for s in self.plan.steps])):
+                    if answer["export_formats"] and (report := render_studio_report(answer, [s.step_id for s in self.plan.steps])):
                         from sinopharm.tools.hr_routing import visible_text
 
                         await result_scope.record_studio_export(run_id, self.uid, self.stamp, visible_text(report), answer["charts"])

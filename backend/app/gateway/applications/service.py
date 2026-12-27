@@ -16,6 +16,7 @@ from app.gateway.data_sources import database
 from app.gateway.organization.controls import advance_many, audit
 from sinopharm.config.credentials_key import get_credentials_cipher
 from sinopharm.persistence.agents.access_model import agent_account_grants
+from sinopharm.persistence.agents.audience import AudiencePatch
 from sinopharm.persistence.agents.grants import AgentGrantStore
 from sinopharm.persistence.agents.model import AgentRow
 from sinopharm.persistence.applications import agent_departments, app_agents, app_departments, app_sources, app_users, applications, database_checks, fiscal_calendars, member_apps
@@ -34,6 +35,8 @@ async def _check(db, col, ids, condition=sa.true()):
 
 
 async def listing():
+    from . import catalog_review
+
     async with database.require_session_factory()() as db:
         apps = {r["id"]: {**r, "user_ids": [], "company_ids": [], "agents": {}, "sources": []} for r in (await db.execute(sa.select(applications).order_by(applications.c.name))).mappings()}
         for aid, calendars in await db.execute(sa.select(fiscal_calendars)):
@@ -52,6 +55,7 @@ async def listing():
             for aid, agent, target in await db.execute(query):
                 if aid in apps and agent in apps[aid]["agents"]:
                     apps[aid]["selections"][agent][key].append(target)
+        states, instant = await catalog_review.states(db), catalog_review.now()
         for row in (await db.execute(sa.select(app_sources).order_by(app_sources.c.name))).mappings():
             if row["app_id"] not in apps:
                 continue
@@ -60,6 +64,9 @@ async def listing():
             config.pop("role_ids", None)
             config.pop("require_dictionary", None)
             apps[row["app_id"]]["sources"].append({**config, **{k: row[k] for k in ("name", "id", "revision", "enabled", "kind")}, "has_secret": bool(row["secret"]), "has_draft": bool(row["draft"]), "published": bool(row["published"])})
+            if catalog_review.monitored(row):
+                state = states.get(catalog_review.review_key(row), {})
+                apps[row["app_id"]]["sources"][-1]["review"] = catalog_review.status(row, state, instant)
             if row["kind"] == "database":
                 draft = row["draft"] or {}
                 item = apps[row["app_id"]]["sources"][-1]
@@ -106,11 +113,20 @@ async def save_app(body: Application, aid=None):
         old_agents = set(await db.scalars(sa.select(app_agents.c.agent_id).where(app_agents.c.app_id == key)))
         previous_users = set(await db.scalars(sa.select(app_users.c.user_id).where(app_users.c.app_id == key)))
         previous_companies = set(await db.scalars(sa.select(app_departments.c.department_unit_id).where(app_departments.c.app_id == key)))
+        if body.delta is not None:
+            if body.user_ids or body.company_ids:
+                raise ValueError("名单更改不能同时提供差异与完整名单")
+            changed_users, changed_departments = await db.run_sync(body.delta.apply, key, app_users, app_departments)
+            users, companies = set(changed_users), set(changed_departments)
         await advance_many(db, ["user/" + uid for uid in users ^ previous_users])
+        from app.gateway.organization import access_timeline
+
         # 移除关联前在同一事务清空两类名单，避免落入个人分享的兼容分支。
         for removed in sorted(old_agents - set(body.agents)):
             await db.scalar(sa.select(AgentRow.id).where(AgentRow.id == removed).with_for_update())
+            previous = await access_timeline.recipients(db, removed)
             await db.run_sync(AgentGrantStore.write_lists, removed, [], set())
+            await access_timeline.agent_changes(db, key, removed, previous, [])
         await audit(
             db,
             "应用授权变更",
@@ -125,13 +141,20 @@ async def save_app(body: Application, aid=None):
         )
         for agent, selection in body.selections.items():
             owner = await db.scalar(sa.select(AgentRow.user_id).where(AgentRow.id == agent).with_for_update())
-            recipients = sorted({str(x) for x in selection.user_ids} - {owner})
-            await db.run_sync(AgentGrantStore.write_lists, agent, recipients, {str(x) for x in selection.company_ids})
+            previous = await access_timeline.recipients(db, agent)
+            if isinstance(selection, AudiencePatch):
+                recipients, _ = await db.run_sync(AgentGrantStore.apply_delta, agent, owner, selection.delta)
+            else:
+                recipients = sorted({str(x) for x in selection.user_ids} - {owner})
+                await db.run_sync(AgentGrantStore.write_lists, agent, recipients, {str(x) for x in selection.company_ids})
+            await access_timeline.agent_changes(db, key, agent, previous, recipients)
         for table, values in [
             (app_users, [dict(app_id=key, user_id=v) for v in users]),
             (app_departments, [dict(app_id=key, department_unit_id=v) for v in companies]),
             (app_agents, [dict(app_id=key, agent_id=k, all_members=v) for k, v in body.agents.items()]),
         ]:
+            if body.delta is not None and table is not app_agents:
+                continue
             await db.execute(table.delete().where(table.c.app_id == key))
             if values:
                 await db.execute(table.insert(), values)
@@ -151,10 +174,33 @@ async def source_row(db, aid, sid):
     return row
 
 
-async def _update(db, aid, sid, revision, **values):
+async def _update(db, aid, sid, revision, *, scan_write=None, verification_only=False, **values):
+    # revision 只在内容写入时推进。草稿内另存写入序号，扫描与保存交错时也不能回写旧的核验时间。
     change = app_sources.update().where(app_sources.c.id == sid, app_sources.c.app_id == aid, app_sources.c.revision == revision)
-    if not (await db.execute(change.values(**values, revision=revision + 1))).rowcount:
-        conflict()
+    if values.get("draft"):
+        expected = values["draft"].get("_write_version", 0) if scan_write is None else scan_write
+        change = change.where(sa.func.coalesce(app_sources.c.draft["_write_version"].as_integer(), 0) == expected)
+        values["draft"] = {**values["draft"], "_write_version": expected + 1}
+    if not (await db.execute(change.values(**values, revision=revision if verification_only else revision + 1))).rowcount:
+        raise HTTPException(409, f"来源版本 {revision} 写入冲突，已有其他保存或核验完成。请刷新并核对后再提交。")
+
+
+def _same_catalog(previous, current):
+    # 不用字段名清单替代内容比对。字段属性、映射、约束、关联、指标或审核结论有变化都不能复用版本。
+    if not previous:
+        return False
+    keys = ("tables", "metrics", "derived_dimensions", "editions", "saved_at")
+    if any(previous.get(k) != current.get(k) for k in keys):
+        return False
+
+    # restore_workspace 会清掉空的表标记；这种清理不代表审核结论发生变化。
+    def workspace(data):
+        saved = data.get("workspace") or {}
+        return saved.get("table"), {k: v for k, v in saved.get("decisions", {}).items() if v}
+
+    if workspace(previous) != workspace(current):
+        return False
+    return sorted(previous["relations"], key=catalog._edges) == sorted(current["relations"], key=catalog._edges)
 
 
 async def _withdraw(db, aid, sid):
@@ -397,20 +443,46 @@ async def learn(aid, sid, *, automatic=False, mode=None, revision=None):
         elif row["published"]:
             # 扫描只更新核验时间，新增字段和关联仍需显式发布。
             updates["published"] = {**row["published"], "scanned_at": draft["scanned_at"]}
-        await _update(db, aid, sid, row["revision"], **updates)
+        # 全量学习明确重建草稿。增量核验相同时沿用完整原稿，保留历史差异、审核记录和授权证据。
+        unchanged = mode != "full" and (not row["published"] or effect is not None and not effect[0]) and _same_catalog(row["draft"], draft)
+        if unchanged:
+            draft = {**row["draft"], "scanned_at": draft["scanned_at"]}
+            updates["draft"] = draft
+        scan_write = (row["draft"] or {}).get("_write_version", 0)
+        await _update(db, aid, sid, row["revision"], scan_write=scan_write, verification_only=unchanged, **updates)
     if not automatic:
-        return describe(draft, row["revision"] + 1)
+        return describe(draft, row["revision"] if unchanged else row["revision"] + 1)
 
 
 def describe(draft, revision):
-    return {**draft, "revision": revision, "insights": learning.infer(draft)} if draft else {"revision": revision}
+    if not draft:
+        return {"revision": revision}
+    public = {k: v for k, v in draft.items() if k != "_write_version"}
+    return {**public, "revision": revision, "insights": learning.infer(draft)}
+
+
+def _review_conflict(row, body):
+    current = (row["draft"] or {}).get("tables", {})
+    differences = []
+    for name in sorted(set(current) | set(body.tables)):
+        new = current.get(name, {}).get("fields", {})
+        submitted = body.tables.get(name)
+        old = submitted.get("fields") if isinstance(submitted, dict) else None
+        if not isinstance(old, dict):
+            differences.append(name)
+        else:
+            differences.extend(f"{name}.{k}" for k in sorted(set(new) | set(old)) if new.get(k) != old.get(k))
+        if len(differences) >= 8:
+            break
+    detail = "字段差异：" + "、".join(differences[:8]) if differences else "请核对来源配置、映射、授权及指标"
+    raise HTTPException(409, f"保存冲突，提交版本 {body.revision}，当前版本 {row['revision']}。{detail}。未覆盖已保存内容，请刷新后核对。")
 
 
 def reviewed(row, body):
     from . import derived_dimensions, glossary
 
     if not row["draft"] or body.revision != row["revision"]:
-        conflict()
+        _review_conflict(row, body)
     checked = catalog.review(row["draft"], body)
     if row["kind"] == "api":
         table = checked["tables"]["rows"]
@@ -438,7 +510,7 @@ async def save_draft(aid, sid, body: Knowledge):
     async with database.require_session_factory()() as db, db.begin():
         row = await source_row(db, aid, sid)
         if not row["draft"] or row["revision"] != body.revision:
-            conflict()
+            _review_conflict(row, body)
         data = catalog.review(row["draft"], body, publishing=False)
         data["metrics"] = [m.model_dump() for m in glossary.keep_metric_refs(data.get("metrics", []), body.metrics)] if body.metrics is not None else data.get("metrics", [])
         glossary_warnings = await glossary.check(db, data, row["draft"], write=True)
@@ -530,14 +602,42 @@ async def publish(aid, sid, body: Knowledge, *, uid=None):
         extra = {"config": {**row["config"], "require_dictionary": True}} if row["kind"] == "api" else {}
         # 审核标记只留在编辑草稿，避免影响字段权限比较或进入在线查询。
         workspace = checked.pop("workspace", None)
+        write_version = checked.pop("_write_version", 0)
         checked.pop("suspended_metrics", None)
         checked.pop("remap", None)
         await lineage.sync(db, aid, sid, checked)
-        draft = {**checked, "editions": history}
+        draft = {**checked, "editions": history, "_write_version": write_version}
         if workspace:
             draft["workspace"] = workspace
         await _update(db, aid, sid, body.revision, draft=draft, published=checked, **extra)
         return {"revision": body.revision + 1, "glossary_warnings": glossary_warnings}
+
+
+async def review_source(aid, sid, *, automatic=False, mode=None, revision=None):
+    """复用原有增量学习和管理员权限，复检状态不写入字典或推进来源版本。"""
+    from . import catalog_review
+
+    async with database.require_session_factory()() as db:
+        row = await source_row(db, aid, sid)
+    if revision is not None and row["revision"] != revision:
+        conflict()
+    invalid_mode = mode and (row["kind"] != "database" or mode == "incremental" and not row["draft"])
+    if not catalog_review.monitored(row) or invalid_mode:
+        return await learn(aid, sid, automatic=automatic, mode=mode, revision=revision)
+    lease = await catalog_review.claim(row, automatic=automatic)
+    if not lease:
+        return None
+    try:
+        async with asyncio.timeout(30):
+            result = await learn(aid, sid, automatic=automatic, mode=mode, revision=row["revision"])
+    except Exception as exc:
+        await catalog_review.complete(row, lease, failure=exc)
+        if not automatic and revision is not None and mode is None and not isinstance(exc, HTTPException):
+            # 来源卡片的手工重试只反馈错误分类，避免把外库或接口诊断原文带回页面。
+            raise HTTPException(422, f"来源核验未完成（{catalog_review.category(exc)}），请核对连接与字典。") from None
+        raise
+    await catalog_review.complete(row, lease)
+    return result
 
 
 async def refresh_catalogs():
@@ -549,8 +649,8 @@ async def refresh_catalogs():
         ).all()
     for app, key in candidates:
         try:
-            async with asyncio.timeout(30):
-                await learn(app, key, automatic=True)
+            async with asyncio.timeout(40):
+                await review_source(app, key, automatic=True)
         except Exception as exc:
             logging.getLogger(__name__).warning("应用元数据更新未完成，来源=%s，类型=%s", key, type(exc).__name__)
 

@@ -3,6 +3,7 @@
 import json
 from datetime import UTC, datetime
 from decimal import Decimal
+from time import monotonic
 from urllib.parse import urlsplit
 
 from starlette.concurrency import run_in_threadpool
@@ -172,7 +173,11 @@ async def _fetch_rows(row):
         kwargs = {"access_token": token} if token else {}
         if paging:
             kwargs["params"] = {cfg["page_param"]: page, cfg["size_param"]: cfg["page_size"]}
-        text = await execute._fetch(row, **kwargs)
+        start = monotonic()
+        try:
+            text = await execute._fetch(row, **kwargs)
+        finally:
+            query_budget.record_read(start)
         size += len(text.encode("utf8"))
         if size > 16_000_000:
             raise ValueError("接口响应总量过大，请使用汇总端点")

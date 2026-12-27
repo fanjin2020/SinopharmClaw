@@ -73,6 +73,7 @@ export type TaskFormRequest = {
 type ContextMode = ScheduledTask["context_mode"];
 
 export type TaskFormState = {
+  reportSubscription?: unknown;
   title: string;
   prompt: string;
   stopCondition: string;
@@ -152,6 +153,7 @@ export function initialFormState(
           ? copyTitle(task.title, copySuffix)
           : task.title,
       prompt: task.prompt,
+      reportSubscription: task.schedule_spec.report_subscription,
       stopCondition: task.stop_condition ?? "",
       goal: task.goal_objective ?? "",
       maxRuns: task.max_runs != null ? String(task.max_runs) : "",
@@ -265,7 +267,12 @@ export function createPayload(
     title: state.title.trim(),
     prompt: state.prompt,
     schedule_type: state.schedule.schedule_type,
-    schedule_spec: state.schedule.schedule_spec,
+    schedule_spec: state.reportSubscription
+      ? {
+          ...state.schedule.schedule_spec,
+          report_subscription: state.reportSubscription,
+        }
+      : state.schedule.schedule_spec,
     timezone: state.schedule.timezone || "UTC",
   };
   const goal = reuse ? null : normalizeText(state.goal);
@@ -560,6 +567,7 @@ function TaskForm({
             id={id("prompt")}
             rows={4}
             value={state.prompt}
+            readOnly={Boolean(state.reportSubscription)}
             aria-describedby={`${id("prompt")}-hint`}
             onChange={(event) => set("prompt", event.target.value)}
           />
@@ -578,7 +586,7 @@ function TaskForm({
           />
         </fieldset>
 
-        {toolEnabled && (
+        {toolEnabled && !state.reportSubscription && (
           <Field
             id={id("stop")}
             label={st.form.stopCondition}
@@ -606,7 +614,9 @@ function TaskForm({
             value={state.goal}
             // 在现有聊天中，无法保存目标。保留字段可
             // 编辑，同时仍保留文本，以便用户能够清除。
-            disabled={reuse && !state.goal}
+            disabled={
+              Boolean(state.reportSubscription) || (reuse && !state.goal)
+            }
             aria-describedby={`${id("goal")}-hint`}
             onChange={(event) => set("goal", event.target.value)}
           />
@@ -711,6 +721,7 @@ function TaskForm({
             <Field id={id("agent")} label={st.form.agent}>
               <Select
                 value={state.assistantId}
+                disabled={Boolean(state.reportSubscription)}
                 onValueChange={(value) => set("assistantId", value)}
               >
                 <SelectTrigger
@@ -749,6 +760,7 @@ function TaskForm({
                 size="sm"
                 variant={reuse ? "default" : "outline"}
                 aria-pressed={reuse}
+                disabled={Boolean(state.reportSubscription)}
                 onClick={() => set("contextMode", "reuse_thread")}
               >
                 {st.form.contextReuse}

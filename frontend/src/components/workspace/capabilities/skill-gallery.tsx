@@ -61,6 +61,10 @@ import { SkillDiagnostics } from "./skill-diagnostics";
 import { SkillLibrary, SkillContent, BuiltinAction } from "./skill-library";
 import { presentSkill, skillTitle } from "./skill-presentation";
 
+const SkillHistoryDialog = dynamic(() => import("./skill-history-dialog"), {
+  ssr: false,
+});
+
 const SkillExportDialog = dynamic(() => import("./skill-export-dialog"), {
   ssr: false,
 });
@@ -232,6 +236,14 @@ function SkillList({
   const isAdmin = user?.system_role === "admin";
   const [deleteName, setDeleteName] = useState<string | null>(null);
   const [exportName, setExportName] = useState<string | null>(null);
+  const [historyName, setHistoryName] = useState<string | null>(null);
+  const canManageHistory = (name: string) =>
+    isAdmin &&
+    env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY !== "true" &&
+    skills.some(
+      (item) =>
+        item.name === name && item.category === "custom" && item.editable,
+    );
   const [filter, setFilter] = useState<string>("custom");
   const [accessName, setAccessName] = useState<string | null>(null);
   const accessSkill = skills.find((item) => item.name === accessName);
@@ -433,6 +445,14 @@ function SkillList({
             onClose={() => setDeleteName(null)}
           />
         )}
+      {user && historyName && canManageHistory(historyName) && (
+        <SkillHistoryDialog
+          key={`${user.id}:${historyName}`}
+          userId={user.id}
+          name={historyName}
+          onClose={() => setHistoryName(null)}
+        />
+      )}
       {exportName &&
         isAdmin &&
         env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY !== "true" && (
@@ -616,6 +636,20 @@ function SkillList({
                     key={selectedSkill.name}
                     name={selectedSkill.name}
                     category={selectedSkill.category}
+                    historyButton={
+                      canManageHistory(selectedSkill.name) && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setHistoryName(selectedSkill.name);
+                            setSelectedSkill(null);
+                          }}
+                        >
+                          {t.settings.skills.historyTitle}
+                        </Button>
+                      )
+                    }
                     onChanged={() => setSelectedSkill(null)}
                   />
                 )}

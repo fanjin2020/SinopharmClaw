@@ -1,6 +1,6 @@
 "use client";
 
-import { BotIcon, PlusSquare } from "lucide-react";
+import { PlusSquare } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -9,6 +9,7 @@ import type { PromptInputMessage } from "@/components/ai-elements/prompt-input";
 import { Button } from "@/components/ui/button";
 import { AgentWelcome } from "@/components/workspace/agent-welcome";
 import { ArtifactTrigger } from "@/components/workspace/artifacts";
+import { AssistantSwitcher } from "@/components/workspace/assistant-switcher";
 import { BrowserTrigger } from "@/components/workspace/browser-view";
 import {
   ChatBox,
@@ -501,15 +502,15 @@ export default function AgentChatPage() {
               )}
             >
               <WorkspaceSidebarTrigger className="md:hidden" />
-              {/* 智能体徽标 */}
-              <div className="flex min-w-0 shrink-0 items-center gap-1.5 rounded-md border px-2 py-1">
-                <BotIcon className="text-primary h-3.5 w-3.5" />
-                <span className="hidden max-w-24 truncate text-xs font-medium sm:inline sm:max-w-none">
-                  {agent?.display_name?.length
-                    ? agent.display_name
-                    : (agent?.name ?? agent_name)}
-                </span>
-              </div>
+              <AssistantSwitcher
+                key={JSON.stringify([user?.id, agent_name, threadId])}
+                current={agent ?? { name: agent_name }}
+                navigate={(path) => router.push(path)}
+                english={locale === "en-US"}
+                disabled={
+                  isMock || env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY === "true"
+                }
+              />
 
               <div className="flex min-w-0 flex-1 items-center text-sm font-medium">
                 <ThreadTitle
@@ -736,7 +737,7 @@ export default function AgentChatPage() {
                       isUploading ||
                       modelControl.busy ||
                       agentSkillsLoading ||
-                      (selectorVisible && agent === null) ||
+                      agent === null ||
                       (!isNewThread && isHistoryLoading)
                     }
                     onContextChange={(context, options) => {

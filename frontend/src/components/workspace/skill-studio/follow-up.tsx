@@ -28,13 +28,36 @@ type Proposal = {
   last_closed?: string;
   companies: string[];
   proof: string;
+  expires_seconds?: number;
   command?: string;
   options?: { name: string; code: string }[];
 };
-type Pending = { proposal: Proposal; finish: (value: string | null) => void };
+type Pending = {
+  proposal: Proposal;
+  deadline?: number;
+  finish: (value: string | null) => void;
+};
+
+function deadline(proposal: Proposal, start: number) {
+  // 从请求开始计时，网络延迟不会延长服务端签发的有效期。
+  return proposal.proof && proposal.expires_seconds !== undefined
+    ? start + proposal.expires_seconds * 1000
+    : undefined;
+}
 
 export function useStudioFollowUp(thread: string, reference: string) {
   const [pending, setPending] = useState<Pending>();
+  const [expiredAt, setExpiredAt] = useState<number>();
+  const expiresAt = pending?.deadline;
+  const expired = expiresAt !== undefined && expiredAt === expiresAt;
+  useEffect(() => {
+    if (expiresAt === undefined) return;
+    const timer = window.setTimeout(
+      () => setExpiredAt(expiresAt),
+      Math.max(0, expiresAt - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [expiresAt]);
   const [reviewText, setReviewText] = useState("");
   const [rechecking, setRechecking] = useState(false);
   const [clarifyMonth, setClarifyMonth] = useState("");
@@ -68,6 +91,10 @@ export function useStudioFollowUp(thread: string, reference: string) {
         /^(?:改成|改为|换成|只看)\s*[\p{L}\p{N}_.-]{2,80}[？?。！!]*$/u.test(
           compact,
         );
+      const periodChange =
+        /^(?:那|再看|改为|换成|改成|只看|再查|看看)?\s*(?:(?:19|20)\d{2}[年-])?(?:[\d一二三四五六七八九十]{1,2}月?|第?[一二三四1-4]季度|[上下]半年)(?:\s*[至到~—-]\s*(?:(?:19|20)\d{2}[年-])?[\d一二三四五六七八九十]{1,2}月?)?\s*(?:[，,]?\s*公司[=＝][\p{L}\p{N}_.-]+)?\s*(?:呢|怎么样|再来一次)?[？?。！!]*$/u.test(
+          compact,
+        ) && /[年月-]/u.test(compact);
       const cancel =
         /^(?:请|帮我)?取消(?:刚才|上次|上一份|刚刚|这份|那份|查询|执行)/u.test(
           compact,
@@ -77,6 +104,7 @@ export function useStudioFollowUp(thread: string, reference: string) {
         (!thread ||
           text.length > 180 ||
           (!switchOrg &&
+            !periodChange &&
             !cancel &&
             !/^(?:那|再看|改为|换成|改成|再查|看看)?\s*(?:同比|环比|取消比较|上一个统计月|上个?月|下一个统计月|下个?月|本月|这个月|同月|(?:19|20)\d{2}(?:年|-)?(?:1[0-2]|0?[1-9])月?|公司[=＝][\p{L}\p{N}_.-]+)\s*(?:[，,]?\s*公司[=＝][\p{L}\p{N}_.-]+)?\s*(?:呢|怎么样|再来一次)?[？?。！!]*$/u.test(
               compact,
@@ -84,6 +112,7 @@ export function useStudioFollowUp(thread: string, reference: string) {
       )
         return text;
       const id = generation.current;
+      const start = Date.now();
       try {
         const proposal = await api<Proposal | null>(
           initial ? "/conditions" : "/follow-up",
@@ -109,6 +138,7 @@ export function useStudioFollowUp(thread: string, reference: string) {
         return await new Promise<string | null>((resolve) => {
           const item = {
             proposal,
+            deadline: deadline(proposal, start),
             finish: (value: string | null) => {
               setPending(undefined);
               active.current = null;
@@ -148,6 +178,7 @@ export function useStudioFollowUp(thread: string, reference: string) {
         ? reviewText.trim()
         : original.current;
     setRechecking(true);
+    const start = Date.now();
     try {
       const updated = await api<Proposal | null>(
         command ? "/conditions" : "/follow-up",
@@ -176,7 +207,11 @@ export function useStudioFollowUp(thread: string, reference: string) {
         pending.finish(null);
         return;
       }
-      const next = { ...pending, proposal: updated };
+      const next = {
+        ...pending,
+        proposal: updated,
+        deadline: deadline(updated, start),
+      };
       active.current = next;
       setPending(next);
       if (!command && updated.state === "confirm") original.current = text;
@@ -384,6 +419,9 @@ export function useStudioFollowUp(thread: string, reference: string) {
             {(invalid || codes.length + values.length * 3 > 2700) && (
               <p role="alert">请核对编码格式，长名单请在工坊执行。</p>
             )}
+            {expired && (
+              <p role="status">确认号已过期，已保留编辑值。请重新核对范围。</p>
+            )}
             <div className="flex flex-wrap gap-2">
               <Button variant="ghost" onClick={() => pending.finish(null)}>
                 取消
@@ -418,7 +456,10 @@ export function useStudioFollowUp(thread: string, reference: string) {
                   codes.length + values.length * 3 > 2700
                 }
                 onClick={() =>
-                  changed
+                  changed ||
+                  expired ||
+                  (pending.deadline !== undefined &&
+                    Date.now() >= pending.deadline)
                     ? void review()
                     : pending.finish(
                         [
@@ -430,7 +471,7 @@ export function useStudioFollowUp(thread: string, reference: string) {
                       )
                 }
               >
-                {changed ? "重新核对范围" : "确认执行"}
+                {changed || expired ? "重新核对范围" : "确认执行"}
               </Button>
             </div>
           </>

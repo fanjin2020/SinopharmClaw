@@ -356,3 +356,9 @@ Settings → Models obtains provider form metadata from the admin-only backend `
 管理后台和技能工坊分别通过 `AdminCall` 与 `StudioCall` 推导可用路径和请求方法，定义在 `src/core/api/business-routes.ts`。动态参数保留传输前的校验。新增路由后，从后端目录运行 `python scripts/export_openapi.py --verify --ts-output ../frontend/src/core/api/openapi-contract.ts`，在前端目录运行 `node scripts/check-gateway-calls.mjs` 和 `node --test scripts/check-gateway-calls.test.mjs`。生成器和格式化检查应产生一致文本。
 
 调度管理页面展示应用执行、调度命中、实测通过和未验证。权限审计中的回调处置与费用管理中的核账仅面向系统管理员。界面测试见 `tests/unit/components/workspace/administration/reconciliation.dom.test.tsx`。
+
+### 2026-12-27　工作台与管理操作
+
+- 助手切换使用独立会话和草稿身份。交接、订阅、补选和导出均使用网关返回的受限对象，禁止在地址中拼接组织范围或明细。
+- 账号列表通过服务端分页查询。跨页保留已选项，修改名单时保留不在当前筛选结果内的成员。批量审批与角色调整分别复核权限。
+- 修改订阅、反馈、技能版本或申请入口后，核对 src/handbook 对应章节，刷新生成的网关类型并复测组件与接口契约。

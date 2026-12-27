@@ -223,6 +223,19 @@ async def validate_scheduled_task_create(
     assistant_id = await assistant_resolver(body.assistant_id, user_id=user_id)
     stop_condition = _normalized_stop_condition(getattr(body, "stop_condition", None))
     goal_objective = getattr(body, "goal_objective", None)
+    if "report_subscription" in schedule_spec:
+        from fastapi import HTTPException
+        from pydantic import ValidationError
+
+        from app.gateway.skill_studio.subscriptions import check_binding
+
+        if body.context_mode != "fresh_thread_per_run" or goal_objective or stop_condition or conversation_rules:
+            raise scheduler_error(422, "invalid_schedule", "请在业务技能工坊中创建独立的定时报表。")
+        try:
+            spec, _ = await check_binding(user_id, schedule_spec["report_subscription"], assistant_id)
+        except (ValidationError, HTTPException) as exc:
+            raise scheduler_error(422, "invalid_schedule", "请检查报表参数、当前发布版本和自动执行权限。") from exc
+        schedule_spec["report_subscription"] = spec.model_dump()
     max_runs = getattr(body, "max_runs", None)
     end_at = await asyncio.to_thread(resolve_end_at, getattr(body, "end_at", None), body.timezone)
     validate_task_bounds(
@@ -324,6 +337,16 @@ async def validate_scheduled_task_update(
     restores the default agent.
     """
     updates = {key: value for key, value in fields.items() if value is not None or key in CLEARABLE_FIELDS}
+    # 修改 Cron 时保留绑定，禁止普通任务编辑器增删绑定或把报表改为自由对话。
+    previous = existing.get("schedule_spec") or {}
+    incoming = updates.get("schedule_spec") or {}
+    if "report_subscription" in incoming and ("report_subscription" not in previous or incoming["report_subscription"] != previous["report_subscription"]):
+        raise scheduler_error(422, "invalid_schedule", "请返回业务技能工坊重新选择订阅。")
+    if "report_subscription" in previous:
+        if any(key in updates and updates[key] != existing.get(key) for key in ("assistant_id", "context_mode", "goal_objective", "stop_condition", "prompt")):
+            raise scheduler_error(422, "invalid_schedule", "定时报表的执行条件已绑定，不可通过编辑指令修改。")
+        if "schedule_spec" in updates:
+            updates["schedule_spec"] = {**incoming, "report_subscription": previous["report_subscription"]}
     if "assistant_id" in fields:
         updates["assistant_id"] = await assistant_resolver(fields["assistant_id"], user_id=user_id)
     if "context_mode" in updates and updates["context_mode"] not in CONTEXT_MODES:

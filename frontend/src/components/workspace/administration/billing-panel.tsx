@@ -9,6 +9,8 @@ import { directoryApi } from "@/core/organization/directory";
 
 import { firstPage, Pager, ReviewFilter } from "../review-paging";
 
+import { VendorBilling } from "./vendor-billing";
+
 type Rate = {
   id: string;
   model: string;
@@ -276,6 +278,7 @@ export function BillingPanel({ viewer }: { viewer: string }) {
                 </form>
               )}
             </details>
+            <VendorBilling key={viewer + month} viewer={viewer} month={month} />
             {!!data.certified_zero && (
               <p>已核实零调用 {data.certified_zero} 条</p>
             )}

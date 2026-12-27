@@ -152,17 +152,18 @@ async def import_api(body: dict):
 async def learn_source(aid: str, sid: str, mode: Literal["full", "incremental"] | None = None, revision: int | None = None):
     if mode and revision is None:
         raise HTTPException(422, "请提供当前连接版本")
-    return await _run(service.learn(aid, sid, mode=mode, revision=revision))
+    return await _run(service.review_source(aid, sid, mode=mode, revision=revision), timeout_seconds=40)
 
 
 @router.get("/{aid}/sources/{sid}/knowledge")
-async def draft(aid: str, sid: str):
+async def draft(request: Request, aid: str, sid: str):
     from app.gateway.applications import glossary
 
     async with database.require_session_factory()() as db:
         row = await service.source_row(db, aid, sid)
         warnings = await glossary.check(db, row["draft"] or {})
-        return {**service.describe(row["draft"], row["revision"]), "glossary_warnings": warnings}
+        progress = await learning_jobs.latest(db, row, str(request.state.user.id))
+        return {**service.describe(row["draft"], row["revision"]), "glossary_warnings": warnings, "learning_progress": progress}
 
 
 @router.post("/{aid}/sources/{sid}/advice")

@@ -11,6 +11,7 @@ import sqlalchemy as sa
 from fastapi import HTTPException
 from pydantic import Field
 
+from app.enterprise.router_v3.reward_scorer import REVIEW_OWNER, decode_rating
 from app.gateway.applications import federation, planner, service
 from app.gateway.applications.contracts import Strict
 from app.gateway.data_sources import database
@@ -35,6 +36,7 @@ DIAGNOSTICS = {
 
 class Feedback(Strict):
     rating: Literal["good", "wrong", "suggest"]
+    reason: Literal["", "system", "skill", "conditions", "metric", "stale", "expression"] = ""
     suggestion: str = Field("", max_length=100)
 
 
@@ -91,7 +93,10 @@ async def feedback(uid, key, body):
         update = events.update().where(events.c.id == key, events.c.user_id == uid, events.c.app_id == aid, events.c.rating == "")
         if body.rating == "suggest" and not body.suggestion:
             raise ValueError("请填写希望补充的业务用语")
-        if (await db.execute(update.values(rating=body.rating, suggestion=body.suggestion, review="done" if body.rating == "good" else "pending"))).rowcount != 1:
+        if body.reason and body.rating != "wrong":
+            raise ValueError("仅纠正业务结果时可选择错误原因")
+        rating = "wrong:" + body.reason if body.reason else body.rating
+        if (await db.execute(update.values(rating=rating, suggestion=body.suggestion, review="done" if body.rating == "good" else "pending"))).rowcount != 1:
             raise HTTPException(404, "未找到可反馈的本人查询，或已经提交")
         run_id = await db.scalar(sa.select(events.c.run_id).where(events.c.id == key))
         if run_id:
@@ -103,10 +108,22 @@ async def feedback(uid, key, body):
 
 async def decide(aid, key, body):
     async with database.require_session_factory().begin() as db:
-        row = events.update().where(events.c.id == key, events.c.app_id == aid, events.c.review == "pending")
+        pending = sa.and_(events.c.id == key, events.c.app_id == aid, events.c.review == "pending")
+        event = (await db.execute(sa.select(events.c.rating, events.c.user_id, events.c.run_id).where(pending))).first()
+        if not event:
+            service.conflict()
+        _, reason = decode_rating(event.rating)
+        row = events.update().where(pending)
         if not (await db.execute(row.values(review="accepted" if body.accept else "dismissed"))).rowcount:
             service.conflict()
-        if body.accept:
+        if reason:
+            if body.alias or body.metric or body.source_id:
+                raise ValueError("纠错复核不能同时批准别名")
+            if event.run_id:
+                from app.enterprise.router_v3.reward_scorer import refresh
+
+                await refresh(db, event.run_id, event.user_id)
+        elif body.accept:
             if not re.fullmatch(r"[\w一-龥]{2,60}", body.alias) or re.search(r"\d{4,}|公司|月份|同比|环比|全集团|去年|今年|本月|上月", body.alias):
                 raise ValueError("词条需为 2 到 60 字业务用语，不能包含时间、组织范围或连续编号")
             source = await service.source_row(db, aid, body.source_id)
@@ -118,7 +135,7 @@ async def decide(aid, key, body):
             if planner.matches(body.alias, known)[0] or any(body.alias.casefold() in m["name"].casefold() for m in known):
                 raise ValueError("词条与现有指标冲突，请使用有区分度的别名")
             await db.execute(terms.insert().values(app_id=aid, source_id=body.source_id, alias=body.alias.casefold(), metric=body.metric, signature=federation.signature(pub)))
-        await audit(db, "审核问答纠正", key, 应用=aid, 通过=body.accept)
+        await audit(db, "审核问答纠正", key, 应用=aid, 通过=body.accept, 原因=reason, 复核方向=REVIEW_OWNER.get(reason, "metrics"))
     return {"ok": True}
 
 
@@ -230,12 +247,18 @@ async def dashboard(uid, aid):
         since = datetime.now(UTC) - timedelta(days=30)
         query = sa.select(events.c.outcome, sa.func.count(), sa.func.avg(events.c.duration_ms)).where(events.c.app_id == aid, events.c.created_at >= since).group_by(events.c.outcome)
         stats = [dict(kind=k, count=n, ms=int(ms), hint=DIAGNOSTICS[k]) for k, n, ms in await db.execute(query)]
-        votes = dict((await db.execute(sa.select(events.c.rating, sa.func.count()).where(events.c.app_id == aid, events.c.created_at >= since, events.c.rating != "").group_by(events.c.rating))).all())
+        votes = {}
+        for code, count in await db.execute(sa.select(events.c.rating, sa.func.count()).where(events.c.app_id == aid, events.c.created_at >= since, events.c.rating != "").group_by(events.c.rating)):
+            rating, _ = decode_rating(code)
+            votes[rating] = votes.get(rating, 0) + count
         # 按相同业务建议的频次排序，不提取原始提问或拼接用户画像。每条记录仍单独审核。
         c = events.c
         frequency = sa.case((c.suggestion == "", 1), else_=sa.func.count().over(partition_by=(c.suggestion, c.metric))).label("frequency")
         queue = sa.select(c.id, c.created_at, c.metric, c.suggestion, c.outcome, c.rating, frequency).where(c.app_id == aid, c.review == "pending").order_by(frequency.desc(), c.created_at, c.id).limit(100)
-        pending = (await db.execute(queue)).mappings().all()
+        pending = []
+        for row in (await db.execute(queue)).mappings():
+            rating, reason = decode_rating(row["rating"])
+            pending.append(dict(row, rating=rating, reason=reason, owner=REVIEW_OWNER.get(reason, "metrics")))
         metrics = {s: federation.signature(p) for s, p in await db.execute(sa.select(app_sources.c.id, app_sources.c.published).where(app_sources.c.app_id == aid, app_sources.c.enabled.is_(True)))}
         words = [{**t, "active": metrics.get(t["source_id"]) == t["signature"]} for t in (await db.execute(sa.select(terms).where(terms.c.app_id == aid))).mappings()]
         checks = []

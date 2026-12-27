@@ -31,9 +31,26 @@ const SCHEDULE_PRESETS = [
 
 const PERIOD_MODES = [
   { value: "latest_closed", label: "最新已关账月份（推荐，防未结账）" },
-  { value: "last_month", label: "上一个月" },
-  { value: "last_6_months", label: "近 6 个月连续趋势" },
+  { value: "last_month", label: "必须是上月（未关账时提示）" },
+  { value: "last_6_months", label: "截至共同关账月的近 6 个月" },
 ] as const;
+
+export function buildReportSubscription(
+  skill: Pick<Published, "app_id" | "agent_id" | "id" | "revision">,
+  periodMode: string,
+  comparison: string,
+  version: "fixed" | "latest",
+) {
+  if (!skill.app_id) throw new Error("缺少所属应用，请刷新技能目录。");
+  return {
+    application_id: skill.app_id,
+    agent_id: skill.agent_id,
+    skill_id: skill.id,
+    revision: version === "fixed" ? skill.revision : null,
+    period_mode: periodMode,
+    comparison,
+  };
+}
 
 export function buildSubscriptionPrompt(
   skill: Published,
@@ -42,12 +59,12 @@ export function buildSubscriptionPrompt(
 ): string {
   const periodText =
     periodMode === "last_6_months"
-      ? "近 6 个月连续趋势"
+      ? "截至共同关账月的近 6 个月连续趋势"
       : periodMode === "last_month"
-        ? "上一个月"
+        ? "上一个月（未关账时提示，不替换月份）"
         : "最新已关账月份";
   const compText = comparison ? `，并附带${comparison}分析` : "";
-  return `请按我当前授权的数据范围，执行已发布业务技能「${skill.title}」（技能标识：${skill.id}），统计期间取${periodText}${compText}。请先给出 3 条核心经营结论、列出所有触发制度红线或待复核的异常项，并附带关键指标核验编号与摘要表。`;
+  return `请按我当前授权的数据范围，执行已发布业务技能「${skill.title}」（技能标识：${skill.id}），统计期间取${periodText}${compText}。请附带核验编号与摘要表。`;
 }
 
 export function SubscribeSkillDialog({
@@ -63,23 +80,33 @@ export function SubscribeSkillDialog({
   const [cron, setCron] = useState<string>(SCHEDULE_PRESETS[0].cron);
   const [periodMode, setPeriodMode] = useState<string>("latest_closed");
   const [comparison, setComparison] = useState<string>("同比");
+  const [version, setVersion] = useState<"fixed" | "latest">("fixed");
+  const available = Boolean(skill.automatic && skill.reference && skill.app_id);
   const [notificationGroupId, setNotificationGroupId] = useState<string>("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [createdId, setCreatedId] = useState<string | null>(null);
 
   async function submit() {
-    if (!title.trim() || !cron.trim() || busy) return;
+    if (!available || !title.trim() || !cron.trim() || busy) return;
     setBusy(true);
     setError("");
     try {
       const task = await createScheduledTask({
         context_mode: "fresh_thread_per_run",
-        assistant_id: skill.agent_id,
+        assistant_id: skill.reference,
         title: title.trim().slice(0, 120),
         prompt: buildSubscriptionPrompt(skill, periodMode, comparison),
         schedule_type: "cron",
-        schedule_spec: { cron: cron.trim() },
+        schedule_spec: {
+          cron: cron.trim(),
+          report_subscription: buildReportSubscription(
+            skill,
+            periodMode,
+            comparison,
+            version,
+          ),
+        },
         timezone: browserTimeZone(),
         notification_group_connection_id: notificationGroupId || null,
       });
@@ -103,15 +130,14 @@ export function SubscribeSkillDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <BellRing size={18} className="text-teal-600" />
             订阅技能定时推送
           </DialogTitle>
           <DialogDescription>
-            系统将按您本人的实时角色与组织数据范围定时执行「{skill.title}
-            」，绝不越权取数。
+            每次执行「{skill.title}」前核对您的实时角色和组织范围。
           </DialogDescription>
         </DialogHeader>
 
@@ -135,7 +161,9 @@ export function SubscribeSkillDialog({
                 关闭
               </Button>
               <Button asChild>
-                <Link href="/workspace/scheduled-tasks">
+                <Link
+                  href={`/workspace/scheduled-tasks?task_id=${encodeURIComponent(createdId)}`}
+                >
                   前往定时任务管理 →
                 </Link>
               </Button>
@@ -183,6 +211,22 @@ export function SubscribeSkillDialog({
               />
             </div>
 
+            <label className="block space-y-1">
+              <span className="font-medium">技能版本</span>
+              <select
+                className={field}
+                value={version}
+                disabled={busy}
+                onChange={(e) =>
+                  setVersion(e.target.value === "fixed" ? "fixed" : "latest")
+                }
+              >
+                <option value="fixed">
+                  固定当前版本 V{skill.revision}（失效时提示）
+                </option>
+                <option value="latest">跟随最新已发布版本</option>
+              </select>
+            </label>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block space-y-1">
                 <span className="font-medium">统计期间策略</span>
@@ -219,6 +263,15 @@ export function SubscribeSkillDialog({
               value={notificationGroupId}
               onChange={setNotificationGroupId}
             />
+            <p className="text-muted-foreground text-xs">
+              按 {browserTimeZone()}{" "}
+              计算上月。本人按通知设置接收结果提醒，所选群仅接收任务通知。查看报告时重新核验权限。
+            </p>
+            {!available && (
+              <p role="alert" className="text-destructive text-xs">
+                仅支持已获自动执行授权且绑定完整的技能，请核对发布设置。
+              </p>
+            )}
 
             {error && (
               <p role="alert" className="text-destructive text-xs">
@@ -237,7 +290,7 @@ export function SubscribeSkillDialog({
               </Button>
               <Button
                 type="button"
-                disabled={busy || !title.trim() || !cron.trim()}
+                disabled={!available || busy || !title.trim() || !cron.trim()}
                 onClick={() => void submit()}
               >
                 {busy ? "创建中…" : "确认订阅定时推送"}

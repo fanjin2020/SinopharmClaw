@@ -192,7 +192,7 @@ async def test_automatic_candidate_shadow_promotion_and_guard(hr_data, monkeypat
     rows = mocked_training(monkeypatch)
     token = operator.set(str(hr_data[0]["admin"].id))
     try:
-        sf, agents = await prepare(hr_data, monkeypatch, scheduled=True, train_gated=True, auto_evaluate=True, auto_release=True, auto_rollback=True, shadow_min_samples=1)
+        sf, agents = await prepare(hr_data, monkeypatch, scheduled=True, train_gated=True, auto_evaluate=True, auto_release=True, auto_rollback=True, shadow_min_samples=1, shadow_app_minimums={"hr": 1, "fin": 1})
         async with sf.begin() as db:
             await db.execute(samples.insert(), [dict(row, fingerprint=row["id"]) for row in rows[:9]])
         assert not await manager.scheduled_training()
@@ -229,12 +229,22 @@ async def test_automatic_candidate_shadow_promotion_and_guard(hr_data, monkeypat
         async with sf() as db:
             observation = await db.scalar(sa.select(traces.c.shadow_plan_json).where(traces.c.shadow_version == key))
         assert observation and observation["status"] == "complete" and not observation["invalid"]
-        if observation["changed"]:
-            # 唯一样本发生变化时差异率是 100%，先确认新门槛阻止了自动切换。
-            assert not await manager.scheduled_release()
-            async with sf.begin() as db:
-                await db.execute(traces.update().where(traces.c.shadow_version == key).values(shadow_plan_json={**observation, "changed": False, "plan": trial.plan_json}))
-        assert await manager.scheduled_release() == "active"
+        assert observation["candidate"] == key and "费用分析" not in str(observation)
+        # 不足两个应用的配额时，即使满 24 小时也不得上报就绪。
+        assert not await manager.scheduled_release()
+        async with sf.begin() as db:
+            for app, agent, skill in [("hr", "h", "cost"), ("fin", "f", "finance")]:
+                plan = {"mode": "single", "steps": [{"step_id": "s1", "target": f"{app}::{agent}::{skill}", "source_kind": "skill"}]}
+                item = dict(status="complete", candidate=key, apps=[app], kind="single", ranked=True, rule_hit=False, changed=False, invalid=False, plan=plan)
+                if app == "hr":
+                    await db.execute(traces.update().where(traces.c.shadow_version == key).values(shadow_plan_json=item))
+                else:
+                    await db.execute(traces.insert().values(id="test-fin", user_id="admin", thread_id="t", agent_id=agent, skill=skill, state="skill", version="", score=1, context={"app": app}, shadow_version=key, shadow_plan_json=item))
+        assert await manager.scheduled_release() == "awaiting_approval"
+        async with sf() as db:
+            _, active, revision = await manager.policy(db)
+            assert not active
+        await manager.activate(key, agents, revision)
         async with sf.begin() as db:
             assert (await manager.policy(db))[1] == key
             values = dict(user_id="admin", thread_id="t", agent_id="h", skill="cost", state="skill", version=key, score=1)
@@ -339,8 +349,10 @@ async def test_feedback_scope_uniqueness_and_explicit_vote(hr_data, monkeypatch)
         assert (await behavior.summary(db, agents))["review"] == {"report": "conflict"}
     await sync_vote("admin", "report", -1)
     dashboard = await manager.dashboard(agents)
-    assert dashboard["behavior"]["signals"].get("wrong") == 1
-    assert next(r for r in dashboard["events"] if r["id"] == "report")["signal"] == "wrong"
+    assert dashboard["behavior"]["signals"].get("conflict") == 1
+    event = next(r for r in dashboard["events"] if r["id"] == "report")
+    assert event["signal"] == "conflict"
+    assert event["feedback"]["chat"] == "wrong" and event["feedback"]["actions"] == ["cancel", "download"]
 
 
 @pytest.mark.asyncio

@@ -33,6 +33,7 @@ import {
   type Application,
   type ManagedAgent,
 } from "@/core/organization/applications";
+import { audienceDelta } from "@/core/organization/audience";
 import { directoryApi } from "@/core/organization/directory";
 
 const blank: Application = {
@@ -151,16 +152,10 @@ export default function ApplicationPage() {
     setBusy(true);
     setError("");
     try {
-      const {
-        name,
-        description,
-        enabled,
-        keywords,
-        agents,
-        revision,
-        user_ids,
-        company_ids,
-      } = draft;
+      const { name, description, enabled, keywords, agents, revision } = draft;
+      const original = list.find((item) => item.id === draft.id);
+      if (draft.id && (original?.revision ?? -1) !== revision)
+        throw new Error("应用已变化，请刷新后重新确认名单");
       const saved = await directoryApi<{ id: string }>(
         ...(draft.id
           ? ([`applications/${encodeURIComponent(draft.id)}`, "PUT"] as const)
@@ -172,13 +167,20 @@ export default function ApplicationPage() {
           keywords,
           agents,
           selections: Object.fromEntries(
-            Object.entries(draft.selections ?? {}).filter(([agent]) =>
-              Object.hasOwn(agents, agent),
-            ),
+            Object.entries(draft.selections ?? {})
+              .filter(([agent]) => Object.hasOwn(agents, agent))
+              .flatMap(([agent, selection]) => {
+                const delta = audienceDelta(
+                  original?.selections?.[agent],
+                  selection,
+                );
+                return Object.values(delta).some((ids) => ids.length)
+                  ? [[agent, { delta }]]
+                  : [];
+              }),
           ),
           revision,
-          user_ids,
-          company_ids,
+          delta: audienceDelta(original, draft),
           fiscal_calendars: draft.fiscal_calendars,
         },
       );
@@ -487,7 +489,7 @@ export default function ApplicationPage() {
                               <div className="w-full space-y-2 border-t pt-3">
                                 {!app.selections?.[a.id] && (
                                   <p className="text-muted-foreground text-xs">
-                                    首次纳入应用时，留空沿用智能体现有名单。勾选后会替换原名单。
+                                    首次纳入应用时保留原名单，勾选的账号和部门将追加到名单。
                                   </p>
                                 )}
                                 <AudienceEditor

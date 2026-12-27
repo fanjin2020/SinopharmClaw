@@ -61,6 +61,16 @@ async def enqueue(db, job_id, output):
     await db.execute(outbox.insert().values(job_id=job_id, payload={"drifted": output["drifted"], "items": items}, status="pending", due=time(), attempt=0))
 
 
+async def enqueue_review(db, job_id, review):
+    # 复检异常独立于结构漂移统计，沿用同一个投递租约及失败退避。
+    await db.execute(outbox.insert().values(job_id=job_id, payload={"review": review}, status="pending", due=time(), attempt=0))
+
+
+async def resolve_review(db, job_id):
+    # 恢复后终止尚未确认的投递及重试，保留已送达的历史回执。
+    await db.execute(outbox.update().where(c.job_id == job_id, c.status.in_(("pending", "sending", "failed"))).values(status="resolved", owner=None, reason="recovered"))
+
+
 async def deliver_one(notify):
     owner, now = uuid4().hex, time()
     ready = sa.and_(c.status.in_(["pending", "sending"]), c.due <= now)

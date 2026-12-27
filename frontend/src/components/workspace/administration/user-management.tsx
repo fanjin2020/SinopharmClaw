@@ -25,6 +25,7 @@ import { CompanyPermissionsDialog } from "../capabilities/company-permissions-di
 
 import { AccountTable } from "./account-table";
 import { AdministrationHeading } from "./administration-heading";
+import { AudienceEditor, type Audience } from "./audience-editor";
 import { CompanyTree } from "./company-tree";
 import { CreateUserDialog } from "./create-user-dialog";
 import { EffectiveAccess } from "./effective-access";
@@ -73,6 +74,7 @@ function UserAccountList({ viewerId }: { viewerId: string }) {
   );
   const [target, setTarget] = useState<AdminUser>();
   const [creating, setCreating] = useState(false);
+  const [batch, setBatch] = useState<Audience>();
   const [error, setError] = useState<string | null>(null);
 
   async function remove(row: AdminUser) {
@@ -153,6 +155,13 @@ function UserAccountList({ viewerId }: { viewerId: string }) {
           {user?.system_role === "admin" && <CompanyPermissionsDialog />}
           <Button
             variant="outline"
+            aria-expanded={!!batch}
+            onClick={() => setBatch(batch ? undefined : { user_ids: [] })}
+          >
+            {batch ? "收起批量授权" : "批量增减业务角色"}
+          </Button>
+          <Button
+            variant="outline"
             disabled={users.isFetching}
             onClick={() => {
               void users.refetch();
@@ -162,6 +171,14 @@ function UserAccountList({ viewerId }: { viewerId: string }) {
             {t.administration.reload}
           </Button>
         </div>
+        {batch && (
+          <AudienceEditor
+            key={viewerId}
+            batch
+            value={batch}
+            onChange={setBatch}
+          />
+        )}
         {users.isLoading && <p role="status">{text.loading}</p>}
         {(users.error ?? error) && (
           <div role="alert" className="text-sm text-red-500">

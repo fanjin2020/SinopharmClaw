@@ -147,6 +147,65 @@ export async function reloadSkills(): Promise<void> {
   }
 }
 
+export interface SkillHistorySnapshot {
+  current_content: string;
+  revision: string;
+  history: Array<{
+    ts?: string;
+    action?: string;
+    file_path?: string;
+    prev_content?: string | null;
+    scanner?: { decision?: string };
+  }>;
+}
+
+export async function loadSkillHistory(name: string, signal: AbortSignal) {
+  const response = await gatewayFetch(
+    "/api/skills/custom/{skill_name}/history",
+    { signal, cache: "no-store" },
+    { skill_name: name },
+  );
+  if (!response.ok) {
+    const detail = await readErrorDetail(response);
+    throw new SkillRequestError(response.status, detail.message, detail);
+  }
+  const result = (await response.json()) as SkillHistorySnapshot;
+  // 历史弹窗只管理当前可见的个人技能。缺少预览版本时禁止提交。
+  if (
+    typeof result.current_content !== "string" ||
+    !result.revision ||
+    !Array.isArray(result.history)
+  )
+    throw new SkillRequestError(404, "History unavailable");
+  return result;
+}
+
+export async function rollbackCustomSkill(
+  name: string,
+  historyIndex: number,
+  revision: string,
+  signal: AbortSignal,
+) {
+  const response = await gatewayFetch(
+    "/api/skills/custom/{skill_name}/rollback",
+    {
+      method: "POST",
+      signal,
+      cache: "no-store",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        history_index: historyIndex,
+        expected_revision: revision,
+      }),
+    },
+    { skill_name: name },
+  );
+  if (!response.ok) {
+    const detail = await readErrorDetail(response);
+    throw new SkillRequestError(response.status, detail.message, detail);
+  }
+}
+
 export async function deleteCustomSkill(name: string): Promise<void> {
   const response = await gatewayFetch(
     "/api/skills/custom/{skill_name}",

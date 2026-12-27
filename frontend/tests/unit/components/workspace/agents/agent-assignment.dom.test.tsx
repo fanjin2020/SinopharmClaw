@@ -10,16 +10,28 @@ import {
 
 import { AgentAssignmentDialog } from "@/components/workspace/agents/agent-assignment-dialog";
 import { loadAgentAssignments, saveAgentAssignments } from "@/core/agents";
-import { loadAdminUsers } from "@/core/auth/admin-users";
 import { enUS } from "@/core/i18n/locales/en-US";
+import { directoryApi } from "@/core/organization/directory";
 
 rs.mock("@/core/agents", () => ({
   loadAgentAssignments: rs.fn(),
   saveAgentAssignments: rs.fn(),
 }));
-rs.mock("@/core/organization/directory", () => ({
-  useDirectory: () => ({
-    data: {
+rs.mock("@/core/organization/directory", () => ({ directoryApi: rs.fn() }));
+function mockSearch(
+  users: { id: string; email: string; system_role: string }[],
+) {
+  rs.mocked(directoryApi).mockImplementation(async (...args) => {
+    const search = args[2] as { department_id?: string; q: string };
+    return {
+      items: users.filter(
+        (item) =>
+          item.email.includes(search.q) &&
+          (!search.department_id ||
+            (search.department_id === "b" && item.id === "lead")),
+      ),
+      applications: [],
+      roles: [],
       units: [
         {
           id: "a",
@@ -40,15 +52,9 @@ rs.mock("@/core/organization/directory", () => ({
           active: true,
         },
       ],
-      // 目录接口保留原字段名，账号的 company_id 和动态授权的 company_ids 都传部门节点标识。
-      accounts: {
-        lead: { company_id: "b", psnname: "张华" },
-        sibling: { company_id: "a" },
-      },
-    },
-  }),
-}));
-rs.mock("@/core/auth/admin-users", () => ({ loadAdminUsers: rs.fn() }));
+    };
+  });
+}
 rs.mock("@/core/auth/AuthProvider", () => ({
   useAuth: () => ({ user: { id: "owner" } }),
 }));
@@ -69,7 +75,7 @@ test("按邮箱查找账号后可以替换智能体分配名单", async () => {
     system_role: "user",
   };
   const other = { ...member, id: "other", email: "other@example.com" };
-  rs.mocked(loadAdminUsers).mockResolvedValue([owner, member, other]);
+  mockSearch([owner, member, other]);
   rs.mocked(loadAgentAssignments).mockResolvedValue({ user_ids: [other.id] });
   rs.mocked(saveAgentAssignments).mockResolvedValue({ user_ids: [member.id] });
   const onClose = rs.fn();
@@ -100,16 +106,21 @@ test("按邮箱查找账号后可以替换智能体分配名单", async () => {
   fireEvent.click(previouslyAssigned);
   fireEvent.change(search, { target: { value: "member" } });
   expect(dialog.queryByRole("checkbox", { name: other.email })).toBeNull();
-  fireEvent.click(dialog.getByRole("checkbox", { name: member.email }));
+  fireEvent.click(await dialog.findByRole("checkbox", { name: member.email }));
   fireEvent.click(dialog.getByRole("button", { name: enUS.common.save }));
   await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   expect(saveAgentAssignments).toHaveBeenCalledWith("hr", {
-    user_ids: [member.id],
+    delta: {
+      add_users: [member.id],
+      remove_users: [other.id],
+      add_departments: [],
+      remove_departments: [],
+    },
   });
 });
 
 test("按部门树批量选中本部门的分级管理员，同时保留独立账号和动态部门授权", async () => {
-  rs.mocked(loadAdminUsers).mockResolvedValue(
+  mockSearch(
     ["lead", "sibling", "member"].map((id) => ({
       id,
       email: id + "@example.com",
@@ -155,8 +166,11 @@ test("按部门树批量选中本部门的分级管理员，同时保留独立�
   fireEvent.click(panel.getByRole("button", { name: enUS.common.save }));
   await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
   expect(saveAgentAssignments).toHaveBeenLastCalledWith("hr", {
-    user_ids: ["member", "lead"],
-    company_ids: ["b"],
-    all_members: false,
+    delta: {
+      add_users: ["lead"],
+      remove_users: [],
+      add_departments: ["b"],
+      remove_departments: [],
+    },
   });
 });

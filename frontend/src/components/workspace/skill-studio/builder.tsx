@@ -13,7 +13,7 @@ import {
   type Case,
   type Trial,
 } from "./api";
-import { BlueprintDiff, describeStep } from "./blueprint-diff";
+import { BlueprintDiff, describeCase, describeStep } from "./blueprint-diff";
 import { field, month, panel, split } from "./fields";
 import { TrialPanel } from "./trial";
 
@@ -646,7 +646,7 @@ export function Builder({
           <section className={panel}>
             <h3 className="font-semibold">回归案例</h3>
             <p className="text-muted-foreground text-xs">
-              共享前至少验证一个月份。按本人完整授权范围运行，检查结果状态。
+              共享前至少验证一个月份。按单月、全部授权公司核验，不比较、不截断排名。手动添加仅核对整体状态，试跑后可保存逐组预期。
             </p>
             {body.cases.map((c, i) => {
               const patch = (p: Partial<Case>) =>
@@ -662,12 +662,14 @@ export function Builder({
                     type="month"
                     className={field + " flex-1"}
                     value={c.month}
+                    disabled={!!c.states?.length}
                     onChange={(e) => patch({ month: e.target.value })}
                   />
                   <select
                     aria-label="预期状态"
                     className={field + " flex-1"}
                     value={c.expected}
+                    disabled={!!c.states?.length}
                     onChange={(e) =>
                       patch({ expected: e.target.value as Case["expected"] })
                     }
@@ -675,6 +677,9 @@ export function Builder({
                     <option value="available">有值</option>
                     <option value="empty">无可用值</option>
                     <option value="pending">待结账</option>
+                    {c.expected === "mixed" && (
+                      <option value="mixed">混合结果</option>
+                    )}
                   </select>
                   <Button
                     variant="ghost"
@@ -686,6 +691,17 @@ export function Builder({
                   >
                     <Trash2 />
                   </Button>
+                  {!!c.states?.length && (
+                    <details className="text-muted-foreground w-full">
+                      <summary className="cursor-pointer">
+                        逐组核对 {c.states.length} 格
+                      </summary>
+                      {describeCase(c, data.assets).map((line) => (
+                        <p key={line}>{line}</p>
+                      ))}
+                      <p>修改预期请重新试算并更新该月用例。</p>
+                    </details>
+                  )}
                 </div>
               );
             })}
@@ -716,14 +732,21 @@ export function Builder({
               record={clean ? record : undefined}
               steps={body.steps}
               onPassed={setPassed}
-              onAddCase={(m, expected) => {
-                if (
-                  body.cases.length < 5 &&
-                  !body.cases.some((c) => c.month === m)
-                ) {
-                  change({ cases: [...body.cases, { month: m, expected }] });
-                  setNotice(`已将 ${m} 加入回归案例`);
-                }
+              onAddCase={(candidate) => {
+                const exists = body.cases.some(
+                  (c) => c.month === candidate.month,
+                );
+                if (!exists && body.cases.length >= 5) return;
+                change({
+                  cases: exists
+                    ? body.cases.map((c) =>
+                        c.month === candidate.month ? candidate : c,
+                      )
+                    : [...body.cases, candidate],
+                });
+                setNotice(
+                  `已更新 ${candidate.month} 逐组预期，请保存并重新试跑。`,
+                );
               }}
               comparisonControl={{ value: comparison, onChange: setComparison }}
             />

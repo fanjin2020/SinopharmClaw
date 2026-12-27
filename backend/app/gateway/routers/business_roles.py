@@ -9,9 +9,11 @@ from sqlalchemy.exc import IntegrityError
 
 from app.gateway.auth.repositories.sqlite import SQLiteUserRepository
 from app.gateway.deps import get_user_repository, require_admin_user
+from app.gateway.organization.account_search import AccountSearch, search_accounts
 from app.gateway.organization.accounts import EmployeeAssignment, active_employees, bind_employee, directory, links, people, roles
 from app.gateway.organization.controls import actor, advance, audit
 from app.gateway.organization.management import check_account, check_assignment, grantable_roles, managed_companies, managed_users, regional, require_manager, set_account_role
+from app.gateway.organization.role_batches import BatchRef, BatchRequest, apply_batch, preview_batch
 from app.gateway.organization.role_policy import BusinessRole, resources, role_detail, role_summary, save_role
 from app.gateway.routers.auth import require_session_source
 from sinopharm.persistence.applications import member_apps
@@ -57,6 +59,30 @@ async def list_directory(request: Request, repo: SQLiteUserRepository = Depends(
         else:
             result["resources"] = [] if isinstance(limit, int) else await resources(session)
         return result
+
+
+@router.post("/search")
+async def account_search(request: Request, body: AccountSearch, repo: SQLiteUserRepository = Depends(get_user_repository)):
+    async with repo.session_factory() as db:
+        return await search_accounts(db, regional(request), body)
+
+
+@router.post("/role-batches/preview")
+async def preview_roles(request: Request, body: BatchRequest, repo: SQLiteUserRepository = Depends(get_user_repository)):
+    async with repo.account_transaction() as db:
+        return await preview_batch(db, str(request.state.user.id), regional(request), body)
+
+
+@router.post("/role-batches/apply")
+async def apply_roles(request: Request, body: BatchRef, repo: SQLiteUserRepository = Depends(get_user_repository)):
+    async with repo.account_transaction() as db:
+        return await apply_batch(db, str(request.state.user.id), regional(request), body.batch_id)
+
+
+@router.post("/role-batches/undo")
+async def undo_roles(request: Request, body: BatchRef, repo: SQLiteUserRepository = Depends(get_user_repository)):
+    async with repo.account_transaction() as db:
+        return await apply_batch(db, str(request.state.user.id), regional(request), body.batch_id, undo=True)
 
 
 @router.get("/employees")

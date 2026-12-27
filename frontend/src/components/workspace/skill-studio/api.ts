@@ -1,6 +1,7 @@
 import type { StudioCall, StudioPath } from "@/core/api/business-routes";
 import { throwGatewayApiError } from "@/core/api/errors";
 import { gatewayFetchRelative } from "@/core/api/gateway-relative";
+import { reportFilename } from "@/core/threads/report-delivery";
 
 async function send(
   path: StudioPath<"GET" | "POST">,
@@ -27,35 +28,6 @@ async function send(
 }
 export async function api<T>(...[path, body, signal]: StudioCall): Promise<T> {
   return (await send(path, body, signal)).json() as Promise<T>;
-}
-
-function reportFilename(
-  header: string | null,
-  fallback: string,
-  format: string,
-) {
-  const encoded = header?.match(/(?:^|;)\s*filename\*=UTF-8''([^;]+)/i)?.[1];
-  const plain = header?.match(/(?:^|;)\s*filename=(?:"([^"]+)"|([^;]+))/i);
-  let name = (plain?.[1] ?? plain?.[2] ?? "").trim();
-  if (encoded) {
-    try {
-      name = decodeURIComponent(encoded);
-    } catch {
-      // 非法编码时使用合法的普通文件名。
-    }
-  }
-  if (
-    name.length > 0 &&
-    name.length <= 160 &&
-    !Array.from(name).some((char) => {
-      const code = char.charCodeAt(0);
-      return code < 32 || code === 127 || '<>:"/\\|?*'.includes(char);
-    }) &&
-    name.toLowerCase().endsWith("." + format.toLowerCase())
-  ) {
-    return name;
-  }
-  return fallback;
 }
 
 export async function download(
@@ -134,7 +106,12 @@ export type Step = {
 };
 export type Case = {
   month: string;
-  expected: "available" | "pending" | "empty";
+  expected: "available" | "pending" | "empty" | "mixed";
+  states?: {
+    asset_id: string;
+    group_key: string;
+    state: "value" | "pending" | "unavailable" | "undefined";
+  }[];
 };
 export type Blueprint = {
   title: string;
@@ -175,6 +152,15 @@ export type Cell = {
   group: string;
   value: string | null;
   state: string;
+  diagnostic_note?: string;
+  pending_reason?: string;
+  evidence?: string[];
+  method?: string;
+  threshold?: string;
+  median?: string;
+  mad?: string;
+  sample_size?: number;
+  net?: string;
 };
 export type ChartSpec = {
   kind: string;
@@ -185,6 +171,9 @@ export type ChartSpec = {
   series: { name: string; ids: string[]; values: string[] }[];
 };
 export type Result = {
+  revision?: number;
+  title?: string;
+  export_formats?: string[];
   charts?: ChartSpec[];
   status?: string;
   cells: Cell[];
@@ -192,10 +181,13 @@ export type Result = {
   mode: string;
   companies: string[];
   export_allowed: boolean;
+  case_candidate?: Case;
+  unverified_assets?: string[];
   checks?: {
     month: string;
     passed: boolean;
     actual: string;
+    states_matched?: boolean;
     compared?: number;
     matched?: number;
     missing?: number;
@@ -209,6 +201,8 @@ export type Result = {
 };
 export type Published = {
   id: string;
+  app_id?: string;
+  reference?: string;
   skill: string;
   title: string;
   purpose: string;

@@ -1123,7 +1123,15 @@ class _LeadAgentBuilder:
                     scoped_tools, authorization_provider = apply_tool_authorization([query_skill_plan], context=self.cfg, app_config=self.resolved_app_config)
                 else:
                     scoped_tools = []
-                middlewares.append(SkillPlanMiddleware(self.skill_plan.guidance, [step.step_id for step in self.skill_plan.plan.steps], self.skill_plan.verify, studio=bool(getattr(self.skill_plan, "studio", None))))
+                middlewares.append(
+                    SkillPlanMiddleware(
+                        self.skill_plan.guidance,
+                        [step.step_id for step in self.skill_plan.plan.steps],
+                        self.skill_plan.verify,
+                        studio=bool(getattr(self.skill_plan, "studio", None)),
+                        scheduled_report=bool(getattr(self.skill_plan, "scheduled_report", None)),
+                    )
+                )
             else:
                 middlewares.append(
                     HRDatabaseHistoryMiddleware(

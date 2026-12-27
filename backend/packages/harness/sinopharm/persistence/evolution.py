@@ -87,6 +87,7 @@ confirmations = create(
     "studio_confirmations",
     text("source_stamp", 64),
     text("trial_stamp", 64),
+    sa.Column("payload", sa.JSON, nullable=True),
     sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
     sa.Index("ix_sc_confirm_expiry", "expires_at"),
     sa.UniqueConstraint("source_stamp", name="uq_sc_confirm_source"),

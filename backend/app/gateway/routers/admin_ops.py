@@ -174,6 +174,11 @@ async def test_alert_webhook():
 
 
 async def notify_drift(res: dict) -> dict:
+    if review := res.get("review"):
+        remaining = review["remaining_seconds"]
+        availability = "尚未发布" if remaining is None else "核验已过期" if not remaining else f"剩余约 {remaining // 3600} 小时"
+        content = f"核验编号 {review['reference']}，连续失败 {review['failures']} 次（{review['category']}），{availability}。请在应用的数据连接中按核验编号检查并重试。"
+        return await send_ops_alert("来源核验异常", content)
     lines = [f"巡检任务：{res['job_id']}"]
     for item in res["items"]:
         lines.append(f"- {item['source_name']}：缺表 {item['missing_tables']} / 缺列 {item['missing_columns']}，影响 {item['impacted_metrics']} 个指标、{item['impacted_skills']} 个技能")

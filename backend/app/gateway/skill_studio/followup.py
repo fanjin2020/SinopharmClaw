@@ -6,7 +6,7 @@ from uuid import uuid4
 
 import sqlalchemy as sa
 from fastapi import HTTPException
-from pydantic import Field
+from pydantic import Field, ValidationError
 
 from app.gateway.dispatching import manager
 from app.gateway.organization.result_scope import digest
@@ -18,6 +18,7 @@ from sinopharm.persistence.intelligence_router import traces
 from . import release
 from .access import session
 from .contracts import Strict, Trial
+from .slots import Clarification, ambiguous_organization, org_terms, parameters
 
 
 class Initial(Strict):
@@ -34,25 +35,46 @@ class FollowUp(Strict):
     adjusted: Trial | None = None
 
 
-def change(text, month, companies, *, organizations=()):
+def change(text, month, companies, *, organizations=(), end_month=None, comparison=""):
     """完整匹配限定语，防止把同比、多月或其他新条件静默丢弃。"""
     value = text.strip().rstrip("？?。！!").strip()
     value = re.sub(r"(?<=\d)\s+(?=[年月])|(?<=年)\s+(?=\d)", "", value)
+    old = dict(month=month, end_month=end_month, companies=companies, comparison=comparison)
+    # 仅覆盖本轮点明的条件。显式单月也要写入空结束月，不能按起始月相等推断继承。
+    if compare := re.fullmatch(r"(?:那|再看|改为|换成|改成|再查|看看)?\s*(同比|环比|取消比较)(?:呢|怎么样)?", value):
+        old["comparison"] = "" if compare[1] == "取消比较" else compare[1]
+        return Trial(**old)
     if organizations and (org := re.fullmatch(r"(?:换成|改成|改为|只看)\s*(.{2,80})", value)):
-        from .slots import ambiguous_organization, org_terms
-
         codes = org_terms(organizations).get(org[1], set())
         if len(codes) > 1:
             raise ambiguous_organization(org[1], codes)
         if codes:
-            return Trial(month=month, companies=sorted(codes))
+            old["companies"] = sorted(codes)
+            return Trial(**old)
+    prefix = r"(?:那|换成|改成|改为|只看|再看|再查|看看)?\s*"
+    suffix = r"\s*(?:[，,]?\s*公司[=＝]([\w.-]{1,64}?))?\s*(?:呢|怎么样|再来一次)?"
+    part = r"(?:1[0-2]|0?[1-9]|十一|十二|[一二三四五六七八九十])月"
+    if missing := re.fullmatch(prefix + rf"({part})(?:[至到~—-]{part})?" + suffix, value):
+        raise Clarification("period", "请补充年份，确认要查询的统计期间。", term=missing[1])
+    dated = rf"(?:19|20)\d{{2}}(?:年{part}|-\d{{1,2}})"
+    interval = re.fullmatch(prefix + rf"({dated}\s*[至到~—-]\s*(?:{dated}|{part})|(?:19|20)\d{{2}}年(?:第?[一二三四1-4]季度|上半年|下半年|{part}))" + suffix, value)
+    if interval:
+        period = parameters(interval[1], [])
+        old.update(month=period.month, end_month=period.end_month)
+        if interval[2]:
+            old["companies"] = [interval[2]]
+        return Trial(**old)
     matched = re.fullmatch(
-        r"(?:那|换成|改成|改为|只看|再看|再查|看看)?\s*(?:(上一个统计月|上个月|上月|下一个统计月|下个月|下月|本月|这个月|同月|(?:19|20)\d{2}(?:年|-)?(?:1[0-2]|0?[1-9])月?))?\s*(?:[，,]?\s*公司[=＝]([\w.-]{1,64}?))?\s*(?:呢|怎么样|再来一次)?",
+        prefix + r"(上一个统计月|上个月|上月|下一个统计月|下个月|下月|本月|这个月|同月|(?:19|20)\d{2}(?:年|-)?(?:1[0-2]|0?[1-9])月?)?" + suffix,
         value,
     )
     if not matched or not (matched[1] or matched[2]):
         return None
-    period = matched[1] or "同月"
+    if matched[2]:
+        old["companies"] = [matched[2]]
+    period = matched[1]
+    if not period:
+        return Trial(**old)
     if period.startswith(("上", "下")):
         index = int(month[:4]) * 12 + int(month[5:]) - 1 + (-1 if period.startswith("上") else 1)
         year, part = divmod(index, 12)
@@ -63,7 +85,8 @@ def change(text, month, companies, *, organizations=()):
         month = (datetime.now(UTC) + timedelta(hours=8)).strftime("%Y-%m")
     elif period != "同月":
         month = period[:4] + "-" + period[4:].strip("年月-").zfill(2)
-    return Trial(month=month, companies=[matched[2]] if matched[2] else companies)
+    old.update(month=month, end_month=None)
+    return Trial(**old)
 
 
 async def remember(run):
@@ -125,25 +148,22 @@ async def suggest(uid, body, limit):
     if not last:
         return None
     old = last["previous"]
-    # 仅含比较方式的追问不替换主统计期，更改月份则按新单月确认。
-    compare = re.fullmatch(r"(?:那|再看|改为|换成|改成|再查|看看)?(同比|环比|取消比较)(?:呢|怎么样)?[？?。！!]*", body.text.strip())
-    trial = change("同月" if compare else body.text, old["month"], old["companies"])
-    if not trial and re.match(r"^(换成|改成|改为|只看)", body.text.strip()):
-        from .access import policy
-        from .slots import Clarification
+    previous = dict(month=old["month"], companies=old["companies"], end_month=old.get("end_month"), comparison=old.get("comparison", ""))
+    try:
+        trial = change(body.text, **previous)
+        if not trial and re.match(r"^(换成|改成|改为|只看)", body.text.strip()):
+            from .access import policy
 
-        async with session()() as db:
-            units = (await policy(db, uid, last["ctx"]["app"]))[1]
-        try:
-            trial = change(body.text, old["month"], old["companies"], organizations=units)
-        except Clarification as exc:
-            # 待澄清时不发确认号。点选后重新识别组织并核对本人的实时范围。
-            return dict(title=last["title"], previous=old["month"], month=old["month"], companies=[], proof="", state="clarify", reason=exc.detail, **exc.card)
+            async with session()() as db:
+                units = (await policy(db, uid, last["ctx"]["app"]))[1]
+            trial = change(body.text, **previous, organizations=units)
+    except Clarification as exc:
+        # 待澄清时不发确认号。点选后重新识别组织并核对本人的实时范围。
+        return dict(title=last["title"], previous=old["month"], month=old["month"], companies=[], proof="", state="clarify", reason=exc.detail, **exc.card)
+    except ValidationError as exc:
+        raise HTTPException(422, "请核对本次统计期间和比较方式。") from exc
     if not trial:
         return None
-    if old.get("end_month") and trial.month == old["month"]:
-        trial = trial.model_copy(update={"end_month": old["end_month"]})
-    trial = trial.model_copy(update={"comparison": ("" if compare[1] == "取消比较" else compare[1]) if compare else old.get("comparison", "")})
     # 摘要只检测前后两次请求间的版本漂移。它不授予访问权，不能换会话使用。
     if body.adjusted is not None:
         if body.adjusted.mode != "live":
@@ -175,8 +195,6 @@ def trial_stamp(trial, scope):
 
 async def confirm(uid, thread, reference, text, limit):
     from app.gateway.dispatching.engine import Choice
-
-    from .execution import parameters
 
     parts = text.split(maxsplit=2)
     if len(parts) != 3:

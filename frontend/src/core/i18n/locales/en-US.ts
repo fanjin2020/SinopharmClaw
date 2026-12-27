@@ -1558,7 +1558,12 @@ export const enUS: Translations = {
       denied: "This export is not enabled for the account or agent.",
       unavailable:
         "The completed answer is unavailable. Check conversation access and try again.",
-      failed: "Export failed. Check table size or try another format.",
+      pending: "Wait for the answer to finish, then export again.",
+      stale: "The original answer could not be verified. Run the query again.",
+      limit: "The report is too large. Narrow the scope of the query.",
+      alternative: (formats) =>
+        `The report is too large. Narrow the scope or try ${formats}.`,
+      failed: "Export failed. Please try again later.",
       preview: "Preview report",
       filename: "Agent report",
     },
@@ -2788,6 +2793,29 @@ export const enUS: Translations = {
         "Unable to delete the skill. Check your permissions or try again later.",
       deleteMissing:
         "This skill no longer exists. The list has been refreshed.",
+      historyTitle: "Version history",
+      historyHint:
+        "Select a change to preview the version before it. Only SKILL.md will be restored. Files and activation stay unchanged.",
+      historyEmpty: "There are no earlier document versions to restore.",
+      historyBefore: "Before change",
+      historyRollback: "Before restore",
+      historySame: "This version matches the current document.",
+      historyDiff:
+        "− Lines removed from the current version   + Lines restored",
+      historyRestore: "Restore this version",
+      historyConfirm: "Confirm restore",
+      historyWarning:
+        "Security checks will run again. The current document will be saved in history.",
+      historySuccess:
+        "Document restored. The previous version is saved in history.",
+      historyDenied:
+        "History unavailable. Check your session, permissions and skill encryption status.",
+      historyFailed:
+        "Could not confirm the restore. Refresh history to check the current version.",
+      historyBlocked:
+        "Validation or security checks rejected this version. The current document is unchanged.",
+      historyConflict:
+        "The skill or its history has changed. Refresh to compare again.",
       exportSkill: "Export",
       exportTitle: "Export skill",
       exportDescription: "Download the currently saved skill as a .skill file.",

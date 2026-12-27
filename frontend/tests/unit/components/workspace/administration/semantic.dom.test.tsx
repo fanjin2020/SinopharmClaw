@@ -498,6 +498,91 @@ test("200 列跨批分析跳过手填项，第二批中断后只重试未完成�
   expect(await screen.findByText("末列金额")).toBeTruthy();
 }, 20000);
 
+test("200 列全部勾选，恢复九批后只补第一批漏掉的 23 列", async () => {
+  const wide = costDraft();
+  if (!wide.tables.cost) throw new Error("测试缺少成本表");
+  const keys = Array.from({ length: 200 }, (_, i) => "c" + i);
+  wide.tables.cost = {
+    ...wide.tables.cost,
+    enabled: true,
+    company_key: "c0",
+    fields: Object.fromEntries(
+      keys.map((k) => [k, { ...column, label: k, enabled: true }]),
+    ),
+  };
+  const suggestions = (names: string[]) => ({
+    label: "业务",
+    fields: Object.fromEntries(names.map((k) => [k, { label: "建议" + k }])),
+  });
+  const batches = Array.from({ length: 9 }, (_, position) => {
+    const columns = keys.slice(position * 24, position * 24 + 24);
+    return {
+      position,
+      columns,
+      status: "done",
+      result: suggestions(position ? columns : ["c0"]),
+      fill_token: "token",
+    };
+  });
+  const confirm = rs
+    .spyOn(window, "confirm")
+    .mockReturnValueOnce(false)
+    .mockReturnValueOnce(true);
+  rs.mocked(directoryApi)
+    .mockResolvedValueOnce({
+      job: "test",
+      plan: { groups: batches.map(() => "其他") },
+      batches,
+    })
+    .mockResolvedValueOnce(suggestions(keys.slice(0, 24)));
+  setup(wide);
+  fireEvent.click(screen.getByText("高级学习操作"));
+  click("按业务分批学习 / 恢复");
+  await screen.findByText(/9 批结束，177\/200 有建议/);
+  expect(screen.getByText(/建议待人工确认 177 列/)).toBeTruthy();
+  expect(directoryApi).toHaveBeenCalledTimes(1);
+  click("只补漏列（23）");
+  expect(confirm.mock.calls[0]?.[0]).toContain("预计调用模型 1 次");
+  expect(directoryApi).toHaveBeenCalledTimes(1);
+  click("只补漏列（23）");
+  await screen.findByText(/9 批结束，200\/200 有建议/);
+  expect(screen.getByText(/建议待人工确认 200 列/)).toBeTruthy();
+  expect(directoryApi).toHaveBeenCalledTimes(2);
+  expect(rs.mocked(directoryApi).mock.calls[1]?.[2]).toMatchObject({
+    job: "test",
+    position: 0,
+    fill_columns: keys.slice(1, 24),
+    fill_token: "token",
+    consent: true,
+    cores: ["c0"],
+  });
+  expect(screen.getByLabelText<HTMLInputElement>("c1 含义").value).toBe("c1");
+}, 20000);
+
+test("重进字段审核显示本人的批次覆盖，不触发新的模型请求", () => {
+  const draft = costDraft();
+  draft.learning_progress = {
+    cost: {
+      table: "cost",
+      job: "saved",
+      columns: ["amt", "sys"],
+      cores: ["co"],
+      semantic: true,
+      include_profile_hints: true,
+      has_instruction: true,
+      completed: 1,
+      total: 1,
+      suggested: 1,
+      missing: 1,
+      failed: 0,
+    },
+  };
+  setup(draft);
+  expect(screen.getByText(/1 批结束，1\/2 有建议/)).toBeTruthy();
+  expect(screen.getByText(/请重新填写原学习说明/)).toBeTruthy();
+  expect(directoryApi).not.toHaveBeenCalled();
+});
+
 test("只读性能测试先确认，按本页勾选的列请求三轮并说明未完成结果", async () => {
   const confirm = rs
     .spyOn(window, "confirm")

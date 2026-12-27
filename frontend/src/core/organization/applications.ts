@@ -32,6 +32,15 @@ export interface Source {
   tables?: string[];
   last_check?: { ok: boolean; checked_at: string; message: string } | null;
   learned_at?: string | null;
+  review?: {
+    reference: string;
+    last_success_at: string | null;
+    remaining_seconds: number | null;
+    failures: number;
+    category: string | null;
+    recovered_at: string | null;
+    alerting: boolean;
+  };
   saved_at?: string | null;
   learned_count?: number;
   selected_count?: number;
@@ -189,7 +198,22 @@ export type DerivedDimension = BucketGrouping &
     | { kind: "enum"; buckets: { label: string; values: string[] }[] }
   );
 export type FieldDecision = "local" | "model" | "manual" | "ignored";
+export interface LearningProgress {
+  job: string;
+  table: string;
+  columns: string[];
+  cores: string[];
+  semantic: boolean;
+  include_profile_hints: boolean;
+  has_instruction: boolean;
+  completed: number;
+  total: number;
+  suggested: number;
+  missing: number;
+  failed: number;
+}
 export interface Knowledge {
+  learning_progress?: Record<string, LearningProgress>;
   glossary_warnings?: GlossaryWarning[];
   workspace?: {
     table: string;

@@ -17,7 +17,7 @@ import {
 } from "./types";
 
 interface Metrics {
-  golden_acc: number;
+  golden_acc: number | null;
   dag_f1: number;
   cases_pass_rate: number;
   quality_application_passed?: number;
@@ -37,6 +37,7 @@ interface Metrics {
     errors: number;
     controls?: number;
     followups?: number;
+    derived?: number;
   };
   confusion: [string, string, string, string, number][];
 }
@@ -46,6 +47,13 @@ interface Report {
   candidate?: Metrics;
   baseline?: Metrics;
 }
+const kinds: Record<string, string> = {
+  single: "单应用",
+  multi: "多应用",
+  followup: "追问",
+  control: "控制",
+  unknown: "未分类",
+};
 const stages: Record<string, string> = {
   candidate: "待评估",
   active: "当前使用",
@@ -63,6 +71,7 @@ export const failures: Record<string, string> = {
   INVALID_PLAN: "计划未通过校验",
   MISS_APP: "应用未命中",
   WRONG_SKILL: "技能不匹配",
+  QUERY_REVIEW: "查询条件或术语待核",
   FALSE_INHERIT: "错误继承",
   BAD_DAG: "计划异常",
 };
@@ -166,17 +175,50 @@ export function ReleaseGate({
         )}
       </div>
       {v.status === "shadow" && v.comparison && (
-        <p>
-          从 {new Date(v.shadow_at!).toLocaleString()} 起对比{" "}
-          {v.comparison.count} 次，差异 {v.comparison.changed} 次，无效计划{" "}
-          {v.comparison.invalid} 次。有效 {v.comparison.valid} 次，完成率{" "}
-          {percent(v.comparison.coverage)}。待处理 {v.comparison.pending}，跳过{" "}
-          {v.comparison.skipped}，超时 {v.comparison.timeout}，失败{" "}
-          {v.comparison.failed}。
-          {!v.comparison.ready &&
-            "请核对最低样本数与完成率，排查任务失败后可停止并重启旁路。"}
-          满 24 小时后刷新并确认。
-        </p>
+        <div className="space-y-2">
+          <p>
+            从 {new Date(v.shadow_at!).toLocaleString()} 起对比{" "}
+            {v.comparison.count} 次，差异 {v.comparison.changed} 次，无效计划{" "}
+            {v.comparison.invalid} 次。合法计划 {v.comparison.valid} 次，完成率{" "}
+            {percent(v.comparison.coverage)}。待处理 {v.comparison.pending}
+            ，跳过 {v.comparison.skipped}，超时 {v.comparison.timeout}，失败{" "}
+            {v.comparison.failed}。
+          </p>
+          <p>
+            规则直接命中 {v.comparison.rule_hits ?? 0} 次 · 候选有效样本{" "}
+            {v.comparison.effective ?? 0} 条 · 有效样本计划差异率{" "}
+            {v.comparison.effective_change_rate == null
+              ? "不可估计"
+              : percent(v.comparison.effective_change_rate)}
+            。旁路准确率不可估计，计划一致性不能证明业务正确。
+          </p>
+          <p>
+            有效 / 抽中 ·{" "}
+            {Object.entries(v.comparison.kinds ?? {})
+              .map(([key, counts]) =>
+                [kinds[key], counts.effective + "/" + counts.total].join(" "),
+              )
+              .join(" · ")}
+          </p>
+          {Object.entries(v.comparison.applications ?? {}).map(
+            ([app, totals]) => (
+              <p key={app}>
+                应用 {app} · 有效 {totals.effective} 条 · 最低要求{" "}
+                {totals.minimum == null
+                  ? "待业务负责人确认"
+                  : totals.minimum + " 条"}
+              </p>
+            ),
+          )}
+          {!v.comparison.ready && (
+            <p className="text-destructive">
+              {v.comparison.reasons?.length
+                ? v.comparison.reasons.join(" · ")
+                : "请核对样本和完成率"}
+            </p>
+          )}
+          <p>满 24 小时后刷新，达标后由管理员确认上线。</p>
+        </div>
       )}
       {waiting && <p role="status">正在核验回归证据…</p>}
       {error && (
@@ -228,7 +270,9 @@ export function ReleaseGate({
                   <tr className="border-t" key={title}>
                     <th className="p-1">{title}</th>
                     <td>
-                      {r.totals.golden ? percent(r.golden_acc) : "暂无验证题"}
+                      {r.totals.golden && r.golden_acc != null
+                        ? percent(r.golden_acc)
+                        : "不可估计"}
                     </td>
                     <td>
                       {r.totals.dag ? r.dag_f1.toFixed(3) : "暂无跨应用题"}
@@ -269,9 +313,10 @@ export function ReleaseGate({
             </table>
           </div>
           <p>
-            验证 {metrics.totals.golden} 题 · 跨应用 {metrics.totals.dag} 题 ·
-            标准用例 {metrics.totals.quality} 题 · 独立错题{" "}
-            {metrics.totals.errors} 题
+            独立业务验证 {metrics.totals.golden} 题 · 自动派生{" "}
+            {metrics.totals.derived ?? "未记录"} 题（含跨应用{" "}
+            {metrics.totals.dag} 题） · 标准用例 {metrics.totals.quality} 题 ·
+            独立错题 {metrics.totals.errors} 题
           </p>
           {metrics.totals.controls !== undefined && (
             <p>

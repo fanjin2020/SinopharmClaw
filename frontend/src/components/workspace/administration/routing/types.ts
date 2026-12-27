@@ -38,6 +38,7 @@ export interface Settings {
   local_planner: boolean;
   learn_routes: boolean;
   shadow_min_samples?: number;
+  shadow_app_minimums?: Record<string, number>;
   shadow_min_coverage?: number;
   history_limit?: number;
   history_hours?: number;
@@ -76,6 +77,15 @@ export interface Version {
     changed: number;
     invalid: number;
     valid: number;
+    rule_hits?: number;
+    effective?: number;
+    effective_change_rate?: number | null;
+    kinds?: Record<string, { total: number; effective: number }>;
+    applications?: Record<
+      string,
+      { effective: number; minimum: number | null }
+    >;
+    reasons?: string[];
     completed: number;
     skipped: number;
     timeout: number;
@@ -117,6 +127,15 @@ export interface EventRow {
   inherited?: boolean;
   corrected?: boolean;
   signal?: string;
+  feedback?: {
+    chat: string;
+    business: string[];
+    actions: string[];
+    reasons: string[];
+    owners: string[];
+    confirmed: boolean;
+    reviewed?: boolean;
+  } | null;
   routing_tier?: string;
   reward_score?: number | null;
   failure_type?: string;

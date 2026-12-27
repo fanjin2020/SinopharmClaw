@@ -121,7 +121,11 @@ def build(plans, trial, raw):
                     value = Decimal(amount) if amount is not None else None
                     if step.ranking and complete and pos > step.limit:
                         continue
-                    emit(title, group, value, state=state)
+                    cell = emit(title, group, value, state=state)
+                    if state == "pending":
+                        # 与取数前的两道关账检查同序，不展示受限公司的名称或来源细节。
+                        through = plan.info.get("closed_through")
+                        cell["pending_reason"] = "所选月份超出指标已关账期间" if through and period > through else "所选范围内的来源尚未完成关账"
                     if state != "value":
                         continue
                     if step.distribution and complete:

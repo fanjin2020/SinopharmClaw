@@ -6,6 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { directoryApi } from "@/core/organization/directory";
 
+import { Timeline } from "./access-timeline";
+import { ReviewQueue } from "./request-review";
+
 // 新事件使用稳定的字段名，历史中文键和未知字段原样保留。
 const labels = new Map(
   Object.entries({
@@ -66,10 +69,12 @@ type Event = {
   changes: Record<string, unknown>;
 };
 export function AuditPanel({ viewer }: { viewer: string }) {
+  const [mode, setMode] = useState("events");
   const [offset, page] = useState(0);
   const [q, search] = useState("");
   const { data, isError, isFetching, refetch } = useQuery({
     queryKey: ["permission-audit", viewer, q, offset],
+    enabled: mode === "events",
     gcTime: 0,
     queryFn: ({ signal }) =>
       directoryApi<Event[]>(
@@ -81,61 +86,88 @@ export function AuditPanel({ viewer }: { viewer: string }) {
   });
   return (
     <section className="space-y-4">
-      <form
-        className="flex flex-wrap gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          page(0);
-          const value = new FormData(e.currentTarget).get("q");
-          search(typeof value === "string" ? value.trim() : "");
-        }}
-      >
-        <Input
-          name="q"
-          className="min-w-44 flex-1"
-          aria-label="检索变更"
-          placeholder="操作、操作人编号或对象编号"
-        />
-        <Button>查询</Button>
-        <Button type="button" variant="outline" onClick={() => void refetch()}>
-          刷新
-        </Button>
-      </form>
-      {isError ? (
-        <p role="alert">无法读取审计记录</p>
-      ) : isFetching ? (
-        <p>读取中…</p>
-      ) : !data?.length ? (
-        <p>没有匹配记录</p>
+      <nav className="flex flex-wrap gap-2" aria-label="审计视图">
+        {Object.entries({
+          events: "原始审计",
+          timeline: "授权时间线",
+          queue: "待审批申请",
+        }).map(([key, label]) => (
+          <Button
+            key={key}
+            variant={key === mode ? "default" : "outline"}
+            onClick={() => setMode(key)}
+          >
+            {label}
+          </Button>
+        ))}
+      </nav>
+      {mode === "timeline" ? (
+        <Timeline viewer={viewer} />
+      ) : mode === "queue" ? (
+        <ReviewQueue viewer={viewer} />
       ) : (
-        data.map((row) => (
-          <details key={row.id} className="rounded-lg border p-3 text-sm">
-            <summary className="cursor-pointer">
-              <b>{row.action}</b> ·{" "}
-              {new Date(row.created_at).toLocaleString("zh-CN", {
-                timeZone: "Asia/Shanghai",
-              })}
-              <div className="text-muted-foreground mt-1 text-xs break-all">
-                操作人 {row.actor}　对象 {row.target}
-              </div>
-            </summary>
-            <pre className="bg-muted mt-2 max-h-60 overflow-auto p-2 text-xs whitespace-pre-wrap">
-              {JSON.stringify(displayChanges(row.changes), null, 2)}
-            </pre>
-          </details>
-        ))
+        <>
+          <form
+            className="flex flex-wrap gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              page(0);
+              const value = new FormData(e.currentTarget).get("q");
+              search(typeof value === "string" ? value.trim() : "");
+            }}
+          >
+            <Input
+              name="q"
+              className="min-w-44 flex-1"
+              aria-label="检索变更"
+              placeholder="操作、操作人编号或对象编号"
+            />
+            <Button>查询</Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void refetch()}
+            >
+              刷新
+            </Button>
+          </form>
+          {isError ? (
+            <p role="alert">无法读取审计记录</p>
+          ) : isFetching ? (
+            <p>读取中…</p>
+          ) : !data?.length ? (
+            <p>没有匹配记录</p>
+          ) : (
+            data.map((row) => (
+              <details key={row.id} className="rounded-lg border p-3 text-sm">
+                <summary className="cursor-pointer">
+                  <b>{row.action}</b> ·{" "}
+                  {new Date(row.created_at).toLocaleString("zh-CN", {
+                    timeZone: "Asia/Shanghai",
+                  })}
+                  <div className="text-muted-foreground mt-1 text-xs break-all">
+                    操作人 {row.actor}　对象 {row.target}
+                  </div>
+                </summary>
+                <pre className="bg-muted mt-2 max-h-60 overflow-auto p-2 text-xs whitespace-pre-wrap">
+                  {JSON.stringify(displayChanges(row.changes), null, 2)}
+                </pre>
+              </details>
+            ))
+          )}
+          <div className="flex justify-between">
+            <Button disabled={!offset} onClick={() => page(offset - 50)}>
+              上一页
+            </Button>
+            <Button
+              disabled={data?.length !== 50}
+              onClick={() => page(offset + 50)}
+            >
+              下一页
+            </Button>
+          </div>
+        </>
       )}
-      <div className="flex justify-between">
-        <Button disabled={!offset} onClick={() => page(offset - 50)}>
-          上一页
-        </Button>
-        <Button
-          disabled={data?.length !== 50}
-          onClick={() => page(offset + 50)}
-        >
-          下一页
-        </Button>
-      </div>
     </section>
   );
 }

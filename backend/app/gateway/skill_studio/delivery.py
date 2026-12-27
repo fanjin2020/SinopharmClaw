@@ -11,8 +11,9 @@ from fastapi import HTTPException, Response
 
 from app.gateway.organization.result_scope import digest
 from app.gateway.organization.writes import insert_unique
-from app.gateway.report_export import MEDIA_TYPES, render_report
+from app.gateway.report_export import MEDIA_TYPES, render_report, report_disposition
 from sinopharm.persistence.studio import documents
+from sinopharm.tools.studio_report import STATES, period_label, report_notes, state_label
 
 from .access import deny, log, session
 
@@ -124,15 +125,30 @@ def escaped(value):
     return re.sub(r"([\\`*_|\[\]<>])", r"\\\1", " ".join(str(value).split()))
 
 
+def report_header(revision, result):
+    return f"报告期间 {period_label(result['cells'])}　技能版本 V{revision}　核验号 {result['proof'][:16]}"
+
+
+def report_rows(result):
+    for cell in result["cells"]:
+        # 数值和状态必须一致。损坏的回执不能把空值渲染成数字，也不能输出内部状态码。
+        if cell["state"] == "value" and cell["value"] is not None:
+            display = cell["value"]
+        elif cell["state"] in STATES and cell["value"] is None:
+            display = state_label(cell)
+        else:
+            raise ValueError("指标状态与数值不一致")
+        yield [cell["id"], cell["period"], cell["label"], cell["group"] or "授权汇总", display, cell["unit"], f"V{cell['version']}"]
+
+
 def render_briefing(body, revision, result):
     def text(value):
         return escape(str(value if value is not None else "—"))
 
     rows = []
-    for cell in result["cells"]:
-        values = [cell["id"], cell["period"], cell["label"], cell["group"] or "授权汇总", cell["value"] if cell["value"] is not None else cell["state"], cell["unit"], cell["version"]]
+    for values in report_rows(result):
         rows.append("<tr>" + "".join(f"<td>{text(value)}</td>" for value in values) + "</tr>")
-    citations = "".join(f"<li>{text(item['title'])} · 页 {text(item.get('page'))} · {text(item.get('clause') or '—')}</li>" for item in result.get("citations", []))
+    notes = "".join(f"<li>{text(note)}</li>" for note in report_notes(result["cells"], result.get("citations", [])))
     from .charts import image
 
     figures = []
@@ -146,35 +162,21 @@ def render_briefing(body, revision, result):
         f"<title>{text(body.title)} - 经营简报</title>"
         "<style>body{font:16px/1.6 system-ui;margin:2rem}table{border-collapse:collapse;width:100%}"
         "td,th{border:1px solid #bbb;padding:.4rem;text-align:left}</style>"
-        f"<h1>{text(body.title)}</h1><p>版本 V{revision} · 核验号 {text(result['proof'][:16])}</p>"
+        f"<h1>{text(body.title)}</h1><p>{text(report_header(revision, result))}</p>"
         f"{''.join(figures)}"
         "<table><thead><tr><th>证据</th><th>期间</th><th>指标</th><th>分组</th><th>数值</th><th>单位</th><th>口径版本</th></tr></thead>"
-        f"<tbody>{''.join(rows)}</tbody></table><h2>制度依据</h2><ul>{citations}</ul></html>"
+        f"<tbody>{''.join(rows)}</tbody></table>" + (f"<h2>复核说明与制度依据</h2><ul>{notes}</ul>" if notes else "") + "</html>"
     )
 
 
 def render(body, revision, result, kind):
     if kind == "html":
         return render_briefing(body, revision, result)
-    labels = {"pending": "待结账", "unavailable": "无可披露数据", "undefined": "不可计算"}
-    lines = ["# " + escaped(body.title), f"技能版本 V{revision}　核验号 {result['proof'][:16]}", "", "| 证据 | 期间 | 指标 | 分组 | 数值 | 单位 | 口径版本 |", "|---|---|---|---|---:|---|---|"]
-    for c in result["cells"]:
-        values = [c["id"], c["period"], c["label"], c["group"] or "授权汇总", c["value"] if c["value"] is not None else labels[c["state"]], c["unit"], c["version"]]
+    lines = ["# " + escaped(body.title), report_header(revision, result), "", "| 证据 | 期间 | 指标 | 分组 | 数值 | 单位 | 口径版本 |", "|---|---|---|---|---:|---|---|"]
+    for values in report_rows(result):
         lines.append("|" + "|".join(map(escaped, values)) + "|")
-    for c in result["cells"]:
-        if c.get("evidence"):
-            lines.append("")
-            lines.append("派生证据 " + escaped(c["id"]) + "　" + escaped(c["method"]) + "　引用 " + "、".join(map(escaped, c["evidence"])))
-            if c["kind"] == "anomaly":
-                lines.append(f"同期间 {c['sample_size']} 组，中位数 {c['median']}，绝对中位差 {c['mad']}。偏离仅供复核。")
-            else:
-                lines.append("同期间全部可比公司净变化为 " + escaped(c["net"]) + "。比例可能为负或超过 100%。")
-        if c.get("diagnostic_note"):
-            lines.extend(["", escaped(c["id"]) + "　" + escaped(c["diagnostic_note"])])
-    for item in result.get("citations", []):
-        lines.extend(["", "制度依据　" + escaped(item["title"]) + (f"　第 {item['page']} 页" if item["page"] else "")])
-        if item.get("clause"):
-            lines.extend(["条款定位　" + escaped(item["clause"]), "触发待复核条件的证据　" + ("、".join(item["review"]) or "无可确认项") + "。仅复核可见数值，不判定合规性。"])
+    for note in report_notes(result["cells"], result.get("citations", [])):
+        lines.extend(["", escaped(note)])
     from .charts import specs
 
     charts = result.get("charts") if "charts" in result else specs(body, result["cells"])
@@ -184,6 +186,10 @@ def render(body, revision, result, kind):
 def render_evidence_report(markdown, kind, charts):
     from .charts import excel, image
 
+    # 已核验聊天回执是一个纯文本代码块，分行排版避免整个报告挤进 Excel 第一格。
+    if markdown.startswith("```text\n") and markdown.endswith("\n```"):
+        lines = markdown[8:-4].splitlines()
+        markdown = "\n\n".join(f"```text\n{line}\n```" for line in lines)
     pictures = [item for chart in charts if (item := image(chart))] if kind != "xlsx" else []
     content = render_report(markdown, kind, images=pictures)
     return excel(content, charts) if kind == "xlsx" and charts else content
@@ -191,7 +197,7 @@ def render_evidence_report(markdown, kind, charts):
 
 async def download(uid, app, key, revision, body, request, refresh):
     result = await refresh()
-    if not result["export_allowed"] or request.trial.mode != "live":
+    if not result["export_allowed"] or request.trial.mode != "live" or ("export_formats" in result and request.format not in result["export_formats"]):
         deny()
     if request.proof != result["proof"]:
         raise HTTPException(409, "结果或权限已变化，请刷新结果后导出。")
@@ -201,13 +207,14 @@ async def download(uid, app, key, revision, body, request, refresh):
         raise HTTPException(422, "结果过大或含异常格式，请缩小范围。") from exc
     # 文件生成过程可能耗时，交付前复核数据、绑定和权限，避免撤权后继续下载。
     fresh = await refresh()
-    if fresh["proof"] != result["proof"] or not fresh["export_allowed"]:
+    if fresh["proof"] != result["proof"] or not fresh["export_allowed"] or ("export_formats" in fresh and request.format not in fresh["export_formats"]):
         deny()
     async with session().begin() as db:
         await log(db, uid, app, "download", key, revision=revision, kind=request.format, proof=result["proof"])
     media_type = "text/html" if request.format == "html" else MEDIA_TYPES[request.format]
     headers = {
         "Cache-Control": "private, no-store",
-        "Content-Disposition": f'attachment; filename="studio-v{revision}.{request.format}"',
+        "Content-Disposition": report_disposition(body.title, period_label(result["cells"]), request.format),
+        "X-Content-Type-Options": "nosniff",
     }
     return Response(content, media_type=media_type, headers=headers)

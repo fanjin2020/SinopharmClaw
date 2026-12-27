@@ -43,7 +43,15 @@ async def scan(body, key):
     return result.policy_version
 
 
-async def targets(db, uid, app, *, all_agents=False):
+def studio_formats(cap):
+    # 未配置格式名单时沿用工坊的四种交付。显式名单只能收窄，不能推导 HTML 权限。
+    formats = list(cap.export_formats)
+    if "export_formats" not in cap.model_fields_set:
+        formats.append("html")
+    return formats
+
+
+async def targets(db, uid, app, *, all_agents=False, include_formats=False):
     stmt = sa.select(AgentRow, app_agents.c.all_members).join(app_agents, app_agents.c.agent_id == AgentRow.id).where(app_agents.c.app_id == app)
     if not all_agents:
         granted = AgentGrantStore._for_recipient(sa.select(AgentRow.id), uid).subquery()
@@ -54,6 +62,8 @@ async def targets(db, uid, app, *, all_agents=False):
         cap = cfg.database_capabilities
         if cap.data_query and cap.skill_guidance:
             result[row.id] = dict(id=row.id, name=cfg.display_name or row.name, everyone=everyone, auto=cap.auto_route, owner=row.user_id)
+            if include_formats:
+                result[row.id]["formats"] = studio_formats(cap)
     return result
 
 
@@ -261,7 +271,10 @@ async def verify_mapping(db, app, body):
 
 async def resolve(db, uid, app, agent, key, *, automatic=False, history=None):
     binding = await pointer(db, app, agent, key)
-    if not binding or binding["revoked"] or (history is None and not binding["enabled"]) or agent not in await targets(db, uid, app):
+    if not binding or binding["revoked"] or (history is None and not binding["enabled"]):
+        deny()
+    target = (await targets(db, uid, app, include_formats=True)).get(agent)
+    if not target:
         deny()
     review_id, epoch = binding["review_id"], binding["epoch"]
     if history is not None and "review_id" in history:
@@ -311,6 +324,7 @@ async def resolve(db, uid, app, agent, key, *, automatic=False, history=None):
         release_epoch=epoch,
         protected=any(floor > 1 for plan in plans for _, source, part in (plan.plan.inputs if plan.joint else [(None, plan.row, plan.plan)]) for _, floor, _ in disclosure.plan_leaves(source, part)),
         export_allowed=all(plan.plan.export and plan.info["allow_export"] for plan in plans),
+        export_formats=target["formats"],
     )
 
 

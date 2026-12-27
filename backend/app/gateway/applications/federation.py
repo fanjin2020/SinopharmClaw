@@ -6,7 +6,7 @@ from uuid import uuid4
 import sqlalchemy as sa
 from pydantic import Field
 
-from app.gateway.applications import analysis, joint_department, metrics, planner, service
+from app.gateway.applications import analysis, disclosure, joint_department, lineage, metrics, planner, service
 from app.gateway.applications.contracts import Name, Strict
 from app.gateway.data_sources import database
 from app.gateway.organization.controls import audit
@@ -48,6 +48,32 @@ def published_stamp(row, *, identity_only=False):
     return digest([row["id"], row["kind"], row["enabled"], identity, row["published"].get("origin_version") if identity_only else signature(row["published"])])
 
 
+def dependency_stamp(row, names):
+    """同一来源的多个输入共同签名，覆盖各层公式引用的物理列及组织路径。"""
+    graph = metrics.Graph(row["published"]["metrics"])
+    contracts = [(name, lineage.signature_for(row["published"], name, include_scope=True, graph=graph)) for name in sorted(set(names))]
+    if not contracts:
+        raise ValueError("联合指标缺少来源输入")
+    return "joint-v2:" + digest([row["app_id"], published_stamp(row, identity_only=True), disclosure.POLICY_VERSION, contracts])
+
+
+def source_matches(live, row):
+    """老审批沿用整源投影，只有再次发布时才采用依赖签名。"""
+    if not row or not row["published"] or not row["enabled"]:
+        return False
+    expected = live.get("snapshots", {}).get(row["id"])
+    if not isinstance(expected, str):
+        return False
+    try:
+        if not expected.startswith("joint-v2:"):
+            return expected == signature(row["published"])
+        names = [p["metric"] for p in live["rule"]["parts"] if p["app_id"] == row["app_id"] and p["source_id"] == row["id"]]
+        return expected == dependency_stamp(row, names)
+    except (KeyError, TypeError, ValueError):
+        # 下线、路径失效或指标缺失均暂停，不能跳过该输入继续计算。
+        return False
+
+
 def graph_for(body):
     refs = [dict(name=p.label, field=p.metric, table=p.source_id) for p in body.parts]
     metric = dict(name=body.name, aliases=body.aliases, formula=body.formula, unit=body.unit)
@@ -57,16 +83,19 @@ def graph_for(body):
     return graph
 
 
-async def options(db, aid):
+async def options(db, aid, *, indexed=None):
     output = []
     stmt = (
-        sa.select(app_sources.c.id, app_sources.c.name, app_sources.c.app_id, app_sources.c.published, applications.c.name.label("app_name"))
+        sa.select(app_sources.c.id, app_sources.c.name, app_sources.c.app_id, app_sources.c.published, app_sources.c.kind, app_sources.c.enabled, app_sources.c.config, applications.c.name.label("app_name"))
         .join(applications, applications.c.id == app_sources.c.app_id)
         .where(applications.c.enabled.is_(True), app_sources.c.enabled.is_(True))
     )
     for row in (await db.execute(stmt)).mappings():
         pub = row["published"] or {}
         if pub.get("metrics"):
+            if indexed is not None:
+                # 内部核验需要连接身份。选项响应只暴露原有的摘要。
+                indexed[row["id"]] = row
             output.append(
                 dict(
                     source_id=row["id"],
@@ -85,19 +114,22 @@ async def listing(aid):
     from app.gateway.skill_studio.parallel import proposals
 
     async with database.require_session_factory()() as db:
-        sources, roles = await options(db, aid)
+        indexed = {}
+        sources, roles = await options(db, aid, indexed=indexed)
         entries = []
         snapshots = {s["source_id"]: s["signature"] for s in sources}
         for r in (await db.execute(sa.select(rules).where(rules.c.app_id == aid).order_by(rules.c.name))).mappings():
             live = r["published"] or {}
-            stale = any(snapshots.get(k) != v for k, v in live.get("snapshots", {}).items())
+            dependencies = {p["source_id"] for p in live.get("rule", {}).get("parts", [])}
+            stale = dependencies != live.get("snapshots", {}).keys() or any(not source_matches(live, indexed.get(sid)) for sid in dependencies)
             entries.append(dict(id=r["id"], revision=r["revision"], draft=r["draft"], active=bool(live), changed=live.get("rule") != r["draft"], stale=stale))
         return dict(sources=sources, roles=roles, rules=entries, proposals=await proposals(db, aid, snapshots))
 
 
-async def validate(db, aid, body):
+async def validate(db, aid, body, *, publishing=False):
     graph_for(body)
-    sources, roles = await options(db, aid)
+    indexed = {}
+    sources, roles = await options(db, aid, indexed=indexed)
     if not set(body.roles) <= {r["id"] for r in roles}:
         raise ValueError("请选择所属应用的业务角色")
     snapshots = {}
@@ -106,6 +138,10 @@ async def validate(db, aid, body):
         if not src or not any(m["name"] == part.metric for m in src["metrics"]):
             raise ValueError("某个输入未发布或已停用，请核实来源与指标")
         snapshots[part.source_id] = src["signature"]
+    if publishing:
+        # 保存草稿和接收提案维持原证据，正式发布时才签署依赖版本。
+        for sid in snapshots:
+            snapshots[sid] = dependency_stamp(indexed[sid], [p.metric for p in body.parts if p.source_id == sid])
     return snapshots
 
 
@@ -143,7 +179,7 @@ async def publish(aid, key, revision, *, disable=False, remove=False):
         value = None
         if not disable and not remove:
             body = Definition.model_validate(r["draft"])
-            snapshots = await validate(db, aid, body)
+            snapshots = await validate(db, aid, body, publishing=True)
             existing = await db.scalars(sa.select(rules.c.published).where(rules.c.app_id == aid, rules.c.id != key))
             other = [item["rule"] for item in existing if item]
             for src in await db.scalars(sa.select(app_sources.c.published).where(app_sources.c.app_id == aid)):
@@ -153,7 +189,7 @@ async def publish(aid, key, revision, *, disable=False, remove=False):
                 raise ValueError("联合指标名称或别名与已发布指标冲突")
             value = dict(rule=r["draft"], snapshots=snapshots, revision=revision + 1)
             if body.department_alignment:
-                value["department_approval"] = await joint_department.approval(db, body)
+                value["department_approval"] = await joint_department.approval(db, body, snapshots)
         op = rules.delete().where(where) if remove else rules.update().where(where).values(published=value, revision=revision + 1)
         if not (await db.execute(op)).rowcount:
             service.conflict()
@@ -204,6 +240,7 @@ async def resolve(db, uid, aid, policy, item, rest="", *, period=None, group="",
     if not roles.intersection(definition.roles) or not scope:
         return denied
     policies = {aid: policy}
+    checked = set()
     inputs = []
     common = None
     total = 0
@@ -216,8 +253,10 @@ async def resolve(db, uid, aid, policy, item, rest="", *, period=None, group="",
         row = next((s for s in access[2] if s["id"] == part.source_id), None)
         if not row or not row["permissions"] or not row["published"]:
             return denied
-        if signature(row["published"]) != item["published"]["snapshots"].get(part.source_id):
-            return {"answer": "来源口径已变化，联合指标暂停使用。请管理员复核后重新发布。"}
+        if part.source_id not in checked:
+            if not source_matches(item["published"], row):
+                return {"answer": "来源口径已变化，联合指标暂停使用。请管理员复核后重新发布。"}
+            checked.add(part.source_id)
         organization_export = True
         if period is not None:
             # 结构化调用固定指标与期间，按各应用当前授权解析同一公司范围。
@@ -237,6 +276,7 @@ async def resolve(db, uid, aid, policy, item, rest="", *, period=None, group="",
                     roster,
                     item["published"]["department_approval"]["sources"],
                     comparison=bool(period.comparison),
+                    snapshot=item["published"]["snapshots"][part.source_id],
                 )
             choice = await planner.authorized(
                 db,
@@ -282,8 +322,7 @@ async def resolve(db, uid, aid, policy, item, rest="", *, period=None, group="",
 
 async def collect_joint(joint, scope, *, strict=False):
     graph = graph_for(joint.rule)
-    by_period = {}
-    names = []
+    inputs = {}
     # 同一来源的已授权指标合并到一个计划，共用只读连接或同一批接口响应。
     batches = {}
     for entry in joint.inputs:
@@ -296,16 +335,28 @@ async def collect_joint(joint, scope, *, strict=False):
             dimensions={k: d for _, _, q in batch for k, d in q.dimensions.items()},
             required=tuple(dict.fromkeys(k for _, _, q in batch for k in q.required)),
         )
-        names.append(row["name"])
         async with database.require_session_factory()() as db:
             live = await service.source_row(db, part.app_id, part.source_id)
             if live["revision"] != row["revision"]:
                 raise ValueError("来源发生变化")
         result = await analysis.collect({**row, "secret": live["secret"]}, plan, scope)
+        for ref, _, _ in batch:
+            inputs[ref.label] = result
+    return combine_joint(joint, inputs, strict=strict, graph=graph)
+
+
+def combine_joint(joint, inputs, *, strict=False, graph=None):
+    """按已确认的输入标签对齐汇总值，工坊合读和常规联合分析使用相同的完整性校验。"""
+    if graph is None:
+        graph = graph_for(joint.rule)
+    by_period = {}
+    names = []
+    for ref, row, _ in joint.inputs:
+        names.append(row["name"])
+        result = inputs[ref.label]
         for period, metrics_by_name in result.items():
-            for ref, _, _ in batch:
-                for key, value in metrics_by_name[ref.metric].items():
-                    by_period.setdefault(period, {}).setdefault(key, {})[ref.label] = value if value is not None and value.is_finite() else None
+            for key, value in metrics_by_name[ref.metric].items():
+                by_period.setdefault(period, {}).setdefault(key, {})[ref.label] = value if value is not None and value.is_finite() else None
     name = joint.rule.name
     if strict and (not by_period or any(len(values) != len(joint.inputs) or None in values.values() for groups in by_period.values() for values in groups.values())):
         raise ValueError("联合来源缺少分组或对应期间的数据")

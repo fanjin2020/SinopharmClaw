@@ -1,8 +1,10 @@
 """按已确认的关联路径先聚合再组合。基础指标使用同一只读连接，缺少基期或分母时不补零。"""
 
 import operator
+from contextlib import AsyncExitStack
 from datetime import timedelta
 from decimal import Decimal, localcontext
+from itertools import batched
 
 import sqlalchemy as sa
 
@@ -123,6 +125,10 @@ async def aggregate(conn, schema, row, m, period, group, dim, scope):
 
     stmt, scale = statement(row, m, period, group, dim, scope, schema, driver=conn.dialect.name)
     result = (await execute_metric(conn, row, stmt)).all()
+    return _groups(result, row, m, group, dim, scope, scale)
+
+
+def _groups(result, row, m, group, dim, scope, scale):
     if len(result) > row.get("_breakdown_limit", 10000):
         raise ValueError("结果分组超过上限，请缩小查询范围")
     out = {}
@@ -145,6 +151,38 @@ async def aggregate(conn, schema, row, m, period, group, dim, scope):
             v = record[-1]
             out[k] = None if v is None else Decimal(str(v)) / (scale or 1)
     return out
+
+
+async def _aggregate_months(conn, schema, row, metric, months, group, dim, scope):
+    """只合并同一基础指标的同粒度月切片，避免 UNION 隐式转换不同金额精度或分组类型。"""
+    from app.gateway.applications.query_budget import execute_metric
+
+    if len(months) == 1:
+        return [await aggregate(conn, schema, row, metric, months[0], group, dim, scope)]
+
+    def branch(index, period):
+        # 逐月独立编译公司、部门、时点、人数阈值及分组上限，外层序号只用于还原所属切片。
+        stmt, scale = statement(row, metric, period, group, dim, scope, schema, driver=conn.dialect.name)
+        result = stmt.subquery()
+        return sa.select(sa.literal(index), *result.c), scale
+
+    # 同一指标、相同授权的每月绑定数量一致。展开 IN 后估计单分支参数量，大范围保留单月执行。
+    sample, _ = branch(0, months[0])
+    compiled = sample.compile(dialect=conn.dialect, compile_kwargs={"render_postcompile": True})
+    bindings = len(compiled.positiontup or compiled.params)
+    size = min(24, max(1, 900 // max(bindings, 1)))
+    output = []
+    for chunk in batched(months, size):
+        if len(chunk) == 1:
+            output.append(await aggregate(conn, schema, row, metric, chunk[0], group, dim, scope))
+            continue
+        branches = [branch(index, period) for index, period in enumerate(chunk)]
+        result = await execute_metric(conn, row, sa.union_all(*(stmt for stmt, _ in branches)))
+        parts = [[] for _ in chunk]
+        for record in result:
+            parts[record[0]].append(record[1:])
+        output.extend(_groups(records, row, metric, group, dim, scope, scale) for records, (_, scale) in zip(parts, branches, strict=True))
+    return output
 
 
 def fmt(value):
@@ -175,9 +213,66 @@ def complete_mean(groups):
         return {k: sum(g[k] for g in groups) / len(groups) for k in keys if all(g[k] is not None for g in groups)}
 
 
+def _evaluate(graph, plan, scope, data):
+    keys = set().union(*(set(v) for v in data.values()))
+    if plan.group == "公司":
+        keys.update(scope.values())
+    elif not plan.group:
+        keys.add("")
+    if len(keys) * len(plan.names) > 10000:
+        raise ValueError("结果分组过多，请缩小范围")
+    return {name: {k: graph.value(name, {ref: g.get(k) for ref, g in data.items()}) for k in keys} for name in plan.names}
+
+
+async def collect_batch(row, plans, scope, *, policies=None):
+    """按已授权的单月计划顺序返回结果。缺月不扩展，基础指标按相同分组、期间和披露规则复用。"""
+    from starlette.concurrency import run_in_threadpool
+
+    from app.gateway.applications import api_catalog, api_metrics
+
+    graph = metrics.Graph(row["published"]["metrics"])
+    batches = {}
+    if policies is None:
+        policies = [(row.get("minimum_people", 1), row.get("studio_person_key"))] * len(plans)
+    for index, (plan, protection) in enumerate(zip(plans, policies, strict=True)):
+        if not plan.period.start or plan.period.length != 1 or plan.period.comparison:
+            raise ValueError("合并读取仅接受逐月确认的独立计划")
+        for key in plan.required:
+            dim, targets = batches.setdefault((key, plan.group, protection), (plan.dimensions[key], {}))
+            if dim != plan.dimensions[key]:
+                raise ValueError("分组定义发生变化")
+            targets.setdefault(plan.period, []).append(index)
+    if not batches:
+        return []
+    external = api_catalog.translate(row, scope)
+    codes = {value: scope[k] for k, value in external.items()}
+    leaves = [{} for _ in plans]
+    async with AsyncExitStack() as stack:
+        if row["kind"] == "api":
+            records = api_metrics.restrict(row, scope, await api_catalog.fetch_rows(row))
+        else:
+            conn, schema = await stack.enter_async_context(catalog.connection(row))
+        for (key, group, (minimum, person)), (dim, targets) in batches.items():
+            # 同一来源的不同资产可以有更严的人数要求，不能把第一个资产的阈值套给其他指标。
+            protected = {**row, "minimum_people": minimum, "studio_person_key": person}
+            metric = graph.items[key]
+            policy = amount_policy(metric.table, row["config"].get("connection") == "system-hr")
+            unit = policy["output"] if policy and metric.operation in ("合计", "平均值") else None
+            if row["kind"] == "api":
+                slices = [await run_in_threadpool(api_metrics.aggregate, records, protected, metric, month, group, dim, scope=scope) for month in targets]
+            else:
+                slices = await _aggregate_months(conn, schema, protected, metric, list(targets), group, dim, external)
+            for groups, indices in zip(slices, targets.values(), strict=True):
+                if row["kind"] != "api" and group == "公司":
+                    groups = {codes[k]: v for k, v in groups.items()}
+                values = {k: metric_units.calculation(metric, v, normalized_unit=unit) for k, v in groups.items()}
+                for index in indices:
+                    leaves[index][key] = values
+    return [{(plan.period.start, plan.period.end): _evaluate(graph, plan, scope, data)} for plan, data in zip(plans, leaves, strict=True)]
+
+
 async def collect(row, plan, scope):
     """按期间和维度产出结构化结果。联合分析仅接收授权汇总值，不传递明细、模型文本或查询语句。"""
-    from contextlib import AsyncExitStack
 
     from starlette.concurrency import run_in_threadpool
 
@@ -212,14 +307,7 @@ async def collect(row, plan, scope):
                             groups = {codes[k]: v for k, v in groups.items()}
                     slices.append({k: metric_units.calculation(m, v, normalized_unit=normalized_unit) for k, v in groups.items()})
                 data[key] = slices[0] if len(slices) == 1 else complete_mean(slices)
-            keys = set().union(*(set(v) for v in data.values()))
-            if plan.group == "公司":
-                keys.update(scope.values())
-            elif not plan.group:
-                keys.add("")
-            if len(keys) * len(plan.names) > 10000:
-                raise ValueError("结果分组过多，请缩小范围")
-            output[pair] = {name: {k: graph.value(name, {ref: g.get(k) for ref, g in data.items()}) for k in keys} for name in plan.names}
+            output[pair] = _evaluate(graph, plan, scope, data)
     return output
 
 

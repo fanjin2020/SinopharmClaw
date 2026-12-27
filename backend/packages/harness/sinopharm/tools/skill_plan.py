@@ -85,21 +85,21 @@ def _matches(blocks, steps, body):
     return True
 
 
-_STUDIO_STATES = {"pending": "待结账", "unavailable": "无可披露数据", "undefined": "不可计算"}
-
-
 def render_studio_report(receipt, steps):
     """按已验证的回执逐格展示。来源名称仅作为可见文本。"""
     if location := receipt.get("overflow"):
-        keys = ("app", "agent", "skill")
-        if not isinstance(location, dict) or any(not isinstance(location.get(key), str) or not location[key] for key in keys):
+        token = location.get("handoff") if isinstance(location, dict) else None
+        if not isinstance(token, str) or not re.fullmatch(r"[0-9a-f]{32}", token):
             return None
-        params = urlencode({key: location[key] for key in keys})
-        return f"本次结果超出聊天展示上限。请在[业务技能工坊](/workspace/capabilities/studio?{params})按原查询条件重新查看完整结果。"
+        params = urlencode({"handoff": token})
+        return f"本次结果超出聊天展示上限。请在 2 分钟内前往[业务技能工坊](/workspace/capabilities/studio?{params})确认原查询条件并重新取数。"
+    from sinopharm.tools.studio_report import STATES, period_label, report_notes, state_label
+
     blocks = receipt.get("blocks")
     if not isinstance(blocks, list) or len(blocks) != len(steps):
         return None
     lines = []
+    cells = []
     for step, block in zip(steps, blocks, strict=True):
         if block["step_id"] != step:
             return None
@@ -109,8 +109,11 @@ def render_studio_report(receipt, steps):
                 return None
             if cell["state"] == "value" and cell["value"] is not None:
                 display = cell["value"] + cell["unit"]
-            elif cell["state"] in _STUDIO_STATES and cell["value"] is None:
-                display = _STUDIO_STATES[cell["state"]]
+            elif cell["state"] in STATES and cell["value"] is None:
+                # 旧回执没有技能修订号，保留当时的可见正文。
+                display = state_label(cell) if "revision" in receipt else STATES[cell["state"]]
+                if "revision" in receipt and cell["unit"]:
+                    display += f" 单位 {cell['unit']}"
             else:
                 return None
             parts = [f"[{key}]", cell["period"], cell["label"], cell["group"], display]
@@ -121,6 +124,7 @@ def render_studio_report(receipt, steps):
                 parts.append(f"口径 V{version}")
             # 折叠来源字段的换行，保持证据编号和内容在同一行。
             lines.append(" ".join(" ".join(part.split()) for part in parts if part.strip()))
+            cells.append(cell)
     if not 1 <= len(lines) <= STUDIO_CHAT_CELL_LIMIT:
         return None
     if "verification_id" in receipt:
@@ -128,17 +132,29 @@ def render_studio_report(receipt, steps):
         if not isinstance(verification_id, str) or not re.fullmatch(r"[0-9a-f]{16}", verification_id):
             return None
         lines.insert(0, f"核验号 {verification_id}")
+    if "revision" in receipt:
+        if type(receipt["revision"]) is not int or receipt["revision"] < 1 or "verification_id" not in receipt:
+            return None
+        title = " ".join(receipt["title"].split())
+        lines.insert(0, f"{title}　报告期间 {period_label(cells)}　技能版本 V{receipt['revision']}")
+        lines.extend(" ".join(note.split()) for note in report_notes(cells, receipt.get("references", [])))
     return "```text\n" + "\n".join(lines) + "\n```"
 
 
 class SkillPlanMiddleware(AgentMiddleware):
     """本轮模型只看到组合任务、技能说明、当前问题和已验证工具回执。"""
 
-    def __init__(self, guidance: str, steps: list[str], verify: Callable[[str], Awaitable[bool]] | None = None, *, studio=False):
+    def __init__(self, guidance: str, steps: list[str], verify: Callable[[str], Awaitable[bool]] | None = None, *, studio=False, scheduled_report=False):
         self.guidance = guidance
         self.steps = steps
         self.verify = verify
         self.studio = studio
+        self.scheduled_report = scheduled_report
+
+    def _failed(self):
+        if self.scheduled_report:
+            raise RuntimeError("定时报表授权、期间数据或核验回执不完整。")
+        return blocked(FAILURE)
 
     def wrap_model_call(self, request, handler):
         return blocked("组合计划仅支持受控的异步查询。")
@@ -146,29 +162,41 @@ class SkillPlanMiddleware(AgentMiddleware):
     async def awrap_model_call(self, request, handler):
         last = next((i for i in range(len(request.messages) - 1, -1, -1) if is_real_user_message(request.messages[i])), None)
         if last is None or not any(getattr(t, "name", "") == "query_skill_plan" for t in request.tools):
-            return blocked(FAILURE)
+            return self._failed()
         user = request.messages[last]
         text = get_original_user_content_text(user.content, user.additional_kwargs)
         replies = [m for m in request.messages[last + 1 :] if isinstance(m, ToolMessage)]
+        if self.scheduled_report and not replies:
+            # 定时任务已经由本人选定已审步骤，只发起一次受限工具调用，禁止从提示词重新路由。
+            if not self.studio or self.verify is None or not self.steps or any(isinstance(m, AIMessage) and m.tool_calls for m in request.messages[last + 1 :]):
+                return self._failed()
+            queries = [{"step_id": step, "action": "metric"} for step in self.steps]
+            call = {"name": "query_skill_plan", "args": {"queries": queries}, "id": "scheduled-report", "type": "tool_call"}
+            return ModelResponse(result=[AIMessage(content="", tool_calls=[call])])
         evidence = None
         if replies:
             receipt = replies[-1]
             if len(replies) != 1 or receipt.name != "query_skill_plan" or receipt.status == "error" or not isinstance(receipt.content, str):
-                return blocked(FAILURE)
+                return self._failed()
             if self.studio and self.verify is None:
-                return blocked(FAILURE)
+                return self._failed()
             if self.verify and not await self.verify(receipt.content):
-                return blocked(FAILURE)
+                return self._failed()
             try:
                 data = json.loads(receipt.content)
                 if self.studio:
                     report = render_studio_report(data, self.steps)
                     if not report:
-                        return blocked(FAILURE)
-                    return ModelResponse(result=[AIMessage(content=report, additional_kwargs={"studio_evidence": True, "studio_charts": data.get("charts", []), "export_allowed": data.get("export_allowed") is True})])
+                        return self._failed()
+                    meta = {"studio_evidence": True, "studio_charts": data.get("charts", []), "export_allowed": data.get("export_allowed") is True}
+                    if "export_formats" in data:
+                        meta["export_formats"] = data["export_formats"]
+                        meta["report_title"] = data["title"]
+                        meta["report_period"] = data["period"]
+                    return ModelResponse(result=[AIMessage(content=report, additional_kwargs=meta)])
                 evidence = data.get("blocks")
             except (ValueError, AttributeError, KeyError, TypeError, RecursionError):
-                return blocked(FAILURE)
+                return self._failed()
             if not evidence:
                 return blocked(FAILURE)
         prompt = (

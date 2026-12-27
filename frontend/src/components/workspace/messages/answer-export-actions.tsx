@@ -1,5 +1,5 @@
 import { ChartColumnIcon, LoaderIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -7,16 +7,9 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { reportFormats, type ReportFormat } from "@/core/agents/types";
 import { gatewayFetch } from "@/core/api/gateway-request";
 import { useI18n } from "@/core/i18n/hooks";
+import { reportFilename } from "@/core/threads/report-delivery";
 
-// 网关会再次核对来源和权限。受限答复在页面上也不提供预览与下载入口。
-export function canExportAnswer(meta?: Record<string, unknown>) {
-  return (
-    !meta?.personal_profile &&
-    !meta?.delivery_blocked &&
-    !meta?.report_download &&
-    meta?.export_allowed !== false
-  );
-}
+export { canExportAnswer } from "@/core/threads/report-delivery";
 
 export function AnswerExportActions({
   threadId,
@@ -34,6 +27,13 @@ export function AnswerExportActions({
   const copy = t.agents.databaseCapabilities;
   const [preview, setPreview] = useState<string | null>(null);
   const canPreview = showPreview && formats.includes("pdf");
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
   useEffect(() => {
     if (preview) return () => URL.revokeObjectURL(preview);
   }, [preview]);
@@ -50,20 +50,31 @@ export function AnswerExportActions({
         { thread_id: threadId },
         `?${params.toString()}`,
       );
+      if (!active.current) return;
       if (
         !response.ok ||
         !response.headers.get("content-disposition")?.startsWith("attachment")
       ) {
-        toast.error(
-          response.status === 403
-            ? copy.denied
-            : response.status === 404 || response.status === 409
-              ? copy.unavailable
-              : copy.failed,
-        );
+        const reason = response.headers.get("X-Report-Error");
+        if (response.status === 403) toast.error(copy.denied);
+        else if (response.status === 404) toast.error(copy.unavailable);
+        else if (response.status === 409)
+          toast.error(reason === "pending" ? copy.pending : copy.stale);
+        else if (response.status === 422 && reason === "limit") {
+          const choices = formats
+            .filter((other) => other !== format)
+            .map((other) => copy[other])
+            .join(" / ");
+          toast.error(choices ? copy.alternative(choices) : copy.limit);
+        } else toast.error(copy.failed);
         return;
       }
       const file = await response.blob();
+      if (!active.current) return;
+      if (!file.size) {
+        toast.error(copy.failed);
+        return;
+      }
       if (inline) {
         // 复用下载接口的权限校验。仅允许网关返回的 PDF 进入预览，关闭后释放内存。
         if (file.type.split(";")[0] !== "application/pdf") {
@@ -76,7 +87,11 @@ export function AnswerExportActions({
       const url = URL.createObjectURL(file);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `${copy.filename}.${format}`;
+      link.download = reportFilename(
+        response.headers.get("Content-Disposition"),
+        `${copy.filename}.${format}`,
+        format,
+      );
       document.body.append(link);
       link.click();
       link.remove();

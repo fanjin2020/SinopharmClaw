@@ -789,6 +789,34 @@ describe("TaskFormDialog", () => {
 });
 
 describe("form payload helpers", () => {
+  test("复制定时报表并更改频率时保留技能版本和期间绑定", () => {
+    const binding = {
+      application_id: "app1",
+      agent_id: "agent1",
+      skill_id: "sales",
+      revision: 3,
+      period_mode: "last_month",
+      comparison: "同比",
+    };
+    const source = task({
+      schedule_type: "cron",
+      schedule_spec: { cron: "0 9 5 * *", report_subscription: binding },
+    });
+    const { state } = initialFormState(
+      { mode: "duplicate", task: source },
+      "（副本）",
+    );
+    state.schedule = {
+      ...state.schedule,
+      schedule_spec: { cron: "0 9 8 * *" },
+    };
+    const payload = createPayload(state, { maxRuns: null, endAt: null });
+    expect(payload.schedule_spec).toEqual({
+      cron: "0 9 8 * *",
+      report_subscription: binding,
+    });
+  });
+
   test("duplicate retains an additional group, while an untouched edit omits it", () => {
     const source = task({ notification_group_connection_id: "group-binding" });
     const { state } = initialFormState(

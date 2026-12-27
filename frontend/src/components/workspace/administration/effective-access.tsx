@@ -12,9 +12,20 @@ import {
 import { Input } from "@/components/ui/input";
 import { directoryApi } from "@/core/organization/directory";
 
+import { Timeline } from "./access-timeline";
+import { GrantOffer, OfferRequest, ReviewQueue } from "./request-review";
+
 type Scope = {
   active: boolean;
   partial: boolean;
+  regional_admin?: boolean;
+  audit_reader?: boolean;
+  grants?: {
+    name: string;
+    code: string;
+    include_descendants: boolean;
+    valid_until?: string;
+  }[];
   companies: { code: string; name: string }[];
   applications: {
     app: string;
@@ -318,6 +329,17 @@ function DiagnosisForm({ uid, viewer }: { uid: string; viewer: string }) {
           </Button>
         </fieldset>
       </form>
+      {app && agent && (!resource || result?.outcome === "agent_denied") && (
+        <OfferRequest
+          key={JSON.stringify([uid, app, agent, mutation.variables])}
+          uid={uid}
+          app={app}
+          agent={agent}
+          plan={
+            result?.outcome === "agent_denied" ? mutation.variables : undefined
+          }
+        />
+      )}
       {(applications.isError || catalog.isError || mutation.isError) && (
         <p role="alert">权限诊断失败，请核对条件后重试。</p>
       )}
@@ -393,6 +415,8 @@ export function EffectiveAccess({
   viewer: string;
 }) {
   const [open, toggle] = useState(false);
+  const [review, showReview] = useState(false);
+  const [timeline, showTimeline] = useState(false);
   const query = useQuery({
     queryKey: ["effective", viewer, uid],
     enabled: open,
@@ -402,6 +426,13 @@ export function EffectiveAccess({
       directoryApi<Scope>(`effective/${uid}`, "GET", undefined, signal),
   });
   const result = query.data;
+  const reader = useMutation({
+    mutationFn: (enabled: boolean) =>
+      directoryApi(`audit-readers/${uid}`, "PUT", { enabled }),
+    onSuccess: async () => {
+      await query.refetch();
+    },
+  });
   return (
     <>
       <Button variant="outline" onClick={() => toggle(true)}>
@@ -416,6 +447,47 @@ export function EffectiveAccess({
           {open && result && !result.partial && (
             <DiagnosisForm key={`${viewer}:${uid}`} uid={uid} viewer={viewer} />
           )}
+          {open && result && (
+            <details onToggle={(event) => showReview(event.currentTarget.open)}>
+              <summary className="cursor-pointer">补权申请与审批</summary>
+              {review && (
+                <div className="space-y-3 pt-3">
+                  {result.active && uid !== viewer && (
+                    <GrantOffer viewer={viewer} uid={uid} />
+                  )}
+                  <ReviewQueue viewer={viewer} uid={uid} />
+                </div>
+              )}
+            </details>
+          )}
+          {open && result?.partial && result.audit_reader && (
+            <details
+              onToggle={(event) => showTimeline(event.currentTarget.open)}
+            >
+              <summary className="cursor-pointer">
+                辖区授权时间线（只读）
+              </summary>
+              {timeline && <Timeline viewer={viewer} uid={uid} />}
+            </details>
+          )}
+          {open &&
+            result &&
+            !result.partial &&
+            (result.regional_admin === true ||
+              result.audit_reader === true) && (
+              <div>
+                <Button
+                  variant="outline"
+                  disabled={reader.isPending}
+                  onClick={() => reader.mutate(!result.audit_reader)}
+                >
+                  {result.audit_reader
+                    ? "撤销辖区审计只读授权"
+                    : "开放辖区审计只读权限"}
+                </Button>
+                {reader.isError && <p role="alert">{reader.error.message}</p>}
+              </div>
+            )}
           {query.isFetching ? (
             <p>正在核验…</p>
           ) : query.isError || !result ? (
@@ -439,6 +511,23 @@ export function EffectiveAccess({
                   </div>
                 ))}
               </details>
+              {!!result.grants?.length && (
+                <details>
+                  <summary className="cursor-pointer">
+                    部门直接授权及有效期
+                  </summary>
+                  {result.grants.map((grant, index) => (
+                    <p key={index} className="py-1 text-sm">
+                      {grant.code} · {grant.name} ·{" "}
+                      {grant.include_descendants ? "含下级" : "本部门"}
+                      {" · "}
+                      {grant.valid_until
+                        ? `至 ${grant.valid_until}`
+                        : "未设截止日"}
+                    </p>
+                  ))}
+                </details>
+              )}
               {result.applications.length === 0 && <p>当前无应用使用权</p>}
               {result.applications.map((a) => (
                 <section

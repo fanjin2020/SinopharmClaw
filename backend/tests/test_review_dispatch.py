@@ -76,12 +76,13 @@ async def test_skipped_shadow_neither_passes_nor_counts_as_invalid(hr_data, monk
     async with sf() as db:
         summary = await rollout.stats(db, dict(id="trial", parent_id="", shadow_at=datetime.now(UTC) - timedelta(hours=1)))
         assert summary["skipped"] == 1 and not summary["invalid"] and not summary["ready"]
-    cfg = manager.Policy()
-    good = [dict(status="complete", invalid=False)] * 20
-    assert not rollout.comparison_stats(good[:1], cfg)["ready"]
-    assert rollout.comparison_stats(good + [dict(status="timeout")], cfg)["ready"]
-    assert not rollout.comparison_stats(good + [dict(status="failed")] * 2, cfg)["ready"]
-    assert not rollout.comparison_stats(good + [dict(status="complete", invalid=True)], cfg)["ready"]
+    cfg = manager.Policy(shadow_app_minimums={"hr": 1})
+    plan = {"mode": "single", "steps": [{"step_id": "s1", "target": "hr::a::staff", "source_kind": "skill"}]}
+    good = [dict(status="complete", invalid=False, changed=False, plan=plan, candidate="trial", apps=["hr"], kind="single", ranked=True, rule_hit=False)] * 20
+    assert not rollout.comparison_stats(good[:1], cfg, candidate="trial")["ready"]
+    assert rollout.comparison_stats(good + [dict(status="timeout")], cfg, candidate="trial")["ready"]
+    assert not rollout.comparison_stats(good + [dict(status="failed")] * 2, cfg, candidate="trial")["ready"]
+    assert not rollout.comparison_stats(good + [dict(status="complete", invalid=True)], cfg, candidate="trial")["ready"]
 
 
 @pytest.mark.asyncio

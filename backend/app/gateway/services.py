@@ -1859,6 +1859,12 @@ class _RunAdmission:
         self.preferences = await _load_browser_run_preferences(self.request, self.user)
         self.dispatch_choice = None
         self.skill_plan = None
+        if self.scheduled_task_runtime is not None and "report_subscription" in self.scheduled_task_runtime:
+            from app.gateway.skill_studio.subscriptions import prepare as prepare_report
+
+            if not self.owner_user_id or self.owner_user_id != self.scheduled_task_runtime["user_id"]:
+                raise HTTPException(403, "定时报表无法确认订阅人。")
+            self.skill_plan = await prepare_report(self.scheduled_task_runtime["report_subscription"], self.owner_user_id, self.thread_id, self.scope_assistant_id)
         if (
             self.user is not None
             and getattr(self.request.state, "auth_source", None) == AUTH_SOURCE_SESSION
@@ -1947,6 +1953,16 @@ class _RunAdmission:
             internal_owner_user=self.internal_owner_user,
             request_context=getattr(self.body, "context", None),
         )
+
+        if self.scheduled_task_runtime and "report_subscription" in self.scheduled_task_runtime:
+            from app.gateway.organization.runtime_policy import effective_preferences
+            from sinopharm.persistence.engine import get_session_factory
+
+            # 工坊受限查询依赖真实账号的运行策略。内部调度身份不可替代订阅人。
+            sessions = get_session_factory()
+            if sessions is None or self.internal_owner_user is None or str(self.internal_owner_user.id) != self.owner_user_id or self.owner_user_id == AUTH_DISABLED_USER_ID or self.skill_plan is None:
+                raise HTTPException(403, "定时报表订阅人或技能不可用。")
+            self.preferences = await effective_preferences(sessions, self.internal_owner_user)
 
         if self.preferences is not None:
             if self.preferences.run_max_steps is not None:
@@ -2246,6 +2262,7 @@ async def launch_scheduled_thread_run(
     metadata: dict[str, Any] | None = None,
     origin: dict[str, Any] | None = None,
     title: str | None = None,
+    report_subscription: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Start one scheduled occurrence as an internal run.
 
@@ -2310,6 +2327,10 @@ async def launch_scheduled_thread_run(
         scheduled_task_runtime = {"task_id": task_id, "occurrence_id": scheduled_task_run_id, "user_id": owner_user_id}
         if (metadata or {}).get("scheduled_context_mode") == "fresh_thread_per_run" and isinstance((metadata or {}).get("scheduled_goal_objective"), str):
             scheduled_task_runtime["goal_objective"] = metadata["scheduled_goal_objective"]
+    if report_subscription is not None:
+        if scheduled_task_runtime is None or (metadata or {}).get("scheduled_context_mode") != "fresh_thread_per_run":
+            raise HTTPException(403, "定时报表要求独立的本人任务。")
+        scheduled_task_runtime["report_subscription"] = report_subscription
     idempotency_key = f"scheduled-task:{scheduled_task_run_id}" if isinstance(scheduled_task_run_id, str) else None
     # 非 HTTP 入口，后台调度器通过合成请求对象调用此处逻辑。
     # 每次启动单独创建追踪上下文，手动触发时沿用已有的追踪标识。

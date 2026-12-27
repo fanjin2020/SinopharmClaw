@@ -81,6 +81,34 @@ test("服务端撤销权限后拒绝下载并提示", async () => {
   );
 });
 
+test("区分等待、重查与超限，仅提示获准的替代格式", async () => {
+  const copy = zhCN.agents.databaseCapabilities;
+  const view = render(
+    <AnswerExportActions
+      threadId="th1"
+      messageId="a2"
+      formats={["pdf", "xlsx"]}
+    />,
+  );
+  async function rejected(status: number, reason: string, message: string) {
+    calls.fetch.mockResolvedValueOnce(
+      new Response("internal", {
+        status,
+        headers: { "X-Report-Error": reason },
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "导出 PDF" }));
+    await waitFor(() => expect(calls.error).toHaveBeenCalledWith(message));
+  }
+  await rejected(409, "pending", copy.pending);
+  await rejected(409, "stale", copy.stale);
+  await rejected(422, "limit", copy.alternative("Excel"));
+  view.rerender(
+    <AnswerExportActions threadId="th1" messageId="a2" formats={["pdf"]} />,
+  );
+  await rejected(422, "limit", copy.limit);
+});
+
 test("预览只显示已授权的 PDF，关闭后释放对象地址", async () => {
   calls.fetch.mockResolvedValue(
     new Response("pdf", {

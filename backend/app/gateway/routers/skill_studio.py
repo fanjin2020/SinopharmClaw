@@ -10,7 +10,7 @@ from app.gateway.dispatching.choices import Prompt as RoutePrompt
 from app.gateway.routers.auth import require_session_source
 from app.gateway.routers.database_sources import require_database_source_admin
 from app.gateway.sensitive_input import SensitiveInputRoute
-from app.gateway.skill_studio import access, assets, authoring, delivery, execution, followup, parallel, release, workflow
+from app.gateway.skill_studio import access, assets, authoring, delivery, execution, followup, handoff, parallel, release, workflow
 from app.gateway.skill_studio.contracts import Apply, Asset, Blueprint, Decision, Download, Grant, Interview, Preview, Reference, Save, Trial
 from sinopharm.persistence.applications import applications, member_apps
 from sinopharm.persistence.studio import events
@@ -49,6 +49,16 @@ async def route_options(request: Request, body: RoutePrompt):
     _require_agents_api_enabled()
     prefs = await effective_preferences(access.session(), request.state.user)
     return await offer(request, body, getattr(prefs, "chat_history_turns", None))
+
+
+@router.post("/handoff")
+async def preview_handoff(request: Request, body: handoff.Handoff):
+    return await handoff.restore(user(request), body.token)
+
+
+@router.post("/handoff/execute")
+async def execute_handoff(request: Request, body: handoff.Handoff):
+    return await handoff.restore(user(request), body.token, execute=True)
 
 
 @router.post("/follow-up")
@@ -267,8 +277,8 @@ async def version(request: Request, app: str, key: str, revision: int):
 
 @router.post("/{app}/drafts/{key}/{revision}/test")
 async def preview(request: Request, app: str, key: str, revision: int, body: Preview):
-    trial = Trial.model_validate(body.model_dump(exclude={"baselines"}))
-    return await workflow.test(user(request), app, key, revision, trial, admin=await is_admin_user(request), baselines=body.baselines)
+    trial = Trial.model_validate(body.model_dump(exclude={"baselines", "regression"}))
+    return await workflow.test(user(request), app, key, revision, trial, admin=await is_admin_user(request), baselines=body.baselines, regression=body.regression)
 
 
 @router.post("/{app}/drafts/{key}/submit")

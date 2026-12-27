@@ -189,6 +189,10 @@ export function Versions({ state, busy, save }: Props) {
 
 export function Policy({ state, busy, save }: Props) {
   const [policy, set] = useState(state.settings);
+  const [minimums, edit] = useState(state.settings.shadow_app_minimums ?? {});
+  const applications = [
+    ...new Set(state.agents.map((agent) => agent.app)),
+  ].sort();
   return (
     <form
       className="max-w-3xl space-y-4"
@@ -206,7 +210,7 @@ export function Policy({ state, busy, save }: Props) {
           [
             "router_v3",
             "启用 SC-Router 3",
-            "先校验目录，再分配技能。候选先通过回归与 24 小时旁路对比，默认由管理员确认上线。",
+            "先校验目录，再分配技能。候选通过回归与 24 小时旁路对比后，由管理员确认上线。",
           ],
           [
             "chat_choices",
@@ -225,8 +229,8 @@ export function Policy({ state, busy, save }: Props) {
           ],
           [
             "auto_release",
-            "通过审核与旁路后自动切换",
-            "仅处理定时生成的 BGE 候选。须同时开启本地调度、第三版、自动技能、定时训练、自动回归与自动回滚。至少观察 24 小时，缺少有效对比时不切换。",
+            "通过审核后自动启动旁路",
+            "仅处理定时生成的 BGE 候选。须同时开启本地调度、第三版、自动技能、定时训练、自动回归与自动回滚。旁路至少观察 24 小时，切换生产版本仍需手动确认。",
           ],
           [
             "local_planner",
@@ -291,6 +295,51 @@ export function Policy({ state, busy, save }: Props) {
           </div>
         </label>
       ))}
+      <fieldset className="space-y-2 rounded-lg border p-3">
+        <legend className="px-1 font-semibold">每应用最低有效样本数</legend>
+        <p className="text-muted-foreground text-xs">
+          请逐项登记业务负责人确认的门槛。调整数值需重新确认。未确认的应用不能上线，修改策略会停止现有旁路。
+        </p>
+        {applications.map((app) => {
+          const value = minimums[app];
+          const checked = policy.shadow_app_minimums?.[app] !== undefined;
+          function confirmMinimum(approved: boolean) {
+            const next = { ...policy.shadow_app_minimums };
+            if (approved && value) next[app] = value;
+            else delete next[app];
+            set({ ...policy, shadow_app_minimums: next });
+          }
+          return (
+            <div key={app} className="flex flex-wrap items-end gap-3">
+              <label className="min-w-48 flex-1">
+                {app}
+                <Input
+                  aria-label={app + " 最低有效样本数"}
+                  type="number"
+                  min={1}
+                  max={1000000}
+                  step={1}
+                  value={value === 0 ? "" : (value ?? "")}
+                  onChange={(event) => {
+                    edit({ ...minimums, [app]: Number(event.target.value) });
+                    confirmMinimum(false);
+                  }}
+                />
+              </label>
+              <label className="flex items-center gap-2 py-2 text-sm">
+                <input
+                  aria-label={app + " 业务负责人已确认"}
+                  type="checkbox"
+                  checked={checked}
+                  disabled={!value}
+                  onChange={(event) => confirmMinimum(event.target.checked)}
+                />
+                业务负责人已确认
+              </label>
+            </div>
+          );
+        })}
+      </fieldset>
       <div className="grid gap-3 sm:grid-cols-2">
         <label>
           旁路最低有效样本数

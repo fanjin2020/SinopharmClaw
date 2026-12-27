@@ -1,5 +1,6 @@
 """工坊只接受声明式规则。业务作者不接触物理列、连接或可执行脚本。"""
 
+from collections.abc import Iterable
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
@@ -50,9 +51,43 @@ class Step(Strict):
     method: Literal["midpoint", "lmdi"] = "midpoint"
 
 
+Outcome = Literal["available", "empty", "pending", "mixed"]
+
+
+def summarize_states(states: Iterable[str]) -> Outcome:
+    kinds = set(states)
+    if kinds == {"value"}:
+        return "available"
+    if kinds == {"pending"}:
+        return "pending"
+    if kinds <= {"unavailable", "undefined"}:
+        return "empty"
+    return "mixed"
+
+
+class ExpectedState(Strict):
+    asset_id: Key
+    # 蓝图和审批快照不携带组名、金额、基准原文。
+    group_key: str = Field(pattern=r"^[0-9a-f]{64}$")
+    state: Literal["value", "pending", "unavailable", "undefined"]
+
+
 class Case(Strict):
     month: Month
-    expected: Literal["available", "empty", "pending"] = "available"
+    expected: Outcome = "available"
+    # 不给旧版案例补字段，以便按原有蓝图签名复核。
+    states: list[ExpectedState] = Field(default_factory=list, max_length=2000, exclude_if=lambda value: not value)
+
+    @model_validator(mode="after")
+    def check_states(self):
+        if self.expected == "mixed" and not self.states:
+            raise ValueError("混合结果必须按指标和分组保存预期，请按回归口径重新试算。")
+        if self.states:
+            if len({(s.asset_id, s.group_key) for s in self.states}) != len(self.states):
+                raise ValueError("同一指标和分组只能有一个预期状态。")
+            if summarize_states(s.state for s in self.states) != self.expected:
+                raise ValueError("回归预期与逐组状态不一致。")
+        return self
 
 
 class Condition(Strict):
@@ -126,6 +161,13 @@ class Baseline(Strict):
 
 class Preview(Trial):
     baselines: list[Baseline] = Field(default_factory=list, max_length=2000)
+    regression: bool = False
+
+    @model_validator(mode="after")
+    def check_regression(self):
+        if self.regression and (self.mode != "live" or self.end_month or self.comparison or self.companies):
+            raise ValueError("回归试算只支持本人全部授权公司的单月数据，不含对比。")
+        return self
 
 
 class Save(Strict):

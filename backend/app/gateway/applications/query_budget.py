@@ -4,9 +4,11 @@ import asyncio
 import logging
 import os
 from collections import Counter
-from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from contextlib import asynccontextmanager, contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass, field
 from hashlib import sha256
+from math import ceil
 from time import monotonic
 from urllib.parse import urlsplit
 
@@ -16,6 +18,39 @@ from sqlalchemy.ext.compiler import compiles
 from app.data_targets import normalize_host
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass
+class ReadMeasurements:
+    """只记录本轮业务 SQL 和数据分页的耗时，不保留参数、响应或地址。"""
+
+    durations: list[float] = field(default_factory=list)
+
+    @property
+    def requests(self):
+        return len(self.durations)
+
+    @property
+    def p95_ms(self):
+        return round(sorted(self.durations)[ceil(self.requests * 0.95) - 1], 2) if self.requests else 0
+
+
+_reads: ContextVar[ReadMeasurements | None] = ContextVar("report_reads", default=None)
+
+
+@contextmanager
+def measure_reads():
+    measured = ReadMeasurements()
+    token = _reads.set(measured)
+    try:
+        yield measured
+    finally:
+        _reads.reset(token)
+
+
+def record_read(start):
+    if (measured := _reads.get()) is not None:
+        measured.durations.append((monotonic() - start) * 1000)
 
 
 def _setting(name, default, minimum=1, maximum=1000):
@@ -311,6 +346,7 @@ async def execute_metric(conn, row, statement):
         error = "failed"
         raise
     finally:
+        record_read(start)
         elapsed = round((monotonic() - start) * 1000)
         if error != "none" or elapsed >= slow_ms:
             # 只在需要诊断时编译标识。诊断失败不覆盖原业务执行结果。

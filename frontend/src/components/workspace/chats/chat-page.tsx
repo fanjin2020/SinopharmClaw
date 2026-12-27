@@ -9,6 +9,7 @@ import { toast } from "sonner";
 
 import { type PromptInputMessage } from "@/components/ai-elements/prompt-input";
 import { ArtifactTrigger } from "@/components/workspace/artifacts";
+import { AssistantSwitcher } from "@/components/workspace/assistant-switcher";
 import { BrowserTrigger } from "@/components/workspace/browser-view";
 import { ContextUsageBadge } from "@/components/workspace/context-usage-badge";
 import { ExportTrigger } from "@/components/workspace/export-trigger";
@@ -593,6 +594,14 @@ export default function ChatPage() {
               )}
             >
               {!isMock && <WorkspaceSidebarTrigger className="md:hidden" />}
+              <AssistantSwitcher
+                key={JSON.stringify([user?.id, threadId])}
+                navigate={(path) => router.push(path)}
+                english={locale === "en-US"}
+                disabled={
+                  isMock || env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY === "true"
+                }
+              />
               <div className="flex min-w-0 flex-1 items-center gap-2 text-sm font-medium">
                 <ThreadTitle
                   threadId={threadId}

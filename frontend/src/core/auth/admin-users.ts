@@ -53,19 +53,10 @@ export async function loadAdminUsers(
   signal?: AbortSignal,
   params = "",
 ): Promise<AdminUser[]> {
-  const page = async (query: string) =>
-    adminUserArraySchema.parse(await request(query, "GET", undefined, signal));
-  const first = await page(params);
-  // 用户管理自行分页。授权选择器需要完整候选，不能漏掉第二页或清空已有选择。
-  if (params || first.length < 200) return first;
-  const users = new Map(first.map((row) => [row.id, row]));
-  for (let offset = first.length; ; offset += 200) {
-    const batch = await page(`?offset=${offset}&limit=200`);
-    const size = users.size;
-    for (const row of batch) users.set(row.id, row);
-    if (batch.length < 200) return [...users.values()];
-    if (size === users.size) throw new Error("账号分页未推进，请刷新后重试");
-  }
+  // 无参数调用也只读第一页，下一页由用户明确请求。
+  return adminUserArraySchema.parse(
+    await request(params, "GET", undefined, signal),
+  );
 }
 
 export const createUserAccount = (

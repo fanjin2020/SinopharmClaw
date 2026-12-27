@@ -17,23 +17,25 @@ import asyncio
 import json
 from pathlib import Path
 from types import SimpleNamespace
-from uuid import UUID
 
 import pytest
 from fastapi import Request
 
 from app.gateway.routers.skills import _get_user_skill_storage, get_custom_skill_history
+from sinopharm.config.authorization_config import AuthorizationConfig
+from sinopharm.runtime.user_context import get_effective_user_id
 
 pytestmark = pytest.mark.asyncio
 
 
 def _config(skills_root: Path) -> SimpleNamespace:
     return SimpleNamespace(
+        authorization=AuthorizationConfig(),
         skills=SimpleNamespace(
             get_skills_path=lambda: skills_root,
             container_path="/mnt/skills",
             use="sinopharm.skills.storage.local_skill_storage:LocalSkillStorage",
-        )
+        ),
     )
 
 
@@ -41,8 +43,8 @@ def _admin_request() -> Request:
     # 路线只限行政 ``AuthMiddleware``,一般为邮票
     # ``request.state.user``;如
     # ``test_channel_runtime_config_store`` 出于同样原因，直接在此提供。
-    user = SimpleNamespace(id=UUID("11111111-2222-3333-4444-555555555555"), system_role="admin")
-    return Request({"type": "http", "headers": [], "state": {"user": user}})
+    user = SimpleNamespace(id=get_effective_user_id(), system_role="admin")
+    return Request({"type": "http", "headers": [], "state": {"user": user, "auth_source": "session"}})
 
 
 async def test_get_custom_skill_history_does_not_block_event_loop(tmp_path: Path) -> None:
@@ -52,7 +54,9 @@ async def test_get_custom_skill_history_does_not_block_event_loop(tmp_path: Path
         # 通过处理器使用的相同的用户扫描访问器进行种
         # 子， 这样既能解析相同的存储根。 已有的历
         # 史文件足以让处理器跳过404分支并读取它。
-        history_file = _get_user_skill_storage(config).get_skill_history_file("demo-skill")
+        storage = _get_user_skill_storage(config)
+        storage.write_custom_skill("demo-skill", "SKILL.md", "---\nname: demo-skill\ndescription: Demo\n---\n正文")
+        history_file = storage.get_skill_history_file("demo-skill")
         history_file.parent.mkdir(parents=True, exist_ok=True)
         history_file.write_text(json.dumps({"action": "human_edit", "new_content": "x"}) + "\n", encoding="utf-8")
 

@@ -1,7 +1,7 @@
 """从获准的业务表学习元数据。扫描仅读结构，字段与关联经审核后才可用于聚合。"""
 
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import sqlalchemy as sa
 from starlette.concurrency import run_in_threadpool
@@ -16,6 +16,7 @@ from sinopharm.config.credentials_key import get_credentials_cipher
 
 # 系统库包含登录和密钥等内部表，只开放已有的业务对象。外部连接使用管理员列出的表和视图。
 SYSTEM_TABLES = {"organization_units", "personnel_records", "payroll_records"}
+REVIEW_VALIDITY = timedelta(hours=72)
 
 
 async def credential(row):
@@ -220,11 +221,9 @@ def fresh_enough(row):
     """外库发布字典须定期复核，超过三次日检周期不得继续沿用。"""
     if row["kind"] not in ("database", "api") or row["config"].get("connection") == "system-hr" or not row["published"]:
         return True
-    from datetime import timedelta
-
     try:
         checked = datetime.fromisoformat(row["published"]["scanned_at"])
-        return timedelta() <= datetime.now(UTC) - checked <= timedelta(hours=72)
+        return timedelta() <= datetime.now(UTC) - checked <= REVIEW_VALIDITY
     except (TypeError, ValueError, KeyError):
         return False
 

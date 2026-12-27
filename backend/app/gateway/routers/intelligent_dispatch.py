@@ -117,7 +117,19 @@ async def preview(request: Request, body: Trial):
 
 
 @router.put("/policy")
-async def policy(body: Settings):
+async def policy(request: Request, body: Settings):
+    # 门槛限于配置人当前获授权的应用。沿用管理员鉴权、审计和策略版本锁。
+    if body.settings.shadow_app_minimums:
+        from fastapi import HTTPException
+
+        visible = {a.app for a in await runtime.catalog(request)}
+        if not set(body.settings.shadow_app_minimums) <= visible:
+            # 失权应用保留原登记时不阻塞其他设置，禁止对该应用新增或调整门槛。
+            async with database.require_session_factory()() as db:
+                previous = (await manager.policy(db))[0].shadow_app_minimums
+            if any(app not in visible and previous.get(app) != count for app, count in body.settings.shadow_app_minimums.items()):
+                raise HTTPException(422, "仅可登记当前目录内应用的旁路门槛")
+
     async def apply():
         async with database.require_session_factory().begin() as db:
             from sinopharm.persistence.intelligence_router import models

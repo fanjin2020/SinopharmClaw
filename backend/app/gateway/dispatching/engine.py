@@ -77,6 +77,8 @@ class Choice:
     reasons: list[str] = field(default_factory=list)
     elapsed_ms: float = 0
     exact: bool = False
+    # 仅说明候选分类器参与了排序，不代表命中或批准执行。
+    classifier_ranked: bool = False
     plan_json: dict | None = None
     routing_tier: str = "stage1"
     l0_retries: int = 0
@@ -310,6 +312,7 @@ def combined(choices, parts, sequential, scope):
         tasks=tasks,
         parts=list(parts),
         sequential=sequential,
+        classifier_ranked=all(sub.classifier_ranked for sub in choices),
         score=min(sub.score for sub in choices),
         group=scope.group,
         period=scope.period,
@@ -376,6 +379,7 @@ def _single(text, agents, *, model=None, threshold=0.44, margin=0.07, previous=N
         return Choice()
     score, a, skills, sources = ranked[0]
     picked = Choice(score=score, candidates=[dict(id=x.id, name=x.name, score=s) for s, x, _, _ in ranked[:3] if s > 0])
+    picked.classifier_ranked = bool(fitted) and not exact and not any(k in text for a in agents for k in a.joints)
     picked.gap = score - (ranked[1][0] if len(ranked) > 1 else 0)
     if len(skills) > 1:
         picked.gap = min(picked.gap, skills[0][0] - skills[1][0])

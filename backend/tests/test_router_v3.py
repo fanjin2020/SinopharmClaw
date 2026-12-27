@@ -122,7 +122,7 @@ async def test_reward_and_dpo_pipeline(hr_data):
         )
         from sinopharm.persistence.intelligence import observations
 
-        await db.execute(observations.insert().values(user_id=uid, app_id="hr", run_id="r1", outcome="miss", rating="wrong", duration_ms=10))
+        await db.execute(observations.insert().values(user_id=uid, app_id="hr", run_id="r1", outcome="miss", rating="wrong:skill", review="accepted", duration_ms=10))
         await reward_scorer.refresh(db, "r1", uid)
         row = (await db.execute(sa.select(traces))).mappings().one()
         assert row["failure_type"] == "WRONG_SKILL" and row["reward_score"] < 0.30
@@ -184,6 +184,12 @@ async def test_real_plan_and_feedback_integration(hr_data, monkeypatch):
         assert trace["reward_score"] == 0.85 and text not in str(trace)
         assert not await db.scalar(sa.select(anchors.c.active))
         await reward_scorer.refresh(db, "run", uid, "good")
+        assert not await db.scalar(sa.select(anchors.c.active))
+        # 只有明确评价业务结果正确才会启用锚点。随后模拟同轮的另一条查询纠错。
+        from sinopharm.persistence.intelligence import observations
+
+        await db.execute(observations.insert().values(user_id=uid, app_id="hr", run_id="run", source_id="hr", outcome="ok", rating="good", duration_ms=10))
+        await reward_scorer.refresh(db, "run", uid)
         assert await db.scalar(sa.select(anchors.c.active))
         await reward_scorer.refresh(db, "run", "someone_else", "wrong")
         assert await db.scalar(sa.select(anchors.c.active))
@@ -257,7 +263,7 @@ async def test_admin_gate_shadow_activation_and_rollback(hr_data, monkeypatch):
             assert (await client.get(root + url, headers={"x-user": "branch"})).status_code == 403
         assert (await client.post(root + "/evolve/run")).json()["count"] == 0
         assert (await client.get(root + "/dpo-pairs")).json()["items"] == []
-        assert (await client.put(root + "/policy", json={"settings": {"router_v3": True, "shadow_min_samples": 1}, "revision": 0})).status_code == 200
+        assert (await client.put(root + "/policy", json={"settings": {"router_v3": True, "shadow_min_samples": 1, "shadow_app_minimums": {"hr": 1}}, "revision": 0})).status_code == 200
         agents = directory()
         q = manager.Sample(question="对比团队梯队结构", agent_id="hr", skill="staff")
         await manager.review((await manager.sample(q, agents))["id"], True, agents)
@@ -287,13 +293,16 @@ async def test_admin_gate_shadow_activation_and_rollback(hr_data, monkeypatch):
         await asyncio.gather(*runtime._comparisons)
         state = (await client.get(root)).json()
         stats = state["versions"][0]["comparison"]
-        assert stats["count"] == 1
-        if stats["changed"]:
-            # 真实差异样本不能凭覆盖率直接放行，再用合成的一致计划验证下游切换。
-            assert not stats["ready"]
-            assert (await client.post(root + "/activate", json=body)).status_code == 422
+        assert stats["count"] == stats["rule_hits"] == 1
+        assert not stats["ready"] and stats["effective"] == 0
+        assert (await client.post(root + "/activate", json=body)).status_code == 422
+        # 先验证差异率拦截，再用合成的一致计划验证人工切换与回滚。
+        item = dict(status="complete", candidate=key, apps=["hr"], kind="single", ranked=True, rule_hit=False, invalid=False, plan=plan(step()).model_dump())
+        for changed in (True, False):
             async with sf.begin() as db:
-                await db.execute(traces.update().where(traces.c.shadow_version == key).values(shadow_plan_json={"status": "complete", "changed": False, "invalid": False, "plan": official.plan_json}))
+                await db.execute(traces.update().where(traces.c.shadow_version == key).values(shadow_plan_json=dict(item, changed=changed)))
+            if changed:
+                assert (await client.post(root + "/activate", json=body)).status_code == 422
         assert (await client.post(root + "/activate", json=body)).status_code == 200
         assert (await client.get(root)).json()["active"] == key
         assert (await client.post(root + "/rollback", json={"revision": 3})).status_code == 200

@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ownerLabels, reasonLabels } from "@/core/analysis-feedback";
 
 import {
   selectStyle,
@@ -42,6 +43,43 @@ function Review({
   // 根据来源和指标的实际标识复核，列表刷新或排序不会改变待审批对象。
   const selected = choices.find((choice) => choice.key === target);
   const path = `quality/review/${encodeURIComponent(item.id)}` as const;
+  if (item.reason) {
+    const dispatch = item.owner === "dispatch";
+    return (
+      <div className="space-y-2 border-t pt-3 text-sm">
+        <strong>
+          {ownerLabels[item.owner ?? "metrics"]} · {reasonLabels[item.reason]}
+        </strong>
+        <p className="text-muted-foreground text-xs">
+          {new Date(item.created_at).toLocaleString()} · {labels[item.outcome]}{" "}
+          · {item.metric || "未定位指标"}
+        </p>
+        {item.suggestion && <p className="break-all">{item.suggestion}</p>}
+        <p className="text-muted-foreground text-xs">
+          {dispatch
+            ? "确认实际错派后，调度负责人可另行提交脱敏纠正样本。"
+            : "请核对条件、口径、来源或报告。确认后不调整技能路由。"}
+        </p>
+        <div className="flex gap-2">
+          <Button
+            size="sm"
+            disabled={busy}
+            onClick={() => void run(path, "POST", { accept: true })}
+          >
+            {dispatch ? "确认错派" : "已复核处理"}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() => void run(path, "POST", { accept: false })}
+          >
+            未发现问题
+          </Button>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="space-y-2 border-t pt-3">
       <p className="text-muted-foreground text-xs">
@@ -112,6 +150,7 @@ export function QualityPanel({
   data,
 }: DeskProps & { data: Quality }) {
   const { stats, pending, terms, cases } = data;
+  const [owner, filter] = useState("");
   const tried = cases.filter((c) => c.last_result);
   const current = tried.filter((c) => !c.last_result?.stale);
   const passed = current.filter((c) => c.last_result?.passed);
@@ -170,7 +209,7 @@ export function QualityPanel({
         </h3>
         <div className="bg-muted/30 flex flex-wrap gap-4 rounded-lg p-3 text-sm">
           <span>
-            有帮助 <strong>{data.feedback?.good ?? 0}</strong>
+            数据正确 <strong>{data.feedback?.good ?? 0}</strong>
           </span>
           <span>
             需要纠正 <strong>{data.feedback?.wrong ?? 0}</strong>
@@ -201,15 +240,30 @@ export function QualityPanel({
           优先显示高频建议，每次最多 100
           条。仅批准能明确对应已有指标的业务用语。涉及数据或计算口径的纠正，请在来源与知识中处理。
         </p>
-        {pending.map((item) => (
-          <Review
-            key={item.id}
-            catalog={catalog}
-            run={run}
-            busy={busy}
-            item={item}
-          />
-        ))}
+        <select
+          aria-label="按复核负责人筛选"
+          className={selectStyle}
+          value={owner}
+          onChange={(event) => filter(event.target.value)}
+        >
+          <option value="">全部待审建议</option>
+          {Object.entries(ownerLabels).map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </select>
+        {pending
+          .filter((item) => !owner || item.owner === owner)
+          .map((item) => (
+            <Review
+              key={item.id}
+              catalog={catalog}
+              run={run}
+              busy={busy}
+              item={item}
+            />
+          ))}
       </section>
       <section className={box}>
         <h3 className="font-semibold">已审核别名 · {terms.length}</h3>

@@ -66,26 +66,31 @@ def checked_tables(row, name, company_id, company_code, roster):
     return required
 
 
-async def approval(db, body):
+async def approval(db, body, snapshots):
     from . import federation, service
 
     alignment = body.department_alignment
-    code, roster, stamp = await directory(db, alignment.company_id)
+    code, roster, roster_stamp = await directory(db, alignment.company_id)
     sources = {}
     for item in body.parts:
         row = await service.source_row(db, item.app_id, item.source_id)
         checked_tables(row, item.metric, alignment.company_id, code, roster)
-        sources[item.source_id] = federation.published_stamp(row)
-    return {"roster": stamp, "sources": sources}
+        stamp = federation.dependency_stamp(row, [p.metric for p in body.parts if p.source_id == item.source_id])
+        if stamp != snapshots[item.source_id]:
+            service.conflict()
+        sources[item.source_id] = stamp
+    return {"roster": roster_stamp, "sources": sources}
 
 
-def authorized_scope(row, part, selected, code, roster, versions, *, comparison=False):
+def authorized_scope(row, part, selected, code, roster, versions, *, comparison=False, snapshot=""):
     from .federation import published_stamp
 
     company_id, dept_id = selected
     if dept_id not in row["_department_ids"]:
         raise PermissionError("当前账号没有指定部门的数据权限")
-    if published_stamp(row) != versions.get(part.source_id):
+    # 联合规划已重新计算并核对新版依赖签名，部门审批还需与其绑定。
+    current = snapshot if snapshot.startswith("joint-v2:") else published_stamp(row)
+    if current != versions.get(part.source_id):
         raise ValueError("部门对齐的来源版本变化，请重新审核发布")
     fields = checked_tables(row, part.metric, company_id, code, roster)
     if comparison:

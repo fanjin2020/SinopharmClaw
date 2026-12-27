@@ -25,6 +25,11 @@ async def add(db, row, kind, nonce, *, same=True):
     if await db.scalar(sa.select(behaviors.c.id).where(behaviors.c.dedup == key)):
         return False
     await db.execute(behaviors.insert().values(run_id=row["id"], kind=kind, elapsed=elapsed, same_scope=same, dedup=key))
+    if kind in {"cancel", "reask", "download", "drilldown", "changed"}:
+        # 迟到的负向信号也能撤回同轮锚点，不能只在管理员查看时显示冲突。
+        from app.enterprise.router_v3.reward_scorer import refresh
+
+        await refresh(db, row["id"], row["user_id"])
     return True
 
 
@@ -109,10 +114,10 @@ async def observe(choice, run_id):
 async def summary(db, agents):
     allowed = {(a.app, a.id, s) for a in agents for s in ("", *a.skills)}
     query = (
-        sa.select(behaviors.c.run_id, behaviors.c.kind, behaviors.c.elapsed, behaviors.c.same_scope, traces.c.agent_id, traces.c.skill, traces.c.context, traces.c.reward_detail)
-        .join(traces, traces.c.id == behaviors.c.run_id)
-        .where(behaviors.c.created_at >= now() - timedelta(days=30), traces.c.agent_id.in_({a.id for a in agents}))
-        .order_by(behaviors.c.created_at.desc())
+        sa.select(traces.c.id.label("run_id"), behaviors.c.kind, behaviors.c.elapsed, behaviors.c.same_scope, traces.c.agent_id, traces.c.skill, traces.c.context, traces.c.reward_detail)
+        .select_from(traces.outerjoin(behaviors, traces.c.id == behaviors.c.run_id))
+        .where(sa.func.coalesce(behaviors.c.created_at, traces.c.created_at) >= now() - timedelta(days=30), traces.c.agent_id.in_({a.id for a in agents}))
+        .order_by(sa.func.coalesce(behaviors.c.created_at, traces.c.created_at).desc())
         .limit(5000)
     )
     events = Counter()
@@ -124,13 +129,28 @@ async def summary(db, agents):
             continue
         kind = row["kind"]
         key = row["run_id"]
-        events[kind] += 1
+        if kind:
+            events[kind] += 1
         if kind == "selection":
             selected.add(key)
-        votes[key] = (row["reward_detail"] or {}).get("vote", "")
+        votes[key] = row["reward_detail"] or {}
         if kind in {"cancel", "reask", "drilldown", "download", "changed"}:
             per[key].append((kind, row["elapsed"], row["same_scope"]))
-    signals = {key: behavioral_signal(per[key], vote) for key, vote in votes.items()}
+    signals = {key: behavioral_signal(per[key], detail.get("vote"), detail.get("business", [])) for key, detail in votes.items()}
+    # 仅输出白名单内的分类，不返回内部执行上下文。
+    details = {
+        key: dict(
+            chat=detail.get("vote", ""),
+            business=detail.get("business", []),
+            actions=sorted({kind for kind, _, _ in per[key]}),
+            reasons=detail.get("reasons", []),
+            owners=detail.get("owners", []),
+            confirmed=detail.get("confirmed", False),
+            reviewed=detail.get("reviewed", False),
+        )
+        for key, detail in votes.items()
+        if detail.get("vote") or detail.get("business") or per[key]
+    }
     for key in selected:
         if signals[key] == "silent":
             signals[key] = "selected"
@@ -139,4 +159,4 @@ async def summary(db, agents):
     status = sa.case((sa.and_(choice_cards.c.outcome == "issued", choice_cards.c.expires_at <= when), "expired"), else_=choice_cards.c.outcome)
     counts = dict((await db.execute(sa.select(status, sa.func.count()).where(choice_cards.c.outcome != "", choice_cards.c.created_at >= when - timedelta(days=30)).group_by(status))).tuples().all())
     cards = dict(issued=sum(counts.values()), selected=counts.get("selected", 0), pending=counts.get("issued", 0), expired=counts.get("expired", 0))
-    return dict(cards=cards, events=dict(events), signals=dict(Counter(signals.values())), review={key: value for key, value in signals.items() if value != "silent"})
+    return dict(cards=cards, events=dict(events), signals=dict(Counter(signals.values())), details=details, review={key: value for key, value in signals.items() if value != "silent"})

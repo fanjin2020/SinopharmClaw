@@ -466,6 +466,21 @@ async def studio_epochs(db, sources):
     }
 
 
+async def studio_confirmed_months(db, source_id, company_codes):
+    """仅枚举本人全部组织及账套交集。实际读取仍由 studio_closed 逐月复核当前审批和新鲜度。"""
+    companies = set(company_codes)
+    spec = await db.scalar(sa.select(configs.c.contract).where(configs.c.source_id == source_id))
+    if not spec or not companies or not companies.issubset(spec["ledgers"]):
+        return set()
+    approved = {(company, ledger) for company in companies for ledger in spec["ledgers"][company]}
+    query = sa.select(periods.c.company, periods.c.ledger, periods.c.month).where(periods.c.source_id == source_id, periods.c.company.in_(companies), periods.c.available.is_(True), periods.c.status == "confirmed")
+    counts = {}
+    for company, ledger, key in await db.execute(query):
+        if (company, ledger) in approved:
+            counts[key] = counts.get(key, 0) + 1
+    return {key for key, count in counts.items() if count == len(approved)}
+
+
 async def studio_closed(db, sources, company_codes, month):
     configured = await studio_epochs(db, {row["id"] for row in sources})
     for row in sources:

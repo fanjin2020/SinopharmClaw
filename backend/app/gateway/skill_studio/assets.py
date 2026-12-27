@@ -1,14 +1,16 @@
 """将审核后的逻辑资产编译成只读计划，全部步骤授权完成后才可以访问业务源。"""
 
 import asyncio
+import logging
 from dataclasses import dataclass
 from decimal import Decimal
+from time import monotonic
 from uuid import uuid4
 
 import sqlalchemy as sa
 from fastapi import HTTPException
 
-from app.gateway.applications import analysis, catalog, closing, federation, lineage, metrics, periods, planner, service
+from app.gateway.applications import analysis, catalog, closing, federation, lineage, metrics, periods, planner, query_budget, service
 from app.gateway.operations import window
 from app.gateway.organization.result_scope import current, digest
 from sinopharm.persistence.intelligence import joint_rules
@@ -16,6 +18,8 @@ from sinopharm.persistence.studio import assets
 
 from .access import deny, log, policy, session
 from .contracts import Step, Trial
+
+logger = logging.getLogger(__name__)
 
 
 def stale():
@@ -430,21 +434,7 @@ async def listing(db, uid, app):
     return output
 
 
-async def extract(plan, month):
-    if plan.info["closed_through"] and month > plan.info["closed_through"]:
-        return [("", "pending", None)]
-    async with session()() as db:
-        if not await closing.studio_closed(db, plan.sources, plan.scope.values(), int(month.replace("-", ""))):
-            return [("", "pending", None)]
-        if not plan.joint:
-            live = await service.source_row(db, plan.row["app_id"], plan.row["id"])
-            check_source(live)
-            if live["revision"] != plan.row["revision"] or federation.published_stamp(live) != federation.published_stamp(plan.row):
-                stale()
-    if plan.joint:
-        _, _, result = await federation.collect_joint(plan.plan, plan.scope, strict=True)
-    else:
-        result = await analysis.collect({**plan.row, "secret": live["secret"]}, plan.plan, plan.scope)
+def _rows(plan, result):
     values = next(iter(next(iter(result.values())).values()))
     rows = []
     for group, value in sorted(values.items(), key=lambda item: str(item[0])):
@@ -455,6 +445,83 @@ async def extract(plan, month):
             number = format(Decimal(value), "f")
             rows.append((group, "value", number.rstrip("0").rstrip(".") if "." in number else number))
     return rows or [("", "unavailable", None)]
+
+
+async def _live(db, row):
+    live = await service.source_row(db, row["app_id"], row["id"])
+    check_source(live)
+    if live["revision"] != row["revision"] or federation.published_stamp(live) != federation.published_stamp(row):
+        stale()
+    return live
+
+
+def _versions(plans):
+    return sorted({(r["id"], r["revision"]) for p in plans for r in p.sources})
+
+
+@dataclass
+class _Operand:
+    part: planner.Plan
+    protection: tuple[int, str | None]
+    inputs: dict
+    label: str | None
+    key: tuple[str, str]
+    plan: Read
+
+
+async def extract_all(snapshots):
+    """只在本次已逐月授权的技能运行中合批。业务数据与凭据不跨调用复用。"""
+    raw, batches = {}, {}
+    async with session()() as db:
+        for month, plans in snapshots.items():
+            start = int(month.replace("-", ""))
+            for plan in plans:
+                key = month, plan.info["id"]
+                closed = plan.info["closed_through"]
+                if (closed and month > closed) or not await closing.studio_closed(db, plan.sources, plan.scope.values(), start):
+                    raw[key] = [("", "pending", None)]
+                    continue
+                inputs = {}
+                operands = plan.plan.inputs if plan.joint else [(None, plan.row, plan.plan)]
+                for ref, source, part in operands:
+                    if part.period.start != start:
+                        stale()
+                    identity = source["app_id"], source["id"]
+                    row, scope, entries = batches.setdefault(identity, (source, plan.scope, []))
+                    # 已发布摘要不含草稿版本。也要核对读取版本以及逐期计算出的表、列和部门权限。
+                    fields = ("revision", "kind", "config", "published", "permissions", "columns", "_department_ids", "_department_map", "_partial_companies", "target_codes")
+                    if scope != plan.scope or any(row.get(field) != source.get(field) for field in fields):
+                        stale()
+                    protection = source.get("minimum_people", 1), source.get("studio_person_key")
+                    entries.append(_Operand(part, protection, inputs, ref.label if ref else None, key, plan))
+    count = len(raw)
+    for row, scope, entries in batches.values():
+        async with session()() as db:
+            live = await _live(db, row)
+        results = await analysis.collect_batch({**row, "secret": live["secret"]}, [e.part for e in entries], scope, policies=[e.protection for e in entries])
+        for entry, result in zip(entries, results, strict=True):
+            plan, inputs = entry.plan, entry.inputs
+            inputs[entry.label] = result
+            if plan.joint:
+                if len(inputs) < len(plan.plan.inputs):
+                    continue
+                result = federation.combine_joint(plan.plan, inputs, strict=True)[2]
+            rows = _rows(plan, result)
+            count += len(rows)
+            if count > 2000:
+                raise HTTPException(422, "读取结果超过两千格，请缩小范围。")
+            raw[entry.key] = rows
+            inputs.clear()
+    # 在最后一个来源读完后复查全部版本，防止跨源期间首个来源已经变更。
+    async with session()() as db:
+        for row, _, _ in batches.values():
+            await _live(db, row)
+    return raw
+
+
+async def extract(plan, month):
+    raw = await extract_all({month: [plan]})
+    return raw[month, plan.info["id"]]
 
 
 async def check_report_periods(db, app, body, months, synthetic):
@@ -480,6 +547,7 @@ async def run(uid, app, body, trial, *, export=False):
 
     months, prior = windows(trial)
     all_months = list(dict.fromkeys([*months, *prior.values()]))
+    versions = _versions(plans)
     snapshots = {}
     raw = {}
     # 当期制度覆盖主报告的每个月。比较基期也需要逐月核对数据权限与指标口径。
@@ -489,23 +557,30 @@ async def run(uid, app, body, trial, *, export=False):
             selected, version = await prepare(db, uid, app, body.steps, Trial(month=key, companies=trial.companies))
             if version != stamp:
                 deny()
+            if _versions(selected) != versions:
+                stale()
             snapshots[key] = selected
     references = await citations(uid, app, body, trial, set(plans[0].scope.values()))
     try:
         async with asyncio.timeout(30) as deadline:
-            with window.query(deadline):
-                count = 0
-                for key, selected in snapshots.items():
-                    for idx, p in enumerate(selected, 1):
-                        if synthetic:
+            with window.query(deadline), query_budget.measure_reads() as measured:
+                if synthetic:
+                    for key, selected in snapshots.items():
+                        for idx, p in enumerate(selected, 1):
                             size = 2 if p.step.group and trial.perspective == "group" else 1
-                            rows = [] if trial.perspective == "denied" else [(f"示例组{i + 1}" if p.step.group else "", "sample", str(12 + idx + i)) for i in range(size)]
+                            raw[key, p.info["id"]] = [] if trial.perspective == "denied" else [(f"示例组{i + 1}" if p.step.group else "", "sample", str(12 + idx + i)) for i in range(size)]
+                else:
+                    start = monotonic()
+                    try:
+                        if len(all_months) == len(plans) == 1:
+                            plan = snapshots[trial.month][0]
+                            raw[trial.month, plan.info["id"]] = await extract(plan, trial.month)
                         else:
-                            rows = await extract(p, key)
-                        count += len(rows)
-                        if count > 2000:
-                            raise HTTPException(422, "读取结果超过两千格，请缩小范围。")
-                        raw[key, p.info["id"]] = rows
+                            raw = await extract_all(snapshots)
+                    finally:
+                        logger.info("技能取数 versions=%s requests=%d elapsed_ms=%d request_p95_ms=%.2f", versions, measured.requests, round((monotonic() - start) * 1000), measured.p95_ms)
+                if sum(map(len, raw.values())) > 2000:
+                    raise HTTPException(422, "读取结果超过两千格，请缩小范围。")
         cells = build(plans, trial, raw)
         from .delivery import signals
 
@@ -517,8 +592,11 @@ async def run(uid, app, body, trial, *, export=False):
         raise HTTPException(503, "来源不完整、不可用或口径不一致，未交付部分结果。") from exc
     async with session()() as db:
         await check_report_periods(db, app, body, months, synthetic)
-        if (await prepare(db, uid, app, body.steps, trial))[1] != stamp:
+        final, version = await prepare(db, uid, app, body.steps, trial)
+        if version != stamp:
             deny()
+        if _versions(final) != versions:
+            stale()
     proof = digest([stamp, body.model_dump(), trial.model_dump(), cells, references, charts])
     return dict(
         cells=cells,

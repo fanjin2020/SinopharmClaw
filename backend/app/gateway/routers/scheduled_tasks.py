@@ -26,7 +26,7 @@ from app.gateway.deps import (
 from app.gateway.scheduled_task_errors import active_occurrence_error, active_occurrence_message, repository_error, scheduler_error
 from app.gateway.scheduled_task_validation import prepare_resume_updates, validate_scheduled_task_create, validate_scheduled_task_update
 from app.scheduler.service import TASK_CHANGED_ERROR
-from sinopharm.config.agents_config import AGENT_NAME_PATTERN, load_agent_config
+from sinopharm.config.agents_config import AGENT_NAME_PATTERN, assigned_agent_id, load_agent_config, load_runnable_agent_config
 from sinopharm.persistence.scheduled_tasks import ActiveScheduledTaskMutationConflict, ScheduledTaskQuotaExceeded
 from sinopharm.persistence.scheduled_tasks.model import ScheduledTaskRunStatus
 from sinopharm.scheduler.host_notes import RUN_ERROR_DELETED_WHILE_QUEUED, RUN_ERROR_PAUSED_WHILE_QUEUED
@@ -78,7 +78,8 @@ async def resolve_scheduled_task_assistant_id(raw: str | None, *, user_id: str) 
             f"Invalid assistant_id {raw!r}. Use 'lead_agent' or a custom agent name containing only letters, digits, and hyphens.",
         )
     try:
-        config = await asyncio.to_thread(load_agent_config, normalized, user_id=user_id)
+        loader = load_runnable_agent_config if assigned_agent_id(normalized) else load_agent_config
+        config = await asyncio.to_thread(loader, normalized, user_id=user_id)
     except FileNotFoundError as exc:
         raise scheduler_error(422, "unknown_assistant", f"Unknown assistant_id {raw!r}") from exc
     except ValueError as exc:
@@ -487,7 +488,12 @@ async def list_scheduled_task_runs(
     task = await task_repo.get(task_id, user_id=str(user.id))
     if task is None:
         raise _task_not_found()
-    return await run_repo.list_by_task(task_id, limit=limit, offset=offset, status=status)
+    rows = await run_repo.list_by_task(task_id, limit=limit, offset=offset, status=status)
+    if "report_subscription" in (task.get("schedule_spec") or {}):
+        from app.gateway.skill_studio.subscriptions import history
+
+        return await history(rows, str(user.id), task_id)
+    return rows
 
 
 @router.get("/threads/{thread_id}/scheduled-tasks")

@@ -206,6 +206,8 @@ async def hr_data(tmp_path, monkeypatch):
     from sinopharm.persistence.governance import TABLES as controls
     from sinopharm.persistence.intelligence import TABLES as intelligence
     from sinopharm.persistence.intelligence_router import TABLES as dispatch_tables
+    from sinopharm.persistence.ops_delivery import outbox
+    from sinopharm.persistence.ops_jobs import jobs as ops_jobs
     from sinopharm.persistence.organization.business import business_roles, employee_accounts, user_business_roles
     from sinopharm.persistence.organization.payroll import payroll_records
     from sinopharm.persistence.organization.role_scope import role_apps, role_resources
@@ -215,6 +217,8 @@ async def hr_data(tmp_path, monkeypatch):
         *intelligence,
         *learning_tables,
         *dispatch_tables,
+        ops_jobs,
+        outbox,
         *TABLES,
         role_apps,
         role_resources,

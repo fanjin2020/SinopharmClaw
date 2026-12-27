@@ -34,6 +34,7 @@ from sinopharm.config.database_capabilities import DatabaseCapabilities
 from sinopharm.config.paths import get_paths
 from sinopharm.knowledge_scope import KnowledgeScope, canonicalize_knowledge_scope
 from sinopharm.persistence.agents import AgentDeleteOutcome, AgentExistsError, get_agent_grant_store, get_agent_store
+from sinopharm.persistence.agents.audience import AudiencePatch
 from sinopharm.persistence.agents.file import FileAgentStore
 from sinopharm.persistence.agents.grants import AgentGrantStore, InvalidGrantAccounts
 from sinopharm.runtime.user_context import get_effective_user_id
@@ -67,6 +68,7 @@ class AgentResponse(BaseModel):
     """Response model for a custom agent."""
 
     name: str = Field(..., description="Agent name (hyphen-case)")
+    application_name: str | None = Field(default=None, exclude_if=lambda value: value is None)
     display_name: AgentDisplayName | None = Field(default=None, description="Optional Unicode display name; name remains the stable identifier")
     description: str = Field(default="", description="Agent description")
     model: str | None = Field(default=None, description="Optional model override")
@@ -106,6 +108,10 @@ class AgentAccountSelection(BaseModel):
 
     user_ids: list[UUID]
     company_ids: list[UUID] | None = None
+    all_members: bool | None = None
+
+
+class AgentAccountPatch(AudiencePatch):
     all_members: bool | None = None
 
 
@@ -405,7 +411,17 @@ async def list_agents(request: Request) -> AgentsListResponse:
         ]
         if grants is not None:
             catalogs: dict[str, dict[str, Skill]] = {}
-            responses.extend(_assigned_response(agent, request, catalogs) for agent in grants.list_assigned(user_id))
+            assigned = grants.list_assigned(user_id)
+            responses.extend(_assigned_response(agent, request, catalogs) for agent in assigned)
+            # 列表及详情均从服务端绑定读取应用，忽略客户端可填写的来源名。
+            bindings.update({agent.name: agent._application_id for agent in assigned})
+            app_ids = {key for key in bindings.values() if key}
+            if app_ids:
+                labels = grants.application_names(user_id, app_ids)
+                for result in responses:
+                    app = bindings.get(result.name)
+                    if app:
+                        result.application_name = labels.get(app)
         return AgentsListResponse(agents=responses)
 
     try:
@@ -496,14 +512,17 @@ async def get_agent_assignments(name: str, request: Request) -> AgentAccountSele
 
 @router.put("/agents/{name}/assignments", response_model=AgentAccountSelection, response_model_exclude_none=True, summary="保存智能体分配名单")
 @require_permission("agents", "write")
-async def set_agent_assignments(name: str, body: AgentAccountSelection, request: Request) -> AgentAccountSelection:
+async def set_agent_assignments(name: str, body: AgentAccountSelection | AgentAccountPatch, request: Request) -> AgentAccountSelection:
     await _require_grant_manager(request, name)
     owner_id = get_effective_user_id()
 
     def _save():
         store = _grant_store()
-        companies = {str(cid) for cid in body.company_ids} if body.company_ids is not None else None
-        store.replace_recipients(owner_id, name, {str(uid) for uid in body.user_ids}, companies, body.all_members)
+        if isinstance(body, AgentAccountPatch):
+            store.replace_recipients(owner_id, name, [], all_members=body.all_members, delta=body.delta)
+        else:
+            companies = {str(cid) for cid in body.company_ids} if body.company_ids is not None else None
+            store.replace_recipients(owner_id, name, {str(uid) for uid in body.user_ids}, companies, body.all_members)
         return store.selection(owner_id, name)
 
     try:
@@ -625,12 +644,18 @@ async def get_agent(name: str, request: Request) -> AgentResponse:
 
     def _get() -> AgentResponse:
         # 在工作线程读取配置和 SOUL.md，避免磁盘访问阻塞异步请求。
-        if assigned_agent_id(name):
-            agent_cfg = load_runnable_agent_config(name, user_id=user_id)
-            return _assigned_response(agent_cfg, request, {})
         agent_cfg = load_runnable_agent_config(name, user_id=user_id)
-        can_assign = can_manage and get_agent_grant_store() is not None
-        return _agent_config_to_response(agent_cfg, include_soul=True, user_id=user_id, can_assign=can_assign)
+        app = agent_cfg._application_id
+        grants = get_agent_grant_store() if app or can_manage else None
+        if assigned_agent_id(name):
+            result = _assigned_response(agent_cfg, request, {})
+        else:
+            result = _agent_config_to_response(agent_cfg, include_soul=True, user_id=user_id, can_assign=can_manage and grants is not None)
+        if grants is not None and app:
+            result.application_name = grants.application_names(user_id, [app]).get(app)
+            if not result.application_name:
+                raise FileNotFoundError(name)
+        return result
 
     try:
         return await asyncio.to_thread(_get)

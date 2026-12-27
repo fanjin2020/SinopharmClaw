@@ -15,11 +15,13 @@ def _content(description: str) -> str:
 def _mutate_in_process(base_dir, action, content, gate_phase, ready, start, attempted, parked, release, done):
     # 使用创建，不是叉:每个后台任务都有自己的锁登记和储存。
     from app.gateway.routers import skills as router
+    from sinopharm.config.authorization_config import AuthorizationConfig
     from sinopharm.config.paths import Paths
     from sinopharm.skills.security_scanner import ScanResult
     from sinopharm.skills.storage.user_scoped_skill_storage import UserScopedSkillStorage
 
     config = SimpleNamespace(
+        authorization=AuthorizationConfig(),
         skills=SimpleNamespace(get_skills_path=lambda: base_dir / "skills", container_path="/mnt/skills"),
         skill_evolution=SimpleNamespace(enabled=True, moderation_model_name=None),
     )
@@ -62,7 +64,7 @@ def _mutate_in_process(base_dir, action, content, gate_phase, ready, start, atte
 
             patch.setattr(UserScopedSkillStorage, method, gated)
 
-        request = SimpleNamespace(state=SimpleNamespace(user=SimpleNamespace(system_role="admin")))
+        request = SimpleNamespace(state=SimpleNamespace(auth_source="session", user=SimpleNamespace(id="default", system_role="admin")))
         ready.set()
         assert start.wait(30), "parent did not start the mutation"
         if action == "edit":

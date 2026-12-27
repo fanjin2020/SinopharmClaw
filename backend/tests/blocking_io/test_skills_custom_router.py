@@ -26,7 +26,6 @@ import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
-from uuid import UUID
 
 import pytest
 from fastapi import HTTPException, Request
@@ -54,8 +53,8 @@ def _isolate_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 def _admin_request() -> Request:
     # AuthMiddleware 通常供应这种状态。 保持真正的管理检查。
-    user = SimpleNamespace(id=UUID("11111111-2222-3333-4444-555555555555"), system_role="admin")
-    return Request({"type": "http", "headers": [], "state": {"user": user}})
+    user = SimpleNamespace(id=get_effective_user_id(), system_role="admin")
+    return Request({"type": "http", "headers": [], "state": {"user": user, "auth_source": "session"}})
 
 
 def _install_skill() -> None:

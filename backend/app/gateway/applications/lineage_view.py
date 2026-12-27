@@ -205,7 +205,7 @@ async def downstream(db, source, pub, key):
         if matched:
             destination = Destination(section="joint", app=aid, source=sid, anchor="lineage-joint-" + rule["id"])
             item = graph.add("joint", [aid, rule["id"]], digest(live), live["rule"]["name"], destination, stage="published")
-            current = live.get("snapshots", {}).get(sid) == source_version and healthy
+            current = healthy and federation.source_matches(live, source)
             joints[rule["id"]] = (item, live, current)
             for name in sorted(matched):
                 graph.connect(exact[name], item, "joint_input", status="本来源口径匹配，其他输入待核" if current else "待复核")

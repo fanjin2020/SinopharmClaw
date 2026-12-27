@@ -10,18 +10,19 @@ import {
 } from "@testing-library/react";
 
 import { CompanyPermissionsDialog } from "@/components/workspace/capabilities/company-permissions-dialog";
-import { loadAdminUsers, type AdminUser } from "@/core/auth/admin-users";
+import type { AdminUser } from "@/core/auth/admin-users";
 import {
   loadCompanyGrants,
   loadGrantCompanies,
   saveCompanyGrants,
 } from "@/core/data-sources/api";
 import { zhCN } from "@/core/i18n/locales/zh-CN";
+import { directoryApi } from "@/core/organization/directory";
 
 rs.mock("@/core/auth/AuthProvider", () => ({
   useAuth: () => ({ user: { id: "admin" } }),
 }));
-rs.mock("@/core/auth/admin-users", () => ({ loadAdminUsers: rs.fn() }));
+rs.mock("@/core/organization/directory", () => ({ directoryApi: rs.fn() }));
 rs.mock("@/core/data-sources/api", () => ({
   loadCompanyGrants: rs.fn(),
   loadGrantCompanies: rs.fn(),
@@ -37,7 +38,7 @@ test("管理员按部门授权并保留原有截止日和修订号", async () =>
     system_role: "user",
     needs_setup: false,
   };
-  rs.mocked(loadAdminUsers).mockResolvedValue([user]);
+  rs.mocked(directoryApi).mockResolvedValue({ items: [user] });
   rs.mocked(loadGrantCompanies).mockResolvedValue([
     { id: "a", code: "61001", name: "甲公司", active: true },
     { id: "b", code: "61003", name: "乙公司", parent_id: "a", active: true },
@@ -111,7 +112,7 @@ test("授权刷新失败时禁用旧缓存，重试成功后才可编辑", async
     revision: 3,
     grants: [],
   });
-  rs.mocked(loadAdminUsers).mockResolvedValue([account]);
+  rs.mocked(directoryApi).mockResolvedValue({ items: [account] });
   rs.mocked(loadGrantCompanies).mockResolvedValue([
     { id: "a", code: "61001", name: "甲公司", active: true },
   ]);

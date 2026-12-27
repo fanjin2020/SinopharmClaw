@@ -1,4 +1,4 @@
-import type { Asset, Blueprint, BlueprintDifference, Step } from "./api";
+import type { Asset, Blueprint, BlueprintDifference, Case, Step } from "./api";
 
 const fields: Record<keyof Blueprint, string> = {
   title: "名称",
@@ -24,7 +24,26 @@ const expectations = {
   available: "预期有数据",
   pending: "预期待结账",
   empty: "预期无数据",
+  mixed: "预期混合结果",
 };
+
+const stateLabels = {
+  value: "有值",
+  pending: "待结账",
+  unavailable: "无可披露数据",
+  undefined: "不可计算",
+};
+
+export function describeCase(item: Case, assets: Asset[]) {
+  const counts = new Map<string, number>();
+  for (const row of item.states ?? []) {
+    const asset = assets.find((a) => a.id === row.asset_id);
+    const label =
+      (asset?.name ?? row.asset_id) + " · " + stateLabels[row.state];
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+  return Array.from(counts, ([label, count]) => label + " " + count + " 格");
+}
 
 export function describeStep(step: Step, assets: Asset[]) {
   const asset = assets.find(
@@ -60,8 +79,12 @@ function description(
     case "steps":
       return (change[side] ?? []).map((step) => describeStep(step, assets));
     case "cases":
-      return (change[side] ?? []).map(
-        (item) => item.month + " · " + expectations[item.expected],
+      return (change[side] ?? []).map((item) =>
+        [
+          item.month,
+          expectations[item.expected],
+          ...describeCase(item, assets),
+        ].join(" · "),
       );
     case "references":
       return (change[side] ?? []).map((ref) =>

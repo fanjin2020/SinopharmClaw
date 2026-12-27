@@ -927,6 +927,33 @@ export const GATEWAY_OPENAPI_PATHS = {
       "update_user_profile_api_user_profile_put",
     ],
   },
+  "/api/v1/access-requests": {
+    methods: ["GET"],
+    operationIds: ["my_requests_api_v1_access_requests_get"],
+  },
+  "/api/v1/access-requests/{key}": {
+    methods: ["POST"],
+    operationIds: ["submit_request_api_v1_access_requests__key__post"],
+  },
+  "/api/v1/admin/access-requests": {
+    methods: ["GET", "POST"],
+    operationIds: [
+      "queue_api_v1_admin_access_requests_get",
+      "open_request_api_v1_admin_access_requests_post",
+    ],
+  },
+  "/api/v1/admin/access-requests/options": {
+    methods: ["GET"],
+    operationIds: ["request_options_api_v1_admin_access_requests_options_get"],
+  },
+  "/api/v1/admin/access-requests/{key}": {
+    methods: ["POST"],
+    operationIds: ["review_request_api_v1_admin_access_requests__key__post"],
+  },
+  "/api/v1/admin/access-timeline": {
+    methods: ["GET"],
+    operationIds: ["access_history_api_v1_admin_access_timeline_get"],
+  },
   "/api/v1/admin/agents": {
     methods: ["GET", "POST"],
     operationIds: [
@@ -1259,6 +1286,10 @@ export const GATEWAY_OPENAPI_PATHS = {
     methods: ["GET"],
     operationIds: ["events_api_v1_admin_audit_get"],
   },
+  "/api/v1/admin/audit-readers/{user_id}": {
+    methods: ["PUT"],
+    operationIds: ["set_reader_api_v1_admin_audit_readers__user_id__put"],
+  },
   "/api/v1/admin/billing": {
     methods: ["GET"],
     operationIds: ["monthly_api_v1_admin_billing_get"],
@@ -1278,6 +1309,26 @@ export const GATEWAY_OPENAPI_PATHS = {
   "/api/v1/admin/billing/review": {
     methods: ["POST"],
     operationIds: ["review_charge_api_v1_admin_billing_review_post"],
+  },
+  "/api/v1/admin/billing/vendor": {
+    methods: ["GET"],
+    operationIds: ["vendor_history_api_v1_admin_billing_vendor_get"],
+  },
+  "/api/v1/admin/billing/vendor/import": {
+    methods: ["POST"],
+    operationIds: [
+      "import_vendor_bill_api_v1_admin_billing_vendor_import_post",
+    ],
+  },
+  "/api/v1/admin/billing/vendor/preview": {
+    methods: ["POST"],
+    operationIds: ["vendor_preview_api_v1_admin_billing_vendor_preview_post"],
+  },
+  "/api/v1/admin/billing/vendor/{check_id}/resolve": {
+    methods: ["POST"],
+    operationIds: [
+      "resolve_vendor_check_api_v1_admin_billing_vendor__check_id__resolve_post",
+    ],
   },
   "/api/v1/admin/channel-deliveries": {
     methods: ["GET", "POST"],
@@ -1332,6 +1383,22 @@ export const GATEWAY_OPENAPI_PATHS = {
     methods: ["GET"],
     operationIds: ["employee_search_api_v1_admin_directory_employees_get"],
   },
+  "/api/v1/admin/directory/role-batches/apply": {
+    methods: ["POST"],
+    operationIds: [
+      "apply_roles_api_v1_admin_directory_role_batches_apply_post",
+    ],
+  },
+  "/api/v1/admin/directory/role-batches/preview": {
+    methods: ["POST"],
+    operationIds: [
+      "preview_roles_api_v1_admin_directory_role_batches_preview_post",
+    ],
+  },
+  "/api/v1/admin/directory/role-batches/undo": {
+    methods: ["POST"],
+    operationIds: ["undo_roles_api_v1_admin_directory_role_batches_undo_post"],
+  },
   "/api/v1/admin/directory/role-resources": {
     methods: ["GET"],
     operationIds: [
@@ -1352,6 +1419,10 @@ export const GATEWAY_OPENAPI_PATHS = {
       "read_role_api_v1_admin_directory_roles__key__get",
       "update_role_api_v1_admin_directory_roles__key__put",
     ],
+  },
+  "/api/v1/admin/directory/search": {
+    methods: ["POST"],
+    operationIds: ["account_search_api_v1_admin_directory_search_post"],
   },
   "/api/v1/admin/dispatch": {
     methods: ["GET"],
@@ -1748,6 +1819,14 @@ export const GATEWAY_OPENAPI_PATHS = {
   "/api/v1/skill-studio/follow-up": {
     methods: ["POST"],
     operationIds: ["follow_up_api_v1_skill_studio_follow_up_post"],
+  },
+  "/api/v1/skill-studio/handoff": {
+    methods: ["POST"],
+    operationIds: ["preview_handoff_api_v1_skill_studio_handoff_post"],
+  },
+  "/api/v1/skill-studio/handoff/execute": {
+    methods: ["POST"],
+    operationIds: ["execute_handoff_api_v1_skill_studio_handoff_execute_post"],
   },
   "/api/v1/skill-studio/route-options": {
     methods: ["POST"],

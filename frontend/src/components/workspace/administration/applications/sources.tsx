@@ -25,6 +25,7 @@ import {
 } from "@/core/organization/applications";
 import { directoryApi } from "@/core/organization/directory";
 
+import { CatalogReview } from "./catalog-review";
 import { DatabaseAccess } from "./database-access";
 import { DatabaseRow, type DictionaryTab } from "./database-row";
 import { HealthScorecard } from "./health-scorecard";
@@ -161,7 +162,7 @@ export function Sources({
   const [error, setError] = useState<{ id: string; message: string }>();
   async function action(
     source: Source,
-    kind: "verify" | "learn" | "knowledge" | "remove",
+    kind: "verify" | "learn" | "knowledge" | "remove" | "retry",
   ) {
     if (
       kind === "remove" &&
@@ -176,7 +177,11 @@ export function Sources({
     setError(undefined);
     const path = sourcePath(app.id, source.id);
     try {
-      if (kind === "learn" || kind === "knowledge") {
+      if (kind === "retry") {
+        await directoryApi(`${path}/learn?revision=${source.revision}`, "POST");
+        await refresh();
+        toast.success("核验完成，请检查发布状态");
+      } else if (kind === "learn" || kind === "knowledge") {
         const initial =
           kind === "learn"
             ? await directoryApi<Knowledge>(`${path}/learn`, "POST")
@@ -202,6 +207,7 @@ export function Sources({
         toast.success("来源已移除");
       }
     } catch (e) {
+      if (kind === "retry") await refresh().catch(() => undefined);
       setError({
         id: source.id,
         message: e instanceof Error ? e.message : "操作失败",
@@ -490,6 +496,11 @@ export function Sources({
                                   : "待学习"}{" "}
                       · {src.keywords?.join("、") || "无附加关键词"}
                     </p>
+                    <CatalogReview
+                      source={src}
+                      disabled={!!busy || !src.enabled}
+                      retry={() => void action(src, "retry")}
+                    />
                   </div>
                   <div className="flex flex-wrap items-center gap-1">
                     {kind === "api" && src.has_draft ? (

@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ownerLabels, reasonLabels } from "@/core/analysis-feedback";
 
 import { failures, tierName } from "./governance";
 import { label, percent, statusNames, versionName, type State } from "./types";
@@ -16,6 +17,10 @@ const signalNames: Record<string, string> = {
   review_negative: "负向待核",
   conflict: "反馈冲突",
   changed: "条件变化",
+  download: "下载",
+  cancel: "取消",
+  reask: "重问",
+  drilldown: "下钻",
 };
 
 export function DispatchReadinessBanner({
@@ -32,7 +37,7 @@ export function DispatchReadinessBanner({
     ["定时增量训练", Boolean(state.settings.scheduled)],
     ["门控模型训练", Boolean(state.settings.train_gated)],
     ["自动离线评估", Boolean(state.settings.auto_evaluate)],
-    ["自动影子放量", Boolean(state.settings.auto_release)],
+    ["自动启动旁路", Boolean(state.settings.auto_release)],
     ["异常自动回滚", Boolean(state.settings.auto_rollback)],
   ];
   const readyCount = checks.filter(([, ok]) => ok).length;
@@ -40,10 +45,10 @@ export function DispatchReadinessBanner({
     <details className="rounded-xl border px-4 py-2.5 text-xs">
       <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2">
         <span>
-          自动调度与全自动放量就绪度：<strong>{readyCount} / 8</strong> 项已开启
+          自动调度与旁路检查 · <strong>{readyCount} / 8</strong> 项已开启
         </span>
         <span className="text-muted-foreground">
-          {readyCount === 8 ? "全自动闭环已就绪" : "展开查看未开启项"}
+          {readyCount === 8 ? "上线仍需人工确认" : "展开查看未开启项"}
         </span>
       </summary>
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
@@ -117,7 +122,8 @@ export function DispatchEventsPanel({
           近 30 天最多统计最近 5000 条授权事件。本人选择{" "}
           {state.behavior.events.selection ?? 0} 次，建议复核的负向反馈{" "}
           {state.behavior.signals?.review_negative ?? 0} 条，冲突{" "}
-          {state.behavior.signals?.conflict ?? 0} 条。请用“纠正”提交脱敏样本。
+          {state.behavior.signals?.conflict ?? 0}{" "}
+          条。请在应用质量管理中复核业务纠错。
         </p>
       )}
       {!state.events.length && <p>尚无调度记录</p>}
@@ -151,6 +157,8 @@ export function DispatchEventsPanel({
               e.state === "clarify" ||
               e.state === "ambiguous" ||
               e.signal === "wrong" ||
+              e.signal === "conflict" ||
+              e.signal === "suggest" ||
               e.signal === "review_negative"
             );
           return true;
@@ -177,10 +185,44 @@ export function DispatchEventsPanel({
               {e.failure_type &&
                 " · " + (failures[e.failure_type] ?? e.failure_type)}
             </span>
+            {e.feedback && (
+              <div className="basis-full text-xs">
+                聊天评价 {signalNames[e.feedback.chat] ?? "未评价"} · 业务结果{" "}
+                {e.feedback.business
+                  .map((rating) =>
+                    rating === "good"
+                      ? "数据正确"
+                      : rating === "wrong"
+                        ? "需要纠正"
+                        : "建议别名",
+                  )
+                  .join("、") || "未评价"}{" "}
+                · 行为{" "}
+                {e.feedback.actions.map((key) => signalNames[key]).join("、") ||
+                  "无"}
+                <p className="mt-1 font-medium">
+                  {e.feedback.reasons
+                    .map((key) => reasonLabels[key])
+                    .join("、")}{" "}
+                  {e.feedback.owners.map((key) => ownerLabels[key]).join("、")}{" "}
+                  {e.feedback.confirmed
+                    ? "已确认错派"
+                    : e.feedback.reviewed
+                      ? "已复核，保留原路由"
+                      : e.signal === "conflict" && "冲突待复核"}
+                </p>
+              </div>
+            )}
             <Button
               size="sm"
               variant="outline"
-              disabled={busy || e.corrected}
+              disabled={
+                busy ||
+                e.corrected === true ||
+                (!e.feedback?.confirmed &&
+                  (e.signal === "conflict" ||
+                    Boolean(e.feedback?.owners.length)))
+              }
               onClick={() => correct(e.agent_id, e.skill, "", e.id)}
             >
               {e.corrected ? "已送审" : "纠正"}

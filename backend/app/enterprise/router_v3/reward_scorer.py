@@ -5,21 +5,42 @@ import logging
 import sqlalchemy as sa
 
 from sinopharm.persistence.intelligence import observations
-from sinopharm.persistence.intelligence_router import anchors, dpo_pairs, traces
+from sinopharm.persistence.intelligence_router import anchors, behaviors, dpo_pairs, traces
+
+from .validation import behavioral_signal
+
+REVIEW_OWNER = {"system": "dispatch", "skill": "dispatch", "conditions": "metrics", "metric": "metrics", "stale": "metrics", "expression": "reports"}
+
+
+def decode_rating(value):
+    """沿用业务评价列的短枚举，旧值没有细分原因，不能推断错派。"""
+    rating, _, reason = (value or "").partition(":")
+    return rating, reason if rating == "wrong" and reason in REVIEW_OWNER else ""
+
 
 # 空结果、读取故障和数据字典变更需要分别定位，不能作为改选智能体的训练证据。
 _SOURCE_FAILURES = {"timeout": "TIMEOUT", "read_error": "READ_ERROR", "drift": "DRIFT", "empty": "EMPTY", "no_data": "EMPTY"}
 
 
-def score(trace, rows, vote=""):
+def score(trace, rows, vote="", events=()):
     outcomes = [r["outcome"] for r in rows]
-    negative = bool({vote, *(r["rating"] for r in rows)} & {"wrong", "suggest"})
-    good = vote == "good" or any(r["rating"] == "good" for r in rows)
+    ratings = [decode_rating(r["rating"]) for r in rows]
+    business = [rating for rating, _ in ratings if rating]
+    reasons = sorted({reason for _, reason in ratings if reason})
+    owners = {REVIEW_OWNER[reason] for reason in reasons}
+    if "suggest" in business or ("wrong", "") in ratings:
+        owners.add("metrics")
+    if vote == "wrong":
+        owners.add("reports")
+    confirmed = {reason for (_, reason), row in zip(ratings, rows, strict=True) if reason in {"system", "skill"} and row.get("review") == "accepted"}
+    conflict = behavioral_signal(events, vote, business) == "conflict"
+    negative = bool({vote, *business} & {"wrong", "suggest"})
+    good = "good" in business
     valid = trace["state"] in {"agent", "skill", "multi_app_dag"} or trace["state"] == "multi_task" and trace["context"].get("composed", False)
     denied = "denied" in outcomes
     execution = outcomes.count("ok") / len(rows) if rows else 0
     # 沉默或下载不证明答对。执行再顺利也不能凭静默通过锚点门槛。
-    feedback = 0 if negative else 1 if good else 0.50
+    feedback = 0 if confirmed else 1 if good and not negative and not conflict else 0.50
     retries = trace["l0_retries"]
     efficiency = 1 / (1 + retries)
     failure = ""
@@ -33,21 +54,23 @@ def score(trace, rows, vote=""):
     elif not rows and trace["state"] in {"cancelled", "clarify", "general"}:
         # 这几类本来就无需取数。保留显式反馈，但不计为漏选业务应用。
         failure = ""
-    elif trace["context"].get("inherited") and negative:
-        failure = "FALSE_INHERIT"
+    elif confirmed:
+        failure = "MISS_APP" if "system" in confirmed else "WRONG_SKILL"
+    elif negative or conflict:
+        # 口径、时效、表达和未复核的纠错均不支持惩罚路由。
+        failure = ""
     elif not valid:
         failure = "BAD_DAG" if trace["state"] == "multi_task" else "MISS_APP"
-    elif negative or "miss" in outcomes:
-        failure = "WRONG_SKILL"
-    elif "condition" in outcomes:
-        failure = "BAD_DAG"
+    elif "miss" in outcomes or "condition" in outcomes:
+        failure = "QUERY_REVIEW"
     elif retries:
         failure = "OVER_CALL"
     # 未发生取数不能推断业务成功。明确负反馈与权限拒绝均不能形成正样本。
-    value = 0.2 * max(0, int(valid) - 0.25 * retries) + 0.35 * execution + 0.30 * feedback + 0.15 * efficiency - int(denied) - 0.25 * negative
-    if not rows or not valid or negative or source_failure or failure == "INVALID_PLAN":
+    value = 0.2 * max(0, int(valid) - 0.25 * retries) + 0.35 * execution + 0.30 * feedback + 0.15 * efficiency - int(denied) - 0.25 * bool(confirmed)
+    if not rows or not valid or confirmed or source_failure or failure == "INVALID_PLAN":
         value = min(value, 0.25)
-    detail = dict(execution=execution, feedback=feedback, efficiency=efficiency, vote=vote, observations=len(rows))
+    reviewed = bool(reasons) and all(r.get("review") in {"accepted", "dismissed"} for r in rows if r["rating"].startswith("wrong"))
+    detail = dict(execution=execution, feedback=feedback, efficiency=efficiency, vote=vote, observations=len(rows), business=business, reasons=reasons, owners=sorted(owners), conflict=conflict, confirmed=bool(confirmed), reviewed=reviewed)
     return dict(reward_score=round(max(-1, min(value, 1)), 4), failure_type=failure, reward_detail=detail)
 
 
@@ -60,8 +83,13 @@ async def refresh(db, run_id, uid, vote=None):
         return
     if vote is None:
         vote = (trace["reward_detail"] or {}).get("vote", "")
-    rows = (await db.execute(sa.select(observations.c.outcome, observations.c.rating, observations.c.app_id, observations.c.source_id).where(observations.c.run_id == run_id, observations.c.user_id == uid))).mappings().all()
-    values = score(trace, rows, vote)
+    rows = (
+        (await db.execute(sa.select(observations.c.outcome, observations.c.rating, observations.c.review, observations.c.app_id, observations.c.source_id).where(observations.c.run_id == run_id, observations.c.user_id == uid)))
+        .mappings()
+        .all()
+    )
+    history = await db.execute(sa.select(behaviors.c.kind, behaviors.c.elapsed, behaviors.c.same_scope).where(behaviors.c.run_id == run_id, behaviors.c.kind.in_(["download", "cancel", "drilldown", "reask", "changed"])))
+    values = score(trace, rows, vote, history.tuples().all())
     await db.execute(traces.update().where(where).values(**values))
     if values["reward_score"] < 0.90 or values["failure_type"]:
         await db.execute(anchors.update().where(anchors.c.source_run_id == run_id).values(active=False))

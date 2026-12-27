@@ -5,7 +5,9 @@ from uuid import uuid4
 
 import sqlalchemy as sa
 
+from sinopharm.persistence.access_reviews import TABLES as ACCESS_TABLES
 from sinopharm.persistence.base import Base
+from sinopharm.persistence.vendor_billing import TABLES as VENDOR_TABLES
 
 
 def now():
@@ -131,7 +133,7 @@ adjustments = sa.Table(
     created(),
 )
 
-TABLES = (billing_pages, adjustments, audit_events, versions, policies, results, fields, prices, statements, calls, billing_reviews)
+TABLES = (billing_pages, adjustments, audit_events, versions, policies, results, fields, prices, statements, calls, billing_reviews, *ACCESS_TABLES, *VENDOR_TABLES)
 
 
 async def store_calls(rows):

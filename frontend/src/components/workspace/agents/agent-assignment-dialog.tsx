@@ -25,6 +25,7 @@ import {
 import { GatewayApiError } from "@/core/api/errors";
 import { useAuth } from "@/core/auth/AuthProvider";
 import { useI18n } from "@/core/i18n/hooks";
+import { audienceDelta } from "@/core/organization/audience";
 
 export function AgentAssignmentDialog({
   agent,
@@ -44,6 +45,11 @@ export function AgentAssignmentDialog({
     refetchOnMount: "always",
   });
   const [draft, setDraft] = useState<Audience | null>(null);
+  const [original, setOriginal] = useState<Audience>();
+  function edit(next: Audience) {
+    if (!draft) setOriginal(assignment.data);
+    setDraft(next);
+  }
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const current = draft ?? assignment.data;
@@ -52,7 +58,12 @@ export function AgentAssignmentDialog({
     setPending(true);
     setError("");
     try {
-      const saved = await saveAgentAssignments(agent.name, draft);
+      const saved = await saveAgentAssignments(agent.name, {
+        delta: audienceDelta(original, draft),
+        ...(draft.all_members !== original?.all_members
+          ? { all_members: draft.all_members }
+          : {}),
+      });
       client.setQueryData(queryKey, saved);
       for (const key of ["agents", "system-applications"])
         void client.invalidateQueries({ queryKey: [key] });
@@ -106,9 +117,7 @@ export function AgentAssignmentDialog({
                         type="radio"
                         name="mode"
                         checked={current.all_members === all}
-                        onChange={() =>
-                          setDraft({ ...current, all_members: all })
-                        }
+                        onChange={() => edit({ ...current, all_members: all })}
                       />
                       {all ? "应用全员" : "指定账号／部门"}
                     </label>
@@ -122,7 +131,7 @@ export function AgentAssignmentDialog({
             {!current.all_members && (
               <AudienceEditor
                 value={current}
-                onChange={setDraft}
+                onChange={edit}
                 exclude={user?.id}
                 searchLabel={text.search}
               />

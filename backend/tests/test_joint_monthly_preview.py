@@ -187,6 +187,13 @@ async def test_published_department_alignment_uses_canonical_ids_and_current_gra
         )
         item = await federation.save(aid, body)
         await federation.publish(aid, item["id"], item["revision"])
+        from app.gateway.applications import joint_department
+        from sinopharm.persistence.intelligence import joint_rules
+
+        async with sf() as db:
+            published = await db.scalar(sa.select(joint_rules.c.published).where(joint_rules.c.id == item["id"]))
+            _, _, roster_stamp = await joint_department.directory(db, company_id)
+        assert published["department_approval"] == {"roster": roster_stamp, "sources": published["snapshots"]}
         options = await joint_preview.describe(uid, aid, item["id"])
         assert [dep["id"] for dep in options["companies"][0]["departments"]] == [own]
         assert not options["companies"][0]["company_allowed"]

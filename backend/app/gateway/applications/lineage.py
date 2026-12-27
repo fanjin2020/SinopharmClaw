@@ -133,12 +133,13 @@ def suspend(pub, impact):
     return checked
 
 
-def signature_for(pub, metric, person="", groups=()):
+def signature_for(pub, metric, person="", groups=(), *, include_scope=False, graph=None):
     """稳定签名覆盖本资产用到的公式、字段、分组和过滤路径，不带其他指标。"""
     from .catalog import scope_path
     from .planner import dimension
 
-    graph = Graph(pub["metrics"])
+    if graph is None:
+        graph = Graph(pub["metrics"])
     required = {metric}
     todo = [metric]
     while todo:
@@ -156,6 +157,12 @@ def signature_for(pub, metric, person="", groups=()):
         group_tables = [m.table, *(e["right"] for e in path)]
         table = pub["tables"][anchor]
         rules.append([anchor, path, table.get("company_key"), table.get("mode"), table.get("dept_map"), table.get("dept_key")])
+        if include_scope:
+            # 组织键和连接键即使不开放展示，也参与过滤。老资产的签名格式保持不变。
+            scope = {(anchor, table[key]) for key in ("company_key", "dept_key") if table.get(key)}
+            for edge in path:
+                scope.update(((edge["left"], edge["column"]), (edge["right"], edge["target"])))
+            rules.append([[t, k, field_contract(pub["tables"][t]["fields"][k])] for t, k in sorted(scope)])
         used = {(m.table, k) for k in [m.field, m.time_key, person, *(q.field for q in m.filters)] if k}
         for group in groups:
             dim = dimension(pub, group_tables, group)

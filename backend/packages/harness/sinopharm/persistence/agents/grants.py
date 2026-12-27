@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from sinopharm.config.agents_config import ASSIGNED_AGENT_PREFIX, AgentConfig
 from sinopharm.persistence.agents.access_model import agent_account_grants
+from sinopharm.persistence.agents.audience import AudienceDelta
 from sinopharm.persistence.agents.base import parse_agent_config
 from sinopharm.persistence.agents.model import AgentRow
 from sinopharm.persistence.applications import agent_departments, app_agents, applications, member_apps
@@ -48,6 +49,14 @@ class AgentGrantStore:
         rows = select(AgentRow.name, app_agents.c.app_id, app_agents.c.app_id.in_(member_apps(user_id))).join(app_agents, app_agents.c.agent_id == AgentRow.id).where(AgentRow.user_id == user_id)
         with self._sessions() as session:
             return {name: app if allowed else None for name, app, allowed in session.execute(rows)}
+
+    def application_names(self, user_id: str, app_ids: Collection[str]) -> dict[str, str]:
+        """仅补充已授权智能体所属的应用名称，不公开其他应用或创建人信息。"""
+        if not app_ids:
+            return {}
+        rows = select(applications.c.id, applications.c.name).where(applications.c.id.in_(app_ids), applications.c.id.in_(member_apps(user_id)))
+        with self._sessions() as session:
+            return dict(session.execute(rows).tuples().all())
 
     @staticmethod
     def for_app(config: AgentConfig, app_id: str | None):
@@ -103,7 +112,7 @@ class AgentGrantStore:
             recipients = select(agent_account_grants.c.user_id).where(agent_account_grants.c.agent_id == agent_id).order_by(agent_account_grants.c.user_id)
             return list(session.scalars(recipients))
 
-    def replace_recipients(self, owner_id: str, name: str, user_ids: Collection[str], companies: Collection[str] | None = None, all_members: bool | None = None) -> list[str]:
+    def replace_recipients(self, owner_id: str, name: str, user_ids: Collection[str], companies: Collection[str] | None = None, all_members: bool | None = None, *, delta: AudienceDelta | None = None) -> list[str]:
         recipients = sorted(set(user_ids) - {owner_id})
         with self._sessions.begin() as session:
             # 先锁定写事务或智能体行，让同一智能体的授权变更依次提交。
@@ -115,8 +124,18 @@ class AgentGrantStore:
                 if change.rowcount != 1:
                     raise InvalidGrantAccounts("请先在系统应用管理中关联智能体")
             session.execute(applications.update().where(applications.c.id == select(app_agents.c.app_id).where(app_agents.c.agent_id == agent_id).scalar_subquery()).values(revision=applications.c.revision + 1))
-            self.write_lists(session, agent_id, recipients, companies)
+            if delta is not None:
+                recipients, _ = self.apply_delta(session, agent_id, owner_id, delta)
+            else:
+                self.write_lists(session, agent_id, recipients, companies)
         return recipients
+
+    @staticmethod
+    def apply_delta(session: Session, agent_id, owner, delta):
+        try:
+            return delta.apply(session, agent_id, agent_account_grants, agent_departments, owner=owner)
+        except ValueError as exc:
+            raise InvalidGrantAccounts(str(exc)) from None
 
     @staticmethod
     def write_lists(session: Session, agent_id: str, recipients, companies):

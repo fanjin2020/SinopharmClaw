@@ -255,7 +255,14 @@ def _make_admin_user() -> User:
 def _make_test_app(config) -> FastAPI:
     if not hasattr(config, "authorization"):
         config.authorization = AuthorizationConfig(enabled=False)
-    app = make_authed_test_app(user_factory=_make_admin_user)
+    app = make_authed_test_app(user_factory=lambda: _make_admin_user().model_copy(update={"id": "default"}))
+
+    # 本组夹具将个人目录固定为 default，会话账号必须与该目录对应。
+    @app.middleware("http")
+    async def admin_session(request, call_next):
+        request.state.auth_source = "session"
+        return await call_next(request)
+
     app.state.config = config
     app.dependency_overrides[get_config] = lambda: config
     app.include_router(skills_router.router)

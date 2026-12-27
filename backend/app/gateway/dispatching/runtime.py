@@ -11,7 +11,7 @@ from time import perf_counter
 import sqlalchemy as sa
 from fastapi import HTTPException
 
-from app.enterprise.router_v3 import anchor_memory, routing
+from app.enterprise.router_v3 import anchor_memory, rollout, routing
 from app.gateway.applications import federation, metrics
 from app.gateway.applications.catalog import fresh_enough
 from app.gateway.applications.runtime import SALARY, _policy, _visible
@@ -310,10 +310,10 @@ async def plan(request, text, *, thread="", lock="", preview=False, previous_que
         async def compare():
             # 只保存候选的结构和差异。旁路不执行技能，不写查询台账，不改变正式选择。
             async with database.require_session_factory()() as db:
-                trial = await db.scalar(sa.select(models.c.weights).where(models.c.id == shadow_id, models.c.status == "shadow"))
-            if trial:
-                alternative = await routing.select(text, agents, cfg, trial, previous=previous, locked=locked, anchor=anchor)
-                summary = dict(plan=alternative.plan_json, invalid=alternative.invalid_plan, changed=alternative.plan_json != choice.plan_json)
+                row = (await db.execute(sa.select(models.c.weights, models.c.engine_type).where(models.c.id == shadow_id, models.c.status == "shadow", models.c.parent_id == version))).first()
+            if row and row.weights:
+                alternative = await routing.select(text, agents, cfg, row.weights, previous=previous, locked=locked, anchor=anchor)
+                summary = dict(plan=alternative.plan_json, invalid=alternative.invalid_plan, changed=alternative.plan_json != choice.plan_json, **rollout.participation(alternative, shadow_id, row.engine_type))
                 # 只对在役旁路的单任务比较八特征排序，失败不得污染原候选的门禁结果。
                 if choice.state == "skill" and choice.skill and not choice.tasks and operation.kind == "normal":
                     from app.enterprise.router_v3.experimental import shadow_summary
@@ -428,7 +428,7 @@ async def record(choice, run_id):
                     plan_json=choice.plan_json,
                     # 先记录抽中的样本。超时、队列已满或中途重启均不能把缺失的对比当成通过。
                     shadow_version=choice.shadow_version,
-                    shadow_plan_json={"status": "pending"} if choice.shadow_version else None,
+                    shadow_plan_json=_incomplete(choice, "pending") if choice.shadow_version else None,
                     routing_tier=choice.routing_tier,
                     l0_retries=choice.l0_retries,
                     elapsed_ms=choice.elapsed_ms,
@@ -445,7 +445,7 @@ async def record(choice, run_id):
                 _comparisons.add(task)
                 task.add_done_callback(_comparisons.discard)
             else:
-                await _save_comparison(choice, run_id, {"status": "skipped"})
+                await _save_comparison(choice, run_id, _incomplete(choice, "skipped"))
     except (sa.exc.SQLAlchemyError, database.DatabaseSourceError) as exc:
         logger.warning("未写入本轮调度结果，类型=%s", type(exc).__name__)
     finally:
@@ -456,20 +456,25 @@ async def record(choice, run_id):
 _comparisons = set()
 
 
+def _incomplete(choice, status):
+    # 未完成时只有正式路由给出的应用和题型可供诊断，绝不算作候选实际参与。
+    return dict(rollout.participation(choice, choice.shadow_version, ""), status=status, rule_hit=None, ranked=False)
+
+
 async def _save_comparison(choice, run_id, plan):
     async with database.require_session_factory().begin() as db:
         await db.execute(traces.update().where(traces.c.id == run_id, traces.c.user_id == choice.user, traces.c.version == choice.version, traces.c.shadow_version == choice.shadow_version).values(shadow_plan_json=plan))
 
 
 async def _compare(choice, run_id, compare):
-    plan = {"status": "failed"}
+    plan = _incomplete(choice, "failed")
     try:
         async with asyncio.timeout(5):
             outcome = await compare()
             if outcome and outcome[0] == choice.shadow_version:
                 plan = dict(outcome[1], status="complete")
     except TimeoutError:
-        plan = {"status": "timeout"}
+        plan = _incomplete(choice, "timeout")
     except Exception as exc:
         logger.warning("旁路对比失败，类型=%s", type(exc).__name__)
     try:

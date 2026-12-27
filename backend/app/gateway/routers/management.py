@@ -12,7 +12,7 @@ from sqlalchemy.orm import defer
 
 from app.gateway.auth.repositories.sqlite import SQLiteUserRepository
 from app.gateway.deps import get_user_repository
-from app.gateway.organization import releases
+from app.gateway.organization import access_timeline, releases
 from app.gateway.organization.controls import audit
 from app.gateway.organization.management import managed_companies, managed_users, regional
 from app.gateway.persistent_writes import run_drained_write
@@ -20,6 +20,7 @@ from app.gateway.routers.agents import _delete_agent_with_memory_cancel, _requir
 from app.gateway.routers.business_roles import _guard, _role_guard
 from app.gateway.routers.governance import router as governance_router
 from sinopharm.config.agents_config import AgentDisplayName
+from sinopharm.persistence.agents.audience import AudiencePatch
 from sinopharm.persistence.agents.grants import AgentGrantStore, InvalidGrantAccounts
 from sinopharm.persistence.agents.model import AgentRow
 from sinopharm.persistence.applications import app_agents, applications
@@ -82,6 +83,12 @@ class NewAgent(AgentBody):
     app_id: str = Field(min_length=1, max_length=36)
 
 
+class GrantPatch(AudiencePatch):
+    app_id: str
+    revision: int
+    all_members: bool = False
+
+
 class GrantBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     app_id: str
@@ -123,7 +130,7 @@ async def _bump(db, aid, revision=None):
 
 
 @router.put("/agents/{agent_id}/grants", dependencies=[Depends(_role_guard)])
-async def grant_agent(agent_id: UUID, body: GrantBody, repo: SQLiteUserRepository = Depends(get_user_repository)):
+async def grant_agent(agent_id: UUID, body: GrantBody | GrantPatch, repo: SQLiteUserRepository = Depends(get_user_repository)):
     _require_agents_api_enabled()
     async with repo.session_factory.begin() as db:
         await _bump(db, body.app_id, body.revision)
@@ -139,9 +146,15 @@ async def grant_agent(agent_id: UUID, body: GrantBody, repo: SQLiteUserRepositor
         else:
             await db.execute(app_agents.insert().values(agent_id=agent.id, app_id=body.app_id, all_members=body.all_members))
         try:
-            users = sorted({str(v) for v in body.user_ids} - {agent.user_id})
-            await db.run_sync(AgentGrantStore.write_lists, agent.id, users, {str(v) for v in body.company_ids})
-            await audit(db, "分配智能体", agent.id, app_id=body.app_id, all_members=body.all_members, account_ids=users, department_ids=sorted(str(c) for c in body.company_ids))
+            previous = await access_timeline.recipients(db, agent.id)
+            if isinstance(body, GrantPatch):
+                users, departments = await db.run_sync(AgentGrantStore.apply_delta, agent.id, agent.user_id, body.delta)
+            else:
+                users = sorted({str(v) for v in body.user_ids} - {agent.user_id})
+                departments = sorted({str(v) for v in body.company_ids})
+                await db.run_sync(AgentGrantStore.write_lists, agent.id, users, departments)
+            await audit(db, "分配智能体", agent.id, app_id=body.app_id, all_members=body.all_members, account_ids=users, department_ids=departments)
+            await access_timeline.agent_changes(db, body.app_id, agent.id, previous, users)
         except InvalidGrantAccounts as exc:
             raise HTTPException(422, str(exc)) from None
     return {"success": True}

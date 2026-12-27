@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import json
 import logging
 import tempfile
@@ -161,10 +162,13 @@ class CustomSkillUpdateRequest(BaseModel):
 
 class CustomSkillHistoryResponse(BaseModel):
     history: list[dict]
+    current_content: str | None
+    revision: str
 
 
 class SkillRollbackRequest(BaseModel):
     history_index: int = Field(default=-1, description="History entry index to restore from, defaulting to the latest change.")
+    expected_revision: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
 
 # 编辑、删除和回滚都需要先读取旧版本、更新文件，再写入历史。这三步必须串行执行。
@@ -447,29 +451,34 @@ async def _filter_visible_skills(
     errors follow ``authorization.fail_closed``: fail-closed returns an
     empty list (nothing visible), fail-open returns the unfiltered input.
     """
+    visible = await _visible_skill_names(request, config, [skill.name for skill in skills])
+    return [skill for skill in skills if skill.name in visible]
+
+
+async def _visible_skill_names(request: Request, config: AppConfig, names: list[str]) -> set[str]:
+    # 已删除的技能不在目录中，也必须按原技能名校验权限才能恢复。
     fail_closed = config.authorization.fail_closed
 
     user = await get_optional_user_from_request(request)
     if user is None:
-        return skills
+        return set(names)
 
     try:
-        provider, principal = resolve_skill_authorization(user, is_internal=_is_internal_caller(request, user))
+        provider, principal = await asyncio.to_thread(resolve_skill_authorization, user, is_internal=_is_internal_caller(request, user))
     except _AuthorizationUnavailable as exc:
-        return [] if exc.fail_closed else skills
+        return set() if exc.fail_closed else set(names)
 
     if provider is None or principal is None:
-        return skills
+        return set(names)
 
     try:
-        allowed_names = provider.filter_resources(principal, "skill", [skill.name for skill in skills])
+        allowed_names = provider.filter_resources(principal, "skill", names)
         if not isinstance(allowed_names, list) or any(not isinstance(name, str) for name in allowed_names):
             raise TypeError("AuthorizationProvider.filter_resources must return list[str]")
-        allowed_set = set(allowed_names)
-        return [skill for skill in skills if skill.name in allowed_set]
+        return set(allowed_names).intersection(names)
     except Exception:
         logger.warning("Authorization provider failed while filtering skills", exc_info=True)
-        return [] if fail_closed else skills
+        return set() if fail_closed else set(names)
 
 
 @router.get(
@@ -831,28 +840,63 @@ async def delete_custom_skill(skill_name: str, request: Request, config: AppConf
         raise HTTPException(status_code=500, detail=f"Failed to delete custom skill: {str(e)}")
 
 
-@router.get("/skills/custom/{skill_name}/history", response_model=CustomSkillHistoryResponse, summary="Get Custom Skill History")
-async def get_custom_skill_history(skill_name: str, request: Request, config: AppConfig = Depends(get_config)) -> CustomSkillHistoryResponse:
+async def _private_history_response(response: Response) -> None:
+    response.headers["Cache-Control"] = "private, no-store"
+
+
+async def _history_storage(skill_name: str, request: Request, config: AppConfig) -> SkillStorage:
     await require_admin_user(request, detail=_ADMIN_REQUIRED_DETAIL)
     try:
-        skill_name = skill_name.replace("\r\n", "").replace("\n", "")
-        # 名称格式错误返回 400，格式正确但不存在的技能按未找到处理。
+        SkillStorage.validate_skill_name(skill_name)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    storage = await _session_storage(request, config)
+    if not await _visible_skill_names(request, config, [skill_name]):
+        raise HTTPException(404, "技能不可用")
+    return storage
+
+
+def _history_snapshot(storage: SkillStorage, name: str) -> CustomSkillHistoryResponse:
+    """调用方持有个人修改锁，使历史、正文和封存状态来自同一次读取。"""
+    from sinopharm.skills.mutations.guard import read_optional_text
+    from sinopharm.skills.storage.vault import read_document, vault_file
+
+    path = storage.get_skill_history_file(name)
+    if vault_file(storage, name).exists() or path.parent.is_symlink() or path.is_symlink() or (path.exists() and (not path.is_file() or path.stat().st_nlink != 1)):
+        raise HTTPException(404, "技能不可用")
+    current = None
+    if storage.custom_skill_exists(name):
         try:
-            SkillStorage.validate_skill_name(skill_name)
-        except ValueError as e:
-            raise HTTPException(status_code=400, detail=str(e))
+            # 复用正文入口的目录与文件检查，再保留原始换行和 BOM，供审计与恢复使用。
+            read_document(storage, name, "custom")
+            current = read_optional_text(storage, storage.get_custom_skill_file(name))
+            if current is None:
+                raise HTTPException(404, "技能文档不可用")
+        except (ValueError, OSError) as exc:
+            raise HTTPException(404, "技能文档不可用") from exc
+    history = storage.read_history(name)
+    # 兼容管理员恢复此前删除的个人技能。目录缺失本身不构成恢复依据。
+    if current is None and (not history or history[-1].get("action") != "human_delete"):
+        raise HTTPException(404, f"Custom skill '{name}' not found")
+    # 保留原始下标。附件与被拦截的变更不提供正文，也不作为恢复目标。
+    for entry in history:
+        if entry.get("file_path", SKILL_MD_FILE) != SKILL_MD_FILE or (entry.get("scanner") or {}).get("decision") == "block":
+            entry.pop("prev_content", None)
+            entry.pop("new_content", None)
+    raw = json.dumps([name, current, history], ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return CustomSkillHistoryResponse(history=history, current_content=current, revision=hashlib.sha256(raw).hexdigest())
 
-        def _read_history() -> list[dict] | None:
-            # 在工作线程中定位技能、检查文件是否存在并读取历史记录。
-            storage = _get_user_skill_storage(config)
-            if not storage.custom_skill_exists(skill_name) and not storage.get_skill_history_file(skill_name).exists():
-                return None
-            return storage.read_history(skill_name)
 
-        history = await asyncio.to_thread(_read_history)
-        if history is None:
-            raise HTTPException(status_code=404, detail=f"Custom skill '{skill_name}' not found")
-        return CustomSkillHistoryResponse(history=history)
+def _read_history_snapshot(storage: SkillStorage, name: str) -> CustomSkillHistoryResponse:
+    with _custom_skill_mutation(storage):
+        return _history_snapshot(storage, name)
+
+
+@router.get("/skills/custom/{skill_name}/history", response_model=CustomSkillHistoryResponse, summary="Get Custom Skill History", dependencies=[Depends(_private_history_response)])
+async def get_custom_skill_history(skill_name: str, request: Request, config: AppConfig = Depends(get_config)) -> CustomSkillHistoryResponse:
+    storage = await _history_storage(skill_name, request, config)
+    try:
+        return await asyncio.to_thread(_read_history_snapshot, storage, skill_name)
     except HTTPException:
         raise
     except Exception as e:
@@ -860,72 +904,57 @@ async def get_custom_skill_history(skill_name: str, request: Request, config: Ap
         raise HTTPException(status_code=500, detail=f"Failed to read history: {str(e)}")
 
 
-@router.post("/skills/custom/{skill_name}/rollback", response_model=CustomSkillContentResponse, summary="Rollback Custom Skill")
+@router.post("/skills/custom/{skill_name}/rollback", response_model=CustomSkillContentResponse, summary="Rollback Custom Skill", dependencies=[Depends(_private_history_response)])
 async def rollback_custom_skill(skill_name: str, body: SkillRollbackRequest, request: Request, config: AppConfig = Depends(get_config)) -> CustomSkillContentResponse:
-    await require_admin_user(request, detail=_ADMIN_REQUIRED_DETAIL)
+    storage = await _history_storage(skill_name, request, config)
     try:
-
-        def _read_rollback_history() -> tuple[SkillStorage, list[dict] | None]:
-            # 文件系统访问在工作线程内完成。没有找到目标时返回 None，由接口转换为 404。
-            storage = _get_user_skill_storage(config)
-            if not storage.custom_skill_exists(skill_name) and not storage.get_skill_history_file(skill_name).exists():
-                return storage, None
-            return storage, storage.read_history(skill_name)
-
-        storage, history = await asyncio.to_thread(_read_rollback_history)
-        if history is None:
-            raise HTTPException(status_code=404, detail=f"Custom skill '{skill_name}' not found")
+        snapshot = await asyncio.to_thread(_read_history_snapshot, storage, skill_name)
+        if body.expected_revision is not None and body.expected_revision != snapshot.revision:
+            raise HTTPException(409, "技能已变更，请重新预览")
+        history = snapshot.history
         if not history:
             raise HTTPException(status_code=400, detail=f"Custom skill '{skill_name}' has no history")
         record = history[body.history_index]
         target_content = record.get("prev_content")
-        if target_content is None:
+        if not isinstance(target_content, str):
             raise HTTPException(status_code=400, detail="Selected history entry has no previous content to roll back to")
         await asyncio.to_thread(storage.validate_skill_markdown_content, skill_name, target_content)
         static_findings = await _scan_static_skill_markdown_or_raise(skill_name, target_content, app_config=config)
         scan = await scan_skill_content(target_content, executable=False, location=f"{skill_name}/{SKILL_MD_FILE}", app_config=config, static_findings=static_findings)
-        from sinopharm.skills.mutations.guard import read_optional_text
-
-        def _read_current_content() -> str | None:
-            # 写操作在同一临界区内调用此函数，避免读取到尚未写完的版本。
-            # 访问文件前检查所有者目录是否就绪，并遵守跨进程读写锁。
-            return read_optional_text(storage, storage.get_custom_skill_file(skill_name))
-
-        if scan.decision == "block":
-            # 被阻止的操作没有改动原文件，这条历史只用于说明原因。
-            blocked_entry = {
-                "action": "rollback",
-                "author": "human",
-                "thread_id": None,
-                "file_path": SKILL_MD_FILE,
-                "prev_content": await asyncio.to_thread(_read_current_content),
-                "new_content": target_content,
-                "rollback_from_ts": record.get("ts"),
-                "scanner": {"decision": scan.decision, "reason": scan.reason, "static_findings": static_findings},
-            }
-            await asyncio.to_thread(storage.append_history, skill_name, blocked_entry)
-            raise HTTPException(status_code=400, detail=f"Rollback blocked by security scanner: {scan.reason}")
+        # 扫描可能持续较久。重新核对授权，再在锁内校验正文和封存状态。
+        if not await _visible_skill_names(request, config, [skill_name]):
+            raise HTTPException(404, "技能不可用")
 
         async def _persist_rollback() -> None:
             def _restore_and_record() -> None:
-                # 回滚写入和对应历史必须一起完成，避免恢复内容与版本记录不一致。
-                # 只有在锁内读取即将覆盖的内容，才能准确记录回滚前的版本。
                 with _custom_skill_mutation(storage):
-                    current_content = _read_current_content()
-                    storage.write_custom_skill(skill_name, SKILL_MD_FILE, target_content)
-                    storage.append_history(
-                        skill_name,
-                        {
-                            "action": "rollback",
-                            "author": "human",
-                            "thread_id": None,
-                            "file_path": SKILL_MD_FILE,
-                            "prev_content": current_content,
-                            "new_content": target_content,
-                            "rollback_from_ts": record.get("ts"),
-                            "scanner": {"decision": scan.decision, "reason": scan.reason, "static_findings": static_findings},
-                        },
-                    )
+                    current = _history_snapshot(storage, skill_name)
+                    if current.revision != snapshot.revision:
+                        raise HTTPException(409, "技能已变更，请重新预览")
+                    blocked = scan.decision == "block"
+                    if not blocked:
+                        storage.write_custom_skill(skill_name, SKILL_MD_FILE, target_content)
+                    try:
+                        storage.append_history(
+                            skill_name,
+                            {
+                                "action": "rollback",
+                                "author": "human",
+                                "thread_id": None,
+                                "file_path": SKILL_MD_FILE,
+                                "prev_content": current.current_content,
+                                "new_content": target_content,
+                                "rollback_from_ts": record.get("ts"),
+                                "scanner": {"decision": scan.decision, "reason": scan.reason, "static_findings": static_findings},
+                            },
+                        )
+                    except Exception:
+                        # 审计写入失败时保留原正文，避免无迹可查地覆盖当前版本。
+                        if not blocked and current.current_content is not None:
+                            storage.write_custom_skill(skill_name, SKILL_MD_FILE, current.current_content)
+                        raise
+                    if blocked:
+                        raise HTTPException(status_code=400, detail=f"Rollback blocked by security scanner: {scan.reason}")
 
             await asyncio.to_thread(_restore_and_record)
             user_id = get_effective_user_id()

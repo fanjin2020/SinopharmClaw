@@ -15,12 +15,19 @@ import {
 } from "@/core/organization/applications";
 import { directoryApi } from "@/core/organization/directory";
 
+import { CatalogReview } from "./catalog-review";
 import { DatabaseBrowser } from "./database-browser";
 import { engines } from "./database-catalog";
 import { describeImpact, type Impact } from "./impact";
 
 export type DictionaryTab = "fields" | "relations" | "metrics";
-type Operation = "verify" | "full" | "incremental" | "remove" | DictionaryTab;
+type Operation =
+  | "verify"
+  | "retry"
+  | "full"
+  | "incremental"
+  | "remove"
+  | DictionaryTab;
 
 function time(instant?: string | null) {
   return instant
@@ -101,7 +108,11 @@ export function DatabaseRow({
         )
           return;
       }
-      if (action === "verify") {
+      if (action === "retry") {
+        await directoryApi(`${path}/learn?revision=${source.revision}`, "POST");
+        await refresh();
+        toast.success("核验完成，请检查发布状态");
+      } else if (action === "verify") {
         const result = await directoryApi<{ message: string }>(
           `${path}/verify`,
           "POST",
@@ -131,7 +142,8 @@ export function DatabaseRow({
         manage(await directoryApi<Knowledge>(`${path}/knowledge`), action);
       }
     } catch (e) {
-      if (action === "verify") await refresh().catch(() => undefined);
+      if (action === "verify" || action === "retry")
+        await refresh().catch(() => undefined);
       setError(e instanceof Error ? e.message : "操作失败");
     } finally {
       setBusy(undefined);
@@ -209,6 +221,11 @@ export function DatabaseRow({
           <span>上次学习 {time(source.learned_at)}</span>
         </div>
       </div>
+      <CatalogReview
+        source={source}
+        disabled={!!busy || restricted || !source.enabled}
+        retry={() => void run("retry")}
+      />
       <div className="flex flex-wrap items-center gap-2">
         {next && (
           <Button size="sm" disabled={!!busy} onClick={next.run}>

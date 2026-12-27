@@ -98,9 +98,15 @@ async def bind_employee(session, user_id: str, assignment: EmployeeAssignment, *
     if not creating and changed:
         row = await session.get(UserRow, uid, with_for_update=True)
         row.token_version += 1
+    removed_agents = []
     if moved:
         from sinopharm.persistence.agents.access_model import agent_account_grants
+        from sinopharm.persistence.agents.model import AgentRow
+        from sinopharm.persistence.applications import app_agents
 
+        assigned = select(agent_account_grants.c.agent_id).where(agent_account_grants.c.user_id == uid)
+        query = select(AgentRow.name, AgentRow.config, app_agents.c.app_id).outerjoin(app_agents, app_agents.c.agent_id == AgentRow.id).where(AgentRow.id.in_(assigned))
+        removed_agents = [[(cfg or {}).get("display_name") or name, app] for name, cfg, app in await session.execute(query)]
         await session.execute(delete(agent_account_grants).where(agent_account_grants.c.user_id == uid))
 
     await session.execute(delete(links).where(links.c.user_id == uid))
@@ -149,6 +155,7 @@ async def bind_employee(session, user_id: str, assignment: EmployeeAssignment, *
         本部门授权操作=action,
         截止日=assignment.valid_until.isoformat() if assignment.valid_until else None,
         任职变化=changed,
+        撤销智能体=removed_agents,
         **({"原任职记录": previous_record, "现任职记录": record, "跨部门": moved} if changed else {}),
     )
 

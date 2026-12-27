@@ -131,6 +131,30 @@ test("反馈只带诊断编号和用户主动提供的词条", async () => {
   );
 });
 
+test("业务评价选择口径错误时只提交诊断分类", async () => {
+  rs.mocked(fetchWithAuth).mockResolvedValue(new Response("{}"));
+  render(
+    <AnalysisFeedback context={{ feedback_id: "id2", metric: "敏感名称" }} />,
+  );
+  fireEvent.click(screen.getByText("问答反馈"));
+  fireEvent.change(screen.getByLabelText("纠正原因"), {
+    target: { value: "metric" },
+  });
+  fireEvent.click(screen.getByText("需要纠正"));
+  await waitFor(() =>
+    expect(fetchWithAuth).toHaveBeenCalledWith(
+      "/api/v1/analysis/feedback/id2",
+      expect.objectContaining({
+        body: JSON.stringify({
+          rating: "wrong",
+          suggestion: "",
+          reason: "metric",
+        }),
+      }),
+    ),
+  );
+});
+
 test("质量用例由管理员手动回归", async () => {
   const run = rs.fn().mockResolvedValue(true);
   render(

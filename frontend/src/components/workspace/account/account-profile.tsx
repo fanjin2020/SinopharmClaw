@@ -21,6 +21,8 @@ import { isStaticWebsiteOnly } from "@/core/static-mode";
 
 import { WorkspaceSectionFrame } from "../workspace-section-frame";
 
+import { MyRequests } from "./my-requests";
+
 export function AccountProfile() {
   const { user, logout } = useAuth();
   const { t } = useI18n();
@@ -31,6 +33,7 @@ export function AccountProfile() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [requestsOpen, setRequestsOpen] = useState(false);
   if (!user || isStaticWebsiteOnly()) return null;
   const text = t.account;
 
@@ -105,6 +108,19 @@ export function AccountProfile() {
                   </>
                 )}
               </dl>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent>
+              <details
+                onToggle={(event) => setRequestsOpen(event.currentTarget.open)}
+              >
+                <summary className="cursor-pointer font-medium">
+                  权限申请与进度
+                </summary>
+                {requestsOpen && <MyRequests key={user.id} viewer={user.id} />}
+              </details>
             </CardContent>
           </Card>
 

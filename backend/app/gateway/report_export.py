@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 from threading import Lock
+from urllib.parse import quote
 from xml.sax.saxutils import escape
 
 from markdown_it import MarkdownIt
@@ -19,6 +20,38 @@ MEDIA_TYPES = {
 }
 _PDF_LOCK = Lock()
 _MAX_CHARS = 200_000
+
+
+def answer_disposition(content, metadata, stats, kind):
+    # 只取答复可见的标题及证据行，避免将未被引用的批次或用户原问写入文件名。
+    heading = re.search(r"(?m)^#{1,3}[ \t]+([^\r\n]+)", content)
+    topic = heading[1] if heading else ""
+    span = ""
+    if metadata.get("studio_evidence") is True:
+        topic = metadata.get("report_title", "")
+        span = metadata.get("report_period", "")
+    elif stats:
+        visible = {line.strip() for line in content.splitlines()}
+        cited = [item for batch in stats.get("batches", [stats]) for item, line in zip(batch.get("values", []), batch.get("evidence", {}).get("lines", []), strict=False) if line in visible and isinstance(item, dict)]
+        periods = list(dict.fromkeys(item["period"] for item in cited if item.get("period")))
+        if periods:
+            span = periods[0] if len(periods) == 1 else "、".join(periods)
+        elif stats.get("as_of"):
+            span = stats["as_of"]
+        topic = topic or next((item["metric"] for item in cited if item.get("metric")), "人力统计")
+    return report_disposition(topic, span, kind)
+
+
+def report_disposition(title, period, kind):
+    """下载名只用可见主题和报告期间。保留 ASCII 回退以兼容旧客户端。"""
+
+    def clean(value):
+        return re.sub(r'[\x00-\x1f\x7f<>:"/\\|?*\u202a-\u202e\u2066-\u2069]+', "-", str(value or "")).strip(" .-")
+
+    topic = clean(title)[:48] or "业务报告"
+    span = clean(period)[:28]
+    filename = f"{topic}-{span}.{kind}" if span else f"{topic}.{kind}"
+    return f"attachment; filename=\"report.{kind}\"; filename*=UTF-8''{quote(filename, safe='')}"
 
 
 @dataclass

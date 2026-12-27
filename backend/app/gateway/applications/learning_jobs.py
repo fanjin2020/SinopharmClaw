@@ -34,6 +34,8 @@ class RequestBody(Strict):
     semantic: bool = False
     include_profile_hints: bool = False
     resume_snapshot: bool = False
+    fill_columns: list[Name] = Field(default_factory=list, max_length=24)
+    fill_token: str = Field("", max_length=64)
 
 
 def cluster(table, keys):
@@ -215,7 +217,70 @@ def snapshot_batch(snapshot, keys):
     return {k: snapshot[k] for k in keys if k in snapshot}
 
 
+def batch_view(row):
+    # 补学中断后原批次的有效建议仍然可见，未返回项才能再次提交。
+    result = row["result"] or None
+    token = digest([row["job_id"], row["position"], row["lease"]]) if result else ""
+    return dict(position=row["position"], columns=row["columns"], status=row["status"], result=result, fill_token=token)
+
+
+async def latest(db, source, uid):
+    """仅取本人、当前来源版本下每张表最后操作的任务。摘要不带学习说明、画像正文及模型回答。"""
+    if not source["enabled"] or not source["draft"]:
+        return {}
+    c = jobs.c
+    rank = sa.func.row_number().over(partition_by=c.table_name, order_by=(c.updated_at.desc(), c.id.desc())).label("rank")
+    owned = sa.select(c.id, rank).where(c.actor == uid, c.app_id == source["app_id"], c.source_id == source["id"], c.revision == source["revision"]).subquery()
+    query = sa.select(c.id, c.table_name, c.plan).where(c.id.in_(sa.select(owned.c.id).where(owned.c.rank == 1)))
+    summaries = {}
+    for job, name, plan in await db.execute(query):
+        summaries[job] = dict(
+            job=job,
+            table=name,
+            columns=[],
+            cores=plan["keys"],
+            semantic=plan.get("semantic", plan["method"] == "semantic"),
+            include_profile_hints="profile_snapshot" in plan,
+            has_instruction=plan.get("has_instruction", False),
+            completed=0,
+            total=0,
+            suggested=0,
+            missing=0,
+            failed=0,
+        )
+    if summaries:
+        query = sa.select(batches).where(batches.c.job_id.in_(list(summaries))).order_by(batches.c.position)
+        for row in (await db.execute(query)).mappings():
+            summary = summaries[row["job_id"]]
+            summary["total"] += 1
+            summary["columns"].extend(row["columns"])
+            count = len(set(row["columns"]) & row["result"].get("fields", {}).keys())
+            summary["completed"] += int(bool(row["result"]))
+            summary["suggested"] += count
+            if row["status"] == "review":
+                summary["failed"] += len(row["columns"]) - count
+            elif row["status"] == "done":
+                summary["missing"] += len(row["columns"]) - count
+    return {item["table"]: item for item in summaries.values()}
+
+
+def merge_advice(previous, extra, columns):
+    """合并同批次的补学结果；旧建议与用量都保留，不累加已失效的缺列提示。"""
+    fields = {**extra["fields"], **previous["fields"]}
+    metrics = {}
+    for item in [*previous["metrics"], *extra["metrics"]]:
+        metrics.setdefault(item["name"].casefold(), item)
+    warnings = list(dict.fromkeys(w for w in [*previous["warnings"], *extra["warnings"]] if not w.startswith("本次解释了")))
+    if len(fields) < len(columns):
+        warnings.append(f"本次解释了 {len(fields)}/{len(columns)} 个字段，未返回的字段仍可手动填写。")
+    old, new = previous.get("usage") or {}, extra.get("usage") or {}
+    usage = {k: old[k] + new[k] for k in old.keys() & new.keys() if isinstance(old[k], int) and isinstance(new[k], int)}
+    return {**previous, "fields": fields, "metrics": list(metrics.values()), "warnings": warnings, "usage": usage or None}
+
+
 async def run(aid, sid, uid, body):
+    if (body.fill_columns or body.fill_token) and not (body.job and body.position is not None and body.fill_columns and body.fill_token and body.consent):
+        conflict()
     sf = database.require_session_factory()
     model = await asyncio.to_thread(model_revision, body.semantic)
     # 仅在首次规划时计算本地语义向量，期间不占用数据库事务。
@@ -250,6 +315,8 @@ async def run(aid, sid, uid, body):
             groups, method = prepared or (cluster(table, body.columns), "rules")
             plan = dict(
                 method=method,
+                semantic=body.semantic,
+                has_instruction=bool(body.instruction),
                 review=plan_review(table, groups, body),
                 metric_review=metric_review(table, groups, body),
                 model_revision=model,
@@ -286,18 +353,26 @@ async def run(aid, sid, uid, body):
             public_plan = {k: v for k, v in plan.items() if k not in {"profile_base", "profile_snapshot"}}
             if earlier and any(b["status"] != "done" for b in batch_rows):
                 public_plan["previous_job"] = earlier["id"]
-            return dict(job=task, plan=public_plan, batches=[dict(position=r["position"], columns=r["columns"], status=r["status"], result=r["result"] if r["status"] == "done" else None) for r in batch_rows])
+            return dict(job=task, plan=public_plan, batches=[batch_view(r) for r in batch_rows])
         if not body.consent or body.job != task or body.position >= len(batch_rows):
             conflict()
         target = batch_rows[body.position]
-        if target["status"] == "done":
-            return target["result"]
+        keys = target["columns"]
+        if body.fill_columns:
+            # 全任务指纹继续限定审核人和原计划，批次令牌阻止重复点击或旧页面再次计费。
+            marks = source["draft"].get("workspace", {}).get("decisions", {}).get(body.table, {})
+            missing = set(keys) - target["result"].get("fields", {}).keys() - marks.keys()
+            if body.fill_token != batch_view(target)["fill_token"] or not set(body.fill_columns) <= missing or len(set(body.fill_columns)) != len(body.fill_columns):
+                raise HTTPException(409, "漏列或审核状态已变化，请恢复原任务后重新确认。")
+            keys = [k for k in keys if k in body.fill_columns]
+        elif target["result"]:
+            # 补学失败也不能退回整批重试。
+            return {**target["result"], "fill_token": batch_view(target)["fill_token"]}
         now = datetime.now(UTC)
         if target["status"] == "running" and as_utc(target["started"]) > now - timedelta(minutes=2):
             raise HTTPException(409, "本批次仍在分析，请稍后恢复。")
-        if target["status"] != "ready" and not body.retry:
+        if target["status"] not in {"ready", "done"} and not body.retry:
             raise HTTPException(409, "上次响应未确认，重新调用可能产生费用。")
-        keys = target["columns"]
         hints = snapshot_batch(snapshot, keys)
         lease = str(uuid4())
         where = sa.and_(batches.c.id == target["id"], batches.c.lease == target["lease"], batches.c.status == target["status"])
@@ -323,6 +398,8 @@ async def run(aid, sid, uid, body):
         advice = Advice(revision=body.revision, table=body.table, columns=keys, names=body.names)
         result = normalize_advice(raw, advice, table, keys, core=body.cores)
         result["usage"] = getattr(raw, "usage", None)
+        if body.fill_columns:
+            result = merge_advice(target["result"], result, target["columns"])
     except Exception as exc:
         async with sf.begin() as db:
             await db.execute(batches.update().where(reservation).values(status="review"))
@@ -334,7 +411,7 @@ async def run(aid, sid, uid, body):
             conflict()
         pending = await db.scalar(sa.select(batches.c.id).where(batches.c.job_id == task, batches.c.status != "done").limit(1))
         await db.execute(jobs.update().where(jobs.c.id == task).values(status="running" if pending else "done"))
-    return result
+    return {**result, "fill_token": digest([task, body.position, lease])}
 
 
 async def recommend(aid, sid, body):

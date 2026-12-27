@@ -57,7 +57,10 @@ export function useThreadChat() {
   ) {
     setRoute({ pathname, threadIdFromPath, isNewPath, project });
     if (isNewPath) {
-      if (route.project !== project || !route.isNewPath) resetToNewThread();
+      // 不同助手的新会话路由均以 new 结尾，也须更换会话编号。
+      if (route.project !== project || route.pathname !== pathname) {
+        resetToNewThread();
+      }
     } else if (threadIdFromPath !== "new") {
       setIsNewThreadState(false);
       setThreadIdState(threadIdFromPath);

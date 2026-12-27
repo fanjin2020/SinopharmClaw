@@ -17,7 +17,12 @@ async def actor(request):
 
 async def audit(db, action, target, *, actor_id=None, **changes):
     # 后台依赖已设置操作人，业务线程须显式传入经过认证的实际使用者。
-    await db.execute(audit_events.insert().values(actor=str(actor_id) if actor_id is not None else operator.get(), action=action, target=str(target), changes=changes))
+    account = str(actor_id) if actor_id is not None else operator.get()
+    await db.execute(audit_events.insert().values(actor=account, action=action, target=str(target), changes=changes))
+    if action in {"账号开户", "账号调整", "员工绑定", "员工换绑", "员工解绑", "部门范围变更", "应用授权变更", "账号启停"}:
+        from app.gateway.organization.access_timeline import capture
+
+        await capture(db, account, action, str(target), changes)
 
 
 async def revision(db, key):

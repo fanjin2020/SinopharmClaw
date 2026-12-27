@@ -12,6 +12,7 @@ from typing import Any
 from fastapi import APIRouter, FastAPI
 
 from app.gateway.routers import (
+    access_reviews,
     admin_ops,
     admin_users,
     agents,
@@ -96,6 +97,7 @@ ROUTER_DOMAIN_GROUPS: tuple[tuple[str, tuple[APIRouter, ...]], ...] = (
             admin_users.router,
             business_roles.router,
             management.router,
+            access_reviews.personal,
             organization.router,
             auth.router,
             user_preferences.router,

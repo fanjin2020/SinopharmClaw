@@ -121,6 +121,7 @@ export function RunRow({
   // 一行可读: 智能体自取的总结先取(它遵循用户的
   // 语言),再取目标原因，再取主机的注解，再取状态。
   const summary = run.summary?.trim() ? run.summary.trim() : null;
+  const receipt = run.report_receipt;
   const line =
     summary ??
     goalReason(goal, t) ??
@@ -209,6 +210,33 @@ export function RunRow({
           <p className="text-muted-foreground line-clamp-2 break-words">
             {line}
           </p>
+        )}
+        {receipt && (
+          <div className="text-muted-foreground space-y-1 text-xs">
+            {receipt.issue && <p className="font-medium">{receipt.issue}</p>}
+            {receipt.month && (
+              <p>
+                技能 V{receipt.revision} · {receipt.month}
+                {receipt.end_month && ` 至 ${receipt.end_month}`}
+                {receipt.comparison && ` · ${receipt.comparison}`}
+                {receipt.proof ? ` · 核验号 ${receipt.proof}` : " · 尚无核验号"}
+                {receipt.status === "partial_available" && " · 部分数据可用"}
+              </p>
+            )}
+            <p>
+              {receipt.deliveries.length === 0
+                ? "暂无通知投递记录"
+                : receipt.deliveries
+                    .map(({ scope, status }) => {
+                      const label = scope === "group" ? "群通知" : "个人通知";
+                      if (status === "sent") return `${label}已发送`;
+                      if (status === "failed") return `${label}失败`;
+                      if (status === "sending") return `${label}发送中`;
+                      return `${label}待发送`;
+                    })
+                    .join(" · ")}
+            </p>
+          </div>
         )}
         {requestedScheduleStop(run) && (
           <p

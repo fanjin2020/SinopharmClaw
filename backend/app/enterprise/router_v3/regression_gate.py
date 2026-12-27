@@ -97,7 +97,6 @@ async def measure(cfg, agents, weights, checks, problems, quality, previously_fi
         if state:
             controls += 1
             ok = result.state == state and not result.agent and not result.tasks
-            hits += int(ok)
             control_errors += int(not ok)
             continue
         expected = (row["agent_id"], row["skill"])
@@ -134,9 +133,10 @@ async def measure(cfg, agents, weights, checks, problems, quality, previously_fi
         unverified += int(result is None or ok is None)
         passed += int(ok is True and result is True)
     count = len({p["sample_id"] for p in problems})
+    independent = len(checks) - controls
     return dict(
         slm_calls=slm_calls,
-        golden_acc=hits / max(len(checks), 1),
+        golden_acc=hits / independent if independent else None,
         dag_f1=sum(f1) / max(1, len(f1)),
         quality_application_passed=application_passed,
         quality_route_passed=routed,
@@ -150,7 +150,7 @@ async def measure(cfg, agents, weights, checks, problems, quality, previously_fi
         p95_ms=sorted(delays)[math.ceil(0.95 * len(delays)) - 1] if delays else 0,
         control_errors=control_errors,
         followup_errors=followup_errors,
-        totals=dict(controls=controls, followups=followups, golden=len(checks), dag=len(f1), quality=len(quality), errors=count),
+        totals=dict(controls=controls, followups=followups, golden=independent, dag=len(f1), quality=len(quality), errors=count, derived=len(f1) + 2 * followups),
         fixed=sorted(fixed),
         confusion=[[*k, n] for k, n in confusion.most_common(20)],
     )

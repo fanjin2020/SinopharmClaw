@@ -29,7 +29,7 @@ def test_experimental_feedback_conflicts():
     assert behavioral_signal([("download", 600, True)]) == "review_positive"
     assert behavioral_signal([("reask", 40, False)]) == "changed"
     assert behavioral_signal([("download", 30, True), ("reask", 40, True)]) == "conflict"
-    assert behavioral_signal([("download", 30, True)], explicit="wrong") == "wrong"
+    assert behavioral_signal([("download", 30, True)], explicit="wrong") == "conflict"
     assert gate_review(10)["candidate_only"] and not gate_review(9)["candidate_only"]
     assert not gate_review(500)["external_transfer"]
 

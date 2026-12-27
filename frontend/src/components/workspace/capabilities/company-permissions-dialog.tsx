@@ -14,7 +14,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { loadAdminUsers } from "@/core/auth/admin-users";
+import { Input } from "@/components/ui/input";
 import { useAuth } from "@/core/auth/AuthProvider";
 import {
   loadCompanyGrants,
@@ -23,6 +23,7 @@ import {
   type CompanyGrant,
 } from "@/core/data-sources/api";
 import { useI18n } from "@/core/i18n/hooks";
+import { useAccountSearch } from "@/core/organization/audience";
 
 import { CompanyTree } from "../administration/company-tree";
 
@@ -49,12 +50,23 @@ function AccountSelector() {
   const { t } = useI18n();
   const { user } = useAuth();
   const [accountId, setAccountId] = useState("");
-  const accounts = useQuery({
-    queryKey: ["admin-users", user?.id],
-    queryFn: ({ signal }) => loadAdminUsers(signal),
-  });
+  const [q, setQ] = useState("");
+  const [offset, setOffset] = useState(0);
+  const accounts = useAccountSearch(user?.id, { q, offset });
   return (
     <>
+      <Input
+        type="search"
+        maxLength={100}
+        aria-label="搜索邮箱、姓名或工号"
+        placeholder="搜索邮箱、姓名或工号"
+        value={q}
+        onChange={(event) => {
+          setQ(event.target.value);
+          setOffset(0);
+          setAccountId("");
+        }}
+      />
       <label className="space-y-1 text-sm">
         <span>{t.dataSources.selectAccount}</span>
         <select
@@ -63,13 +75,37 @@ function AccountSelector() {
           onChange={(event) => setAccountId(event.target.value)}
         >
           <option value="">{t.dataSources.selectAccount}</option>
-          {accounts.data?.map((account) => (
+          {accounts.data?.items.map((account) => (
             <option key={account.id} value={account.id}>
               {account.email}
             </option>
           ))}
         </select>
       </label>
+      {(offset > 0 || accounts.data?.has_more) && (
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            disabled={!offset}
+            onClick={() => {
+              setOffset(offset - 50);
+              setAccountId("");
+            }}
+          >
+            上一页
+          </Button>
+          <Button
+            variant="outline"
+            disabled={!accounts.data?.has_more}
+            onClick={() => {
+              setOffset(offset + 50);
+              setAccountId("");
+            }}
+          >
+            下一页
+          </Button>
+        </div>
+      )}
       {accounts.error && (
         <p role="alert" className="text-destructive text-sm">
           {t.dataSources.loadFailed}

@@ -50,7 +50,8 @@ def _authorized_departments(user_id: str, request: HRDatabaseQuery):
 
 
 def _directories(org, company_scope, request: HRDatabaseQuery, *, department_scope):
-    companies = select(org.c.id, org.c.code, org.c.name, org.c.parent_id).where(org.c.kind == "company", org.c.active.is_(True), company_scope).cte("allowed_companies")
+    # 合并多个独立月份时，SQLAlchemy 给每个授权目录分配唯一的 CTE 名称，避免不同切片同名或误共享。
+    companies = select(org.c.id, org.c.code, org.c.name, org.c.parent_id).where(org.c.kind == "company", org.c.active.is_(True), company_scope).cte()
     departments = (
         select(org.c.id, org.c.code, org.c.name, org.c.company_id, companies.c.code.label("company_code"), companies.c.name.label("company_name"))
         .join(companies, companies.c.id == org.c.company_id)
@@ -60,7 +61,7 @@ def _directories(org, company_scope, request: HRDatabaseQuery, *, department_sco
         departments = departments.where(org.c.code == request.department_code)
     if request.department_unit_id:
         departments = departments.where(org.c.id == request.department_unit_id)
-    return companies, departments.cte("allowed_departments")
+    return companies, departments.cte()
 
 
 def _current_primary_record_id(people, as_of: date):

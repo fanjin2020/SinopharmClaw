@@ -47,7 +47,7 @@ def preview_dictionary(content, aid, sid, revision, tables):
         if book.sheetnames != ["版本信息", "字段字典"]:
             raise ValueError("请使用系统导出的字段字典模板")
         meta = next(book["版本信息"].iter_rows(min_row=1, max_row=1, max_col=4, values_only=True))
-        if meta != ("字段字典", aid, sid, revision):
+        if meta[:3] != ("字段字典", aid, sid):
             raise ValueError("工作簿的应用、来源或版本已变，请重新导出")
         sheet = book["字段字典"]
         # 不信任上传文件声明的工作表维度。
@@ -57,6 +57,7 @@ def preview_dictionary(content, aid, sid, revision, tables):
             raise ValueError("字段字典表头不匹配")
         seen = set()
         result = []
+        conflicts = []
         for index, row in enumerate(rows, 2):
             if all(cell.value is None for cell in row):
                 continue
@@ -66,6 +67,13 @@ def preview_dictionary(content, aid, sid, revision, tables):
                 raise ValueError(f"第 {index} 行包含额外列或公式")
             values = [cell.value for cell in row[:-1]]
             table, key, *content = values
+            if meta[3] != revision:
+                # 旧工作簿只报告差异，不产生任何可应用补丁。优先列出消失或改名的字段。
+                if isinstance(table, str) and isinstance(key, str):
+                    field = tables.get(table, {}).get("fields", {}).get(key)
+                    if not field or any((value or "") != (field.get(name) or "") for name, value in zip(FIELDS, content, strict=True)):
+                        conflicts.append((bool(field), f"{table[:100]}.{key[:100]}"))
+                continue
             if not isinstance(table, str) or not isinstance(key, str) or key not in tables.get(table, {}).get("fields", {}):
                 raise ValueError(f"第 {index} 行的业务表或物理列未知")
             if (table, key) in seen:
@@ -84,6 +92,9 @@ def preview_dictionary(content, aid, sid, revision, tables):
                     changes[name] = value
             if changes:
                 result.append({"table": table, "key": key, "values": changes})
+        if meta[3] != revision:
+            detail = "字段差异：" + "、".join(k for _, k in sorted(conflicts)[:8]) if conflicts else "请核对结构、配置及审核记录"
+            raise ValueError(f"工作簿版本冲突，当前版本 {revision}。{detail}。请重新导出。")
         return result
     finally:
         book.close()

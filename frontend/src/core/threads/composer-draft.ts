@@ -40,7 +40,10 @@ export function buildComposerDraftKey({
   return [
     COMPOSER_DRAFT_PREFIX,
     encodeURIComponent(userId ? userId : "anonymous"),
-    encodeURIComponent(agentName ?? "lead-agent"),
+    // 兼容自动调度的旧草稿键，单独隔离与旧占位名重名的自定义助手。
+    encodeURIComponent(
+      agentName === "lead-agent" ? "@lead-agent" : (agentName ?? "lead-agent"),
+    ),
     encodeURIComponent(threadId),
   ].join(":");
 }

@@ -717,6 +717,18 @@ class ScheduledTaskService:
                 if previous is not None and previous.get("thread_id") != execution_thread_id:
                     metadata["scheduled_previous_thread_id"] = previous["thread_id"]
             origin, title = await self._launch_provenance(task, queued, now=now)
+            launch_options = {}
+            if "report_subscription" in (task.get("schedule_spec") or {}):
+                # 以本次任务持久化的计划时刻为准，跨月补跑不能改变原账期。
+                scheduled_for = _as_utc(queued.get("scheduled_for"))
+                if scheduled_for is None:
+                    raise ValueError("定时报表缺少计划时刻")
+                launch_options["report_subscription"] = {
+                    "binding": task["schedule_spec"]["report_subscription"],
+                    "scheduled_for": scheduled_for.isoformat(),
+                    "timezone": task["timezone"],
+                    "notification_scope": "personal_and_group" if task.get("notification_group_connection_id") else "personal",
+                }
             result = await self._launch_run(
                 thread_id=execution_thread_id,
                 assistant_id=task.get("assistant_id"),
@@ -725,6 +737,7 @@ class ScheduledTaskService:
                 metadata=metadata,
                 origin=origin,
                 title=title,
+                **launch_options,
             )
             launch_succeeded = True
             launched_run_id = result["run_id"]

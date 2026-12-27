@@ -388,8 +388,9 @@ async def test_studio_chat_displays_only_verified_receipts():
     assert await answer(dict(payload, verification_id="invalid"), True) == FAILURE
     cell["version"] = True
     assert await answer(payload, True) == FAILURE
-    overflow = {"overflow": {"app": "ops", "agent": "a", "skill": "v"}}
-    assert "/workspace/capabilities/studio?app=ops&agent=a&skill=v" in await answer(overflow, True)
+    overflow = {"overflow": {"handoff": "0" * 32}}
+    assert "/workspace/capabilities/studio?handoff=" + "0" * 32 in await answer(overflow, True)
+    assert await answer({"overflow": {"app": "ops", "agent": "a", "skill": "v"}}, True) == FAILURE
     assert await answer(overflow, False) == FAILURE
 
 
@@ -398,12 +399,17 @@ async def test_studio_overflow_receipt_omits_all_cells(monkeypatch):
     import json
     from types import SimpleNamespace
 
-    from app.gateway.skill_studio import execution
+    from app.gateway.skill_studio import execution, handoff
     from sinopharm.tools.skill_plan import STUDIO_CHAT_CELL_LIMIT, PlanQuery
 
     async def read(*args, **kwargs):
         return {"cells": [{"value": index} for index in range(STUDIO_CHAT_CELL_LIMIT + 1)]}
 
+    async def save(run, result):
+        assert run.uid == "member" and len(result["cells"]) == 81
+        return "0" * 32
+
+    monkeypatch.setattr(handoff, "save", save)
     checks = []
 
     async def authorize(thread, user, *, run_id, required, executing):
@@ -427,7 +433,7 @@ async def test_studio_overflow_receipt_omits_all_cells(monkeypatch):
         release_epoch=1,
     )
     receipt = await job.query([PlanQuery(step_id="s1")], "run")
-    assert json.loads(receipt) == {"overflow": {"app": "ops", "agent": "a", "skill": "v"}}
+    assert json.loads(receipt) == {"overflow": {"handoff": "0" * 32}}
     assert checks == [("thread", "member", "run", True, True)] * 2
 
 

@@ -75,6 +75,16 @@ export type ScheduledGoalVerdict = {
 };
 
 export type ScheduledTaskRun = {
+  report_receipt?: {
+    issue?: string;
+    revision?: number;
+    month?: string;
+    end_month?: string | null;
+    comparison?: string;
+    proof?: string;
+    status?: string;
+    deliveries: { scope: "personal" | "group"; status: string }[];
+  };
   id: string;
   task_id: string;
   thread_id: string;

@@ -138,7 +138,7 @@ async def test_control_regressions_are_measured():
 
     rows = [dict(intent=k, question=q, agent_id="", skill="", app_id="") for k, q in [("cancel", "别再查工资总额"), ("clarify", "那上一个呢"), ("general", "你好")]]
     report = await measure(policy(), demo(), None, rows, [], [], set())
-    assert report["golden_acc"] == 1 and report["totals"]["controls"] == 3
+    assert report["golden_acc"] is None and report["totals"]["controls"] == 3
     assert report["control_errors"] == 0
 
 
@@ -453,6 +453,7 @@ async def test_regression_exercises_order_and_follow_up_without_inflating_accura
     assert score["totals"]["golden"] == 2 and score["golden_acc"] == 1
     assert score["totals"]["dag"] == 2 and score["dag_f1"] == 1
     assert score["totals"]["followups"] == 2 and score["followup_errors"] == 0
+    assert score["totals"]["derived"] == 6
 
 
 @pytest.mark.asyncio

@@ -1529,7 +1529,7 @@ async def _answer_statistics(event_store, thread_id, row, user_id, source_ids):
 @require_permission("runs", "read", owner_check=True)
 async def export_answer_report(thread_id: ThreadId, request: Request, message_id: Annotated[str, Query(min_length=1, max_length=512)], format: ReportFormat) -> Response:
     """只从已授权会话读取指定的最终答复，不接受客户端传入正文、账号或文件路径。"""
-    from app.gateway.report_export import MEDIA_TYPES
+    from app.gateway.report_export import MEDIA_TYPES, answer_disposition
     from app.gateway.services import _load_scope_agent_config
     from sinopharm.tools.hr_routing import visible_text
 
@@ -1559,7 +1559,9 @@ async def export_answer_report(thread_id: ThreadId, request: Request, message_id
     if not record or record.thread_id != thread_id or (user_id and record.user_id and record.user_id != user_id):
         raise HTTPException(status_code=404, detail="未找到该回答对应的会话")
     if record.status != RunStatus.success:
-        raise HTTPException(status_code=409, detail="仅支持导出已完成的回答")
+        if record.status in (RunStatus.pending, RunStatus.running):
+            raise HTTPException(409, "回答尚未完成，请等待完成后重试。", headers={"X-Report-Error": "pending"})
+        raise HTTPException(409, "回答未能完成，请重新查询。")
     # 分享的智能体需要按使用者身份重新解析，撤销分配或关闭格式后，旧链接也应失效。
     agent = await _load_scope_agent_config(assistant_id=record.assistant_id, user_id=user_id or record.user_id)
     from app.gateway.organization.result_scope import authorize_history
@@ -1568,8 +1570,11 @@ async def export_answer_report(thread_id: ThreadId, request: Request, message_id
     if agent and agent.database_source_ids and format not in agent.database_capabilities.export_formats:
         raise HTTPException(status_code=403, detail="智能体未开放此格式")
     metadata = _message_additional_kwargs(row["content"])
-    if metadata.get("personal_profile") or metadata.get("export_allowed") is False:
+    if metadata.get("personal_profile") or metadata.get("delivery_blocked") or metadata.get("export_allowed") is False:
         raise HTTPException(403, "当前指标未获得导出权限")
+    # 回执中更窄的授权同样生效，旧版无格式字段时仍须通过当前权限和快照校验。
+    if "export_formats" in metadata and (not isinstance(metadata["export_formats"], list) or format not in metadata["export_formats"]):
+        raise HTTPException(403, "该回答未开放此格式")
     content = visible_text(_message_content(row["content"]))
     if not content or _message_additional_kwargs(row["content"]).get("report_download"):
         raise HTTPException(status_code=422, detail="此回答没有可导出正文")
@@ -1602,7 +1607,7 @@ async def export_answer_report(thread_id: ThreadId, request: Request, message_id
 
             payload = await asyncio.to_thread(render_skill_report, content, format, stats)
     except ValueError as exc:
-        raise HTTPException(status_code=422, detail="正文或表格超出导出限制，请缩短内容或选择其他格式") from exc
+        raise HTTPException(422, "正文或表格超出导出限制，请缩小范围或选择其他已授权格式", headers={"X-Report-Error": "limit"}) from exc
     except Exception as exc:
         logger.warning("报告生成失败，格式=%s，异常类型=%s", format, type(exc).__name__)
         raise HTTPException(status_code=500, detail="文件生成失败，请检查字体和文件组件") from exc
@@ -1614,7 +1619,7 @@ async def export_answer_report(thread_id: ThreadId, request: Request, message_id
         content=payload,
         media_type=MEDIA_TYPES[format],
         headers={
-            "Content-Disposition": f'attachment; filename="report.{format}"',
+            "Content-Disposition": answer_disposition(content, metadata, stats, format),
             "Cache-Control": "private, no-store",
             "X-Content-Type-Options": "nosniff",
         },

@@ -288,6 +288,7 @@ export function TaskDetail({
     task.prompt,
     !promptExpanded,
   );
+  const report = task.schedule_spec.report_subscription;
 
   const resumedToast = (resumed: ScheduledTask) => {
     const next = resumed.next_run_at
@@ -585,6 +586,27 @@ export function TaskDetail({
       )}
 
       <Section label={st.detail.does}>
+        {report != null &&
+          typeof report === "object" &&
+          "revision" in report &&
+          "period_mode" in report &&
+          "comparison" in report && (
+            <p className="mb-1 text-sm font-medium">
+              {typeof report.revision === "number"
+                ? `固定技能版本 V${report.revision}`
+                : "跟随最新已发布版本"}
+              {" · "}
+              {report.period_mode === "last_month"
+                ? "必须是上月"
+                : report.period_mode === "last_6_months"
+                  ? "截至共同关账月的近 6 个月"
+                  : "最新共同关账月"}
+              {" · "}
+              {report.comparison === "同比" || report.comparison === "环比"
+                ? report.comparison
+                : "不比较"}
+            </p>
+          )}
         <p
           ref={promptRef}
           className={cn(

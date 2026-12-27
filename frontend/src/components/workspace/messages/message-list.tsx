@@ -101,6 +101,7 @@ import {
   findSubtaskResultMessage,
 } from "@/core/tasks/subtask-render";
 import type { AgentThreadState } from "@/core/threads";
+import { answerReportOptions } from "@/core/threads/report-delivery";
 import { cn } from "@/lib/utils";
 
 import { ArtifactFileList } from "../artifacts/artifact-file-list";
@@ -111,7 +112,7 @@ import { SkillUsageMenu } from "../skill-usage/skill-usage-menu";
 import { Tooltip } from "../tooltip";
 
 import { AnalysisFeedback } from "./analysis-feedback";
-import { AnswerExportActions, canExportAnswer } from "./answer-export-actions";
+import { AnswerExportActions } from "./answer-export-actions";
 import { ConversationOutline } from "./conversation-outline";
 import {
   HumanInputCard,
@@ -988,17 +989,16 @@ export function MessageList({
       const actionTarget = [...messages]
         .reverse()
         .find((message) => message.type === "ai" && message.id);
-      // 标题只决定预览入口是否常驻。快照、可见性和导出权限均由网关复核。
-      const showPreview = Boolean(
+      // 已核验报告即使未写“报告”也能预览。切换消息或格式时释放旧预览。
+      const { formats, preview: showPreview } = answerReportOptions(
+        actionTarget?.additional_kwargs,
         !isStreaming &&
-        answerExportFormats?.includes("pdf") &&
-        actionTarget?.type === "ai" &&
-        !actionTarget.tool_calls?.length &&
-        canExportAnswer(actionTarget.additional_kwargs) &&
-        !isHiddenFromUIMessage(actionTarget) &&
-        /报告|人员画像|人力分析|月报|年报|季报|周报|\breport\b/i.test(
-          extractContentFromMessage(actionTarget),
-        ),
+          actionTarget?.type === "ai" &&
+          !actionTarget.tool_calls?.length &&
+          !isHiddenFromUIMessage(actionTarget) &&
+          extractContentFromMessage(actionTarget).trim()
+          ? answerExportFormats
+          : undefined,
       );
       const assistantMessageIds = messages
         .filter((message) => message.type === "ai" && message.id)
@@ -1030,20 +1030,18 @@ export function MessageList({
                 context={actionTarget.additional_kwargs?.query_context}
               />
             )}
-            {!isStreaming &&
-            answerExportFormats?.length &&
-            actionTarget?.id &&
-            actionTarget.type === "ai" &&
-            !actionTarget.tool_calls?.length &&
-            canExportAnswer(actionTarget.additional_kwargs) &&
-            !isHiddenFromUIMessage(actionTarget) &&
-            extractContentFromMessage(actionTarget).trim() ? (
+            {formats.length && actionTarget?.id ? (
               <AnswerExportActions
-                key={JSON.stringify([threadId, actionTarget.id, showPreview])}
+                key={JSON.stringify([
+                  threadId,
+                  actionTarget.id,
+                  showPreview,
+                  formats,
+                ])}
                 showPreview={showPreview}
                 threadId={threadId}
                 messageId={actionTarget.id}
-                formats={answerExportFormats}
+                formats={formats}
               />
             ) : null}
             {!isStreaming && skills && <SkillUsageMenu skills={skills} />}

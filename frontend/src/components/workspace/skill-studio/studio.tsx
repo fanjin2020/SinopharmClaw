@@ -27,6 +27,7 @@ import {
 } from "./api";
 import { Builder } from "./builder";
 import { field, panel } from "./fields";
+import { HandoffPanel, type Preview, type Transfer } from "./handoff";
 import { Parallel } from "./parallel";
 import { Registry } from "./registry";
 import { Reviews } from "./reviews";
@@ -42,18 +43,25 @@ export function Studio({
   const [apps, setApps] = useState<Entry[] | null>(null);
   const [admin, setAdmin] = useState(false);
   const [app, setApp] = useState("");
+  const [transfer, setTransfer] = useState<Transfer>();
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
   const [scope, setScope] = useState({ source: "", metric: "" });
   useEffect(() => {
     let active = true;
     void api<{ admin: boolean; apps: Entry[] }>("")
-      .then((result) => {
+      .then(async (result) => {
+        const params = new URLSearchParams(window.location.search);
+        const token = params.get("handoff");
+        const restored =
+          active && token !== null
+            ? { ...(await api<Preview>("/handoff", { token })), token }
+            : undefined;
         if (active) {
           setAdmin(result.admin);
           setApps(result.apps);
-          const params = new URLSearchParams(window.location.search);
-          const requested = params.get("app");
+          setTransfer(restored);
+          const requested = restored?.app ?? params.get("app");
           setScope({
             source: params.get("source") ?? "",
             metric: params.get("metric") ?? "",
@@ -116,6 +124,7 @@ export function Studio({
                 value={app}
                 onChange={(event) => {
                   const id = event.target.value;
+                  setTransfer(undefined);
                   setApp(id);
                   setScope({ source: "", metric: "" });
                   window.history.replaceState(
@@ -153,7 +162,8 @@ export function Studio({
           </p>
         ) : (
           <Desk
-            key={app}
+            key={transfer?.token ?? app}
+            transfer={transfer}
             root={`/${encodeURIComponent(app)}`}
             admin={admin}
             administration={administration}
@@ -166,10 +176,12 @@ export function Studio({
 
 function Desk({
   root,
+  transfer,
   admin,
   administration,
 }: {
   root: `/${string}`;
+  transfer: Transfer | undefined;
   admin: boolean;
   administration: boolean;
 }) {
@@ -203,6 +215,7 @@ function Desk({
     >;
   }>();
   const [selected, setSelected] = useState(() => {
+    if (transfer) return transfer.agent + "/" + transfer.skill;
     const params = new URLSearchParams(window.location.search);
     const agent = params.get("agent");
     const skill = params.get("skill");
@@ -447,12 +460,23 @@ function Desk({
                       </div>
                     );
                   })()}
-                <TrialPanel
-                  key={choice.agent_id + choice.id + choice.revision}
-                  context={context}
-                  published={choice}
-                  steps={choice.charts ?? []}
-                />
+                {transfer &&
+                transfer.agent === choice.agent_id &&
+                transfer.skill === choice.id ? (
+                  <HandoffPanel
+                    key={transfer.token + choice.revision}
+                    context={context}
+                    published={choice}
+                    transfer={transfer}
+                  />
+                ) : (
+                  <TrialPanel
+                    key={choice.agent_id + choice.id + choice.revision}
+                    context={context}
+                    published={choice}
+                    steps={choice.charts ?? []}
+                  />
+                )}
                 <SubscribeSkillDialog
                   key={choice.agent_id + "/" + choice.id}
                   skill={choice}

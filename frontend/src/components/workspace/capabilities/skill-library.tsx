@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -111,9 +111,11 @@ export function SkillContent({
   name,
   category,
   onChanged,
+  historyButton,
 }: {
   name: string;
   category: "public" | "custom" | "locked";
+  historyButton?: ReactNode;
   onChanged: () => void;
 }) {
   const [content, setContent] = useState<string | null>(null);
@@ -193,6 +195,7 @@ export function SkillContent({
             </Button>
           )
         )}
+        {category === "custom" && content !== null && !busy && historyButton}
         {category === "custom" && (
           <Button
             size="sm"

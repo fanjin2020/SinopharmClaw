@@ -189,3 +189,10 @@ Jina logging tests use dummy keys; the Jina redirect regression runs offline via
 `0082_review_delivery` 在 `0081_channel_webhook_inbox` 后追加费用核账表、消费心跳和隔离状态。费用更正使用管理员写锁和记录版本，不能改写用量快照或业务权限。回调使用数据库时钟和租约，人工清理要求先隔离。迁移、核账、收件箱与心跳测试分别见 `tests/test_migration_0081_channel_webhook_inbox.py`、`tests/test_billing_reconciliation.py`、`tests/test_delivery_review.py` 和 `tests/test_gateway_health.py`。
 
 离线回归由 `app/enterprise/router_v3/case_replay.py` 检查审核目标与只读工坊结果。正式旁路只比较计划。手动和自动发布共用 `rollout.comparison_stats`，缺少结果不能记为成功。学习任务保留允许发送的粗粒度提示，任务恢复与批次复用见 `tests/test_profile_snapshot.py`，回滚与门禁见 `tests/test_review_dispatch.py`。
+
+### 2026-12-27　应用、工坊与管理流程
+
+- 工坊交接与单月追问复用当前应用、智能体、技能和实时权限。重试、订阅和导出都不能把过期交接号当作授权。回归状态、时间范围、同源取数分别测试。
+- 智能学习保持结构版本和并发写保护的区别。例行核验不应导致工作簿无效。跨应用联合指标必须按对应版本的依赖范围复核。
+- 调度评估需区分规则命中和实际排序。保留人工上线及撤权复核。补选与用户反馈不能直接成为正确标签。
+- 批量业务角色、单项申请和审计时间线由网关按账号复核。厂商差异记录不直接更改费用快照。新增表和工坊交接列通过 0084_feature_reviews 迁移，验证用例在 tests/test_feature_reviews_migration.py。

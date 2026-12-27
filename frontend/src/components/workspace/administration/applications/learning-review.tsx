@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import type { SourcePath } from "@/core/api/business-routes";
 import type {
   Knowledge,
+  LearningProgress,
   Relation,
   Suggestions,
   BusinessMetric,
@@ -26,7 +27,42 @@ import {
 export type ReviewNotes = {
   instruction: string;
   pages?: { columns: string[]; result: Suggestions }[];
+  session?: {
+    state: LearningState;
+    progress: LearningProgress;
+    revision: number;
+    names: string[];
+  };
 };
+
+type Batch = {
+  position: number;
+  columns: string[];
+  status: string;
+  fill_token?: string;
+  result?: Suggestions & {
+    usage?: { total_tokens?: number };
+    fill_token?: string;
+  };
+};
+
+type LearningState = {
+  job: string;
+  plan: {
+    groups: string[];
+    previous_job?: string;
+    method?: string;
+    review?: string[];
+    metric_review?: string[];
+  };
+  batches: Batch[];
+};
+
+function missingKeys(batch: Batch) {
+  return batch.columns.filter(
+    (k) => !Object.hasOwn(batch.result?.fields ?? {}, k),
+  );
+}
 
 export function LearningReview({
   draft,
@@ -140,6 +176,23 @@ export function LearningReview({
     (k) => !done.has(k) && notes.pages?.some((p) => p.columns.includes(k)),
   );
   const remaining = review.filter((k) => !done.has(k));
+  const session =
+    notes.session?.revision === draft.revision ? notes.session : undefined;
+  const last = session?.progress ?? draft.learning_progress?.[table];
+  const enabled = Object.keys(active.fields).filter(
+    (k) => active.fields[k]?.enabled,
+  );
+  const manual = enabled.filter((k) => decision(draft, table, k) === "manual");
+  const awaiting =
+    session || !last
+      ? review.filter((k) => done.has(k)).length
+      : last.suggested;
+  const eligibleKeys = new Set(remaining);
+  const fillable = (session?.state.batches ?? []).flatMap((b) =>
+    b.result && b.fill_token
+      ? missingKeys(b).filter((key) => eligibleKeys.has(key))
+      : [],
+  );
   // 仅用本地元数据匹配业务词。推荐需要确认，不自动选择敏感字段、公司键或忽略项。
   const goal = notes.instruction.toLowerCase();
   const suggested = Object.entries(active.fields)
@@ -187,26 +240,34 @@ export function LearningReview({
   async function task(
     action: "recommend" | "profile" | "benchmark" | "learning-jobs",
     relation?: Relation,
+    original?: LearningProgress,
+    fill = false,
   ) {
     if (!active || busy) return;
-    const columns = relation
-      ? [relation.column]
-      : action === "profile" || action === "benchmark"
-        ? selected
-        : action === "recommend"
-          ? Object.keys(active.fields)
-          : review;
+    const columns =
+      original?.columns ??
+      (relation
+        ? [relation.column]
+        : action === "profile" || action === "benchmark"
+          ? selected
+          : action === "recommend"
+            ? Object.keys(active.fields)
+            : review);
     if (!columns.length) return;
-    const cores = [
-      ...new Set(
-        [
-          active.company_key,
-          active.dept_key,
-          ...Object.keys(active.keys ?? {}),
-          ...items.filter((m) => m.table === table).map((m) => m.time_key),
-        ].filter((k): k is string => !!k && !!active.fields[k]?.enabled),
-      ),
-    ].slice(0, 4);
+    const cores =
+      original?.cores ??
+      [
+        ...new Set(
+          [
+            active.company_key,
+            active.dept_key,
+            ...Object.keys(active.keys ?? {}),
+            ...items.filter((m) => m.table === table).map((m) => m.time_key),
+          ].filter((k): k is string => !!k && !!active.fields[k]?.enabled),
+        ),
+      ].slice(0, 4);
+    const useHints = original?.include_profile_hints ?? includeProfileHints;
+    const useSemantic = original?.semantic ?? semantic;
     if (
       action === "benchmark" &&
       !window.confirm(
@@ -232,10 +293,10 @@ export function LearningReview({
       revision: draft.revision,
       columns,
       instruction: notes.instruction,
-      names: items.map((m) => m.name),
+      names: original && session ? session.names : items.map((m) => m.name),
       cores,
-      semantic: action === "learning-jobs" && semantic,
-      ...(action === "learning-jobs" && includeProfileHints
+      semantic: action === "learning-jobs" && useSemantic,
+      ...(action === "learning-jobs" && useHints
         ? { include_profile_hints: true }
         : {}),
     };
@@ -339,33 +400,25 @@ export function LearningReview({
               .join("、") || "没有可靠匹配"),
         );
       } else {
-        type Batch = {
-          position: number;
-          columns: string[];
-          status: string;
-          result?: Suggestions & { usage?: { total_tokens?: number } };
-        };
         const route = `${path}/learning-jobs` as const;
-        type LearningState = {
-          job: string;
-          plan: {
-            groups: string[];
-            previous_job?: string;
-            method?: string;
-            review?: string[];
-            metric_review?: string[];
-          };
-          batches: Batch[];
-        };
-        let state = await directoryApi<LearningState>(
-          route,
-          "POST",
-          input,
-          controller.signal,
-        );
+        let state =
+          fill && session
+            ? {
+                ...session.state,
+                batches: session.state.batches.map((b) => ({ ...b })),
+              }
+            : await directoryApi<LearningState>(
+                route,
+                "POST",
+                original
+                  ? { ...input, job: original.job, resume_snapshot: useHints }
+                  : input,
+                controller.signal,
+              );
         if (controller.signal.aborted) return;
         const previousJob = state.plan.previous_job;
         const resume =
+          !original &&
           !!previousJob &&
           !window.confirm(
             "画像提示已变化。点确定按最新画像重学受影响的批次，点取消继续原任务和原提示。两种方式均会在调用模型前再次确认。",
@@ -392,6 +445,32 @@ export function LearningReview({
             .filter((p) => p.columns.length);
           setNotes({
             ...notes,
+            session: {
+              revision: input.revision,
+              names: input.names,
+              state: { ...state, batches: list.map((b) => ({ ...b })) },
+              progress: {
+                job: state.job,
+                table,
+                columns,
+                cores,
+                semantic: useSemantic,
+                include_profile_hints: useHints,
+                has_instruction: !!input.instruction,
+                total: list.length,
+                completed: ready.length,
+                suggested: ready.reduce(
+                  (n, b) => n + b.columns.length - missingKeys(b).length,
+                  0,
+                ),
+                missing: ready
+                  .filter((b) => b.status === "done")
+                  .flatMap(missingKeys).length,
+                failed: list
+                  .filter((b) => b.status === "review")
+                  .flatMap(missingKeys).length,
+              },
+            },
             pages: [
               ...keep,
               ...ready.map((b) => ({ columns: b.columns, result: b.result! })),
@@ -425,8 +504,22 @@ export function LearningReview({
                 : "暂无完整记录"),
           );
         };
-        restore();
-        const pending = list.filter((b) => b.status !== "done");
+        if (!fill) restore();
+        const requested = (b: Batch) =>
+          missingKeys(b).filter((k) => eligibleKeys.has(k));
+        const pending = list.filter((b) =>
+          fill ? b.result && b.fill_token && requested(b).length : !b.result,
+        );
+        if (
+          original &&
+          !fill &&
+          pending.some((b) => b.columns.some((k) => !review.includes(k)))
+        ) {
+          setError(
+            "待执行批次的勾选或审核状态已变，已恢复建议，请核对学习范围。",
+          );
+          return;
+        }
         if (
           !pending.length ||
           !window.confirm(
@@ -435,12 +528,17 @@ export function LearningReview({
                 state.plan.metric_review.length +
                 " 项跨批或缺失依赖，完成后仍需复核。可取消并调整共享键。"
               : "") +
-              "将按上述分组调用模型 " +
-              pending.length +
-              " 批。发送所选列名和类型、学习说明、指标名及共享键 " +
+              (fill
+                ? "只补原任务漏列 " +
+                  fillable.length +
+                  " 个，预计调用模型 " +
+                  pending.length +
+                  " 次。"
+                : "将按上述分组调用模型 " + pending.length + " 批。") +
+              "发送所选列名和类型、学习说明、指标名及共享键 " +
               (cores.join("、") || "无") +
-              (includeProfileHints
-                ? resume
+              (useHints
+                ? resume || original
                   ? "，以及原任务已冻结的非敏感粗粒度画像提示"
                   : "，以及当前版本已完成的非敏感粗粒度画像提示"
                 : "") +
@@ -449,25 +547,41 @@ export function LearningReview({
         )
           return;
         for (const row of pending) {
-          const retry = row.status !== "ready";
+          const retry = row.status !== "ready" && row.status !== "done";
           if (
             retry &&
             !window.confirm("上次请求是否计费尚不确定。确认重新请求此批次？")
           )
             break;
-          row.result = await directoryApi<NonNullable<Batch["result"]>>(
-            route,
-            "POST",
-            {
-              ...input,
-              job: state.job,
-              resume_snapshot: resume,
-              position: row.position,
-              retry,
-              consent: true,
-            },
-            controller.signal,
-          );
+          try {
+            row.result = await directoryApi<NonNullable<Batch["result"]>>(
+              route,
+              "POST",
+              {
+                ...input,
+                job: state.job,
+                resume_snapshot: resume || (!!original && useHints),
+                position: row.position,
+                retry,
+                consent: true,
+                ...(fill && {
+                  fill_columns: requested(row),
+                  fill_token: row.fill_token,
+                }),
+              },
+              controller.signal,
+            );
+            row.status = "done";
+            row.fill_token = row.result.fill_token ?? "";
+          } catch (cause) {
+            if (!controller.signal.aborted) {
+              row.status = "review";
+              // 失败可能已取得新租约，恢复任务后才能再次确认费用。
+              row.fill_token = "";
+              restore();
+            }
+            throw cause;
+          }
           if (controller.signal.aborted) break;
           restore();
         }
@@ -529,7 +643,7 @@ export function LearningReview({
           }))
           .filter((p) => p.columns.length);
         pages.push({ columns, result });
-        setNotes({ ...notes, pages });
+        setNotes({ instruction: notes.instruction, pages });
       }
     } catch (e) {
       setError(
@@ -615,6 +729,46 @@ export function LearningReview({
             placeholder="例如，每行是一个部门一个月的人工成本，金额单位为元。"
           />
         </label>
+        <div className="space-y-1 rounded-lg border p-3 text-xs">
+          <p>
+            本表选中 {enabled.length} 列 · 已有人工解释 {manual.length} 列 ·
+            建议待人工确认 {awaiting} 列
+          </p>
+          {last && (
+            <>
+              <p>
+                {last.completed === last.total
+                  ? last.total + " 批结束"
+                  : last.completed + "/" + last.total + " 批结束"}
+                ，{last.suggested}/{last.columns.length} 有建议 · 漏列{" "}
+                {last.missing} · 失败 {last.failed}
+              </p>
+              {last.has_instruction && !notes.instruction && (
+                <p>恢复时请重新填写原学习说明，系统不保存说明原文。</p>
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy || (last.has_instruction && !notes.instruction)}
+                onClick={() => void task("learning-jobs", undefined, last)}
+              >
+                恢复上次学习
+              </Button>
+              {!!fillable.length && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() =>
+                    void task("learning-jobs", undefined, last, true)
+                  }
+                >
+                  只补漏列（{fillable.length}）
+                </Button>
+              )}
+            </>
+          )}
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button
             size="sm"
@@ -704,7 +858,8 @@ export function LearningReview({
                 <span className="block text-amber-700">
                   尚未返回 {incomplete.length} 列（
                   {incomplete.slice(0, 8).join("、")}
-                  {incomplete.length > 8 ? "等" : ""}），可继续分析剩余列。
+                  {incomplete.length > 8 ? "等" : ""}），
+                  {session ? "可按原任务补学。" : "可继续分析剩余列。"}
                 </span>
               )}
               整表已分析 {done.size} 列。每批最多 {REVIEW_PAGE_SIZE}{" "}
@@ -772,7 +927,7 @@ export function LearningReview({
           <div className="space-y-1">
             <p>
               收到 {Object.keys(advice.fields).length}{" "}
-              条字段建议。未采纳的建议和学习说明仅供本次编辑使用。
+              条字段建议。分批任务可恢复，采纳仅更新草稿。
             </p>
             {advice.warnings?.map((w) => (
               <p key={w} className="text-muted-foreground text-xs">

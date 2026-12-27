@@ -6,6 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints, field_validator, model_serializer, model_validator
 
 from app.data_targets import normalize_host
+from sinopharm.persistence.agents.audience import AudienceDelta, AudiencePatch
 
 from .derived_dimensions import DerivedDimension
 
@@ -43,7 +44,8 @@ class Application(Strict):
     user_ids: list[UUID] = []
     company_ids: list[UUID] = []
     agents: dict[str, bool] = {}
-    selections: dict[str, Recipients] = {}
+    selections: dict[str, Recipients | AudiencePatch] = {}
+    delta: AudienceDelta | None = None
     fiscal_calendars: list[FiscalCalendar] | None = Field(None, max_length=64)
 
 

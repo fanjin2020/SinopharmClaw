@@ -238,3 +238,7 @@ Tests: `test_migration_0041_im_notice_preferences.py`.
 ### 应用财历与关账
 
 `0078_application_governance` 接在 `0077_glossary` 后。新增应用财历、来源关账合同和关账观测三张表。降级先检查三个表均未写入配置或观测，发现数据即阻止回退。回归见 `tests/test_application_governance_migration.py`。
+
+### 0084_feature_reviews
+
+新增单项申请、审计读者、授权时间线、厂商原单与差异表。为原工坊确认表添加可空交接参数。旧确认号不携带该参数。降级前先检查新增表及交接记录，存在新数据时拒绝直接删除。数据库回退请先独立核对切换后新增数据。

@@ -406,7 +406,12 @@ class HRDatabaseHistoryMiddleware(AgentMiddleware):
             if turn.kind in ("chat", "rewrite", "recall"):
                 return blocked("本轮没有查询数据库。需要查询业务数据时，请说明组织范围和指标。")
             return response
-        if answer.additional_kwargs.get("export_allowed") is False or answer.additional_kwargs.get("statistics_ref") or not turn.formats or not visible_text(answer.content):
+        if answer.additional_kwargs.get("statistics_ref"):
+            # 自动调度的普通聊天页也需要知道实际执行该轮查询的智能体允许哪些格式。
+            meta = {**answer.additional_kwargs, "export_formats": list(self._capabilities.export_formats)}
+            updated = answer.model_copy(update={"additional_kwargs": meta})
+            return ModelResponse(result=[*response.result[:-1], updated], structured_response=response.structured_response)
+        if answer.additional_kwargs.get("export_allowed") is False or not turn.formats or not visible_text(answer.content):
             return response
         links = download_links(self._thread_id, answer.id, turn.formats)
         suffix = "\n\n" + (links or "请在本条回答下方选择导出格式。")

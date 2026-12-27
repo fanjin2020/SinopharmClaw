@@ -4,11 +4,13 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { reasonLabels } from "@/core/analysis-feedback";
 import { gatewayFetch } from "@/core/api/gateway-request";
 
 export function AnalysisFeedback({ context }: { context: unknown }) {
   const [show, open] = useState(false);
   const [text, edit] = useState("");
+  const [reason, choose] = useState("");
   const [status, set] = useState<"ready" | "pending" | "error" | "done">(
     "ready",
   );
@@ -40,6 +42,7 @@ export function AnalysisFeedback({ context }: { context: unknown }) {
           body: JSON.stringify({
             rating,
             suggestion: rating === "good" ? "" : text.trim(),
+            ...(rating === "wrong" && reason ? { reason } : {}),
           }),
         },
         { key: id },
@@ -65,8 +68,21 @@ export function AnalysisFeedback({ context }: { context: unknown }) {
           className="bg-background max-w-md space-y-2 rounded-lg border p-3"
         >
           <p className="text-muted-foreground text-xs">
-            建议由管理员审核，请勿填写个人信息或业务数值。
+            这里评价业务结果，聊天点赞只评价回答体验。请勿填写个人信息或业务数值。
           </p>
+          <select
+            aria-label="纠正原因"
+            className="bg-background h-9 w-full rounded-md border px-2 text-sm"
+            value={reason}
+            onChange={(event) => choose(event.target.value)}
+          >
+            <option value="">请选择纠正原因</option>
+            {Object.entries(reasonLabels).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </select>
           <Input
             aria-label="业务用语或纠正建议"
             placeholder="补充业务用语或纠正建议（选填）"
@@ -78,20 +94,22 @@ export function AnalysisFeedback({ context }: { context: unknown }) {
             <Button
               size="sm"
               variant="outline"
+              disabled={!!reason}
               onClick={() => void send("good")}
             >
-              有帮助
+              数据正确
             </Button>
             <Button
               size="sm"
               variant="outline"
+              disabled={!reason}
               onClick={() => void send("wrong")}
             >
               需要纠正
             </Button>
             <Button
               size="sm"
-              disabled={!text.trim()}
+              disabled={!!reason || !text.trim()}
               onClick={() => void send("suggest")}
             >
               建议别名

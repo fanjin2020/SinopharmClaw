@@ -69,10 +69,9 @@ def qualification(n, errors, tail=0.05):
     return dict(n=n, errors=errors, upper=upper)
 
 
-def behavioral_signal(events, explicit=""):
-    """对脱敏事件作人工复核分类，事件的布尔项表示条件和目标均未变化。"""
-    if explicit in ("good", "wrong", "suggest"):
-        return explicit
+def behavioral_signal(events, explicit="", business=()):
+    """合并评价前先检查方向。下载和重问只能提示复核，不能抵消另一类反馈。"""
+    votes = {explicit, *business}
     signals = set()
     for action, seconds, same in set(events):
         if seconds < 0:
@@ -83,9 +82,11 @@ def behavioral_signal(events, explicit=""):
             signals.add("review_positive")
         elif action in ("cancel", "reask") and seconds <= 60:
             signals.add("review_negative")
-    if len(signals) > 1:
+    positive = "good" in votes or "review_positive" in signals
+    negative = bool(votes & {"wrong", "suggest"}) or "review_negative" in signals
+    if (positive and negative) or len(signals) > 1:
         return "conflict"
-    return next(iter(signals), "silent")
+    return next((v for v in ("wrong", "suggest", "good") if v in votes), next(iter(signals), "silent"))
 
 
 def gate_review(approved_pairs, planning_pairs=0):

@@ -1,4 +1,4 @@
-"""调度中心。标注、审核、离线训练、启用四步独立进行，自动切换需由管理员另行开启并通过原有回归和旁路检查。"""
+"""调度中心。标注、审核、离线训练、启用独立进行。自动流程最多启动旁路，切换生产版本须管理员确认。"""
 
 import asyncio
 import hashlib
@@ -7,7 +7,7 @@ import logging
 import re
 from collections import Counter
 from datetime import UTC, datetime, timedelta
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import uuid4
 
 import sqlalchemy as sa
@@ -41,6 +41,8 @@ class Policy(Strict):
     train_gated: bool = False
     auto_release: bool = False
     shadow_min_samples: int = Field(20, ge=1, le=1000000)
+    # 仅登记业务负责人确认的应用，缺失视为尚未确认，不能以全局值代填。
+    shadow_app_minimums: dict[Annotated[str, Field(min_length=1, max_length=36)], Annotated[int, Field(strict=True, ge=1, le=1000000)]] = Field(default_factory=dict, max_length=10000)
     shadow_min_coverage: float = Field(0.95, ge=0.01, le=1)
     history_limit: int = Field(12, ge=0, le=500)
     history_hours: int = Field(6, ge=1, le=168)
@@ -77,7 +79,7 @@ async def change_policy(db, settings, active, revision):
     if settings.train_gated and not (settings.router_v3 and settings.auto_skills):
         raise ValueError("训练 BGE 候选需同时启用第三版和自动技能。")
     if settings.auto_release and not all((settings.enabled, settings.router_v3, settings.auto_skills, settings.scheduled, settings.train_gated, settings.auto_evaluate, settings.auto_rollback)):
-        raise ValueError("自动切换需同时启用调度、第三版、自动技能、门控投影、定时训练、自动回归及回滚。")
+        raise ValueError("自动启动旁路需同时启用调度、第三版、自动技能、门控投影、定时训练、自动回归及回滚。")
     values = dict(settings=settings.model_dump(), active=active, revision=revision + 1, schedule_user=operator.get() if settings.scheduled or settings.auto_rollback else "")
     if revision:
         update = options.update().where(options.c.id == 1, options.c.revision == revision)
@@ -135,14 +137,31 @@ def values_for(body, agents):
     )
 
 
+def feedback_blocked(detail):
+    return bool(detail and not detail.get("confirmed") and (detail.get("conflict") or detail.get("owners")))
+
+
+async def blocked_events(db, rows):
+    """样本送审后如收到新的反向反馈，单条、批量审核和训练均须重新判断。"""
+    keys = [row["origin_event"] for row in rows if row.get("origin_event")]
+    blocked = set()
+    for start in range(0, len(keys), 400):
+        query = sa.select(traces.c.id, traces.c.reward_detail).where(traces.c.id.in_(keys[start : start + 400]))
+        blocked.update(key for key, detail in await db.execute(query) if feedback_blocked(detail))
+    return blocked
+
+
 async def sample(body, agents, key=None, *, event_id=None):
     values = values_for(body, agents)
     async with database.require_session_factory().begin() as db:
         if event_id:
             # 纠错关联只使用事件编号和当时的调度目标，不读取聊天内容。
-            event = await db.scalar(sa.select(traces.c.id).where(traces.c.id == event_id, traces.c.agent_id.in_(["", *(a.id for a in agents)])))
+            event = (await db.execute(sa.select(traces.c.reward_detail).where(traces.c.id == event_id, traces.c.agent_id.in_(["", *(a.id for a in agents)])).with_for_update())).first()
             if not event or await db.scalar(sa.select(samples.c.id).where(samples.c.origin_event == event_id)):
                 raise HTTPException(409, "调度记录已纠正或当前不可见")
+            detail = event.reward_detail or {}
+            if feedback_blocked(detail):
+                raise HTTPException(409, "反馈须先在应用质量管理中复核，只有确认错派才可关联调度纠正")
             values["origin_event"] = event_id
         if key:
             stmt = samples.update().where(samples.c.id == key, samples.c.revision == body.revision)
@@ -186,7 +205,7 @@ async def approve_batch(body, agents):
     clause = sa.and_(match, samples.c.approved.is_(False))
     async with database.require_session_factory().begin() as db:
         rows = (await db.execute(sa.select(samples).where(clause))).mappings().all()
-        if len(rows) != len(body.rows) or any(not checked(row, agents) for row in rows):
+        if len(rows) != len(body.rows) or any(not checked(row, agents) for row in rows) or await blocked_events(db, rows):
             raise HTTPException(409, "样本或授权已发生变化，请刷新后重新核对")
         changed = await db.execute(samples.update().where(clause).values(approved=True, revision=samples.c.revision + 1))
         if changed.rowcount != len(rows):
@@ -200,6 +219,8 @@ async def review(key, accept, agents, revision=None):
         row = (await db.execute(sa.select(samples).where(samples.c.id == key))).mappings().first()
         if not row or revision is not None and revision != row["revision"]:
             raise HTTPException(409, "样本已发生变化")
+        if accept and await blocked_events(db, [row]):
+            raise HTTPException(409, "原事件有未确认错派的负反馈，请先复核")
         if accept and not checked(row, agents):
             raise ValueError("目标已失效，请先更新样本")
         where = (samples.c.id == key) & (samples.c.revision == row["revision"])
@@ -242,7 +263,7 @@ async def generate(agents):
 def evaluate(rows, agents, model, cfg):
     # 验证问题单独标记，既不参与词频统计，也不用于拟合分类器。
     checks = [e for e in rows if e["validation"]]
-    correct = agent_hits = abstain = 0
+    correct = agent_hits = abstain = controls = control_errors = 0
     errors = Counter()
     for row in checks:
         result = engine.route(row["question"], agents, model=model, threshold=cfg.threshold, margin=cfg.margin)
@@ -252,7 +273,8 @@ def evaluate(rows, agents, model, cfg):
             result = ranker.refine(result, agents, row["question"], model["gated"], cfg)
         state = CONTROL_STATES.get(row.get("intent"))
         if state:
-            correct += int(result.state == state and not result.agent and not result.tasks)
+            controls += 1
+            control_errors += int(result.state != state or bool(result.agent or result.tasks))
             continue
         agent_hits += result.agent == row["agent_id"]
         if result.state in {"agent", "skill"} and (result.agent, result.skill) == (row["agent_id"], row["skill"]):
@@ -260,7 +282,7 @@ def evaluate(rows, agents, model, cfg):
         else:
             abstain += result.state not in {"agent", "skill"}
             errors[(row["agent_id"], row["skill"], result.agent, result.skill)] += 1
-    return dict(total=len(checks), correct=correct, agent_hits=agent_hits, abstain=abstain, confusion=[[*key, n] for key, n in errors.most_common(15)])
+    return dict(total=len(checks) - controls, controls=controls, control_errors=control_errors, correct=correct, agent_hits=agent_hits, abstain=abstain, confusion=[[*key, n] for key, n in errors.most_common(15)])
 
 
 async def approved_samples(db, agents):
@@ -268,7 +290,8 @@ async def approved_samples(db, agents):
     rows = (await db.execute(sa.select(samples).where(samples.c.approved.is_(True)).order_by(samples.c.id).limit(10001))).mappings().all()
     if len(rows) > 10000:
         raise ValueError("已审核样本超过一万条，请整理后重新训练和验证")
-    return [row for row in rows if checked(row, agents)]
+    blocked = await blocked_events(db, rows)
+    return [row for row in rows if checked(row, agents) and row["origin_event"] not in blocked]
 
 
 def build(rows, agents, cfg, hard_negatives=None):
@@ -464,7 +487,8 @@ async def dashboard(agents):
 
         signals = await summary(db, agents) if cfg.collect_signals else {}
         reviews = signals.pop("review", {})
-        recent = [dict(item, signal=reviews.get(item["id"], "")) for item in recent]
+        details = signals.pop("details", {})
+        recent = [dict(item, signal=reviews.get(item["id"], ""), feedback=details.get(item["id"])) for item in recent]
     return dict(
         behavior=signals,
         agents=[dict(id=a.id, app=a.app, name=a.name, description=a.description, skills=a.skills) for a in agents],
@@ -577,7 +601,7 @@ async def scheduled_release():
 
 
 async def watch():
-    """每分钟检查回滚，每小时分别尝试训练和推进获批的自动切换。"""
+    """每分钟检查回滚，每小时分别尝试训练和启动获批的旁路。"""
     ticks = 0
     while True:
         await asyncio.sleep(60)

@@ -10,6 +10,7 @@ export type ReasoningEffort = "low" | "medium" | "high";
 
 export interface Agent {
   name: string;
+  application_name?: string | null;
   display_name?: string | null;
   description: string;
   model: string | null;

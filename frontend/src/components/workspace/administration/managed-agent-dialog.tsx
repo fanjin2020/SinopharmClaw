@@ -15,6 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { Application } from "@/core/organization/applications";
+import { audienceDelta } from "@/core/organization/audience";
 import { directoryApi } from "@/core/organization/directory";
 
 import { AudienceEditor, type Audience } from "./audience-editor";
@@ -192,8 +193,10 @@ export function ManagedAgentDialog({
         await directoryApi(`${path}/grants`, "PUT", {
           app_id: app.id,
           revision: app.revision,
-          user_ids: audience.user_ids,
-          company_ids: audience.company_ids ?? [],
+          delta: audienceDelta(
+            row ? app.selections?.[row.id] : undefined,
+            audience,
+          ),
           all_members: !!audience.all_members,
         });
       } else if (mode === "remove" && row && path !== "agents") {

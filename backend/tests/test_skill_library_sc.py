@@ -108,13 +108,37 @@ def test_library_api_owner_only_and_recovery(tmp_path, monkeypatch):
     assert client.get(base + "/document/report?category=public").status_code == 404
     assert client.get(base + "/library").json()["builtins"][0]["removed"]
     assert client.post(base + "/library/report").status_code == 200
+    storage.append_history("personal", {"action": "human_edit", "file_path": "SKILL.md", "prev_content": "历史正文"})
+    history = base + "/custom/personal/history"
+    rollback = base + "/custom/personal/rollback"
+    assert client.get(history).json()["history"][0]["prev_content"] == "历史正文"
+    user.system_role = "user"
+    assert client.get(history).status_code == 403
+    assert client.post(rollback, json={}).status_code == 403
+    user.system_role = "admin"
+    with monkeypatch.context() as denied:
+        provider = SimpleNamespace(filter_resources=lambda *args: [])
+        denied.setattr(skills, "resolve_skill_authorization", lambda *args, **kwargs: (provider, object()))
+        assert client.get(history).status_code == 404
+        assert client.post(rollback, json={}).status_code == 404
     key = {"password": "Test123456-Private"}
     assert client.post(base + "/vault/personal/lock", json=key).status_code == 200
     assert client.get(base + "/document/personal?category=custom").status_code == 404
     result = client.post(base + "/vault/personal/view", json=key)
     assert result.json()["content"].endswith("正文")
     assert "no-store" in result.headers["cache-control"]
+    # 一次性解密查看不授予历史访问权。即使残留同名历史，也不能绕过加密。
+    storage.append_history("personal", {"action": "human_delete", "prev_content": "残留明文"})
+    assert client.get(history).status_code == 404
+    assert client.post(rollback, json={}).status_code == 404
+    assert not storage.get_custom_skill_file("personal").exists()
+    storage.get_skill_history_file("personal").unlink()
+    assert client.post(base + "/vault/personal/restore", json=key).status_code == 200
+    assert client.get(history).json()["history"][0]["prev_content"] == "历史正文"
     user.system_role = "user"
     assert client.delete(base + "/library/report").status_code == 403
     storage = storage_for(tmp_path, monkeypatch, str(uuid4()))
     assert client.post(base + "/vault/personal/view", json=key).status_code == 403
+    user.system_role = "admin"
+    assert client.get(history).status_code == 403
+    assert client.post(rollback, json={}).status_code == 403

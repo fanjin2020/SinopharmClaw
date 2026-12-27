@@ -242,6 +242,39 @@ test("查看效果时区分实际调度量和独立验证准确率，空分母�
   );
 });
 
+test("下载和点赞不能覆盖口径纠错，复核前不能修改调度", async () => {
+  rs.mocked(directoryApi).mockResolvedValue({
+    ...seed,
+    events: [
+      {
+        id: "event-1",
+        agent_id: "a",
+        skill: "payroll",
+        state: "skill",
+        version: "",
+        score: 0.9,
+        created_at: "2026-12-17T05:48:00Z",
+        signal: "conflict",
+        feedback: {
+          chat: "good",
+          business: ["wrong"],
+          actions: ["download"],
+          reasons: ["metric"],
+          owners: ["metrics"],
+          confirmed: false,
+        },
+      },
+    ],
+  });
+  render(<DispatchConsole />);
+  fireEvent.click(await screen.findByText("待纠正问题"));
+  expect(screen.getByText(/聊天评价 用户认可.*需要纠正.*下载/)).toBeTruthy();
+  expect(screen.getByText(/口径不对.*指标负责人.*冲突待复核/)).toBeTruthy();
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: "纠正" }).disabled,
+  ).toBe(true);
+});
+
 test("从调度事件纠正为取消意图时清空技能，显式填写脱敏样本", async () => {
   rs.mocked(directoryApi).mockResolvedValue({
     ...seed,
@@ -396,7 +429,45 @@ test("BGE 候选同时显示盲测分母、空集和新增样本，仍需回归�
   expect(screen.getByText("运行回归评估")).toBeTruthy();
 });
 
-test("旧配置默认展示候选，事件、训练和切换都需要管理员单独开启", async () => {
+test("规则命中不当作有效样本或准确率，手动上线按钮保持禁用", async () => {
+  rs.mocked(directoryApi).mockResolvedValue({
+    ...seed,
+    versions: [
+      {
+        id: "sample",
+        status: "shadow",
+        engine_type: "sc_router_bge",
+        shadow_at: "2026-01-01T01:00:00Z",
+        window_complete: true,
+        parent_id: "",
+        summary: { size: 12, validation: { total: 0 } },
+        comparison: {
+          count: 20,
+          changed: 0,
+          invalid: 0,
+          valid: 20,
+          coverage: 1,
+          rule_hits: 20,
+          effective: 0,
+          ready: false,
+          applications: { hr: { effective: 0, minimum: 10 } },
+          reasons: ["候选有效样本不足"],
+        },
+      },
+    ],
+  });
+  render(<DispatchConsole />);
+  fireEvent.click(await screen.findByText("高级管理"));
+  fireEvent.click(await screen.findByText("模型版本"));
+  expect(screen.getByText(/候选有效样本不足/)).toBeTruthy();
+  expect(screen.getByText(/旁路准确率不可估计/)).toBeTruthy();
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: "确认上线" })
+      .disabled,
+  ).toBe(true);
+});
+
+test("旧配置默认展示候选，事件、训练和旁路都需要管理员单独开启", async () => {
   rs.mocked(directoryApi).mockResolvedValue(seed);
   render(<DispatchConsole />);
   fireEvent.click(await screen.findByText("高级管理"));
@@ -409,7 +480,7 @@ test("旧配置默认展示候选，事件、训练和切换都需要管理员�
   for (const name of [
     /记录调度反馈/,
     /训练本地 BGE 候选/,
-    /通过审核与旁路后自动切换/,
+    /通过审核后自动启动旁路/,
   ]) {
     expect(
       screen.getByRole<HTMLInputElement>("checkbox", { name }).checked,

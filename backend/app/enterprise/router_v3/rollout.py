@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from uuid import uuid4
@@ -21,6 +22,7 @@ from sinopharm.persistence.intelligence import cases
 from sinopharm.persistence.intelligence_router import eval_runs, models, traces
 
 from . import regression_gate, slm_planner, trainer_pipeline
+from .schemas import Plan
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +42,7 @@ async def evidence(db, agents, cfg):
     prior = [r for r in (await db.execute(sa.select(cases).where(cases.c.owner == operator.get()).order_by(cases.c.id))).mappings() if (r["last_result"] or {}).get("passed")]
     signature = digest(
         [
-            "source-and-follow-v3",
+            "source-and-follow-v4",
             operator.get(),
             cfg.model_dump(),
             sorted((a.id, a.app, a.description, a.name, a.signatures, a.skills, a.joints, a.follow, a.sources, a.source_kinds, a.asset_views) for a in agents),
@@ -108,7 +110,9 @@ async def evaluate(key, agents):
                 passed_gate=verdict["passed_gate"],
                 report_json=report,
                 p95_latency_ms=candidate["p95_ms"],
-                **{k: candidate[k] for k in ("golden_acc", "dag_f1", "cases_pass_rate", "regression_fix_rate", "auth_leak_count")},
+                # 兼容历史非空索引列。报告的空值和分母是展示、判定的唯一依据。
+                golden_acc=candidate["golden_acc"] if candidate["golden_acc"] is not None else -1,
+                **{k: candidate[k] for k in ("dag_f1", "cases_pass_rate", "regression_fix_rate", "auth_leak_count")},
             )
         )
         await audit(db, "调度回归评估", key, 通过=verdict["passed_gate"])
@@ -155,35 +159,96 @@ async def start(key, agents, revision):
         return await manager.change_policy(db, cfg, active, current)
 
 
-def comparison_stats(items, cfg):
-    counts = dict(count=0, changed=0, invalid=0, valid=0, completed=0, skipped=0, pending=0, timeout=0, failed=0)
+def participation(choice, candidate, engine_type):
+    """只将本候选实际处理的决策计入，独立实验观察器的结果不参与门禁。"""
+    apps = sorted({task["app"] for task in choice.tasks} or ({choice.app} if choice.app else set()))
+    if choice.operation in {"follow", "correction", "add", "missing"} or choice.inherited:
+        kind = "followup"
+    elif choice.operation in {"cancel", "control", "general", "reset"} or choice.state in {"cancelled", "general"}:
+        kind = "control"
+    else:
+        kind = "multi" if len(apps) > 1 else "single"
+    joint = any(step.get("source_kind") == "joint_metric" for step in (choice.plan_json or {}).get("steps", []))
+    direct = choice.exact or choice.routing_tier == "anchor" or joint or choice.operation in {"cancel", "control", "general", "reset", "follow", "missing", "revoked"}
+    ranked = {
+        "sc_router_bge": choice.routing_tier == "bge",
+        "local_slm_lora": choice.routing_tier == "stage2_slm",
+        "sc_router_2_5": choice.classifier_ranked,
+    }.get(engine_type, False)
+    return dict(candidate=candidate, apps=apps, kind=kind, ranked=ranked and not direct, rule_hit=direct)
+
+
+def comparison_stats(items, cfg, *, candidate="", required_apps=()):
+    counts = dict(count=0, changed=0, invalid=0, valid=0, completed=0, skipped=0, pending=0, timeout=0, failed=0, effective=0, effective_changed=0, rule_hits=0)
+    by_kind = {kind: dict(total=0, effective=0) for kind in ("control", "single", "multi", "followup", "unknown")}
+    per_app = Counter()
+    minimums = getattr(cfg, "shadow_app_minimums", {})
     for item in items:
         counts["count"] += 1
         item = item if isinstance(item, dict) else {}
+        kind = item.get("kind")
+        bucket = by_kind[kind] if isinstance(kind, str) and kind in by_kind else by_kind["unknown"]
+        bucket["total"] += 1
         status = item.get("status")
         if status in ("skipped", "pending", "timeout", "failed"):
             counts[status] += 1
             continue
-        # 旧版仅有 invalid=True 的占位记录无法证明模型已经执行。
-        if status != "complete" and not (status is None and "plan" in item):
+        if status != "complete":
             counts["failed"] += 1
             continue
         counts["completed"] += 1
         counts["changed"] += int(item.get("changed") is True)
-        counts["valid" if item.get("invalid") is False else "invalid"] += 1
+        counts["rule_hits"] += int(item.get("rule_hit") is True)
+        try:
+            plan = Plan.model_validate(item.get("plan"))
+        except ValueError:
+            counts["invalid"] += 1
+            continue
+        if item.get("invalid") is not False or type(item.get("changed")) is not bool:
+            counts["invalid"] += 1
+            continue
+        counts["valid"] += 1
+        if not candidate or item.get("candidate") != candidate or item.get("ranked") is not True or item.get("rule_hit") is not False or kind not in ("single", "multi", "followup"):
+            continue
+        # 无目标的澄清、旧数据或不匹配的脱敏标识，均不能填补某个应用的缺口。
+        apps = sorted({step.target.partition("::")[0] for step in plan.steps})
+        if not apps or not apps[0] or item.get("apps") != apps or any(step.target.count("::") != 2 for step in plan.steps):
+            continue
+        if kind != "followup" and (kind == "multi") != (len(apps) > 1):
+            continue
+        counts["effective"] += 1
+        counts["effective_changed"] += int(item["changed"])
+        bucket["effective"] += 1
+        per_app.update(apps)
     coverage = counts["completed"] / max(1, counts["count"])
-    # 差异并不必然代表错误。差异过多需先人工复核，再启动新一轮旁路。
     change_rate = counts["changed"] / max(1, counts["completed"])
-    return dict(**counts, coverage=coverage, change_rate=change_rate, ready=change_rate <= 0.20 and not counts["invalid"] and counts["valid"] >= cfg.shadow_min_samples and coverage >= cfg.shadow_min_coverage)
+    effective_rate = counts["effective_changed"] / counts["effective"] if counts["effective"] else None
+    scope = set(required_apps) | set(per_app)
+    applications = {app: dict(effective=per_app[app], minimum=minimums.get(app)) for app in sorted(scope)}
+    reasons = []
+    if counts["effective"] < cfg.shadow_min_samples:
+        reasons.append("候选有效样本不足")
+    if any(app not in minimums for app in scope):
+        reasons.append("应用样本门槛待业务负责人确认")
+    if any(per_app[app] < minimums[app] for app in scope if app in minimums):
+        reasons.append("部分应用有效样本不足")
+    if counts["invalid"] or coverage < cfg.shadow_min_coverage:
+        reasons.append("存在无效计划或完成率不足")
+    if change_rate > 0.20 or effective_rate is not None and effective_rate > 0.20:
+        reasons.append("全部计划或候选实际排序计划差异率超过 20%")
+    # 旁路没有独立标准答案，计划相同也不能算作正确。
+    return dict(**counts, coverage=coverage, change_rate=change_rate, effective_change_rate=effective_rate, accuracy=None, kinds=by_kind, applications=applications, reasons=reasons, ready=not reasons)
 
 
 async def stats(db, row, cfg=None):
     if cfg is None:
         cfg = (await manager.policy(db))[0]
-    if not row["shadow_at"]:
-        return comparison_stats([], cfg)
-    query = sa.select(traces.c.shadow_plan_json).where(traces.c.shadow_version == row["id"], traces.c.version == row["parent_id"], traces.c.created_at >= row["shadow_at"])
-    return comparison_stats(await db.scalars(query), cfg)
+    required = {app for app, _, _ in row.get("summary", {}).get("targets", [])}
+    items = []
+    if row["shadow_at"]:
+        query = sa.select(traces.c.shadow_plan_json).where(traces.c.shadow_version == row["id"], traces.c.version == row["parent_id"], traces.c.created_at >= row["shadow_at"])
+        items = await db.scalars(query)
+    return comparison_stats(items, cfg, candidate=row["id"], required_apps=required)
 
 
 async def promote(db, row, agents, cfg, active):
@@ -192,7 +257,7 @@ async def promote(db, row, agents, cfg, active):
     await require_gate(db, row, agents, cfg, active)
     summary = await stats(db, row, cfg)
     if not summary["ready"]:
-        raise ValueError("旁路有效样本或覆盖率不足，存在无效计划或差异率超过 20%。请检查对比任务，必要时重新开始旁路。")
+        raise ValueError("、".join(summary["reasons"]) + "。请核对本轮旁路。")
     await audit(db, "确认调度候选上线", row["id"], 对比=summary)
 
 

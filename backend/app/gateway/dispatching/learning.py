@@ -81,7 +81,7 @@ async def verify(db, row, agents):
 
 
 async def release():
-    """一次只推进一个阶段。配置人失权、未完成回归或无真实对比时均不能上线。"""
+    """兼容既有 auto_release 策略。自动运行只到旁路，转正由管理员另行确认。"""
     from app.gateway.dispatching.runtime import catalog
     from sinopharm.persistence.user.model import UserRow
 
@@ -105,16 +105,12 @@ async def release():
             if not row["shadow_at"] or as_utc(row["shadow_at"]) > now() - timedelta(hours=24):
                 return False
             stats = await rollout.stats(db, row, cfg)
-            if not stats["ready"]:
-                return False
+            return "awaiting_approval" if stats["ready"] else False
     token = operator.set(uid)
     try:
         agents = await catalog(SimpleNamespace(state=SimpleNamespace(user=actor)))
-        if not shadow:
-            await rollout.start(row["id"], agents, revision)
-            return "shadow"
-        await manager.activate(row["id"], agents, revision)
-        return "active"
+        await rollout.start(row["id"], agents, revision)
+        return "shadow"
     finally:
         operator.reset(token)
 

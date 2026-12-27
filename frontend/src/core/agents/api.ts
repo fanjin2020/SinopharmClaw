@@ -3,6 +3,7 @@ import {
   gatewayFetch,
   type GatewayRequestInit,
 } from "@/core/api/gateway-request";
+import type { audienceDelta } from "@/core/organization/audience";
 export { fetchAgentsApiEnabled } from "@/core/features/api";
 
 import type {
@@ -38,7 +39,7 @@ function isAgentsApiDisabledDetail(detail: string | undefined): boolean {
 }
 
 export async function listAgents(): Promise<Agent[]> {
-  const res = await gatewayFetch("/api/agents", undefined);
+  const res = await gatewayFetch("/api/agents", { cache: "no-store" });
   if (!res.ok) await throwGatewayApiError(res, "智能体列表读取失败");
   const data = (await res.json()) as { agents: Agent[] };
   return data.agents;
@@ -54,7 +55,11 @@ export async function listAgentToolGroups(): Promise<string[]> {
 }
 
 export async function getAgent(name: string): Promise<Agent> {
-  const res = await gatewayFetch("/api/agents/{name}", undefined, { name });
+  const res = await gatewayFetch(
+    "/api/agents/{name}",
+    { cache: "no-store" },
+    { name },
+  );
   if (!res.ok) throw new Error(`Agent '${name}' not found`);
   return res.json() as Promise<Agent>;
 }
@@ -179,7 +184,12 @@ export function loadAgentAssignments(name: string, signal?: AbortSignal) {
   return requestAgentAssignments(name, { signal });
 }
 
-export function saveAgentAssignments(name: string, audience: AgentAudience) {
+export function saveAgentAssignments(
+  name: string,
+  audience:
+    | AgentAudience
+    | { delta: ReturnType<typeof audienceDelta>; all_members?: boolean },
+) {
   return requestAgentAssignments(name, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },

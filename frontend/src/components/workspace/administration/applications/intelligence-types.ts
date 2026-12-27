@@ -47,6 +47,8 @@ export interface Quality {
     metric: string;
     suggestion: string;
     rating?: string;
+    reason?: string;
+    owner?: string;
     frequency?: number;
     outcome: string;
   }[];
