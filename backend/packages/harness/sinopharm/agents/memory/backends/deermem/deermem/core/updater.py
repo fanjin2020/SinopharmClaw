@@ -13,6 +13,7 @@ import re
 import time
 import uuid
 from collections import OrderedDict
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -896,6 +897,286 @@ def _memory_language_preference(messages: list[Any]) -> str:
         if isinstance(locale, str) and locale in _MEMORY_UI_LANGUAGES:
             return f"Preferred memory language: {_MEMORY_UI_LANGUAGES[locale]} ({locale})"
     return ""
+
+
+def _review_stale_facts(current_memory, update_data, config: DeerMemConfig) -> None:
+    """仅处理有效的过期候选，删除和延长有效期的日志只记录事实标识及数量。"""
+    stale_removals = update_data.get("staleFactsToRemove", [])
+    stale_extensions = update_data.get("staleFactsToExtend", [])
+    has_staleness_ops = (isinstance(stale_removals, list) and stale_removals) or (isinstance(stale_extensions, list) and stale_extensions)
+    if has_staleness_ops:
+        candidate_ids = {f["id"] for f in _select_stale_candidates(current_memory, config) if f.get("id") is not None}
+
+        proposed_remove_ids: set[str] = set()
+        if isinstance(stale_removals, list) and stale_removals:
+            proposed_remove_ids = {entry["id"] for entry in stale_removals if isinstance(entry, dict) and "id" in entry}
+            stale_ids_to_remove = proposed_remove_ids & candidate_ids
+
+            if not stale_ids_to_remove:
+                stale_removals = []
+            else:
+                max_stale = config.staleness_max_removals_per_cycle
+                if len(stale_ids_to_remove) > max_stale:
+                    stale_facts = [f for f in current_memory.get("facts", []) if f.get("id") in stale_ids_to_remove]
+                    stale_facts.sort(key=_coerce_source_confidence)
+                    stale_ids_to_remove = {f["id"] for f in stale_facts[:max_stale]}
+
+                current_memory["facts"] = [f for f in current_memory.get("facts", []) if f.get("id") not in stale_ids_to_remove]
+
+            for entry in stale_removals:
+                if isinstance(entry, dict) and entry.get("id") in stale_ids_to_remove:
+                    logger.info("已清理过期记忆，记录编号 %s", entry["id"])
+
+        if isinstance(stale_extensions, list) and stale_extensions:
+            extendable_ids = candidate_ids - proposed_remove_ids
+            ext_by_id = {e["id"]: e for e in stale_extensions if isinstance(e, dict) and isinstance(e.get("id"), str) and e["id"] in extendable_ids}
+            if ext_by_id:
+                now_utc = datetime.now(UTC)
+                max_ext = config.staleness_max_extension_days
+                updated_facts: list[dict[str, Any]] = []
+                for fact in current_memory.get("facts", []):
+                    fid = fact.get("id")
+                    ext = ext_by_id.get(fid) if fid else None
+                    if ext is not None:
+                        extend_by = ext.get("extend_by_days")
+                        if isinstance(extend_by, (int, float)) and not isinstance(extend_by, bool):
+                            extend_by_int = int(extend_by)  # 守卫前先胁迫
+                            if extend_by_int > 0:
+                                created = _parse_fact_datetime(fact.get("createdAt", ""))
+                                if created is None:
+                                    updated_facts.append(fact)
+                                    continue
+                                days_since = int((now_utc - created).total_seconds() // 86400)
+                                new_evd = min(days_since + extend_by_int, max_ext)
+                                fact = {**fact, "expected_valid_days": new_evd}
+                                logger.info("已延长记忆有效期，记录编号 %s，增加 %d 天，调整后 %d 天", fid, extend_by_int, new_evd)
+
+                    updated_facts.append(fact)
+                current_memory["facts"] = updated_facts
+
+
+@dataclass
+class _FactChanges:
+    """暂存本轮候选，待容量限制和合并结束后，按仍保留的事实计数。"""
+
+    passed_threshold: int
+    replacement_keys: dict[int, str]
+    added_ids: list[str]
+    merged_ids: set[str]
+    merged_objects: dict[int, dict[str, Any]]
+
+
+def _accept_new_facts(current_memory, update_data, config: DeerMemConfig, now: str, thread_id: str | None, metrics, reject_by_scope_gate) -> _FactChanges:
+    """按作用域、置信度和去重规则更新事实，记录删除建议对应的替换依据。"""
+    existing_fact_keys = {fact_key for fact_key in (_fact_content_key(fact.get("content")) for fact in current_memory.get("facts", [])) if fact_key is not None}
+    new_facts = update_data.get("newFacts", [])
+    creation_cap = int(config.staleness_age_days * config.staleness_max_lifetime_multiplier)
+    passed_threshold = 0
+    replacement_fact_keys: dict[int, str] = {}
+    added_fact_ids: list[str] = []
+    changed_merge_ids: set[str] = set()
+    changed_merge_facts: dict[int, dict[str, Any]] = {}
+    removal_proposals = [removal for key in ("factsToRemove", "staleFactsToRemove") for removal in (update_data.get(key) if isinstance(update_data.get(key), list) else []) if isinstance(removal, dict)]
+    removal_target_ids = {removal["id"] for removal in removal_proposals if isinstance(removal.get("id"), str)}
+    replacement_indices = {index for removal in removal_proposals if isinstance(index := removal.get("replacementFactIndex"), int) and not isinstance(index, bool) and index >= 0}
+    for fact_index, fact in enumerate(new_facts):
+        confidence = fact.get("confidence", 0.5)
+        if confidence >= config.fact_confidence_threshold:
+            passed_threshold += 1
+        rejection_reason = _fact_scope_gate_reason(fact)
+        if rejection_reason is not None:
+            reject_by_scope_gate("facts", rejection_reason)
+            continue
+        if confidence < config.fact_confidence_threshold:
+            continue
+        raw_content = fact.get("content", "")
+        if not isinstance(raw_content, str):
+            continue
+        normalized_content = raw_content.strip()
+        fact_key = _fact_content_key(normalized_content)
+        if fact_key is None:
+            continue
+        replacement_fact_keys[fact_index] = fact_key
+        if fact_key in existing_fact_keys:
+            continue
+
+        if config.fact_dedup_enabled and fact_index not in replacement_indices:
+            merge_target = _find_dedup_merge_target(
+                normalized_content,
+                fact.get("category", "context"),
+                [candidate for candidate in current_memory.get("facts", []) if candidate.get("id") not in removal_target_ids],
+                threshold=config.fact_dedup_similarity_threshold,
+            )
+            if merge_target is not None:
+                try:
+                    existing_confidence = float(merge_target.get("confidence"))
+                    if not math.isfinite(existing_confidence):
+                        raise ValueError
+                except (TypeError, ValueError):
+                    existing_confidence = 0.0
+                if confidence > existing_confidence:
+                    merge_target["confidence"] = confidence
+                    merge_target["source"] = thread_id or "unknown"
+                    merge_target_id = merge_target.get("id")
+                    if isinstance(merge_target_id, str):
+                        changed_merge_ids.add(merge_target_id)
+                    else:
+                        changed_merge_facts[id(merge_target)] = merge_target
+                if metrics is not None:
+                    metrics["facts_merged_dedup"] = metrics.get("facts_merged_dedup", 0) + 1
+                logger.info(
+                    "Near-duplicate fact merge proposed: target_id=%s proposal_index=%d confidence_raised=%s",
+                    merge_target.get("id"),
+                    fact_index,
+                    confidence > existing_confidence,
+                )
+                continue
+
+        fact_entry = {
+            "id": f"fact_{uuid.uuid4().hex[:8]}",
+            "content": normalized_content,
+            "category": fact.get("category", "context"),
+            "confidence": confidence,
+            "createdAt": now,
+            "source": thread_id or "unknown",
+        }
+        source_error = fact.get("sourceError")
+        if isinstance(source_error, str):
+            normalized_source_error = source_error.strip()
+            if normalized_source_error:
+                fact_entry["sourceError"] = normalized_source_error
+        evd = _read_expected_valid_days(fact)
+        if evd is not None:
+            fact_entry["expected_valid_days"] = min(evd, creation_cap)
+        current_memory["facts"].append(fact_entry)
+        existing_fact_keys.add(fact_key)
+        added_fact_ids.append(fact_entry["id"])
+
+    return _FactChanges(passed_threshold, replacement_fact_keys, added_fact_ids, changed_merge_ids, changed_merge_facts)
+
+
+def _remove_replaced_facts(current_memory, update_data, replacement_fact_keys, reject_by_scope_gate) -> int:
+    """要求替换项在容量筛选后确实存在，统计实际删除的原始事实数。"""
+    fact_ids_to_remove: set[str] = set()
+    for removal in update_data.get("factsToRemove", []):
+        if not isinstance(removal, dict):
+            reject_by_scope_gate("removals", "missing")
+            continue
+        rejection_reason = _removal_scope_gate_reason(removal)
+        if rejection_reason is not None:
+            reject_by_scope_gate("removals", rejection_reason)
+            continue
+        fact_id = removal.get("id")
+        if not isinstance(fact_id, str) or not fact_id:
+            reject_by_scope_gate("removals", "missing")
+            continue
+        if "replacementFactIndex" in removal:
+            replacement_index = removal.get("replacementFactIndex")
+            if not isinstance(replacement_index, int) or isinstance(replacement_index, bool) or replacement_index < 0:
+                reject_by_scope_gate("removals", "replacement")
+                continue
+            replacement_key = replacement_fact_keys.get(replacement_index)
+            if replacement_key is None or not any(fact.get("id") != fact_id and _fact_content_key(fact.get("content")) == replacement_key for fact in current_memory.get("facts", [])):
+                reject_by_scope_gate("removals", "replacement")
+                continue
+        fact_ids_to_remove.add(fact_id)
+
+    if fact_ids_to_remove:
+        landed_removals = fact_ids_to_remove & {fact.get("id") for fact in current_memory.get("facts", []) if isinstance(fact, dict)}
+        if landed_removals:
+            current_memory["facts"] = [fact for fact in current_memory.get("facts", []) if fact.get("id") not in landed_removals]
+            return len(landed_removals)
+    return 0
+
+
+def _consolidate_facts(current_memory, update_data, config: DeerMemConfig, now: str, reject_by_scope_gate) -> int:
+    """合并来源互不重叠的事实，沿用最早的到期时间，不记录记忆正文。"""
+    if config.consolidation_enabled:
+        consolidation_decisions = update_data.get("factsToConsolidate", [])
+        if isinstance(consolidation_decisions, list) and consolidation_decisions:
+            fact_index = {f.get("id"): f for f in current_memory.get("facts", []) if isinstance(f, dict)}
+            max_groups = config.consolidation_max_groups_per_cycle
+            max_sources = config.consolidation_max_sources
+            creation_cap = int(config.staleness_age_days * config.staleness_max_lifetime_multiplier)
+            ids_consumed: set[str] = set()
+            new_consolidated: list[dict[str, Any]] = []
+            merge_count = 0
+
+            allowed_source_ids = {f["id"] for group in _select_consolidation_candidates(current_memory, config).values() for f in group if f.get("id") is not None}
+
+            for decision in consolidation_decisions:
+                if merge_count >= max_groups:
+                    break
+
+                source_ids = decision.get("sourceIds", [])
+                consolidated = decision.get("consolidated", {})
+
+                if any(sid in ids_consumed or sid not in fact_index or sid not in allowed_source_ids for sid in source_ids):
+                    continue
+                if not (2 <= len(source_ids) <= max_sources):
+                    continue
+
+                content = consolidated.get("content", "")
+                if not isinstance(content, str) or not content.strip():
+                    continue
+                rejection_reason = _fact_scope_gate_reason(consolidated)
+                if rejection_reason is not None:
+                    reject_by_scope_gate("consolidations", rejection_reason)
+                    continue
+
+                source_confidences = [_coerce_source_confidence(fact_index[sid]) for sid in source_ids]
+                max_source_conf = max(source_confidences)
+
+                raw_llm_conf = consolidated.get("confidence")
+                if isinstance(raw_llm_conf, (int, float)) and not isinstance(raw_llm_conf, bool) and math.isfinite(float(raw_llm_conf)):
+                    fact_confidence = min(max(0.0, min(float(raw_llm_conf), 1.0)), max_source_conf)
+                else:
+                    fact_confidence = max_source_conf
+
+                if fact_confidence < config.fact_confidence_threshold:
+                    continue
+
+                _fallback_dt = _parse_fact_datetime(now) or datetime.now(UTC)
+                _source_dts = [_parse_fact_datetime(fact_index[sid].get("createdAt") or "") or _fallback_dt for sid in source_ids]
+                _newest_dt = max(_source_dts)
+                source_created_at = _newest_dt.isoformat().removesuffix("+00:00") + "Z"
+                new_fact: dict[str, Any] = {
+                    "id": f"fact_{uuid.uuid4().hex[:8]}",
+                    "content": content.strip(),
+                    "category": consolidated.get("category", "context"),
+                    "confidence": fact_confidence,
+                    "createdAt": source_created_at,
+                    "consolidatedAt": now,
+                    "source": "consolidation",
+                    "consolidatedFrom": list(source_ids),
+                }
+                source_errors = list(dict.fromkeys(e for sid in source_ids if isinstance((e := fact_index[sid].get("sourceError")), str) and e.strip()))
+                if source_errors:
+                    new_fact["sourceError"] = "\n".join(source_errors)
+
+                global_age = config.staleness_age_days
+                source_deadlines: list[datetime] = []
+                for sid, dt in zip(source_ids, _source_dts):
+                    eff = _effective_fact_staleness_age(fact_index[sid], config)
+                    deadline = _safe_add_days(dt, eff)
+                    if deadline is None:
+                        deadline = _safe_add_days(dt, global_age) or _newest_dt
+                    source_deadlines.append(deadline)
+                earliest_deadline = min(source_deadlines)
+                days_until_earliest = int((earliest_deadline - _newest_dt).total_seconds() // 86400)
+                inherited_evd = max(days_until_earliest, 1)
+                new_fact["expected_valid_days"] = min(inherited_evd, creation_cap)
+
+                ids_consumed.update(source_ids)
+                new_consolidated.append(new_fact)
+                merge_count += 1
+                logger.info("完成记忆合并，来源记录数 %d", len(source_ids))
+
+            if ids_consumed:
+                current_memory["facts"] = [f for f in current_memory.get("facts", []) if f.get("id") not in ids_consumed]
+                current_memory["facts"].extend(new_consolidated)
+                return merge_count
+    return 0
 
 
 class MemoryUpdater:
@@ -2187,12 +2468,6 @@ class MemoryUpdater:
         """
         config = self._config
         now = utc_now_iso_z()
-        # 实际落地的变相，在真实应用站点计算。新
-        # 事实只有在能力执行(和任何合并通行证)结
-        # 束后才会算，而不是在附件。这是预屏的"
-        # 价值记忆"信号:一个唯一效果是简要重写的
-        # 批次计为零，所以一个跳出它不是错的记忆
-        # (预选设计§5).
         mutations_accepted = 0
         scope_gate_rejections: dict[str, dict[str, int]] = {
             "facts": {"missing": 0, "scope": 0, "durability": 0, "authority": 0},
@@ -2204,11 +2479,6 @@ class MemoryUpdater:
         def reject_by_scope_gate(kind: str, reason: str) -> None:
             scope_gate_rejections[kind][reason] += 1
 
-        # 明确确认与提取重复不同。 确定性门是批
-        # 量级的: 它只证明过去六条被过滤的信息
-        # 中的人文信息符合强化模式。 LLM 仍然
-        # 负责将该信号绑定在现有的ID上， 其必
-        # 须使用用户扫描， 并带有非空心的理由。
         tracks_hybrid_signals = config.fact_eviction_policy == EVICTION_POLICY_HYBRID_V1 or config.fact_eviction_shadow_enabled
         if tracks_hybrid_signals and "reinforcement" in signals:
             reinforced_ids = {
@@ -2216,10 +2486,6 @@ class MemoryUpdater:
                 for entry in update_data.get("factsToReinforce", [])
                 if isinstance(entry, dict) and entry.get("scope") == "user" and isinstance(entry.get("reason"), str) and entry["reason"].strip() and isinstance(entry.get("id"), str)
             }
-            # 只有实际存在的id才能被确认。 不
-            # 存在的目标改变不了什么，所以计数它会
-            # 报告一个从未登陆过的被接受的突变(
-            # 预屏评价将计数器读作"价值记忆").
             reinforced_ids &= {fact.get("id") for fact in current_memory.get("facts", []) if isinstance(fact, dict)}
             if reinforced_ids:
                 current_memory["facts"] = [
@@ -2234,7 +2500,6 @@ class MemoryUpdater:
                 ]
                 mutations_accepted += len(reinforced_ids)
 
-        # 更新用户部分
         user_updates = update_data.get("user", {})
         for section in ["workContext", "personalContext", "topOfMind", "cognitiveStyle"]:
             section_data = user_updates.get(section, {})
@@ -2249,7 +2514,6 @@ class MemoryUpdater:
                     "updatedAt": now,
                 }
 
-        # 更新历史部分
         history_updates = update_data.get("history", {})
         for section in ["recentMonths", "earlierContext", "longTermBackground"]:
             section_data = history_updates.get(section, {})
@@ -2264,235 +2528,10 @@ class MemoryUpdater:
                     "updatedAt": now,
                 }
 
-        # ── 过期记忆审核处理移除与延长有效期 ──
-        # 两种操作共用一次候选集校验和同一份
-        # candidate_ids。proposed_remove_ids
-        # 在子块外保存，覆盖模型建议移除
-        # 的全部事实，包括本轮受数量限制而未执行的建议。
-        # 即使帽子没有了，也绝不能无声地延长。
-        stale_removals = update_data.get("staleFactsToRemove", [])
-        stale_extensions = update_data.get("staleFactsToExtend", [])
-        has_staleness_ops = (isinstance(stale_removals, list) and stale_removals) or (isinstance(stale_extensions, list) and stale_extensions)
-        if has_staleness_ops:
-            # 决定性的守护者:与实际的固态候选人相交，这样
-            # LLM 的滑倒就使得一个受保护的类别或非年
-            # 龄的事实id被默默地拒绝。 运行时无条件，应用
-            # 层的保护独立于 staleness_review_enabled
-            # 旗下模式行为 AND。
-            # id字段之前的事实:一个没有“id”的年老、不受保护的
-            # 事实是一个有效的固态候选，但又没有可以相交叉的ID,所以，
-            # 不要在这里提起 KeyError,而不要在这里提出。
-            candidate_ids = {f["id"] for f in _select_stale_candidates(current_memory, config) if f.get("id") is not None}
+        _review_stale_facts(current_memory, update_data, config)
+        changes = _accept_new_facts(current_memory, update_data, config, now, thread_id, metrics, reject_by_scope_gate)
 
-            # ── 移除 ──
-            proposed_remove_ids: set[str] = set()
-            if isinstance(stale_removals, list) and stale_removals:
-                proposed_remove_ids = {entry["id"] for entry in stale_removals if isinstance(entry, dict) and "id" in entry}
-                stale_ids_to_remove = proposed_remove_ids & candidate_ids
-
-                if not stale_ids_to_remove:
-                    stale_removals = []
-                else:
-                    # 安全性上限: 限制每个周期的最大固
-                    # 态清除。 当 LLM 返回超过上
-                    # 限时， 只保留最小的自信条目到上限，
-                    # 所以最有疑问的事实将被先删除。
-                    max_stale = config.staleness_max_removals_per_cycle
-                    if len(stale_ids_to_remove) > max_stale:
-                        stale_facts = [f for f in current_memory.get("facts", []) if f.get("id") in stale_ids_to_remove]
-                        stale_facts.sort(key=_coerce_source_confidence)
-                        stale_ids_to_remove = {f["id"] for f in stale_facts[:max_stale]}
-
-                    current_memory["facts"] = [f for f in current_memory.get("facts", []) if f.get("id") not in stale_ids_to_remove]
-
-                # 可观察性日志清除
-                for entry in stale_removals:
-                    if isinstance(entry, dict) and entry.get("id") in stale_ids_to_remove:
-                        logger.info(
-                            "Staleness review removed fact %s: %s",
-                            entry["id"],
-                            entry.get("reason", "no reason provided"),
-                        )
-
-            # · 寿命延长 · 调整 expected_valid_days
-            # 事实和争论 LLM 选择保留。
-            # 符合资格的事实是，被否决的候选人是: LLM 已经 NOT 提议
-            # 删除 - 包括仅因每周期上限阻止删除而幸存的窗口。新窗口为分钟
-            # ( 分钟)days_since + extend_by_days,
-            # staleness_max_extension_days).
-            # 延长使用绝对上限，而不是设定时间乘数上
-            # 限:它们是有意的审查决定，必须能够超
-            # 越原设定上限推进窗口，但绝对约束可以防
-            # 止时间delta溢出和 LLM 误射。
-            if isinstance(stale_extensions, list) and stale_extensions:
-                # 不包括所有 LLM -拟议的清除量，而不仅仅是被压缩的
-                # 一套，因此，一个上限-存活的拟议清除量事实从未被扩大。
-                extendable_ids = candidate_ids - proposed_remove_ids
-                ext_by_id = {e["id"]: e for e in stale_extensions if isinstance(e, dict) and isinstance(e.get("id"), str) and e["id"] in extendable_ids}
-                if ext_by_id:
-                    now_utc = datetime.now(UTC)
-                    max_ext = config.staleness_max_extension_days
-                    updated_facts: list[dict[str, Any]] = []
-                    for fact in current_memory.get("facts", []):
-                        fid = fact.get("id")
-                        ext = ext_by_id.get(fid) if fid else None
-                        if ext is not None:
-                            extend_by = ext.get("extend_by_days")
-                            if isinstance(extend_by, (int, float)) and not isinstance(extend_by, bool):
-                                extend_by_int = int(extend_by)  # 守卫前先胁迫
-                                if extend_by_int > 0:
-                                    created = _parse_fact_datetime(fact.get("createdAt", ""))
-                                    if created is None:
-                                        # 无法获取:_select_stale_candidates
-                                        # 已经排除了不可获取的事实 createdAt。
-                                        updated_facts.append(fact)
-                                        continue
-                                    days_since = int((now_utc - created).total_seconds() // 86400)
-                                    new_evd = min(days_since + extend_by_int, max_ext)
-                                    fact = {**fact, "expected_valid_days": new_evd}
-                                    logger.info(
-                                        "Staleness review extended fact %s by %d days (new expected_valid_days: %d): %s",
-                                        fid,
-                                        extend_by_int,
-                                        new_evd,
-                                        ext.get("reason", "no reason provided"),
-                                    )
-                        updated_facts.append(fact)
-                    current_memory["facts"] = updated_facts
-
-        # 添加新事实
-        existing_fact_keys = {fact_key for fact_key in (_fact_content_key(fact.get("content")) for fact in current_memory.get("facts", [])) if fact_key is not None}
-        new_facts = update_data.get("newFacts", [])
-        # 创建时间-寿命上限与下面的合并路径共享，因
-        # 此两个事实创建站点在一个地方适用相同的约束。
-        creation_cap = int(config.staleness_age_days * config.staleness_max_lifetime_multiplier)
-        # 两种独立的接受过滤器都制约着新的事实:定能范
-        # 围门和这个信任阈值。每个都在其过滤器的站点内计
-        # 算，因此它所报过滤器上的任何度量都不能漂移:
-        # ``facts_passed_confidence``
-        # 即使瞄准门拒绝，也算入出入限通行
-        # 证，而瞄准门反递增，无论信任检查是否通过。重复
-        # /空/超封度超过门槛的事实在这里仍然被计算在
-        # 内——衡量标准是一个入限信号(主机的拒绝率)
-        # 警告显示器过滤信心，而不是解
-        # 禁/超高盖),而不是持续实数。
-        passed_threshold = 0
-        replacement_fact_keys: dict[int, str] = {}
-        # 由此证书所附加的事实身份。 只有幸存
-        # 到最终事实集(参见标准块)时，它们才算
-        # 作可接受的变异:能力执法可以立即驱逐
-        # 一个，而后期的合并可以消耗一个作为源。
-        added_fact_ids: list[str] = []
-        # 现有事实 ID 几乎重复的合并实际上已经改变( 信
-        # 心的提高 )。 在同一生存规则下计算: 不可合并(
-        # 提议的信任度不高), 改变不了任何， 也不应该数。
-        changed_merge_ids: set[str] = set()
-        # 遗留的id-less facts不能与id相匹配，所以它
-        # 们被对象身份所跟踪。被编辑的记忆中目标dicts活下来。
-        changed_merge_facts: dict[int, dict[str, Any]] = {}
-        # 更正必须保留其拟议内容，而不是继承更古
-        # 老的句子，并避免强化任何拟议去除目标，
-        # 包括候选人警卫或上限所保留的陈旧目标。
-        # 这只排除了去除匹配。去除验证仍然在下面。
-        removal_proposals = [removal for key in ("factsToRemove", "staleFactsToRemove") for removal in (update_data.get(key) if isinstance(update_data.get(key), list) else []) if isinstance(removal, dict)]
-        removal_target_ids = {removal["id"] for removal in removal_proposals if isinstance(removal.get("id"), str)}
-        replacement_indices = {index for removal in removal_proposals if isinstance(index := removal.get("replacementFactIndex"), int) and not isinstance(index, bool) and index >= 0}
-        for fact_index, fact in enumerate(new_facts):
-            confidence = fact.get("confidence", 0.5)
-            if confidence >= config.fact_confidence_threshold:
-                passed_threshold += 1
-            rejection_reason = _fact_scope_gate_reason(fact)
-            if rejection_reason is not None:
-                reject_by_scope_gate("facts", rejection_reason)
-                continue
-            if confidence < config.fact_confidence_threshold:
-                continue
-            raw_content = fact.get("content", "")
-            if not isinstance(raw_content, str):
-                continue
-            normalized_content = raw_content.strip()
-            fact_key = _fact_content_key(normalized_content)
-            if fact_key is None:
-                # 空/ 白空只包含内容: 跳过它与上面的非字符串守护者一样， 而不是附加一个违反非空- 内容的不变量的空白事实。
-                continue
-            # 记住每个符合条件的替换对象的内容密钥， 即使
-            # 它已经存在。 双切删除只有在后切换时才安全。
-            # 记忆包含此内容的下方为 ID 目标之外。
-            replacement_fact_keys[fact_index] = fact_key
-            if fact_key in existing_fact_keys:
-                continue
-
-            # 笔记侧近复制门(问题#5252:一个拟议中的新事
-            # 实，即将一个同一类事实的原词拼写成一个同一类的事实，
-            # 而不是附加在后面。 现有的id/content/
-            # createdAt 仍然具有权威性。来源只是遵
-            # 循信心的增强，而从来不是未经证实的低信心的重述。
-            if config.fact_dedup_enabled and fact_index not in replacement_indices:
-                merge_target = _find_dedup_merge_target(
-                    normalized_content,
-                    fact.get("category", "context"),
-                    [candidate for candidate in current_memory.get("facts", []) if candidate.get("id") not in removal_target_ids],
-                    threshold=config.fact_dedup_similarity_threshold,
-                )
-                if merge_target is not None:
-                    try:
-                        existing_confidence = float(merge_target.get("confidence"))
-                        if not math.isfinite(existing_confidence):
-                            raise ValueError
-                    except (TypeError, ValueError):
-                        existing_confidence = 0.0
-                    if confidence > existing_confidence:
-                        merge_target["confidence"] = confidence
-                        merge_target["source"] = thread_id or "unknown"
-                        # 这种合并持续了对现有事实的改变，因此它
-                        # 也是一个变异的结果——但只有我们知道目标
-                        # 存活下来(下面的计数检查最终的设定).
-                        merge_target_id = merge_target.get("id")
-                        if isinstance(merge_target_id, str):
-                            changed_merge_ids.add(merge_target_id)
-                        else:
-                            changed_merge_facts[id(merge_target)] = merge_target
-                    if metrics is not None:
-                        metrics["facts_merged_dedup"] = metrics.get("facts_merged_dedup", 0) + 1
-                    # 新提案还没有持久 ID,记录其批量索
-                    # 引，而不是个人事实文本。这是一份拟议书
-                    # 写，而不是关于持久性已经成功的宣称。
-                    logger.info(
-                        "Near-duplicate fact merge proposed: target_id=%s proposal_index=%d confidence_raised=%s",
-                        merge_target.get("id"),
-                        fact_index,
-                        confidence > existing_confidence,
-                    )
-                    continue
-
-            fact_entry = {
-                "id": f"fact_{uuid.uuid4().hex[:8]}",
-                "content": normalized_content,
-                "category": fact.get("category", "context"),
-                "confidence": confidence,
-                "createdAt": now,
-                "source": thread_id or "unknown",
-            }
-            source_error = fact.get("sourceError")
-            if isinstance(source_error, str):
-                normalized_source_error = source_error.strip()
-                if normalized_source_error:
-                    fact_entry["sourceError"] = normalized_source_error
-            evd = _read_expected_valid_days(fact)
-            if evd is not None:
-                # 应用创建时间上限， 因此 LLM 无法指定无限
-                # 期地推迟 Staleness 重审的无限制寿命。
-                # 延长 staleFactsToExtend 通过自己的上限
-                # staleness_max_extension_days 绕过这一
-                # 上限，因为它们代表的是有意的审查决定，而不是不加控制的初始任务。
-                fact_entry["expected_valid_days"] = min(evd, creation_cap)
-            current_memory["facts"].append(fact_entry)
-            existing_fact_keys.add(fact_key)
-            added_fact_ids.append(fact_entry["id"])
-
-        # 使用来自单独的侧车服务，因此，
-        # 仅仅因为查询提醒了它们，就永
-        # 远不要重写空洞的事实时间戳。
+        # 先确定实际保留的事实，再判断替换是否成立，避免替换失败却删除旧事实。
         current_memory["facts"], capacity_decision, shadow_decision = self._select_for_capacity(
             current_memory["facts"],
             agent_name=agent_name,
@@ -2501,244 +2540,22 @@ class MemoryUpdater:
         if capacity_decision is not None and capacity_decisions is not None:
             capacity_decisions.append((capacity_decision, shadow_decision))
 
-        # 只有在替换既通过闸门又幸存了去除
-        # /切换后，才会删除相矛盾的事实。
-        # 任务本地矛盾不能删除用户记忆，失败
-        # 的对接替换不能降解为只删除更新。
-        fact_ids_to_remove: set[str] = set()
-        for removal in update_data.get("factsToRemove", []):
-            if not isinstance(removal, dict):
-                reject_by_scope_gate("removals", "missing")
-                continue
-            rejection_reason = _removal_scope_gate_reason(removal)
-            if rejection_reason is not None:
-                reject_by_scope_gate("removals", rejection_reason)
-                continue
-            fact_id = removal.get("id")
-            if not isinstance(fact_id, str) or not fact_id:
-                reject_by_scope_gate("removals", "missing")
-                continue
-            if "replacementFactIndex" in removal:
-                replacement_index = removal.get("replacementFactIndex")
-                if not isinstance(replacement_index, int) or isinstance(replacement_index, bool) or replacement_index < 0:
-                    reject_by_scope_gate("removals", "replacement")
-                    continue
-                replacement_key = replacement_fact_keys.get(replacement_index)
-                if replacement_key is None or not any(fact.get("id") != fact_id and _fact_content_key(fact.get("content")) == replacement_key for fact in current_memory.get("facts", [])):
-                    reject_by_scope_gate("removals", "replacement")
-                    continue
-            fact_ids_to_remove.add(fact_id)
-
-        if fact_ids_to_remove:
-            # 只计算实际存在的目标:一个范围验证的去
-            # 除一个不存在的id不删除任何内容，因此
-            # 计数它会报告一个从未上岸的被接受的突变
-            # (预屏评价将计数器读作"价值记忆").
-            landed_removals = fact_ids_to_remove & {fact.get("id") for fact in current_memory.get("facts", []) if isinstance(fact, dict)}
-            if landed_removals:
-                current_memory["facts"] = [fact for fact in current_memory.get("facts", []) if fact.get("id") not in landed_removals]
-                mutations_accepted += len(landed_removals)
-
-        # ── 记忆合并 ++ 运行于 max_facts
-        # 将那些被赶出去的事实剪掉(信心低落，被
-        # 高自信推出) newFacts) 缺席
-        # fact_index 并被存在守护链条所拒绝 -
-        # 防止唯一真正的数据损失情景，即删除来源，但
-        # 合并替换本身已经修剪。 因为合并总是消除了
-        # \\ 2 的事实， 并增加了 1, 修剪后
-        # 运行它不能推动以上总数 max_facts。
-        # 应用时特征旗上的门，所以一个配置变
-        # 化使得与已防抖更新相竞不会默默地
-        # 将操作者打算保持分离的事实相融合。
-        if config.consolidation_enabled:
-            consolidation_decisions = update_data.get("factsToConsolidate", [])
-            if isinstance(consolidation_decisions, list) and consolidation_decisions:
-                fact_index = {f.get("id"): f for f in current_memory.get("facts", []) if isinstance(f, dict)}
-                max_groups = config.consolidation_max_groups_per_cycle
-                max_sources = config.consolidation_max_sources
-                # 与 newFacts 路径共享的创建时间-寿命上限:
-                # 一个被继承的 expected_valid_days
-                # 被夹住，因此长生源的合并不能无限期地推迟第一次审查。
-                creation_cap = int(config.staleness_age_days * config.staleness_max_lifetime_multiplier)
-                ids_consumed: set[str] = set()
-                new_consolidated: list[dict[str, Any]] = []
-                merge_count = 0
-
-                # 镜像 Staleness-Pass 守护栏:
-                # 构建一套合法允许将 LLM 视为候选人的ID
-                # (不包括低于门槛的保护类别和类别)。 任何
-                # LLM 提出受保护或不合格事实的滑行 ID 在
-                # 此被否决，而不论模式行为如何，与停滞如何相交。
-                # _select_stale_candidates,然后应用去除。 Skip id-least
-                # facts(它们永远不能成为id-based source set的目标).
-                allowed_source_ids = {f["id"] for group in _select_consolidation_candidates(current_memory, config).values() for f in group if f.get("id") is not None}
-
-                # 将所有的决定都进行统计，并计算成功与否，而不是预
-                # 先分配，因此，对早期决定的失败进行防范，不能默默
-                # 地使后来从所配置的合并预算中产生的决定变得无效。
-                for decision in consolidation_decisions:
-                    if merge_count >= max_groups:
-                        break
-
-                    source_ids = decision.get("sourceIds", [])
-                    consolidated = decision.get("consolidated", {})
-
-                    # Guardrail:所有源ID必须在后切入索引中存在，不能被更早
-                    # 的合并周期所消耗，而且必须在其中 allowed_source_ids
-                    # - 搭建的一组 _select_consolidation_candidates,
-                    # 其中不包括
-                    # staleness_protected_categories (默认: “ 更正 ” )。 此
-                    # 镜像了 Staleness 应用时间检查，并确保明
-                    # 确的用户反馈无论模式行为如何，都不会默默地被合并。
-                    if any(sid in ids_consumed or sid not in fact_index or sid not in allowed_source_ids for sid in source_ids):
-                        continue
-                    # 护卫:每组2. max_sources
-                    if not (2 <= len(source_ids) <= max_sources):
-                        continue
-
-                    content = consolidated.get("content", "")
-                    if not isinstance(content, str) or not content.strip():
-                        continue
-                    rejection_reason = _fact_scope_gate_reason(consolidated)
-                    if rejection_reason is not None:
-                        reject_by_scope_gate("consolidations", rejection_reason)
-                        continue
-
-                    source_confidences = [_coerce_source_confidence(fact_index[sid]) for sid in source_ids]
-                    # _coerce_source_confidence已经将每个值夹入[0, 1]
-                    # ,因此最大 source_confidences 以合同方式夹入了 1.0。
-                    max_source_conf = max(source_confidences)
-
-                    # 使用 LLM 的回置信心， 封顶在源头最大处， 所以合并
-                    # 不能增加信任。 粘接到 [0, 1] 首先如此的离线值
-                    # e.g. 1. 5) 永远不会漏出， 即使盖子后来放松了。
-                    # 当缺失或变形时会掉回 max_source_conf。
-                    raw_llm_conf = consolidated.get("confidence")
-                    if isinstance(raw_llm_conf, (int, float)) and not isinstance(raw_llm_conf, bool) and math.isfinite(float(raw_llm_conf)):
-                        fact_confidence = min(max(0.0, min(float(raw_llm_conf), 1.0)), max_source_conf)
-                    else:
-                        fact_confidence = max_source_conf
-
-                    # 跳过结果会低于存储阈值的合并 - 相同
-                    # 的门适用于 newFacts,所以合并
-                    # 永远不会承认正常摄入路径会拒绝的事实。
-                    if fact_confidence < config.fact_confidence_threshold:
-                        continue
-
-                    # 携带最新的来源 createdAt,因此所
-                    # 储存的沉积时钟反映了基础信息的年代，而不是
-                    # 合成发生时。 consolidatedAt
-                    # 记录了合并的审计时间而未重新设定沉积资格。
-                    # 使用_parse_fact_datetime进行相撞安全，时区感知比较:
-                    # a 数字 createdAt 将使字符串最大()加高
-                    # TypeError,混合的Z/+00:00格式按词典排列错误。
-                    _fallback_dt = _parse_fact_datetime(now) or datetime.now(UTC)
-                    _source_dts = [_parse_fact_datetime(fact_index[sid].get("createdAt") or "") or _fallback_dt for sid in source_ids]
-                    _newest_dt = max(_source_dts)
-                    source_created_at = _newest_dt.isoformat().removesuffix("+00:00") + "Z"
-                    new_fact: dict[str, Any] = {
-                        "id": f"fact_{uuid.uuid4().hex[:8]}",
-                        "content": content.strip(),
-                        "category": consolidated.get("category", "context"),
-                        "confidence": fact_confidence,
-                        "createdAt": source_created_at,
-                        "consolidatedAt": now,
-                        "source": "consolidation",
-                        "consolidatedFrom": list(source_ids),
-                    }
-                    # 任何来源事实的推进门 sourceError,如此校
-                    # 正上下文(出了什么问题，为什么),并没有默默地丢失。
-                    source_errors = list(dict.fromkeys(e for sid in source_ids if isinstance((e := fact_index[sid].get("sourceError")), str) and e.strip()))
-                    if source_errors:
-                        new_fact["sourceError"] = "\n".join(source_errors)
-
-                    # 由来源 expected_valid_days 继承，
-                    # 因此合并的事实保持了基本信息的生命信号，而不是默
-                    # 默地贬低全球 staleness_age_days.
-                    # 合并的事实在 EARLIEST 源审查截止日期
-                    # createdAt +有效寿命)被重新审查:合并后结合了
-                    # 来自每个来源的细节，并具有起伏不定的子细节 e.g.
-                    # evd=7) 决不能继承稳定来源的3650天窗口
-                    # 并逃避了多年的沉闷审查——沉闷 KEEP /
-                    # REMOVE 是唯一重新验证合并事实的途径，因此
-                    # 偏向最快的最后期限会更早地重新检查不确定的合并。
-                    # 每一个来源都参与，包括没有明确evd的遗留事实:其有效
-                    # 寿命是配置的全球范围。 staleness_age_days
-                    # (比对) _effective_fact_staleness_age
-                    # 读取时间回退),所以遗留来源
-                    # 默认的90天窗口并不是被一个长寿的兄弟姐妹默默地吞噬。
-                    # 相对于合并事实 createdAt (
-                    # 最新来源),一个来源已经超过期限，因此
-                    # 产生一个最小的正窗口(审查下一个周期),
-                    # 而不是全球回退，否则将推迟逾期的审查。
-                    # 被设定时间乘数所覆盖(被热于循环)
-                    # ,就像任何新的事实一样，所以
-                    # 合并不能无限期地推迟第一次审查。
-                    # 计算每个来源的绝对审查期限 createdAt
-                    # 年+有效寿命 )。 一个巨大的持续时间
-                    # evd可以超过日期算术;_safe_add_days
-                    # 返回 None,而源回到全球寿命期
-                    # 限——与遗产(no-evd)来源的待遇相同,
-                    # 因此，一个不正确的字段不能中止合并。
-                    global_age = config.staleness_age_days
-                    source_deadlines: list[datetime] = []
-                    for sid, dt in zip(source_ids, _source_dts):
-                        eff = _effective_fact_staleness_age(fact_index[sid], config)
-                        deadline = _safe_add_days(dt, eff)
-                        if deadline is None:
-                            deadline = _safe_add_days(dt, global_age) or _newest_dt
-                        source_deadlines.append(deadline)
-                    earliest_deadline = min(source_deadlines)
-                    # int total_seconds //
-                    # 86400) 避免了#4143所标出零分折的相差。
-                    # 负结果(一个已经超过期限的来源) 被封住。
-                    days_until_earliest = int((earliest_deadline - _newest_dt).total_seconds() // 86400)
-                    # 非正值表示来源已经超过期限(合并
-                    # 本身是逾期的审查)-表面显示最小
-                    # 正窗口，因此合并的事实会在下个周
-                    # 期重新审查，而不是继承全球回退。
-                    inherited_evd = max(days_until_earliest, 1)
-                    new_fact["expected_valid_days"] = min(inherited_evd, creation_cap)
-
-                    ids_consumed.update(source_ids)
-                    new_consolidated.append(new_fact)
-                    merge_count += 1
-                    logger.info(
-                        "Consolidation merged %d facts into: %s",
-                        len(source_ids),
-                        content.strip()[:80],
-                    )
-
-                if ids_consumed:
-                    current_memory["facts"] = [f for f in current_memory.get("facts", []) if f.get("id") not in ids_consumed]
-                    current_memory["facts"].extend(new_consolidated)
-                    mutations_accepted += merge_count
-
-        # 最终化将它记忆上传的事实(session-scoped)
-        # 从上传到上传。在此应用，在分分存活之
-        # 前，被应用程序接受但被洗涤掉的事实不算作是被着
-        # 陆突变(阴影评价显示跳过一个正数为丢失记忆).
+        mutations_accepted += _remove_replaced_facts(current_memory, update_data, changes.replacement_keys, reject_by_scope_gate)
+        mutations_accepted += _consolidate_facts(current_memory, update_data, config, now, reject_by_scope_gate)
         current_memory = _strip_upload_mentions_from_memory(current_memory)
 
-        # 计算新事实和改变的近似重复目标只有在它们能执行之后
-        # 才会发生。一个拟议的事实可以通过信任门并附加，然后
-        # 立即被_select_for_capacity 驱逐。
-        # 合并目标可以同样的方式被驱逐。即使持续的事实没有
-        # 改变，但计算中要么报告可接受的突变，要么报告情况。
-        # 预屏幕评价读取了跳跃上的任何正值 mutations_accepted,
-        # 作为丢失的记忆(memory/ AGENTS.md,
-        # "Worth remembering"). 对照最终事实集
-        # 进行分解还排除了后来作为来源消耗的合并，其合并被分别计算出。
+        # 没有稳定编号的旧记录通过对象身份核对，在最终结果中仅统计一次。
+        new_facts = update_data.get("newFacts", [])
         final_fact_ids = {fact.get("id") for fact in current_memory.get("facts", []) if isinstance(fact, dict)}
-        mutations_accepted += sum(1 for fact_id in added_fact_ids if fact_id in final_fact_ids)
-        mutations_accepted += sum(1 for fact_id in changed_merge_ids if fact_id in final_fact_ids)
-        if changed_merge_facts:
+        mutations_accepted += sum(1 for fact_id in changes.added_ids if fact_id in final_fact_ids)
+        mutations_accepted += sum(1 for fact_id in changes.merged_ids if fact_id in final_fact_ids)
+        if changes.merged_objects:
             surviving_objects = {id(fact) for fact in current_memory.get("facts", []) if isinstance(fact, dict)}
-            mutations_accepted += sum(1 for object_id in changed_merge_facts if object_id in surviving_objects)
+            mutations_accepted += sum(1 for object_id in changes.merged_objects if object_id in surviving_objects)
 
         if metrics is not None:
-            metrics["facts_passed_confidence"] = passed_threshold
-            metrics["rejected_low_confidence"] = len(new_facts) - passed_threshold
+            metrics["facts_passed_confidence"] = changes.passed_threshold
+            metrics["rejected_low_confidence"] = len(new_facts) - changes.passed_threshold
             metrics["facts_passed_scope_gate"] = len(new_facts) - sum(scope_gate_rejections["facts"].values())
             metrics["rejected_by_scope_gate"] = sum(count for reasons in scope_gate_rejections.values() for count in reasons.values())
             metrics["scope_gate_rejections"] = scope_gate_rejections

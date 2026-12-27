@@ -4,6 +4,8 @@
 
 **智能体技能继承**  授权查询只通过私有属性传递创建者标识。创建者的技能只能按明确绑定、启用状态和接收者权限读取。接收者同名技能不得覆盖共享正文，不得把创建者身份传入数据库、工具、沙箱或委派任务。回归覆盖账号分配、技能激活和数据库调度。
 
+**运行流程维护**　网关启动先登记预热资源的退出操作，再进入运行环境。浏览器连接在最外层恢复用户上下文。主智能体装配、流事件去重和子任务清理只持有本轮状态。不要将记忆正文或模型给出的复核理由写入日志。具体边界和故障复测见[后端运行阶段说明](../docs/backend-runtime-stages.md)。
+
 ## Project Overview
 
 The LangGraph backend provides sandbox execution, persistent memory, subagent delegation, and extensible tools, isolated per thread.

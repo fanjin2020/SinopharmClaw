@@ -7,7 +7,7 @@ import threading
 import time
 import uuid
 from contextvars import ContextVar
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, Literal, cast
 
@@ -58,6 +58,7 @@ from sinopharm.utils.custom_events import aemit_custom_event
 
 if TYPE_CHECKING:
     from sinopharm.config.app_config import AppConfig
+    from sinopharm.subagents.executor import SubagentResult
 
 logger = logging.getLogger(__name__)
 
@@ -744,6 +745,450 @@ def _task_result_command(
     )
 
 
+@dataclass(frozen=True)
+class _PreparedTask:
+    """只保留提交、轮询和验收所需的本轮状态，不把父会话完整配置交给后台任务。"""
+
+    executor: SubagentExecutor
+    effective_model: str | None
+    timeout_seconds: int
+    trace_id: str | None
+    thread_data: dict | None
+    recorder: _ParentLoopMiddlewareRecorderProxy | None
+
+
+async def _prepare_task(runtime: Runtime, subagent_type: str, tool_call_id: str, acceptance_criteria: list[str] | None, context_mode: str, model_name: str | None) -> _PreparedTask | Command:
+    """先核对委派类型和模型，再按父会话已授权的技能、工具与数据范围构造执行器。"""
+    if context_mode not in {"isolated", "snapshot"}:
+        return _task_result_command(tool_call_id=tool_call_id, status="failed", error=f"Unknown context_mode '{context_mode}'. Use isolated or snapshot.")
+    runtime_app_config = _get_runtime_app_config(runtime)
+    metadata: dict = runtime.config.get("metadata", {}) if runtime is not None else {}
+    allowed_subagents = metadata.get("allowed_subagents")
+    if allowed_subagents is None:
+        available_subagent_names = get_available_subagent_names(app_config=runtime_app_config) if runtime_app_config is not None else get_available_subagent_names()
+    else:
+        available_subagent_names = get_available_subagent_names(app_config=runtime_app_config, allowed_subagents=allowed_subagents) if runtime_app_config is not None else get_available_subagent_names(allowed_subagents=allowed_subagents)
+
+    if subagent_type == "bash":
+        host_bash_allowed = is_host_bash_allowed(runtime_app_config) if runtime_app_config is not None else is_host_bash_allowed()
+        if not host_bash_allowed:
+            return _task_result_command(
+                tool_call_id=tool_call_id,
+                status="failed",
+                error=LOCAL_BASH_SUBAGENT_DISABLED_MESSAGE,
+            )
+
+    config = get_subagent_config(subagent_type, app_config=runtime_app_config) if runtime_app_config is not None else get_subagent_config(subagent_type)
+    if config is None or subagent_type not in available_subagent_names:
+        if available_subagent_names:
+            available = ", ".join(available_subagent_names)
+        elif allowed_subagents is not None:
+            available = "none permitted by caller policy"
+        else:
+            available = "none"
+        error = f"Unknown subagent type '{subagent_type}'. Available: {available}"
+        return _task_result_command(
+            tool_call_id=tool_call_id,
+            status="failed",
+            error=error,
+        )
+    context_snapshot = ParentContextSnapshot.from_state(runtime.state) if context_mode == "snapshot" and runtime is not None else None
+
+    overrides: dict = {}
+
+    sandbox_state = None
+    thread_data = None
+    uploaded_files = None
+    upload_state_available = False
+    thread_id = None
+    parent_model = None
+    trace_id = None
+    user_id = None
+    deerflow_trace_id = None
+    if runtime is not None:
+        sandbox_state = runtime.state.get("sandbox")
+        thread_data = runtime.state.get("thread_data")
+        parent_uploaded_files = runtime.state.get("uploaded_files")
+        if isinstance(parent_uploaded_files, list) and all(
+            isinstance(entry, dict) and isinstance(entry.get("filename"), str) and bool(entry["filename"]) and Path(entry["filename"]).name == entry["filename"] for entry in parent_uploaded_files
+        ):
+            uploaded_files = parent_uploaded_files
+            upload_state_available = True
+        thread_id = runtime.context.get("thread_id") if runtime.context else None
+        if thread_id is None:
+            thread_id = runtime.config.get("configurable", {}).get("thread_id")
+
+        parent_model = metadata.get("model_name")
+
+        trace_id = metadata.get("trace_id") or str(uuid.uuid4())[:8]
+
+    # 只采用运行时确定的用户身份，不能以技能作者代替当前账号。
+    user_id = resolve_runtime_user_id(runtime)
+
+    parent_context = runtime.context if runtime is not None else None
+    parent_context = parent_context if isinstance(parent_context, dict) else {}
+    requested_model = parent_context.get("subagent_model_name")
+    if model_name is not None and requested_model is not None and model_name != requested_model:
+        return _task_result_command(tool_call_id=tool_call_id, status="failed", error="The child model conflicts with the user's selection.")
+    selected_model = model_name if model_name is not None else requested_model
+    if selected_model is not None:
+        resolved_config = runtime_app_config or await run_assembly(get_app_config)
+        try:
+            if not isinstance(selected_model, str) or not selected_model.strip():
+                raise ValueError("A configured model name is required.")
+            await run_assembly(authorize_selected_model, selected_model, context=parent_context, app_config=resolved_config)
+        except ValueError as exc:
+            return _task_result_command(tool_call_id=tool_call_id, status="failed", error=str(exc))
+        runtime_app_config = resolved_config
+        config = replace(config, model=selected_model)
+    if parent_context.get(THREAD_INCARNATION_METADATA_GUARD_KEY) is True:
+        runtime_thread_incarnation(runtime)
+    user_role = parent_context.get("user_role")
+    oauth_provider = parent_context.get("oauth_provider")
+    oauth_id = parent_context.get("oauth_id")
+    run_id = parent_context.get("run_id")
+    channel_user_id = parent_context.get("channel_user_id")
+    is_internal = parent_context.get("is_internal") is True
+    authz_attributes = normalize_authz_attributes(parent_context.get("authz_attributes"))
+    run_extensions = resolve_run_extensions(parent_context)
+    deerflow_trace_id = resolve_trace_id(parent_context.get(SINOPHARM_TRACE_METADATA_KEY))
+    knowledge_scope = None
+    if KNOWLEDGE_SCOPE_RUNTIME_KEY in parent_context:
+        knowledge_scope = execution_scope(parent_context[KNOWLEDGE_SCOPE_RUNTIME_KEY])
+
+    parent_available_skills = metadata.get("available_skills")
+    if parent_available_skills is not None:
+        overrides["skills"] = _merge_skill_allowlists(list(parent_available_skills), config.skills)
+
+    if overrides:
+        config = replace(config, **overrides)
+
+    from sinopharm.tools import get_available_tools
+
+    parent_tool_groups = metadata.get("tool_groups")
+    resolved_app_config = runtime_app_config
+    if config.model == "inherit" and parent_model is None and resolved_app_config is None:
+        resolved_app_config = get_app_config()
+    effective_model = resolve_subagent_model_name(config, parent_model, app_config=resolved_app_config)
+
+    available_tools_kwargs = {
+        "model_name": effective_model,
+        "groups": parent_tool_groups,
+        "subagent_enabled": False,
+        "include_upload_tool": upload_state_available,
+    }
+    if metadata.get("mcp_plugins") is not None:
+        available_tools_kwargs["mcp_plugins"] = metadata["mcp_plugins"]
+    if resolved_app_config is not None:
+        available_tools_kwargs["app_config"] = resolved_app_config
+    if run_extensions is not None:
+        available_tools_kwargs["extensions"] = run_extensions
+    tools = await run_assembly(get_available_tools, **available_tools_kwargs)
+
+    executor_kwargs = {
+        "config": config,
+        "tools": tools,
+        "parent_model": parent_model,
+        "sandbox_state": sandbox_state,
+        "thread_data": thread_data,
+        "uploaded_files": uploaded_files,
+        "thread_id": thread_id,
+        "trace_id": trace_id,
+        "user_id": user_id,
+        "user_role": user_role,
+        "oauth_provider": oauth_provider,
+        "oauth_id": oauth_id,
+        "run_id": run_id,
+        "channel_user_id": channel_user_id,
+        "is_internal": is_internal,
+        "authz_attributes": authz_attributes,
+        "deerflow_trace_id": deerflow_trace_id,
+        "knowledge_scope": knowledge_scope,
+        "acceptance_criteria": acceptance_criteria,
+    }
+    if THREAD_INCARNATION_CONTEXT_KEY in parent_context:
+        executor_kwargs["thread_incarnation"] = parent_context[THREAD_INCARNATION_CONTEXT_KEY]
+    if context_snapshot is not None:
+        executor_kwargs["context_snapshot"] = context_snapshot
+    middleware_recorder = None
+    parent_journal = parent_context.get("__run_journal")
+    if parent_journal is not None:
+        middleware_recorder = _ParentLoopMiddlewareRecorderProxy(
+            parent_journal,
+            asyncio.get_running_loop(),
+        )
+        executor_kwargs["loop_detection_recorder"] = middleware_recorder
+        executor_kwargs["tool_promotion_recorder"] = middleware_recorder
+        executor_kwargs["tool_progress_recorder"] = middleware_recorder
+    if resolved_app_config is not None:
+        executor_kwargs["app_config"] = resolved_app_config
+    if run_extensions is not None:
+        executor_kwargs["extensions"] = run_extensions
+    explicit_capacity = _explicit_execution_capacity.get()
+    if explicit_capacity is not None:
+        executor_kwargs["execution_capacity"] = explicit_capacity
+    try:
+        executor = SubagentExecutor(**executor_kwargs)
+    except BaseException:
+        if middleware_recorder is not None:
+            await middleware_recorder.aclose()
+        raise
+    return _PreparedTask(executor, effective_model, config.timeout_seconds, trace_id, thread_data, middleware_recorder)
+
+
+async def _terminal_task_command(prepared: _PreparedTask, runtime: Runtime, execution_id: str, tool_call_id: str, result: "SubagentResult", usage, poll_count: int, acceptance_criteria: list[str] | None, writer) -> Command | None:
+    """仅在终态核算用量和生成回执。超时任务需要继续收集已产生但尚未上报的用量。"""
+    effective_model = prepared.effective_model
+    trace_id = prepared.trace_id
+    thread_data = prepared.thread_data
+    if result.status == SubagentStatus.COMPLETED:
+        _report_subagent_usage(runtime, result)
+        await aemit_custom_event(
+            {
+                "type": "task_completed",
+                "task_id": tool_call_id,
+                "result": result.result,
+                "usage": usage,
+                "model_name": effective_model,
+            },
+            writer=writer,
+        )
+        logger.info(f"[trace={trace_id}] Task {tool_call_id} completed after {poll_count} polls")
+        cleanup_background_task(execution_id)
+        receipts = getattr(result, "tool_receipts", None)
+        receipt_verdict = verify_receipt_citations(result.result or "", receipts) if receipts is not None else None
+        acceptance_verdict = None
+        if acceptance_criteria:
+            try:
+                acceptance_verdict = await asyncio.to_thread(
+                    check_acceptance_criteria,
+                    acceptance_criteria,
+                    runtime=runtime,
+                    thread_data=thread_data,
+                    bash_executions=getattr(result, "bash_executions", None),
+                )
+            except Exception:
+                logger.warning(f"[trace={trace_id}] Acceptance checklist failed for task {tool_call_id}; result flows back unchecked", exc_info=True)
+        return _task_result_command(
+            tool_call_id=tool_call_id,
+            status="completed",
+            result=result.result,
+            stop_reason=result.stop_reason,
+            model_name=effective_model,
+            usage=usage,
+            tool_receipts=receipts,
+            source_messages=getattr(result, "ai_messages", None),
+            receipt_verdict=receipt_verdict,
+            acceptance_verdict=acceptance_verdict,
+            knowledge_sources=getattr(result, "knowledge_sources", None),
+        )
+    elif result.status == SubagentStatus.FAILED:
+        _report_subagent_usage(runtime, result)
+        await aemit_custom_event(
+            {
+                "type": "task_failed",
+                "task_id": tool_call_id,
+                "error": result.error,
+                "usage": usage,
+                "model_name": effective_model,
+            },
+            writer=writer,
+        )
+        logger.error(f"[trace={trace_id}] Task {tool_call_id} failed: {result.error}")
+        cleanup_background_task(execution_id)
+        return _task_result_command(
+            tool_call_id=tool_call_id,
+            status="failed",
+            error=result.error,
+            stop_reason=result.stop_reason,
+            model_name=effective_model,
+            usage=usage,
+            tool_receipts=getattr(result, "tool_receipts", None),
+            source_messages=getattr(result, "ai_messages", None),
+        )
+    elif result.status == SubagentStatus.CANCELLED:
+        _report_subagent_usage(runtime, result)
+        await aemit_custom_event(
+            {
+                "type": "task_cancelled",
+                "task_id": tool_call_id,
+                "error": result.error,
+                "usage": usage,
+                "model_name": effective_model,
+            },
+            writer=writer,
+        )
+        logger.info(f"[trace={trace_id}] Task {tool_call_id} cancelled: {result.error}")
+        cleanup_background_task(execution_id)
+        return _task_result_command(
+            tool_call_id=tool_call_id,
+            status="cancelled",
+            error=result.error,
+            model_name=effective_model,
+            usage=usage,
+            tool_receipts=getattr(result, "tool_receipts", None),
+            source_messages=getattr(result, "ai_messages", None),
+        )
+    elif result.status == SubagentStatus.TIMED_OUT:
+        _report_subagent_usage(runtime, result)
+        await aemit_custom_event(
+            {
+                "type": "task_timed_out",
+                "task_id": tool_call_id,
+                "error": result.error,
+                "usage": usage,
+                "model_name": effective_model,
+            },
+            writer=writer,
+        )
+        logger.warning(f"[trace={trace_id}] Task {tool_call_id} timed out: {result.error}")
+        _supervise_terminal_usage_tail(
+            runtime,
+            execution_id,
+            trace_id,
+            _TERMINAL_USAGE_TAIL_POLLS,
+            result,
+        )
+        cleanup_background_task(execution_id)
+        return _task_result_command(
+            tool_call_id=tool_call_id,
+            status="timed_out",
+            error=result.error,
+            model_name=effective_model,
+            usage=usage,
+            tool_receipts=getattr(result, "tool_receipts", None),
+            source_messages=getattr(result, "ai_messages", None),
+        )
+    return None
+
+
+async def _run_prepared_task(prepared: _PreparedTask, runtime: Runtime, prompt: str, subagent_type: str, tool_call_id: str, acceptance_criteria: list[str] | None, description: str) -> Command:
+    """转发新增进度。父任务被取消或事件发送失败时，先通知并收尾子任务再继续抛出。"""
+    executor = prepared.executor
+    effective_model = prepared.effective_model
+    trace_id = prepared.trace_id
+    execution_id = executor.execute_async(prompt, task_id=tool_call_id)
+
+    poll_count = 0
+    last_status = None
+    last_message_count = 0
+    max_poll_count = (prepared.timeout_seconds + 60) // 5
+
+    logger.info(f"[trace={trace_id}] Started background task {tool_call_id} (execution_id={execution_id}, subagent={subagent_type}, timeout={prepared.timeout_seconds}s, polling_limit={max_poll_count} polls)")
+
+    try:
+        writer = get_stream_writer()
+        await aemit_custom_event(
+            {
+                "type": "task_started",
+                "task_id": tool_call_id,
+                "description": description or prompt,
+                "model_name": effective_model,
+            },
+            writer=writer,
+        )
+
+        while True:
+            result = get_background_task_result(execution_id)
+
+            if result is None:
+                logger.error(f"[trace={trace_id}] Task {tool_call_id} execution {execution_id} not found in background tasks")
+                await aemit_custom_event(
+                    {"type": "task_failed", "task_id": tool_call_id, "error": "Task disappeared from background tasks"},
+                    writer=writer,
+                )
+                cleanup_background_task(execution_id)
+                error = f"Task {tool_call_id} disappeared from background tasks"
+                return _task_result_command(
+                    tool_call_id=tool_call_id,
+                    status="failed",
+                    error=error,
+                )
+
+            if result.status != last_status:
+                logger.info(f"[trace={trace_id}] Task {tool_call_id} execution {execution_id} status: {result.status.value}")
+                last_status = result.status
+
+            usage = _summarize_usage(getattr(result, "token_usage_records", None))
+
+            ai_messages = result.ai_messages or []
+            current_message_count = len(ai_messages)
+            if current_message_count > last_message_count:
+                for i in range(last_message_count, current_message_count):
+                    message = ai_messages[i]
+                    await aemit_custom_event(
+                        {
+                            "type": "task_running",
+                            "task_id": tool_call_id,
+                            "message": message,
+                            "message_index": i + 1,  # 显示基于 1 的索引
+                            "total_messages": current_message_count,
+                            "usage": usage,
+                            "model_name": effective_model,
+                        },
+                        writer=writer,
+                    )
+                    logger.info(f"[trace={trace_id}] Task {tool_call_id} sent message #{i + 1}/{current_message_count}")
+                last_message_count = current_message_count
+
+            command = await _terminal_task_command(prepared, runtime, execution_id, tool_call_id, result, usage, poll_count, acceptance_criteria, writer)
+            if command is not None:
+                return command
+
+            await asyncio.sleep(5)
+            poll_count += 1
+
+            if poll_count > max_poll_count:
+                timeout_minutes = prepared.timeout_seconds // 60
+                logger.error(f"[trace={trace_id}] Task {tool_call_id} polling timed out after {poll_count} polls (should have been caught by thread pool timeout)")
+                _report_subagent_usage(runtime, result)
+                usage = _summarize_usage(getattr(result, "token_usage_records", None))
+                await aemit_custom_event(
+                    {
+                        "type": "task_timed_out",
+                        "task_id": tool_call_id,
+                        "usage": usage,
+                        "model_name": effective_model,
+                    },
+                    writer=writer,
+                )
+                request_cancel_background_task(execution_id)
+                _schedule_deferred_subagent_cleanup(runtime, execution_id, trace_id, max_poll_count)
+                message = f"Task polling timed out after {timeout_minutes} minutes. This may indicate the background task is stuck. Status: {result.status.value}"
+                return _task_result_command(
+                    tool_call_id=tool_call_id,
+                    status="polling_timed_out",
+                    error=message,
+                    model_name=effective_model,
+                    usage=usage,
+                    tool_receipts=getattr(result, "tool_receipts", None),
+                    source_messages=getattr(result, "ai_messages", None),
+                )
+    except asyncio.CancelledError:
+        try:
+            request_cancel_background_task(execution_id)
+        except Exception:
+            logger.warning(
+                f"[trace={trace_id}] Failed to request cancellation for background task {execution_id} during unwind",
+                exc_info=True,
+            )
+        await _finalize_interrupted_subagent(runtime, execution_id, trace_id, max_poll_count)
+        raise
+    except Exception:
+        try:
+            request_cancel_background_task(execution_id)
+        except Exception:
+            logger.warning(
+                f"[trace={trace_id}] Failed to request cancellation for background task {execution_id} during unwind",
+                exc_info=True,
+            )
+        await _finalize_interrupted_subagent(runtime, execution_id, trace_id, max_poll_count, grace_seconds=_UNEXPECTED_EXIT_GRACE_SECONDS)
+        current_task = asyncio.current_task()
+        if current_task is not None and current_task.cancelling():
+            raise asyncio.CancelledError
+        raise
+
+
 @tool("task", parse_docstring=True)
 async def task_tool(
     runtime: Runtime,
@@ -865,513 +1310,11 @@ async def task_tool(
             keep the subagent's configured/inherited model. Does not change the
             parent conversation or the saved subagent configuration.
     """
-    if context_mode not in {"isolated", "snapshot"}:
-        return _task_result_command(tool_call_id=tool_call_id, status="failed", error=f"Unknown context_mode '{context_mode}'. Use isolated or snapshot.")
-    runtime_app_config = _get_runtime_app_config(runtime)
-    metadata: dict = runtime.config.get("metadata", {}) if runtime is not None else {}
-    allowed_subagents = metadata.get("allowed_subagents")
-    if allowed_subagents is None:
-        available_subagent_names = get_available_subagent_names(app_config=runtime_app_config) if runtime_app_config is not None else get_available_subagent_names()
-    else:
-        available_subagent_names = get_available_subagent_names(app_config=runtime_app_config, allowed_subagents=allowed_subagents) if runtime_app_config is not None else get_available_subagent_names(allowed_subagents=allowed_subagents)
-
-    # 在通用登记册/政策会员大门从可见目录中过滤出 " 闪光 " 之前，保留专用沙箱政策指导。
-    if subagent_type == "bash":
-        host_bash_allowed = is_host_bash_allowed(runtime_app_config) if runtime_app_config is not None else is_host_bash_allowed()
-        if not host_bash_allowed:
-            return _task_result_command(
-                tool_call_id=tool_call_id,
-                status="failed",
-                error=LOCAL_BASH_SUBAGENT_DISABLED_MESSAGE,
-            )
-
-    # 获取子智能体配置
-    config = get_subagent_config(subagent_type, app_config=runtime_app_config) if runtime_app_config is not None else get_subagent_config(subagent_type)
-    if config is None or subagent_type not in available_subagent_names:
-        if available_subagent_names:
-            available = ", ".join(available_subagent_names)
-        elif allowed_subagents is not None:
-            available = "none permitted by caller policy"
-        else:
-            available = "none"
-        error = f"Unknown subagent type '{subagent_type}'. Available: {available}"
-        return _task_result_command(
-            tool_call_id=tool_call_id,
-            status="failed",
-            error=error,
-        )
-    # 被拒绝的代表团不得将保留的历史序列化。在代表
-    # 团验证后，在儿童设置(包括工具加载)前抓取。
-    context_snapshot = ParentContextSnapshot.from_state(runtime.state) if context_mode == "snapshot" and runtime is not None else None
-
-    # 构建配置覆盖
-    overrides: dict = {}
-
-    # 技能由 SubagentExecutor 每会话(与 Codex 模式相匹配)加载:
-    # 每一个子智能体都根据配置装入自己的技能，被注入作为对话项目。
-    # 不再附 system_prompt 于此处。
-
-    # 从运行时提取父上下文
-    sandbox_state = None
-    thread_data = None
-    uploaded_files = None
-    upload_state_available = False
-    thread_id = None
-    parent_model = None
-    trace_id = None
-    user_id = None
-    deerflow_trace_id = None
-    if runtime is not None:
-        sandbox_state = runtime.state.get("sandbox")
-        thread_data = runtime.state.get("thread_data")
-        parent_uploaded_files = runtime.state.get("uploaded_files")
-        if isinstance(parent_uploaded_files, list) and all(
-            isinstance(entry, dict) and isinstance(entry.get("filename"), str) and bool(entry["filename"]) and Path(entry["filename"]).name == entry["filename"] for entry in parent_uploaded_files
-        ):
-            # 只有完整，经验证的边界才能安全排除同运行的
-            # 文件。 SubagentExecutor
-            # 在工作跨入孤立的事件循环之前同步地快照。
-            uploaded_files = parent_uploaded_files
-            upload_state_available = True
-        thread_id = runtime.context.get("thread_id") if runtime.context else None
-        if thread_id is None:
-            thread_id = runtime.config.get("configurable", {}).get("thread_id")
-
-        # 尝试从可配置的父模型中获取
-        parent_model = metadata.get("model_name")
-
-        # 获取或生成 trace_id 用于分布式跟踪
-        trace_id = metadata.get("trace_id") or str(uuid.uuid4())[:8]
-
-    # 获取 user_id 以进行追踪( 使用标准分辨率命令)
-    user_id = resolve_runtime_user_id(runtime)
-
-    # 支持认证运行时授权的上下文工具调用由 GuardrailMiddleware
-    # 与领导者身份/归属相同智能体。来源于服务器侧
-    # 上下文，由 inject_authenticated_user_context
-    # (和 run_id 以经营者发誓， None
-    # 缺席时( 4月1日)e.g内部的自动运行),所以护卫行为是
-    # 没有这一点，角色意识政策就默默地错误地将任何工具调用
-    # 委托给子智能体 user_role = None )。
-    parent_context = runtime.context if runtime is not None else None
-    parent_context = parent_context if isinstance(parent_context, dict) else {}
-    requested_model = parent_context.get("subagent_model_name")
-    if model_name is not None and requested_model is not None and model_name != requested_model:
-        return _task_result_command(tool_call_id=tool_call_id, status="failed", error="The child model conflicts with the user's selection.")
-    selected_model = model_name if model_name is not None else requested_model
-    if selected_model is not None:
-        resolved_config = runtime_app_config or await run_assembly(get_app_config)
-        try:
-            if not isinstance(selected_model, str) or not selected_model.strip():
-                raise ValueError("A configured model name is required.")
-            await run_assembly(authorize_selected_model, selected_model, context=parent_context, app_config=resolved_config)
-        except ValueError as exc:
-            return _task_result_command(tool_call_id=tool_call_id, status="failed", error=str(exc))
-        runtime_app_config = resolved_config
-        config = replace(config, model=selected_model)
-    if parent_context.get(THREAD_INCARNATION_METADATA_GUARD_KEY) is True:
-        runtime_thread_incarnation(runtime)
-    user_role = parent_context.get("user_role")
-    oauth_provider = parent_context.get("oauth_provider")
-    oauth_id = parent_context.get("oauth_id")
-    run_id = parent_context.get("run_id")
-    # IM - 通道发送者身份: 分组聊天在发送者之间共享一个会话，因此授权的bash命令需要发送转弯 channel_user_id.
-    channel_user_id = parent_context.get("channel_user_id")
-    # 推进授权身份 : is_internal (收缩的口号)和 authz_attributes
-    # (验证映射，复制) 这些都跟随相同的服务器侧出处。 user_role/oauth
-    # ——见 inject_authenticated_user_context.
-    is_internal = parent_context.get("is_internal") is True
-    authz_attributes = normalize_authz_attributes(parent_context.get("authz_attributes"))
-    # 运行的不可变速扩展快照，由运行的后台任务发布。 Stays None 在路径外(嵌入客户端，独立 LangGraph Server),执行者在此保留其进程- singleton 回退。
-    run_extensions = resolve_run_extensions(parent_context)
-    # 请求级别关联 id,不同于短 ``trace_id`` 上面
-    # 的标签这个子智能体执行日志前缀。父运行时上下文具有权威性( E)
-    # worker._bind_trace_id 总是充满它);
-    # 环境回退涵盖在网关运行之外援引的工具。
-    deerflow_trace_id = resolve_trace_id(parent_context.get(SINOPHARM_TRACE_METADATA_KEY))
-    knowledge_scope = None
-    if KNOWLEDGE_SCOPE_RUNTIME_KEY in parent_context:
-        knowledge_scope = execution_scope(parent_context[KNOWLEDGE_SCOPE_RUNTIME_KEY])
-
-    parent_available_skills = metadata.get("available_skills")
-    if parent_available_skills is not None:
-        overrides["skills"] = _merge_skill_allowlists(list(parent_available_skills), config.skills)
-
-    if overrides:
-        config = replace(config, **overrides)
-
-    # 获取可用的工具(不包括防止巢穴的任
-    # 务工具) Lazy导入来避免循环依赖
-    from sinopharm.tools import get_available_tools
-
-    # 继承父智能体's tool_groups 所以，我们... 子智能体遵守同样的限制
-    parent_tool_groups = metadata.get("tool_groups")
-    resolved_app_config = runtime_app_config
-    if config.model == "inherit" and parent_model is None and resolved_app_config is None:
-        resolved_app_config = get_app_config()
-    effective_model = resolve_subagent_model_name(config, parent_model, app_config=resolved_app_config)
-
-    # 子智能体不应该启用子智能体工具( 防止递归巢穴 )。 普通任务子智能体接收到父当前运行的上传到下面的快照， 因此当该状态通道出现时， 历史上传发现是安全的。
-    # 没有通道的非标准调用方仍然会失败关闭， 而不是将当前上传错误的分类为历史。
-    available_tools_kwargs = {
-        "model_name": effective_model,
-        "groups": parent_tool_groups,
-        "subagent_enabled": False,
-        "include_upload_tool": upload_state_available,
-    }
-    if metadata.get("mcp_plugins") is not None:
-        available_tools_kwargs["mcp_plugins"] = metadata["mcp_plugins"]
-    if resolved_app_config is not None:
-        available_tools_kwargs["app_config"] = resolved_app_config
-    # 集合出- loop: 工具组装可能屏蔽 MCP 缓存初始化，
-    # 这不能拖住调用事件循环( issue #5172 )。
-    if run_extensions is not None:
-        available_tools_kwargs["extensions"] = run_extensions
-    tools = await run_assembly(get_available_tools, **available_tools_kwargs)
-
-    # 创建执行器
-    executor_kwargs = {
-        "config": config,
-        "tools": tools,
-        "parent_model": parent_model,
-        "sandbox_state": sandbox_state,
-        "thread_data": thread_data,
-        "uploaded_files": uploaded_files,
-        "thread_id": thread_id,
-        "trace_id": trace_id,
-        "user_id": user_id,
-        "user_role": user_role,
-        "oauth_provider": oauth_provider,
-        "oauth_id": oauth_id,
-        "run_id": run_id,
-        "channel_user_id": channel_user_id,
-        "is_internal": is_internal,
-        "authz_attributes": authz_attributes,
-        "deerflow_trace_id": deerflow_trace_id,
-        "knowledge_scope": knowledge_scope,
-        # RFC #4651 PR3: 将主提供接受标准交给执行人， 执行人将其附在子智能体任务 HumanMessage 数据(由 InputSanitizationMiddleware) .
-        # The 子智能体's SystemMessage 只携带框架自有指针，所以标准文本永远不能获得
-        # 系统-渠道对框架指示的权力。
-        "acceptance_criteria": acceptance_criteria,
-    }
-    # 携带被主机抓取的生命周期，包括遗存 None,
-    # 而未为缺失上下文或再读会话状态创造出后遗存范围。
-    if THREAD_INCARNATION_CONTEXT_KEY in parent_context:
-        executor_kwargs["thread_incarnation"] = parent_context[THREAD_INCARNATION_CONTEXT_KEY]
-    if context_snapshot is not None:
-        executor_kwargs["context_snapshot"] = context_snapshot
-    middleware_recorder = None
-    parent_journal = parent_context.get("__run_journal")
-    if parent_journal is not None:
-        # 任务工具运行在母运行的循环上。 只传递一个代理服务器
-        # 跨越隔离- 助推边界， 因此中间软件持续性会通过拥
-        # 有 RunJournal 及其事件存储的循环来传递。
-        middleware_recorder = _ParentLoopMiddlewareRecorderProxy(
-            parent_journal,
-            asyncio.get_running_loop(),
-        )
-        executor_kwargs["loop_detection_recorder"] = middleware_recorder
-        executor_kwargs["tool_promotion_recorder"] = middleware_recorder
-        executor_kwargs["tool_progress_recorder"] = middleware_recorder
-    if resolved_app_config is not None:
-        executor_kwargs["app_config"] = resolved_app_config
-    if run_extensions is not None:
-        executor_kwargs["extensions"] = run_extensions
-    explicit_capacity = _explicit_execution_capacity.get()
-    if explicit_capacity is not None:
-        executor_kwargs["execution_capacity"] = explicit_capacity
-    executor = SubagentExecutor(**executor_kwargs)
-
-    # 保留提供方工具调用 ID 用于流/消息关联，但使
-    # 用服务器生成的执行 ID 用于全过程背景任务控制。
-    execution_id = executor.execute_async(prompt, task_id=tool_call_id)
-
-    # 后端的完成任务投票(需要 LLM 进行投票)
-    poll_count = 0
-    last_status = None
-    last_message_count = 0  # 追踪我们已经发送过多少 AI 消息 Polling
-    # 超时:执行超时+60s缓冲，每5s检查一次
-    max_poll_count = (config.timeout_seconds + 60) // 5
-
-    logger.info(f"[trace={trace_id}] Started background task {tool_call_id} (execution_id={execution_id}, subagent={subagent_type}, timeout={config.timeout_seconds}s, polling_limit={max_poll_count} polls)")
-
-    writer = get_stream_writer()
+    prepared = await _prepare_task(runtime, subagent_type, tool_call_id, acceptance_criteria, context_mode, model_name)
+    if not isinstance(prepared, _PreparedTask):
+        return prepared
     try:
-        # 发送任务启动消息。 这是一个真实的等待点( 注
-        # 册处理器运行于此), 因此它属于被监视区域 :
-        # 发射失败必须采用与其他意外退出相同的合作-
-        # 取消 + 推迟清理路径， 而不是泄露背景条目。
-        await aemit_custom_event(
-            {
-                "type": "task_started",
-                "task_id": tool_call_id,
-                "description": description or prompt,
-                "model_name": effective_model,
-            },
-            writer=writer,
-        )
-
-        while True:
-            result = get_background_task_result(execution_id)
-
-            if result is None:
-                logger.error(f"[trace={trace_id}] Task {tool_call_id} execution {execution_id} not found in background tasks")
-                await aemit_custom_event(
-                    {"type": "task_failed", "task_id": tool_call_id, "error": "Task disappeared from background tasks"},
-                    writer=writer,
-                )
-                cleanup_background_task(execution_id)
-                error = f"Task {tool_call_id} disappeared from background tasks"
-                return _task_result_command(
-                    tool_call_id=tool_call_id,
-                    status="failed",
-                    error=error,
-                )
-
-            # 调试的日志状态变化
-            if result.status != last_status:
-                logger.info(f"[trace={trace_id}] Task {tool_call_id} execution {execution_id} status: {result.status.value}")
-                last_status = result.status
-
-            # 收藏者会发布累积记录。 重复使用一个即时显
-            # 示， 既用于直播进度， 也用于终端事件， 这
-            # 样前端可以替换而不是添加其每个任务的总数。
-            usage = _summarize_usage(getattr(result, "token_usage_records", None))
-
-            # 请检查dext-dext-text=中的日期值 (帮助) 检查新消息 AI 并发送事件 task_running
-            ai_messages = result.ai_messages or []
-            current_message_count = len(ai_messages)
-            if current_message_count > last_message_count:
-                # 发送 task_running 每条新消息的事件
-                for i in range(last_message_count, current_message_count):
-                    message = ai_messages[i]
-                    await aemit_custom_event(
-                        {
-                            "type": "task_running",
-                            "task_id": tool_call_id,
-                            "message": message,
-                            "message_index": i + 1,  # 显示基于 1 的索引
-                            "total_messages": current_message_count,
-                            "usage": usage,
-                            "model_name": effective_model,
-                        },
-                        writer=writer,
-                    )
-                    logger.info(f"[trace={trace_id}] Task {tool_call_id} sent message #{i + 1}/{current_message_count}")
-                last_message_count = current_message_count
-
-            # 检查任务是否完成、 失败或超时
-            if result.status == SubagentStatus.COMPLETED:
-                _report_subagent_usage(runtime, result)
-                await aemit_custom_event(
-                    {
-                        "type": "task_completed",
-                        "task_id": tool_call_id,
-                        "result": result.result,
-                        "usage": usage,
-                        "model_name": effective_model,
-                    },
-                    writer=writer,
-                )
-                logger.info(f"[trace={trace_id}] Task {tool_call_id} completed after {poll_count} polls")
-                cleanup_background_task(execution_id)
-                # stop_reason 搭载了护栏盖 token_capped
-                # / turn_capped,当跑步提前结束但仍产生最后答
-                # 案——活活在 result_brief 如同一清二楚的成功。
-                # RFC #4651 PR2: 一次对照收
-                # 讫的收据核对报告[rN]的引文，这里——
-                # 唯一持有完整(未刷)报告文本的点。None
-                # 表示没有收获(receipts_enabled
-                # =false:跳过，保留禁用
-                # 完全在预部署 PR2。 空列表是真实收成 ( 0 印出调用), 并且仍然得到判决。
-                receipts = getattr(result, "tool_receipts", None)
-                receipt_verdict = verify_receipt_citations(result.result or "", receipts) if receipts is not None else None
-                # RFC #4651 PR4:定型验收清单
-                # 仅在代表团携带标准时运行。因为文件离开而
-                # 卸载沙箱 IO 与引用检查一样被隔离的
-                # 失败——一个检查器错误永远不会改变结果，
-                # 结果只是在没有核对清单裁决的情况下返回。
-                acceptance_verdict = None
-                if acceptance_criteria:
-                    try:
-                        acceptance_verdict = await asyncio.to_thread(
-                            check_acceptance_criteria,
-                            acceptance_criteria,
-                            runtime=runtime,
-                            thread_data=thread_data,
-                            bash_executions=getattr(result, "bash_executions", None),
-                        )
-                    except Exception:
-                        logger.warning(f"[trace={trace_id}] Acceptance checklist failed for task {tool_call_id}; result flows back unchecked", exc_info=True)
-                return _task_result_command(
-                    tool_call_id=tool_call_id,
-                    status="completed",
-                    result=result.result,
-                    stop_reason=result.stop_reason,
-                    model_name=effective_model,
-                    usage=usage,
-                    tool_receipts=receipts,
-                    source_messages=getattr(result, "ai_messages", None),
-                    receipt_verdict=receipt_verdict,
-                    acceptance_verdict=acceptance_verdict,
-                    knowledge_sources=getattr(result, "knowledge_sources", None),
-                )
-            elif result.status == SubagentStatus.FAILED:
-                _report_subagent_usage(runtime, result)
-                await aemit_custom_event(
-                    {
-                        "type": "task_failed",
-                        "task_id": tool_call_id,
-                        "error": result.error,
-                        "usage": usage,
-                        "model_name": effective_model,
-                    },
-                    writer=writer,
-                )
-                logger.error(f"[trace={trace_id}] Task {tool_call_id} failed: {result.error}")
-                cleanup_background_task(execution_id)
-                # 一次被盖住而无可用输出表面的转盘运行作为失败 +
-                # stop_reason = turn_capped;
-                # 盖注让主角从"中断子智能体"中分出"预算外".
-                return _task_result_command(
-                    tool_call_id=tool_call_id,
-                    status="failed",
-                    error=result.error,
-                    stop_reason=result.stop_reason,
-                    model_name=effective_model,
-                    usage=usage,
-                    tool_receipts=getattr(result, "tool_receipts", None),
-                    source_messages=getattr(result, "ai_messages", None),
-                )
-            elif result.status == SubagentStatus.CANCELLED:
-                _report_subagent_usage(runtime, result)
-                await aemit_custom_event(
-                    {
-                        "type": "task_cancelled",
-                        "task_id": tool_call_id,
-                        "error": result.error,
-                        "usage": usage,
-                        "model_name": effective_model,
-                    },
-                    writer=writer,
-                )
-                logger.info(f"[trace={trace_id}] Task {tool_call_id} cancelled: {result.error}")
-                cleanup_background_task(execution_id)
-                return _task_result_command(
-                    tool_call_id=tool_call_id,
-                    status="cancelled",
-                    error=result.error,
-                    model_name=effective_model,
-                    usage=usage,
-                    tool_receipts=getattr(result, "tool_receipts", None),
-                    source_messages=getattr(result, "ai_messages", None),
-                )
-            elif result.status == SubagentStatus.TIMED_OUT:
-                _report_subagent_usage(runtime, result)
-                await aemit_custom_event(
-                    {
-                        "type": "task_timed_out",
-                        "task_id": tool_call_id,
-                        "error": result.error,
-                        "usage": usage,
-                        "model_name": effective_model,
-                    },
-                    writer=writer,
-                )
-                logger.warning(f"[trace={trace_id}] Task {tool_call_id} timed out: {result.error}")
-                _supervise_terminal_usage_tail(
-                    runtime,
-                    execution_id,
-                    trace_id,
-                    _TERMINAL_USAGE_TAIL_POLLS,
-                    result,
-                )
-                cleanup_background_task(execution_id)
-                return _task_result_command(
-                    tool_call_id=tool_call_id,
-                    status="timed_out",
-                    error=result.error,
-                    model_name=effective_model,
-                    usage=usage,
-                    tool_receipts=getattr(result, "tool_receipts", None),
-                    source_messages=getattr(result, "ai_messages", None),
-                )
-
-            # 还在跑，下次投票前再走
-            await asyncio.sleep(5)
-            poll_count += 1
-
-            # 投票超时作为安全网(如果线程池出时无效)
-            # 设定执行超时 + 60s 缓冲，在5s的
-            # 民意调查间隔中捕获背景任务被卡住的边缘案例
-            if poll_count > max_poll_count:
-                timeout_minutes = config.timeout_seconds // 60
-                logger.error(f"[trace={trace_id}] Task {tool_call_id} polling timed out after {poll_count} polls (should have been caught by thread pool timeout)")
-                _report_subagent_usage(runtime, result)
-                usage = _summarize_usage(getattr(result, "token_usage_records", None))
-                await aemit_custom_event(
-                    {
-                        "type": "task_timed_out",
-                        "task_id": tool_call_id,
-                        "usage": usage,
-                        "model_name": effective_model,
-                    },
-                    writer=writer,
-                )
-                # 任务可能仍在背景中运行。 Signal Cooperation
-                # 取消并安排了被推迟的清理，以便在背景线程达到终端状
-                # 态后将条目从 _background_tasks中移除。
-                request_cancel_background_task(execution_id)
-                _schedule_deferred_subagent_cleanup(runtime, execution_id, trace_id, max_poll_count)
-                message = f"Task polling timed out after {timeout_minutes} minutes. This may indicate the background task is stuck. Status: {result.status.value}"
-                return _task_result_command(
-                    tool_call_id=tool_call_id,
-                    status="polling_timed_out",
-                    error=message,
-                    model_name=effective_model,
-                    usage=usage,
-                    tool_receipts=getattr(result, "tool_receipts", None),
-                    source_messages=getattr(result, "ai_messages", None),
-                )
-    except asyncio.CancelledError:
-        # 信号背景子智能体会话以合作方式停止， 然后等待终端结果， 这样最后的符号使用快照会报告给父公司 RunJournal 父会话的劳动者继续工作之前 get_completion_data()
-        # 此处的失败绝不能取代 CancelledError 已经飞了
-        try:
-            request_cancel_background_task(execution_id)
-        except Exception:
-            logger.warning(
-                f"[trace={trace_id}] Failed to request cancellation for background task {execution_id} during unwind",
-                exc_info=True,
-            )
-        await _finalize_interrupted_subagent(runtime, execution_id, trace_id, max_poll_count)
-        raise
-    except Exception:
-        # 无法预料的传票器故障( 错误、 状态查看错误、
-        # 写入失败，. )。 镜像取消的倒风: 合作停止子
-        # 智能体， 报告其最终用途， 并删除注册项 —— 当
-        # 它已经到达终端时同步删除， 否则通过延迟清理，
-        # 固定在进程拥有的子智能体循环中， 从而将其删除。
-        # 幸存 asyncio.run () 在同步
-        # 工具路径上撕毁。未打开的风段以一个短的宽限
-        # 期(而不是完全执行的超时)为界，绝不允许一
-        # 个失败状态访问器或取消请求取代原来的例外。
-        try:
-            request_cancel_background_task(execution_id)
-        except Exception:
-            logger.warning(
-                f"[trace={trace_id}] Failed to request cancellation for background task {execution_id} during unwind",
-                exc_info=True,
-            )
-        await _finalize_interrupted_subagent(runtime, execution_id, trace_id, max_poll_count, grace_seconds=_UNEXPECTED_EXIT_GRACE_SECONDS)
-        current_task = asyncio.current_task()
-        if current_task is not None and current_task.cancelling():
-            # 取消图节点在宽限期等待中着陆，被共享的倒风所
-            # 吸收(它从未产生合同渔获量 CancelledError,
-            # 因此推迟清理附件仍然运行)。
-            # 以此来纪念它，而不是报告工具失败:节点必
-            # 须作为中断跑道而结束，而不是失败工具调用。
-            raise asyncio.CancelledError
-        raise
+        return await _run_prepared_task(prepared, runtime, prompt, subagent_type, tool_call_id, acceptance_criteria, description)
     finally:
-        if middleware_recorder is not None:
-            await middleware_recorder.aclose()
+        if prepared.recorder is not None:
+            await prepared.recorder.aclose()

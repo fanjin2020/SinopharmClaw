@@ -729,6 +729,236 @@ def get_config() -> AppConfig:
         raise HTTPException(status_code=503, detail="Configuration not available") from exc
 
 
+def _register_extension_notifications(stack: AsyncExitStack) -> None:
+    """最先注册事件循环，最后等待扩展通知排空并恢复绑定。"""
+    try:
+        from sinopharm.extensions.notify import (
+            drain_extension_notify_dispatches,
+            reset_extension_notify_loop,
+            set_extension_notify_loop,
+        )
+
+        set_extension_notify_loop(asyncio.get_running_loop())
+    except Exception:
+        logger.exception("Failed to register the extension notify loop; sync observations will be dropped")
+    else:
+
+        async def reset_notify_loop_safely() -> None:
+            try:
+                await drain_extension_notify_dispatches()
+            except Exception:
+                logger.debug(
+                    "Failed to drain pending extension notifications (non-fatal)",
+                    exc_info=True,
+                )
+            finally:
+                try:
+                    reset_extension_notify_loop()
+                except Exception:
+                    logger.debug(
+                        "Failed to reset the extension notify loop (non-fatal)",
+                        exc_info=True,
+                    )
+
+        stack.push_async_callback(reset_notify_loop_safely)
+
+
+async def _open_runtime_stores(app: FastAPI, config: AppConfig, stack: AsyncExitStack):
+    """按依赖顺序打开事件桥、数据库、检查点和存储，退出栈负责逆序释放。"""
+    from sinopharm.persistence.engine import close_engine, get_session_factory, init_engine_from_config
+    from sinopharm.runtime import make_store, make_stream_bridge
+    from sinopharm.runtime.checkpoint_mode import freeze_checkpoint_channel_mode, freeze_checkpoint_snapshot_frequency
+    from sinopharm.runtime.checkpointer.async_provider import make_checkpointer
+    from sinopharm.runtime.events.store import make_run_event_store
+
+    app.state.checkpoint_channel_mode = freeze_checkpoint_channel_mode(config.database.checkpoint_channel_mode)
+    app.state.checkpoint_snapshot_frequency = freeze_checkpoint_snapshot_frequency(config.database.checkpoint_delta.snapshot_frequency)
+
+    app.state.stream_bridge = await stack.enter_async_context(make_stream_bridge(config))
+
+    # 在初始化之前登记关闭操作，确保部分启动也能回收连接。
+    stack.push_async_callback(close_engine)
+    await init_engine_from_config(config.database)
+
+    app.state.checkpointer = await stack.enter_async_context(make_checkpointer(config))
+    app.state.store = await stack.enter_async_context(make_store(config))
+
+    from app.gateway.health import READINESS_CHECKPOINTER_CONFIG_ATTR, READINESS_PROVISIONER_URL_ATTR, resolve_checkpointer_config, resolve_provisioner_url
+
+    setattr(app.state, READINESS_CHECKPOINTER_CONFIG_ATTR, resolve_checkpointer_config(config))
+    setattr(app.state, READINESS_PROVISIONER_URL_ATTR, resolve_provisioner_url(config))
+
+    sf = get_session_factory()
+
+    from app.gateway.auth.login_throttle import install_login_throttle_store, reset_login_throttle_store, resolve_login_throttle_store
+
+    install_login_throttle_store(resolve_login_throttle_store(config, session_factory=sf))
+    stack.callback(reset_login_throttle_store)
+
+    if sf is not None:
+        from sinopharm.persistence.feedback import FeedbackRepository
+        from sinopharm.persistence.personal_access_tokens import PersonalAccessTokenRepository
+        from sinopharm.persistence.run import RunRepository
+
+        app.state.run_store = RunRepository(sf)
+        app.state.feedback_repo = FeedbackRepository(sf)
+        from app.gateway.auth.pat import PAT_LAST_USED_WRITE_INTERVAL_SECONDS
+
+        app.state.pat_repo = PersonalAccessTokenRepository(sf, last_used_write_interval_seconds=PAT_LAST_USED_WRITE_INTERVAL_SECONDS)
+    else:
+        from sinopharm.runtime.runs.store.memory import MemoryRunStore
+
+        app.state.run_store = MemoryRunStore()
+        app.state.feedback_repo = None
+        app.state.pat_repo = None
+
+    run_events_config = getattr(config, "run_events", None)
+    app.state.run_events_config = run_events_config
+    app.state.run_event_store = make_run_event_store(run_events_config)
+    from sinopharm.runtime.events.terminal import RecoveryTerminalPublisher
+
+    app.state.recovery_terminal_publisher = RecoveryTerminalPublisher(app.state.run_event_store, app.state.run_store)
+
+    from sinopharm.extensions.run_evidence import StoreRunEvidenceReader, StoreRunEvidenceReaderFactory
+
+    app.state.run_evidence_reader = StoreRunEvidenceReader(
+        app.state.run_store,
+        app.state.run_event_store,
+        user_id=None,
+    )
+    app.state.run_evidence_reader_factory = StoreRunEvidenceReaderFactory(
+        app.state.run_store,
+        app.state.run_event_store,
+    )
+    return sf
+
+
+async def _start_extension_services(app: FastAPI, config: AppConfig, sf, stack: AsyncExitStack) -> None:
+    """先记录服务尝试列表。启动过程中若某个扩展失败，已启动的扩展仍会关闭。"""
+    from sinopharm.extensions import EMPTY_EXTENSIONS, record_runtime_diagnostics
+    from sinopharm.extensions.gateway import start_services, stop_services
+
+    extensions = getattr(app.state, "extensions", EMPTY_EXTENSIONS)
+    from sinopharm.extensions.host_capabilities import HostCapabilities
+
+    host_capabilities = HostCapabilities(config, app.state.run_store, app.state.run_event_store)
+    app.state.skill_mutation_host = host_capabilities
+    stack.push_async_callback(host_capabilities.close)
+    await host_capabilities.start()
+    attempted_services: list[tuple[str, Any]] = []
+
+    async def stop_extension_services() -> None:
+        record_runtime_diagnostics(
+            await await_drained(
+                stop_services(
+                    extensions,
+                    service_entries=attempted_services,
+                )
+            )
+        )
+
+    stack.push_async_callback(stop_extension_services)
+    record_runtime_diagnostics(
+        await start_services(
+            extensions,
+            config,
+            sf,
+            run_evidence_reader=app.state.run_evidence_reader,
+            host_capabilities=host_capabilities.bindings,
+            attempted_services=attempted_services,
+        )
+    )
+
+
+def _bind_thread_repositories(app: FastAPI, sf) -> None:
+    """将会话、项目、定时任务和批处理绑定到同一个数据库会话工厂。"""
+    from sinopharm.persistence.thread_meta import make_thread_store
+
+    app.state.thread_store = make_thread_store(sf, app.state.store)
+    if sf is not None:
+        from sinopharm.persistence.mcp_tasks import McpTaskRepository
+        from sinopharm.persistence.projects import ProjectDocumentRepository, ProjectRepository
+        from sinopharm.persistence.scheduled_task_events import ScheduledTaskEventRepository
+        from sinopharm.persistence.scheduled_task_runs import (
+            ScheduledTaskRunRepository,
+        )
+        from sinopharm.persistence.scheduled_tasks import ScheduledTaskRepository
+        from sinopharm.persistence.subagent_batches import SubagentBatchRepository
+        from sinopharm.persistence.thread_reads import ThreadReadRepository
+
+        app.state.project_repo = ProjectRepository(sf)
+        app.state.project_document_repo = ProjectDocumentRepository(sf)
+        app.state.scheduled_task_repo = ScheduledTaskRepository(
+            sf,
+            run_repository=app.state.run_store,
+            recovery_terminal_publisher=app.state.recovery_terminal_publisher,
+        )
+        app.state.scheduled_task_run_repo = ScheduledTaskRunRepository(
+            sf,
+            run_repository=app.state.run_store,
+            recovery_terminal_publisher=app.state.recovery_terminal_publisher,
+        )
+        app.state.scheduled_task_event_repo = ScheduledTaskEventRepository(sf)
+        app.state.thread_read_repo = ThreadReadRepository(sf)
+        app.state.mcp_task_repo = McpTaskRepository(sf)
+        app.state.subagent_batch_repo = SubagentBatchRepository(sf)
+    else:
+        app.state.mcp_task_repo = None
+        app.state.project_repo = None
+        app.state.project_document_repo = None
+        app.state.subagent_batch_repo = None
+        app.state.scheduled_task_repo = None
+        app.state.scheduled_task_run_repo = None
+        app.state.scheduled_task_event_repo = None
+        app.state.thread_read_repo = None
+
+
+async def _recover_run_manager(app: FastAPI, config: AppConfig) -> dict[asyncio.Task[None], str]:
+    """先恢复失去所有者的任务及其终态，再交给心跳机制接管后续回收。"""
+    run_ownership_config = getattr(config, "run_ownership", None)
+    sb_config = getattr(config, "stream_bridge", None)
+    cleanup_delay = getattr(sb_config, "recovered_stream_cleanup_delay_seconds", 60.0) if sb_config else 60.0
+    recovered_stream_cleanup_tasks: dict[asyncio.Task[None], str] = {}
+
+    def track_recovered_stream_cleanup(
+        run_id: str,
+        task: asyncio.Task[None],
+    ) -> None:
+        recovered_stream_cleanup_tasks[task] = run_id
+        task.add_done_callback(lambda completed: recovered_stream_cleanup_tasks.pop(completed, None))
+
+    async def terminalize_recovered_runs(recovered_runs: list[RunRecord]) -> None:
+        await _cleanup_recovered_scheduled_goals(recovered_runs, run_manager=app.state.run_manager, checkpointer=app.state.checkpointer)
+        await _terminalize_recovered_runs(
+            app.state.stream_bridge,
+            recovered_runs,
+            cleanup_delay=cleanup_delay,
+            on_cleanup_scheduled=track_recovered_stream_cleanup,
+        )
+
+    app.state.run_manager = RunManager(
+        store=app.state.run_store,
+        run_ownership_config=run_ownership_config,
+        event_store=app.state.run_event_store,
+        recovery_terminal_publisher=app.state.recovery_terminal_publisher,
+        on_orphans_recovered=terminalize_recovered_runs,
+    )
+    from sinopharm.utils.time import now_iso
+
+    recovered_runs = await app.state.run_manager.reconcile_orphaned_inflight_runs(
+        error=STARTUP_ORPHAN_RECOVERY_ERROR,
+        before=now_iso(),
+        stop_reason=ORPHAN_RECOVERY_STOP_REASON,
+    )
+    await terminalize_recovered_runs(recovered_runs)
+    await _mark_latest_startup_recovered_threads_error(
+        app.state.run_manager,
+        app.state.thread_store,
+        recovered_runs,
+    )
+    return recovered_stream_cleanup_tasks
+
+
 @asynccontextmanager
 async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGenerator[None, None]:
     """Bootstrap and tear down all LangGraph runtime singletons.
@@ -755,271 +985,20 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
             yield
     """
     from app.gateway.production import validate_runtime
-    from sinopharm.persistence.engine import close_engine, get_session_factory, init_engine_from_config
-    from sinopharm.runtime import make_store, make_stream_bridge
-    from sinopharm.runtime.checkpoint_mode import freeze_checkpoint_channel_mode, freeze_checkpoint_snapshot_frequency
-    from sinopharm.runtime.checkpointer.async_provider import make_checkpointer
-    from sinopharm.runtime.events.store import make_run_event_store
 
-    # 先验证进程隔离、凭据与数据库，避免服务部分初始化后才发现配置不兼容。
     validate_runtime(startup_config)
     _enforce_postgres_for_multi_worker(startup_config)
     _enforce_credentials_key(startup_config)
     _validate_agent_storage(startup_config)
-    # 多进程部署需要共享登录限流状态。
     _validate_login_throttle_storage(startup_config)
-    # IM 聊天到行脚绑定不需要伴奏警告: ``resolve_channel_store``
-    # 将它们保存在每块 sqlite/postgres数据库的共享
-    # ``channel_thread_bindings`` 表上，而上方的门已经拒绝一个记忆数
-    # 据库 -- -- 唯一一个 JSON -- 文件箱 -- -- 任何多进程信号下。
-    # 当一个宣布的多层部署股份发出警告 DeerMem
-    # 's SQLite 逐项检索索引，通过记忆音量。
     _validate_memory_retrieval_index(startup_config)
 
     async with AsyncExitStack() as stack:
-        # 生命周期和系统模型钩可以由孤立的子智能
-        # 体回路来产生。在任何运行时依赖开始前，
-        # 将其绑入网关服务回路，然后通过退出堆
-        # 栈重设最后的连接。在此同步注册回路。
-        # 同时覆盖下面的每个启动失败和取消路径。
-        try:
-            from sinopharm.extensions.notify import (
-                drain_extension_notify_dispatches,
-                reset_extension_notify_loop,
-                set_extension_notify_loop,
-            )
-
-            set_extension_notify_loop(asyncio.get_running_loop())
-        except Exception:
-            logger.exception("Failed to register the extension notify loop; sync observations will be dropped")
-        else:
-
-            async def reset_notify_loop_safely() -> None:
-                try:
-                    await drain_extension_notify_dispatches()
-                except Exception:
-                    logger.debug(
-                        "Failed to drain pending extension notifications (non-fatal)",
-                        exc_info=True,
-                    )
-                finally:
-                    try:
-                        reset_extension_notify_loop()
-                    except Exception:
-                        logger.debug(
-                            "Failed to reset the extension notify loop (non-fatal)",
-                            exc_info=True,
-                        )
-
-            stack.push_async_callback(reset_notify_loop_safely)
-
-        config = startup_config
-        app.state.checkpoint_channel_mode = freeze_checkpoint_channel_mode(config.database.checkpoint_channel_mode)
-        app.state.checkpoint_snapshot_frequency = freeze_checkpoint_snapshot_frequency(config.database.checkpoint_delta.snapshot_frequency)
-
-        app.state.stream_bridge = await stack.enter_async_context(make_stream_bridge(config))
-
-        # 初始化持久性引擎 BEFORE 检查点存储器，使
-        # 自动创建-数据库逻辑先行(postgres后端).
-        # 启动前自行清理。 无法
-        # 将创建的引擎拖入进程。
-        stack.push_async_callback(close_engine)
-        await init_engine_from_config(config.database)
-
-        app.state.checkpointer = await stack.enter_async_context(make_checkpointer(config))
-        app.state.store = await stack.enter_async_context(make_store(config))
-
-        # 记录检查器/ Store后端， 从此启动快照中选择的
-        # 提供器端点， 因此 GET /health/ready
-        # 探测运行过程实际使用的内容。 这些单子是设计需
-        # 要重新启动的， 并且永远不会重建在 config.yaml
-        # 热重载上， 因此探测器不能重解全过程配置。
-        # 溪桥不需要快照:探测器将存储在
-        # app.state.stream_bridge 上单通的单通接接上。
-        from app.gateway.health import READINESS_CHECKPOINTER_CONFIG_ATTR, READINESS_PROVISIONER_URL_ATTR, resolve_checkpointer_config, resolve_provisioner_url
-
-        setattr(app.state, READINESS_CHECKPOINTER_CONFIG_ATTR, resolve_checkpointer_config(config))
-        setattr(app.state, READINESS_PROVISIONER_URL_ATTR, resolve_provisioner_url(config))
-
-        # 初始化储存库——一次 get_session_factory ()向所有人发出呼吁。
-        sf = get_session_factory()
-
-        # 登录限流商店从启动快照起，每个过程一经解决，上面的
-        # 引擎 auth.local.throttle_storage
-        # 只起动。路由器通过相同的钩测试用读取。
-        from app.gateway.auth.login_throttle import install_login_throttle_store, reset_login_throttle_store, resolve_login_throttle_store
-
-        install_login_throttle_store(resolve_login_throttle_store(config, session_factory=sf))
-        stack.callback(reset_login_throttle_store)
-
-        if sf is not None:
-            from sinopharm.persistence.feedback import FeedbackRepository
-            from sinopharm.persistence.personal_access_tokens import PersonalAccessTokenRepository
-            from sinopharm.persistence.run import RunRepository
-
-            app.state.run_store = RunRepository(sf)
-            app.state.feedback_repo = FeedbackRepository(sf)
-            from app.gateway.auth.pat import PAT_LAST_USED_WRITE_INTERVAL_SECONDS
-
-            app.state.pat_repo = PersonalAccessTokenRepository(sf, last_used_write_interval_seconds=PAT_LAST_USED_WRITE_INTERVAL_SECONDS)
-        else:
-            from sinopharm.runtime.runs.store.memory import MemoryRunStore
-
-            app.state.run_store = MemoryRunStore()
-            app.state.feedback_repo = None
-            # 内存模式不保存个人访问令牌，认证中间件会拒绝无法核验的 Bearer 凭据。
-            app.state.pat_repo = None
-
-        # 扩展服务可能在启动时读取运行事件，因此必须先初始化事件存储。
-        run_events_config = getattr(config, "run_events", None)
-        app.state.run_events_config = run_events_config
-        app.state.run_event_store = make_run_event_store(run_events_config)
-        from sinopharm.runtime.events.terminal import RecoveryTerminalPublisher
-
-        app.state.recovery_terminal_publisher = RecoveryTerminalPublisher(app.state.run_event_store, app.state.run_store)
-
-        from sinopharm.extensions.run_evidence import StoreRunEvidenceReader, StoreRunEvidenceReaderFactory
-
-        # 网关生命周期级服务属于受信任的运维扩展，不绑定单个 HTTP 请求主体。
-        # 传入 None 表示可跨用户读取事件，事件内容未经脱敏。
-        app.state.run_evidence_reader = StoreRunEvidenceReader(
-            app.state.run_store,
-            app.state.run_event_store,
-            user_id=None,
-        )
-        app.state.run_evidence_reader_factory = StoreRunEvidenceReaderFactory(
-            app.state.run_store,
-            app.state.run_event_store,
-        )
-
-        # 服务是应用扫描的。 捕获此应用程序的不可改变扩展
-        # 集一次关闭在同一对象上， 以进行拆卸。 整个过
-        # 程的单子在关闭前可能被另一个应用/ 测试所取代。
-        from sinopharm.extensions import EMPTY_EXTENSIONS, record_runtime_diagnostics
-        from sinopharm.extensions.gateway import start_services, stop_services
-
-        extensions = getattr(app.state, "extensions", EMPTY_EXTENSIONS)
-        from sinopharm.extensions.host_capabilities import HostCapabilities
-
-        host_capabilities = HostCapabilities(config, app.state.run_store, app.state.run_event_store)
-        app.state.skill_mutation_host = host_capabilities
-        # 在获取任何锁或后台任务资源之前， 拥有部分启动和取消。 LIFO 在主机恢复前， 关闭插件。
-        stack.push_async_callback(host_capabilities.close)
-        await host_capabilities.start()
-        attempted_services: list[tuple[str, Any]] = []
-
-        async def stop_extension_services() -> None:
-            record_runtime_diagnostics(
-                await await_drained(
-                    stop_services(
-                        extensions,
-                        service_entries=attempted_services,
-                    )
-                )
-            )
-
-        # 启动前的注册清理: 启动( ) 可
-        # 以部分获取资源， 然后失败或取消。
-        stack.push_async_callback(stop_extension_services)
-        record_runtime_diagnostics(
-            await start_services(
-                extensions,
-                config,
-                sf,
-                run_evidence_reader=app.state.run_evidence_reader,
-                host_capabilities=host_capabilities.bindings,
-                attempted_services=attempted_services,
-            )
-        )
-
-        from sinopharm.persistence.thread_meta import make_thread_store
-
-        app.state.thread_store = make_thread_store(sf, app.state.store)
-        if sf is not None:
-            from sinopharm.persistence.mcp_tasks import McpTaskRepository
-            from sinopharm.persistence.projects import ProjectDocumentRepository, ProjectRepository
-            from sinopharm.persistence.scheduled_task_events import ScheduledTaskEventRepository
-            from sinopharm.persistence.scheduled_task_runs import (
-                ScheduledTaskRunRepository,
-            )
-            from sinopharm.persistence.scheduled_tasks import ScheduledTaskRepository
-            from sinopharm.persistence.subagent_batches import SubagentBatchRepository
-            from sinopharm.persistence.thread_reads import ThreadReadRepository
-
-            app.state.project_repo = ProjectRepository(sf)
-            app.state.project_document_repo = ProjectDocumentRepository(sf)
-            app.state.scheduled_task_repo = ScheduledTaskRepository(
-                sf,
-                run_repository=app.state.run_store,
-                recovery_terminal_publisher=app.state.recovery_terminal_publisher,
-            )
-            app.state.scheduled_task_run_repo = ScheduledTaskRunRepository(
-                sf,
-                run_repository=app.state.run_store,
-                recovery_terminal_publisher=app.state.recovery_terminal_publisher,
-            )
-            app.state.scheduled_task_event_repo = ScheduledTaskEventRepository(sf)
-            # 用户未读状态，活动种子读取时钟。
-            app.state.thread_read_repo = ThreadReadRepository(sf)
-            app.state.mcp_task_repo = McpTaskRepository(sf)
-            app.state.subagent_batch_repo = SubagentBatchRepository(sf)
-        else:
-            app.state.mcp_task_repo = None
-            app.state.project_repo = None
-            app.state.project_document_repo = None
-            app.state.subagent_batch_repo = None
-            app.state.scheduled_task_repo = None
-            app.state.scheduled_task_run_repo = None
-            app.state.scheduled_task_event_repo = None
-            app.state.thread_read_repo = None
-
-        # RunManager,储存支持持久性
-        run_ownership_config = getattr(config, "run_ownership", None)
-        sb_config = getattr(config, "stream_bridge", None)
-        cleanup_delay = getattr(sb_config, "recovered_stream_cleanup_delay_seconds", 60.0) if sb_config else 60.0
-        recovered_stream_cleanup_tasks: dict[asyncio.Task[None], str] = {}
-
-        def track_recovered_stream_cleanup(
-            run_id: str,
-            task: asyncio.Task[None],
-        ) -> None:
-            recovered_stream_cleanup_tasks[task] = run_id
-            task.add_done_callback(lambda completed: recovered_stream_cleanup_tasks.pop(completed, None))
-
-        async def terminalize_recovered_runs(recovered_runs: list[RunRecord]) -> None:
-            await _cleanup_recovered_scheduled_goals(recovered_runs, run_manager=app.state.run_manager, checkpointer=app.state.checkpointer)
-            await _terminalize_recovered_runs(
-                app.state.stream_bridge,
-                recovered_runs,
-                cleanup_delay=cleanup_delay,
-                on_cleanup_scheduled=track_recovered_stream_cleanup,
-            )
-
-        app.state.run_manager = RunManager(
-            store=app.state.run_store,
-            run_ownership_config=run_ownership_config,
-            event_store=app.state.run_event_store,
-            recovery_terminal_publisher=app.state.recovery_terminal_publisher,
-            on_orphans_recovered=terminalize_recovered_runs,
-        )
-        # 启动回收:标记飞行中因错误而到期的飞行。
-        # 在单工模式 SQLite /后端= 记忆)中，
-        # 无跑道有租赁，因此所有飞行行被回收(未改变的行为)
-        # . 在多工模式(Postgres)中，只有到
-        # 期租赁的跑道被回收。另一个活工拥有的跑道被跳出。
-        from sinopharm.utils.time import now_iso
-
-        recovered_runs = await app.state.run_manager.reconcile_orphaned_inflight_runs(
-            error=STARTUP_ORPHAN_RECOVERY_ERROR,
-            before=now_iso(),
-            stop_reason=ORPHAN_RECOVERY_STOP_REASON,
-        )
-        await terminalize_recovered_runs(recovered_runs)
-        await _mark_latest_startup_recovered_threads_error(
-            app.state.run_manager,
-            app.state.thread_store,
-            recovered_runs,
-        )
+        _register_extension_notifications(stack)
+        sf = await _open_runtime_stores(app, startup_config, stack)
+        await _start_extension_services(app, startup_config, sf, stack)
+        _bind_thread_repositories(app, sf)
+        recovered_stream_cleanup_tasks = await _recover_run_manager(app, startup_config)
 
         from app.gateway.auth.repositories.sqlite import SQLiteUserRepository
         from app.gateway.extension_agent_runs import GatewayAgentRunsHost
@@ -1027,18 +1006,12 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
         app.state.agent_runs_host = GatewayAgentRunsHost(app, load_user=SQLiteUserRepository(sf).get_user_by_id if sf is not None else None)
         stack.callback(app.state.agent_runs_host.close)
 
-        # 如果启用， 启动租赁心跳( 多进程部署)。
         await app.state.run_manager.start_heartbeat()
 
         try:
             yield
         finally:
             app.state.agent_runs_host.close()
-            # 排水作业 BEFORE 联合国 AsyncExitStack 泪下
-            # 检查点存储器 (及其连接池)。如果运行仍然在中图会漏出到
-            # asyncio.run() 关闭，其中朗格法
-            # _checkpointer_put_after_previous 跳出封闭的游泳池，升起
-            # PoolClosed (正文) (中文(简体) ). #3373).
             run_manager = getattr(app.state, "run_manager", None)
             if run_manager is not None:
                 shutdown_deadline = asyncio.get_running_loop().time() + _RUN_DRAIN_TIMEOUT_SECONDS

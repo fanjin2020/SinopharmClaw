@@ -1,7 +1,7 @@
 import asyncio
 import logging
 from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager, suppress
+from contextlib import AsyncExitStack, asynccontextmanager, suppress
 from typing import Any
 
 from fastapi import FastAPI, Request, Response
@@ -593,13 +593,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         await close_redis()
 
 
-@asynccontextmanager
-async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
-    # 启动时装入配置并检查必要的环境变量。
-    # `startup_config` 是一个本地快照，只用于一发的初始化夹工作( 博客级别， langgraph_runtime 引擎、通道。请求时配置解析总是通过路径
-    # `get_app_config()` 内 `app/gateway/deps.py::get_config()` 这么说 `config.yaml` 编辑变得可见而不重新启动进程。
-    # 我们故意这样做 NOT 缓存此
-    # 简况 `app.state`,以保持合同可执行性。
+def _load_startup_settings():
+    """读取启动快照，按实例配置子任务容量。请求仍独立读取当前配置。"""
     try:
         startup_config = get_app_config()
         from sinopharm.config.subagent_batches_config import SubagentBatchesConfig
@@ -621,34 +616,22 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         error_msg = f"Failed to load configuration during gateway startup: {e}"
         logger.exception(error_msg)
         raise RuntimeError(error_msg) from e
-    config = get_gateway_config()
-    logger.info("网关正在启动，监听 %s:%s", config.host, config.port)
+    return startup_config, subagent_runtime_config, subagent_batches_config
 
-    from app.gateway.request_telemetry import gateway_runs_background_workers, resolve_gateway_role
 
-    gateway_role = resolve_gateway_role()
-    app.state.gateway_role = gateway_role
-    run_background_workers = gateway_runs_background_workers(gateway_role)
-
+async def _warm_startup_resources(startup_config, resources: AsyncExitStack) -> None:
+    """公开技能必须可读取，追踪、记忆预热和旧上传清理失败时继续启动。"""
     from sinopharm.skills.projection import ensure_public_skill_projection
 
     public_projection_ready = await asyncio.to_thread(ensure_public_skill_projection, app_config=startup_config)
     if public_projection_ready:
         logger.info("Ensured the public skill projection; user projections repair lazily on sandbox acquire")
 
-    # 智能体可观察性(Monocle). off in default; 启用为
-    # MONOCLE_TRACING. 启动时在此初始化——不是导入时——所以平地
-    # `import sinopharm.agents` 从不安装进程-全局跟踪器。
-    # 与 LangSmith /Langfuse的验证失败中止了智能体跑
-    # 道不同，一个糟糕的Monocle配置只记录: 网关一直服务而不追踪。
     try:
         setup_monocle_tracing_if_enabled()
-    except Exception:  # 观察力永远不能中断启动
+    except Exception:  # 追踪服务不可用时保留业务服务
         logger.exception("Monocle tracing setup failed; continuing without it")
 
-    # 重建背景中的衍生记忆检索索引。 范围搜索在
-    # 运行时仍然正确， 因为 DeerMem 在
-    # 尚未完成全热时懒散地重建了请求的搜索范围。
     retrieval_warm_task: asyncio.Task[None] | None = None
     try:
         from sinopharm.agents.memory import get_memory_manager
@@ -665,16 +648,10 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             logger.info("Memory is disabled; skipping retrieval index rebuild")
     except Exception:
         logger.warning("Memory retrieval index rebuild skipped", exc_info=True)
+    finally:
+        # 预热可能在数据库或管理员初始化前启动。后续失败也要等待其退出。
+        resources.push_async_callback(_close_browser_and_memory, startup_config, retrieval_warm_task)
 
-    # 发热前tiktoken编码缓存，所以第一个内存注入请求从不屏
-    # 蔽 BPE 数据下载(它点击了OpenAI/Azure
-    # URL,在受限制的网络中可能无法访问——参见问题#3402).
-    # 温取从管理器的 `warm()` 级至接钩。 DeerMem. 温取回
-    # token_counting "查"并提前返回，因此Char-mode后
-    # 端从不触碰tiktoken(甚至避免网络限制部署中的5s探测器——见问题
-    # #3429). 一个无任何可取暖 e.g. noop从基数默认返回
-    # None -log " skipping"而不是误导性的"warping".
-    # 成功",所以日志反映了实际发生的情况。
     try:
         from sinopharm.agents.memory import get_memory_manager
 
@@ -701,339 +678,350 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     except Exception:
         logger.warning("Upload staging file cleanup skipped", exc_info=True)
 
-    # 初始化 LangGraph 运行时组件 StreamBridge, RunManager, 检查点存储器， 存储)
+
+async def _start_project_workers(app: FastAPI, startup_config, run_background_workers: bool) -> None:
+    """仅负责后台工作的进程执行回收站扫描和项目摘要。"""
+    if run_background_workers:
+        app.state.startup_trash_sweep_task = asyncio.create_task(_run_startup_trash_sweep(app, startup_config))
+    else:
+        app.state.startup_trash_sweep_task = None
+
+    try:
+        from sinopharm.config.paths import get_paths
+        from sinopharm.persistence.engine import get_session_factory
+        from sinopharm.projects.summaries import init_summary_generator
+
+        _summary_sf = get_session_factory()
+        if _summary_sf is not None and run_background_workers:
+            summary_generator = init_summary_generator(session_factory=_summary_sf, paths=get_paths(), app_config=startup_config)
+            await summary_generator.start()
+            app.state.summary_generator = summary_generator
+    except Exception:
+        logger.exception("Failed to start summary generation workers")
+
+
+async def _start_scheduler_and_channels(app: FastAPI, startup_config, gateway_role: str, run_background_workers: bool) -> None:
+    """先准备通知仓库和调度器，再接收通道回调。后台进程额外运行消息传输和通知投递。"""
+    credentials_cipher = await _load_credentials_cipher(startup_config)
+    app.state.credentials_cipher = credentials_cipher
+
+    notification_connection_repo = scheduled_notification_repo = None
+    try:
+        notification_connection_repo, scheduled_notification_repo = _scheduled_task_notification_repos(startup_config, credentials_cipher)
+    except Exception:
+        logger.exception("Failed to prepare the scheduled-task notification outbox")
+
+    try:
+        from app.gateway.services import launch_scheduled_thread_run
+        from app.scheduler import ScheduledTaskService
+
+        if getattr(app.state, "scheduled_task_repo", None) is not None and getattr(app.state, "scheduled_task_run_repo", None) is not None:
+            scheduled_task_service = ScheduledTaskService(
+                task_repo=app.state.scheduled_task_repo,
+                task_run_repo=app.state.scheduled_task_run_repo,
+                launch_run=lambda **kwargs: launch_scheduled_thread_run(app=app, **kwargs),
+                poll_interval_seconds=startup_config.scheduler.poll_interval_seconds,
+                lease_seconds=startup_config.scheduler.lease_seconds,
+                max_concurrent_runs=startup_config.scheduler.max_concurrent_runs,
+                max_concurrent_runs_per_user=startup_config.scheduler.max_concurrent_runs_per_user,
+                queue_timeout_seconds=startup_config.scheduler.queue_timeout_seconds,
+                multi_instance=startup_config.scheduler.multi_instance,
+                run_lease_grace_seconds=startup_config.run_ownership.grace_seconds,
+                connection_repo=notification_connection_repo,
+                notification_repo=scheduled_notification_repo,
+            )
+            app.state.scheduled_task_service = scheduled_task_service
+            if startup_config.scheduler.enabled and run_background_workers:
+                await scheduled_task_service.start()
+    except Exception:
+        logger.exception("Failed to initialize scheduled task service")
+        if startup_config.scheduler.enabled:
+            raise
+
+    configured_channels = (getattr(startup_config, "model_extra", None) or {}).get("channels") or {}
+    app.state.github_inbox_required = bool((configured_channels.get("github") or {}).get("enabled")) if isinstance(configured_channels, dict) and isinstance(configured_channels.get("github"), dict) else False
+    try:
+        from app.channels.service import start_channel_service
+
+        channel_service = await start_channel_service(
+            startup_config,
+            get_stream_bridge=lambda: getattr(app.state, "stream_bridge", None),
+            credentials_cipher=credentials_cipher,
+            multi_process=multi_process_deployment(startup_config) or (gateway_role != "all" and startup_config.database.backend in {"sqlite", "postgres"}),
+            lease_owner_id=getattr(getattr(app.state, "run_manager", None), "worker_id", None),
+            run_transports=run_background_workers,
+        )
+        logger.info("Channel service started: %s", channel_service.get_status())
+    except Exception:
+        logger.exception("No IM channels configured or channel service failed to start")
+
+    if run_background_workers:
+        try:
+            await _start_scheduled_task_notification_delivery(app, startup_config, scheduled_notification_repo, notification_connection_repo)
+        except Exception:
+            logger.exception("Failed to start scheduled-task IM notification delivery")
+
+
+async def _start_mcp_tasks(app: FastAPI, startup_config, run_background_workers: bool) -> None:
+    """校验任务配置后登记提交入口，仅在后台进程启动轮询。"""
+    from app.gateway.services import launch_mcp_task_notification_run
+    from app.mcp_tasks import McpTaskService
+    from sinopharm.config.extensions_config import ExtensionsConfig
+    from sinopharm.config.mcp_tasks_config import McpTasksConfig
+    from sinopharm.mcp.task_tool_caller import McpTaskToolCaller
+    from sinopharm.mcp.tasks import (
+        ORDINARY_MCP_TASK_DRIVER,
+        McpTaskDriverRegistry,
+        OrdinaryMcpTaskDriver,
+    )
+    from sinopharm.mcp.tasks.runtime import (
+        set_mcp_task_config_snapshot,
+        set_mcp_task_submitter,
+        validate_mcp_task_runtime_configuration,
+    )
+
+    task_extensions_config = ExtensionsConfig.from_file()
+    mcp_tasks_config = getattr(startup_config, "mcp_tasks", McpTasksConfig())
+    mcp_task_repo = getattr(app.state, "mcp_task_repo", None)
+    app.state.mcp_tasks_available = False
+    set_mcp_task_submitter(None)
+    set_mcp_task_config_snapshot(task_extensions_config)
+    validate_mcp_task_runtime_configuration(
+        mcp_tasks_config=mcp_tasks_config,
+        extensions_config=task_extensions_config,
+        repository_available=mcp_task_repo is not None,
+    )
+    if mcp_task_repo is not None:
+        mcp_task_drivers = McpTaskDriverRegistry()
+        mcp_task_drivers.register(
+            ORDINARY_MCP_TASK_DRIVER,
+            OrdinaryMcpTaskDriver(McpTaskToolCaller(task_extensions_config)),
+        )
+        mcp_task_service = McpTaskService(
+            repository=mcp_task_repo,
+            drivers=mcp_task_drivers,
+            poll_interval_seconds=mcp_tasks_config.poll_interval_seconds,
+            lease_seconds=mcp_tasks_config.lease_seconds,
+            max_concurrent_polls=mcp_tasks_config.max_concurrent_polls,
+            max_poll_backoff_seconds=mcp_tasks_config.max_poll_backoff_seconds,
+            input_required_poll_interval_seconds=mcp_tasks_config.input_required_poll_interval_seconds,
+            tracking_degraded_after_errors=mcp_tasks_config.tracking_degraded_after_errors,
+            max_result_bytes=mcp_tasks_config.max_result_bytes,
+            result_preview_max_chars=mcp_tasks_config.result_preview_max_chars,
+            launch_notification=lambda **kwargs: launch_mcp_task_notification_run(app=app, **kwargs),
+            get_run=lambda run_id, **kwargs: app.state.run_manager.get(
+                run_id,
+                raise_on_store_error=True,
+                **kwargs,
+            ),
+        )
+        app.state.mcp_task_drivers = mcp_task_drivers
+        app.state.mcp_task_service = mcp_task_service
+        if mcp_tasks_config.enabled:
+            if run_background_workers:
+                await mcp_task_service.start()
+            set_mcp_task_submitter(mcp_task_service)
+            app.state.mcp_tasks_available = True
+
+
+async def _start_subagent_batches(app: FastAPI, subagent_runtime_config, subagent_batches_config, run_background_workers: bool) -> None:
+    """批处理只有在仓库和运行配置都可用时才能接收任务。"""
+    from app.subagent_batches import SubagentBatchService
+    from sinopharm.subagents.batch_runtime import set_subagent_batch_submitter
+
+    batch_repo = getattr(app.state, "subagent_batch_repo", None)
+    app.state.subagent_batches_available = False
+    set_subagent_batch_submitter(None)
+    if subagent_batches_config.enabled and batch_repo is None:
+        raise RuntimeError("subagent_batches.enabled requires database.backend sqlite or postgres")
+    if batch_repo is not None:
+        batch_service = SubagentBatchService(
+            repository=batch_repo,
+            config=subagent_batches_config,
+            runtime_config=subagent_runtime_config,
+            extensions=getattr(app.state, "extensions", None),
+        )
+        app.state.subagent_batch_service = batch_service
+        if subagent_batches_config.enabled:
+            if run_background_workers:
+                await batch_service.start()
+            set_subagent_batch_submitter(batch_service)
+            app.state.subagent_batches_available = True
+
+
+def _start_background_workers(background_workers: list[asyncio.Task], gateway_role: str, run_background_workers: bool) -> None:
+    """每创建一个后台任务就登记，后续任务启动失败时能取消前面的任务。"""
+    from app.gateway.applications import ops_delivery, ops_jobs, structure_remap
+    from app.gateway.applications.closing import watch_probes
+    from app.gateway.applications.service import watch_catalogs
+    from app.gateway.dispatching.manager import watch as watch_dispatch
+    from app.gateway.routers.admin_ops import notify_drift
+
+    if not run_background_workers:
+        logger.info("Gateway role=%s: background daemon loops disabled on this web replica", gateway_role)
+        return
+    background_workers.append(asyncio.create_task(ops_jobs.worker(structure_remap.scan_all_sources_drift), name="ops-jobs"))
+    background_workers.append(asyncio.create_task(ops_delivery.worker(notify_drift), name="ops-delivery"))
+    background_workers.append(asyncio.create_task(watch_dispatch(), name="dispatch-training"))
+    background_workers.append(asyncio.create_task(watch_catalogs(), name="application-catalogs"))
+    background_workers.append(asyncio.create_task(watch_probes(), name="application-closing"))
+
+
+async def _stop_project_workers_and_channels(app: FastAPI, background_workers: list[asyncio.Task]) -> None:
+    """先停止依赖数据库的后台任务，通知投递停止后再关闭通道。"""
+    for task in background_workers:
+        task.cancel()
+    if background_workers:
+        await asyncio.gather(*background_workers, return_exceptions=True)
+
+    await _shutdown_startup_trash_sweep(app)
+    try:
+        from sinopharm.projects.summaries import get_summary_generator, reset_summary_generator
+
+        _generator = get_summary_generator()
+        if _generator is not None:
+            await _generator.stop()
+        reset_summary_generator()
+    except Exception:
+        logger.exception("Failed to stop summary generation workers")
+
+    try:
+        await auth.close_oidc_service()
+    except Exception:
+        logger.exception("Failed to close OIDC service")
+
+    if getattr(app.state, "notification_delivery_worker", None) is not None:
+        try:
+            await asyncio.wait_for(
+                app.state.notification_delivery_worker.stop(),
+                timeout=_SHUTDOWN_HOOK_TIMEOUT_SECONDS,
+            )
+        except TimeoutError:
+            logger.warning(
+                "Notification delivery worker shutdown exceeded %.1fs; proceeding with worker exit.",
+                _SHUTDOWN_HOOK_TIMEOUT_SECONDS,
+            )
+        except Exception:
+            logger.exception("Failed to stop notification delivery worker")
+
+    try:
+        from app.channels.service import stop_channel_service
+
+        await asyncio.wait_for(
+            stop_channel_service(),
+            timeout=_SHUTDOWN_HOOK_TIMEOUT_SECONDS,
+        )
+    except TimeoutError:
+        logger.warning(
+            "Channel service shutdown exceeded %.1fs; proceeding with worker exit.",
+            _SHUTDOWN_HOOK_TIMEOUT_SECONDS,
+        )
+    except Exception:
+        logger.exception("Failed to stop channel service")
+
+
+async def _stop_mcp_tasks(app: FastAPI) -> None:
+    """任务服务可能只启动了一部分。退出时始终清空提交入口和配置快照。"""
+    if getattr(app.state, "mcp_task_service", None) is not None:
+        app.state.mcp_tasks_available = False
+        try:
+            await app.state.mcp_task_service.stop()
+        except Exception:
+            logger.exception("Failed to stop MCP task service")
+        finally:
+            from sinopharm.mcp.tasks.runtime import set_mcp_task_submitter
+
+            set_mcp_task_submitter(None)
+    from sinopharm.mcp.tasks.runtime import set_mcp_task_config_snapshot
+
+    set_mcp_task_config_snapshot(None)
+
+
+async def _close_browser_and_memory(startup_config, retrieval_warm_task) -> None:
+    """关闭浏览器，等待记忆预热和落盘。超时时保护仍在使用的连接。"""
+    try:
+        from sinopharm.community.browser_automation import get_browser_session_manager
+
+        closed = await asyncio.wait_for(
+            get_browser_session_manager().close_all_sessions(),
+            timeout=_SHUTDOWN_HOOK_TIMEOUT_SECONDS,
+        )
+        if closed:
+            logger.info("Closed %d browser session(s)", closed)
+    except TimeoutError:
+        logger.warning(
+            "Browser session shutdown exceeded %.1fs; proceeding with worker exit.",
+            _SHUTDOWN_HOOK_TIMEOUT_SECONDS,
+        )
+    except Exception:
+        logger.exception("Failed to close browser sessions")
+
+    retrieval_warm_finished = True
+    if retrieval_warm_task is not None and not retrieval_warm_task.done():
+        try:
+            await asyncio.wait_for(
+                asyncio.shield(retrieval_warm_task),
+                timeout=min(
+                    _RETRIEVAL_WARM_SHUTDOWN_TIMEOUT_SECONDS,
+                    startup_config.memory.shutdown_flush_timeout_seconds,
+                ),
+            )
+        except TimeoutError:
+            retrieval_warm_finished = False
+            logger.warning("Memory retrieval index rebuild is still running; leaving its connection open during shutdown")
+
+    try:
+        from sinopharm.extensions.notify import suspend_extension_system_observations
+
+        suspend_extension_system_observations()
+    except Exception:
+        logger.debug("Failed to suspend extension system observations (non-fatal)", exc_info=True)
+
+    await await_drained(
+        _shutdown_memory_backend(
+            retrieval_warm_finished=retrieval_warm_finished,
+        )
+    )
+
+
+@asynccontextmanager
+async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
+    """网关角色决定后台任务归属，关闭顺序与资源依赖关系一致。"""
+    startup_config, subagent_runtime_config, subagent_batches_config = _load_startup_settings()
+    config = get_gateway_config()
+    logger.info("网关正在启动，监听 %s:%s", config.host, config.port)
+
+    from app.gateway.request_telemetry import gateway_runs_background_workers, resolve_gateway_role
+
+    gateway_role = resolve_gateway_role()
+    app.state.gateway_role = gateway_role
+    run_background_workers = gateway_runs_background_workers(gateway_role)
     from app.gateway.mcp_oauth_tokens import mcp_oauth_token_persistence
     from app.gateway.personal_mcp_access import personal_mcp_authority
 
-    async with personal_mcp_authority(), mcp_oauth_token_persistence(startup_config), _runtime_with_mcp_pool_shutdown(app, startup_config):
+    # 浏览器和记忆依赖运行环境。单独登记其关闭流程，保证成功或失败时均先于运行环境退出。
+    async with AsyncExitStack() as runtime, AsyncExitStack() as resources:
+        await _warm_startup_resources(startup_config, resources)
+        await runtime.enter_async_context(personal_mcp_authority())
+        await runtime.enter_async_context(mcp_oauth_token_persistence(startup_config))
+        await runtime.enter_async_context(_runtime_with_mcp_pool_shutdown(app, startup_config))
         logger.info("LangGraph runtime initialised")
 
-        # 检查管理员的初始化状态， 并在管理员存在后迁移孤儿会话。
-        # 一定要运行 AFTER langgraph_runtime 所以，我们... app.state.store 可供会话迁移
         await _ensure_admin_user(app)
-
-        # Phase-2垃圾等级(§8.3):启动时一次保留扫描，
-        # 在垃圾列表上懒惰的触发器之外——没有守护进程，没有调度器。
-        # 运行在 langgraph_runtime 之后，所以
-        # app.state.project_document_repo
-        # 是可用的。每个用户的对齐会逐行进行，因此被安排为背
-        # 景任务:网关准备状态永远不会等待，任务本身记录了失败，关
-        # 闭后，飞行中扫描就会得到一笔有限度的优雅预算，然后取消;
-        # 已经启动的文件后台任务排水，在运行时被拆掉之前。
-        if run_background_workers:
-            app.state.startup_trash_sweep_task = asyncio.create_task(_run_startup_trash_sweep(app, startup_config))
-        else:
-            app.state.startup_trash_sweep_task = None
-
-        # 最佳效果每文档摘要生成。
-        # 工作进程只在 projects.summaries_enabled 为 true 且当前进程承担 worker 角色时启动。
-        try:
-            from sinopharm.config.paths import get_paths
-            from sinopharm.persistence.engine import get_session_factory
-            from sinopharm.projects.summaries import init_summary_generator
-
-            _summary_sf = get_session_factory()
-            if _summary_sf is not None and run_background_workers:
-                summary_generator = init_summary_generator(session_factory=_summary_sf, paths=get_paths(), app_config=startup_config)
-                await summary_generator.start()
-                app.state.summary_generator = summary_generator
-        except Exception:
-            logger.exception("Failed to start summary generation workers")
-
-        # 通道凭据加密器是进程内共享实例。未启用凭据存储功能时为 None。
-        credentials_cipher = await _load_credentials_cipher(startup_config)
-        app.state.credentials_cipher = credentials_cipher
-
-        # 排行通知出柜的正则侧(出#4254.
-        # 仅需要耐用桌，所以用调度器接通;
-        # 送货员在通道服务结束后开始，再往下走。
-        notification_connection_repo = scheduled_notification_repo = None
-        try:
-            notification_connection_repo, scheduled_notification_repo = _scheduled_task_notification_repos(startup_config, credentials_cipher)
-        except Exception:
-            logger.exception("Failed to prepare the scheduled-task notification outbox")
-
-        try:
-            from app.gateway.services import launch_scheduled_thread_run
-            from app.scheduler import ScheduledTaskService
-
-            if getattr(app.state, "scheduled_task_repo", None) is not None and getattr(app.state, "scheduled_task_run_repo", None) is not None:
-                scheduled_task_service = ScheduledTaskService(
-                    task_repo=app.state.scheduled_task_repo,
-                    task_run_repo=app.state.scheduled_task_run_repo,
-                    launch_run=lambda **kwargs: launch_scheduled_thread_run(app=app, **kwargs),
-                    poll_interval_seconds=startup_config.scheduler.poll_interval_seconds,
-                    lease_seconds=startup_config.scheduler.lease_seconds,
-                    max_concurrent_runs=startup_config.scheduler.max_concurrent_runs,
-                    max_concurrent_runs_per_user=startup_config.scheduler.max_concurrent_runs_per_user,
-                    queue_timeout_seconds=startup_config.scheduler.queue_timeout_seconds,
-                    multi_instance=startup_config.scheduler.multi_instance,
-                    run_lease_grace_seconds=startup_config.run_ownership.grace_seconds,
-                    connection_repo=notification_connection_repo,
-                    notification_repo=scheduled_notification_repo,
-                )
-                app.state.scheduled_task_service = scheduled_task_service
-                if startup_config.scheduler.enabled and run_background_workers:
-                    await scheduled_task_service.start()
-        except Exception:
-            logger.exception("Failed to initialize scheduled task service")
-            # 已启用调度器时，启动失败就终止 lifespan，避免对外暴露半就绪服务。
-            if startup_config.scheduler.enabled:
-                raise
-
-        configured_channels = (getattr(startup_config, "model_extra", None) or {}).get("channels") or {}
-        app.state.github_inbox_required = bool((configured_channels.get("github") or {}).get("enabled")) if isinstance(configured_channels, dict) and isinstance(configured_channels.get("github"), dict) else False
-        # 仅在调度器恢复完成后再启动 IM 通道服务，避免调度器启动失败导致通道任务被搁置。
-        try:
-            from app.channels.service import start_channel_service
-
-            # 通道通过回调取得应用启动时创建的 StreamBridge。
-            # 定时任务和其他运行消费者共用这个实例。
-            channel_service = await start_channel_service(
-                startup_config,
-                get_stream_bridge=lambda: getattr(app.state, "stream_bridge", None),
-                credentials_cipher=credentials_cipher,
-                # 使用任务进程标识作为通道租约持有者，便于从运行日志定位实例。
-                # 拆分角色时 SQL 租约同时供 Web 读取和 Worker 接管通道。
-                multi_process=multi_process_deployment(startup_config) or (gateway_role != "all" and startup_config.database.backend in {"sqlite", "postgres"}),
-                lease_owner_id=getattr(getattr(app.state, "run_manager", None), "worker_id", None),
-                run_transports=run_background_workers,
-            )
-            logger.info("Channel service started: %s", channel_service.get_status())
-        except Exception:
-            logger.exception("No IM channels configured or channel service failed to start")
-
-        # 预定运行的通知箱的交付方(问题#4254).
-        # 其开始于这里，而不是旁边的调度器:调度器在通道服务开始之前，交付需要运行该服务。
-        if run_background_workers:
-            try:
-                await _start_scheduled_task_notification_delivery(app, startup_config, scheduled_notification_repo, notification_connection_repo)
-            except Exception:
-                logger.exception("Failed to start scheduled-task IM notification delivery")
-
-        from app.gateway.services import launch_mcp_task_notification_run
-        from app.mcp_tasks import McpTaskService
-        from sinopharm.config.extensions_config import ExtensionsConfig
-        from sinopharm.config.mcp_tasks_config import McpTasksConfig
-        from sinopharm.mcp.task_tool_caller import McpTaskToolCaller
-        from sinopharm.mcp.tasks import (
-            ORDINARY_MCP_TASK_DRIVER,
-            McpTaskDriverRegistry,
-            OrdinaryMcpTaskDriver,
-        )
-        from sinopharm.mcp.tasks.runtime import (
-            set_mcp_task_config_snapshot,
-            set_mcp_task_submitter,
-            validate_mcp_task_runtime_configuration,
-        )
-
-        task_extensions_config = ExtensionsConfig.from_file()
-        mcp_tasks_config = getattr(startup_config, "mcp_tasks", McpTasksConfig())
-        mcp_task_repo = getattr(app.state, "mcp_task_repo", None)
-        app.state.mcp_tasks_available = False
-        set_mcp_task_submitter(None)
-        set_mcp_task_config_snapshot(task_extensions_config)
-        validate_mcp_task_runtime_configuration(
-            mcp_tasks_config=mcp_tasks_config,
-            extensions_config=task_extensions_config,
-            repository_available=mcp_task_repo is not None,
-        )
-        if mcp_task_repo is not None:
-            mcp_task_drivers = McpTaskDriverRegistry()
-            mcp_task_drivers.register(
-                ORDINARY_MCP_TASK_DRIVER,
-                OrdinaryMcpTaskDriver(McpTaskToolCaller(task_extensions_config)),
-            )
-            mcp_task_service = McpTaskService(
-                repository=mcp_task_repo,
-                drivers=mcp_task_drivers,
-                poll_interval_seconds=mcp_tasks_config.poll_interval_seconds,
-                lease_seconds=mcp_tasks_config.lease_seconds,
-                max_concurrent_polls=mcp_tasks_config.max_concurrent_polls,
-                max_poll_backoff_seconds=mcp_tasks_config.max_poll_backoff_seconds,
-                input_required_poll_interval_seconds=mcp_tasks_config.input_required_poll_interval_seconds,
-                tracking_degraded_after_errors=mcp_tasks_config.tracking_degraded_after_errors,
-                max_result_bytes=mcp_tasks_config.max_result_bytes,
-                result_preview_max_chars=mcp_tasks_config.result_preview_max_chars,
-                launch_notification=lambda **kwargs: launch_mcp_task_notification_run(app=app, **kwargs),
-                get_run=lambda run_id, **kwargs: app.state.run_manager.get(
-                    run_id,
-                    raise_on_store_error=True,
-                    **kwargs,
-                ),
-            )
-            app.state.mcp_task_drivers = mcp_task_drivers
-            app.state.mcp_task_service = mcp_task_service
-            if mcp_tasks_config.enabled:
-                if run_background_workers:
-                    await mcp_task_service.start()
-                set_mcp_task_submitter(mcp_task_service)
-                app.state.mcp_tasks_available = True
-
-        from app.subagent_batches import SubagentBatchService
-        from sinopharm.subagents.batch_runtime import set_subagent_batch_submitter
-
-        batch_repo = getattr(app.state, "subagent_batch_repo", None)
-        app.state.subagent_batches_available = False
-        set_subagent_batch_submitter(None)
-        if subagent_batches_config.enabled and batch_repo is None:
-            raise RuntimeError("subagent_batches.enabled requires database.backend sqlite or postgres")
-        if batch_repo is not None:
-            batch_service = SubagentBatchService(
-                repository=batch_repo,
-                config=subagent_batches_config,
-                runtime_config=subagent_runtime_config,
-                extensions=getattr(app.state, "extensions", None),
-            )
-            app.state.subagent_batch_service = batch_service
-            if subagent_batches_config.enabled:
-                if run_background_workers:
-                    await batch_service.start()
-                set_subagent_batch_submitter(batch_service)
-                app.state.subagent_batches_available = True
-
-        from app.gateway.applications import ops_delivery, ops_jobs, structure_remap
-        from app.gateway.applications.closing import watch_probes
-        from app.gateway.applications.service import watch_catalogs
-        from app.gateway.dispatching.manager import watch as watch_dispatch
-        from app.gateway.routers.admin_ops import notify_drift
-
         background_workers: list[asyncio.Task] = []
-        if run_background_workers:
-            background_workers.extend(
-                [
-                    asyncio.create_task(ops_jobs.worker(structure_remap.scan_all_sources_drift), name="ops-jobs"),
-                    asyncio.create_task(ops_delivery.worker(notify_drift), name="ops-delivery"),
-                    asyncio.create_task(watch_dispatch(), name="dispatch-training"),
-                    asyncio.create_task(watch_catalogs(), name="application-catalogs"),
-                    asyncio.create_task(watch_probes(), name="application-closing"),
-                ]
-            )
-        else:
-            logger.info("Gateway role=%s: background daemon loops disabled on this web replica", gateway_role)
+        # 部分启动失败也要先释放通道和已登记的任务，再退出数据库与扩展运行环境。
         try:
+            await _start_project_workers(app, startup_config, run_background_workers)
+            await _start_scheduler_and_channels(app, startup_config, gateway_role, run_background_workers)
+            await _start_mcp_tasks(app, startup_config, run_background_workers)
+            await _start_subagent_batches(app, subagent_runtime_config, subagent_batches_config, run_background_workers)
+            _start_background_workers(background_workers, gateway_role, run_background_workers)
             yield
         finally:
-            for task in background_workers:
-                task.cancel()
-            if background_workers:
-                await asyncio.gather(*background_workers, return_exceptions=True)
-
-            # 启动上下文异常退出时也需释放已创建的服务和后台任务。
-            await _shutdown_startup_trash_sweep(app)
-            try:
-                from sinopharm.projects.summaries import get_summary_generator, reset_summary_generator
-
-                _generator = get_summary_generator()
-                if _generator is not None:
-                    await _generator.stop()
-                reset_summary_generator()
-            except Exception:
-                logger.exception("Failed to stop summary generation workers")
-
-            try:
-                await auth.close_oidc_service()
-            except Exception:
-                logger.exception("Failed to close OIDC service")
-
-            # 通知依赖通道投递，先停止投递任务，再关闭通道。
-            if getattr(app.state, "notification_delivery_worker", None) is not None:
-                try:
-                    await asyncio.wait_for(
-                        app.state.notification_delivery_worker.stop(),
-                        timeout=_SHUTDOWN_HOOK_TIMEOUT_SECONDS,
-                    )
-                except TimeoutError:
-                    logger.warning(
-                        "Notification delivery worker shutdown exceeded %.1fs; proceeding with worker exit.",
-                        _SHUTDOWN_HOOK_TIMEOUT_SECONDS,
-                    )
-                except Exception:
-                    logger.exception("Failed to stop notification delivery worker")
-
-            # 限时关闭消息通道，防止后台任务延迟进程退出。
-            try:
-                from app.channels.service import stop_channel_service
-
-                await asyncio.wait_for(
-                    stop_channel_service(),
-                    timeout=_SHUTDOWN_HOOK_TIMEOUT_SECONDS,
-                )
-            except TimeoutError:
-                logger.warning(
-                    "Channel service shutdown exceeded %.1fs; proceeding with worker exit.",
-                    _SHUTDOWN_HOOK_TIMEOUT_SECONDS,
-                )
-            except Exception:
-                logger.exception("Failed to stop channel service")
-
+            await _stop_project_workers_and_channels(app, background_workers)
             await _shutdown_scheduled_task_service(app)
-
-            if getattr(app.state, "mcp_task_service", None) is not None:
-                app.state.mcp_tasks_available = False
-                try:
-                    await app.state.mcp_task_service.stop()
-                except Exception:
-                    logger.exception("Failed to stop MCP task service")
-                finally:
-                    from sinopharm.mcp.tasks.runtime import set_mcp_task_submitter
-
-                    set_mcp_task_submitter(None)
-            from sinopharm.mcp.tasks.runtime import set_mcp_task_config_snapshot
-
-            set_mcp_task_config_snapshot(None)
-
+            await _stop_mcp_tasks(app)
             await _shutdown_subagent_batch_service(app)
-
-            # 在运行任务停止调用工具后，限时释放浏览器会话。
-            try:
-                from sinopharm.community.browser_automation import get_browser_session_manager
-
-                closed = await asyncio.wait_for(
-                    get_browser_session_manager().close_all_sessions(),
-                    timeout=_SHUTDOWN_HOOK_TIMEOUT_SECONDS,
-                )
-                if closed:
-                    logger.info("Closed %d browser session(s)", closed)
-            except TimeoutError:
-                logger.warning(
-                    "Browser session shutdown exceeded %.1fs; proceeding with worker exit.",
-                    _SHUTDOWN_HOOK_TIMEOUT_SECONDS,
-                )
-            except Exception:
-                logger.exception("Failed to close browser sessions")
-
-            # 先等待检索索引预热结束，再写回待保存的记忆。索引可以重建，不占用写回的超时预算。
-            # 由记忆后端判断缓冲区与正在写入的任务是否已清空。部署的终止宽限期要覆盖整个清理过程。
-            retrieval_warm_finished = True
-            if retrieval_warm_task is not None and not retrieval_warm_task.done():
-                try:
-                    await asyncio.wait_for(
-                        asyncio.shield(retrieval_warm_task),
-                        timeout=min(
-                            _RETRIEVAL_WARM_SHUTDOWN_TIMEOUT_SECONDS,
-                            startup_config.memory.shutdown_flush_timeout_seconds,
-                        ),
-                    )
-                except TimeoutError:
-                    retrieval_warm_finished = False
-                    logger.warning("Memory retrieval index rebuild is still running; leaving its connection open during shutdown")
-
-            try:
-                # 停用新的扩展回调，避免写回记忆时又触发模型调用。
-                from sinopharm.extensions.notify import suspend_extension_system_observations
-
-                suspend_extension_system_observations()
-            except Exception:
-                logger.debug("Failed to suspend extension system observations (non-fatal)", exc_info=True)
-
-            # 取消异步等待不会停止工作线程。等待记忆写回和后端关闭全部结束，避免提前释放资源。
-            await await_drained(
-                _shutdown_memory_backend(
-                    retrieval_warm_finished=retrieval_warm_finished,
-                )
-            )
-
     logger.info("Shutting down API Gateway")
 
 

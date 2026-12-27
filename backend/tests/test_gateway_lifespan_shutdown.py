@@ -965,3 +965,39 @@ def test_lifespan_detaches_the_outbox_when_the_delivery_worker_cannot_start() ->
 
     # 启动能活下来，没有东西能一直排队后台任务不会派来的
     scheduled_service.detach_notification_outbox.assert_called_once_with()
+
+
+@pytest.mark.asyncio
+async def test_startup_failure_closes_channels_before_runtime_exit():
+    """通道已就绪，但后续任务配置无效时，也要执行关停流程并保留原始错误。"""
+    from app.gateway.app import lifespan
+
+    app = FastAPI()
+    stop_channels = AsyncMock()
+    with ExitStack() as stack:
+        for patcher in _gateway_lifespan_patches(_notification_startup_config()):
+            stack.enter_context(patcher)
+        stack.enter_context(patch("app.channels.service.stop_channel_service", stop_channels))
+        stack.enter_context(patch("sinopharm.mcp.tasks.runtime.validate_mcp_task_runtime_configuration", side_effect=RuntimeError("invalid task runtime")))
+        with pytest.raises(RuntimeError, match="invalid task runtime"):
+            async with lifespan(app):
+                pytest.fail("配置无效时不应进入服务状态")
+    stop_channels.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failure", ["langgraph_runtime", "_ensure_admin_user"])
+async def test_early_startup_failure_closes_prewarmed_resources(failure):
+    """即使运行环境或管理员初始化失败，预热资源也要且只要释放一次。"""
+    from app.gateway.app import lifespan
+
+    close = AsyncMock()
+    with ExitStack() as stack:
+        for patcher in _gateway_lifespan_patches(_notification_startup_config()):
+            stack.enter_context(patcher)
+        stack.enter_context(patch("app.gateway.app._close_browser_and_memory", close))
+        stack.enter_context(patch(f"app.gateway.app.{failure}", side_effect=RuntimeError("startup aborted")))
+        with pytest.raises(RuntimeError, match="startup aborted"):
+            async with lifespan(FastAPI()):
+                pytest.fail("启动失败时不应进入服务状态")
+    close.assert_awaited_once()

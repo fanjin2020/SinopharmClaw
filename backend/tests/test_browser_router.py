@@ -174,6 +174,7 @@ def test_browser_navigate_redacts_failure_url_from_logs_and_response(caplog):
 
     caplog.set_level(logging.ERROR, logger="app.gateway.routers.browser")
     with (
+        patch.object(browser_router.logger, "error", wraps=browser_router.logger.error) as log_error,
         patch.object(browser_router, "_browser_tools_enabled", return_value=True),
         patch(
             "sinopharm.community.browser_automation.navigate_and_capture",
@@ -187,7 +188,10 @@ def test_browser_navigate_redacts_failure_url_from_logs_and_response(caplog):
 
     assert response.status_code == 502
     assert response.json() == {"detail": "Browser navigation failed"}
-    assert "https://example.com/callback" in caplog.text
+    # 分开核验路由提交的参数和最终日志。网关启用统一脱敏后还会隐藏路径。
+    log_error.assert_called_once()
+    assert log_error.call_args.args[2] == "https://example.com/callback"
+    assert "https://example.com/" in caplog.text
     assert "code=secret" not in caplog.text
     assert "fragment" not in caplog.text
     assert "secret" not in response.text
@@ -416,3 +420,24 @@ def test_browser_stream_acquires_the_session_with_pinned_egress():
         pass
 
     assert manager.acquire_session.call_args.kwargs["egress_resolver"] is resolve_browser_egress
+
+
+@pytest.mark.asyncio
+async def test_browser_stream_restores_user_when_session_setup_fails():
+    """建立浏览会话时如果读取配置失败，当前任务也必须恢复进入前的用户上下文。"""
+    websocket = MagicMock()
+    websocket.close = AsyncMock()
+    marker = object()
+    with (
+        patch.object(browser_router, "_authenticate_ws", AsyncMock(return_value=_user())),
+        patch.object(browser_router, "_ws_origin_allowed", return_value=True),
+        patch.object(browser_router, "_browser_thread_owned_by", AsyncMock(return_value=True)),
+        patch.object(browser_router, "_browser_tools_enabled", return_value=True),
+        patch.object(browser_router, "_negotiate_browser_frame_format", AsyncMock(return_value=False)),
+        patch.object(browser_router, "set_current_user", return_value=marker),
+        patch.object(browser_router, "reset_current_user") as restore,
+        patch("sinopharm.config.get_app_config", side_effect=RuntimeError("config unavailable")),
+    ):
+        with pytest.raises(RuntimeError, match="config unavailable"):
+            await browser_router.browser_stream(websocket, "thread-1")
+        restore.assert_called_once_with(marker)

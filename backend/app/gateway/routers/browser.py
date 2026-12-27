@@ -209,189 +209,12 @@ async def _negotiate_browser_frame_format(websocket: WebSocket) -> bool | None:
     return requested_format == "binary"
 
 
-@router.websocket("/threads/{thread_id}/browser/stream")
-async def browser_stream(websocket: WebSocket, thread_id: ThreadId) -> None:
-    """Bidirectional live browser stream.
-
-    Server → client: binary JPEG frames when ``frame_format=binary`` is
-    requested; legacy clients retain JSON base64 frames. Status and navigation
-    metadata remain JSON. Client → server: input events (click, move, down, up,
-    wheel, key, text, navigate) that drive the live page.
-    """
-    user = await _authenticate_ws(websocket)
-    if user is None:
-        await websocket.close(code=4401)
-        return
-
-    if not _ws_origin_allowed(websocket):
-        # 交叉起源的升级——在接触任何会话前拒绝 WS - CSRF。
-        await websocket.close(code=4403)
-        return
-
-    # HTTP 认证中件不运行 WebSockets. Live是双
-    # 向的，所以即使是取景者也必须有与 REST 通航相同的写权限。
-    # _authenticate_ws 接受会话 cookie 或
-    # auth- disable 用户， 而不是内部- 自动令牌。
-    # 这两个源都是非内部的， 包括认证被禁用时使用的合成管理员。
-    try:
-        permissions = await resolve_route_permissions(user, is_internal=False)
-    except Exception:
-        logger.warning("Failed to resolve browser stream permissions", exc_info=True)
-        await websocket.close(code=4501)
-        return
-    if Permissions.THREADS_WRITE not in permissions:
-        await websocket.close(code=4403)
-        return
-
-    thread_store = getattr(websocket.app.state, "thread_store", None)
-    if thread_store is None:
-        # 失败时拒绝访问:直播流驱动一个真实的浏览器( cookies, 登录页面), 因此如果所有权商店无法解决， 我们必须拒绝， 而不是让任何经过认证的调用方附加在任何会话保留会话上。
-        await websocket.close(code=4404)
-        return
-    # 浏览器控制比普通的遗留行访问更为严格: NULL
-    # - 所有人行不共享，因为保留一页可能会暴露出之
-    # 前经认证的浏览器会话中的cookie或账户数据。
-    if not await _browser_thread_owned_by(thread_store, thread_id, str(user.id)):
-        await websocket.close(code=4404)
-        return
-
-    if not _browser_tools_enabled():
-        await websocket.close(code=4404)
-        return
-
-    try:
-        from sinopharm.community.browser_automation import (
-            BrowserLiveViewerError,
-            BrowserSessionCapacityError,
-            get_browser_session_manager,
-            resolve_browser_egress,
-            validate_browser_url,
-        )
-    except ImportError:
-        await websocket.close(code=4501)
-        return
-
-    use_binary_frames = await _negotiate_browser_frame_format(websocket)
-    if use_binary_frames is None:
-        return
-
-    token = set_current_user(user)
-    loop = asyncio.get_running_loop()
-    frame_queue: asyncio.Queue[bytes] = asyncio.Queue(maxsize=4)
-    send_lock = asyncio.Lock()
+def _browser_input_handlers(websocket, session, validate_browser_url, send_payload, send_url, send_tabs):
+    """每个连接独享队列。保留离散操作次序，合并尚未消费的移动和滚动事件。"""
     input_event = asyncio.Event()
     input_queue: asyncio.Queue[dict] = asyncio.Queue(maxsize=64)
     pending_move: dict | None = None
     pending_wheel: dict | None = None
-
-    async def _send_payload(payload: dict) -> None:
-        async with send_lock:
-            await websocket.send_text(json.dumps(payload))
-
-    def _on_frame(data: bytes) -> None:
-        # 被单独 Playwright 循环上被发声。在客户端无法
-        # 跟上时跳到这个循环上并放下最老的帧(屏幕被收录为丢失).
-        def _enqueue() -> None:
-            if frame_queue.full():
-                with contextlib.suppress(asyncio.QueueEmpty):
-                    frame_queue.get_nowait()
-            with contextlib.suppress(asyncio.QueueFull):
-                frame_queue.put_nowait(data)
-
-        loop.call_soon_threadsafe(_enqueue)
-
-    # 匹配工具的会话配置( 无头/ viewport/ cdp_url
-    # ), 因此活流在配置时会重复使用相同的会话智能体驱动器—
-    # —包括 CDP - attach 到用户的真 Chrome.
-    from sinopharm.config import get_app_config
-
-    tool_cfg = get_app_config().get_tool_config("browser_navigate")
-    extra = (tool_cfg.model_extra or {}) if tool_cfg is not None else {}
-
-    def _cfg_int(key: str, default: int) -> int:
-        value = extra.get(key)
-        return value if isinstance(value, int) and not isinstance(value, bool) else default
-
-    def _cfg_bool(key: str, default: bool) -> bool:
-        value = extra.get(key)
-        return value if isinstance(value, bool) else default
-
-    def _cfg_str(key: str) -> str | None:
-        value = extra.get(key)
-        return value.strip() or None if isinstance(value, str) else None
-
-    manager = get_browser_session_manager()
-    try:
-        session_lease = manager.acquire_session(
-            thread_id,
-            headless=_cfg_bool("headless", True),
-            timeout_ms=_cfg_int("timeout_ms", 30000),
-            viewport={"width": _cfg_int("viewport_width", 1280), "height": _cfg_int("viewport_height", 720)},
-            cdp_url=_cfg_str("cdp_url"),
-            allow_unguarded_cdp=_cfg_bool("allow_unguarded_cdp", False),
-            url_guard=validate_browser_url,
-            egress_resolver=resolve_browser_egress,
-        )
-        session = session_lease.__enter__()
-    except BrowserSessionCapacityError:
-        await websocket.close(code=4429)
-        reset_current_user(token)
-        return
-    except Exception:
-        await websocket.close(code=4501)
-        reset_current_user(token)
-        return
-
-    async def _pump_frames() -> None:
-        while True:
-            data = await frame_queue.get()
-            async with send_lock:
-                await _send_browser_frame(websocket, data, binary=use_binary_frames)
-
-    async def _send_url() -> None:
-        # 报告页面真实性 URL,所以客户端的地
-        # 址栏反映了导航后的实际位置，重定向，
-        # 历史移动——而不是用户所打入的乐观值。
-        with contextlib.suppress(Exception):
-            url = await session.current_url()
-            if url:
-                await _send_payload({"type": "url", "url": url})
-
-    async def _send_tabs() -> None:
-        with contextlib.suppress(Exception):
-            tabs = await session.tabs()
-            await _send_payload(
-                {
-                    "type": "tabs",
-                    "tabs": [
-                        {
-                            "index": tab.index,
-                            "title": tab.title,
-                            "url": tab.url,
-                            "active": tab.active,
-                        }
-                        for tab in tabs
-                    ],
-                },
-            )
-
-    async def _poll_location() -> None:
-        # 智能体通过它的工具驱动同一会话 browser_navigate
-        # /点击/类型),这些工具不会通过这个套接字的输入处理器
-        # 来流出，所以这些位置的改变否则永远不会到达地址的巴/tab.
-        # 工具动作在内线截图被捕获后将自己的已定居的Live帧推
-        # 向。这次民意调查只保持了 URL /tabs元数据同步。
-        # 避免在这里截图， 因为打开一个 Live 面板已经将一个帧质素作为质素，
-        # GitHub - 风格的 SPA 可以生成许多 URL / 退位过渡。
-        last_url: str | None = None
-        while True:
-            await asyncio.sleep(1.0)
-            with contextlib.suppress(Exception):
-                url = await session.current_url()
-                if url and url != last_url:
-                    last_url = url
-                    await _send_payload({"type": "url", "url": url})
-                    await _send_tabs()
 
     def _queue_input(event: dict) -> None:
         nonlocal pending_move, pending_wheel
@@ -458,33 +281,95 @@ async def browser_stream(websocket: WebSocket, thread_id: ThreadId) -> None:
                         input_event.set()
                     break
                 if event.get("type") == "navigate":
-                    # SSRF - 筛选客户端驱动的导航，其政策与
-                    # 智能体工具所执行的政策相同。拒绝而不是发送。
                     url = event.get("url")
                     reason = await asyncio.to_thread(validate_browser_url, url) if isinstance(url, str) else "Error: invalid navigation URL"
                     if reason is not None:
-                        await _send_payload({"type": "nav_rejected", "url": url, "message": reason})
+                        await send_payload({"type": "nav_rejected", "url": url, "message": reason})
                         continue
                 try:
                     await session.dispatch_input(event)
                 except Exception as exc:
                     logger.warning("browser stream input failed: %s", exc)
                 else:
-                    # 一个位置可能已经改变——重新同步客户端的 URL 栏。
                     if event.get("type") in {"navigate", "back", "forward", "click", "activate_tab"}:
-                        await _send_url()
-                        await _send_tabs()
+                        await send_url()
+                        await send_tabs()
 
+    return _read_inputs, _process_inputs
+
+
+async def _serve_browser_stream(websocket: WebSocket, thread_id: ThreadId, session, use_binary_frames: bool) -> None:
+    """已取得会话租约。在同一把发送锁下发送画面和元数据，断开时先停止录屏。"""
+    from sinopharm.community.browser_automation import BrowserLiveViewerError, validate_browser_url
+
+    loop = asyncio.get_running_loop()
+    frame_queue: asyncio.Queue[bytes] = asyncio.Queue(maxsize=4)
+    send_lock = asyncio.Lock()
+
+    async def _send_payload(payload: dict) -> None:
+        async with send_lock:
+            await websocket.send_text(json.dumps(payload))
+
+    def _on_frame(data: bytes) -> None:
+        # 截图来自另一个事件循环。队列满时丢弃最旧的画面，防止阻塞浏览器。
+        def _enqueue() -> None:
+            if frame_queue.full():
+                with contextlib.suppress(asyncio.QueueEmpty):
+                    frame_queue.get_nowait()
+            with contextlib.suppress(asyncio.QueueFull):
+                frame_queue.put_nowait(data)
+
+        loop.call_soon_threadsafe(_enqueue)
+
+    async def _pump_frames() -> None:
+        while True:
+            data = await frame_queue.get()
+            async with send_lock:
+                await _send_browser_frame(websocket, data, binary=use_binary_frames)
+
+    async def _send_url() -> None:
+        with contextlib.suppress(Exception):
+            url = await session.current_url()
+            if url:
+                await _send_payload({"type": "url", "url": url})
+
+    async def _send_tabs() -> None:
+        with contextlib.suppress(Exception):
+            tabs = await session.tabs()
+            await _send_payload(
+                {
+                    "type": "tabs",
+                    "tabs": [
+                        {
+                            "index": tab.index,
+                            "title": tab.title,
+                            "url": tab.url,
+                            "active": tab.active,
+                        }
+                        for tab in tabs
+                    ],
+                },
+            )
+
+    async def _poll_location() -> None:
+        # 智能体也可能改变页面，仅轮询地址和标签页信息。
+        last_url: str | None = None
+        while True:
+            await asyncio.sleep(1.0)
+            with contextlib.suppress(Exception):
+                url = await session.current_url()
+                if url and url != last_url:
+                    last_url = url
+                    await _send_payload({"type": "url", "url": url})
+                    await _send_tabs()
+
+    _read_inputs, _process_inputs = _browser_input_handlers(websocket, session, validate_browser_url, _send_payload, _send_url, _send_tabs)
     pump_task = asyncio.create_task(_pump_frames())
     input_task: asyncio.Task | None = None
     reader_task: asyncio.Task | None = None
     poll_task: asyncio.Task | None = None
     cancellation: asyncio.CancelledError | None = None
     try:
-        # 种子来自最新版本 browser_view URL 的活
-        # 页。 A 会话可以从早期的面板/活页尝试中获得一个
-        # stale浏览器会话。如果该页面与最新可见浏览器的工艺不同，那
-        # 么将Live与用户的期望一致，而不是要求关闭/重新连接。
         seed = websocket.query_params.get("seed")
         if seed and await asyncio.to_thread(validate_browser_url, seed) is None:
             with contextlib.suppress(Exception):
@@ -523,7 +408,104 @@ async def browser_stream(websocket: WebSocket, thread_id: ThreadId) -> None:
                 cancellation = exc
         except Exception as stop_exc:
             logger.debug("Browser screencast stop cleanup ignored: %s", type(stop_exc).__name__)
-        session_lease.__exit__(None, None, None)
+    if cancellation is not None:
+        raise cancellation
+
+
+@router.websocket("/threads/{thread_id}/browser/stream")
+async def browser_stream(websocket: WebSocket, thread_id: ThreadId) -> None:
+    """在建立浏览器连接前验证用户、来源、写权限和会话所有权。"""
+    user = await _authenticate_ws(websocket)
+    if user is None:
+        await websocket.close(code=4401)
+        return
+
+    if not _ws_origin_allowed(websocket):
+        await websocket.close(code=4403)
+        return
+
+    # WebSocket 不经过 HTTP 认证中间件，双向控制需要和普通导航相同的写权限。
+    try:
+        permissions = await resolve_route_permissions(user, is_internal=False)
+    except Exception:
+        logger.warning("Failed to resolve browser stream permissions", exc_info=True)
+        await websocket.close(code=4501)
+        return
+    if Permissions.THREADS_WRITE not in permissions:
+        await websocket.close(code=4403)
+        return
+
+    thread_store = getattr(websocket.app.state, "thread_store", None)
+    if thread_store is None:
+        await websocket.close(code=4404)
+        return
+    # 浏览器可能保留登录态，不能复用归属不明的历史会话。
+    if not await _browser_thread_owned_by(thread_store, thread_id, str(user.id)):
+        await websocket.close(code=4404)
+        return
+
+    if not _browser_tools_enabled():
+        await websocket.close(code=4404)
+        return
+
+    try:
+        from sinopharm.community.browser_automation import (
+            BrowserSessionCapacityError,
+            get_browser_session_manager,
+            resolve_browser_egress,
+            validate_browser_url,
+        )
+    except ImportError:
+        await websocket.close(code=4501)
+        return
+
+    use_binary_frames = await _negotiate_browser_frame_format(websocket)
+    if use_binary_frames is None:
+        return
+
+    token = set_current_user(user)
+    try:
+        # 读取配置和申请租约同样可能失败，必须由最外层负责恢复用户上下文。
+        from sinopharm.config import get_app_config
+
+        tool_cfg = get_app_config().get_tool_config("browser_navigate")
+        extra = (tool_cfg.model_extra or {}) if tool_cfg is not None else {}
+
+        def _cfg_int(key: str, default: int) -> int:
+            value = extra.get(key)
+            return value if isinstance(value, int) and not isinstance(value, bool) else default
+
+        def _cfg_bool(key: str, default: bool) -> bool:
+            value = extra.get(key)
+            return value if isinstance(value, bool) else default
+
+        def _cfg_str(key: str) -> str | None:
+            value = extra.get(key)
+            return value.strip() or None if isinstance(value, str) else None
+
+        manager = get_browser_session_manager()
+        try:
+            session_lease = manager.acquire_session(
+                thread_id,
+                headless=_cfg_bool("headless", True),
+                timeout_ms=_cfg_int("timeout_ms", 30000),
+                viewport={"width": _cfg_int("viewport_width", 1280), "height": _cfg_int("viewport_height", 720)},
+                cdp_url=_cfg_str("cdp_url"),
+                allow_unguarded_cdp=_cfg_bool("allow_unguarded_cdp", False),
+                url_guard=validate_browser_url,
+                egress_resolver=resolve_browser_egress,
+            )
+            session = session_lease.__enter__()
+        except BrowserSessionCapacityError:
+            await websocket.close(code=4429)
+            return
+        except Exception:
+            await websocket.close(code=4501)
+            return
+
+        try:
+            await _serve_browser_stream(websocket, thread_id, session, use_binary_frames)
+        finally:
+            session_lease.__exit__(None, None, None)
+    finally:
         reset_current_user(token)
-        if cancellation is not None:
-            raise cancellation

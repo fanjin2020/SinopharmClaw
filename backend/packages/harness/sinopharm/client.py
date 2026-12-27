@@ -174,6 +174,199 @@ class _AIMessageAccumulator:
         return "".join(self._chunks.get(self.last_id, ()))
 
 
+class _TurnEvents:
+    """只在本轮保留消息去重、工具调用片段和计费状态。客户端并发会话不共享这些集合。"""
+
+    def __init__(self, client: "SinopharmClient", run_id: str) -> None:
+        self.client = client
+        self.run_id = run_id
+        self.seen_messages: dict[str, Any] = {}
+        self.sent_text_by_id: dict[str, str] = {}
+        self.streamed_ids: set[str] = set()
+        self.historical_message_ids: set[str] = set()
+        self.pending_tool_call_ids: set[str] = set()
+        self.streamed_usage_by_id: dict[str, dict[str, int]] = {}
+        self.counted_usage_ids: set[str] = set()
+        self.sent_additional_kwargs_by_id: dict[str, dict[str, Any]] = {}
+        self.cumulative_usage: dict[str, int] = {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
+
+    def _account_usage(self, msg_id: str | None, usage: Any, *, is_chunk: bool = False) -> dict | None:
+        """按消息累计分片增量，完整消息只补计尚未记账的差额。"""
+        if not usage:
+            return None
+        if msg_id and msg_id in self.counted_usage_ids:
+            return None
+        delta = {key: usage.get(key, 0) or 0 for key in self.cumulative_usage}
+        if msg_id:
+            if is_chunk:
+                streamed = self.streamed_usage_by_id.setdefault(msg_id, {})
+                for key, value in delta.items():
+                    streamed[key] = streamed.get(key, 0) + value
+            else:
+                self.counted_usage_ids.add(msg_id)
+                streamed = self.streamed_usage_by_id.pop(msg_id, {})
+                delta = {key: max(value - streamed.get(key, 0), 0) for key, value in delta.items()}
+        for key, value in delta.items():
+            self.cumulative_usage[key] += value
+        return delta
+
+    def _unsent_additional_kwargs(self, msg_id: str | None, additional_kwargs: dict[str, Any] | None) -> dict[str, Any] | None:
+        if not additional_kwargs:
+            return None
+        if not msg_id:
+            return additional_kwargs
+
+        sent = self.sent_additional_kwargs_by_id.setdefault(msg_id, {})
+        delta = {key: value for key, value in additional_kwargs.items() if sent.get(key) != value}
+        if not delta:
+            return None
+
+        sent.update(delta)
+        return delta
+
+    def message_events(self, chunk) -> Generator[StreamEvent, None, None]:
+        """实时分片只输出新内容。工具参数尚未拼完时等待快照确认。"""
+        if isinstance(chunk, tuple) and len(chunk) == 2:
+            msg_chunk, _metadata = chunk
+        else:
+            msg_chunk = chunk
+
+        msg_id = getattr(msg_chunk, "id", None)
+        if msg_id and msg_id in self.historical_message_ids:
+            return
+
+        if isinstance(msg_chunk, AIMessage):
+            text = self.client._extract_text(msg_chunk.content)
+            additional_kwargs = self.client._serialize_additional_kwargs(msg_chunk)
+            counted_usage = self._account_usage(msg_id, msg_chunk.usage_metadata, is_chunk=isinstance(msg_chunk, AIMessageChunk))
+            sent_additional_kwargs = False
+
+            if text:
+                if msg_id:
+                    self.streamed_ids.add(msg_id)
+                    self.sent_text_by_id[msg_id] = self.sent_text_by_id.get(msg_id, "") + text
+                additional_kwargs_delta = self._unsent_additional_kwargs(msg_id, additional_kwargs)
+                yield self.client._ai_text_event(
+                    msg_id,
+                    text,
+                    counted_usage,
+                    additional_kwargs_delta,
+                )
+                sent_additional_kwargs = bool(additional_kwargs_delta)
+
+            if isinstance(msg_chunk, AIMessageChunk) and msg_chunk.tool_call_chunks and msg_id:
+                self.streamed_ids.add(msg_id)
+                self.pending_tool_call_ids.add(msg_id)
+            elif msg_chunk.tool_calls:
+                if msg_id:
+                    self.streamed_ids.add(msg_id)
+                additional_kwargs_delta = None if sent_additional_kwargs else self._unsent_additional_kwargs(msg_id, additional_kwargs)
+                yield self.client._ai_tool_calls_event(
+                    msg_id,
+                    msg_chunk.tool_calls,
+                    additional_kwargs_delta,
+                )
+
+        elif isinstance(msg_chunk, ToolMessage):
+            if msg_id:
+                self.streamed_ids.add(msg_id)
+            yield self.client._tool_message_event(msg_chunk)
+
+    def snapshot_events(self, chunk) -> Generator[StreamEvent, None, None]:
+        """忽略历史轮次与重复消息，补齐分片未覆盖的文本、额外参数和工具结果。"""
+        messages = chunk.get("messages", [])
+
+        current_user_index = next(
+            (index for index, msg in enumerate(messages) if isinstance(msg, HumanMessage) and (getattr(msg, "additional_kwargs", None) or {}).get("run_id") == self.run_id),
+            None,
+        )
+        if current_user_index is not None:
+            self.historical_message_ids.update(msg_id for msg in messages[:current_user_index] if (msg_id := getattr(msg, "id", None)))
+
+        for index, msg in enumerate(messages):
+            msg_id = getattr(msg, "id", None)
+            if (current_user_index is not None and index < current_user_index) or (msg_id and msg_id in self.historical_message_ids):
+                continue
+            if msg_id and msg_id in self.seen_messages:
+                if self.seen_messages[msg_id] is msg:
+                    continue
+                self.seen_messages[msg_id] = msg
+                if isinstance(msg, AIMessage):
+                    text = self.client._extract_text(msg.content)
+                    sent_text = self.sent_text_by_id.get(msg_id, "")
+                    additional_kwargs_delta = self._unsent_additional_kwargs(msg_id, self.client._serialize_additional_kwargs(msg))
+                    if len(text) > len(sent_text) and text.startswith(sent_text):
+                        self.sent_text_by_id[msg_id] = text
+                        yield self.client._ai_text_event(msg_id, text[len(sent_text) :], None, additional_kwargs_delta)
+                    elif additional_kwargs_delta:
+                        yield self.client._ai_text_event(msg_id, "", None, additional_kwargs_delta)
+                continue
+            if msg_id:
+                self.seen_messages[msg_id] = msg
+
+            if msg_id and msg_id in self.streamed_ids:
+                if isinstance(msg, AIMessage):
+                    self._account_usage(msg_id, getattr(msg, "usage_metadata", None))
+                    additional_kwargs = self.client._serialize_additional_kwargs(msg)
+                    additional_kwargs_delta = self._unsent_additional_kwargs(msg_id, additional_kwargs)
+                    text = self.client._extract_text(msg.content)
+                    sent_text = self.sent_text_by_id.get(msg_id, "")
+                    if len(text) > len(sent_text) and text.startswith(sent_text):
+                        self.sent_text_by_id[msg_id] = text
+                        yield self.client._ai_text_event(msg_id, text[len(sent_text) :], None, additional_kwargs_delta)
+                        additional_kwargs_delta = None
+                    if msg_id in self.pending_tool_call_ids and msg.tool_calls:
+                        self.pending_tool_call_ids.discard(msg_id)
+                        yield self.client._ai_tool_calls_event(msg_id, msg.tool_calls, additional_kwargs_delta)
+                    elif additional_kwargs_delta:
+                        yield self.client._ai_text_event(msg_id, "", None, additional_kwargs_delta)
+                continue
+
+            if isinstance(msg, AIMessage):
+                counted_usage = self._account_usage(msg_id, msg.usage_metadata)
+                additional_kwargs = self.client._serialize_additional_kwargs(msg)
+                sent_additional_kwargs = False
+
+                if msg.tool_calls:
+                    additional_kwargs_delta = self._unsent_additional_kwargs(msg_id, additional_kwargs)
+                    yield self.client._ai_tool_calls_event(
+                        msg_id,
+                        msg.tool_calls,
+                        additional_kwargs_delta,
+                    )
+                    sent_additional_kwargs = bool(additional_kwargs_delta)
+
+                text = self.client._extract_text(msg.content)
+                if text:
+                    if msg_id:
+                        self.sent_text_by_id[msg_id] = text
+                    additional_kwargs_delta = None if sent_additional_kwargs else self._unsent_additional_kwargs(msg_id, additional_kwargs)
+                    yield self.client._ai_text_event(
+                        msg_id,
+                        text,
+                        counted_usage,
+                        additional_kwargs_delta,
+                    )
+                elif msg_id:
+                    additional_kwargs_delta = None if sent_additional_kwargs else self._unsent_additional_kwargs(msg_id, additional_kwargs)
+                    if not additional_kwargs_delta:
+                        continue
+                    yield self.client._ai_text_event(msg_id, "", None, additional_kwargs_delta)
+
+            elif isinstance(msg, ToolMessage):
+                yield self.client._tool_message_event(msg)
+
+        yield StreamEvent(
+            type="values",
+            data={
+                "title": chunk.get("title"),
+                "summary_text": chunk.get("summary_text"),
+                "messages": [self.client._serialize_message(m) for m in messages],
+                "artifacts": chunk.get("artifacts", []),
+            },
+        )
+
+
 class SinopharmClient:
     """Embedded Python client for Sinopharm agent system.
 
@@ -902,6 +1095,71 @@ class SinopharmClient:
             finally:
                 reset_trace_id(token)
 
+    def _prepare_stream_turn(self, message: str, thread_id: str | None, kwargs: dict[str, Any]):
+        """校验检查点兼容性，并用本轮用户身份、追踪信息和运行编号构造请求。"""
+        thread_id = resolve_thread_id(thread_id)
+
+        config = self._get_runnable_config(thread_id, **kwargs)
+        inject_checkpoint_mode(config, self._checkpoint_channel_mode)
+        checkpoint_config = {
+            "configurable": {
+                "thread_id": thread_id,
+                "checkpoint_ns": "",
+            }
+        }
+        checkpointer = self._checkpointer
+        if checkpointer is None:
+            from sinopharm.runtime.checkpointer import get_checkpointer
+
+            checkpointer = get_checkpointer()
+        if checkpointer is not None:
+            ensure_checkpoint_mode_compatible(
+                checkpointer,
+                checkpoint_config,
+                self._checkpoint_channel_mode,
+            )
+
+        tracing_callbacks = build_tracing_callbacks()
+        if tracing_callbacks:
+            existing_callbacks = list(config.get("callbacks") or [])
+            config["callbacks"] = [*existing_callbacks, *tracing_callbacks]
+
+        run_id = str(uuid.uuid4())
+        thread_incarnations = getattr(self, "_thread_incarnations", None)
+        if thread_incarnations is None:
+            thread_incarnations = self._thread_incarnations = {}
+        thread_incarnation = thread_incarnations.setdefault(thread_id, uuid.uuid4().hex)
+        context: dict[str, Any] = {
+            "thread_id": thread_id,
+            "run_id": run_id,
+            THREAD_INCARNATION_CONTEXT_KEY: thread_incarnation,
+        }
+        for key in _EMBEDDED_AUTHORIZATION_CONTEXT_KEYS:
+            if key in kwargs:
+                context[key] = kwargs[key]
+
+        deerflow_trace_id = ensure_trace_id()
+        effective_user_id = context.get("user_id") or get_effective_user_id()
+        context["user_id"] = effective_user_id
+        self._ensure_agent(config, context=context)
+        configurable = config.get("configurable") or {}
+        effective_model_name = getattr(self, "_effective_model_name", None)
+        inject_langfuse_metadata(
+            config,
+            thread_id=thread_id,
+            user_id=effective_user_id,
+            assistant_id=self._agent_name or "lead-agent",
+            model_name=effective_model_name or configurable.get("model_name") or self._model_name,
+            environment=self._environment or os.environ.get("SINOPHARM_ENV") or os.environ.get("ENVIRONMENT"),
+            deerflow_trace_id=deerflow_trace_id,
+        )
+
+        state: dict[str, Any] = {"messages": [HumanMessage(content=message, additional_kwargs={"run_id": run_id})]}
+        context[SINOPHARM_TRACE_METADATA_KEY] = deerflow_trace_id
+        if self._agent_name:
+            context["agent_name"] = self._agent_name
+        return state, config, context, run_id
+
     def _stream_turn(
         self,
         message: str,
@@ -991,140 +1249,8 @@ class SinopharmClient:
               Tool results also include ``"artifact"`` when the source ToolMessage has a non-None artifact.
             - type="end"             data={"usage": {"input_tokens": int, "output_tokens": int, "total_tokens": int}}
         """
-        thread_id = resolve_thread_id(thread_id)
-
-        config = self._get_runnable_config(thread_id, **kwargs)
-        inject_checkpoint_mode(config, self._checkpoint_channel_mode)
-        checkpoint_config = {
-            "configurable": {
-                "thread_id": thread_id,
-                "checkpoint_ns": "",
-            }
-        }
-        checkpointer = self._checkpointer
-        if checkpointer is None:
-            from sinopharm.runtime.checkpointer import get_checkpointer
-
-            checkpointer = get_checkpointer()
-        if checkpointer is not None:
-            ensure_checkpoint_mode_compatible(
-                checkpointer,
-                checkpoint_config,
-                self._checkpoint_channel_mode,
-            )
-
-        # 插入回寻和图引用根的Langfuse微量元数据，使嵌入的客户端匹配网关工作进程的行为:一个单 ``stream()`` 产生出一个有所有节点/ LLM /工具调用被嵌入其下，
-        # 而微量带有被保留 ``langfuse_session_id`` / ``langfuse_user_id`` 的键。
-        # CallbackHandler 升起到根痕上 ``sessionId`` / ``userId``.
-        tracing_callbacks = build_tracing_callbacks()
-        if tracing_callbacks:
-            existing_callbacks = list(config.get("callbacks") or [])
-            config["callbacks"] = [*existing_callbacks, *tracing_callbacks]
-
-        run_id = str(uuid.uuid4())
-        thread_incarnations = getattr(self, "_thread_incarnations", None)
-        if thread_incarnations is None:
-            thread_incarnations = self._thread_incarnations = {}
-        thread_incarnation = thread_incarnations.setdefault(thread_id, uuid.uuid4().hex)
-        context: dict[str, Any] = {
-            "thread_id": thread_id,
-            "run_id": run_id,
-            THREAD_INCARNATION_CONTEXT_KEY: thread_incarnation,
-        }
-        for key in _EMBEDDED_AUTHORIZATION_CONTEXT_KEYS:
-            if key in kwargs:
-                context[key] = kwargs[key]
-
-        deerflow_trace_id = ensure_trace_id()
-        effective_user_id = context.get("user_id") or get_effective_user_id()
-        # 在运行时上下文中，在每个认证模式中将存储所有者进行物质化。
-        # ContextVars 通常传播，但这个显式通道也活过后台任务/同位化-放行的边界并符合即时组装和智能体缓存所使用的身份。
-        context["user_id"] = effective_user_id
-        self._ensure_agent(config, context=context)
-        configurable = config.get("configurable") or {}
-        effective_model_name = getattr(self, "_effective_model_name", None)
-        inject_langfuse_metadata(
-            config,
-            thread_id=thread_id,
-            user_id=effective_user_id,
-            assistant_id=self._agent_name or "lead-agent",
-            model_name=effective_model_name or configurable.get("model_name") or self._model_name,
-            environment=self._environment or os.environ.get("SINOPHARM_ENV") or os.environ.get("ENVIRONMENT"),
-            deerflow_trace_id=deerflow_trace_id,
-        )
-
-        state: dict[str, Any] = {"messages": [HumanMessage(content=message, additional_kwargs={"run_id": run_id})]}
-        context[SINOPHARM_TRACE_METADATA_KEY] = deerflow_trace_id
-        if self._agent_name:
-            context["agent_name"] = self._agent_name
-
-        # 最后一个消息对象在 ``values`` 中看到 ID。 后端节点，
-        # 如 guard's ``after_model``, 可以替换
-        # 一个消息在 ID 下， 因此对已知 id 的不同对象会被再次查看。
-        seen_messages: dict[str, Any] = {}
-        # AI 文本已经按 ID 显示。 附加到其中
-        # 的替换( 守护停止通知) 只需要添加的部分。
-        sent_text_by_id: dict[str, str] = {}
-        # 跨模式交接:ids已经通过 LangGraph ``messages``
-        # 模式流出，因此 ``values`` 路径跳过同发消息的再合成。
-        streamed_ids: set[str] = set()
-        # 恢复的值会话的快照包括前转弯。 它们会留
-        # 在全态事件， 但不能成为新的三角洲或使用。
-        historical_message_ids: set[str] = set()
-        # 消息 AI, 其工具调用以流出片段的形式出现。
-        # 参数仅在消息完成后才分析， 因此它们
-        # tool_calls 事件从值快照中释放出来。
-        pending_tool_call_ids: set[str] = set()
-        # 春克携带添加剂使用。完整消息携带总量。
-        # 调和了一次， 不再计算流出的部分。
-        streamed_usage_by_id: dict[str, dict[str, int]] = {}
-        counted_usage_ids: set[str] = set()
-        sent_additional_kwargs_by_id: dict[str, dict[str, Any]] = {}
-        cumulative_usage: dict[str, int] = {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
-
-        def _account_usage(msg_id: str | None, usage: Any, *, is_chunk: bool = False) -> dict | None:
-            """Accumulate chunk deltas or reconcile a complete message once.
-
-            ``usage`` is a ``langchain_core.messages.UsageMetadata`` TypedDict
-            or ``None``; typed as ``Any`` because TypedDicts are not
-            structurally assignable to plain ``dict`` under strict type
-            checking.  Returns the newly accounted usage (for attaching
-            to an event) when we accepted it, otherwise ``None``.
-            """
-            if not usage:
-                return None
-            if msg_id and msg_id in counted_usage_ids:
-                return None
-            delta = {key: usage.get(key, 0) or 0 for key in cumulative_usage}
-            if msg_id:
-                if is_chunk:
-                    streamed = streamed_usage_by_id.setdefault(msg_id, {})
-                    for key, value in delta.items():
-                        streamed[key] = streamed.get(key, 0) + value
-                else:
-                    counted_usage_ids.add(msg_id)
-                    streamed = streamed_usage_by_id.pop(msg_id, {})
-                    # 州重写可能会降低总计。不要撤回流式使用。
-                    # 已签名的提供方更正在块路径中仍然有效。
-                    delta = {key: max(value - streamed.get(key, 0), 0) for key, value in delta.items()}
-            for key, value in delta.items():
-                cumulative_usage[key] += value
-            return delta
-
-        def _unsent_additional_kwargs(msg_id: str | None, additional_kwargs: dict[str, Any] | None) -> dict[str, Any] | None:
-            if not additional_kwargs:
-                return None
-            if not msg_id:
-                return additional_kwargs
-
-            sent = sent_additional_kwargs_by_id.setdefault(msg_id, {})
-            delta = {key: value for key, value in additional_kwargs.items() if sent.get(key) != value}
-            if not delta:
-                return None
-
-            sent.update(delta)
-            return delta
-
+        state, config, context, run_id = self._prepare_stream_turn(message, thread_id, kwargs)
+        events = _TurnEvents(self, run_id)
         agent_items = self._agent.stream(
             state,
             config=config,
@@ -1141,162 +1267,11 @@ class SinopharmClient:
             if mode == "custom":
                 yield StreamEvent(type="custom", data=chunk)
                 continue
-
             if mode == "messages":
-                # LangGraph ``messages`` 模式发音 ``(message_chunk, metadata)``.
-                if isinstance(chunk, tuple) and len(chunk) == 2:
-                    msg_chunk, _metadata = chunk
-                else:
-                    msg_chunk = chunk
-
-                msg_id = getattr(msg_chunk, "id", None)
-                if msg_id and msg_id in historical_message_ids:
-                    continue
-
-                if isinstance(msg_chunk, AIMessage):
-                    text = self._extract_text(msg_chunk.content)
-                    additional_kwargs = self._serialize_additional_kwargs(msg_chunk)
-                    counted_usage = _account_usage(msg_id, msg_chunk.usage_metadata, is_chunk=isinstance(msg_chunk, AIMessageChunk))
-                    sent_additional_kwargs = False
-
-                    if text:
-                        if msg_id:
-                            streamed_ids.add(msg_id)
-                            sent_text_by_id[msg_id] = sent_text_by_id.get(msg_id, "") + text
-                        additional_kwargs_delta = _unsent_additional_kwargs(msg_id, additional_kwargs)
-                        yield self._ai_text_event(
-                            msg_id,
-                            text,
-                            counted_usage,
-                            additional_kwargs_delta,
-                        )
-                        sent_additional_kwargs = bool(additional_kwargs_delta)
-
-                    # 没有ID的块不能与其值快照相配，
-                    # 所以它把每圆块的事件保留在下。
-                    if isinstance(msg_chunk, AIMessageChunk) and msg_chunk.tool_call_chunks and msg_id:
-                        streamed_ids.add(msg_id)
-                        pending_tool_call_ids.add(msg_id)
-                    elif msg_chunk.tool_calls:
-                        if msg_id:
-                            streamed_ids.add(msg_id)
-                        additional_kwargs_delta = None if sent_additional_kwargs else _unsent_additional_kwargs(msg_id, additional_kwargs)
-                        yield self._ai_tool_calls_event(
-                            msg_id,
-                            msg_chunk.tool_calls,
-                            additional_kwargs_delta,
-                        )
-
-                elif isinstance(msg_chunk, ToolMessage):
-                    if msg_id:
-                        streamed_ids.add(msg_id)
-                    yield self._tool_message_event(msg_chunk)
-                continue
-
-            # 模式 : 值
-            messages = chunk.get("messages", [])
-
-            current_user_index = next(
-                (index for index, msg in enumerate(messages) if isinstance(msg, HumanMessage) and (getattr(msg, "additional_kwargs", None) or {}).get("run_id") == run_id),
-                None,
-            )
-            if current_user_index is not None:
-                historical_message_ids.update(msg_id for msg in messages[:current_user_index] if (msg_id := getattr(msg, "id", None)))
-
-            for index, msg in enumerate(messages):
-                msg_id = getattr(msg, "id", None)
-                if (current_user_index is not None and index < current_user_index) or (msg_id and msg_id in historical_message_ids):
-                    continue
-                if msg_id and msg_id in seen_messages:
-                    if seen_messages[msg_id] is msg:
-                        continue
-                    seen_messages[msg_id] = msg
-                    if isinstance(msg, AIMessage):
-                        # 发送后替换。 已发送的文本
-                        # 后面加任何新的文本元数据。
-                        text = self._extract_text(msg.content)
-                        sent_text = sent_text_by_id.get(msg_id, "")
-                        additional_kwargs_delta = _unsent_additional_kwargs(msg_id, self._serialize_additional_kwargs(msg))
-                        if len(text) > len(sent_text) and text.startswith(sent_text):
-                            sent_text_by_id[msg_id] = text
-                            yield self._ai_text_event(msg_id, text[len(sent_text) :], None, additional_kwargs_delta)
-                        elif additional_kwargs_delta:
-                            yield self._ai_text_event(msg_id, "", None, additional_kwargs_delta)
-                    continue
-                if msg_id:
-                    seen_messages[msg_id] = msg
-
-                # 已经通过 ``messages`` 模式流出。 仅发出此第一
-                # 次快照前添加的文本， 外加未发送的工具调用/ metata。
-                if msg_id and msg_id in streamed_ids:
-                    if isinstance(msg, AIMessage):
-                        _account_usage(msg_id, getattr(msg, "usage_metadata", None))
-                        additional_kwargs = self._serialize_additional_kwargs(msg)
-                        additional_kwargs_delta = _unsent_additional_kwargs(msg_id, additional_kwargs)
-                        text = self._extract_text(msg.content)
-                        sent_text = sent_text_by_id.get(msg_id, "")
-                        if len(text) > len(sent_text) and text.startswith(sent_text):
-                            sent_text_by_id[msg_id] = text
-                            yield self._ai_text_event(msg_id, text[len(sent_text) :], None, additional_kwargs_delta)
-                            additional_kwargs_delta = None
-                        if msg_id in pending_tool_call_ids and msg.tool_calls:
-                            pending_tool_call_ids.discard(msg_id)
-                            yield self._ai_tool_calls_event(msg_id, msg.tool_calls, additional_kwargs_delta)
-                        elif additional_kwargs_delta:
-                            # 仅元数据后续: ``messages-tuple``
-                            # 没有专门的归属事件，因此
-                            # 客户端应该通过消息id来将这个空内容
-                            # AI 事件合并，并忽略它来进行文本渲染。
-                            yield self._ai_text_event(msg_id, "", None, additional_kwargs_delta)
-                    continue
-
-                if isinstance(msg, AIMessage):
-                    counted_usage = _account_usage(msg_id, msg.usage_metadata)
-                    additional_kwargs = self._serialize_additional_kwargs(msg)
-                    sent_additional_kwargs = False
-
-                    if msg.tool_calls:
-                        additional_kwargs_delta = _unsent_additional_kwargs(msg_id, additional_kwargs)
-                        yield self._ai_tool_calls_event(
-                            msg_id,
-                            msg.tool_calls,
-                            additional_kwargs_delta,
-                        )
-                        sent_additional_kwargs = bool(additional_kwargs_delta)
-
-                    text = self._extract_text(msg.content)
-                    if text:
-                        if msg_id:
-                            sent_text_by_id[msg_id] = text
-                        additional_kwargs_delta = None if sent_additional_kwargs else _unsent_additional_kwargs(msg_id, additional_kwargs)
-                        yield self._ai_text_event(
-                            msg_id,
-                            text,
-                            counted_usage,
-                            additional_kwargs_delta,
-                        )
-                    elif msg_id:
-                        additional_kwargs_delta = None if sent_additional_kwargs else _unsent_additional_kwargs(msg_id, additional_kwargs)
-                        if not additional_kwargs_delta:
-                            continue
-                        # 见上文仅限元数据的后续公约。
-                        yield self._ai_text_event(msg_id, "", None, additional_kwargs_delta)
-
-                elif isinstance(msg, ToolMessage):
-                    yield self._tool_message_event(msg)
-
-            # 为每个状态快照发送一个值事件
-            yield StreamEvent(
-                type="values",
-                data={
-                    "title": chunk.get("title"),
-                    "summary_text": chunk.get("summary_text"),
-                    "messages": [self._serialize_message(m) for m in messages],
-                    "artifacts": chunk.get("artifacts", []),
-                },
-            )
-
-        yield StreamEvent(type="end", data={"usage": cumulative_usage})
+                yield from events.message_events(chunk)
+            else:
+                yield from events.snapshot_events(chunk)
+        yield StreamEvent(type="end", data={"usage": events.cumulative_usage})
 
     def chat(self, message: str, *, thread_id: str | None = None, **kwargs) -> str:
         """Send a message and return the final text response.

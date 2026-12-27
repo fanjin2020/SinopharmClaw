@@ -1637,16 +1637,197 @@ class SubagentExecutor:
             finally:
                 result.execution_done_event.set()
 
+    def _child_run_config(self, collector: SubagentTokenCollector, collector_caller: str) -> RunnableConfig:
+        """回调挂在子图一级。检查点坐标由父图传递，不能在此覆盖子图命名空间。"""
+        # 编译图按每轮所需步数算出递归预算。测试替身未编译时回退到配置值。
+        run_config: RunnableConfig = {
+            "recursion_limit": self._recursion_limit if self._recursion_limit is not None else self.config.max_turns,
+            "callbacks": [collector],
+            "tags": [collector_caller],
+        }
+
+        tracing_callbacks = build_tracing_callbacks()
+        if tracing_callbacks:
+            existing_callbacks = list(run_config.get("callbacks") or [])
+            run_config["callbacks"] = [*existing_callbacks, *tracing_callbacks]
+
+        if self.config.name:
+            normalized_name = self.config.name.strip().lower().replace("_", "-")
+            assistant_id = f"subagent:{normalized_name}"
+        else:
+            assistant_id = "subagent"
+
+        inject_langfuse_metadata(
+            run_config,
+            thread_id=self.thread_id,
+            user_id=self.user_id,
+            assistant_id=assistant_id,
+            model_name=self.model_name,
+            environment=os.environ.get("SINOPHARM_ENV") or os.environ.get("ENVIRONMENT"),
+            deerflow_trace_id=self.deerflow_trace_id,
+        )
+        return run_config
+
+    def _populate_child_context(self, context: dict[str, Any], task_store: Any, sandbox_lease_owner_id: str) -> None:
+        """线程标识仅通过运行上下文传递。沙箱租约和预热清理共用调用方持有的字典。"""
+        if self.thread_id:
+            context["thread_id"] = self.thread_id
+        if self.thread_incarnation is not _THREAD_INCARNATION_UNSET:
+            context[THREAD_INCARNATION_CONTEXT_KEY] = self.thread_incarnation
+        if self.app_config is not None:
+            context["app_config"] = self.app_config
+        context["user_id"] = self.user_id
+        context["user_role"] = self.user_role
+        context["oauth_provider"] = self.oauth_provider
+        context["oauth_id"] = self.oauth_id
+        context["run_id"] = self.run_id
+        if task_store is not None:
+            from sinopharm_extension_api import EXTENSION_TASK_STORE_KEY
+
+            context[EXTENSION_TASK_STORE_KEY] = task_store
+        if self.channel_user_id:
+            context["channel_user_id"] = self.channel_user_id
+        context["is_internal"] = self.is_internal
+        context["authz_attributes"] = dict(self.authz_attributes)
+        context[SINOPHARM_TRACE_METADATA_KEY] = self.deerflow_trace_id
+        if self.knowledge_scope is not None:
+            context[KNOWLEDGE_SCOPE_RUNTIME_KEY] = dict(self.knowledge_scope)
+        context["is_subagent"] = True
+        context[_SANDBOX_LEASE_OWNER_CONTEXT_KEY] = sandbox_lease_owner_id
+        context[_SANDBOX_COMMAND_SCOPE_CONTEXT_KEY] = sandbox_lease_owner_id
+        from sinopharm.sandbox.lease import register_sandbox_prewarm_cleanup
+
+        register_sandbox_prewarm_cleanup(context)
+        context["agent_id"] = self.config.name
+        if self.loop_detection_recorder is not None:
+            context[LOOP_DETECTION_RECORDER_CONTEXT_KEY] = self.loop_detection_recorder
+        if self.tool_promotion_recorder is not None:
+            context[TOOL_PROMOTION_RECORDER_CONTEXT_KEY] = self.tool_promotion_recorder
+        if self.tool_progress_recorder is not None:
+            context[TOOL_PROGRESS_RECORDER_CONTEXT_KEY] = self.tool_progress_recorder
+
+    async def _close_child_stream(self, stream: Any, result: SubagentResult, cancel_requested: bool, active_error: BaseException | None) -> bool:
+        """等待流关闭后再释放沙箱。保留原异常，正常结束时则向上传递关闭错误。"""
+        slow_close_warning = asyncio.get_running_loop().call_later(
+            _STREAM_CLOSE_SLOW_WARNING_SECONDS,
+            logger.warning,
+            "[trace=%s] Subagent %s stream cleanup for execution %s is still running after %.1fs; cooperative terminalization and sandbox resource release have not occurred",
+            self.trace_id,
+            self.config.name,
+            result.task_id,
+            _STREAM_CLOSE_SLOW_WARNING_SECONDS,
+            context=Context(),
+        )
+        try:
+            await close_agent_stream(stream)
+        except asyncio.CancelledError as exc:
+            close_failure = exc.__cause__
+            if isinstance(close_failure, Exception):
+                logger.warning(
+                    "[trace=%s] Could not close interrupted subagent stream %s",
+                    self.trace_id,
+                    self.config.name,
+                    exc_info=(type(close_failure), close_failure, close_failure.__traceback__),
+                )
+            raise
+        except Exception:
+            cancel_requested = cancel_requested or result.cancel_event.is_set()
+            if active_error is None and not cancel_requested:
+                raise
+            logger.warning(
+                "[trace=%s] Could not close interrupted subagent stream %s",
+                self.trace_id,
+                self.config.name,
+                exc_info=True,
+            )
+        else:
+            cancel_requested = cancel_requested or result.cancel_event.is_set()
+        finally:
+            slow_close_warning.cancel()
+        return cancel_requested
+
+    def _finish_child_stream(self, result: SubagentResult, collector: SubagentTokenCollector, final_state: Any, terminal_receipts: Callable[..., Any]) -> None:
+        """区分模型失败、直接返回工具失败和正常完成，仅成功时优先选取引用所在轮的凭据。"""
+        logger.info(f"[trace={self.trace_id}] Subagent {self.config.name} completed async execution")
+        token_usage_records = collector.snapshot_records()
+        llm_error = _extract_llm_error_fallback(final_state)
+        if llm_error is not None:
+            result.try_set_terminal(
+                SubagentStatus.FAILED,
+                error=llm_error,
+                token_usage_records=token_usage_records,
+                tool_receipts=terminal_receipts(),
+            )
+        else:
+            final_result = _extract_final_result(
+                final_state,
+                trace_id=self.trace_id,
+                name=self.config.name,
+                return_direct_tools=self._return_direct_tools,
+            )
+            direct_results = _terminal_direct_results(final_state, self._return_direct_tools)
+            if direct_results is not None and any(message.status == "error" for message in direct_results):
+                result.try_set_terminal(
+                    SubagentStatus.FAILED,
+                    result=final_result,
+                    error=f"Direct-return tool failure:\n{final_result}",
+                    token_usage_records=token_usage_records,
+                    tool_receipts=terminal_receipts(),
+                )
+                return
+            stop_reason = self._consume_guard_stop_reason()
+            result.try_set_terminal(
+                SubagentStatus.COMPLETED,
+                result=final_result,
+                stop_reason=stop_reason,
+                token_usage_records=token_usage_records,
+                tool_receipts=terminal_receipts(prefer_citing_turn=True),
+            )
+
+    def _recover_turn_limit(self, result: SubagentResult, collector: SubagentTokenCollector | None, final_state: Any, terminal_receipts: Callable[..., Any]) -> None:
+        """达到轮次上限后保留已生成的有效片段。模型错误和空结果仍按失败处理。"""
+        max_turns = self.config.max_turns
+        logger.warning(f"[trace={self.trace_id}] Subagent {self.config.name} reached max_turns={max_turns} (GraphRecursionError); recovering partial result")
+        records = collector.snapshot_records() if collector is not None else None
+        stop_reason = self._consume_guard_stop_reason() or "turn_capped"
+
+        llm_error = _extract_llm_error_fallback(final_state)
+        if llm_error is not None:
+            result.try_set_terminal(
+                SubagentStatus.FAILED,
+                error=llm_error,
+                stop_reason=stop_reason,
+                token_usage_records=records,
+                tool_receipts=terminal_receipts(),
+            )
+        else:
+            messages = (final_state or {}).get("messages", [])
+            usable_partial: str | None = None
+            for m in reversed(messages):
+                if isinstance(m, AIMessage):
+                    text = message_content_to_text(m.content).strip()
+                    if text:
+                        usable_partial = text
+                    break
+            if usable_partial is not None:
+                result.try_set_terminal(
+                    SubagentStatus.COMPLETED,
+                    result=usable_partial,
+                    stop_reason=stop_reason,
+                    token_usage_records=records,
+                    tool_receipts=terminal_receipts(prefer_citing_turn=True),
+                )
+            else:
+                result.try_set_terminal(
+                    SubagentStatus.FAILED,
+                    error=f"Reached max_turns={max_turns}",
+                    stop_reason=stop_reason,
+                    token_usage_records=records,
+                    tool_receipts=terminal_receipts(),
+                )
+
     async def _aexecute_admitted(self, task: str, result_holder: SubagentResult | None = None) -> SubagentResult:
-        """Execute a task asynchronously.
-
-        Args:
-            task: The task description for the subagent.
-            result_holder: Optional pre-created result object to update during execution.
-
-        Returns:
-            SubagentResult with the execution result.
-        """
+        """在已取得并发名额后执行任务，统一处理提前退出、异常及终态清理。"""
         if result_holder is not None:
             # 使用提供的结果持有人( 用于实时更新的同步执行)
             result = result_holder
@@ -1749,88 +1930,11 @@ class SubagentExecutor:
                 extensions=loaded_extensions,
             )
 
-            # 收发器子智能体 LLM
             collector_caller = f"subagent:{self.config.name}"
             collector = SubagentTokenCollector(caller=collector_caller)
-
-            # 不要放进去检查点坐标( 坐标) ( thread_id/checkpoint_ns/etc.)在子会话配置中。 LangGraph 继承环境母运行的坐标， 因此此执行会保留其子图命名空间。
-            # 企业消费者收到 thread_id 途经 ``context`` 改为以下。
-            run_config: RunnableConfig = {
-                # 超步，不是转弯: ``_create_agent`` (刚刚
-                # 上)由编译链的每转弯节点数来缩放 ``max_turns``.
-                # 只有在该方法被测试双倍替换时才取消设置。
-                "recursion_limit": self._recursion_limit if self._recursion_limit is not None else self.config.max_turns,
-                "callbacks": [collector],
-                "tags": [collector_caller],
-            }
-
-            # 注射追踪在图级的回调，所以单行跑子智能体产生一个
-            # 有所有节点/ LLM /工具调用作为子跨的微量。
-            # 此镜为主智能体图案:图级追踪与 attach_tracing 相配为 False 在模型上可避免重复计算痕迹。
-            tracing_callbacks = build_tracing_callbacks()
-            if tracing_callbacks:
-                existing_callbacks = list(run_config.get("callbacks") or [])
-                run_config["callbacks"] = [*existing_callbacks, *tracing_callbacks]
-
-            # 正常化子智能体用于追踪的名称，因此它与主智能体命名形状相匹配 (小写，仅连字符). Inline因为没有共享的帮助器——运行时间/运行时间/ naming.py 只处理主智能体运行。
-            if self.config.name:
-                normalized_name = self.config.name.strip().lower().replace("_", "-")
-                assistant_id = f"subagent:{normalized_name}"
-            else:
-                assistant_id = "subagent"
-
-            # 注射出Langfuse痕量属性元数据，所以子智能
-            # 体痕量链接与母体会话，并携带正确的会话/用户ID.
-            inject_langfuse_metadata(
-                run_config,
-                thread_id=self.thread_id,
-                user_id=self.user_id,
-                assistant_id=assistant_id,
-                model_name=self.model_name,
-                environment=os.environ.get("SINOPHARM_ENV") or os.environ.get("ENVIRONMENT"),
-                deerflow_trace_id=self.deerflow_trace_id,
-            )
-
-            context: dict[str, Any] = {}
-            if self.thread_id:
-                context["thread_id"] = self.thread_id
-            if self.thread_incarnation is not _THREAD_INCARNATION_UNSET:
-                context[THREAD_INCARNATION_CONTEXT_KEY] = self.thread_incarnation
-            if self.app_config is not None:
-                context["app_config"] = self.app_config
-            # 如此授权的护卫设施工具调用评估父运行身份(作用意识政策、审计)。 user_id 重新使用已解析的追踪标识。每一份认证/IM 路径，它等于父上下文值。
-            context["user_id"] = self.user_id
-            context["user_role"] = self.user_role
-            context["oauth_provider"] = self.oauth_provider
-            context["oauth_id"] = self.oauth_id
-            context["run_id"] = self.run_id
-            if task_store is not None:
-                from sinopharm_extension_api import EXTENSION_TASK_STORE_KEY
-
-                context[EXTENSION_TASK_STORE_KEY] = task_store
-            if self.channel_user_id:
-                context["channel_user_id"] = self.channel_user_id
-            # 授权身份: is_internal 无条件写出(
-            # 包括 False );属性在回回回回被再次复制。
-            context["is_internal"] = self.is_internal
-            context["authz_attributes"] = dict(self.authz_attributes)
-            context[SINOPHARM_TRACE_METADATA_KEY] = self.deerflow_trace_id
-            if self.knowledge_scope is not None:
-                context[KNOWLEDGE_SCOPE_RUNTIME_KEY] = dict(self.knowledge_scope)
-            context["is_subagent"] = True
-            context[_SANDBOX_LEASE_OWNER_CONTEXT_KEY] = sandbox_lease_owner_id
-            context[_SANDBOX_COMMAND_SCOPE_CONTEXT_KEY] = sandbox_lease_owner_id
-            execution_context = context
-            from sinopharm.sandbox.lease import register_sandbox_prewarm_cleanup
-
-            register_sandbox_prewarm_cleanup(context)
-            context["agent_id"] = self.config.name
-            if self.loop_detection_recorder is not None:
-                context[LOOP_DETECTION_RECORDER_CONTEXT_KEY] = self.loop_detection_recorder
-            if self.tool_promotion_recorder is not None:
-                context[TOOL_PROMOTION_RECORDER_CONTEXT_KEY] = self.tool_promotion_recorder
-            if self.tool_progress_recorder is not None:
-                context[TOOL_PROGRESS_RECORDER_CONTEXT_KEY] = self.tool_progress_recorder
+            run_config = self._child_run_config(collector, collector_caller)
+            execution_context = {}
+            self._populate_child_context(execution_context, task_store, sandbox_lease_owner_id)
 
             logger.info(f"[trace={self.trace_id}] Subagent {self.config.name} starting async execution with max_turns={self.config.max_turns}")
 
@@ -1849,7 +1953,7 @@ class SubagentExecutor:
                 return result
 
             cancelled_during_stream = False
-            stream = agent.astream(state, config=run_config, context=context, stream_mode="values")  # type: ignore[arg-type]
+            stream = agent.astream(state, config=run_config, context=execution_context, stream_mode="values")  # type: ignore[arg-type]
             try:
                 async for chunk in stream:
                     # 已执行已生成的值块。 在观
@@ -1883,44 +1987,7 @@ class SubagentExecutor:
                     if len(ai_messages) > previous_count:
                         logger.info(f"[trace={self.trace_id}] Subagent {self.config.name} captured {len(ai_messages) - previous_count} step message(s); total #{len(ai_messages)}")
             finally:
-                active_error = sys.exception()
-                cancel_requested = cancelled_during_stream or result.cancel_event.is_set()
-                slow_close_warning = asyncio.get_running_loop().call_later(
-                    _STREAM_CLOSE_SLOW_WARNING_SECONDS,
-                    logger.warning,
-                    "[trace=%s] Subagent %s stream cleanup for execution %s is still running after %.1fs; cooperative terminalization and sandbox resource release have not occurred",
-                    self.trace_id,
-                    self.config.name,
-                    result.task_id,
-                    _STREAM_CLOSE_SLOW_WARNING_SECONDS,
-                    context=Context(),
-                )
-                try:
-                    await close_agent_stream(stream)
-                except asyncio.CancelledError as exc:
-                    close_failure = exc.__cause__
-                    if isinstance(close_failure, Exception):
-                        logger.warning(
-                            "[trace=%s] Could not close interrupted subagent stream %s",
-                            self.trace_id,
-                            self.config.name,
-                            exc_info=(type(close_failure), close_failure, close_failure.__traceback__),
-                        )
-                    raise
-                except Exception:
-                    cancel_requested = cancel_requested or result.cancel_event.is_set()
-                    if active_error is None and not cancel_requested:
-                        raise
-                    logger.warning(
-                        "[trace=%s] Could not close interrupted subagent stream %s",
-                        self.trace_id,
-                        self.config.name,
-                        exc_info=True,
-                    )
-                else:
-                    cancel_requested = cancel_requested or result.cancel_event.is_set()
-                finally:
-                    slow_close_warning.cancel()
+                cancel_requested = await self._close_child_stream(stream, result, cancelled_during_stream or result.cancel_event.is_set(), sys.exception())
 
             if cancel_requested:
                 result.try_set_terminal(
@@ -1931,110 +1998,9 @@ class SubagentExecutor:
                 )
                 return result
 
-            logger.info(f"[trace={self.trace_id}] Subagent {self.config.name} completed async execution")
-            token_usage_records = collector.snapshot_records()
-            llm_error = _extract_llm_error_fallback(final_state)
-            if llm_error is not None:
-                result.try_set_terminal(
-                    SubagentStatus.FAILED,
-                    error=llm_error,
-                    token_usage_records=token_usage_records,
-                    tool_receipts=terminal_receipts(),
-                )
-            else:
-                final_result = _extract_final_result(
-                    final_state,
-                    trace_id=self.trace_id,
-                    name=self.config.name,
-                    return_direct_tools=self._return_direct_tools,
-                )
-                direct_results = _terminal_direct_results(final_state, self._return_direct_tools)
-                if direct_results is not None and any(message.status == "error" for message in direct_results):
-                    result.try_set_terminal(
-                        SubagentStatus.FAILED,
-                        result=final_result,
-                        error=f"Direct-return tool failure:\n{final_result}",
-                        token_usage_records=token_usage_records,
-                        tool_receipts=terminal_receipts(),
-                    )
-                    return result
-                # 守站硬站(taken program或回路检测)不会提高——
-                # 它会剥去 tool_calls,所以跑跑会用最后的答案来完成。
-                # ``consume_stop_reason`` 每一个警卫告
-                # 诉我们是否发生了这件事这样我们就可以用盖子来标记完成的结果(
-                # token_capped / loop_capped)为领
-                # 跑者(.#3875 第二阶段，它会发出原因，所以保持它消耗它
-                # 的分支，一个回退带不带 tool_calls无法阻止任何警卫
-                # 和 FAILED 分行的车牌一样
-                stop_reason = self._consume_guard_stop_reason()
-                result.try_set_terminal(
-                    SubagentStatus.COMPLETED,
-                    result=final_result,
-                    stop_reason=stop_reason,
-                    token_usage_records=token_usage_records,
-                    tool_receipts=terminal_receipts(prefer_citing_turn=True),
-                )
-
+            self._finish_child_stream(result, collector, final_state, terminal_receipts)
         except GraphRecursionError:
-            # ``recursion_limit`` 打开 run_config 实值 ``self.config.max_turns``
-            # 缩放成超步(上方设置),所以击出它意味着子智能体已用尽了轮回预算——报告轮回数，即操作员配置的数字。 ``stop_reason`` 通道( 微分)#3875 第二阶段，而不是专门
-            # 状态enum(将打破v1合同消费者)。如果运行中可使用的
-            # 部分工作流出，则表面显示为 ``completed``;
-            # 其它方法 ``failed``。 无论哪种方法， 领导都可以从“
-            # 中断子智能体 ” 中分辨出“ 预算外”, 而无需解析结果文本。
-            #
-            # 如果已经发射过这种跑道，则更希望一个警卫的停止理
-            # 由:一个符号预算/循环硬站条 tool_calls
-            # 来强制最后的回答，如果 ``recursion_limit``
-            # 在回答着陆前再去下一个超级步
-            # 骤，那么警卫就是约束性的约束——而不是转弯预算。
-            # 将它作为正常的完成路径在上面)保持两条路径的一
-            # 致性并给出原因，这样它就不会在命令中成为孤儿。
-            max_turns = self.config.max_turns
-            logger.warning(f"[trace={self.trace_id}] Subagent {self.config.name} reached max_turns={max_turns} (GraphRecursionError); recovering partial result")
-            records = collector.snapshot_records() if collector is not None else None
-            stop_reason = self._consume_guard_stop_reason() or "turn_capped"
-
-            # 处理的 LLM 提供方#4042故障在终端
-            # 上装有非空的用户显示文本 ``AIMessage``,
-            # 这与真正的部分输出一样，因此
-            # 也必须在这里检查，否则它与下面的原始文本
-            # 扫描无法区分，并被错误地归类为完成的任务。
-            # 正常完成路径在使用之前， 返回到扫描。
-            llm_error = _extract_llm_error_fallback(final_state)
-            if llm_error is not None:
-                result.try_set_terminal(
-                    SubagentStatus.FAILED,
-                    error=llm_error,
-                    stop_reason=stop_reason,
-                    token_usage_records=records,
-                    tool_receipts=terminal_receipts(),
-                )
-            else:
-                messages = (final_state or {}).get("messages", [])
-                usable_partial: str | None = None
-                for m in reversed(messages):
-                    if isinstance(m, AIMessage):
-                        text = message_content_to_text(m.content).strip()
-                        if text:
-                            usable_partial = text
-                        break
-                if usable_partial is not None:
-                    result.try_set_terminal(
-                        SubagentStatus.COMPLETED,
-                        result=usable_partial,
-                        stop_reason=stop_reason,
-                        token_usage_records=records,
-                        tool_receipts=terminal_receipts(prefer_citing_turn=True),
-                    )
-                else:
-                    result.try_set_terminal(
-                        SubagentStatus.FAILED,
-                        error=f"Reached max_turns={max_turns}",
-                        stop_reason=stop_reason,
-                        token_usage_records=records,
-                        tool_receipts=terminal_receipts(),
-                    )
+            self._recover_turn_limit(result, collector, final_state, terminal_receipts)
 
         except asyncio.CancelledError:
             # 外部背景包装器只看到此函数任务停止钩头后方被取消。

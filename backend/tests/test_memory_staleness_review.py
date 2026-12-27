@@ -458,7 +458,7 @@ class TestBuildStalenessSection:
 
 
 class TestApplyUpdatesStaleness:
-    def test_stale_facts_removed(self):
+    def test_stale_facts_removed(self, caplog):
         updater = _make_updater(_memory_config(max_facts=100, staleness_max_removals_per_cycle=10))
         current_memory = _make_memory(
             [
@@ -476,7 +476,10 @@ class TestApplyUpdatesStaleness:
             ],
         }
 
-        result = updater._apply_updates(current_memory, update_data)
+        # 清理过期记忆只记录操作摘要，不能把正文或模型给出的理由写入日志。
+        with caplog.at_level("INFO"):
+            result = updater._apply_updates(current_memory, update_data)
+        assert "User switched to React" not in caplog.text
 
         assert len(result["facts"]) == 1
         assert result["facts"][0]["id"] == "fact_keep"
@@ -687,7 +690,7 @@ class TestApplyUpdatesStaleness:
 
 
 class TestApplyUpdatesStaleFactsExtend:
-    def test_extension_updates_expected_valid_days(self):
+    def test_extension_updates_expected_valid_days(self, caplog):
         updater = _make_updater(_memory_config(max_facts=100, staleness_age_days=90, staleness_max_lifetime_multiplier=10.0))
         current_memory = _make_memory([_make_fact("fact_stable", days_ago=100)])
         update_data = {
@@ -699,7 +702,10 @@ class TestApplyUpdatesStaleFactsExtend:
             "staleFactsToExtend": [{"id": "fact_stable", "extend_by_days": 365, "reason": "core skill"}],
         }
 
-        result = updater._apply_updates(current_memory, update_data)
+        # 延长记忆有效期只记录操作摘要，不能把正文或模型给出的理由写入日志。
+        with caplog.at_level("INFO"):
+            result = updater._apply_updates(current_memory, update_data)
+        assert "core skill" not in caplog.text
 
         assert len(result["facts"]) == 1
         fact = result["facts"][0]

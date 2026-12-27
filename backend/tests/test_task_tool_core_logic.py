@@ -447,6 +447,30 @@ def test_task_tool_forwards_the_run_extension_snapshot_to_executor(monkeypatch):
     assert assemble_tools.call_args.kwargs["extensions"] is loaded
 
 
+@pytest.mark.parametrize("phase", ["construct", "submit"])
+def test_task_tool_closes_recorder_before_polling_on_startup_failure(monkeypatch, phase):
+    """构造执行器及提交任务都可能在首次轮询前失败，父循环记录器仍须关闭。"""
+    runtime = _make_runtime()
+    runtime.context["__run_journal"] = MagicMock()
+    captured = {}
+
+    class FailingExecutor:
+        def __init__(self, **kwargs):
+            captured["proxy"] = kwargs["loop_detection_recorder"]
+            if phase == "construct":
+                raise RuntimeError(phase)
+
+        def execute_async(self, prompt, task_id=None):
+            raise RuntimeError(phase)
+
+    monkeypatch.setattr(task_tool_module, "SubagentExecutor", FailingExecutor)
+    monkeypatch.setattr(task_tool_module, "get_subagent_config", lambda _: _make_subagent_config())
+    monkeypatch.setattr("sinopharm.tools.get_available_tools", lambda **kwargs: [])
+    with pytest.raises(RuntimeError, match=phase):
+        _run_task_tool(runtime=runtime, prompt="p", subagent_type="general-purpose", tool_call_id="tc-init")
+    assert captured["proxy"].is_closed is True
+
+
 def test_task_tool_installs_and_closes_narrow_middleware_recorder(monkeypatch):
     journal = MagicMock()
     runtime = _make_runtime()

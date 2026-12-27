@@ -482,6 +482,148 @@ def _run_limit_middlewares(app_config: AppConfig) -> list[AgentMiddleware]:
     return limits
 
 
+def _append_conversation_middlewares(middlewares, config, resolved_app_config, resolved_extensions, model_name, agent_name, memory_enabled):
+    """在持久上下文之后依次处理摘要、计划、计量、标题、记忆和图片。"""
+    summarization_middleware = _create_summarization_middleware(
+        app_config=resolved_app_config,
+        run_model_name=model_name,
+        skip_memory_flush=not memory_enabled,
+        extensions=resolved_extensions,
+    )
+    if summarization_middleware is not None:
+        middlewares.append(summarization_middleware)
+
+    cfg = _get_runtime_config(config)
+    is_plan_mode = cfg.get("is_plan_mode", False)
+    todo_list_middleware = _create_todo_list_middleware(is_plan_mode)
+    if todo_list_middleware is not None:
+        middlewares.append(todo_list_middleware)
+
+    if resolved_app_config.token_usage.enabled:
+        middlewares.append(TokenUsageMiddleware())
+
+    middlewares.append(
+        TitleMiddleware(
+            app_config=resolved_app_config,
+            extensions=resolved_extensions,
+        )
+    )
+
+    if memory_enabled:
+        if should_use_memory_tools(resolved_app_config.memory):
+            from sinopharm.agents.memory.manager import backend_requires_passive_writes_in_tool_mode
+
+            if backend_requires_passive_writes_in_tool_mode(resolved_app_config.memory.manager_class):
+                middlewares.append(
+                    MemoryMiddleware(
+                        agent_name=agent_name,
+                        memory_config=resolved_app_config.memory,
+                        pii_redaction_config=getattr(resolved_app_config, "pii_redaction", None),
+                    )
+                )
+        else:
+            if resolved_app_config.memory.mode == "tool" and not resolved_app_config.memory.enabled:
+                logger.warning("memory.mode is 'tool' but memory.enabled is false; memory tools will not be registered.")
+            middlewares.append(
+                MemoryMiddleware(
+                    agent_name=agent_name,
+                    memory_config=resolved_app_config.memory,
+                    pii_redaction_config=getattr(resolved_app_config, "pii_redaction", None),
+                )
+            )
+
+    model_config = resolved_app_config.get_model_config(model_name) if model_name else None
+    if model_config is not None and model_config.supports_vision:
+        middlewares.append(ViewImageMiddleware())
+    return cfg
+
+
+def _append_routing_and_limits(middlewares, cfg, resolved_app_config, deferred_setup, mcp_routing_middleware, subagent_execution_capacity):
+    """工具路由先于延迟过滤，子任务计量在预算检查所需的位置接入。"""
+    if mcp_routing_middleware is not None:
+        middlewares.append(mcp_routing_middleware)
+
+    if deferred_setup is not None and deferred_setup.deferred_names:
+        from sinopharm.agents.middlewares.deferred_tool_filter_middleware import DeferredToolFilterMiddleware
+
+        middlewares.append(DeferredToolFilterMiddleware(deferred_setup.deferred_names, deferred_setup.catalog_hash))
+        from sinopharm.agents.middlewares.mcp_routing_middleware import assert_mcp_routing_before_deferred_filter
+
+        assert_mcp_routing_before_deferred_filter(middlewares)
+
+    from sinopharm.agents.middlewares.system_message_coalescing_middleware import SystemMessageCoalescingMiddleware
+
+    middlewares.append(SystemMessageCoalescingMiddleware())
+
+    subagent_enabled = cfg.get("subagent_enabled", False)
+    effective_max_subagents_per_run: int | None = None
+    if subagent_enabled:
+        max_concurrent_subagents = effective_subagent_concurrency(
+            cfg.get("max_concurrent_subagents"),
+            resolved_app_config,
+            execution_capacity=subagent_execution_capacity,
+        )
+        max_total_subagents = effective_total_subagents_per_run(cfg.get("max_total_subagents"), resolved_app_config)
+        effective_max_subagents_per_run = max_total_subagents
+        middlewares.append(SubagentLimitMiddleware(max_concurrent=max_concurrent_subagents, max_total=max_total_subagents))
+
+    middlewares.extend(_run_limit_middlewares(resolved_app_config))
+    token_budget_config = resolved_app_config.token_budget
+
+    if token_budget_config.enabled and resolved_app_config.token_usage.enabled:
+        middlewares.append(CompletedSubagentUsageMiddleware())
+
+    middlewares.append(ModelContentCompatibilityMiddleware())
+    return token_budget_config, effective_max_subagents_per_run
+
+
+def _compose_lead_middlewares(middlewares, custom_middlewares, resolved_app_config, resolved_extensions, agent_name, model_name, token_budget_config, effective_max_subagents_per_run):
+    """固定自定义中间件和终态检查的相对顺序，扩展只接收投影后的策略。"""
+    if custom_middlewares:
+        middlewares.extend(custom_middlewares)
+
+    configured_middlewares = load_configured_extension_middlewares(resolved_app_config)
+    if configured_middlewares:
+        middlewares.extend(configured_middlewares)
+
+    middlewares.append(TerminalResponseMiddleware())
+
+    middlewares.append(ModelLengthFinishReasonMiddleware())
+
+    safety_config = resolved_app_config.safety_finish_reason
+    if safety_config.enabled:
+        middlewares.append(SafetyFinishReasonMiddleware.from_config(safety_config))
+
+    middlewares.append(ClarificationMiddleware())
+
+    from sinopharm_extension_api import AgentScope
+
+    from sinopharm.extensions.stack import compose_with_extensions
+
+    if not resolved_extensions.has_middleware_contributors:
+        return compose_with_extensions(middlewares, AgentScope.LEAD, None, resolved_extensions)
+
+    from sinopharm_extension_api import AgentBuildContext
+
+    from sinopharm.extensions.policy import project_host_policy
+
+    return compose_with_extensions(
+        middlewares,
+        AgentScope.LEAD,
+        AgentBuildContext(
+            scope=AgentScope.LEAD,
+            agent_name=agent_name,
+            model_name=model_name,
+            policy=project_host_policy(
+                resolved_app_config,
+                token_budget_config=token_budget_config,
+                max_subagents_per_run=effective_max_subagents_per_run,
+            ),
+        ),
+        resolved_extensions,
+    )
+
+
 def build_middlewares(
     config: RunnableConfig,
     model_name: str | None,
@@ -555,10 +697,8 @@ def build_middlewares(
     if authorization_provider is not None:
         runtime_middleware_kwargs["authorization_provider"] = authorization_provider
     if skill_authorization is not None:
-        # 运行时与工具错误处理中间件共用这份技能目录，避免对同一份技能文件作出不同判断。
         runtime_middleware_kwargs["skill_authorization"] = skill_authorization
     if user_id is not None:
-        # 按当前用户的技能路径解析读取目标，只有通过校验的文件才能记为已加载。
         runtime_middleware_kwargs["user_id"] = user_id
     if authorization_provider is not None and deferred_setup is not None:
         runtime_middleware_kwargs["deferred_setup"] = deferred_setup
@@ -572,7 +712,6 @@ def build_middlewares(
 
         middlewares.insert(0, ChatHistoryWindowMiddleware(preferences.chat_history_turns))
 
-    # 把当前日期和已启用的记忆放入首条用户消息的系统提醒。
     from sinopharm.agents.middlewares.dynamic_context_middleware import DynamicContextMiddleware
 
     middlewares.append(
@@ -583,11 +722,9 @@ def build_middlewares(
         )
     )
 
-    # 用户在消息开头通过斜杠命令选择技能时，直接读取对应的 SKILL.md。
-    # /skill-name. This keeps the base system prompt metadata-only while giving
-    # 显式选择优先于模型根据描述推断的相关性。
     from sinopharm.agents.middlewares.skill_activation_middleware import SkillActivationMiddleware
 
+    # 激活和上下文持久化共享本轮标记，防止把其他来源的技能标记混入本轮。
     slash_source_owner_token = secrets.token_urlsafe(24)
     middlewares.append(
         SkillActivationMiddleware(
@@ -595,18 +732,17 @@ def build_middlewares(
             assigned_skills=assigned_skills,
             app_config=resolved_app_config,
             user_id=user_id,
+            # 激活和上下文持久化共享本轮标记，防止把其他来源的技能标记混入本轮。
             slash_source_owner_token=slash_source_owner_token,
             skill_authorization=skill_authorization,
         )
     )
 
-    # 在内层中间件完成转换后读取工具检索的最终结果，避免记录中间状态。
     if deferred_setup is not None and deferred_setup.deferred_names:
         from sinopharm.agents.middlewares.tool_promotion_audit_middleware import DeferredToolPromotionAuditMiddleware
 
         middlewares.append(DeferredToolPromotionAuditMiddleware(deferred_setup.deferred_names, deferred_setup.catalog_hash))
 
-    # 压缩上下文前先记录已经完成的委派任务和已加载技能，防止摘要丢失执行依据。
     from sinopharm.agents.middlewares.durable_context_middleware import DurableContextMiddleware
 
     middlewares.append(
@@ -616,184 +752,14 @@ def build_middlewares(
             inject_tool_artifacts=resolved_app_config.tool_artifacts.enabled and resolved_app_config.tool_artifacts.inject_model_context,
             task_continuity_enabled=getattr(getattr(resolved_app_config, "task_continuity", None), "enabled", False) is True,
             pii_redaction_config=getattr(resolved_app_config, "pii_redaction", None),
-            # 当前技能提示只展示授权服务允许的项目。
             skill_authorization=skill_authorization,
             entry_decisions_owner_token=slash_source_owner_token,
         )
     )
 
-    # 按部署配置决定是否启用历史消息摘要。
-    summarization_middleware = _create_summarization_middleware(
-        app_config=resolved_app_config,
-        run_model_name=model_name,
-        skip_memory_flush=not memory_enabled,
-        extensions=resolved_extensions,
-    )
-    if summarization_middleware is not None:
-        middlewares.append(summarization_middleware)
-
-    # 如果启用计划模式， 则添加 TodoList 中间软件
-    cfg = _get_runtime_config(config)
-    is_plan_mode = cfg.get("is_plan_mode", False)
-    todo_list_middleware = _create_todo_list_middleware(is_plan_mode)
-    if todo_list_middleware is not None:
-        middlewares.append(todo_list_middleware)
-
-    # 添加( E) TokenUsageMiddleware 当 token_usage 跟踪已启用
-    if resolved_app_config.token_usage.enabled:
-        middlewares.append(TokenUsageMiddleware())
-
-    # Add TitleMiddleware
-    middlewares.append(
-        TitleMiddleware(
-            app_config=resolved_app_config,
-            extensions=resolved_extensions,
-        )
-    )
-
-    # 在 TitleMiddleware 后添加 MemoryMiddleware. 工具模式通常跳过;
-    # 对话 - 取出后端可能明确保留被动写作。
-    if memory_enabled:
-        if should_use_memory_tools(resolved_app_config.memory):
-            from sinopharm.agents.memory.manager import backend_requires_passive_writes_in_tool_mode
-
-            if backend_requires_passive_writes_in_tool_mode(resolved_app_config.memory.manager_class):
-                middlewares.append(
-                    MemoryMiddleware(
-                        agent_name=agent_name,
-                        memory_config=resolved_app_config.memory,
-                        pii_redaction_config=getattr(resolved_app_config, "pii_redaction", None),
-                    )
-                )
-        else:
-            if resolved_app_config.memory.mode == "tool" and not resolved_app_config.memory.enabled:
-                logger.warning("memory.mode is 'tool' but memory.enabled is false; memory tools will not be registered.")
-            middlewares.append(
-                MemoryMiddleware(
-                    agent_name=agent_name,
-                    memory_config=resolved_app_config.memory,
-                    pii_redaction_config=getattr(resolved_app_config, "pii_redaction", None),
-                )
-            )
-
-    # 只有在当前模型支持视觉时，才会添加 ViewImageMiddleware.
-    # 使用已解运行时 model_name 从 make_lead_agent 中取出来来来避免被分解的配置值。
-    model_config = resolved_app_config.get_model_config(model_name) if model_name else None
-    if model_config is not None and model_config.supports_vision:
-        middlewares.append(ViewImageMiddleware())
-
-    # 推迟自动推广 MCP 的 PR1 出道元数据的
-    # 计数器，然后才决定为这个模式调用藏出哪些计数器。
-    if mcp_routing_middleware is not None:
-        middlewares.append(mcp_routing_middleware)
-
-    # 隐藏模型绑定的延迟工具计划，直到 tool_search 推广。
-    # 被推迟的主集 + 分类散列出自全建行 MCP 目录。 Skill `allowed-tools` 仅兼容性元数据。 智能体组装/执行授权拥有许可上限。
-    if deferred_setup is not None and deferred_setup.deferred_names:
-        from sinopharm.agents.middlewares.deferred_tool_filter_middleware import DeferredToolFilterMiddleware
-
-        middlewares.append(DeferredToolFilterMiddleware(deferred_setup.deferred_names, deferred_setup.catalog_hash))
-        from sinopharm.agents.middlewares.mcp_routing_middleware import assert_mcp_routing_before_deferred_filter
-
-        assert_mcp_routing_before_deferred_filter(middlewares)
-
-    # 将每 SystemMessage 个接入一个领先的单项，在请求到达提供方之前。 严格后端
-    # vLLM,SGLang,Quen,Anthropic)拒绝非领先 SystemMessages.
-    # 见 system_message_coalescing_middleware.py.
-    from sinopharm.agents.middlewares.system_message_coalescing_middleware import SystemMessageCoalescingMiddleware
-
-    middlewares.append(SystemMessageCoalescingMiddleware())
-
-    # 添加 SubagentLimitMiddleware 以切换超量并行任务呼叫
-    subagent_enabled = cfg.get("subagent_enabled", False)
-    effective_max_subagents_per_run: int | None = None
-    if subagent_enabled:
-        max_concurrent_subagents = effective_subagent_concurrency(
-            cfg.get("max_concurrent_subagents"),
-            resolved_app_config,
-            execution_capacity=subagent_execution_capacity,
-        )
-        max_total_subagents = effective_total_subagents_per_run(cfg.get("max_total_subagents"), resolved_app_config)
-        effective_max_subagents_per_run = max_total_subagents
-        middlewares.append(SubagentLimitMiddleware(max_concurrent=max_concurrent_subagents, max_total=max_total_subagents))
-
-    middlewares.extend(_run_limit_middlewares(resolved_app_config))
-    token_budget_config = resolved_app_config.token_budget
-
-    # https://docs.langchain.com/oss/python/langchain/middleware/custom#execution-order
-    # 预算执行前回填只完成儿童使用。在可改变
-    # 的警卫之后，保留当前步骤的归属工具调用。
-    if token_budget_config.enabled and resolved_app_config.token_usage.enabled:
-        middlewares.append(CompletedSubagentUsageMiddleware())
-
-    # 下级坚持 URL -出自Chat Reforms序列器拒绝
-    # 的出自文件/图像块(前缀 MCP ResourceLink
-    # 结果),因此会话在转换层修补器被读取时已平整好之前被砖砌。
-    # 只请求视图: 状态和检查点从未写入。 每条内
-    # 置内容转换后都会附加， 以便它能消化接近最后
-    # 的信息列表， 而 MODEL_PHYSICAL
-    # 扩展主锚的外侧则会保留其最后请求的保证。
-    middlewares.append(ModelContentCompatibilityMiddleware())
-
-    # 之前的 ClarificationMiddleware 输入自定义中间器件
-    if custom_middlewares:
-        middlewares.extend(custom_middlewares)
-
-    configured_middlewares = load_configured_extension_middlewares(resolved_app_config)
-    if configured_middlewares:
-        middlewares.extend(configured_middlewares)
-
-    # LLMErrorHandlingMiddleware 给出一
-    # 个运行的模型-边界重试一个空站 true,保留一个终端回退，用
-    # 于仍然没有用户可见文本的后工具响应，而无需添加图级恢复转折。
-    middlewares.append(TerminalResponseMiddleware())
-
-    # A 提供方也可能在模型输出限制时封顶最终的助手响应。
-    # Detector- matched caps 印章 stop_reason
-    # = model_length_capped, 压制该
-    # 响应' 工具调用， 并在没有产生可见文本时附加一个长度通知。
-    middlewares.append(ModelLengthFinishReasonMiddleware())
-
-    # SafetyFinishReasonMiddleware
-    # -当提供方安全终止了响应时，压制工具执行。 终端响应后注册
-    # 的自定义/配置的中间器件如此 LangChain 的倒序
-    # after_model 调度先运行安全。被清除
-    # tool_calls 后通过剩余的会计/地心警卫而无需再发出警报。
-    safety_config = resolved_app_config.safety_finish_reason
-    if safety_config.enabled:
-        middlewares.append(SafetyFinishReasonMiddleware.from_config(safety_config))
-
-    # ClarificationMiddleware 永远是最后的
-    middlewares.append(ClarificationMiddleware())
-
-    # 扩展贡献仅在全堆存在后在此合并。
-    # 内部 build_lead_runtime_middlewares ()将 MODEL_PHYSICAL 捐款置于上文所附的主特有中间件之上，从而改变“最后要求”对观察员的意义。
-    from sinopharm_extension_api import AgentScope
-
-    from sinopharm.extensions.stack import compose_with_extensions
-
-    if not resolved_extensions.has_middleware_contributors:
-        return compose_with_extensions(middlewares, AgentScope.LEAD, None, resolved_extensions)
-
-    from sinopharm_extension_api import AgentBuildContext
-
-    from sinopharm.extensions.policy import project_host_policy
-
-    return compose_with_extensions(
-        middlewares,
-        AgentScope.LEAD,
-        AgentBuildContext(
-            scope=AgentScope.LEAD,
-            agent_name=agent_name,
-            model_name=model_name,
-            policy=project_host_policy(
-                resolved_app_config,
-                token_budget_config=token_budget_config,
-                max_subagents_per_run=effective_max_subagents_per_run,
-            ),
-        ),
-        resolved_extensions,
-    )
+    cfg = _append_conversation_middlewares(middlewares, config, resolved_app_config, resolved_extensions, model_name, agent_name, memory_enabled)
+    budget, max_subagents = _append_routing_and_limits(middlewares, cfg, resolved_app_config, deferred_setup, mcp_routing_middleware, subagent_execution_capacity)
+    return _compose_lead_middlewares(middlewares, custom_middlewares, resolved_app_config, resolved_extensions, agent_name, model_name, budget, max_subagents)
 
 
 def _available_skill_names(agent_config, is_bootstrap: bool) -> set[str] | None:
@@ -933,261 +899,231 @@ def _complete_assembly(
     return LeadAgentAssembly(graph=graph, descriptor=descriptor, effective_model=effective_model)
 
 
-def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> LeadAgentAssembly:
-    # 懒惰导入以避免循环依赖
-    from sinopharm.tools import get_available_tools
-    from sinopharm.tools.builtins import setup_agent, update_agent
-    from sinopharm.tools.builtins.tool_search import assemble_deferred_tools, build_mcp_routing_middleware, get_mcp_routing_hints_prompt_section
-    from sinopharm.tools.conversation import CONVERSATION_READER_CONTEXT_KEY
+class _LeadAgentBuilder:
+    """每次装配创建一个实例，隔离用户、可见技能和模型选择，不在会话间缓存。"""
 
-    cfg = _get_runtime_config(config)
-    resolved_app_config = app_config
-    mode = (config.get("configurable", {}) or {}).get(
-        INTERNAL_CHECKPOINT_MODE_KEY,
-        resolved_app_config.database.checkpoint_channel_mode,
-    )
-
-    # 所有按用户隔离的目录和运行能力共用同一份已验证身份。
-    # 智能体服务器的预留的认证字段战胜了普通客户端提供的上下文/可
-    # 配置值。嵌入式网关路径使用 context.user_id.
-    from sinopharm.runtime.user_context import resolve_config_user_id
-
-    resolved_user_id = resolve_config_user_id(config)
-
-    requested_model_name: str | None = cfg.get("model_name") or cfg.get("model")
-    is_bootstrap = cfg.get("is_bootstrap", False)
-    is_bootstrap_draft = is_bootstrap is True and cfg.get("bootstrap_draft") is True
-    is_plan_mode = not is_bootstrap_draft and cfg.get("is_plan_mode", False)
-    requested_subagent_enabled = cfg.get("subagent_enabled", False)
-    subagent_execution_capacity = configured_subagent_max_running()
-    max_concurrent_subagents = effective_subagent_concurrency(
-        cfg.get("max_concurrent_subagents"),
-        resolved_app_config,
-        execution_capacity=subagent_execution_capacity,
-    )
-    max_total_subagents = effective_total_subagents_per_run(cfg.get("max_total_subagents"), resolved_app_config)
-    interaction_policy = resolve_run_interaction_policy(config)
-    non_interactive = not interaction_policy.allows_clarification
-    # 现场主机能力从来不来自检查点的可配置数据。
-    runtime_context = config.get("context")
-    scheduler_capability = runtime_context.get(SCHEDULER_CAPABILITY_CONTEXT_KEY) if isinstance(runtime_context, Mapping) else None
-    if is_bootstrap or cfg.get("is_subagent") or not is_scheduler_capability(scheduler_capability) or scheduler_capability.mode != interaction_policy.mode.value:
-        scheduler_capability = None
-    agent_name = validate_agent_name(cfg.get("agent_name"))
-
-    agent_config = load_agent_config(agent_name, user_id=resolved_user_id) if not is_bootstrap else None
-    # 组合工具由网关在本轮读取器上绑定，不接受客户端传入的计划或技能正文。
-    skill_plan = getattr(hr_database_reader(runtime_context), "__dict__", {}).get("skill_plan")
-    is_database_agent = bool(getattr(agent_config, "database_source_ids", [])) or skill_plan is not None
-    is_restricted_run = is_bootstrap_draft or is_database_agent
-    is_plan_mode = is_plan_mode and not is_database_agent
-    memory_enabled = not is_bootstrap_draft and agent_memory_allowed(agent_config)
-    # 与轻量级 AgentConfig -由调用器-级别
-    # 子智能体前所限制的集成体所使用形状物体保持相容性。
-    allowed_subagents = getattr(agent_config, "allowed_subagents", None) if agent_config is not None else None
-    # 请求可以关闭任务委派，但不能放宽服务端为该智能体设置的限制。
-    subagent_enabled = bool(not is_restricted_run and requested_subagent_enabled and allowed_subagents != [])
-    config.setdefault("configurable", {})["subagent_enabled"] = subagent_enabled
-    if isinstance(config.get("context"), dict):
-        config["context"]["subagent_enabled"] = subagent_enabled
-    if is_database_agent:
-        # 数据库智能体只采用创建者明确选择的技能。
-        available_skills = set(agent_config.skills or [])
-    else:
-        available_skills = set() if is_bootstrap_draft else _available_skill_names(agent_config, is_bootstrap)
-
-    # 先按智能体绑定清单缩小技能范围，再按当前用户的发现权限过滤。
-    # 未指定清单时，所有已启用技能仍须经过授权服务过滤。
-    # 最终可见范围受当前授权提供方约束。
-    from sinopharm.authz.skill_filter import filter_available_skills_by_authorization, resolve_skill_authorization, skill_activation_allowed
-
-    skill_authorization = resolve_skill_authorization(cfg, resolved_app_config)
-    # 复用缓存的技能目录，让权限过滤和提示词构建使用同一组候选。
-    # 避免每次组装都重复扫描共享盘上的技能目录。
-    candidate_skill_names = None
-    if available_skills is None and skill_authorization is not None:
-        try:
-            from sinopharm.agents.lead_agent.prompt import get_enabled_skills_for_config
-
-            candidate_skill_names = [s.name for s in get_enabled_skills_for_config(resolved_app_config, user_id=resolved_user_id)]
-        except Exception:
-            logger.warning("Failed to pre-load enabled skills for authorization candidates", exc_info=True)
-            # 目录加载失败时交给授权过滤器按自身的拒绝策略处理。
-
-    available_skills = filter_available_skills_by_authorization(
-        available_skills,
-        context=cfg,
-        app_config=resolved_app_config,
-        user_id=resolved_user_id,
-        candidate_skill_names=candidate_skill_names,
-        authorization=skill_authorization,
-    )
-    # 智能体未指定模型时，由模型解析函数按默认配置选择。
-    agent_model_name = agent_config.model if agent_config and agent_config.model else None
-
-    # 思考模式和推理强度依次采用请求值、智能体默认值、运行时默认值。
-    # handling.
-    agent_thinking = getattr(agent_config, "thinking_enabled", None) if agent_config else None
-    agent_reasoning = getattr(agent_config, "reasoning_effort", None) if agent_config else None
-    thinking_enabled = bool(_resolve_runtime_option(cfg, "thinking_enabled", agent_thinking, True))
-    reasoning_effort = _resolve_runtime_option(cfg, "reasoning_effort", agent_reasoning, None)
-
-    # 智能体配置的采样参数只覆盖当前选定模型的对应字段。
-    agent_model_settings = getattr(agent_config, "model_settings", None) if agent_config else None
-    agent_model_overrides = agent_model_settings.model_dump(exclude_none=True) if agent_model_settings else None
-
-    # 优先使用请求指定的模型，其次读取智能体配置，最后使用全局默认模型。
-    model_name = _resolve_model_name(requested_model_name or agent_model_name, app_config=resolved_app_config)
-
-    # 阶段3:执行模式:使用授权。 拒绝时，返回到第一个允许的模
-    # 式( graceful) 而不是崩溃跑道 RFC 第9节。
-    explicit_selection = cfg.get("model_selection_requested")
-    if explicit_selection is not None:
-        from sinopharm.models.selection import authorize_selected_model
-
-        if not isinstance(explicit_selection, str) or explicit_selection != requested_model_name:
-            raise ValueError("An explicit model selection must carry the same model_name.")
-        if explicit_selection != model_name:
-            raise ValueError("The explicitly selected model is not configured.")
-        authorize_selected_model(model_name, context=cfg, app_config=resolved_app_config)
-    else:
-        model_name = _authorize_model_name(model_name, context=cfg, app_config=resolved_app_config)
-
-    model_config = resolved_app_config.get_model_config(model_name)
-
-    if model_config is None:
-        raise ValueError("No chat model could be resolved. Please configure at least one model in config.yaml or provide a valid 'model_name'/'model' in the request.")
-    # 将请求与模型推理合同(问题#5073)相
-    # 呼应正常化，因此跑元数据，编组描述符和工
-    # 厂商定有效的政策:需要思考的模型会打开旗
-    # 帜，一个不支持的模型会关闭旗帜，一个有限
-    # 的努力词汇会将通用值映射到提供方自己的。
-    reasoning_contract = resolve_reasoning_contract(model_config)
-    resolved_reasoning = resolve_reasoning_request(reasoning_contract, thinking_enabled=thinking_enabled, reasoning_effort=reasoning_effort)
-    if "thinking_unsupported" in resolved_reasoning.adjustments:
-        logger.warning(f"Thinking mode is enabled but model '{model_name}' does not support it; fallback to non-thinking mode.")
-    elif resolved_reasoning.adjustments:
-        logger.info("Model '%s': reasoning request adjusted by its capability contract (%s)", model_name, ", ".join(resolved_reasoning.adjustments))
-    thinking_enabled = resolved_reasoning.thinking_enabled
-    if reasoning_contract.source == "contract":
-        # 遗留情况简介不断转发原始请求(工厂剥离
-        # 其无法完全尊重的特征，与以前一样);
-        # 申报的合同将工厂的提供方价值交给他们。
-        reasoning_effort = resolved_reasoning.reasoning_effort
-
-    logger.info(
-        "Create Agent(%s) -> thinking_enabled: %s, reasoning_effort: %s, model_name: %s, is_plan_mode: %s, subagent_enabled: %s, max_concurrent_subagents: %s, max_total_subagents: %s",
-        agent_name or "default",
-        thinking_enabled,
-        reasoning_effort,
-        model_name,
-        is_plan_mode,
-        subagent_enabled,
-        max_concurrent_subagents,
-        max_total_subagents,
-    )
-
-    assigned_skills = {}
-    owner_id = getattr(agent_config, "_assigned_owner_id", None)
-    if not is_database_agent and owner_id and agent_config.skills is not None and available_skills:
-        from sinopharm.agents.lead_agent.prompt import load_bound_skill_guidance
-
-        # 只以创建者身份定位明确绑定的正文。工具、文件视图和授权主体始终属于接收者。
-        preferences = browser_run_preferences(runtime_context)
-        bound, assigned_skills, oversized = load_bound_skill_guidance(
-            {name for name in available_skills if skill_activation_allowed(skill_authorization, name)},
-            app_config=resolved_app_config,
-            user_id=owner_id,
-            max_context_bytes=preferences.skill_context_bytes if preferences is not None else None,
-            custom_only=True,
+    def __init__(self, config: RunnableConfig, app_config: AppConfig):
+        self.config = config
+        self.resolved_app_config = app_config
+        self.cfg = _get_runtime_config(self.config)
+        self.mode = (self.config.get("configurable", {}) or {}).get(
+            INTERNAL_CHECKPOINT_MODE_KEY,
+            self.resolved_app_config.database.checkpoint_channel_mode,
         )
-        if oversized:
-            logger.info("已分配技能超过本轮上下文上限，跳过 %d 项", len(oversized))
-        # 从本地文件白名单排除共享正文，避免个人同名技能、脚本或密钥替换创建者的版本。
-        available_skills = {skill.name for skill in bound} - assigned_skills.keys()
 
-    # 委派任务只能接收当前账号仍可使用的本地技能名。
-    if "metadata" not in config:
-        config["metadata"] = {}
+        from sinopharm.runtime.user_context import resolve_config_user_id
 
-    config["metadata"].update(
-        {
-            "agent_name": agent_name or "default",
-            "model_name": model_name or "default",
-            "thinking_enabled": thinking_enabled,
-            "reasoning_effort": reasoning_effort,
-            "is_plan_mode": is_plan_mode,
-            "subagent_enabled": subagent_enabled,
-            "tool_groups": agent_config.tool_groups if agent_config else None,
-            "mcp_plugins": getattr(agent_config, "mcp_plugins", None),
-            "available_skills": sorted(available_skills) if available_skills is not None else None,
-            "allowed_subagents": list(allowed_subagents) if allowed_subagents is not None else None,
-            "memory_enabled": memory_enabled,
-        }
-    )
+        self.resolved_user_id = resolve_config_user_id(self.config)
 
-    # 弹出追踪在图表引用根的回调， 所以是一个单 LangGraph 运行生成一个带有所有节点的微量 / LLM / 工具调用子图们的身后， AND 兰福斯的处理者看到了
-    # ``on_chain_start(parent_run_id=None)`` 并且实际上传播 ``langfuse_session_id`` / ``langfuse_user_id``
-    # 从 ``config["metadata"]`` 中。没有根级附件，则
-    # 模型是嵌入式观测和接取式条纹 ``langfuse_*`` 键。
-    tracing_callbacks = build_tracing_callbacks()
-    if tracing_callbacks:
-        existing = config.get("callbacks") or []
-        if not isinstance(existing, list):
-            existing = list(existing)
-        config["callbacks"] = [*existing, *tracing_callbacks]
+        self.requested_model_name: str | None = self.cfg.get("model_name") or self.cfg.get("model")
+        self.is_bootstrap = self.cfg.get("is_bootstrap", False)
+        self.is_bootstrap_draft = self.is_bootstrap is True and self.cfg.get("bootstrap_draft") is True
+        self.is_plan_mode = not self.is_bootstrap_draft and self.cfg.get("is_plan_mode", False)
+        requested_subagent_enabled = self.cfg.get("subagent_enabled", False)
+        self.subagent_execution_capacity = configured_subagent_max_running()
+        self.max_concurrent_subagents = effective_subagent_concurrency(
+            self.cfg.get("max_concurrent_subagents"),
+            self.resolved_app_config,
+            execution_capacity=self.subagent_execution_capacity,
+        )
+        self.max_total_subagents = effective_total_subagents_per_run(self.cfg.get("max_total_subagents"), self.resolved_app_config)
+        self.interaction_policy = resolve_run_interaction_policy(self.config)
+        self.non_interactive = not self.interaction_policy.allows_clarification
+        self.runtime_context = self.config.get("context")
+        self.scheduler_capability = self.runtime_context.get(SCHEDULER_CAPABILITY_CONTEXT_KEY) if isinstance(self.runtime_context, Mapping) else None
+        if self.is_bootstrap or self.cfg.get("is_subagent") or not is_scheduler_capability(self.scheduler_capability) or self.scheduler_capability.mode != self.interaction_policy.mode.value:
+            self.scheduler_capability = None
+        self.agent_name = validate_agent_name(self.cfg.get("agent_name"))
 
-    if is_restricted_run:
-        # 草稿对话只生成文本；人力查询只使用宿主绑定的授权工具。
+        self.agent_config = load_agent_config(self.agent_name, user_id=self.resolved_user_id) if not self.is_bootstrap else None
+        self.skill_plan = getattr(hr_database_reader(self.runtime_context), "__dict__", {}).get("skill_plan")
+        self.is_database_agent = bool(getattr(self.agent_config, "database_source_ids", [])) or self.skill_plan is not None
+        self.is_restricted_run = self.is_bootstrap_draft or self.is_database_agent
+        self.is_plan_mode = self.is_plan_mode and not self.is_database_agent
+        self.memory_enabled = not self.is_bootstrap_draft and agent_memory_allowed(self.agent_config)
+        self.allowed_subagents = getattr(self.agent_config, "allowed_subagents", None) if self.agent_config is not None else None
+        self.subagent_enabled = bool(not self.is_restricted_run and requested_subagent_enabled and self.allowed_subagents != [])
+        self.config.setdefault("configurable", {})["subagent_enabled"] = self.subagent_enabled
+        if isinstance(self.config.get("context"), dict):
+            self.config["context"]["subagent_enabled"] = self.subagent_enabled
+        if self.is_database_agent:
+            self.available_skills = set(self.agent_config.skills or [])
+        else:
+            self.available_skills = set() if self.is_bootstrap_draft else _available_skill_names(self.agent_config, self.is_bootstrap)
+
+    def _authorize_skills(self):
+        """即使智能体没有显式限制技能，也先按当前用户的授权过滤候选项。"""
+        from sinopharm.authz.skill_filter import filter_available_skills_by_authorization, resolve_skill_authorization
+
+        self.skill_authorization = resolve_skill_authorization(self.cfg, self.resolved_app_config)
+        candidate_skill_names = None
+        if self.available_skills is None and self.skill_authorization is not None:
+            try:
+                from sinopharm.agents.lead_agent.prompt import get_enabled_skills_for_config
+
+                candidate_skill_names = [s.name for s in get_enabled_skills_for_config(self.resolved_app_config, user_id=self.resolved_user_id)]
+            except Exception:
+                logger.warning("Failed to pre-load enabled skills for authorization candidates", exc_info=True)
+
+        self.available_skills = filter_available_skills_by_authorization(
+            self.available_skills,
+            context=self.cfg,
+            app_config=self.resolved_app_config,
+            user_id=self.resolved_user_id,
+            candidate_skill_names=candidate_skill_names,
+            authorization=self.skill_authorization,
+        )
+
+    def _resolve_model(self):
+        """分别校验用户明确选择的模型和默认模型，再按模型能力约束推理选项。"""
+        self.agent_model_name = self.agent_config.model if self.agent_config and self.agent_config.model else None
+
+        agent_thinking = getattr(self.agent_config, "thinking_enabled", None) if self.agent_config else None
+        agent_reasoning = getattr(self.agent_config, "reasoning_effort", None) if self.agent_config else None
+        self.thinking_enabled = bool(_resolve_runtime_option(self.cfg, "thinking_enabled", agent_thinking, True))
+        self.reasoning_effort = _resolve_runtime_option(self.cfg, "reasoning_effort", agent_reasoning, None)
+
+        agent_model_settings = getattr(self.agent_config, "model_settings", None) if self.agent_config else None
+        self.agent_model_overrides = agent_model_settings.model_dump(exclude_none=True) if agent_model_settings else None
+
+        self.model_name = _resolve_model_name(self.requested_model_name or self.agent_model_name, app_config=self.resolved_app_config)
+
+        explicit_selection = self.cfg.get("model_selection_requested")
+        if explicit_selection is not None:
+            from sinopharm.models.selection import authorize_selected_model
+
+            if not isinstance(explicit_selection, str) or explicit_selection != self.requested_model_name:
+                raise ValueError("An explicit model selection must carry the same model_name.")
+            if explicit_selection != self.model_name:
+                raise ValueError("The explicitly selected model is not configured.")
+            authorize_selected_model(self.model_name, context=self.cfg, app_config=self.resolved_app_config)
+        else:
+            self.model_name = _authorize_model_name(self.model_name, context=self.cfg, app_config=self.resolved_app_config)
+
+        self.model_config = self.resolved_app_config.get_model_config(self.model_name)
+
+        if self.model_config is None:
+            raise ValueError("No chat model could be resolved. Please configure at least one model in config.yaml or provide a valid 'model_name'/'model' in the request.")
+        reasoning_contract = resolve_reasoning_contract(self.model_config)
+        resolved_reasoning = resolve_reasoning_request(reasoning_contract, thinking_enabled=self.thinking_enabled, reasoning_effort=self.reasoning_effort)
+        if "thinking_unsupported" in resolved_reasoning.adjustments:
+            logger.warning(f"Thinking mode is enabled but model '{self.model_name}' does not support it; fallback to non-thinking mode.")
+        elif resolved_reasoning.adjustments:
+            logger.info("Model '%s': reasoning request adjusted by its capability contract (%s)", self.model_name, ", ".join(resolved_reasoning.adjustments))
+        self.thinking_enabled = resolved_reasoning.thinking_enabled
+        if reasoning_contract.source == "contract":
+            self.reasoning_effort = resolved_reasoning.reasoning_effort
+
+        logger.info(
+            "Create Agent(%s) -> thinking_enabled: %s, reasoning_effort: %s, model_name: %s, is_plan_mode: %s, subagent_enabled: %s, max_concurrent_subagents: %s, max_total_subagents: %s",
+            self.agent_name or "default",
+            self.thinking_enabled,
+            self.reasoning_effort,
+            self.model_name,
+            self.is_plan_mode,
+            self.subagent_enabled,
+            self.max_concurrent_subagents,
+            self.max_total_subagents,
+        )
+
+    def _prepare_metadata(self):
+        """仅使用已授权的创建者技能，其他能力和追踪元数据沿用当前请求身份。"""
+        from sinopharm.authz.skill_filter import skill_activation_allowed
+
+        self.assigned_skills = {}
+        owner_id = getattr(self.agent_config, "_assigned_owner_id", None)
+        if not self.is_database_agent and owner_id and self.agent_config.skills is not None and self.available_skills:
+            from sinopharm.agents.lead_agent.prompt import load_bound_skill_guidance
+
+            preferences = browser_run_preferences(self.runtime_context)
+            bound, self.assigned_skills, oversized = load_bound_skill_guidance(
+                {name for name in self.available_skills if skill_activation_allowed(self.skill_authorization, name)},
+                app_config=self.resolved_app_config,
+                user_id=owner_id,
+                max_context_bytes=preferences.skill_context_bytes if preferences is not None else None,
+                custom_only=True,
+            )
+            if oversized:
+                logger.info("已分配技能超过本轮上下文上限，跳过 %d 项", len(oversized))
+            self.available_skills = {skill.name for skill in bound} - self.assigned_skills.keys()
+
+        if "metadata" not in self.config:
+            self.config["metadata"] = {}
+
+        self.config["metadata"].update(
+            {
+                "agent_name": self.agent_name or "default",
+                "model_name": self.model_name or "default",
+                "thinking_enabled": self.thinking_enabled,
+                "reasoning_effort": self.reasoning_effort,
+                "is_plan_mode": self.is_plan_mode,
+                "subagent_enabled": self.subagent_enabled,
+                "tool_groups": self.agent_config.tool_groups if self.agent_config else None,
+                "mcp_plugins": getattr(self.agent_config, "mcp_plugins", None),
+                "available_skills": sorted(self.available_skills) if self.available_skills is not None else None,
+                "allowed_subagents": list(self.allowed_subagents) if self.allowed_subagents is not None else None,
+                "memory_enabled": self.memory_enabled,
+            }
+        )
+
+        tracing_callbacks = build_tracing_callbacks()
+        if tracing_callbacks:
+            existing = self.config.get("callbacks") or []
+            if not isinstance(existing, list):
+                existing = list(existing)
+            self.config["callbacks"] = [*existing, *tracing_callbacks]
+
+    def _build_restricted(self) -> LeadAgentAssembly:
+        """草稿与数据库智能体只装配允许的工具，不进入通用工具发现流程。"""
+        from sinopharm.authz.skill_filter import skill_activation_allowed
+
         chat_model = create_chat_model(
-            name=model_name,
-            thinking_enabled=thinking_enabled,
-            reasoning_effort=reasoning_effort,
-            app_config=resolved_app_config,
+            name=self.model_name,
+            thinking_enabled=self.thinking_enabled,
+            reasoning_effort=self.reasoning_effort,
+            app_config=self.resolved_app_config,
             attach_tracing=False,
-            **({"model_overrides": agent_model_overrides} if is_database_agent and agent_model_overrides else {}),
+            **({"model_overrides": self.agent_model_overrides} if self.is_database_agent and self.agent_model_overrides else {}),
         )
         middlewares: list[AgentMiddleware] = []
         scoped_tools = []
         authorization_provider = None
         enabled_skills: list[Skill] = []
         system_prompt = AGENT_DRAFT_PROMPT
-        if is_database_agent:
-            preferences = browser_run_preferences(runtime_context)
-            db_options = getattr(agent_config, "database_capabilities", None)
-            if hr_database_reader(runtime_context) is not None and (db_options is None or db_options.data_query):
-                scoped_tools, authorization_provider = apply_tool_authorization([query_hr_database], context=cfg, app_config=resolved_app_config)
-            # 只有网页会话及已通过工具授权的数据库智能体可以读取本人档案。
-            profile_reader = hr_database_reader(runtime_context) if preferences is not None and resolved_user_id and scoped_tools else None
-            if preferences is not None and resolved_user_id:
+        if self.is_database_agent:
+            preferences = browser_run_preferences(self.runtime_context)
+            db_options = getattr(self.agent_config, "database_capabilities", None)
+            if hr_database_reader(self.runtime_context) is not None and (db_options is None or db_options.data_query):
+                scoped_tools, authorization_provider = apply_tool_authorization([query_hr_database], context=self.cfg, app_config=self.resolved_app_config)
+            profile_reader = hr_database_reader(self.runtime_context) if preferences is not None and self.resolved_user_id and scoped_tools else None
+            if preferences is not None and self.resolved_user_id:
                 if isinstance(preferences, DispatchPreferences):
                     middlewares.insert(0, DispatchClarificationMiddleware(preferences.clarify))
-            soul = load_runnable_agent_soul(agent_name, user_id=resolved_user_id) or ""
+            soul = load_runnable_agent_soul(self.agent_name, user_id=self.resolved_user_id) or ""
             documents = {}
             oversized = []
-            if skill_plan is None and scoped_tools and available_skills and (db_options is None or db_options.skill_guidance):
+            if self.skill_plan is None and scoped_tools and self.available_skills and (db_options is None or db_options.skill_guidance):
                 from sinopharm.agents.lead_agent.prompt import load_bound_skill_guidance
 
-                allowed_skills = {name for name in available_skills if skill_activation_allowed(skill_authorization, name)}
+                allowed_skills = {name for name in self.available_skills if skill_activation_allowed(self.skill_authorization, name)}
                 selection = getattr(profile_reader, "__dict__", {}).get("dispatch_selection")
                 if selection is not None:
-                    # 调度只缩小技能范围。先求交集再读文件，避免无关正文占用上下文额度。
                     allowed_skills &= {selection.skill} if selection.skill else set()
                 enabled_skills, documents, oversized = load_bound_skill_guidance(
                     allowed_skills,
-                    app_config=resolved_app_config,
-                    user_id=agent_config._assigned_owner_id or resolved_user_id,
+                    app_config=self.resolved_app_config,
+                    user_id=self.agent_config._assigned_owner_id or self.resolved_user_id,
                     max_context_bytes=preferences.skill_context_bytes if preferences is not None else None,
                 )
             system_prompt = HR_DATABASE_PROMPT
-            if skill_plan is not None:
+            if self.skill_plan is not None:
                 from sinopharm.tools.skill_plan import SkillPlanMiddleware, query_skill_plan
 
                 if scoped_tools and profile_reader:
-                    scoped_tools, authorization_provider = apply_tool_authorization([query_skill_plan], context=cfg, app_config=resolved_app_config)
+                    scoped_tools, authorization_provider = apply_tool_authorization([query_skill_plan], context=self.cfg, app_config=self.resolved_app_config)
                 else:
                     scoped_tools = []
-                middlewares.append(SkillPlanMiddleware(skill_plan.guidance, [step.step_id for step in skill_plan.plan.steps], skill_plan.verify, studio=bool(getattr(skill_plan, "studio", None))))
+                middlewares.append(SkillPlanMiddleware(self.skill_plan.guidance, [step.step_id for step in self.skill_plan.plan.steps], self.skill_plan.verify, studio=bool(getattr(self.skill_plan, "studio", None))))
             else:
                 middlewares.append(
                     HRDatabaseHistoryMiddleware(
@@ -1196,163 +1132,153 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
                         skill_documents=documents,
                         oversized_skills=oversized,
                         capabilities=db_options,
-                        thread_id=(runtime_context or {}).get("thread_id", ""),
-                        follow_up_context=agent_config.database_follow_up_context,
+                        thread_id=(self.runtime_context or {}).get("thread_id", ""),
+                        follow_up_context=self.agent_config.database_follow_up_context,
                         history_turns=preferences.chat_history_turns if preferences is not None else None,
                     )
                 )
             if not scoped_tools:
                 system_prompt += "\n当前运行没有数据查询权限。不得声称查询过数据库。"
-        # 先构造包含本轮业务资料的视图，再统一处理输入与授权。系统提示仅允许框架和部署方提供。
-        system_prompt = apply_lead_prompt_overlay(system_prompt, resolved_app_config)
-        middlewares.extend(build_restricted_runtime_middlewares(app_config=resolved_app_config, authorization_provider=authorization_provider, has_tools=bool(scoped_tools)))
-        middlewares.extend(_run_limit_middlewares(resolved_app_config))
-        if resolved_app_config.token_usage.enabled:
+        system_prompt = apply_lead_prompt_overlay(system_prompt, self.resolved_app_config)
+        middlewares.extend(build_restricted_runtime_middlewares(app_config=self.resolved_app_config, authorization_provider=authorization_provider, has_tools=bool(scoped_tools)))
+        middlewares.extend(_run_limit_middlewares(self.resolved_app_config))
+        if self.resolved_app_config.token_usage.enabled:
             middlewares.append(TokenUsageMiddleware())
         middlewares.extend(
             [
-                TitleMiddleware(app_config=resolved_app_config),
+                TitleMiddleware(app_config=self.resolved_app_config),
                 ModelContentCompatibilityMiddleware(),
                 TerminalResponseMiddleware(),
                 ModelLengthFinishReasonMiddleware(),
             ]
         )
-        if resolved_app_config.safety_finish_reason.enabled:
-            middlewares.append(SafetyFinishReasonMiddleware.from_config(resolved_app_config.safety_finish_reason))
-        bound_middlewares = normalize_middleware_state_schemas(middlewares, mode)
+        if self.resolved_app_config.safety_finish_reason.enabled:
+            middlewares.append(SafetyFinishReasonMiddleware.from_config(self.resolved_app_config.safety_finish_reason))
+        bound_middlewares = normalize_middleware_state_schemas(middlewares, self.mode)
         graph = create_agent(
             model=chat_model,
             tools=scoped_tools,
             middleware=bound_middlewares,
             system_prompt=system_prompt,
-            state_schema=get_thread_state_schema(mode),
+            state_schema=get_thread_state_schema(self.mode),
             context_schema=dict,
         )
         return _complete_assembly(
-            config=config,
+            config=self.config,
             graph=graph,
             namespace="sinopharm",
-            agent_name="bootstrap" if is_bootstrap_draft else agent_name,
-            requested_model=requested_model_name or agent_model_name,
-            effective_model=model_name,
-            model_overrides=agent_model_overrides if is_database_agent else None,
-            model_config=model_config,
-            thinking_enabled=thinking_enabled,
-            reasoning_effort=reasoning_effort,
+            agent_name="bootstrap" if self.is_bootstrap_draft else self.agent_name,
+            requested_model=self.requested_model_name or self.agent_model_name,
+            effective_model=self.model_name,
+            model_overrides=self.agent_model_overrides if self.is_database_agent else None,
+            model_config=self.model_config,
+            thinking_enabled=self.thinking_enabled,
+            reasoning_effort=self.reasoning_effort,
             rendered_base_prompt=system_prompt,
             tools=scoped_tools,
             middlewares=bound_middlewares,
             deferred_names=frozenset(),
             enabled_skills=enabled_skills,
-            effective_policies={"bootstrap": True, "bootstrap_draft": True} if is_bootstrap_draft else {"hr_database": True},
+            effective_policies={"bootstrap": True, "bootstrap_draft": True} if self.is_bootstrap_draft else {"hr_database": True},
         )
 
-    enabled_skills = _load_enabled_available_skills(available_skills, app_config=resolved_app_config, user_id=resolved_user_id)
+    def _build_bootstrap(self, enabled_skills, skill_search_enabled, container_base_path) -> LeadAgentAssembly:
+        """配置智能体时使用初始化工具和初始化技能清单。"""
+        from sinopharm.skills.describe import build_skill_search_setup
+        from sinopharm.tools import get_available_tools
+        from sinopharm.tools.builtins import setup_agent
+        from sinopharm.tools.builtins.tool_search import assemble_deferred_tools, build_mcp_routing_middleware
 
-    # 准备按需检索技能所需的索引和工具。
-    # 技能延迟发现由 skills.deferred_discovery 控制，独立于其他工具的发现策略。
-    from sinopharm.skills.describe import build_skill_search_setup
-
-    skill_search_enabled = resolved_app_config.skills.deferred_discovery
-    container_base_path = resolved_app_config.skills.container_path
-
-    if is_bootstrap:
-        # 初始化智能体使用精简提示词，只负责协助用户创建自定义智能体。
         bootstrap_skills = [s for s in enabled_skills if s.name in _BOOTSTRAP_SKILL_NAMES]
         skill_setup = build_skill_search_setup(
             bootstrap_skills,
             enabled=skill_search_enabled,
             container_base_path=container_base_path,
-            skill_authorization=skill_authorization,
+            skill_authorization=self.skill_authorization,
         )
-        chat_model = create_chat_model(name=model_name, thinking_enabled=thinking_enabled, app_config=resolved_app_config, attach_tracing=False)
-        raw_tools = get_available_tools(model_name=model_name, subagent_enabled=subagent_enabled, app_config=resolved_app_config, chat_model=chat_model) + [setup_agent]
+        chat_model = create_chat_model(name=self.model_name, thinking_enabled=self.thinking_enabled, app_config=self.resolved_app_config, attach_tracing=False)
+        raw_tools = get_available_tools(model_name=self.model_name, subagent_enabled=self.subagent_enabled, app_config=self.resolved_app_config, chat_model=chat_model) + [setup_agent]
         configured_tools = raw_tools
-        configured_tools = [tool for tool in configured_tools if tool.name not in interaction_policy.disabled_tool_names]
+        configured_tools = [tool for tool in configured_tools if tool.name not in self.interaction_policy.disabled_tool_names]
         authorization_candidates = [*configured_tools]
         if skill_setup.describe_skill_tool:
             authorization_candidates.append(skill_setup.describe_skill_tool)
-        if memory_enabled and should_use_memory_tools(resolved_app_config.memory):
+        if self.memory_enabled and should_use_memory_tools(self.resolved_app_config.memory):
             _append_memory_tools_without_name_conflicts(authorization_candidates)
-        _append_project_document_tools_if_pinned(authorization_candidates, cfg)
-        append_task_continuity_tools(authorization_candidates, resolved_app_config)
+        _append_project_document_tools_if_pinned(authorization_candidates, self.cfg)
+        append_task_continuity_tools(authorization_candidates, self.resolved_app_config)
         configured_tool_ids = {id(tool) for tool in configured_tools}
         authorized_tools, _authz_provider = apply_tool_authorization(
             authorization_candidates,
-            context=cfg,
-            app_config=resolved_app_config,
+            context=self.cfg,
+            app_config=self.resolved_app_config,
         )
         layer_one = layer_one_outcome(authorization_candidates, authorized_tools)
         configured_tools = [tool for tool in authorized_tools if id(tool) in configured_tool_ids]
         late_tools = [tool for tool in authorized_tools if id(tool) not in configured_tool_ids]
-        final_tools, setup = assemble_deferred_tools(configured_tools, enabled=resolved_app_config.tool_search.enabled)
+        final_tools, setup = assemble_deferred_tools(configured_tools, enabled=self.resolved_app_config.tool_search.enabled)
         final_tools.extend(late_tools)
         mcp_routing_middleware = build_mcp_routing_middleware(
             final_tools,
             setup,
-            top_k=resolved_app_config.tool_search.auto_promote_top_k,
+            top_k=self.resolved_app_config.tool_search.auto_promote_top_k,
         )
         middlewares = build_middlewares(
-            config,
-            model_name=model_name,
-            agent_name=agent_name,
-            # 中间件只能接收经过授权过滤的初始化技能，避免斜杠命令激活已被移除的项目。
-            available_skills=available_skills,
-            memory_enabled=memory_enabled,
+            self.config,
+            model_name=self.model_name,
+            agent_name=self.agent_name,
+            available_skills=self.available_skills,
+            memory_enabled=self.memory_enabled,
             owns_agent_skill_projection=False,
-            app_config=resolved_app_config,
+            app_config=self.resolved_app_config,
             deferred_setup=setup,
             mcp_routing_middleware=mcp_routing_middleware,
-            user_id=resolved_user_id,
+            user_id=self.resolved_user_id,
             authorization_provider=_authz_provider,
-            skill_authorization=skill_authorization,
-            subagent_execution_capacity=subagent_execution_capacity,
+            skill_authorization=self.skill_authorization,
+            subagent_execution_capacity=self.subagent_execution_capacity,
         )
         middlewares, declared_authorized = narrow_declared_tools(
             middlewares,
             outcome=layer_one,
-            context=cfg,
-            app_config=resolved_app_config,
+            context=self.cfg,
+            app_config=self.resolved_app_config,
             authorization_provider=_authz_provider,
         )
         system_prompt = apply_prompt_template(
-            subagent_enabled=subagent_enabled,
-            max_concurrent_subagents=max_concurrent_subagents,
-            max_total_subagents=max_total_subagents,
-            # 构建提示词时也使用同一组授权结果，避免展示用户不能调用的技能。
-            available_skills=available_skills,
-            app_config=resolved_app_config,
+            subagent_enabled=self.subagent_enabled,
+            max_concurrent_subagents=self.max_concurrent_subagents,
+            max_total_subagents=self.max_total_subagents,
+            available_skills=self.available_skills,
+            app_config=self.resolved_app_config,
             deferred_names=setup.deferred_names,
-            user_id=resolved_user_id,
-            # 按需发现模式下，即使检索结果为空也要保留空索引。传入 None 会触发旧的加载流程。
-            # 上面的可用清单已经过权限过滤，应保留显式禁用的结果。
-            # denial.
+            user_id=self.resolved_user_id,
             skill_names=skill_setup.skill_names if skill_search_enabled else None,
-            allowed_subagents=allowed_subagents,
-            subagent_execution_capacity=subagent_execution_capacity,
-            interaction_policy=interaction_policy,
-            memory_enabled=memory_enabled,
+            allowed_subagents=self.allowed_subagents,
+            subagent_execution_capacity=self.subagent_execution_capacity,
+            interaction_policy=self.interaction_policy,
+            memory_enabled=self.memory_enabled,
             bash_available=has_bash_tool(authorized_tools),
         )
-        bound_middlewares = normalize_middleware_state_schemas(middlewares, mode)
+        bound_middlewares = normalize_middleware_state_schemas(middlewares, self.mode)
         verify_declared_tool_view(bound_middlewares, authorized_names=declared_authorized)
         graph = create_agent(
             model=chat_model,
             tools=final_tools,
             middleware=bound_middlewares,
             system_prompt=system_prompt,
-            state_schema=get_thread_state_schema(mode),
+            state_schema=get_thread_state_schema(self.mode),
             context_schema=dict,
         )
         return _complete_assembly(
-            config=config,
+            config=self.config,
             graph=graph,
             namespace="sinopharm",
             agent_name="bootstrap",
-            requested_model=requested_model_name or agent_model_name,
-            effective_model=model_name,
-            model_config=model_config,
-            thinking_enabled=thinking_enabled,
+            requested_model=self.requested_model_name or self.agent_model_name,
+            effective_model=self.model_name,
+            model_config=self.model_config,
+            thinking_enabled=self.thinking_enabled,
             reasoning_effort=None,
             rendered_base_prompt=system_prompt,
             tools=final_tools,
@@ -1361,172 +1287,184 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
             enabled_skills=bootstrap_skills,
             effective_policies={
                 "bootstrap": True,
-                "non_interactive": non_interactive,
-                "plan_mode": is_plan_mode,
+                "non_interactive": self.non_interactive,
+                "plan_mode": self.is_plan_mode,
                 "subagents": _subagent_release_policy(
-                    resolved_app_config,
-                    enabled=subagent_enabled,
-                    max_concurrent=max_concurrent_subagents,
-                    max_total=max_total_subagents,
-                    allowed_subagents=allowed_subagents,
+                    self.resolved_app_config,
+                    enabled=self.subagent_enabled,
+                    max_concurrent=self.max_concurrent_subagents,
+                    max_total=self.max_total_subagents,
+                    allowed_subagents=self.allowed_subagents,
                 ),
                 "deferred_tools": {
-                    "enabled": resolved_app_config.tool_search.enabled,
+                    "enabled": self.resolved_app_config.tool_search.enabled,
                     "catalog_hash": setup.catalog_hash,
                 },
                 "deferred_skills": skill_search_enabled,
             },
         )
 
-    # 自定义智能体可通过 update_agent 修改自己的 SOUL.md 和配置。
-    # 默认智能体(否 agent_name ) 不见此工具。
-    # 从代理可用的技能构建技能搜索设置。 相同的许可列表
-    # 由运行时政策解析器执行， 因此 describe_skill
-    # 不能曝光此自定义智能体不允许激活的技能。
-    skill_setup = build_skill_search_setup(
-        enabled_skills,
-        enabled=skill_search_enabled,
-        container_base_path=container_base_path,
-        skill_authorization=skill_authorization,
-    )
-    #
-    # 由 Webhook 通道所触发的运行 ``update_agent`` 的不守旧(目前只有 ``github`` ) Webhook
-    # 提示来自任意的外部评论家——任何人只要能在配置的仓库和类型 ``@<bot>`` 上张贴，就可以清除触发门。 在那里曝光工具让评论家有一个变异智能体的路径 ``tool_groups``.
-    # / ``SOUL.md`` / ``model``, and the change persists for every
-    # 自动调试属于操作员信任的表面(聊天 UI, HTTP,
-    # API ),而不是 Webhook 扇出。
-    #
-    # 通道名称被 ``run_context`` 所通通 ``ChannelManager._resolve_run_params``;初始化和直接引用使其不设，所以
-    # ``update_agent`` 在那里仍然可用。
-    channel_name = cfg.get("channel_name")
-    is_webhook_channel = channel_name in _WEBHOOK_CHANNELS
-    extra_tools = [update_agent] if agent_name and not is_webhook_channel else []
-    # 一旦模型被这样工具引导，解析就会使用同样的有效设置。
-    chat_model = create_chat_model(name=model_name, thinking_enabled=thinking_enabled, reasoning_effort=reasoning_effort, app_config=resolved_app_config, attach_tracing=False, model_overrides=agent_model_overrides)
-    raw_tools = get_available_tools(
-        model_name=model_name,
-        groups=agent_config.tool_groups if agent_config else None,
-        mcp_plugins=getattr(agent_config, "mcp_plugins", None),
-        subagent_enabled=subagent_enabled,
-        include_conversation_reader=callable(cfg.get(CONVERSATION_READER_CONTEXT_KEY)) and not bool(cfg.get("is_subagent")),
-        **({"scheduler_capability": scheduler_capability} if scheduler_capability is not None else {}),
-        app_config=resolved_app_config,
-        chat_model=chat_model,
-    )
-    selected_child_model = cfg.get("subagent_model_name")
-    if selected_child_model is not None:
-        from sinopharm.models.selection import authorize_selected_model, bind_selected_task_model
+    def _build_standard(self, enabled_skills, skill_search_enabled, container_base_path) -> LeadAgentAssembly:
+        """常规模式下按账号范围装配工具，显式选择的子模型另行授权。"""
+        from sinopharm.skills.describe import build_skill_search_setup
+        from sinopharm.tools import get_available_tools
+        from sinopharm.tools.builtins import update_agent
+        from sinopharm.tools.builtins.tool_search import assemble_deferred_tools, build_mcp_routing_middleware, get_mcp_routing_hints_prompt_section
+        from sinopharm.tools.conversation import CONVERSATION_READER_CONTEXT_KEY
 
-        if not subagent_enabled or not isinstance(selected_child_model, str):
-            raise ValueError("A child model selection requires enabled subagents and a configured model name.")
-        authorize_selected_model(selected_child_model, context=cfg, app_config=resolved_app_config)
-        raw_tools = bind_selected_task_model(raw_tools, selected_child_model)
-    configured_tools = raw_tools + extra_tools
-    configured_tools = [tool for tool in configured_tools if tool.name not in interaction_policy.disabled_tool_names]
-    authorization_candidates = [*configured_tools]
-    if skill_setup.describe_skill_tool:
-        authorization_candidates.append(skill_setup.describe_skill_tool)
-    if memory_enabled and should_use_memory_tools(resolved_app_config.memory):
-        _append_memory_tools_without_name_conflicts(authorization_candidates)
-    _append_project_document_tools_if_pinned(authorization_candidates, cfg)
-    append_task_continuity_tools(authorization_candidates, resolved_app_config)
-    configured_tool_ids = {id(tool) for tool in configured_tools}
-    authorized_tools, _authz_provider = apply_tool_authorization(
-        authorization_candidates,
-        context=cfg,
-        app_config=resolved_app_config,
-    )
-    layer_one = layer_one_outcome(authorization_candidates, authorized_tools)
-    configured_tools = [tool for tool in authorized_tools if id(tool) in configured_tool_ids]
-    late_tools = [tool for tool in authorized_tools if id(tool) not in configured_tool_ids]
-    final_tools, setup = assemble_deferred_tools(configured_tools, enabled=resolved_app_config.tool_search.enabled)
-    final_tools.extend(late_tools)
-    mcp_routing_middleware = build_mcp_routing_middleware(
-        final_tools,
-        setup,
-        top_k=resolved_app_config.tool_search.auto_promote_top_k,
-    )
-    mcp_routing_hints_section = get_mcp_routing_hints_prompt_section(authorized_tools, deferred_names=setup.deferred_names)
-    middlewares = build_middlewares(
-        config,
-        model_name=model_name,
-        agent_name=agent_name,
-        available_skills=available_skills,
-        assigned_skills=assigned_skills,
-        memory_enabled=memory_enabled,
-        app_config=resolved_app_config,
-        deferred_setup=setup,
-        mcp_routing_middleware=mcp_routing_middleware,
-        user_id=resolved_user_id,
-        authorization_provider=_authz_provider,
-        skill_authorization=skill_authorization,
-        subagent_execution_capacity=subagent_execution_capacity,
-    )
-    middlewares, declared_authorized = narrow_declared_tools(
-        middlewares,
-        outcome=layer_one,
-        context=cfg,
-        app_config=resolved_app_config,
-        authorization_provider=_authz_provider,
-    )
-    system_prompt = apply_prompt_template(
-        subagent_enabled=subagent_enabled,
-        max_concurrent_subagents=max_concurrent_subagents,
-        max_total_subagents=max_total_subagents,
-        agent_name=agent_name,
-        available_skills=available_skills,
-        app_config=resolved_app_config,
-        deferred_names=setup.deferred_names,
-        mcp_routing_hints_section=mcp_routing_hints_section,
-        user_id=resolved_user_id,
-        skill_names=skill_setup.skill_names or None,
-        allowed_subagents=allowed_subagents,
-        subagent_execution_capacity=subagent_execution_capacity,
-        interaction_policy=interaction_policy,
-        memory_enabled=memory_enabled,
-        bash_available=has_bash_tool(authorized_tools),
-    )
-    bound_middlewares = normalize_middleware_state_schemas(middlewares, mode)
-    verify_declared_tool_view(bound_middlewares, authorized_names=declared_authorized)
-    graph = create_agent(
-        model=chat_model,
-        tools=final_tools,
-        middleware=bound_middlewares,
-        system_prompt=system_prompt,
-        state_schema=get_thread_state_schema(mode),
-        context_schema=dict,
-    )
-    return _complete_assembly(
-        config=config,
-        graph=graph,
-        namespace="sinopharm",
-        agent_name=agent_name or "lead-agent",
-        requested_model=requested_model_name or agent_model_name,
-        effective_model=model_name,
-        model_config=model_config,
-        model_overrides=agent_model_overrides,
-        thinking_enabled=thinking_enabled,
-        reasoning_effort=reasoning_effort,
-        rendered_base_prompt=system_prompt,
-        tools=final_tools,
-        middlewares=middlewares,
-        deferred_names=setup.deferred_names,
-        enabled_skills=enabled_skills,
-        effective_policies={
-            "bootstrap": False,
-            "non_interactive": non_interactive,
-            "plan_mode": is_plan_mode,
-            "subagents": _subagent_release_policy(
-                resolved_app_config,
-                enabled=subagent_enabled,
-                max_concurrent=max_concurrent_subagents,
-                max_total=max_total_subagents,
-                allowed_subagents=allowed_subagents,
-            ),
-            "deferred_tools": {
-                "enabled": resolved_app_config.tool_search.enabled,
-                "catalog_hash": setup.catalog_hash,
+        skill_setup = build_skill_search_setup(
+            enabled_skills,
+            enabled=skill_search_enabled,
+            container_base_path=container_base_path,
+            skill_authorization=self.skill_authorization,
+        )
+        channel_name = self.cfg.get("channel_name")
+        is_webhook_channel = channel_name in _WEBHOOK_CHANNELS
+        extra_tools = [update_agent] if self.agent_name and not is_webhook_channel else []
+        chat_model = create_chat_model(
+            name=self.model_name, thinking_enabled=self.thinking_enabled, reasoning_effort=self.reasoning_effort, app_config=self.resolved_app_config, attach_tracing=False, model_overrides=self.agent_model_overrides
+        )
+        raw_tools = get_available_tools(
+            model_name=self.model_name,
+            groups=self.agent_config.tool_groups if self.agent_config else None,
+            mcp_plugins=getattr(self.agent_config, "mcp_plugins", None),
+            subagent_enabled=self.subagent_enabled,
+            include_conversation_reader=callable(self.cfg.get(CONVERSATION_READER_CONTEXT_KEY)) and not bool(self.cfg.get("is_subagent")),
+            **({"scheduler_capability": self.scheduler_capability} if self.scheduler_capability is not None else {}),
+            app_config=self.resolved_app_config,
+            chat_model=chat_model,
+        )
+        selected_child_model = self.cfg.get("subagent_model_name")
+        if selected_child_model is not None:
+            from sinopharm.models.selection import authorize_selected_model, bind_selected_task_model
+
+            if not self.subagent_enabled or not isinstance(selected_child_model, str):
+                raise ValueError("A child model selection requires enabled subagents and a configured model name.")
+            authorize_selected_model(selected_child_model, context=self.cfg, app_config=self.resolved_app_config)
+            raw_tools = bind_selected_task_model(raw_tools, selected_child_model)
+        configured_tools = raw_tools + extra_tools
+        configured_tools = [tool for tool in configured_tools if tool.name not in self.interaction_policy.disabled_tool_names]
+        authorization_candidates = [*configured_tools]
+        if skill_setup.describe_skill_tool:
+            authorization_candidates.append(skill_setup.describe_skill_tool)
+        if self.memory_enabled and should_use_memory_tools(self.resolved_app_config.memory):
+            _append_memory_tools_without_name_conflicts(authorization_candidates)
+        _append_project_document_tools_if_pinned(authorization_candidates, self.cfg)
+        append_task_continuity_tools(authorization_candidates, self.resolved_app_config)
+        configured_tool_ids = {id(tool) for tool in configured_tools}
+        authorized_tools, _authz_provider = apply_tool_authorization(
+            authorization_candidates,
+            context=self.cfg,
+            app_config=self.resolved_app_config,
+        )
+        layer_one = layer_one_outcome(authorization_candidates, authorized_tools)
+        configured_tools = [tool for tool in authorized_tools if id(tool) in configured_tool_ids]
+        late_tools = [tool for tool in authorized_tools if id(tool) not in configured_tool_ids]
+        final_tools, setup = assemble_deferred_tools(configured_tools, enabled=self.resolved_app_config.tool_search.enabled)
+        final_tools.extend(late_tools)
+        mcp_routing_middleware = build_mcp_routing_middleware(
+            final_tools,
+            setup,
+            top_k=self.resolved_app_config.tool_search.auto_promote_top_k,
+        )
+        mcp_routing_hints_section = get_mcp_routing_hints_prompt_section(authorized_tools, deferred_names=setup.deferred_names)
+        middlewares = build_middlewares(
+            self.config,
+            model_name=self.model_name,
+            agent_name=self.agent_name,
+            available_skills=self.available_skills,
+            assigned_skills=self.assigned_skills,
+            memory_enabled=self.memory_enabled,
+            app_config=self.resolved_app_config,
+            deferred_setup=setup,
+            mcp_routing_middleware=mcp_routing_middleware,
+            user_id=self.resolved_user_id,
+            authorization_provider=_authz_provider,
+            skill_authorization=self.skill_authorization,
+            subagent_execution_capacity=self.subagent_execution_capacity,
+        )
+        middlewares, declared_authorized = narrow_declared_tools(
+            middlewares,
+            outcome=layer_one,
+            context=self.cfg,
+            app_config=self.resolved_app_config,
+            authorization_provider=_authz_provider,
+        )
+        system_prompt = apply_prompt_template(
+            subagent_enabled=self.subagent_enabled,
+            max_concurrent_subagents=self.max_concurrent_subagents,
+            max_total_subagents=self.max_total_subagents,
+            agent_name=self.agent_name,
+            available_skills=self.available_skills,
+            app_config=self.resolved_app_config,
+            deferred_names=setup.deferred_names,
+            mcp_routing_hints_section=mcp_routing_hints_section,
+            user_id=self.resolved_user_id,
+            skill_names=skill_setup.skill_names or None,
+            allowed_subagents=self.allowed_subagents,
+            subagent_execution_capacity=self.subagent_execution_capacity,
+            interaction_policy=self.interaction_policy,
+            memory_enabled=self.memory_enabled,
+            bash_available=has_bash_tool(authorized_tools),
+        )
+        bound_middlewares = normalize_middleware_state_schemas(middlewares, self.mode)
+        verify_declared_tool_view(bound_middlewares, authorized_names=declared_authorized)
+        graph = create_agent(
+            model=chat_model,
+            tools=final_tools,
+            middleware=bound_middlewares,
+            system_prompt=system_prompt,
+            state_schema=get_thread_state_schema(self.mode),
+            context_schema=dict,
+        )
+        return _complete_assembly(
+            config=self.config,
+            graph=graph,
+            namespace="sinopharm",
+            agent_name=self.agent_name or "lead-agent",
+            requested_model=self.requested_model_name or self.agent_model_name,
+            effective_model=self.model_name,
+            model_config=self.model_config,
+            model_overrides=self.agent_model_overrides,
+            thinking_enabled=self.thinking_enabled,
+            reasoning_effort=self.reasoning_effort,
+            rendered_base_prompt=system_prompt,
+            tools=final_tools,
+            middlewares=middlewares,
+            deferred_names=setup.deferred_names,
+            enabled_skills=enabled_skills,
+            effective_policies={
+                "bootstrap": False,
+                "non_interactive": self.non_interactive,
+                "plan_mode": self.is_plan_mode,
+                "subagents": _subagent_release_policy(
+                    self.resolved_app_config,
+                    enabled=self.subagent_enabled,
+                    max_concurrent=self.max_concurrent_subagents,
+                    max_total=self.max_total_subagents,
+                    allowed_subagents=self.allowed_subagents,
+                ),
+                "deferred_tools": {
+                    "enabled": self.resolved_app_config.tool_search.enabled,
+                    "catalog_hash": setup.catalog_hash,
+                },
+                "deferred_skills": skill_search_enabled,
             },
-            "deferred_skills": skill_search_enabled,
-        },
-    )
+        )
+
+    def build(self) -> LeadAgentAssembly:
+        self._authorize_skills()
+        self._resolve_model()
+        self._prepare_metadata()
+        if self.is_restricted_run:
+            return self._build_restricted()
+        enabled_skills = _load_enabled_available_skills(self.available_skills, app_config=self.resolved_app_config, user_id=self.resolved_user_id)
+        settings = self.resolved_app_config.skills
+        if self.is_bootstrap:
+            return self._build_bootstrap(enabled_skills, settings.deferred_discovery, settings.container_path)
+        return self._build_standard(enabled_skills, settings.deferred_discovery, settings.container_path)
+
+
+def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> LeadAgentAssembly:
+    """按本轮授权和装配方式创建独立的智能体图。"""
+    return _LeadAgentBuilder(config, app_config).build()

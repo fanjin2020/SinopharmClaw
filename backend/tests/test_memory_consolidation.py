@@ -340,7 +340,7 @@ class TestNormalizeFactsToConsolidate:
 
 
 class TestApplyUpdatesConsolidation:
-    def test_consolidation_removes_sources_adds_merged(self):
+    def test_consolidation_removes_sources_adds_merged(self, caplog):
         updater = _make_updater(
             max_facts=100,
             consolidation_enabled=True,
@@ -375,7 +375,10 @@ class TestApplyUpdatesConsolidation:
             ],
         }
 
-        result = updater._apply_updates(current_memory, update_data)
+        # 合并记忆只记录操作摘要，不能把正文或模型给出的理由写入日志。
+        with caplog.at_level("INFO"):
+            result = updater._apply_updates(current_memory, update_data)
+        assert "Full-stack: React" not in caplog.text
 
         # 3个来源被移除,1个合并后增加 fact_keep
         assert len(result["facts"]) == 2
