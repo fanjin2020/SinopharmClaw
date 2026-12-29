@@ -3,9 +3,11 @@
 import asyncio
 import logging
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 from time import monotonic
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 import sqlalchemy as sa
 from fastapi import HTTPException
@@ -20,6 +22,11 @@ from .access import deny, log, policy, session
 from .contracts import Step, Trial
 
 logger = logging.getLogger(__name__)
+
+
+def metadata_month():
+    """只为核验目录和未指定月份的草稿编译单月计划，不作为关账或统计期间证据。"""
+    return datetime.now(ZoneInfo("Asia/Shanghai")).strftime("%Y-%m")
 
 
 def stale():
@@ -325,6 +332,10 @@ async def compile_step(db, uid, app, access, step, trial):
     row = (await db.execute(sa.select(assets).where(assets.c.app_id == app, assets.c.asset_id == step.asset_id, assets.c.version == step.version, assets.c.enabled.is_(True)))).mappings().first()
     if not row:
         deny()
+    return await _compile_row(db, uid, app, access, step, trial, row)
+
+
+async def _compile_row(db, uid, app, access, step, trial, row):
     info = public(row)
     ref = row["mapping"]
     if step.group and step.group not in info["groups"]:
@@ -416,13 +427,15 @@ async def prepare(db, uid, app, steps, trial):
 async def listing(db, uid, app):
     access = await policy(db, uid, app)
     rows = (await db.execute(sa.select(assets).where(assets.c.app_id == app, assets.c.enabled.is_(True)).order_by(assets.c.version.desc()))).mappings().all()
+    trial = Trial(month=metadata_month())
     output = []
     for row in rows:
         item = public(row)
         groups = []
         for group in ["", *item["groups"]]:
             try:
-                await compile_step(db, uid, app, access, Step(asset_id=item["id"], version=item["version"], group=group), Trial(month="2026-01"))
+                # 本次目录查询已限定应用和启用状态，复用该行；实际执行仍从指定版本重新编译。
+                await _compile_row(db, uid, app, access, Step(asset_id=item["id"], version=item["version"], group=group), trial, row)
             except (HTTPException, PermissionError, ValueError, KeyError):
                 if not group:
                     break

@@ -13,6 +13,10 @@ rs.mock("@/components/workspace/skill-studio/api", () => ({
   api: rs.fn(),
   download: rs.fn(),
 }));
+// 这里只断言试算条件，期间核验的异步请求由独立用例覆盖。
+rs.mock("@/components/workspace/skill-studio/trial-availability", () => ({
+  TrialAvailability: () => null,
+}));
 
 afterEach(() => {
   cleanup();
@@ -121,19 +125,32 @@ test("有筛选和排名的预览须先按回归范围重新试算，保存服�
     target: { value: "同比" },
   });
   fireEvent.click(screen.getByLabelText(/甲公司/));
+  expect(
+    screen.getByText(/逐个单月.*全部授权公司.*不比较.*不截断排名/, {
+      selector: "dd",
+    }),
+  ).toBeTruthy();
   fireEvent.click(screen.getByText("本人试跑"));
   const retry = await screen.findByText("按回归口径重新试算");
   expect(screen.queryByText(/存为回归用例/)).toBeNull();
-  expect(screen.getByText(/全部授权公司.*不比较.*不截断排名/)).toBeTruthy();
+  expect(
+    screen.getByText(
+      /回归范围为 2026-01 单月、全部授权公司，不比较、不截断排名。/,
+    ),
+  ).toBeTruthy();
   fireEvent.click(retry);
   fireEvent.click(await screen.findByText(/存为回归用例/));
-  expect(api).toHaveBeenLastCalledWith("/app/drafts/draft/2/test", {
-    month,
-    mode: "live",
-    companies: [],
-    perspective: "self",
-    regression: true,
-  });
+  expect(api).toHaveBeenLastCalledWith(
+    "/app/drafts/draft/2/test",
+    {
+      month,
+      mode: "live",
+      companies: [],
+      perspective: "self",
+      regression: true,
+    },
+    expect.any(AbortSignal),
+  );
   expect(save).toHaveBeenCalledWith(candidate);
   expect(passed).toHaveBeenLastCalledWith(false);
 });

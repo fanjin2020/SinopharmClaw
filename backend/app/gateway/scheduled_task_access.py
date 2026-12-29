@@ -25,7 +25,7 @@ from app.gateway.authz import resolve_route_permissions
 from app.gateway.deps import get_config, get_local_provider, get_scheduled_task_repo, get_scheduled_task_run_repo, get_scheduled_task_service, get_thread_store
 from app.gateway.internal_auth import INTERNAL_SYSTEM_ROLE
 from app.gateway.scheduled_task_errors import active_occurrence_error, repository_error, scheduler_error, tool_error_payload
-from app.gateway.scheduled_task_validation import prepare_resume_updates, validate_scheduled_task_create, validate_scheduled_task_update
+from app.gateway.scheduled_task_validation import prepare_resume_updates, public_task, recheck_report, validate_scheduled_task_create, validate_scheduled_task_update
 from app.scheduler.service import TASK_CHANGED_ERROR
 from sinopharm.agents.interaction_policy import RunInteractionMode, RunInteractionPolicy
 from sinopharm.persistence.scheduled_tasks import ActiveScheduledTaskMutationConflict
@@ -229,7 +229,7 @@ def _task_view(
         "title": task.get("title"),
         "status": task.get("status"),
         "schedule_type": task.get("schedule_type"),
-        "schedule_spec": dict(task.get("schedule_spec") or {}),
+        "schedule_spec": dict(public_task(task).get("schedule_spec") or {}),
         "timezone": timezone,
     }
     if timezone_source is not None:
@@ -528,6 +528,7 @@ class _SchedulerCapability:
                 return self._result("resume", task=await self._view(task))
             used = (await self._task_repo.automatic_runs_used_for([task["id"]])).get(task["id"], 0)
             updates = await asyncio.to_thread(prepare_resume_updates, task, renewal, used=used, now=datetime.now(UTC))
+            await recheck_report(task, self._owner_id)
         except HTTPException as exc:
             raise _with_now_local(exc, task.get("timezone")) from None
         updated = await self._task_repo.update(task["id"], user_id=self._owner_id, updates=updates, require_mutable=True)

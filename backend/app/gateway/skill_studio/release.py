@@ -24,6 +24,7 @@ from sinopharm.skills.mutations.scanner import CandidateScanner
 from . import assets, workflow
 from .access import deny, log, require, session
 from .contracts import Blueprint, Trial
+from .interview_sync import publication_conflicts
 
 
 def name(key):
@@ -86,6 +87,13 @@ async def audience(db, app, agent):
     return (await audience_map(db, app, {agent: target}))[agent]
 
 
+def _check_publication(body):
+    # 已发布的旧版本仍可查询和停用。提交、批准或重新上线时再核对文案与实际步骤。
+    conflicts = publication_conflicts(Blueprint.model_validate(body))
+    if conflicts:
+        raise HTTPException(422, " ".join(conflicts))
+
+
 async def submit(uid, app, key, request, *, admin=False):
     async with session()() as db:
         await require(db, uid, app, "author", admin)
@@ -98,6 +106,7 @@ async def submit(uid, app, key, request, *, admin=False):
         target = (await targets(db, uid, app)).get(request.agent_id)
         if not target or request.automatic and not target["auto"]:
             deny()
+        _check_publication(row["body"])
         trial = await workflow.passed(db, row, uid, app)
         signature = await audience(db, app, request.agent_id)
     policy = await scan(row["body"], key)
@@ -124,14 +133,17 @@ def tickets(app):
 
 
 async def queue(db, uid, app, grants, *, page=1, state="", search="", meta=None):
-    stmt = tickets(app)
+    from sinopharm.persistence.studio import drafts
+
+    from . import review_summary
+
+    permitted = tickets(app).join(drafts, drafts.c.id == reviews.c.draft_id).where(versions.c.app_id == app, versions.c.draft_id == reviews.c.draft_id, drafts.c.app_id == app, drafts.c.author == reviews.c.author)
     if not grants.intersection({"review", "publish"}):
-        stmt = stmt.where(reviews.c.author == uid)
-    targets_by_id = await targets(db, None, app, all_agents=True)
-    from .review_directory import load
+        permitted = permitted.where(reviews.c.author == uid if "author" in grants else sa.false())
 
     result = []
     # 先按当前审批权限过滤再统计，避免普通作者从总数推断其他人的申请。
+    stmt = permitted
     if state:
         stmt = stmt.where(reviews.c.status == state)
     if search.strip():
@@ -142,11 +154,13 @@ async def queue(db, uid, app, grants, *, page=1, state="", search="", meta=None)
     rows = (await db.execute(stmt.order_by(reviews.c.created_at.desc(), reviews.c.id.desc()).offset((page - 1) * 50).limit(50))).mappings().all()
     if not rows:
         return result
-    directory = await load(db, app, [item["body"] for item in rows])
+    targets_by_id = await targets(db, None, app, all_agents=True)
     selected = {item["agent_id"] for item in rows}
     scopes = await audience_map(db, app, {k: t for k, t in targets_by_id.items() if k in selected})
-    counts = {k: v.get("compared", 0) for k, v in await db.execute(sa.select(events.c.target, events.c.details).where(events.c.app_id == app, events.c.operation == "submit", events.c.target.in_([r["id"] for r in rows])))}
-    active = {(b["agent_id"], b["draft_id"]): b for b in (await db.execute(sa.select(bindings).where(bindings.c.app_id == app, bindings.c.agent_id.in_(selected), bindings.c.draft_id.in_([x["draft_id"] for x in rows])))).mappings()}
+    pairs = sa.tuple_(bindings.c.agent_id, bindings.c.draft_id)
+    query = sa.select(bindings).where(bindings.c.app_id == app, pairs.in_({(r["agent_id"], r["draft_id"]) for r in rows}))
+    active = {(b["agent_id"], b["draft_id"]): b for b in (await db.execute(query)).mappings()}
+    directory, summaries = await review_summary.summaries(db, app, rows, active, permitted)
     for item in rows:
         binding = active.get((item["agent_id"], item["draft_id"]))
         target = targets_by_id.get(item["agent_id"])
@@ -160,13 +174,11 @@ async def queue(db, uid, app, grants, *, page=1, state="", search="", meta=None)
                 issue = "资产、制度或已发布来源发生变化，请复核映射与版本。"
         result.append(
             dict(
-                **item,
-                asset_names=[directory.label(s["asset_id"], s["version"]) for s in item["body"]["steps"]],
+                **review_summary.project(item, summaries.get(item["id"])),
                 live=live,
                 current_binding=current_binding,
                 revoked=bool(binding and binding["revoked"]),
                 issue=issue,
-                compared=counts.get(item["id"]),
                 epoch=binding["epoch"] if binding else 0,
                 target=target and target["name"],
                 everyone=bool(target and target["everyone"]),
@@ -216,6 +228,8 @@ async def decide(uid, app, rid, decision, *, admin=False):
             if op == "publish" and row["status"] == "published":
                 return {"status": "published"}
             workflow.conflict()
+    if op in ("approve", "publish", "rollback"):
+        _check_publication(row["body"])
     if op in ("publish", "rollback") and await scan(row["body"], row["draft_id"]) != row["policy"]:
         raise HTTPException(409, "扫描策略已变化，需要重新提交。")
     key = row["draft_id"]

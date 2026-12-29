@@ -18,7 +18,7 @@ from sinopharm.persistence.intelligence_router import traces
 from . import release
 from .access import session
 from .contracts import Strict, Trial
-from .slots import Clarification, ambiguous_organization, org_terms, parameters
+from .slots import CODE, Clarification, ambiguous_organization, org_terms, parameters
 
 
 class Initial(Strict):
@@ -35,58 +35,113 @@ class FollowUp(Strict):
     adjusted: Trial | None = None
 
 
-def change(text, month, companies, *, organizations=(), end_month=None, comparison=""):
-    """完整匹配限定语，防止把同比、多月或其他新条件静默丢弃。"""
+_PART = r"(?:1[0-2]|0?[1-9]|十一|十二|[一二三四五六七八九十])月"
+_DATED = rf"(?:19|20)\d{{2}}(?:年{_PART}|-\d{{1,2}})"
+_PERIOD = re.compile(
+    rf"{_DATED}\s*[至到~—-]\s*(?:{_DATED}|{_PART})|(?:19|20)\d{{2}}年(?:第?[一二三四1-4]季度|上半年|下半年|{_PART})"
+    r"|(?:19|20)\d{2}(?:年|-)?(?:1[0-2]|0?[1-9])月?|上一个统计月|上个月|上月|下一个统计月|下个月|下月|本月|这个月|同月"
+)
+_PREFIX = re.compile(r"(?:那|换成|改成|改为|改到|换到|只看|仅看|再看|再查|看看|增加|加上)\s*")
+_COMPARISON = re.compile(r"同比|环比|取消比较|不比较|(?:与|和|跟)?(?:去年|上年)同期(?:对比|比较|比)|对比(?:去年|上年)同期")
+_YEAR_REFERENCE = re.compile(r"(?:去年|上年)同期")
+# 只有明确的工坊追问才在识别不完整时拦下，普通聊天仍交给原调度流程。
+_FOLLOWUP = re.compile(rf"改成|改为|改到|换成|换到|只看|仅看|公司[=＝]|[^\s，,]{{1,80}}公司(?:[，,、；;\s]|同比|环比|$)|{_COMPARISON.pattern}|{_YEAR_REFERENCE.pattern}|{_PERIOD.pattern}|{_PART}")
+
+
+def _normalize(text):
     value = text.strip().rstrip("？?。！!").strip()
     value = re.sub(r"(?<=\d)\s+(?=[年月])|(?<=年)\s+(?=\d)", "", value)
-    old = dict(month=month, end_month=end_month, companies=companies, comparison=comparison)
-    # 仅覆盖本轮点明的条件。显式单月也要写入空结束月，不能按起始月相等推断继承。
-    if compare := re.fullmatch(r"(?:那|再看|改为|换成|改成|再查|看看)?\s*(同比|环比|取消比较)(?:呢|怎么样)?", value):
-        old["comparison"] = "" if compare[1] == "取消比较" else compare[1]
-        return Trial(**old)
-    if organizations and (org := re.fullmatch(r"(?:换成|改成|改为|只看)\s*(.{2,80})", value)):
-        codes = org_terms(organizations).get(org[1], set())
-        if len(codes) > 1:
-            raise ambiguous_organization(org[1], codes)
-        if codes:
-            old["companies"] = sorted(codes)
-            return Trial(**old)
-    prefix = r"(?:那|换成|改成|改为|只看|再看|再查|看看)?\s*"
-    suffix = r"\s*(?:[，,]?\s*公司[=＝]([\w.-]{1,64}?))?\s*(?:呢|怎么样|再来一次)?"
-    part = r"(?:1[0-2]|0?[1-9]|十一|十二|[一二三四五六七八九十])月"
-    if missing := re.fullmatch(prefix + rf"({part})(?:[至到~—-]{part})?" + suffix, value):
-        raise Clarification("period", "请补充年份，确认要查询的统计期间。", term=missing[1])
-    dated = rf"(?:19|20)\d{{2}}(?:年{part}|-\d{{1,2}})"
-    interval = re.fullmatch(prefix + rf"({dated}\s*[至到~—-]\s*(?:{dated}|{part})|(?:19|20)\d{{2}}年(?:第?[一二三四1-4]季度|上半年|下半年|{part}))" + suffix, value)
-    if interval:
-        period = parameters(interval[1], [])
-        old.update(month=period.month, end_month=period.end_month)
-        if interval[2]:
-            old["companies"] = [interval[2]]
-        return Trial(**old)
-    matched = re.fullmatch(
-        prefix + r"(上一个统计月|上个月|上月|下一个统计月|下个月|下月|本月|这个月|同月|(?:19|20)\d{2}(?:年|-)?(?:1[0-2]|0?[1-9])月?)?" + suffix,
-        value,
-    )
-    if not matched or not (matched[1] or matched[2]):
-        return None
-    if matched[2]:
-        old["companies"] = [matched[2]]
-    period = matched[1]
-    if not period:
-        return Trial(**old)
-    if period.startswith(("上", "下")):
-        index = int(month[:4]) * 12 + int(month[5:]) - 1 + (-1 if period.startswith("上") else 1)
+    return re.sub(r"(呢|怎么样|再来一次)$", "", value).strip()
+
+
+def _year_reference(term, month, end_month, comparison):
+    """保留上次区间的两个端点，用户选定含义后只替换原句中的歧义词。"""
+    if month[:4] == "1900":
+        return Clarification("period", "去年同期超出支持范围，请重新指定统计期间。", term=term)
+    start = f"{int(month[:4]) - 1}{month[4:]}"
+    end = f"{int(end_month[:4]) - 1}{end_month[4:]}" if end_month else ""
+    period = start + ("至" + end if end else "")
+    pending = Clarification("year_reference", "“去年同期”是要改统计期间，还是保留本次期间与去年同期比较？", term=term)
+    pending.card["alternatives"] = [
+        dict(label="改统计期间为 " + period.replace("至", " 至 "), replacement="改为" + period),
+        dict(label="保留统计期间，改为同比" if comparison else "保留统计期间，增加同比", replacement="同比"),
+    ]
+    return pending
+
+
+def _period_change(token, month):
+    if token in ("上一个统计月", "上个月", "上月", "下一个统计月", "下个月", "下月"):
+        index = int(month[:4]) * 12 + int(month[5:]) - 1 + (-1 if token.startswith("上") else 1)
         year, part = divmod(index, 12)
         if not 1900 <= year <= 2099:
+            raise Clarification("period", "统计月份超出支持范围，请重新选择。", term=token)
+        return f"{year:04d}-{part + 1:02d}", None
+    if token in ("本月", "这个月"):
+        return (datetime.now(UTC) + timedelta(hours=8)).strftime("%Y-%m"), None
+    if token == "同月":
+        return month, None
+    if re.fullmatch(r"\d{4}(?:年|-)?\d{1,2}月?", token):
+        return token[:4] + "-" + token[4:].strip("年月-").zfill(2), None
+    period = parameters(re.sub(r"\s+", "", token), [])
+    return period.month, period.end_month
+
+
+def change(text, month, companies, *, organizations=(), end_month=None, comparison="", clarify_unknown=False):
+    """逐项消费整句。未点明的条件继承，冲突或剩余限定语都不能生成可执行参数。"""
+    value = _normalize(text)
+    names = org_terms(organizations)
+    labels = sorted(names, key=len, reverse=True)
+    selected = set()
+    updates = {}
+    while value:
+        original = value
+        prefix = _PREFIX.match(value)
+        if prefix:
+            value = value[prefix.end() :]
+            if prefix[0].strip() in ("增加", "加上") and not _COMPARISON.match(value):
+                raise Clarification("conditions", "请写出完整的公司名单或统计期间，避免把追加条件误当成替换。")
+        # 公司名称按已授权目录最长匹配，显式编码仍由 prepare 校验实时范围。
+        label = next((name for name in labels if value.startswith(name)), None)
+        if label or (code := CODE.match(value)):
+            if selected and prefix and prefix[0].strip() in ("只看", "仅看", "换成", "改成", "改为", "改到", "换到"):
+                raise Clarification("organization", "出现多次公司范围变更，请合并成一份要查询的公司名单。")
+            if label:
+                if len(names[label]) != 1:
+                    raise ambiguous_organization(label, names[label])
+                selected.update(names[label])
+                value = value[len(label) :]
+            else:
+                selected.add(code[1])
+                value = value[code.end() :]
+        elif compare := _COMPARISON.match(value):
+            if "comparison" in updates:
+                raise Clarification("conditions", "请选择一种比较方式。")
+            updates["comparison"] = "" if compare[0] in ("取消比较", "不比较") else "环比" if compare[0] == "环比" else "同比"
+            value = value[compare.end() :]
+        elif year := _YEAR_REFERENCE.match(value):
+            raise _year_reference((prefix[0] if prefix else "") + year[0], month, end_month, comparison)
+        elif period := _PERIOD.match(value):
+            if "month" in updates:
+                raise Clarification("conditions", "请明确一个统计月或连续月份区间。")
+            updates["month"], updates["end_month"] = _period_change(period[0], month)
+            value = value[period.end() :]
+        elif missing := re.match(_PART, value):
+            raise Clarification("period", "请补充年份，确认要查询的统计期间。", term=missing[0])
+        else:
+            if clarify_unknown:
+                pending = Clarification("conditions", "仍有未确认的公司或筛选条件，请核对原句。")
+                pending.card["unresolved"] = original
+                raise pending
             return None
-        month = f"{year:04d}-{part + 1:02d}"
-    elif period in ("本月", "这个月"):
-        month = (datetime.now(UTC) + timedelta(hours=8)).strftime("%Y-%m")
-    elif period != "同月":
-        month = period[:4] + "-" + period[4:].strip("年月-").zfill(2)
-    old.update(month=month, end_month=None)
-    return Trial(**old)
+        value = value.lstrip(" ，,、；;\t\n")
+        if selected and value.startswith(("和", "及")) and not _COMPARISON.match(value):
+            value = value[1:].lstrip()
+            if not value:
+                raise Clarification("organization", "请补充完整的公司名单。")
+    if not selected and not updates:
+        return None
+    values = dict(month=month, end_month=end_month, comparison=comparison, companies=sorted(selected) if selected else companies)
+    return Trial(**{**values, **updates})
 
 
 async def remember(run):
@@ -149,19 +204,23 @@ async def suggest(uid, body, limit):
         return None
     old = last["previous"]
     previous = dict(month=old["month"], companies=old["companies"], end_month=old.get("end_month"), comparison=old.get("comparison", ""))
+    card = dict(title=last["title"], previous=old["month"], previous_end_month=old.get("end_month"))
     try:
         trial = change(body.text, **previous)
-        if not trial and re.match(r"^(换成|改成|改为|只看)", body.text.strip()):
+        if not trial and _FOLLOWUP.match(re.sub(r"^(?:那|再看|再查|看看)\s*", "", _normalize(body.text))):
             from .access import policy
 
             async with session()() as db:
                 units = (await policy(db, uid, last["ctx"]["app"]))[1]
-            trial = change(body.text, **previous, organizations=units)
-    except Clarification as exc:
+            trial = change(body.text, **previous, organizations=units, clarify_unknown=True)
+    except HTTPException as exc:
+        if exc.status_code != 422:
+            raise
         # 待澄清时不发确认号。点选后重新识别组织并核对本人的实时范围。
-        return dict(title=last["title"], previous=old["month"], month=old["month"], companies=[], proof="", state="clarify", reason=exc.detail, **exc.card)
-    except ValidationError as exc:
-        raise HTTPException(422, "请核对本次统计期间和比较方式。") from exc
+        extra = exc.card if isinstance(exc, Clarification) else {}
+        return dict(**card, month=old["month"], companies=[], proof="", state="clarify", reason=exc.detail, **extra)
+    except ValidationError:
+        return dict(**card, month=old["month"], companies=[], proof="", state="clarify", reason="请核对本次统计期间和比较方式。")
     if not trial:
         return None
     # 摘要只检测前后两次请求间的版本漂移。它不授予访问权，不能换会话使用。
@@ -170,6 +229,7 @@ async def suggest(uid, body, limit):
             expired()
         trial = body.adjusted
     from .assets import prepare
+    from .availability import inspect_plans
     from .contracts import Blueprint
 
     ctx = last["ctx"]
@@ -179,14 +239,16 @@ async def suggest(uid, body, limit):
         item = await release.resolve(db, uid, ctx["app"], ctx["agent"], key)
         if item["stamp"] != old["stamp"]:
             expired()
-        _, scope = await prepare(db, uid, ctx["app"], Blueprint.model_validate(item["body"]).steps, trial)
+        plans, scope = await prepare(db, uid, ctx["app"], Blueprint.model_validate(item["body"]).steps, trial)
+        # 复用本次核验的计划和公司范围，逐月展示主期间及比较基期的关账证据。
+        card["availability"] = (await inspect_plans(db, plans, trial)).model_dump()
         now = datetime.now(UTC)
         await db.execute(confirmations.delete().where(sa.or_(confirmations.c.expires_at <= now, confirmations.c.source_stamp == last["proof"])))
         try:
             await db.execute(confirmations.insert().values(id=nonce, app_id=ctx["app"], source_stamp=last["proof"], trial_stamp=trial_stamp(trial, scope), expires_at=now + timedelta(minutes=2)))
         except sa.exc.IntegrityError:
             expired()
-    return dict(title=last["title"], previous=old["month"], month=trial.month, end_month=trial.end_month, comparison=trial.comparison, companies=trial.companies, proof=nonce, state="confirm", expires_seconds=120)
+    return dict(**card, month=trial.month, end_month=trial.end_month, comparison=trial.comparison, companies=trial.companies, proof=nonce, state="confirm", expires_seconds=120)
 
 
 def trial_stamp(trial, scope):

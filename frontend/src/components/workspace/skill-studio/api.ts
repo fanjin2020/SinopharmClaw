@@ -47,6 +47,7 @@ export async function download(
     90_000,
   );
   const blob = await file.blob();
+  signal?.throwIfAborted();
   if (!blob.size) throw new Error("报告文件为空，请重新生成。");
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -141,6 +142,31 @@ export type Trial = {
   companies: string[];
   perspective: string;
 };
+export type InterviewField = Exclude<keyof Blueprint, "cases" | "references">;
+export type InterviewCandidate = Pick<
+  Asset,
+  "id" | "version" | "name" | "meaning" | "unit"
+> & {
+  groups?: string[];
+  closed_through?: string | null;
+};
+export type InterviewResponse = {
+  message: string;
+  source?: "local" | "model";
+  reason?: string | null;
+  retryable?: boolean;
+  can_request_metric?: boolean;
+  revision?: number;
+  scope?: "draft" | "trial";
+  checks?: string[];
+  unmet?: string[];
+  conflicts?: string[];
+  conflict_fields?: InterviewField[];
+  changed_fields?: (InterviewField | "comparison")[];
+  proposal?: Blueprint;
+  comparison?: NonNullable<Trial["comparison"]> | null;
+  candidates?: InterviewCandidate[];
+};
 export type Cell = {
   id: string;
   label: string;
@@ -213,8 +239,36 @@ export type Published = {
   auto_ready?: boolean;
   charts: Step[];
 };
-export type Review = Draft & {
+// 审核快照经过脱敏，不可直接用于编辑或保存草稿。
+export type ReviewSnapshot = {
+  revision: number;
+  body: Omit<Blueprint, "references" | "cases"> & {
+    references: Pick<Ref, "edition">[];
+    cases: Pick<Case, "month" | "expected">[];
+  };
   asset_names?: string[];
+  asset_details?: ({
+    definition: string;
+    unit: string;
+    require_balance: boolean;
+  } | null)[];
+  automatic: boolean;
+  live: boolean;
+};
+export type Review = ReviewSnapshot & {
+  id: string;
+  draft_id?: string;
+  baseline?: ReviewSnapshot | null;
+  content_restricted?: boolean;
+  checks?: {
+    month: string;
+    passed: boolean;
+    compared?: number;
+    matched?: number;
+    missing?: number;
+    states_matched?: boolean;
+    matched_assets?: string[];
+  }[];
   author: string;
   target?: string;
   agent_id: string;
@@ -222,8 +276,6 @@ export type Review = Draft & {
   separate_publisher_needed?: boolean;
   status: string;
   epoch: number;
-  automatic: boolean;
-  live: boolean;
   current_binding?: boolean;
   revoked?: boolean;
   everyone: boolean;

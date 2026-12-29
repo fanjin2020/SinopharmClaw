@@ -18,6 +18,10 @@ rs.mock("@/components/workspace/skill-studio/api", () => ({
   api: rs.fn(),
   download: rs.fn(),
 }));
+// 期间核验由独立组件用例覆盖，避免防抖请求占用这里的顺序回包。
+rs.mock("@/components/workspace/skill-studio/trial-availability", () => ({
+  TrialAvailability: () => null,
+}));
 afterEach(() => {
   cleanup();
   rs.resetAllMocks();
@@ -116,11 +120,12 @@ test("已发布技能使用指定智能体，切换月份后清空上次结果",
       export_allowed: false,
     });
   render(<Studio />);
+  fireEvent.click(await screen.findByRole("button", { name: /单均分析/ }));
   const field = await screen.findByLabelText("统计月份");
   fireEvent.change(field, { target: { value: "2026-01" } });
   fireEvent.click(screen.getByRole("button", { name: "立即执行" }));
   expect(await screen.findByText("80 元")).toBeTruthy();
-  expect(rs.mocked(api).mock.calls[2]).toEqual([
+  expect(rs.mocked(api).mock.calls[2]?.slice(0, 2)).toEqual([
     "/ops/published/a/v/execute",
     { mode: "live", companies: [], perspective: "self", month: "2026-01" },
   ]);
@@ -165,8 +170,13 @@ test("聊天结果链接只从获准列表定位技能", async () => {
   }
 });
 
-test("从应用直达工坊，保存并试跑复用首次修订和回归月份", async () => {
+test("从应用直达工坊，首跑复用首次修订，确认后才保存待结账预期", async () => {
   window.history.replaceState({}, "", "?app=ops");
+  const candidate = {
+    month: "2026-01",
+    expected: "pending",
+    states: [{ asset_id: "x", group_key: "a".repeat(64), state: "pending" }],
+  };
   const workspace = {
     ...info,
     actions: ["author"],
@@ -199,19 +209,31 @@ test("从应用直达工坊，保存并试跑复用首次修订和回归月份",
     .mockResolvedValueOnce(workspace)
     .mockResolvedValueOnce({
       mode: "live",
-      cells: [],
-      companies: ["A"],
-      citations: [],
-      checks: [
+      cells: [
         {
-          month: "2026-01",
-          actual: "available",
-          passed: true,
-          matched: 1,
-          compared: 1,
+          id: "s1.1",
+          label: "营业额",
+          asset_id: "x",
+          version: 1,
+          unit: "元",
+          period: candidate.month,
+          group: "",
+          dimension: "",
+          value: null,
+          state: "pending",
         },
       ],
-    });
+      companies: ["A"],
+      citations: [],
+      checks: [],
+      case_candidate: candidate,
+    })
+    .mockImplementationOnce(async (...[_url, data]) => ({
+      id: "abc",
+      revision: 2,
+      body: (data as { body: unknown }).body,
+    }))
+    .mockResolvedValueOnce(workspace);
   try {
     render(<Studio />);
     fireEvent.click(await screen.findByText("新建技能"));
@@ -223,10 +245,10 @@ test("从应用直达工坊，保存并试跑复用首次修订和回归月份",
       target: { value: "统计营业额" },
     });
     fireEvent.change(screen.getByLabelText("统计月份"), {
-      target: { value: "2026-01" },
+      target: { value: candidate.month },
     });
     fireEvent.click(screen.getByText("保存并试跑"));
-    expect(await screen.findByText(/数字相符 1.*1/)).toBeTruthy();
+    const confirm = await screen.findByText("将 2026-01 存为回归用例");
     expect(rs.mocked(api).mock.calls.map((x) => x[0])).toEqual([
       "",
       "/ops",
@@ -237,9 +259,23 @@ test("从应用直达工坊，保存并试跑复用首次修订和回归月份",
     expect(api).toHaveBeenCalledWith(
       "/ops/drafts",
       expect.objectContaining({
-        body: expect.objectContaining({
-          cases: [{ month: "2026-01", expected: "available" }],
-        }),
+        revision: 0,
+        body: expect.objectContaining({ cases: [] }),
+      }),
+    );
+    expect(screen.queryByLabelText("回归月份")).toBeNull();
+    fireEvent.click(confirm);
+    expect(screen.getByLabelText<HTMLSelectElement>("预期状态").value).toBe(
+      "pending",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "保存修订" }));
+    expect(await screen.findByText("已保存修订 2")).toBeTruthy();
+    expect(api).toHaveBeenCalledWith(
+      "/ops/drafts",
+      expect.objectContaining({
+        draft_id: "abc",
+        revision: 1,
+        body: expect.objectContaining({ cases: [candidate] }),
       }),
     );
   } finally {

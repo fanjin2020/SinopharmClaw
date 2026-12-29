@@ -57,6 +57,8 @@ export function BalanceInputs({
   };
   return (
     <details
+      data-review-field="balance"
+      tabIndex={-1}
       className="space-y-2 rounded-md border p-3 text-sm"
       open={required.length > 0 || undefined}
     >
@@ -67,6 +69,7 @@ export function BalanceInputs({
       <p>
         按回归月份和本人全部授权范围核对。逐组填独立报表中的数值，无分组时组名留空。容差按绝对差计算。基准不写入技能或导出文件。
       </p>
+      {!months.length && <p>请先确认回归月份和预期状态，再填写独立基准。</p>}
       <details className="space-y-2 border-t pt-2">
         <summary className="cursor-pointer font-medium">
           从 Excel 粘贴基准
@@ -91,7 +94,7 @@ export function BalanceInputs({
         <Button
           size="sm"
           variant="outline"
-          disabled={!clipboard.trim()}
+          disabled={!months[0] || !clipboard.trim()}
           onClick={importRows}
         >
           核对并加入基准

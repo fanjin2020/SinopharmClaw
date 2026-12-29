@@ -108,10 +108,12 @@ class Reference(Strict):
     companies: list[Key] = Field(default_factory=list, max_length=1500)
 
 
-class Blueprint(Strict):
-    title: Label
-    purpose: str = Field(min_length=2, max_length=600)
-    steps: list[Step] = Field(min_length=1, max_length=6)
+class Editing(Strict):
+    """仅访谈接受未完成的标题、目的或空步骤。已有选择仍要逐项校验。"""
+
+    title: Label | Literal[""] = ""
+    purpose: str = Field(default="", max_length=600)
+    steps: list[Step] = Field(default_factory=list, max_length=6)
     questions: list[Label] = Field(default_factory=list, max_length=8)
     rules: list[Label] = Field(default_factory=list, max_length=10)
     cases: list[Case] = Field(default_factory=list, max_length=5)
@@ -124,6 +126,12 @@ class Blueprint(Strict):
         if len(set(c.month for c in self.cases)) != len(self.cases) or any(r.valid_from > r.valid_until for r in self.references):
             raise ValueError("回归期间重复或制度有效期倒置")
         return self
+
+
+class Blueprint(Editing):
+    title: Label
+    purpose: str = Field(min_length=2, max_length=600)
+    steps: list[Step] = Field(min_length=1, max_length=6)
 
 
 class Trial(Strict):
@@ -189,9 +197,31 @@ class Decision(Strict):
     epoch: int = Field(ge=0, default=0)
 
 
+class Selection(Strict):
+    asset_id: Key
+    version: int = Field(ge=1, strict=True)
+
+
 class Interview(Strict):
     message: str = Field(min_length=1, max_length=1000)
     current: Blueprint | None = None
+    editing: Editing | None = None
+    selections: list[Selection] = Field(default_factory=list, max_length=6)
+    scope: Literal["draft", "trial"] = "draft"
+    manual_fields: list[Literal["title", "purpose", "steps", "rules", "questions"]] = Field(default_factory=list, max_length=5)
+    draft_id: Key | None = None
+    revision: int = Field(default=0, ge=0)
+    comparison: Literal["", "同比", "环比"] | None = None
+
+    @model_validator(mode="after")
+    def check_context(self):
+        if self.editing is not None and self.current is not None:
+            raise ValueError("请选择完整草稿或未完成的编辑内容。")
+        if bool(self.draft_id) != bool(self.revision):
+            raise ValueError("请提供本人草稿编号和当前修订号。")
+        if len({s.asset_id for s in self.selections}) != len(self.selections):
+            raise ValueError("同一指标一次只能选择一个版本。")
+        return self
 
 
 class Grant(Strict):

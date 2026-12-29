@@ -11,10 +11,16 @@ import {
   type Version,
   type Step,
   type Case,
-  type Trial,
 } from "./api";
-import { BlueprintDiff, describeCase, describeStep } from "./blueprint-diff";
+import { BlueprintDiff, describeCase } from "./blueprint-diff";
 import { field, month, panel, split } from "./fields";
+import { InterviewPanel } from "./interview";
+import {
+  type AuthoringState,
+  interviewFields,
+  labels,
+} from "./interview-edits";
+import { MetricRequest } from "./metric-request";
 import { TrialPanel } from "./trial";
 
 const blank: Blueprint = {
@@ -26,37 +32,34 @@ const blank: Blueprint = {
   references: [],
   cases: [],
 };
-type InterviewResponse = {
-  message: string;
-  changes?: string[];
-  checks?: string[];
-  proposal?: Blueprint;
-  comparison?: NonNullable<Trial["comparison"]> | null;
-  candidates?: {
-    id: string;
-    version: number;
-    name: string;
-    meaning: string;
-    unit: string;
-  }[];
-};
+
+function invalidRanking({ ranking, limit = 10 }: Step) {
+  return !!ranking && (!Number.isInteger(limit) || limit < 1 || limit > 80);
+}
 
 export function Builder({
   context,
   initial,
+  initialRequest,
   onClose,
 }: {
   context: Context;
   initial?: Draft;
+  initialRequest?: string;
   onClose: () => void;
 }) {
   const { data, root, run, busy, reload } = context;
   const [record, setRecord] = useState(initial);
-  const [body, setBody] = useState(initial?.body ?? blank);
-  const [ask, setAsk] = useState("");
-  const [answer, setAnswer] = useState<InterviewResponse>();
-  const [comparison, setComparison] =
-    useState<NonNullable<Trial["comparison"]>>("");
+  const [editing, setEditing] = useState<AuthoringState>({
+    body: initial?.body ?? blank,
+    comparison: "",
+    manual: [],
+    conflicts: [],
+  });
+  const { body, comparison, conflicts } = editing;
+  const [expectation, setExpectation] = useState<
+    "" | Exclude<Case["expected"], "mixed">
+  >("");
   const [query, setQuery] = useState("");
   const [history, setHistory] = useState<Version>();
   const [agentId, setAgent] = useState(
@@ -68,12 +71,22 @@ export function Builder({
   const [ticket, setTicket] = useState("");
   const agent = data.agents.find((a) => a.id === agentId);
   const clean = !!record && record.body === body;
-  function change(patch: Partial<Blueprint>) {
-    setBody({ ...body, ...patch });
-    setAnswer(undefined);
+  function update(next: AuthoringState, message = "") {
+    setEditing(next);
     setPassed(false);
-    setNotice("");
+    setNotice(message);
     setTicket("");
+  }
+  function change(patch: Partial<Blueprint>) {
+    // 手写内容单独标记，访谈不能把整份候选直接盖在未保存的编辑上。
+    update({
+      ...editing,
+      body: { ...body, ...patch },
+      manual: interviewFields.filter(
+        (k) => editing.manual.includes(k) || k in patch,
+      ),
+      conflicts: conflicts.filter((k) => !(k in patch)),
+    });
   }
   function step(index: number, patch: Partial<Step>) {
     change({
@@ -88,27 +101,28 @@ export function Builder({
       change({ steps: next });
     }
   }
-  const ready =
+  const invalidLimit = body.steps.some(invalidRanking);
+  const ready = Boolean(
+    !invalidLimit &&
     body.steps.length > 0 &&
     body.title.trim() &&
-    body.purpose.trim().length >= 2;
+    body.purpose.trim().length >= 2,
+  );
   const normalized = {
     ...body,
     rules: split(body.rules.join("\n")),
     questions: split(body.questions.join("\n")),
   };
-  async function persist(month?: string) {
-    if (clean && (!month || body.cases.length)) return record;
+  async function persist() {
+    if (clean) return record;
     const saved = await api<Draft>(`${root}/drafts`, {
-      body:
-        month && !body.cases.length
-          ? { ...normalized, cases: [{ month, expected: "available" }] }
-          : normalized,
+      // 首次试跑只保存作者已确认的用例，结果出来后再决定是否记录预期。
+      body: normalized,
       draft_id: record?.id,
       revision: record?.revision ?? 0,
     });
     setRecord(saved);
-    setBody(saved.body);
+    setEditing({ ...editing, body: saved.body });
     setPassed(false);
     setHistory(undefined);
     setNotice("已保存修订 " + saved.revision);
@@ -121,7 +135,7 @@ export function Builder({
     });
   const apply = () =>
     run(async () => {
-      if (!record || !agent) return;
+      if (!record || !agent || conflicts.length || !body.cases.length) return;
       const id =
         ticket ||
         Array.from(crypto.getRandomValues(new Uint8Array(16)), (v) =>
@@ -138,29 +152,12 @@ export function Builder({
       setPassed(false);
       await reload();
     });
-  const interview = () =>
-    run(async () => {
-      const suggestion = await api<InterviewResponse>(`${root}/interview`, {
-        message: ask,
-        current: ready ? normalized : undefined,
-      });
-      setAnswer(suggestion);
-    });
-  function acceptSuggestion() {
-    if (!answer?.proposal) return;
-    if (!answer.changes || answer.changes.some((item) => item !== "试跑对比")) {
-      change(answer.proposal);
-    }
-    if (answer.comparison !== null && answer.comparison !== undefined) {
-      setComparison(answer.comparison);
-      setPassed(false);
-    }
-    setAnswer(undefined);
-    setAsk("");
-    setNotice("已采纳候选，可继续描述下一处修改。");
-  }
   return (
-    <fieldset disabled={busy} className="min-w-0 space-y-4">
+    <fieldset
+      data-review-draft={initial?.id}
+      disabled={busy}
+      className="min-w-0 space-y-4"
+    >
       <p className="text-muted-foreground text-sm">
         1 描述需求或手选指标 → 2 试跑与核数 → 3 申请共享
       </p>
@@ -199,7 +196,7 @@ export function Builder({
           },
           {
             label: "③ 本人试跑核验",
-            done: passed && clean,
+            done: passed && clean && !!body.cases.length,
           },
           {
             label: "④ 目标智能体",
@@ -226,21 +223,25 @@ export function Builder({
           <input
             className={field}
             type="search"
+            aria-label="搜索可用指标"
             placeholder="搜索名称或含义"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
           {data.assets.length === 0 && (
-            <p className="text-muted-foreground text-sm">
-              没有可用指标，请检查角色和资产发布状态。
-            </p>
+            <>
+              <p className="text-muted-foreground text-sm">
+                没有可用指标，请检查角色和资产发布状态。
+              </p>
+              <MetricRequest />
+            </>
           )}
           <div className="max-h-[60vh] space-y-3 overflow-y-auto">
             {data.assets
               .filter((a) => (a.name + a.meaning).includes(query))
               .map((a) => (
                 <article
-                  key={a.id + a.version}
+                  key={a.id + "/" + a.version}
                   className="space-y-2 rounded-lg border p-3 text-sm"
                 >
                   <div className="flex items-center justify-between">
@@ -250,6 +251,8 @@ export function Builder({
                       variant="ghost"
                       aria-label={"添加" + a.name}
                       disabled={
+                        a.enabled === false ||
+                        a.stale === true ||
                         body.steps.length >= 6 ||
                         body.steps.some((s) => s.asset_id === a.id)
                       }
@@ -272,109 +275,36 @@ export function Builder({
                   </div>
                   <p>{a.meaning}</p>
                   <p className="text-muted-foreground text-xs">
-                    V{a.version} · {a.unit} · {a.groups.join(" / ") || "仅汇总"}
+                    V{a.version} · {a.unit} · {a.groups.join(" / ") || "仅汇总"}{" "}
+                    ·{" "}
+                    {a.closed_through
+                      ? "已关账至 " + a.closed_through
+                      : "关账状态未知"}
                   </p>
                 </article>
               ))}
           </div>
         </section>
         <div className="min-w-0 space-y-4">
-          <section className={panel}>
-            <h3 className="font-semibold">描述你要做的报告</h3>
-            <textarea
-              className={field}
-              aria-label="访谈需求"
-              value={ask}
-              maxLength={1000}
-              onChange={(e) => setAsk(e.target.value)}
-              placeholder={
-                ready
-                  ? "例如，把当前草稿改成趋势图，再做同比。"
-                  : "例如，按公司看月末人数，用柱状图展示。"
-              }
-            />
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="outline"
-                disabled={busy || ask.trim().length === 0}
-                onClick={() => void interview()}
-              >
-                生成候选卡片
-              </Button>
-              {["按公司柱状图对比", "折线趋势图并做同比", "按公司排名前 5"].map(
-                (phrase) => (
-                  <Button
-                    key={phrase}
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    className="text-xs"
-                    disabled={busy}
-                    onClick={() =>
-                      setAsk((prev) =>
-                        prev.trim() ? prev.trim() + "，" + phrase : phrase,
-                      )
-                    }
-                  >
-                    + {phrase}
-                  </Button>
-                ),
-              )}
-            </div>
-            {answer && (
-              <div className="space-y-2 rounded-lg bg-teal-600/5 p-3 text-sm">
-                <p>{answer.message}</p>
-                {!!answer.candidates?.length && (
-                  <div className="space-y-1">
-                    <p className="text-muted-foreground text-xs">
-                      点击下方相近指标即可快速填入需求：
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {answer.candidates.map((cand) => (
-                        <Button
-                          key={cand.id + cand.version}
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() =>
-                            setAsk((prev) =>
-                              prev.includes(cand.name)
-                                ? prev
-                                : cand.name + (prev ? "，" + prev : ""),
-                            )
-                          }
-                        >
-                          + {cand.name}
-                          {cand.unit ? `（${cand.unit}）` : ""}
-                        </Button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {answer.checks?.map((c) => (
-                  <p className="text-muted-foreground" key={c}>
-                    {c}
-                  </p>
-                ))}
-                {answer.proposal && (
-                  <>
-                    <b>{answer.proposal.title}</b>
-                    {answer.proposal.steps.map((s) => (
-                      <p key={s.asset_id}>{describeStep(s, data.assets)}</p>
-                    ))}
-                    {answer.comparison != null && (
-                      <p>试跑对比 · {answer.comparison || "不比较"}</p>
-                    )}
-                    <Button size="sm" onClick={acceptSuggestion}>
-                      采用候选
-                    </Button>
-                  </>
-                )}
-              </div>
-            )}
-          </section>
-          <section className={panel + " text-sm"}>
+          <InterviewPanel
+            key={root}
+            context={context}
+            initialRequest={initialRequest}
+            record={record}
+            value={editing}
+            normalized={normalized}
+            ready={ready}
+            invalidLimit={invalidLimit}
+            onApply={update}
+          />
+          <section data-review-field="steps" className={panel + " text-sm"}>
             <h3 className="font-semibold">技能与规则</h3>
+            {!!conflicts.length && (
+              <p role="alert">
+                已保留原文。请核对并修正
+                {conflicts.map((k) => labels[k]).join("、")}后再提交审核。
+              </p>
+            )}
             <label className="block space-y-1">
               技能名称
               <input
@@ -384,7 +314,7 @@ export function Builder({
                 onChange={(e) => change({ title: e.target.value })}
               />
             </label>
-            <label className="block space-y-1">
+            <label data-review-field="purpose" className="block space-y-1">
               业务任务
               <textarea
                 maxLength={600}
@@ -451,6 +381,7 @@ export function Builder({
                           distribution: false,
                           diagnostics: false,
                           ranking: "",
+                          limit: undefined,
                         })
                       }
                     >
@@ -496,6 +427,7 @@ export function Builder({
                           onChange={(e) =>
                             step(i, {
                               ranking: e.target.value as Step["ranking"],
+                              limit: e.target.value ? s.limit : undefined,
                               diagnostics: false,
                             })
                           }
@@ -512,11 +444,20 @@ export function Builder({
                               type="number"
                               min={1}
                               max={80}
+                              aria-invalid={invalidRanking(s)}
                               value={s.limit ?? 10}
                               onChange={(e) =>
                                 step(i, { limit: Number(e.target.value) })
                               }
                             />
+                            {invalidRanking(s) && (
+                              <span
+                                role="alert"
+                                className="text-destructive block"
+                              >
+                                请输入 1 到 80 之间的整数，再继续访谈或保存。
+                              </span>
+                            )}
                           </label>
                         )}
                         {s.group === "公司" && !s.ranking && (
@@ -600,7 +541,7 @@ export function Builder({
               );
             })}
             {(["rules", "questions"] as const).map((k) => (
-              <label key={k} className="block space-y-1">
+              <label key={k} data-review-field={k} className="block space-y-1">
                 {k === "rules" ? "报告规则" : "调度问法"}（每行一条）
                 <textarea
                   className={field}
@@ -615,7 +556,7 @@ export function Builder({
               </label>
             ))}
             {data.documents.length > 0 && (
-              <fieldset className="space-y-1">
+              <fieldset data-review-field="references" className="space-y-1">
                 <legend>适用制度</legend>
                 {data.documents.map((d) => (
                   <label key={d.document + d.edition} className="flex gap-2">
@@ -643,7 +584,7 @@ export function Builder({
               </fieldset>
             )}
           </section>
-          <section className={panel}>
+          <section data-review-field="cases" className={panel}>
             <h3 className="font-semibold">回归案例</h3>
             <p className="text-muted-foreground text-xs">
               共享前至少验证一个月份。按单月、全部授权公司核验，不比较、不截断排名。手动添加仅核对整体状态，试跑后可保存逐组预期。
@@ -705,21 +646,38 @@ export function Builder({
                 </div>
               );
             })}
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={body.cases.length >= 5}
-              onClick={() =>
-                change({
-                  cases: [
-                    ...body.cases,
-                    { month: month(), expected: "available" },
-                  ],
-                })
-              }
-            >
-              添加案例
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                className={field + " flex-1"}
+                aria-label="新案例预期状态"
+                value={expectation}
+                onChange={(e) =>
+                  setExpectation(e.target.value as typeof expectation)
+                }
+              >
+                <option value="">先选择预期状态</option>
+                <option value="available">有值</option>
+                <option value="empty">无可用值</option>
+                <option value="pending">待结账</option>
+              </select>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={body.cases.length >= 5 || !expectation}
+                onClick={() => {
+                  if (!expectation) return;
+                  change({
+                    cases: [
+                      ...body.cases,
+                      { month: month(), expected: expectation },
+                    ],
+                  });
+                  setExpectation("");
+                }}
+              >
+                添加案例
+              </Button>
+            </div>
           </section>
         </div>
         <div className="min-w-0 space-y-4">
@@ -748,10 +706,13 @@ export function Builder({
                   `已更新 ${candidate.month} 逐组预期，请保存并重新试跑。`,
                 );
               }}
-              comparisonControl={{ value: comparison, onChange: setComparison }}
+              comparisonControl={{
+                value: comparison,
+                onChange: (next) => update({ ...editing, comparison: next }),
+              }}
             />
           </section>
-          <section className={panel + " text-sm"}>
+          <section data-review-field="submit" className={panel + " text-sm"}>
             <h3 className="font-semibold">共享到智能体</h3>
             <select
               className={field}
@@ -786,7 +747,14 @@ export function Builder({
               默认手选。已通过本次修订的本人试跑及回归后，提交独立审核。
             </p>
             <Button
-              disabled={busy || !clean || !agent || !passed}
+              disabled={
+                busy ||
+                !clean ||
+                !agent ||
+                !passed ||
+                !!conflicts.length ||
+                !body.cases.length
+              }
               onClick={() => void apply()}
             >
               提交审核

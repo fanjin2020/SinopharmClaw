@@ -1963,6 +1963,8 @@ class _RunAdmission:
             if sessions is None or self.internal_owner_user is None or str(self.internal_owner_user.id) != self.owner_user_id or self.owner_user_id == AUTH_DISABLED_USER_ID or self.skill_plan is None:
                 raise HTTPException(403, "定时报表订阅人或技能不可用。")
             self.preferences = await effective_preferences(sessions, self.internal_owner_user)
+            # 受控计划已经接管订阅，通用运行上下文只需任务身份，不再携带公司与绑定摘要。
+            self.scheduled_task_runtime = {key: value for key, value in self.scheduled_task_runtime.items() if key != "report_subscription"}
 
         if self.preferences is not None:
             if self.preferences.run_max_steps is not None:

@@ -10,21 +10,26 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 
-import { api } from "./api";
+import { api, type Trial } from "./api";
 import { field } from "./fields";
+import { AvailabilityNotice, type Availability } from "./trial-availability";
 
 type Proposal = {
   state?: "cancelled" | "clarify" | "period" | "confirm";
-  kind?: "period" | "organization";
+  kind?: "period" | "organization" | "year_reference" | "conditions";
   reason?: string;
+  unresolved?: string;
   term?: string;
+  alternatives?: { label: string; replacement: string }[];
   choices?: string[];
   more?: boolean;
   title: string;
   month: string;
   previous: string;
+  previous_end_month?: string;
   end_month?: string;
-  comparison?: string;
+  comparison?: Trial["comparison"];
+  availability?: Availability;
   last_closed?: string;
   companies: string[];
   proof: string;
@@ -64,7 +69,8 @@ export function useStudioFollowUp(thread: string, reference: string) {
   const original = useRef("");
   const [month, setMonth] = useState("");
   const [codes, setCodes] = useState("");
-  const [comparison, setComparison] = useState("");
+  const [comparison, setComparison] =
+    useState<NonNullable<Trial["comparison"]>>("");
   const [end, setEnd] = useState("");
   const active = useRef<Pending | null>(null);
   const generation = useRef<AbortController | null>(null);
@@ -87,29 +93,20 @@ export function useStudioFollowUp(thread: string, reference: string) {
         .trim()
         .replace(/(\d)\s*年\s*/gu, "$1年")
         .replace(/(\d)\s+月/gu, "$1月");
-      const switchOrg =
-        /^(?:改成|改为|换成|只看)\s*[\p{L}\p{N}_.-]{2,80}[？?。！!]*$/u.test(
+      // 前端只识别追问入口，原句（包括未识别的后半句）交给网关完整核对。
+      const change =
+        /^(?:改成|改为|改到|换成|换到|只看|仅看)\s*\S/u.test(compact) ||
+        /^(?:那|再看|再查|看看|加上|增加)?\s*(?:同比|环比|取消比较|不比较|(?:与|和|跟|对比)?(?:去年|上年)同期(?:对比|比较|比)?|上一个统计月|上个?月|下一个统计月|下个?月|本月|这个月|同月|(?:19|20)\d{2}(?:年|-)?(?:[\d一二三四五六七八九十]{1,2}月?|第?[一二三四1-4]季度|[上下]半年)|[\d一二三四五六七八九十]{1,2}月)(?=$|[，,；;、\s？?。！!至到~—-]|呢|怎么样|再来一次|同比|环比|只看|仅看|按|限|不含|排除|公司[=＝])/u.test(
+          compact,
+        ) ||
+        /^(?:那|再看|再查|看看)?\s*(?:公司[=＝]|(?!\/)[^\s，,、；;]{1,80}公司(?=[，,、；;\s]|同比|环比))/u.test(
           compact,
         );
-      const periodChange =
-        /^(?:那|再看|改为|换成|改成|只看|再查|看看)?\s*(?:(?:19|20)\d{2}[年-])?(?:[\d一二三四五六七八九十]{1,2}月?|第?[一二三四1-4]季度|[上下]半年)(?:\s*[至到~—-]\s*(?:(?:19|20)\d{2}[年-])?[\d一二三四五六七八九十]{1,2}月?)?\s*(?:[，,]?\s*公司[=＝][\p{L}\p{N}_.-]+)?\s*(?:呢|怎么样|再来一次)?[？?。！!]*$/u.test(
-          compact,
-        ) && /[年月-]/u.test(compact);
       const cancel =
         /^(?:请|帮我)?取消(?:刚才|上次|上一份|刚刚|这份|那份|查询|执行)/u.test(
           compact,
         );
-      if (
-        !initial &&
-        (!thread ||
-          text.length > 180 ||
-          (!switchOrg &&
-            !periodChange &&
-            !cancel &&
-            !/^(?:那|再看|改为|换成|改成|再查|看看)?\s*(?:同比|环比|取消比较|上一个统计月|上个?月|下一个统计月|下个?月|本月|这个月|同月|(?:19|20)\d{2}(?:年|-)?(?:1[0-2]|0?[1-9])月?|公司[=＝][\p{L}\p{N}_.-]+)\s*(?:[，,]?\s*公司[=＝][\p{L}\p{N}_.-]+)?\s*(?:呢|怎么样|再来一次)?[？?。！!]*$/u.test(
-              compact,
-            )))
-      )
+      if (!initial && (!thread || text.length > 180 || (!change && !cancel)))
         return text;
       const id = generation.current;
       const start = Date.now();
@@ -161,13 +158,13 @@ export function useStudioFollowUp(thread: string, reference: string) {
   const invalid =
     values.length > 1500 ||
     values.some((v) => !/^[\p{L}\p{N}_.-]{1,64}$/u.test(v));
-  const changed =
+  const edited =
     pending &&
-    !pending.proposal.command &&
     (pending.proposal.month !== month ||
       (pending.proposal.end_month ?? "") !== end ||
       (pending.proposal.comparison ?? "") !== comparison ||
       pending.proposal.companies.join("、") !== values.join("、"));
+  const changed = edited && !pending.proposal.command;
   async function review() {
     if (!pending || rechecking) return;
     const command = pending.proposal.command;
@@ -240,8 +237,10 @@ export function useStudioFollowUp(thread: string, reference: string) {
               "请选择统计期间和已授权的组织，确认后才取数。"
             ) : (
               <>
-                上次统计月为 {pending.proposal.previous}
-                。“上个月”按上次统计月向前推一个月。请确认本次范围。
+                上次统计期间为 {pending.proposal.previous}
+                {pending.proposal.previous_end_month &&
+                  " 至 " + pending.proposal.previous_end_month}
+                。“上个月”按上次起始月向前推一个月。请确认本次范围。
               </>
             )}
           </DialogDescription>
@@ -249,6 +248,11 @@ export function useStudioFollowUp(thread: string, reference: string) {
         {pending.proposal.state === "clarify" ? (
           <>
             <p role="status">{pending.proposal.reason}</p>
+            {pending.proposal.unresolved && (
+              <blockquote className="border-l-2 pl-3 text-sm break-words">
+                {pending.proposal.unresolved}
+              </blockquote>
+            )}
             {pending.proposal.kind === "period" && (
               <div className="flex flex-wrap items-end gap-2">
                 <label>
@@ -257,6 +261,7 @@ export function useStudioFollowUp(thread: string, reference: string) {
                     type="month"
                     className={field}
                     value={clarifyMonth}
+                    disabled={rechecking}
                     onChange={(e) => setClarifyMonth(e.target.value)}
                   />
                 </label>
@@ -290,10 +295,30 @@ export function useStudioFollowUp(thread: string, reference: string) {
             {pending.proposal.term &&
               reviewText.includes(pending.proposal.term) && (
                 <div className="flex flex-wrap gap-2">
+                  {/* 两种含义仅替换歧义短语，必须连同公司和其余限制重新核对。 */}
+                  {pending.proposal.alternatives?.map((option) => (
+                    <Button
+                      key={option.replacement}
+                      variant="outline"
+                      disabled={rechecking}
+                      className="h-auto whitespace-normal"
+                      onClick={() =>
+                        setReviewText(
+                          reviewText.replace(
+                            pending.proposal.term ?? "",
+                            () => option.replacement,
+                          ),
+                        )
+                      }
+                    >
+                      {option.label}
+                    </Button>
+                  ))}
                   {pending.proposal.choices?.map((code) => (
                     <Button
                       key={code}
                       variant="outline"
+                      disabled={rechecking}
                       onClick={() =>
                         setReviewText(
                           reviewText.replace(
@@ -316,8 +341,14 @@ export function useStudioFollowUp(thread: string, reference: string) {
               <textarea
                 className={field}
                 value={reviewText}
+                disabled={rechecking}
                 onChange={(e) => setReviewText(e.target.value)}
-                maxLength={179 - (pending.proposal.command?.length ?? 0)}
+                maxLength={
+                  180 -
+                  (pending.proposal.command
+                    ? pending.proposal.command.length + 1
+                    : 0)
+                }
               />
             </label>
             <p className="text-muted-foreground text-sm">
@@ -349,6 +380,7 @@ export function useStudioFollowUp(thread: string, reference: string) {
               <input
                 type="month"
                 value={month}
+                disabled={rechecking}
                 className={field}
                 onChange={(e) => setMonth(e.target.value)}
               />
@@ -358,6 +390,7 @@ export function useStudioFollowUp(thread: string, reference: string) {
               <input
                 type="month"
                 value={end}
+                disabled={rechecking}
                 min={month}
                 onChange={(e) => setEnd(e.target.value)}
                 className={field}
@@ -368,7 +401,10 @@ export function useStudioFollowUp(thread: string, reference: string) {
               <select
                 className={field}
                 value={comparison}
-                onChange={(e) => setComparison(e.target.value)}
+                disabled={rechecking}
+                onChange={(e) =>
+                  setComparison(e.target.value as typeof comparison)
+                }
               >
                 <option value="">不比较</option>
                 <option>同比</option>
@@ -379,6 +415,7 @@ export function useStudioFollowUp(thread: string, reference: string) {
               <select
                 aria-label="添加授权公司"
                 className={field}
+                disabled={rechecking}
                 value=""
                 onChange={(e) =>
                   setCodes([...values, e.target.value].join("、"))
@@ -399,6 +436,7 @@ export function useStudioFollowUp(thread: string, reference: string) {
               <input
                 value={codes}
                 className={field}
+                disabled={rechecking}
                 onChange={(e) => setCodes(e.target.value)}
               />
             </label>
@@ -418,6 +456,17 @@ export function useStudioFollowUp(thread: string, reference: string) {
             </div>
             {(invalid || codes.length + values.length * 3 > 2700) && (
               <p role="alert">请核对编码格式，长名单请在工坊执行。</p>
+            )}
+            {!edited && !expired && pending.proposal.availability && (
+              <AvailabilityNotice
+                result={pending.proposal.availability}
+                trial={{ month, end_month: end || undefined, comparison }}
+                busy={rechecking}
+                onSelect={(start, last) => {
+                  setMonth(start);
+                  setEnd(last);
+                }}
+              />
             )}
             {expired && (
               <p role="status">确认号已过期，已保留编辑值。请重新核对范围。</p>
@@ -450,6 +499,7 @@ export function useStudioFollowUp(thread: string, reference: string) {
               <Button
                 disabled={
                   rechecking ||
+                  (!pending.proposal.command && !pending.proposal.proof) ||
                   !month ||
                   invalid ||
                   (!!end && end < month) ||

@@ -788,6 +788,94 @@ describe("TaskFormDialog", () => {
   });
 });
 
+describe("报表订阅的公司范围", () => {
+  const binding = {
+    application_id: "app1",
+    agent_id: "agent1",
+    skill_id: "sales",
+    revision: 3,
+    period_mode: "last_month",
+    comparison: "环比",
+  };
+
+  function reportTask(scope: Record<string, unknown>) {
+    return task({
+      goal_objective: null,
+      stop_condition: null,
+      schedule_spec: {
+        cron: "0 9 5 * *",
+        report_subscription: { ...binding, ...scope },
+      },
+    });
+  }
+
+  test.each([
+    [{}, /旧订阅仍按动态全部授权执行/],
+    [{ scope_mode: "dynamic" }, /动态全部授权/],
+    [{ scope_mode: "fixed", company_count: 2 }, /固定 2 家公司/],
+  ] as const)("编辑 %j 提示原范围，调整频率时仅更新计划", (scope, hint) => {
+    const source = reportTask(scope);
+    renderForm({ mode: "edit", task: source }, { locale: "zh-CN" });
+    expect(screen.getByText(hint)).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: /动态全部授权/ })).toBeNull();
+    const { state } = initialFormState({ mode: "edit", task: source }, "");
+    state.schedule.schedule_spec = { cron: "0 9 8 * *" };
+    const valid = validateForm(state);
+    if (!valid.ok) throw new Error(valid.error);
+    expect(
+      updatePayload(source, state, valid, { includeStopCondition: true }),
+    ).toEqual({
+      schedule_spec: { cron: "0 9 8 * *" },
+      timezone: "UTC",
+    });
+  });
+
+  test.each([{}, { scope_mode: "dynamic" }])(
+    "复制 %j 必须重新确认动态全部授权",
+    async (scope) => {
+      createTask.mockResolvedValue(task({ id: "copy" }));
+      renderForm(
+        { mode: "duplicate", task: reportTask(scope) },
+        { locale: "zh-CN" },
+      );
+      const button = screen.getByRole("button", { name: "创建" });
+      expect(button.hasAttribute("disabled")).toBe(true);
+      fireEvent.click(button);
+      expect(createTask).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("checkbox", { name: /动态全部授权/ }));
+      fireEvent.click(button);
+      await waitFor(() => expect(createTask).toHaveBeenCalledTimes(1));
+      expect(
+        createTask.mock.calls[0]![0].schedule_spec.report_subscription,
+      ).toEqual({
+        ...binding,
+        scope_mode: "dynamic",
+      });
+    },
+  );
+
+  test.each([
+    { scope_mode: "fixed", company_count: 2 },
+    { scope_mode: "unknown" },
+    { company_count: 2 },
+  ])("禁止把固定或无法识别的范围 %j 复制为动态全部授权", (scope) => {
+    const request = { mode: "duplicate", task: reportTask(scope) } as const;
+    renderForm(request, { locale: "zh-CN" });
+    expect(screen.getByText(/无法复制/)).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: /动态全部授权/ })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "创建" }).hasAttribute("disabled"),
+    ).toBe(true);
+    const { state } = initialFormState(request, "（副本）");
+    expect(() =>
+      createPayload(
+        { ...state, dynamicScopeConfirmed: true },
+        { maxRuns: null, endAt: null },
+      ),
+    ).toThrow(/无法复制/);
+  });
+});
+
 describe("form payload helpers", () => {
   test("复制定时报表并更改频率时保留技能版本和期间绑定", () => {
     const binding = {
@@ -810,10 +898,14 @@ describe("form payload helpers", () => {
       ...state.schedule,
       schedule_spec: { cron: "0 9 8 * *" },
     };
+    expect(() => createPayload(state, { maxRuns: null, endAt: null })).toThrow(
+      /确认/,
+    );
+    state.dynamicScopeConfirmed = true;
     const payload = createPayload(state, { maxRuns: null, endAt: null });
     expect(payload.schedule_spec).toEqual({
       cron: "0 9 8 * *",
-      report_subscription: binding,
+      report_subscription: { ...binding, scope_mode: "dynamic" },
     });
   });
 

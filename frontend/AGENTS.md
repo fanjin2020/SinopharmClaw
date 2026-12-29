@@ -2,6 +2,10 @@
 
 **业务技能工坊**　业务技能工坊使用 `src/components/workspace/skill-studio`，页面 `/workspace/capabilities/studio` 与个人技能分开。真实试跑不提交身份参数，切换应用或编辑后清空结果。对应交互测试为 `skill-studio.dom.test.tsx`。
 
+- `skill-finder.tsx` 只展示网关返回的可用目录。模板不能凭单位填入指标，访谈手选传编号和版本。需求、选择或修订变化后旧建议失效。建议来源及降级提示以服务端响应为准。
+- `use-trial-execution.ts` 按请求和查询条件丢弃迟到的结果。预检未知不能标成已关账。分别展示本次预览与回归核验，不能把试跑值填成独立基准。
+- `subscribe-dialog.tsx` 对照本次条件与下次计划，切换动态范围需明确确认。任务详情不展示固定公司清单。改动后回归 `skill-studio-authoring.dom.test.tsx`、`skill-studio-trial.dom.test.tsx`、`skill-subscription.dom.test.tsx` 和对应定时任务测试。
+
 **智能体共享技能** 输入和展示统一读取 assigned_skills，空数组不可回退个人技能。共享技能仅可使用，能力中心按来源分组。
 报告预览复用单条回答的 PDF 导出。网关鉴权，关闭或切换时释放地址。运行 answer-export-actions.dom.test.tsx。
 

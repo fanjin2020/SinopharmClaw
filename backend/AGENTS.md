@@ -2,6 +2,10 @@
 
 **业务技能工坊**　工坊路由位于 `app/gateway/routers/skill_studio.py`，服务位于 `app/gateway/skill_studio`。所有取数复用 `applications.planner.authorized` 和当前账号授权。版本快照不携带作者权限。涉及该路径时回归 `tests/test_skill_studio.py`。
 
+- `home.py` 与 `review_summary.py` 按当前权限投影目录和审批摘要。访谈允许不完整的编辑状态，保存仍校验完整草稿。建议返回前重新检查修订、指标编号与版本。
+- 线上访谈仅用本地匹配。保留 `authoring_model.py` 的开关、应用与作者名单、账号模型权限检查。用替身覆盖超时、非法响应和越权提案，见 `tests/test_studio_authoring_model.py`。
+- `availability.py` 按授权组织复核当期和基期，预检不能代替执行授权。`subscriptions.py` 的固定范围摘要仅存服务端，触发、取数及交付复核，范围失效不能改用动态全部授权。回归 `tests/test_studio_availability.py`、`tests/test_report_subscription_scope.py` 和 `tests/test_scheduled_report_pause.py`。
+
 **智能体技能继承**  授权查询只通过私有属性传递创建者标识。创建者的技能只能按明确绑定、启用状态和接收者权限读取。接收者同名技能不得覆盖共享正文，不得把创建者身份传入数据库、工具、沙箱或委派任务。回归覆盖账号分配、技能激活和数据库调度。
 
 **运行流程维护**　网关启动先登记预热资源的退出操作，再进入运行环境。浏览器连接在最外层恢复用户上下文。主智能体装配、流事件去重和子任务清理只持有本轮状态。不要将记忆正文或模型给出的复核理由写入日志。具体边界和故障复测见[后端运行阶段说明](../docs/backend-runtime-stages.md)。

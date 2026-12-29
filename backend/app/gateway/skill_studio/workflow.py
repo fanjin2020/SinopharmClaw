@@ -34,7 +34,7 @@ async def save(uid, app, body, key=None, revision=0, *, admin=False):
         from .delivery import check
 
         await check(db, app, body)
-        await assets.prepare(db, uid, app, body.steps, Trial(month=body.cases[0].month if body.cases else "2026-01"))
+        await assets.prepare(db, uid, app, body.steps, Trial(month=body.cases[0].month if body.cases else assets.metadata_month()))
         if key:
             previous = await owned(db, uid, app, key, revision, latest=True)
             if previous["body"] == body.model_dump():

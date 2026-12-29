@@ -24,7 +24,7 @@ from app.gateway.deps import (
     is_scheduler_running,
 )
 from app.gateway.scheduled_task_errors import active_occurrence_error, active_occurrence_message, repository_error, scheduler_error
-from app.gateway.scheduled_task_validation import prepare_resume_updates, validate_scheduled_task_create, validate_scheduled_task_update
+from app.gateway.scheduled_task_validation import prepare_resume_updates, public_task, recheck_report, validate_scheduled_task_create, validate_scheduled_task_update
 from app.scheduler.service import TASK_CHANGED_ERROR
 from sinopharm.config.agents_config import AGENT_NAME_PATTERN, assigned_agent_id, load_agent_config, load_runnable_agent_config
 from sinopharm.persistence.scheduled_tasks import ActiveScheduledTaskMutationConflict, ScheduledTaskQuotaExceeded
@@ -104,12 +104,12 @@ async def _with_run_state(repo, tasks: list[dict[str, Any]]) -> list[dict[str, A
     ids = [task["id"] for task in tasks]
     used = await repo.automatic_runs_used_for(ids)
     active = await repo.active_run_status_for(ids)
-    return [{**task, "automatic_runs_used": used.get(task["id"], 0), "active_run_status": active.get(task["id"])} for task in tasks]
+    return [{**public_task(task), "automatic_runs_used": used.get(task["id"], 0), "active_run_status": active.get(task["id"])} for task in tasks]
 
 
 async def _task_response(repo, task: dict[str, Any]) -> dict[str, Any]:
     used = await repo.automatic_runs_used_for([task["id"]])
-    return {**task, "automatic_runs_used": used.get(task["id"], 0), "active_run_status": await repo.get_active_run_status(task["id"])}
+    return {**public_task(task), "automatic_runs_used": used.get(task["id"], 0), "active_run_status": await repo.get_active_run_status(task["id"])}
 
 
 async def _validate_notification_group(request: Request, connection_id: str | None, *, user_id: str) -> str | None:
@@ -411,6 +411,7 @@ async def resume_scheduled_task(task_id: str, request: Request, body: ScheduledT
     used = (await repo.automatic_runs_used_for([task_id])).get(task_id, 0)
     renewal = body.model_dump(exclude_unset=True) if body is not None else {}
     updates = await asyncio.to_thread(prepare_resume_updates, existing, renewal, used=used, now=datetime.now(UTC))
+    await recheck_report(existing, str(user.id))
     try:
         updated = await repo.update(
             task_id,

@@ -18,6 +18,9 @@ rs.mock("@/components/workspace/skill-studio/api", () => ({
   api: rs.fn(),
   download: rs.fn(),
 }));
+rs.mock("@/components/workspace/skill-studio/trial-availability", () => ({
+  TrialAvailability: () => null,
+}));
 afterEach(() => {
   cleanup();
   rs.useRealTimers();

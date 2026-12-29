@@ -40,7 +40,7 @@ def period_of(text, closed):
     text = re.sub(r"([一二三四五六七八九十]+)月", lambda m: str(MONTHS.index(m[1]) + 1) + "月" if m[1] in MONTHS else m[0], text)
     if requested := re.search(ACCOUNTING_PERIOD, text):
         if not closed:
-            raise Clarification("period", "无法确认共同结账月，请指定统计月份。", term=requested[0])
+            raise Clarification("period", "关账状态未知或没有完整的共同结账期间，请指定统计月份。", term=requested[0])
         ytd = "今年以来" in text or "本年累计" in text
         if ytd and closed[:4] != str(datetime.now(ZoneInfo("Asia/Shanghai")).year):
             raise Clarification("period", "本年度缺少共同已结账月份，请指定统计月份。", term=requested[0])
@@ -73,7 +73,7 @@ def ambiguous_organization(term, codes):
     return Clarification("organization", "公司名称不唯一，请选择已授权的公司编码。", term=term, choices=sorted(codes))
 
 
-def parameters(text, labels, *, organizations=None, closed=None, groups=(), unit=""):
+def _constraints(text, labels, organizations, unit):
     text = re.sub(r"^/studio-[\w-]+\s*", "", text.strip())
     if STOP.search(text):
         ask("已停止，未进行业务取数。")
@@ -132,36 +132,61 @@ def parameters(text, labels, *, organizations=None, closed=None, groups=(), unit
             text = text.replace("两家公司", "").replace("两家", "")
         text = text.replace("只看", "")
         text = re.sub(r"(?<= )和(?= )", " ", text)
-    info = period_of(text.replace(" ", ""), closed)
+    return text.replace(" ", ""), sorted(picked)
+
+
+def _trial(text, companies, closed, groups):
+    info = period_of(text, closed)
     rest = info.rest
     for group in groups:
         if group:
             rest = re.sub("按" + re.escape(group) + "(?:分组|拆分)?", "", rest)
     if FILLERS.sub("", rest):
         ask("已识别期间 " + info.label + "，仍有未确认的人群、组织或筛选条件。请核对技能口径后重述，未扩大查询范围。")
-    return Trial(month=month(info.start), end_month=month(periods.shift(info.end, -1)) if info.length > 1 else None, comparison=info.comparison, companies=sorted(picked))
+    return Trial(month=month(info.start), end_month=month(periods.shift(info.end, -1)) if info.length > 1 else None, comparison=info.comparison, companies=companies)
 
 
-async def preflight(uid, app, body, text):
+def parameters(text, labels, *, organizations=None, closed=None, groups=(), unit=""):
+    remaining, companies = _constraints(text, labels, organizations, unit)
+    return _trial(remaining, companies, closed, groups)
+
+
+async def preflight(uid, app, body, text, *, with_availability=False):
     from app.gateway.applications.metrics import Graph, terms
 
+    from . import assets, availability
     from .access import policy, session
-    from .assets import prepare
 
     async with session()() as db:
         access = await policy(db, uid, app)
-        plans, _ = await prepare(db, uid, app, body.steps, Trial(month="2026-01"))
         labels = [body.title]
+        # 先解析授权组织，再编译指标。联合来源的完整授权集合可能不同，不能用全集代替选中的公司。
+        _, picked = _constraints(text, labels, access[1], "")
+        probe = Trial(month=assets.metadata_month(), companies=picked)
+        plans, _ = await assets.prepare(db, uid, app, body.steps, probe)
         if len(plans) == 1:
             plan = plans[0]
             labels.append(plan.info["name"])
             if not plan.joint:
                 graph = Graph(plan.row["published"]["metrics"])
                 labels.extend(terms(graph.items[plan.plan.names[0]]))
-        dates = [x.info.get("closed_through") for x in plans]
         groups = {p.step.group for p in plans}
-        trial = parameters(
-            text, labels, organizations=access[1], closed=min(dates) if all(dates) else None, groups=groups if len(groups) == 1 else (), unit=plans[0].info.get("unit", "") if len({p.info.get("unit") for p in plans}) == 1 else ""
-        )
-        await prepare(db, uid, app, body.steps, trial)
-        return trial
+        groups = groups if len(groups) == 1 else ()
+        unit = plans[0].info.get("unit", "") if len({p.info.get("unit") for p in plans}) == 1 else ""
+        remaining, companies = _constraints(text, labels, access[1], unit)
+        try:
+            # 明确给定的统计期间一律保留。只有相对关账月或缺月份时才查找共同期间。
+            trial = _trial(remaining, companies, None, groups)
+        except Clarification as exc:
+            if exc.card["kind"] != "period":
+                raise
+            if companies != picked:
+                plans, _ = await assets.prepare(db, uid, app, body.steps, Trial(month=probe.month, companies=companies))
+            comparison = next((mode for mode in ("同比", "环比") if mode in remaining), "")
+            ytd = "今年以来" in remaining or "本年累计" in remaining
+            dates = await availability.asset_closures(db, plans, comparison=comparison, year_to_date=ytd)
+            trial = _trial(remaining, companies, dates[0] if dates else None, groups)
+        status = await availability.inspect_trial(db, uid, app, body.steps, trial)
+        if re.search(ACCOUNTING_PERIOD, remaining) and status.state != "closed":
+            raise Clarification("period", "共同关账状态已变化，请重新确认统计月份。")
+        return (trial, status) if with_availability else trial

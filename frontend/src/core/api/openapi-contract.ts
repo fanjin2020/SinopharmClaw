@@ -1850,6 +1850,12 @@ export const GATEWAY_OPENAPI_PATHS = {
       "change_asset_api_v1_skill_studio__app__assets__key___version__post",
     ],
   },
+  "/api/v1/skill-studio/{app}/availability": {
+    methods: ["POST"],
+    operationIds: [
+      "check_availability_api_v1_skill_studio__app__availability_post",
+    ],
+  },
   "/api/v1/skill-studio/{app}/documents": {
     methods: ["POST"],
     operationIds: ["update_document_api_v1_skill_studio__app__documents_post"],

@@ -59,6 +59,10 @@ import {
   useTriggerScheduledTask,
 } from "@/core/scheduled-tasks/hooks";
 import {
+  describeReportScope,
+  FIXED_SCOPE_REVOKED,
+} from "@/core/scheduled-tasks/report-scope";
+import {
   useLatestScheduledTaskRuns,
   useScheduledTaskRunHistory,
 } from "@/core/scheduled-tasks/run-history";
@@ -289,6 +293,12 @@ export function TaskDetail({
     !promptExpanded,
   );
   const report = task.schedule_spec.report_subscription;
+  const reportScope = describeReportScope(report);
+  const scopeRevoked =
+    reportScope &&
+    task.status === "paused" &&
+    (task.last_error ?? latestRuns[0]?.report_receipt?.issue) ===
+      FIXED_SCOPE_REVOKED;
 
   const resumedToast = (resumed: ScheduledTask) => {
     const next = resumed.next_run_at
@@ -474,10 +484,16 @@ export function TaskDetail({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <MenuItemWithReason
-                reason={blockReasonText(actions.duplicate.reason, t)}
+                reason={
+                  reportScope?.copyBlock ??
+                  blockReasonText(actions.duplicate.reason, t)
+                }
               >
                 <DropdownMenuItem
-                  disabled={actions.duplicate.disabled}
+                  disabled={
+                    actions.duplicate.disabled ||
+                    Boolean(reportScope?.copyBlock)
+                  }
                   onSelect={() => onDuplicate(task)}
                 >
                   <CopyPlus aria-hidden />
@@ -505,6 +521,18 @@ export function TaskDetail({
           </DropdownMenu>
         </div>
       </header>
+
+      {scopeRevoked && (
+        <p role="alert" className="mb-3 rounded-md bg-amber-500/10 p-3 text-sm">
+          {FIXED_SCOPE_REVOKED}
+          <Link
+            href="/workspace/capabilities/studio"
+            className="ml-1 underline"
+          >
+            前往业务技能工坊
+          </Link>
+        </p>
+      )}
 
       {outcome && (
         <div className="pb-3">
@@ -586,6 +614,9 @@ export function TaskDetail({
       )}
 
       <Section label={st.detail.does}>
+        {reportScope && (
+          <p className="mb-1 text-sm">{reportScope.description}</p>
+        )}
         {report != null &&
           typeof report === "object" &&
           "revision" in report &&

@@ -764,6 +764,7 @@ class ScheduledTaskRunRepository:
         lease_owner: str,
         error: str,
         now: datetime,
+        pause: bool = False,
     ) -> bool:
         """Fail a claimed launch and update its parent without a release gap."""
         async with self._sf() as session:
@@ -792,7 +793,8 @@ class ScheduledTaskRunRepository:
                         task.timezone,
                         now=now,
                     )
-                task.status = task_status
+                # 和失败记录一起提交暂停，避免释放执行槽后其他实例再次领取。
+                task.status = "paused" if pause else task_status
                 task.next_run_at = next_at
                 task.last_run_at = now
                 task.last_run_id = None

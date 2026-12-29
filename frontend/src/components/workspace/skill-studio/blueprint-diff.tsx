@@ -45,7 +45,10 @@ export function describeCase(item: Case, assets: Asset[]) {
   return Array.from(counts, ([label, count]) => label + " " + count + " 格");
 }
 
-export function describeStep(step: Step, assets: Asset[]) {
+export function describeStep(
+  step: Step,
+  assets: Pick<Asset, "id" | "version" | "name">[],
+) {
   const asset = assets.find(
     (value) => value.id === step.asset_id && value.version === step.version,
   );

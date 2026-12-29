@@ -28,10 +28,12 @@ export function HandoffPanel({
   transfer,
   context,
   published,
+  onTrialChange,
 }: {
   transfer: Transfer;
   context: Context;
   published: Published;
+  onTrialChange?: (trial: Trial) => void;
 }) {
   const [result, setResult] = useState<Result>();
   const { trial, companies, revision, token } = transfer;
@@ -46,6 +48,7 @@ export function HandoffPanel({
         published={published}
         steps={published.charts ?? []}
         restored={{ trial, result }}
+        onTrialChange={onTrialChange}
       />
     );
   }

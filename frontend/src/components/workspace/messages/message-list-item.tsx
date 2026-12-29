@@ -42,13 +42,14 @@ import {
   extractCitationSources,
 } from "@/core/citations/sources";
 import { readConversationReferences } from "@/core/conversation-references";
+import type { Locale } from "@/core/i18n";
 import { useI18n } from "@/core/i18n/hooks";
+import { studioConfirmation } from "@/core/i18n/locales/studio-confirmation";
 import {
   extractContentFromMessage,
   extractReasoningContentFromMessage,
   getMessageCopyData,
   parseUploadedFiles,
-  stripUploadedFilesTag,
   type FileInMessage,
 } from "@/core/messages/utils";
 import { readReferenceMessageContexts } from "@/core/sidecar";
@@ -146,6 +147,35 @@ function FeedbackButtons({
   );
 }
 
+// 历史记录兼容旧摘要和一次性确认号。只显示完整识别的条件，损坏的记录也不能回显内部指令。
+function confirmationSummary(text: string, locale: Locale) {
+  if (!/^\/studio-confirm(?:\s|$)/u.test(text)) return null;
+  const labels = studioConfirmation[locale];
+  const match =
+    /^\/studio-confirm\s+(?:[a-f\d]{64}|[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12})\s+((?:19|20)\d{2}-(?:0[1-9]|1[0-2]))(?:至((?:19|20)\d{2}-(?:0[1-9]|1[0-2])))?(?:\s*(同比|环比))?((?:\s+公司=[\p{L}\p{N}_.-]{1,64})*)$/iu.exec(
+      text,
+    );
+  if (!match) return [labels.previous, labels.unknown].join(" · ");
+  const [, start, end, comparison, companies] = match;
+  const period = end ? [start, end].join(labels.to) : start;
+  const mode =
+    comparison === "同比"
+      ? labels.year
+      : comparison === "环比"
+        ? labels.month
+        : labels.none;
+  const scope = companies
+    ? labels.companies +
+      " " +
+      companies
+        .trim()
+        .split(/\s+/u)
+        .map((entry) => entry.slice(3))
+        .join(labels.separator)
+    : labels.all;
+  return [labels.previous, period, mode, scope].join(" · ");
+}
+
 export function MessageListItem({
   className,
   message,
@@ -180,22 +210,25 @@ export function MessageListItem({
   isEditPending?: boolean;
   onEditAndRegenerate?: (replacementText: string) => void | Promise<boolean>;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const editLockedId = useId();
   const isHuman = message.type === "human";
-  // 一个衍生工具既提供编辑服务，也提供工具栏，只有在消费
-  // 者任何一方都能使用时才能运行:助理行从来不制作这个工
-  // 具栏(仅供非助理行使用的唯一呼叫站点
-  // showCopyButton ),工具栏在加载时不卸载——与警卫
-  // 匹配的是坐后方的预忆呼叫，而不是为每一已定居行生成。
-  const copyData = useMemo(
+  // 人工消息的显示和复制使用同一份文字。没有工具栏的助手消息无需生成副本。
+  const rawText = useMemo(
     () =>
       isHuman || (!isLoading && showCopyButton)
         ? (getMessageCopyData(message) ?? "")
         : "",
     [isHuman, isLoading, showCopyButton, message],
   );
-  const editableText = isHuman ? copyData : "";
+  const summary = useMemo(
+    () => (isHuman ? confirmationSummary(rawText, locale) : null),
+    [isHuman, rawText, locale],
+  );
+  const copyData = summary ?? rawText;
+  // 追问需要重新核对条件，不能在编辑框中重放已消费的确认号。
+  const editable = isHuman && summary === null;
+  const editableText = editable ? copyData : "";
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [isSubmittingEdit, setIsSubmittingEdit] = useState(false);
@@ -238,6 +271,7 @@ export function MessageListItem({
       <MessageContent
         className={isHuman ? "w-fit" : "w-full"}
         message={message}
+        humanText={isHuman ? copyData : undefined}
         isLoading={isLoading}
         threadId={threadId}
         artifactPaths={artifactPaths}
@@ -246,7 +280,7 @@ export function MessageListItem({
         showWorkspaceChanges={showWorkspaceChanges}
         durationSeconds={durationSeconds}
         editState={
-          isHuman && isEditing
+          editable && isEditing
             ? {
                 draft,
                 disabled: isEditPending || isSubmittingEdit,
@@ -271,7 +305,7 @@ export function MessageListItem({
         >
           <div className="pointer-events-auto flex gap-1">
             <CopyButton clipboardData={copyData} />
-            {canEdit && isHuman && onEditAndRegenerate && !isEditing && (
+            {canEdit && editable && onEditAndRegenerate && !isEditing && (
               <Tooltip content={t.common.editAndRerun}>
                 <Button
                   aria-label={t.common.editAndRerun}
@@ -287,7 +321,7 @@ export function MessageListItem({
             )}
             {!canEdit &&
               editLockedByGoal &&
-              isHuman &&
+              editable &&
               onEditAndRegenerate &&
               !isEditing && (
                 <>
@@ -380,19 +414,8 @@ function MessageImage({
 }
 
 function HumanMessageText({ content }: { content: string }) {
-  // 普通消息不订阅技能目录。追问消息显示用户确认的条件，隐藏仅用于校验上下文的摘要。
+  // 普通消息不订阅技能目录。
   const reference = useMemo(() => parseSlashSkillReference(content), [content]);
-  const confirmed =
-    /^\/studio-confirm [a-f0-9]{64} (\d{4}-\d{2})((?: 公司=[\p{L}\p{N}_.-]+)*)$/u.exec(
-      content,
-    );
-  if (confirmed)
-    return (
-      <div className="break-words whitespace-pre-wrap">
-        沿用上次技能 · {confirmed[1]} ·{" "}
-        {confirmed[2] ? confirmed[2].trim() : "本人全部授权范围"}
-      </div>
-    );
 
   if (!reference) {
     return <div className="break-words whitespace-pre-wrap">{content}</div>;
@@ -428,6 +451,7 @@ function HumanSlashSkillText({ content }: { content: string }) {
 function MessageContent_({
   className,
   message,
+  humanText,
   isLoading = false,
   threadId,
   artifactPaths,
@@ -439,6 +463,7 @@ function MessageContent_({
 }: {
   className?: string;
   message: Message;
+  humanText?: string;
   isLoading?: boolean;
   threadId: string;
   artifactPaths: readonly string[];
@@ -509,12 +534,7 @@ function MessageContent_({
     [message.additional_kwargs],
   );
 
-  const contentToDisplay = useMemo(() => {
-    if (isHuman) {
-      return rawContent ? stripUploadedFilesTag(rawContent) : "";
-    }
-    return rawContent ?? "";
-  }, [rawContent, isHuman]);
+  const contentToDisplay = humanText ?? rawContent;
   const citationSources = useMemo(
     () =>
       isHuman ? [] : extractCitationSources(contentToDisplay, knowledgeSources),

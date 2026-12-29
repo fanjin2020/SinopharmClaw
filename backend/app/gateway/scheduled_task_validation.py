@@ -26,6 +26,37 @@ CLEARABLE_FIELDS = frozenset({"goal_objective", "max_runs", "end_at", "stop_cond
 _BOUND_FIELDS = frozenset({"goal_objective", "max_runs", "end_at"})
 
 
+def public_task(task):
+    """管理页和对话卡片都不携带订阅人的固定公司、部门授权摘要或原始报错。"""
+    spec = task.get("schedule_spec") or {}
+    if "report_subscription" not in spec:
+        return task
+    from app.gateway.skill_studio.subscriptions import public_binding, public_error
+
+    visible = {**task, "schedule_spec": {**spec, "report_subscription": public_binding(spec["report_subscription"])}}
+    visible.pop("lease_owner", None)
+    visible.pop("lease_expires_at", None)
+    if task.get("last_error"):
+        visible["last_error"] = public_error(task["last_error"])
+    return visible
+
+
+async def recheck_report(task, user_id):
+    """恢复或重新激活任务时重新验证已保存的绑定，不从编辑请求获取权限。"""
+    spec = task.get("schedule_spec") or {}
+    if "report_subscription" not in spec:
+        return
+    from fastapi import HTTPException
+    from pydantic import ValidationError
+
+    from app.gateway.skill_studio.subscriptions import check_binding
+
+    try:
+        await check_binding(user_id, spec["report_subscription"], task["assistant_id"], resuming=True)
+    except (ValidationError, HTTPException):
+        raise scheduler_error(422, "invalid_schedule", "请在业务技能工坊重新确认公司范围、发布版本和自动执行权限。") from None
+
+
 def validate_interval_seconds(schedule_spec: dict[str, Any], min_seconds: int) -> int:
     try:
         every_seconds = parse_interval_seconds(schedule_spec)
@@ -232,9 +263,9 @@ async def validate_scheduled_task_create(
         if body.context_mode != "fresh_thread_per_run" or goal_objective or stop_condition or conversation_rules:
             raise scheduler_error(422, "invalid_schedule", "请在业务技能工坊中创建独立的定时报表。")
         try:
-            spec, _ = await check_binding(user_id, schedule_spec["report_subscription"], assistant_id)
-        except (ValidationError, HTTPException) as exc:
-            raise scheduler_error(422, "invalid_schedule", "请检查报表参数、当前发布版本和自动执行权限。") from exc
+            spec, _ = await check_binding(user_id, schedule_spec["report_subscription"], assistant_id, creating=True)
+        except (ValidationError, HTTPException):
+            raise scheduler_error(422, "invalid_schedule", "请检查公司范围、报表参数、当前发布版本和自动执行权限。") from None
         schedule_spec["report_subscription"] = spec.model_dump()
     max_runs = getattr(body, "max_runs", None)
     end_at = await asyncio.to_thread(resolve_end_at, getattr(body, "end_at", None), body.timezone)
@@ -340,7 +371,7 @@ async def validate_scheduled_task_update(
     # 修改 Cron 时保留绑定，禁止普通任务编辑器增删绑定或把报表改为自由对话。
     previous = existing.get("schedule_spec") or {}
     incoming = updates.get("schedule_spec") or {}
-    if "report_subscription" in incoming and ("report_subscription" not in previous or incoming["report_subscription"] != previous["report_subscription"]):
+    if "report_subscription" in incoming and ("report_subscription" not in previous or incoming["report_subscription"] != public_task(existing)["schedule_spec"]["report_subscription"]):
         raise scheduler_error(422, "invalid_schedule", "请返回业务技能工坊重新选择订阅。")
     if "report_subscription" in previous:
         if any(key in updates and updates[key] != existing.get(key) for key in ("assistant_id", "context_mode", "goal_objective", "stop_condition", "prompt")):
@@ -369,6 +400,8 @@ async def validate_scheduled_task_update(
             raise scheduler_error(422, "invalid_timezone", str(exc)) from exc
     if {"schedule_spec", "timezone", "schedule_type"} & updates.keys():
         await asyncio.to_thread(_recompute_schedule, existing, updates, scheduler_config=scheduler_config, now=now)
+        if updates.get("status") == "enabled":
+            await recheck_report(existing, user_id)
     timezone = str(updates.get("timezone", existing["timezone"]))
     if "stop_condition" in updates:
         updates["stop_condition"] = _normalized_stop_condition(updates["stop_condition"])
@@ -414,6 +447,12 @@ def prepare_resume_updates(existing: dict[str, Any], renewal: dict[str, Any], *,
     if is_host_pause_marker(existing.get("last_error")):
         # 后一手动暂停不得读作"Paused by 智能体".
         updates["last_error"] = None
+    if "report_subscription" in existing["schedule_spec"]:
+        from app.gateway.skill_studio.subscriptions import SCOPE_REVOKED
+
+        # 只有重新通过绑定校验后才提交恢复，原暂停提示不再代表当前状态。
+        if existing.get("last_error") == SCOPE_REVOKED:
+            updates["last_error"] = None
     if "end_at" in renewal:
         renewal["end_at"] = resolve_end_at(renewal["end_at"], existing["timezone"])
     updates.update(renewal)

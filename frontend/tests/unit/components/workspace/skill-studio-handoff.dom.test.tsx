@@ -18,6 +18,10 @@ rs.mock("@/components/workspace/skill-studio/api", () => ({
   api: rs.fn(),
   download: rs.fn(),
 }));
+// 本组只核验写入路径，元数据预检在独立用例中模拟延迟。
+rs.mock("@/components/workspace/skill-studio/trial-availability", () => ({
+  TrialAvailability: () => null,
+}));
 
 afterEach(() => {
   cleanup();
@@ -157,5 +161,6 @@ test("Excel 基准只随本人试跑提交并显示服务端对账统计", async
         },
       ],
     }),
+    expect.any(AbortSignal),
   );
 });

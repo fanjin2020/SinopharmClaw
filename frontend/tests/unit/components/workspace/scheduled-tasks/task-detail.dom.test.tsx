@@ -164,6 +164,52 @@ function renderDetail(
 }
 
 describe("TaskDetail", () => {
+  test("旧订阅详情说明新增授权的公司会自动加入", () => {
+    renderDetail(
+      task({
+        schedule_spec: {
+          cron: "0 9 5 * *",
+          report_subscription: {
+            revision: 1,
+            period_mode: "last_month",
+            comparison: "环比",
+          },
+        },
+      }),
+      { locale: "zh-CN" },
+    );
+    expect(
+      screen.getByText(/旧订阅仍按动态全部授权执行/).textContent,
+    ).toContain("新增授权的公司会自动加入");
+  });
+
+  test("固定公司撤权后显示暂停原因并禁用复制", async () => {
+    renderDetail(
+      task({
+        status: "paused",
+        last_error: "固定公司范围授权已变更，订阅已暂停，请重新确认范围。",
+        schedule_spec: {
+          cron: "0 9 5 * *",
+          report_subscription: {
+            revision: 1,
+            period_mode: "last_month",
+            comparison: "环比",
+            scope_mode: "fixed",
+            company_count: 2,
+          },
+        },
+      }),
+      { locale: "zh-CN" },
+    );
+    expect(screen.getByText(/固定 2 家公司/)).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("订阅已暂停");
+    fireEvent.keyDown(screen.getByRole("button", { name: "更多操作" }), {
+      key: "ArrowDown",
+    });
+    const duplicate = await screen.findByRole("menuitem", { name: "复制" });
+    expect(duplicate.getAttribute("aria-disabled")).toBe("true");
+  });
+
   test("shows the additional group's name, never its binding or chat identifier", async () => {
     listConnections.mockResolvedValue([
       {

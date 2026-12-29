@@ -23,6 +23,7 @@ from sinopharm.persistence.scheduled_task_runs import ActiveScheduledRunConflict
 from sinopharm.persistence.scheduled_task_runs.finalization import LIFECYCLE_EVENTS, RUN_EVENT_BY_STATUS, lifecycle_anchor, lifecycle_reason
 from sinopharm.persistence.scheduled_task_runs.model import ScheduledTaskRunRow
 from sinopharm.persistence.scheduled_task_runs.sql import run_number_expression
+from sinopharm.persistence.scheduled_tasks.model import LIVE_TASK_STATUSES
 from sinopharm.persistence.thread_meta.model import ThreadMetaRow
 from sinopharm.persistence.user.im_notifications import ImNotificationPreferencesRepository
 from sinopharm.persistence.user.model import UserPreferenceRow
@@ -300,6 +301,15 @@ class ScheduledTaskService:
         database errors propagate, because swallowing them would break the
         same-transaction guarantee.
         """
+        if occurrence is not None and occurrence.status in {"failed", "interrupted"} and "report_subscription" in (getattr(task, "schedule_spec", None) or {}):
+            # 收尾与崩溃恢复共用已锁定的任务绑定，禁止从运行元数据推断公司或暂停。
+            from app.gateway.skill_studio.subscriptions import REPORT_FAILURE, SCOPE_REVOKED, fixed_scope_changed
+
+            binding = task.schedule_spec["report_subscription"]
+            occurrence.error = task.last_error = RUN_ERROR_INTERRUPTED if occurrence.status == "interrupted" else REPORT_FAILURE
+            if task.status in LIVE_TASK_STATUSES and isinstance(binding, dict) and binding.get("scope_mode") == "fixed" and await fixed_scope_changed(session, task.user_id, binding):
+                task.status = "paused"
+                occurrence.error = task.last_error = SCOPE_REVOKED
         if occurrence is not None and occurrence.trigger == "manual":
             events = tuple(event for event in events if event not in RUN_EVENT_BY_STATUS.values())
         lifecycle = tuple(event for event in events if event in LIFECYCLE_EVENTS)
@@ -698,6 +708,7 @@ class ScheduledTaskService:
         launched_run_id: str | None = None
         launched_thread_id: str | None = None
         launch_succeeded = False
+        is_report = "report_subscription" in (task.get("schedule_spec") or {})
         try:
             # 目标，注释，停止规则和先前运行的引用适用
             # 于每个任务，无论是聊天还是创建的任务页面。
@@ -718,7 +729,7 @@ class ScheduledTaskService:
                     metadata["scheduled_previous_thread_id"] = previous["thread_id"]
             origin, title = await self._launch_provenance(task, queued, now=now)
             launch_options = {}
-            if "report_subscription" in (task.get("schedule_spec") or {}):
+            if is_report:
                 # 以本次任务持久化的计划时刻为准，跨月补跑不能改变原账期。
                 scheduled_for = _as_utc(queued.get("scheduled_for"))
                 if scheduled_for is None:
@@ -773,12 +784,24 @@ class ScheduledTaskService:
             }
         except Exception as exc:
             if not launch_succeeded and self._is_overlap_conflict(exc):
+                # 重排时也不能把绑定、授权摘要或外部异常详情写入队列。
+                error = None if is_report else str(exc)
                 await self._task_run_repo.requeue_claimed_run(
                     task_run_id,
                     lease_owner=self._lease_owner,
-                    error=str(exc),
+                    error=error,
                 )
-                return self._queued_result(task_run_id, execution_thread_id, error=str(exc))
+                return self._queued_result(task_run_id, execution_thread_id, error=error)
+
+            pause = False
+            if is_report:
+                from app.gateway.skill_studio.subscriptions import REPORT_FAILURE, FixedScopeRevoked, safe_issue
+
+                # 普通关账或版本异常仅本次失败。暂停只认服务端复核抛出的异常类型。
+                pause = isinstance(exc, FixedScopeRevoked)
+                error = safe_issue(exc) or REPORT_FAILURE
+            else:
+                error = str(exc)
 
             next_at = self._next_run_at_after_launch(task, trigger=trigger, now=now)
 
@@ -804,6 +827,7 @@ class ScheduledTaskService:
                         task_run_id,
                         launched_run_id,
                         task["id"],
+                        exc_info=not is_report,
                     )
                 try:
                     await self._task_repo.update_after_launch(
@@ -830,13 +854,14 @@ class ScheduledTaskService:
                         "Scheduled task %s: post-launch update failed; run %s is still live",
                         task["id"],
                         launched_run_id,
+                        exc_info=not is_report,
                     )
                 return {
                     "outcome": "launched",
                     "task_run_id": task_run_id,
                     "run_id": launched_run_id,
                     "thread_id": launched_thread_id,
-                    "error": str(exc),
+                    "error": error,
                 }
 
             # _launch_run 本身失败(或之前的一
@@ -845,7 +870,8 @@ class ScheduledTaskService:
                 task_run_id,
                 task_id=task["id"],
                 lease_owner=self._lease_owner,
-                error=str(exc),
+                error=error,
+                pause=pause,
                 now=now,
             )
             if not finalized:
@@ -853,13 +879,13 @@ class ScheduledTaskService:
                     "Scheduled task-run %s lost its launch claim before failure bookkeeping; leaving recovery-owned state unchanged",
                     task_run_id,
                 )
-                return self._queued_result(task_run_id, execution_thread_id, error=str(exc))
+                return self._queued_result(task_run_id, execution_thread_id, error=error)
             return {
                 "outcome": "failed",
                 "task_run_id": task_run_id,
                 "run_id": None,
                 "thread_id": execution_thread_id,
-                "error": str(exc),
+                "error": error,
             }
 
     async def _launch_provenance(self, task: dict[str, Any], queued: dict[str, Any], *, now: datetime) -> tuple[dict[str, Any], str | None]:

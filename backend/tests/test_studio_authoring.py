@@ -4,6 +4,7 @@ import pytest
 import test_skill_studio as studio
 
 from app.gateway.skill_studio import authoring
+from app.gateway.skill_studio.authoring_model import ModelResult
 from app.gateway.skill_studio.contracts import Blueprint, Interview
 
 hr_data = studio.hr_data
@@ -58,17 +59,18 @@ async def test_model_interview_honors_current_authorized_assets(hr_data, monkeyp
     monkeypatch.setenv("SC_STUDIO_MODEL_AUTHORING", "1")
 
     async def suggest(*_args):
-        return authoring.DraftSuggestion(steps=[{"asset_id": "unlisted", "version": 1}], comparison="同比")
+        return ModelResult(suggestion=authoring.DraftSuggestion(steps=[{"asset_id": "unlisted", "version": 1}], comparison="同比"))
 
-    monkeypatch.setattr(authoring, "_suggest", suggest)
+    monkeypatch.setattr(authoring, "advise", suggest)
     answer = await authoring.interview(uid, app, Interview(message="请看同比", current=body))
     assert "不可用" in answer["message"]
     assert "proposal" not in answer
 
     async def steps_only(*_args):
-        return authoring.DraftSuggestion(steps=body.steps[:1], comparison="同比")
+        return ModelResult(suggestion=authoring.DraftSuggestion(steps=body.steps[:1], comparison="同比"))
 
-    monkeypatch.setattr(authoring, "_suggest", steps_only)
-    new_draft = await authoring.interview(uid, app, Interview(message="请看同比"))
+    monkeypatch.setattr(authoring, "advise", steps_only)
+    new_draft = await authoring.interview(uid, app, Interview(message="请看月销售同比"))
+    assert new_draft["source"] == "model"
     assert new_draft["proposal"]["title"] == "月销售分析"
-    assert new_draft["proposal"]["purpose"] == "请看同比"
+    assert new_draft["proposal"]["purpose"] == "分析月销售，比较同比变化。"

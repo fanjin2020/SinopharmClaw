@@ -1,7 +1,7 @@
 """工坊按已审技能执行查询，仅交付当前账号可核验的业务事实。"""
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from types import SimpleNamespace
 
 import sqlalchemy as sa
@@ -17,6 +17,7 @@ from sinopharm.tools.studio_report import period_label
 from . import assets, delivery, release
 from .access import deny, log, session
 from .contracts import Blueprint, Trial
+from .interview_sync import execution_guidance
 from .slots import parameters as parameters
 from .slots import preflight
 
@@ -91,7 +92,7 @@ class StudioRun:
     key: str
     thread: str
     stamp: str
-    trial: Trial
+    trial: Trial = field(repr=False)
     automatic: bool
     guidance: str
     bindings: list
@@ -101,6 +102,7 @@ class StudioRun:
     receipt: str = ""
     run_id: str = ""
     scheduled_report: dict | None = None
+    scheduled_scope: str | None = field(default=None, repr=False)
 
     @property
     def studio(self):
@@ -125,6 +127,11 @@ class StudioRun:
         self.run_id = run_id
         try:
             await result_scope.authorize_history(self.thread, self.uid, run_id=run_id, required=True, executing=True)
+            if self.scheduled_report and self.scheduled_report.get("scope_mode") == "fixed":
+                from .subscriptions import check_run_scope
+
+                async with session()() as db:
+                    await check_run_scope(db, self)
             data = await execute(self.uid, self.app, self.agent, self.key, self.trial, stamp=self.stamp, automatic=self.automatic)
             if not data["cells"]:
                 return failed
@@ -208,5 +215,5 @@ async def prepare(choice, uid, thread, message):
         trial = await preflight(uid, choice.app, body, get_original_user_content_text(message.content, message.additional_kwargs))
     choice.period = trial.month
     steps = [SimpleNamespace(step_id=f"s{i}") for i in range(1, len(body.steps) + 1)]
-    guidance = json.dumps(dict(title=body.title, purpose=body.purpose, rules=body.rules, steps=[{"step_id": s.step_id, "action": "metric"} for s in steps]), ensure_ascii=False)
+    guidance = json.dumps(dict(**execution_guidance(body, trial.comparison), steps=[{"step_id": s.step_id, "action": "metric"} for s in steps]), ensure_ascii=False)
     return StudioRun(uid, choice.app, choice.agent, key, thread, item["stamp"], trial, auto, guidance, [(ref, choice.app, choice.skill, None)], SimpleNamespace(steps=steps), item["review_id"], item["release_epoch"])

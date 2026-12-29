@@ -54,6 +54,10 @@ import {
   useUpdateScheduledTask,
 } from "@/core/scheduled-tasks/hooks";
 import { RECIPES, type Recipe } from "@/core/scheduled-tasks/recipes";
+import {
+  describeReportScope,
+  duplicateReportSubscription,
+} from "@/core/scheduled-tasks/report-scope";
 import type { ScheduledTask } from "@/core/scheduled-tasks/types";
 import { cn } from "@/lib/utils";
 
@@ -74,6 +78,7 @@ type ContextMode = ScheduledTask["context_mode"];
 
 export type TaskFormState = {
   reportSubscription?: unknown;
+  dynamicScopeConfirmed?: boolean;
   title: string;
   prompt: string;
   stopCondition: string;
@@ -267,12 +272,16 @@ export function createPayload(
     title: state.title.trim(),
     prompt: state.prompt,
     schedule_type: state.schedule.schedule_type,
-    schedule_spec: state.reportSubscription
-      ? {
-          ...state.schedule.schedule_spec,
-          report_subscription: state.reportSubscription,
-        }
-      : state.schedule.schedule_spec,
+    schedule_spec:
+      state.reportSubscription != null
+        ? {
+            ...state.schedule.schedule_spec,
+            report_subscription: duplicateReportSubscription(
+              state.reportSubscription,
+              state.dynamicScopeConfirmed,
+            ),
+          }
+        : state.schedule.schedule_spec,
     timezone: state.schedule.timezone || "UTC",
   };
   const goal = reuse ? null : normalizeText(state.goal);
@@ -394,6 +403,11 @@ function TaskForm({
     initialFormState(request, st.form.copySuffix),
   );
   const [state, setState] = useState<TaskFormState>(initial.state);
+  const reportScope = describeReportScope(state.reportSubscription);
+  const duplicateBlocked =
+    mode === "duplicate" &&
+    reportScope !== null &&
+    (Boolean(reportScope.copyBlock) || !state.dynamicScopeConfirmed);
   const [scheduleNonce, setScheduleNonce] = useState(0);
   const [scheduleInitial, setScheduleInitial] = useState(
     initial.state.schedule,
@@ -460,6 +474,7 @@ function TaskForm({
   };
 
   const submit = () => {
+    if (duplicateBlocked) return;
     const valid = validateForm(state, task?.end_at);
     if (!valid.ok) {
       setError(
@@ -546,6 +561,27 @@ function TaskForm({
                 {st.recipes[recipe.titleKey].title}
               </Button>
             ))}
+          </div>
+        )}
+
+        {reportScope && (
+          <div className="bg-muted space-y-2 rounded-md p-3 text-sm">
+            <p>{reportScope.description}</p>
+            {mode === "duplicate" &&
+              (reportScope.copyBlock ? (
+                <p role="alert">{reportScope.copyBlock}</p>
+              ) : (
+                <label className="flex items-center gap-2 font-medium">
+                  <input
+                    type="checkbox"
+                    checked={state.dynamicScopeConfirmed ?? false}
+                    onChange={(event) =>
+                      set("dynamicScopeConfirmed", event.target.checked)
+                    }
+                  />
+                  我确认副本使用动态全部授权，今后新增的授权公司也将纳入。
+                </label>
+              ))}
           </div>
         )}
 
@@ -804,7 +840,11 @@ function TaskForm({
           <Button
             type="button"
             onClick={submit}
-            disabled={pending || !hasScheduleSpec(state.schedule.schedule_spec)}
+            disabled={
+              pending ||
+              duplicateBlocked ||
+              !hasScheduleSpec(state.schedule.schedule_spec)
+            }
           >
             {editing ? st.form.save : st.form.create}
           </Button>

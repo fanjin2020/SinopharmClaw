@@ -10,7 +10,7 @@ from app.gateway.dispatching.choices import Prompt as RoutePrompt
 from app.gateway.routers.auth import require_session_source
 from app.gateway.routers.database_sources import require_database_source_admin
 from app.gateway.sensitive_input import SensitiveInputRoute
-from app.gateway.skill_studio import access, assets, authoring, delivery, execution, followup, handoff, parallel, release, workflow
+from app.gateway.skill_studio import access, assets, authoring, availability, delivery, execution, followup, handoff, parallel, release, workflow
 from app.gateway.skill_studio.contracts import Apply, Asset, Blueprint, Decision, Download, Grant, Interview, Preview, Reference, Save, Trial
 from sinopharm.persistence.applications import applications, member_apps
 from sinopharm.persistence.studio import events
@@ -30,14 +30,20 @@ def user(request):
 
 
 @router.get("")
-async def applications_for_user(request: Request):
+async def applications_for_user(request: Request, home: bool = False):
     uid = user(request)
     system = await is_admin_user(request)
     async with access.session()() as db:
         stmt = sa.select(applications.c.id, applications.c.name).where(applications.c.enabled.is_(True))
         if not system:
             stmt = stmt.where(applications.c.id.in_(member_apps(uid)))
-        return {"admin": system, "apps": [dict(r) for r in (await db.execute(stmt.order_by(applications.c.name))).mappings()]}
+        apps = [dict(r) for r in (await db.execute(stmt.order_by(applications.c.name))).mappings()]
+        result = {"admin": system, "apps": apps}
+        if home:
+            from app.gateway.skill_studio.home import directory
+
+            result["home"] = await directory(db, uid, apps, system)
+        return result
 
 
 @router.post("/route-options")
@@ -87,19 +93,19 @@ async def initial_conditions(request: Request, body: followup.Initial):
     from app.gateway.skill_studio.contracts import Blueprint
 
     card = dict(title=item["body"]["title"], month="", previous="", proof="", companies=[], command=command, options=[dict(name=o.name, code=o.code) for o in units[:1500]])
-    if not message.strip():
-        return dict(**card, state="period")
     if slots.STOP.search(message):
         return {"state": "cancelled"}
     try:
-        trial = await slots.preflight(user(request), choice.app, Blueprint.model_validate(item["body"]), body.text)
+        trial, status = await slots.preflight(user(request), choice.app, Blueprint.model_validate(item["body"]), body.text, with_availability=True)
     except HTTPException as err:
         if err.status_code != 422:
             raise
         # 原词保留在浏览器供用户修订。尚未确认的条件不生成可执行查询。
         extra = err.card if isinstance(err, slots.Clarification) else {}
+        if not message.strip() and extra.get("kind") == "period":
+            return dict(**card, state="period", **extra)
         return dict(**card, state="clarify", reason=err.detail, **extra)
-    card.update(state="confirm", month=trial.month, end_month=trial.end_month, companies=trial.companies, comparison=trial.comparison)
+    card.update(state="confirm", month=trial.month, end_month=trial.end_month, companies=trial.companies, comparison=trial.comparison, availability=status.model_dump())
     return card
 
 
@@ -133,17 +139,18 @@ async def workspace(
         author = "author" in actor and member
         items = await execution.catalog(db, uid, [app]) if member else []
         from app.gateway.dispatching import manager
+        from app.gateway.skill_studio.home import with_usage
 
         policy, _, _ = await manager.policy(db)
         published = []
-        for item in items:
+        for item in await with_usage(db, uid, items):
             body = item["body"]
             automatic = item["automatic"] and policy.enabled and policy.auto_skills and policy.auto_agents
             published.append({k: v for k, v in item.items() if k not in ("body", "review_id", "release_epoch", "export_allowed")} | {"title": body["title"], "purpose": body["purpose"], "charts": body["steps"], "auto_ready": automatic})
         activity = []
         review_meta = {"count": 0}
         if actor.intersection({"review", "publish"}):
-            q = sa.select(events.c.created_at, events.c.operation, events.c.target, events.c.outcome, events.c.details).where(events.c.app_id == app).order_by(events.c.created_at.desc()).limit(60)
+            q = sa.select(events.c.created_at, events.c.operation, events.c.target, events.c.outcome).where(events.c.app_id == app).order_by(events.c.created_at.desc()).limit(60)
             activity = [dict(r) for r in (await db.execute(q)).mappings()]
         return dict(
             actions=sorted(actor if member else actor - {"author"}),
@@ -187,20 +194,18 @@ async def skill_insights(request: Request, app: str, days: int = 30):
     window_days = max(1, min(days, 90))
     since = datetime.now(UTC) - timedelta(days=window_days)
     async with access.session()() as db:
+        stmt = sa.select(events.c.target, events.c.operation, events.c.actor, events.c.created_at).where(
+            events.c.app_id == app,
+            events.c.created_at >= since,
+            events.c.operation.in_(("execute", "download")),
+        )
         if not is_admin:
+            from app.gateway.skill_studio.home import personal_activity
+
             await access.policy(db, uid, app)
-        rows = (
-            await db.execute(
-                sa.select(events.c.target, events.c.operation, events.c.actor, events.c.created_at)
-                .where(
-                    events.c.app_id == app,
-                    events.c.created_at >= since,
-                    events.c.operation.in_(("execute", "download")),
-                )
-                .order_by(events.c.created_at.desc())
-                .limit(5000)
-            )
-        ).all()
+            items = await execution.catalog(db, uid, [app])
+            stmt = stmt.where(personal_activity(uid, items))
+        rows = (await db.execute(stmt.order_by(events.c.created_at.desc()).limit(5000))).all()
     by_skill: dict[str, dict] = {}
     all_users: set[str] = set()
     total_runs = 0
@@ -258,6 +263,11 @@ async def change_role(request: Request, app: str, role: str, body: Grant):
 async def update_document(request: Request, app: str, body: Reference, enabled: bool = True, archived: bool = False):
     await delivery.register(user(request), app, body, enabled, archived=archived)
     return {"saved": True}
+
+
+@router.post("/{app}/availability")
+async def check_availability(request: Request, app: str, body: availability.AvailabilityRequest) -> availability.Availability:
+    return await availability.check(user(request), app, body, admin=await is_admin_user(request))
 
 
 @router.post("/{app}/interview")

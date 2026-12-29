@@ -1,29 +1,37 @@
-import { useId, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { Button } from "@/components/ui/button";
 
-import {
-  api,
-  download,
-  type Cell,
-  type Case,
-  type Context,
-  type Draft,
-  type Published,
-  type Result,
-  type Step,
-  type Trial,
-} from "./api";
+import type { Cell, Case, Context, Step, Trial } from "./api";
 import { BalanceInputs, type Baseline } from "./balance";
 import { EvidenceChart } from "./evidence-chart";
 import { field, month } from "./fields";
+import { TrialAvailability } from "./trial-availability";
+import {
+  comparisonPeriod,
+  monthCount,
+  periodLabel,
+  shiftMonth,
+} from "./trial-period";
+import {
+  liveTrial,
+  useTrialExecution,
+  type TrialExecution,
+} from "./use-trial-execution";
 
 const status: Record<string, string> = {
   pending: "待结账",
   undefined: "不可计算",
   unavailable: "无可披露数据",
   sample: "合成",
-  value: "已核验",
+  value: "有值",
   mixed: "混合结果",
   available: "有值",
   empty: "无可用值",
@@ -104,15 +112,18 @@ function Chart({ values, kind }: { values: Cell[]; kind: string }) {
   );
 }
 
-function shiftMonth(ym: string, delta: number): string {
-  const [yStr, mStr] = ym.split("-");
-  const y = Number(yStr);
-  const m = Number(mStr);
-  if (!Number.isFinite(y) || !Number.isFinite(m)) return ym;
-  const idx = y * 12 + (m - 1) + delta;
-  const ny = Math.floor(idx / 12);
-  const nm = ((idx % 12) + 12) % 12;
-  return `${String(ny).padStart(4, "0")}-${String(nm + 1).padStart(2, "0")}`;
+function scopeLabel(trial: Trial, companies: Context["data"]["companies"]) {
+  const names = trial.companies.map((code) => {
+    const company = companies.find((c) => c.code === code);
+    return company ? company.name + "（" + code + "）" : code;
+  });
+  return [
+    periodLabel(trial.month, trial.end_month) || "请选择统计月份",
+    names.length ? names.join("、") : "全部授权公司",
+    trial.comparison
+      ? trial.comparison + "基期 " + comparisonPeriod(trial)
+      : "不比较",
+  ].join(" · ");
 }
 
 export function TrialPanel({
@@ -122,26 +133,21 @@ export function TrialPanel({
   published,
   steps,
   onPassed,
+  onTrialChange,
   onAddCase,
   saveForTrial,
   comparisonControl,
   cases = [],
-}: {
-  context: Context;
-  restored?: { trial: Trial; result: Result };
-  record?: Draft;
-  published?: Published;
+}: TrialExecution & {
   steps: Step[];
-  saveForTrial?: (period?: string) => Promise<Draft>;
+  onTrialChange?: (trial: Trial) => void;
   comparisonControl?: {
     value: NonNullable<Trial["comparison"]>;
     onChange: (value: NonNullable<Trial["comparison"]>) => void;
   };
-  cases?: Case[];
-  onPassed?: (passed: boolean) => void;
   onAddCase?: (candidate: Case) => void;
 }) {
-  const { root, data, busy, run } = context;
+  const { data, busy, run } = context;
   const [period, setPeriod] = useState(() => restored?.trial.month ?? month());
   const evidencePrefix = useId();
   const [end, setEnd] = useState(restored?.trial.end_month ?? "");
@@ -153,150 +159,102 @@ export function TrialPanel({
   const [codes, setCodes] = useState<string[]>(restored?.trial.companies ?? []);
   const [term, setTerm] = useState("");
   const [perspective, setPerspective] = useState("self");
-  const [replyData, setResult] = useState<Result | undefined>(restored?.result);
   const [baselines, setBaselines] = useState<Baseline[]>([]);
-  const months = cases.length ? cases.map((c) => c.month) : [period];
+  const months = cases.map((c) => c.month);
   const targets = data.assets.filter((a) =>
     steps.some((s) => s.asset_id === a.id && s.version === a.version),
   );
-  const [request, setRequest] = useState<Trial | undefined>(restored?.trial);
-  const path = published
-    ? (`${root}/published/${published.agent_id}/${published.id}` as const)
-    : record
-      ? (`${root}/drafts/${record.id}/${record.revision}` as const)
-      : "";
-  const [executed, setExecuted] = useState<string>(restored ? path : "");
-  const result =
-    path && path === executed && (request?.comparison ?? "") === comparison
-      ? replyData
-      : undefined;
-  const reset = () => {
-    setResult(undefined);
-    setRequest(undefined);
-    onPassed?.(false);
-  };
-  const execute = (
-    mode: Trial["mode"],
-    overrides?: {
-      month?: string;
-      end_month?: string;
-      comparison?: NonNullable<Trial["comparison"]>;
-      regression?: boolean;
-    },
-  ) =>
-    run(async () => {
-      reset();
-      const targetMonth = overrides?.month ?? period;
-      const targetEnd =
-        overrides && "end_month" in overrides
-          ? (overrides.end_month ?? "")
-          : end;
-      const targetComp =
-        overrides && "comparison" in overrides
-          ? (overrides.comparison ?? "")
-          : comparison;
-      const query: Trial = {
-        mode,
-        month: targetMonth,
-        ...(targetEnd ? { end_month: targetEnd } : {}),
-        ...(targetComp ? { comparison: targetComp } : {}),
-        companies: mode === "live" && !overrides?.regression ? codes : [],
-        perspective: mode === "live" ? "self" : perspective,
-      };
-      // 保存与试跑共用服务端返回的修订号。失败后保留已保存的草稿，重试不再生成相同版本。
-      const saved =
-        !published && saveForTrial
-          ? await saveForTrial(mode === "live" ? targetMonth : undefined)
-          : undefined;
-      const actual = saved
-        ? (`${root}/drafts/${encodeURIComponent(saved.id)}/${saved.revision}` as const)
-        : path;
-      if (!actual) return;
-      const reply = await api<Result>(
-        published
-          ? `${root}/published/${published.agent_id}/${published.id}/execute`
-          : `${root}/drafts/${encodeURIComponent((saved ?? record)!.id)}/${(saved ?? record)!.revision}/test`,
-        !published && mode === "live"
-          ? {
-              ...query,
-              ...(baselines.length ? { baselines } : {}),
-              ...(overrides?.regression ? { regression: true } : {}),
-            }
-          : query,
-      );
-      setExecuted(actual);
-      setResult(reply);
-      setRequest(query);
-      onPassed?.(
-        !reply.unverified_assets?.length &&
-          !!reply.checks?.length &&
-          reply.checks.every((c) => c.passed),
-      );
+  const trial = useMemo(
+    () => liveTrial(period, end, comparison, codes),
+    [period, end, comparison, codes],
+  );
+  const notifyTrialChange = useEffectEvent((next: Trial) =>
+    onTrialChange?.(next),
+  );
+  const balance = useRef<HTMLDivElement>(null);
+  const { path, current, issue, reset, execute, exportReport } =
+    useTrialExecution({
+      context,
+      restored,
+      record,
+      published,
+      saveForTrial,
+      cases,
+      onPassed,
+      trial,
+      perspective,
+      baselines,
     });
-  // 只采纳服务端按回归口径生成的预期。筛选、区间和排名预览本身不能作为依据。
+  const request = current?.trial;
+  const result = current?.result;
+  // 未筛公司时优先传本次实际范围，避免刷新目录时把新增授权带进固定订阅。
+  useEffect(() => {
+    notifyTrialChange(
+      result?.mode === "live" &&
+        result.companies.length &&
+        !trial.companies.length
+        ? { ...trial, companies: result.companies }
+        : trial,
+    );
+  }, [trial, result]);
+  // 回归候选只采纳服务端返回的状态。不能将筛选、区间、截断排名的预览当作预期。
+  const ranked = steps.some((s) => s.ranking);
   const candidate =
-    result?.case_candidate && result.case_candidate.month === request?.month
+    !request?.companies.length &&
+    !request?.end_month &&
+    !request?.comparison &&
+    (!ranked || current?.regression) &&
+    result?.case_candidate &&
+    result.case_candidate.month === request?.month
       ? result.case_candidate
       : undefined;
   const existingCase = cases.some((c) => c.month === request?.month);
-  const closedMonths = targets
-    .map((a) => a.closed_through)
-    .filter(
-      (v): v is string =>
-        typeof v === "string" && /^\d{4}-(?:0[1-9]|1[0-2])$/.test(v),
-    )
-    .sort();
-  // 所有目标都有水位才能标为共同关账月。缺失时只提供日历上月。
-  const commonClosed =
-    steps.length > 0 &&
-    steps.every((s) =>
-      targets.some(
-        (a) =>
-          a.id === s.asset_id &&
-          a.version === s.version &&
-          a.closed_through &&
-          closedMonths.includes(a.closed_through),
-      ),
-    );
-  const latestClosed =
-    commonClosed && closedMonths[0] ? closedMonths[0] : shiftMonth(month(), -1);
-  const disabled = (!path && !saveForTrial) || busy || !period;
+  const trendEnd = end || period;
+  const invalidPeriod =
+    !monthCount(period, end) || (!!comparison && !comparisonPeriod(trial));
+  const invalidBaselines = baselines.some(
+    (row) =>
+      !months.includes(row.month) ||
+      !targets.some((a) => a.id === row.asset_id),
+  );
+  const disabled = (!path && !saveForTrial) || busy || invalidPeriod;
+  function tryRegression(target: string) {
+    setPeriod(target);
+    setEnd("");
+    setComparison("");
+    setCodes([]);
+    void execute("live", {
+      month: target,
+      end_month: "",
+      comparison: "",
+      regression: true,
+    });
+  }
+  function openBalance() {
+    const details = balance.current?.querySelector("details");
+    if (!details) return;
+    details.open = true;
+    details.focus();
+  }
   const visible = data.companies
     .filter((c) => (c.code + c.name).includes(term))
     .slice(0, 100);
   return (
     <div className="space-y-4 text-sm">
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
-        <span className="text-muted-foreground">快捷期间：</span>
+        <span className="text-muted-foreground">快捷期间</span>
         <Button
           type="button"
           size="sm"
           variant="ghost"
-          className="h-7 px-2 text-xs"
-          disabled={busy}
+          disabled={busy || invalidPeriod}
           onClick={() => {
             reset();
-            setPeriod(latestClosed);
-            setEnd("");
+            setPeriod(shiftMonth(trendEnd, -5));
+            setEnd(trendEnd);
           }}
         >
-          {commonClosed
-            ? `最新已关账（${latestClosed}）`
-            : `上月（${latestClosed}）`}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          className="h-7 px-2 text-xs"
-          disabled={busy}
-          onClick={() => {
-            reset();
-            setPeriod(shiftMonth(latestClosed, -5));
-            setEnd(latestClosed);
-          }}
-        >
-          近 6 个月趋势
+          近 6 个月趋势{!invalidPeriod && "（截至 " + trendEnd + "）"}
         </Button>
         {end && (
           <Button
@@ -407,6 +365,25 @@ export function TrialPanel({
           </div>
         </details>
       </div>
+      {invalidPeriod ? (
+        <p role="alert">
+          请选择有效期间，结束月不能早于统计月份，最多连续十二个月。支持 1900 至
+          2099 年，比较请从 1901 年起选。
+        </p>
+      ) : (
+        <TrialAvailability
+          context={context}
+          published={published}
+          record={record}
+          steps={steps}
+          trial={trial}
+          onSelect={(start, finish) => {
+            reset();
+            setPeriod(start);
+            setEnd(finish);
+          }}
+        />
+      )}
       {!published && (
         <div className="bg-muted/40 flex flex-wrap items-center gap-2 rounded-lg p-3">
           <select
@@ -436,28 +413,76 @@ export function TrialPanel({
         </div>
       )}
       {!published && (
-        <BalanceInputs
-          assets={targets}
-          steps={steps}
-          companies={data.companies}
-          months={months}
-          values={baselines}
-          change={(next) => {
-            reset();
-            setBaselines(next);
-          }}
-        />
+        <div ref={balance}>
+          <BalanceInputs
+            assets={targets}
+            steps={steps}
+            companies={data.companies}
+            months={months}
+            values={baselines}
+            change={(next) => {
+              reset();
+              setBaselines(next);
+            }}
+          />
+        </div>
       )}
-      {saveForTrial && !cases.length && (
-        <p>
-          首次试跑默认核对 {period}{" "}
-          单月、全部授权公司的整体结果是否有值，不比较、不截断排名。试跑后可改为逐组核对。
+      {!invalidPeriod && (
+        <dl className="grid gap-3 sm:grid-cols-2">
+          <div className="min-w-0 rounded-lg border p-3">
+            <dt className="font-medium">本次预览</dt>
+            <dd className="max-h-28 overflow-auto break-words">
+              {scopeLabel(trial, data.companies)} ·{" "}
+              {ranked ? "按技能排名截取" : "不截断排名"}
+            </dd>
+          </div>
+          {!published && (
+            <div className="rounded-lg border p-3">
+              <dt className="font-medium">回归核验</dt>
+              <dd>
+                {months.length ? months.join("、") : period} · 逐个单月 ·
+                全部授权公司 · 不比较 · 不截断排名
+              </dd>
+              {!months.length && (
+                <dd className="text-muted-foreground">
+                  尚未设置预期，本次只预览。试跑后可确认逐组状态，或手动添加待结账等案例。
+                </dd>
+              )}
+            </div>
+          )}
+        </dl>
+      )}
+      {invalidBaselines && (
+        <p role="alert">
+          对账基准与当前回归月份或指标不一致，请重新选择或移除不再适用的基准。
         </p>
       )}
-      <Button disabled={disabled} onClick={() => void execute("live")}>
+      {issue && (
+        <div role="alert" className="space-y-2 rounded-lg border p-3">
+          <p>{issue}</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                reset();
+                await context.reload();
+              })
+            }
+          >
+            刷新可用范围
+          </Button>
+        </div>
+      )}
+      <Button
+        disabled={disabled || invalidBaselines}
+        onClick={() => void execute("live")}
+      >
         {published
           ? "立即执行"
-          : saveForTrial && (!path || !cases.length)
+          : saveForTrial && !path
             ? "保存并试跑"
             : "本人试跑"}
       </Button>
@@ -476,6 +501,23 @@ export function TrialPanel({
       )}
       {result && request && (
         <div className="space-y-4">
+          {result.mode === "live" && (
+            <h4 className="max-h-36 overflow-auto font-medium break-words">
+              {result.title ?? published?.title ?? record?.body.title} ·
+              技能版本 V
+              {result.revision ?? published?.revision ?? record?.revision}
+              {" · "}
+              {scopeLabel(
+                { ...request, companies: result.companies },
+                data.companies,
+              )}
+              {current?.regression
+                ? " · 回归试算，不截断排名"
+                : ranked
+                  ? " · 按技能排名截取"
+                  : ""}
+            </h4>
+          )}
           {result.mode === "synthetic" ? (
             <p className="rounded-lg bg-amber-500/10 p-3">
               {result.cells.length
@@ -500,6 +542,18 @@ export function TrialPanel({
                     <p>
                       回归范围为 {request.month}{" "}
                       单月、全部授权公司，不比较、不截断排名。
+                    </p>
+                    <p>
+                      建议回归场景
+                      {!cases.some((item) => item.expected === "available") &&
+                        " · 选已关账且有数据的月份，按独立台账核对"}
+                      {!cases.some(
+                        (item) =>
+                          item.expected === "pending" ||
+                          item.expected === "mixed",
+                      ) && " · 另选待结账月份，确认缺数未计为零"}
+                      {ranked && " · 核对排名之外的全部可披露分组"}
+                      {" · 口径变更后复算既有月份"}
                     </p>
                     {candidate ? (
                       <>
@@ -528,18 +582,7 @@ export function TrialPanel({
                       size="sm"
                       variant="outline"
                       disabled={busy}
-                      onClick={() => {
-                        setPeriod(request.month);
-                        setEnd("");
-                        setComparison("");
-                        setCodes([]);
-                        void execute("live", {
-                          month: request.month,
-                          end_month: "",
-                          comparison: "",
-                          regression: true,
-                        });
-                      }}
+                      onClick={() => tryRegression(request.month)}
                     >
                       按回归口径重新试算
                     </Button>
@@ -547,22 +590,23 @@ export function TrialPanel({
                 )}
             </div>
           )}
-          {result.mode === "live" && (
-            <p className="text-muted-foreground text-xs">
-              {result.title ?? published?.title ?? record?.body.title} ·
-              报告期间 {request.month}
-              {request.end_month &&
-                request.end_month !== request.month &&
-                "至" + request.end_month}
-              {" · 技能版本 V"}
-              {result.revision ?? published?.revision ?? record?.revision}
-            </p>
-          )}
           {result.status === "partial_available" && (
-            <p className="rounded-lg bg-amber-500/10 p-3">
+            <p className="bg-muted rounded-lg p-3">
               仅部分结果可用。待结账、受限和不可计算的格子均未补零。
             </p>
           )}
+          {result.mode === "live" &&
+            result.cells.some((cell) => cell.state === "unavailable") && (
+              <p>
+                当前范围有无法披露的结果。可核对公司授权或联系管理员确认可用的汇总方式。
+              </p>
+            )}
+          {result.mode === "live" &&
+            result.cells.some((cell) => cell.state === "pending") && (
+              <p>
+                待结账项保留原状态。可在期间预检中另选完整期间，或等关账后按当前条件复算。
+              </p>
+            )}
           <div className="space-y-4">
             {result.charts
               ? result.charts.map((chart, i) => (
@@ -650,16 +694,56 @@ export function TrialPanel({
                   "，缺基准 " +
                   (check.missing ?? 0)
                 : "仅核对状态，未核对数值"}
+              {check.states_matched === false && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => tryRegression(check.month)}
+                >
+                  复核 {check.month} 的单月全部授权分组
+                </Button>
+              )}
             </p>
           ))}
           {!!result.unverified_assets?.length && (
             <p role="status">
               以下必核指标仍需至少一个有数据的回归月份和相符的独立基准，暂不能共享：
               {result.unverified_assets
-                .map((id) => targets.find((a) => a.id === id)?.name ?? id)
+                .map(
+                  (id) =>
+                    targets.find((a) => a.id === id)?.name ??
+                    "当前不可用的指标",
+                )
                 .join("、")}
             </p>
           )}
+          {!published &&
+            targets.length > 0 &&
+            (!!result.unverified_assets?.length ||
+              result.checks?.some(
+                (check) =>
+                  !!check.missing ||
+                  (check.compared ?? 0) > (check.matched ?? 0),
+              )) && (
+              <div className="space-y-2">
+                <p>
+                  {months.length
+                    ? "请按上方回归月份核对独立台账中的分组、单位和金额，补齐后在此重新试跑。"
+                    : "先确认有数据的回归用例，再按该月独立台账补充基准。"}
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={openBalance}
+                >
+                  补充独立基准
+                </Button>
+              </div>
+            )}
           {result.citations.map((c) => (
             <p key={c.title}>
               制度依据　{c.title} {c.page ? "第 " + c.page + " 页" : ""}
@@ -749,7 +833,10 @@ export function TrialPanel({
               </Button>
             </div>
           )}
-          {result.mode === "live" && result.export_allowed && path ? (
+          {result.mode === "live" &&
+          result.export_allowed &&
+          result.proof &&
+          path ? (
             <div className="flex flex-wrap gap-2">
               {["pdf", "docx", "xlsx", "html"]
                 .filter(
@@ -763,11 +850,7 @@ export function TrialPanel({
                     variant="outline"
                     disabled={busy}
                     key={kind}
-                    onClick={() =>
-                      void run(() =>
-                        download(path, request, result.proof, kind),
-                      )
-                    }
+                    onClick={() => void exportReport(kind)}
                   >
                     {kind === "html"
                       ? "下载经营简报（可打印）"

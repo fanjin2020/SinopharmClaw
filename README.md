@@ -1,14 +1,14 @@
 # SinopharmClaw
 
-**2026-12-26 复审整改**　数据库迁移头为 `0083_billing_evidence`，部署前备份并在隔离库验证。核账、回调隔离和消费进程状态见[运维与审计](frontend/src/handbook/operations.md)，候选门禁和画像变更见[调度手册](frontend/src/handbook/agents-routing.md)与[智能学习手册](frontend/src/handbook/learning.md)。
+**2026-12-29 业务技能工坊**　从「能力中心 → 业务技能工坊」查找技能、继续草稿或核对订阅范围。线上编写访谈仅用本地匹配，默认不调用模型。本批次沿用 `0084_feature_reviews`，详见[操作手册](frontend/src/handbook/studio.md)与[配置和验收](docs/skill-studio-20261217.md)。
+
+**2026-12-26 复审整改**　该批次迁移为 `0083_billing_evidence`，部署前备份并在隔离库验证。核账、回调隔离和消费进程状态见[运维与审计](frontend/src/handbook/operations.md)，候选门禁和画像变更见[调度手册](frontend/src/handbook/agents-routing.md)与[智能学习手册](frontend/src/handbook/learning.md)。
 
 **2026-12-20 本地集成**　[调度、聊天确认及画像性能测试](docs/sc-dispatch-integration-20261220.md)。该批次迁移为 `0073_dispatch_learning`。行为采集、本地 BGE 训练和自动切换默认关闭。模拟评估不改变生效版本。
 
 **2026-12-20 本地修订**　[智能调度、智能学习与技能工坊逐项方案](docs/sc-review-revision-20261220.md)。新功能涉及迁移 `0072_review`。替换环境前请核对数据库版本。本次调度试验默认不参与正式回答。
 
 **2026-12-18 试点升级**　[调度诊断与离线评估](frontend/src/content/zh/application/intelligent-dispatch.mdx) · [结构学习、依赖与部门映射](frontend/src/content/zh/application/business-metrics.mdx) · [技能创作、多期分析和跨应用对比](frontend/src/content/zh/application/skill-studio.mdx)。安装前备份数据库，该批次的迁移为 `0071_evolution`。实验模型不会自动替换生产调度。
-
-**业务技能工坊**　应用指标投影、规则卡片、试跑、共享审批、按授权调用及报告导出详见[配置与验收](docs/skill-studio-20261217.md)。
 
 > 2026-12-14 更新后端依赖时请按[持续集成复核](docs/enterprise-remediation-20261214.md#持续集成复核)同步锁文件并验证 JSON 兼容包。现有账号、公司授权和数据库版本保持不变。
 

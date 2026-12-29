@@ -172,7 +172,7 @@ export function Registry({
       .filter((a) => a.stale === true || !a.enabled)
       .map((a) => versionKey(a.id, a.version)),
   );
-  const affected = (draft: Draft) =>
+  const affected = (draft: { body: Pick<Draft["body"], "steps"> }) =>
     draft.body.steps.some((s) => stale.has(versionKey(s.asset_id, s.version)));
   const draftsToReview = data.drafts.filter(affected);
   const publishedToReview = data.reviews.filter(
